@@ -17,7 +17,11 @@
       </div>
     </header>
     <nav id="toolbar" aria-label="Game menu">
-      <button id="free-mouse" aria-pressed="true">Free mouse: on</button
+      <button id="jump-button">Jump</button
+      ><button id="interact-button">Interact</button
+      ><button id="camera-button">Camera</button
+      ><button id="punch-button">Punch</button
+      ><button id="free-mouse" aria-pressed="true">Free mouse: on</button
       ><button data-panel="settings">Settings</button
       ><button data-panel="friends">Friends</button
       ><button data-panel="bosses">Boss arena</button
@@ -142,6 +146,19 @@
       </div>
       <p id="account-status" role="status"></p>
     </dialog>
+    <dialog id="npc-dialog" class="card">
+      <div class="panel-heading">
+        <h2 id="npc-title">Villager</h2>
+        <button data-close aria-label="Close">×</button>
+      </div>
+      <p id="npc-text"></p>
+      <div class="travel-buttons">
+        <button id="npc-buy">Buy snack</button
+        ><button id="npc-steal">Steal snack</button
+        ><button id="npc-punch">Punch</button>
+      </div>
+      <p class="muted">Villagers may fight back or run away.</p>
+    </dialog>
     <dialog id="settings" class="card">
       <div class="panel-heading">
         <h2>Settings</h2>
@@ -224,6 +241,10 @@
         Dodge the amber warnings before they turn red. Green circles mark safe
         zones.
       </p>
+      <h3>Loadout · 120 weapons / 120 armor sets</h3>
+      <label>Weapon<select id="weapon-select"></select></label
+      ><label>Armor<select id="armor-select"></select></label>
+      <p id="loadout-summary" class="muted"></p>
       <div id="boss-roster"></div>
     </dialog>
     <section id="boss-hud" hidden>
@@ -313,6 +334,26 @@
       </div>
       <h3>Spawn</h3>
       <div id="prop-list"></div>
+      <form id="spawn-request">
+        <label
+          >Catalog request<input
+            id="spawn-text"
+            placeholder="e.g. large sofa, beach ball, piano"
+            maxlength="80" /></label
+        ><button>Spawn item</button>
+      </form>
+      <p id="spawn-status" role="status"></p>
+      <label
+        >Find props<input
+          id="prop-search"
+          type="search"
+          placeholder="128 items…"
+      /></label>
+      <div id="expanded-props"></div>
+      <label class="setting-check"
+        ><input id="allow-grab" type="checkbox" checked />Allow players to grab
+        me in this sandbox (R escapes)</label
+      >
       <p class="muted">
         F grab / release · Q throw · R ragdoll / get up · E enter / exit car · C
         camera · Shift sprint · Space brake
@@ -345,8 +386,8 @@
       <button id="leave-game">Leave game</button>
     </section>
     <div id="world-hint">
-      WASD move · Right-drag look · E car · F grab · Q throw · R ragdoll · B
-      sandbox
+      WASD move · Right-drag look · E interact · Space jump · C camera · K punch
+      · F grab · Q throw · R ragdoll · B sandbox
     </div>
     <div id="voice-status" aria-live="polite"></div>
     <div id="audio-container"></div>

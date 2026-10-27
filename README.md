@@ -19,21 +19,26 @@ The mouse is **free by default**. Hold the right mouse button and drag to look a
 | ------------- | --------------------------------------- |
 | WASD / arrows | Walk or drive                           |
 | Shift         | Sprint on foot                          |
-| E             | Enter / exit a nearby car               |
-| Space         | Car brake / Quick draw action           |
-| C             | Toggle third-person camera              |
+| E             | Interact: cars, seats, villagers and markets |
+| Space         | Jump / car brake / minigame action / boss cast |
+| C             | Foot camera / cycle chase, cockpit and hood in cars |
 | N             | Emotes (wave, dance, cheer, sit, point) |
 | R             | Ragdoll / get up                        |
 | B             | Sandbox tools and travel                |
-| F / Q         | Grab or release a prop / throw it       |
+| F / Q         | Grab or release a prop or consenting sandbox player / throw |
 | T / M / G / V | Chat / customize / games / voice        |
-| Escape        | Menu                                    |
+| K / Tab       | Punch / free mouse                      |
+| F1 / P / O / H | Settings / friends / bosses / warp home |
+| I / L         | Shop / account                          |
+| Escape        | Menu or close dialog                    |
 
 Open **Sandbox** to travel between the village, stadium, and sandbox yard. You can also walk or drive through the south road gate or the east park gate.
 
 ## Accounts and storage
 
-Guests can play without an account. Create an account with a unique 3–20 character username and a password of 10–128 characters. Passwords use scrypt with individual salts; session cookies are HTTP-only, SameSite Strict, and Secure on Railway HTTPS. Browser password-manager autocomplete and the Credential Management API support password saving; the browser controls whether and when a prompt is displayed.
+Guests can play without an account. Create an account with a unique 3–20 character username and a password of 10–128 characters. Passwords use scrypt with individual salts; session cookies are HTTP-only, SameSite Lax, and Secure on Railway HTTPS. Browser password-manager autocomplete and the Credential Management API support password saving; the browser controls whether and when a prompt is displayed.
+
+Sessions renew for 90 days when the account is loaded; reloading does not require another login. Logging out invalidates the session.
 
 Usernames can be changed after 30 days, then once every 30 days. Clothing, skin color and hair are stored per account. Guest appearance is stored in that browser. Accounts/sessions live in SQLite at `DATA_DIR/placeholder.sqlite` (default `./data`). The database must be retained between deployments for accounts to survive. No password reset/email recovery flow is included yet.
 
@@ -85,13 +90,17 @@ The authoritative server simulates movement at 60 Hz and broadcasts state at 30 
 
 ## Cars, houses, and sandbox
 
-Six initial cars include parked village cars, sandbox cars, and an autonomous car on the main road. Walk close to a stopped unoccupied car and press E; each car has one driver. WASD controls acceleration, reverse and steering; Space brakes. Cars have server-controlled rigid bodies, collide with walls, props and terrain, and can travel outside the village. Vehicle cameras use third person. Driving is arcade style, with suspension support from wheel collision shapes; it is not a detailed vehicle simulator.
+Six initial cars include parked village cars, sandbox cars, and an autonomous car on the main road. Walk close to a stopped unoccupied car and press E; each car has one driver. WASD controls acceleration, reverse and steering; Space brakes. Cars have server-controlled rigid bodies, collide with walls, props and terrain, and can travel outside the village. Press C to cycle chase, first-person cockpit and hood cameras. The HUD shows speed, gear and vehicle condition. Throttle, steering and camera movement are smoothed; crashes damage cars and preserve impact momentum. Driving is arcade style, with suspension support from wheel collision shapes; it is not a detailed vehicle simulator.
 
-A moving car hitting an on-foot player creates an **11-body jointed physics ragdoll**, replicated to everyone. The hit player sees a third-person camera and can press R to recover, or wait about 5.5 seconds. Short recovery protection prevents immediate repeated hits. R also allows voluntary ragdolling. Emotes automatically use third person and stop when you move.
+A moving car hitting an on-foot player or NPC creates an **11-body jointed physics ragdoll**, replicated to everyone. The hit player sees a third-person camera and can press R to recover, or wait about 5.5 seconds. Short recovery protection prevents immediate repeated hits. R also allows voluntary ragdolling. Jump before ragdolling to preserve upward and forward momentum. Emotes automatically use third person and stop when you move.
 
-All 31 village houses have open front doors, solid walls, and furnished interiors. Six architectural/furnishing styles include homes, tea houses, libraries, workshops, inns and studios. Roof profiles, colors, beds, bookshelves and furnishings vary. Furniture is decorative; the house walls provide collision.
+All 31 village houses have open front doors, solid walls, and furnished interiors. Six architectural/furnishing styles include homes, tea houses, libraries, workshops, inns and studios. Roof profiles, colors, beds, bookshelves and furnishings vary. Chairs have supporting legs and can be used with E. House walls and market countertops provide collision; most other indoor furniture remains decorative.
 
-The separate sandbox yard supports spawning **crates, bouncy balls, barrels, planks and cars**, grabbing props with F, and throwing them with Q. Look at a nearby prop to grab it. Other players see the same server-driven physics. Each player may own 12 props and two spawned cars; the shared limits are 96 props and 16 cars. Clear removes your props and unoccupied spawned cars. Props expire after 15 minutes and sandbox state resets on server restart. This is a built-in prop playground; arbitrary scripts, addon loading, terrain editing, and the full Garry's Mod toolset are not implemented.
+The separate sandbox yard supports a searchable **128-prop catalog (32 base objects in four sizes)** plus cars, grabbing with F, and throwing with Q. Objects include sofas, televisions, ducks, rockets, ramps, pianos, bowling pins and more. The request box matches catalog names deterministically; it is not an AI generator. Consenting players in the sandbox can also be grabbed and flung; players can disable grabbing in the sandbox panel or press R to recover. Look at a nearby prop to grab it. Other players see the same server-driven physics. Each player may own 12 props and two spawned cars; the shared limits are 96 props and 16 cars. Clear removes your props and unoccupied spawned cars. Props expire after 15 minutes and sandbox state resets on server restart. This is a built-in prop playground; arbitrary scripts, addon loading, terrain editing, and the full Garry's Mod toolset are not implemented.
+
+## Village interactions
+
+E chooses a nearby car, seat, vendor, villager or playful interaction. Talk to named villagers, ring the bell, use the wishing fountain, dance or launch from the spring pad. Vendors sell snacks for saved coins; stealing alerts nearby villagers. Punch with K or left-click on foot: villagers fight back or flee, and can ragdoll. Market stock, NPC reactions and health are server-controlled; this is a small interaction system rather than a complete crime simulation.
 
 ## Procedural outside world
 
@@ -105,6 +114,8 @@ Coordinates are bounded at ±200,000 meters to keep physics and rendering stable
 npm test
 npm audit --omit=dev
 ```
+
+Tests additionally cover jumping and air ragdoll momentum, car crashes and NPC impacts, solid stalls, contextual interactions, vendor spending/theft, consenting player grabs, catalog/loadout validation, and session renewal across a file-backed server restart.
 
 Tests cover HTTP assets, two-player movement, chat, appearance synchronization, account creation/login/logout, case-insensitive usernames, rename cooldown, sessions, voice opt-in and audio relay, wall/house collision, normalized movement, and scoring/end states for all 108 challenges. Browser smoke checks additionally cover WebGL, customization, account forms, tab switching, two-client chat, actual relayed non-silent audio playback buffers using synthetic input, joining a shared round, free and captured mouse controls, entering furnished homes, emotes, prop grab/throw, driving through the gate into generated terrain, and third-person ragdoll recovery. Party/shop checks cover rules and animated examples, a shared countdown, top-down and side-view controls, a full scored round and coin payout, accessory purchases and equipped-item synchronization. Automated tests also check reward idempotency, protected accessory slots, persistence and the shared environmental schedule.
 
@@ -129,6 +140,8 @@ A TP request moves **the requester to the target**, only after the target accept
 ## Cooperative boss arena
 
 **Boss arena** offers three original procedural bosses: the floating **Astral Warden**, mechanical **Ironheart Colossus**, and winged **Tempest Leviathan**. Each uses a repertoire of **36 named attack patterns across 12 mechanics with three variants**, including targeted meteors, expanding rings, rotating beams, cones, checker grids, safe-zone checks, spirals, orbiting hazards, lanes and closing walls. These are 36 patterns, not 36 unrelated combat engines. Bosses use different attack sequences, models and health totals. Three health phases increase attack cadence and damage.
+
+Choose a loadout before joining: **120 weapons (12 archetypes × 10 affinities)** and **120 armor sets (10 classes × 12 materials)**. These combinations share archetype models, with different damage, cooldowns, effects and armor stats. Gear is free, appears on boss-fight characters, and is saved to account profiles. Loadouts cannot change during a fight. Armor affects health, resistance, speed, regeneration and dodging.
 
 The shared arena supports up to eight team members, with zero to three server-controlled bots. Choose the same boss before the 6.5-second preparation countdown ends to join friends. Late joins are blocked once combat begins. Bots cast, seek safer positions and revive nearby downed teammates. They are helpers, not guaranteed to win every encounter.
 

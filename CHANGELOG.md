@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — Village playground
+
+- Linked toolbar keybinds, jump button, air momentum and contextual E interactions.
+- Smoother driving, physical crash damage, player/NPC flings, speedometer and three car cameras.
+- Talking NPCs, market purchases and theft, fight/flee responses, seats and playful village interactions.
+- Searchable 128-prop sandbox catalog with request matching, consenting player grab/throw and real ramps.
+- 120 weapons across 12 archetypes, 120 armor sets, functional stats and visible boss equipment.
+- More detailed cars and human models, supported chairs, solid stalls and renewable 90-day sessions.
+
 ## 0.5.0 — Boss arena & friends
 
 - Three cooperative bosses with 36 telegraphed attack patterns, optional bots, dodges and revives.

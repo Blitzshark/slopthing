@@ -12,6 +12,7 @@ import {
   inSandbox,
   PROP_TYPES,
 } from "./public/shared.js";
+import { PROPS } from "./public/catalog.js";
 const v = (x = 0, y = 0, z = 0) => new C.Vec3(x, y, z);
 const pose = (b) => ({
   position: [b.position.x, b.position.y, b.position.z],
@@ -40,6 +41,7 @@ export function sandboxPhysics() {
       restitution: 0.8,
     }),
   );
+  let actors = new Map();
   const cars = new Map(),
     props = new Map(),
     ragdolls = new Map(),
@@ -92,7 +94,23 @@ export function sandboxPhysics() {
       color,
       target: 1,
       home: { x, z },
+      throttle: 0,
+      steer: 0,
+      health: 100,
+      crashAt: 0,
+      crashSpeed: 0,
     };
+    body.addEventListener("collide", (e) => {
+      const impact = Math.abs(e.contact.getImpactVelocityAlongNormal());
+      const now = Date.now();
+      if (impact > 5 && now - c.crashAt > 350) {
+        c.health = Math.max(0, c.health - Math.round((impact - 4) * 1.4));
+        c.crashAt = now;
+        c.crashSpeed = impact;
+        c.crashUntil = now + 350;
+        c.body.angularVelocity.setZero();
+      }
+    });
     cars.set(id, c);
     return c;
   }
@@ -154,21 +172,21 @@ export function sandboxPhysics() {
     p.vz = 0;
     release(p);
   }
-  function ragdoll(p, velocity = v(0, 4, 0), now = Date.now()) {
+  function ragdoll(p, velocity = null, now = Date.now()) {
     if (p.party || p.ragdoll || p.vehicle || now < (p.invulnerableUntil || 0))
       return false;
     release(p);
+    velocity =
+      velocity ||
+      v((p.vx || 0) * 1.25, Math.max(4, (p.vy || 0) + 2), (p.vz || 0) * 1.25);
+    const baseY = Math.max(terrainHeight(p.x, p.z), p.y || 0);
     const bodies = RAGDOLL_PARTS.map((part, i) => {
       const o = part.offset,
         b = new C.Body({
           mass: i < 2 ? 17 : i === 2 ? 6 : 4,
           shape: part.round ? new C.Sphere(0.22) : new C.Box(v(...part.size)),
-          position: v(
-            p.x + o[0],
-            terrainHeight(p.x, p.z) + o[1] + 0.1,
-            p.z + o[2],
-          ),
-          linearDamping: 0.2,
+          position: v(p.x + o[0], baseY + o[1] + 0.1, p.z + o[2]),
+          linearDamping: 0.12,
           angularDamping: 0.3,
           collisionFilterGroup: 2,
           collisionFilterMask: 1 | 4 | 8,
@@ -199,6 +217,8 @@ export function sandboxPhysics() {
     });
     ragdolls.set(p.id, { bodies, constraints, until: now + 5500 });
     p.ragdoll = true;
+    p.vy = 0;
+    p.sitting = null;
     p.emote = null;
     p.vx = 0;
     p.vz = 0;
@@ -207,6 +227,11 @@ export function sandboxPhysics() {
   function recover(p, now = Date.now()) {
     const doll = ragdolls.get(p.id);
     if (!doll) return;
+    if (p.grabbedBy) {
+      const holder = actors.get(p.grabbedBy);
+      if (holder) holder.grabbedPlayer = null;
+      p.grabbedBy = null;
+    }
     const pos = doll.bodies[0].position;
     const point = [
       [pos.x, pos.z],
@@ -237,24 +262,48 @@ export function sandboxPhysics() {
         color: "#7d9d9b",
       });
     }
-    if (!PROP_TYPES.includes(type)) throw Error("Unknown prop.");
+    const definition = PROPS.find((o) => o.id === type);
+    if (!definition) throw Error("Unknown prop.");
     if (
       props.size >= 96 ||
       [...props.values()].filter((o) => o.owner === p.id).length >= 12
     )
       throw Error("Prop limit reached. Clear your props first.");
     const id = randomUUID(),
+      size = definition.size,
       shape =
-        type === "ball"
-          ? new C.Sphere(0.65)
-          : type === "barrel"
-            ? new C.Cylinder(0.55, 0.55, 1.3, 12)
-            : new C.Box(
-                type === "plank" ? v(1.8, 0.16, 0.4) : v(0.65, 0.65, 0.65),
-              );
+        definition.shape === "wedge"
+          ? new C.ConvexPolyhedron({
+              vertices: [
+                v(-size[0], -size[1], -size[2]),
+                v(size[0], -size[1], -size[2]),
+                v(-size[0], -size[1], size[2]),
+                v(size[0], -size[1], size[2]),
+                v(-size[0], size[1], size[2]),
+                v(size[0], size[1], size[2]),
+              ],
+              faces: [
+                [0, 1, 3, 2],
+                [2, 3, 5, 4],
+                [0, 2, 4],
+                [1, 5, 3],
+                [0, 4, 5, 1],
+              ],
+            })
+          : definition.shape === "sphere"
+            ? new C.Sphere(size[0])
+            : definition.shape === "cylinder"
+              ? new C.Cylinder(size[0], size[0], size[1] * 2, 12)
+              : definition.shape === "cone"
+                ? new C.Cylinder(0.01, size[0], size[1] * 2, 12)
+                : definition.shape === "capsule"
+                  ? new C.Box(v(...size))
+                  : new C.Box(v(...size));
     const b = new C.Body({
-      mass: type === "ball" ? 6 : 20,
-      material: type === "ball" ? ballMaterial : world.defaultMaterial,
+      mass: definition.mass,
+      material: ["ball", "beachball", "trampoline"].includes(definition.base)
+        ? ballMaterial
+        : world.defaultMaterial,
       shape,
       position: v(
         p.x - Math.sin(p.yaw) * 4,
@@ -266,17 +315,34 @@ export function sandboxPhysics() {
       collisionFilterGroup: 8,
     });
     world.addBody(b);
-    props.set(id, { id, owner: p.id, type, body: b, created: Date.now() });
+    props.set(id, {
+      id,
+      owner: p.id,
+      type,
+      definition,
+      body: b,
+      created: Date.now(),
+    });
     return id;
   }
   function release(p) {
+    if (p.grabbedPlayer) {
+      const target = actors.get(p.grabbedPlayer);
+      if (target) target.grabbedBy = null;
+      p.grabbedPlayer = null;
+    }
     if (p.grabbed) {
       const prop = props.get(p.grabbed);
       if (prop) prop.holder = null;
     }
     p.grabbed = null;
   }
-  function grab(p) {
+  function grab(p, people = actors) {
+    actors = people;
+    if (p.grabbedPlayer) {
+      release(p);
+      return;
+    }
     if (p.grabbed) {
       release(p);
       return;
@@ -298,12 +364,56 @@ export function sandboxPhysics() {
       })
       .filter((q) => q.distance > 0 && q.distance < 12 && q.off < 1.5)
       .sort((a, b) => a.distance - b.distance);
+    const person = [...people.values()]
+      .filter(
+        (t) =>
+          t.id !== p.id &&
+          inSandbox(t.x, t.z) &&
+          t.allowGrab !== false &&
+          !t.party &&
+          !t.vehicle &&
+          !t.grabbedBy,
+      )
+      .map((t) => {
+        const delta = v(t.x, t.y || 0, t.z).vsub(eye),
+          distance = delta.dot(dir);
+        return { t, distance, off: delta.vsub(dir.scale(distance)).length() };
+      })
+      .filter((q) => q.distance > 0 && q.distance < 9 && q.off < 2.5)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (
+      person &&
+      (!candidates.length || person.distance < candidates[0].distance)
+    ) {
+      const target = person.t;
+      if (!target.ragdoll && !ragdoll(target, v(0, 3, 0)))
+        throw Error("This player is recovering.");
+      p.grabbedPlayer = target.id;
+      p.grabbedAt = Date.now();
+      target.grabbedBy = p.id;
+      return;
+    }
     if (!candidates.length)
-      throw Error("Look at a nearby prop, then press F to grab.");
+      throw Error("Look at a nearby prop or consenting player, then press F.");
     p.grabbed = candidates[0].o.id;
     candidates[0].o.holder = p.id;
   }
   function throwProp(p) {
+    if (p.grabbedPlayer) {
+      const target = actors.get(p.grabbedPlayer),
+        doll = ragdolls.get(p.grabbedPlayer);
+      release(p);
+      if (doll) {
+        for (const b of doll.bodies)
+          b.velocity.set(
+            -Math.sin(p.yaw) * 19,
+            8 + Math.sin(p.pitch || 0) * 5,
+            -Math.cos(p.yaw) * 19,
+          );
+        doll.until = Date.now() + 5000;
+      }
+      return;
+    }
     const o = props.get(p.grabbed);
     if (!o) return;
     release(p);
@@ -399,6 +509,7 @@ export function sandboxPhysics() {
       }
   }
   function tick(players, dt, now) {
+    actors = players;
     terrain(players, dt);
     for (const c of cars.values()) {
       const p = players.get(c.driver),
@@ -417,21 +528,33 @@ export function sandboxPhysics() {
         c.yaw += Math.max(-dt, Math.min(dt, diff));
         throttle = 0.45;
       }
+      c.throttle += (throttle - c.throttle) * (1 - Math.exp(-7 * dt));
+      c.steer += (steer - c.steer) * (1 - Math.exp(-9 * dt));
       const forward = v(-Math.sin(c.yaw), 0, -Math.cos(c.yaw));
       c.speed = c.body.velocity.dot(forward);
-      c.yaw -=
-        steer *
-        Math.min(Math.abs(c.speed) / 8, 1) *
-        1.65 *
-        dt *
+      const turn =
+        c.steer *
+        Math.min(Math.abs(c.speed) / 10, 1) *
+        1.25 *
         (c.speed >= 0 ? 1 : -1);
-      if (p || c.ai) {
-        c.speed = Math.max(-12, Math.min(32, c.speed + throttle * 13 * dt));
-        if (!throttle) c.speed *= Math.exp(-2 * dt);
+      c.yaw -= turn * dt;
+      if (now > (c.crashUntil || 0)) {
+        const engine = c.health < 25 ? 0.65 : 1;
+        c.speed = Math.max(
+          -12,
+          Math.min(36, c.speed + c.throttle * 12 * engine * dt),
+        );
+        if (Math.abs(c.throttle) < 0.05)
+          c.speed *= Math.exp(-(p || c.ai ? 0.35 : 2.5) * dt);
         if (control.brake) c.speed *= Math.exp(-8 * dt);
-      } else c.speed *= Math.exp(-3 * dt);
-      c.body.velocity.x = -Math.sin(c.yaw) * c.speed;
-      c.body.velocity.z = -Math.cos(c.yaw) * c.speed;
+        const fx = -Math.sin(c.yaw),
+          fz = -Math.cos(c.yaw),
+          along = c.body.velocity.x * fx + c.body.velocity.z * fz,
+          lateralX = c.body.velocity.x - fx * along,
+          lateralZ = c.body.velocity.z - fz * along;
+        c.body.velocity.x = fx * c.speed + lateralX * Math.exp(-9 * dt);
+        c.body.velocity.z = fz * c.speed + lateralZ * Math.exp(-9 * dt);
+      }
       c.body.quaternion.setFromEuler(0, c.yaw, 0);
       if (Math.abs(c.speed) > 0.2) c.body.wakeUp();
       // Predict the swept path, so fast cars cannot skip over a pedestrian between ticks.
@@ -453,14 +576,45 @@ export function sandboxPhysics() {
               ragdoll(
                 target,
                 v(
-                  c.body.velocity.x * 0.9,
+                  -Math.sin(c.yaw) *
+                    Math.min(19, Math.max(9, Math.abs(c.speed) * 0.8)) *
+                    (c.speed >= 0 ? 1 : -1),
                   Math.min(9, 3 + Math.abs(c.speed) * 0.2),
-                  c.body.velocity.z * 0.9,
+                  -Math.cos(c.yaw) *
+                    Math.min(19, Math.max(9, Math.abs(c.speed) * 0.8)) *
+                    (c.speed >= 0 ? 1 : -1),
                 ),
                 now,
               );
           }
     }
+    for (const p of players.values())
+      if (p.grabbedPlayer) {
+        const target = players.get(p.grabbedPlayer),
+          doll = ragdolls.get(p.grabbedPlayer);
+        if (
+          !target ||
+          !doll ||
+          !inSandbox(p.x, p.z) ||
+          !inSandbox(target.x, target.z) ||
+          target.allowGrab === false ||
+          now - p.grabbedAt > 5000
+        ) {
+          release(p);
+          continue;
+        }
+        const point = v(
+            p.x - Math.sin(p.yaw) * 4,
+            (p.y || 0) + 2.6 + Math.sin(p.pitch || 0) * 2,
+            p.z - Math.cos(p.yaw) * 4,
+          ),
+          delta = point.vsub(doll.bodies[0].position);
+        for (const b of doll.bodies) {
+          b.velocity.set(delta.x * 6, delta.y * 6, delta.z * 6);
+          b.wakeUp();
+        }
+        doll.until = now + 1500;
+      }
     for (const p of players.values())
       if (p.grabbed) {
         const o = props.get(p.grabbed);
@@ -500,6 +654,14 @@ export function sandboxPhysics() {
     for (const [id, doll] of ragdolls) {
       const p = players.get(id);
       if (!p) continue;
+      for (const b of doll.bodies) {
+        const speed = Math.hypot(b.velocity.x, b.velocity.z);
+        if (speed > 24) {
+          b.velocity.x *= 24 / speed;
+          b.velocity.z *= 24 / speed;
+        }
+        b.velocity.y = Math.max(-30, Math.min(14, b.velocity.y));
+      }
       p.x = doll.bodies[0].position.x;
       p.z = doll.bodies[0].position.z;
       p.y = doll.bodies[0].position.y;
@@ -521,11 +683,17 @@ export function sandboxPhysics() {
         driver: c.driver,
         color: c.color,
         ai: c.ai,
+        velocity: [c.body.velocity.x, c.body.velocity.y, c.body.velocity.z],
+        health: c.health,
+        crashAt: c.crashAt,
+        crashSpeed: c.crashSpeed,
+        steer: c.steer,
       })),
       props: [...props.values()].map((o) => ({
         id: o.id,
         type: o.type,
         holder: o.holder,
+        definition: o.definition,
         ...pose(o.body),
       })),
       ragdolls: [...ragdolls].map(([id, r]) => ({

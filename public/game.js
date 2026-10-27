@@ -1,3 +1,6 @@
+import { equipment } from "./equipment-view.js";
+import { bindToolbar } from "./controls.js";
+import { setupExpansion } from "./expansion.js";
 import { setupExtras } from "./extras.js";
 import { createBossView } from "./boss-view.js";
 import { createAmbientMusic } from "./music.js";
@@ -16,6 +19,8 @@ import {
   HOUSES,
   canStand,
   inSandbox,
+  jump,
+  vertical,
   BOSS_ARENA,
 } from "./shared.js";
 import { voiceChat } from "./voice.js";
@@ -48,12 +53,13 @@ let socket,
 let mouseFree = true,
   dragLook = false,
   thirdPerson = false,
+  carCamera = 0,
   selfState = null,
   selfMesh = null,
   selfLookKey = "",
   serverPosition = null,
   previousVehicle = null;
-let local = { x: 0, z: 13, vx: 0, vz: 0 },
+let local = { x: 0, z: 13, vx: 0, vz: 0, y: 0, vy: 0 },
   correction = { x: 0, z: 0 };
 function notify(text) {
   $("#toast").textContent = text;
@@ -187,12 +193,19 @@ const extras = setupExtras({
   isMouseFree: () => mouseFree,
 });
 const bossView = createBossView(scene, world.human);
+const expansion = setupExpansion({
+  send,
+  pause,
+  notify,
+  getSelf: () => selfState,
+});
 ui.ready.then(() => extras.loadAccount());
 function disposePeer(peer) {
   scene.remove(peer.mesh);
   world.disposeHuman(peer.mesh);
 }
 function updateSelf(p) {
+  if (p.sitting && selfState?.sitting !== p.sitting) yaw = p.yaw;
   if (
     serverPosition &&
     !p.vehicle &&
@@ -215,7 +228,7 @@ function updateSelf(p) {
   if (p.vehicle !== previousVehicle) {
     if (p.vehicle) {
       yaw = 0;
-      pitch = -0.12;
+      pitch = 0.03;
     } else if (previousVehicle) {
       const car = exploration.cars.get(previousVehicle);
       if (car) yaw = car.state.yaw;
@@ -241,6 +254,16 @@ function updateSelf(p) {
       x: p.x + (p.vx || 0) * ahead - local.x,
       z: p.z + (p.vz || 0) * ahead - local.z,
     };
+  }
+  if (
+    !selfState ||
+    selfState.ragdoll !== p.ragdoll ||
+    selfState.vehicle !== p.vehicle ||
+    p.sitting ||
+    Math.abs((p.y || 0) - (local.y || 0)) > 1.2
+  ) {
+    local.y = p.y || 0;
+    local.vy = p.vy || 0;
   }
   selfState = p;
 }
@@ -269,12 +292,16 @@ function connect() {
       });
       voice.reconnect();
       extras.welcome(m);
+      expansion.welcome(m);
     } else if (m.type === "state") {
       lastState = performance.now();
       round = m.game;
       extras.ingest(m, Date.now() + timeOffset);
+      expansion.ingest(m);
+      if (m.npcs) world.ingestNPCs(m.npcs);
       bossView.ingest(m.boss);
-      if (m.physics) exploration.ingest(m.physics, m.players);
+      if (m.physics)
+        exploration.ingest(m.physics, [...m.players, ...(m.npcs || [])]);
       const ids = new Set(m.players.map((p) => p.id));
       for (const [id, peer] of peers)
         if (!ids.has(id)) {
@@ -327,7 +354,10 @@ function connect() {
     else if (m.type === "game") round = m.game;
     else if (m.type === "notice-private" && m.to === selfId) notify(m.text);
     else if (m.type === "round-rewards") ui.refreshAccount().catch(() => {});
-    else extras.message(m);
+    else {
+      extras.message(m);
+      expansion.message(m);
+    }
   });
   socket.addEventListener("close", () => {
     connected = false;
@@ -347,11 +377,71 @@ function connect() {
     if (!entered) $("#status").textContent = "Unable to connect. Retrying…";
   });
 }
+function spaceAction() {
+  if (!active()) return;
+  if (selfState?.vehicle) {
+    keys.add("Space");
+    input();
+  } else if (bossState()) {
+    keys.add("Space");
+    send({ type: "boss-fire" });
+  } else if (partyState()) send({ type: "game-action" });
+  else {
+    if (jump(local)) send({ type: "jump" });
+  }
+}
+$("#jump-button").onclick = (e) => {
+  spaceAction();
+  if (e.detail > 0 && (selfState?.vehicle || bossState()))
+    setTimeout(() => {
+      keys.delete("Space");
+      input();
+    }, 300);
+};
+$("#interact-button").onclick = () => {
+  if (active()) send({ type: bossState() ? "boss-revive" : "interact" });
+};
+$("#camera-button").onclick = () => {
+  if (selfState?.vehicle) carCamera = (carCamera + 1) % 3;
+  else thirdPerson = !thirdPerson;
+};
+$("#punch-button").onclick = () => {
+  if (active()) send({ type: "punch" });
+};
+bindToolbar({
+  handleSpace: spaceAction,
+  handleEscape() {
+    if (document.querySelector("dialog[open]")) {
+      document.querySelector("dialog[open]").close();
+      return;
+    }
+    if (bossState()) {
+      send({ type: "boss-leave" });
+      return;
+    }
+    if (partyState()) {
+      send({ type: "game-leave" });
+      return;
+    }
+    pause();
+    $("#menu").hidden = !$("#menu").hidden;
+  },
+});
 $("#join").onclick = resume;
 canvas.addEventListener("pointerdown", (e) => {
   if (!entered) return;
   if (e.button === 0 && bossState() && active()) {
     send({ type: "boss-fire" });
+    return;
+  }
+  if (
+    e.button === 0 &&
+    active() &&
+    mouseFree &&
+    !partyState() &&
+    !selfState?.vehicle
+  ) {
+    send({ type: "punch" });
     return;
   }
   if (e.button === 2 && mouseFree) {
@@ -447,7 +537,8 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.code === "KeyC" && !e.repeat) {
-    thirdPerson = !thirdPerson;
+    if (selfState?.vehicle) carCamera = (carCamera + 1) % 3;
+    else thirdPerson = !thirdPerson;
     return;
   }
   if (e.code === "KeyF" && !e.repeat) {
@@ -510,7 +601,8 @@ function frame(now) {
     connected &&
     now - lastState < 1000 &&
     !selfState?.vehicle &&
-    !selfState?.ragdoll
+    !selfState?.ragdoll &&
+    !selfState?.sitting
   ) {
     if (
       (!party || party.phase === "play") &&
@@ -521,6 +613,7 @@ function frame(now) {
     ) {
       const controls = currentInput();
       move(local, controls, party || fight ? 0 : yaw, dt);
+      if (!party && !fight) vertical(local, dt);
     } else {
       local.vx = 0;
       local.vz = 0;
@@ -536,7 +629,7 @@ function frame(now) {
     doll = exploration.dolls.get(selfId),
     emote =
       selfState?.emoteUntil > Date.now() + timeOffset ? selfState.emote : null;
-  let ground = terrainHeight(local.x, local.z),
+  let ground = Math.max(terrainHeight(local.x, local.z), local.y || 0),
     cameraYaw = yaw;
   if (vehicle) {
     local.x = vehicle.model.position.x;
@@ -556,7 +649,17 @@ function frame(now) {
     ground + (vehicle ? 0.9 : doll ? 0.8 : 1.45),
     local.z,
   );
-  if (third) {
+  if (vehicle && carCamera > 0) {
+    const offset = new THREE.Vector3(
+      carCamera === 1 ? -0.38 : 0,
+      carCamera === 1 ? 0.72 : 0.7,
+      carCamera === 1 ? -0.35 : -1.65,
+    )
+      .applyQuaternion(vehicle.model.quaternion)
+      .add(vehicle.model.position);
+    camera.position.lerp(offset, 1 - Math.exp(-35 * dt));
+    camera.rotation.set(pitch, cameraYaw, 0);
+  } else if (third) {
     let distance = vehicle ? 7 : doll ? 6 : 4.5;
     for (let d = 0.4; d < distance; d += 0.35)
       if (
@@ -588,12 +691,21 @@ function frame(now) {
     selfMesh.scale.setScalar(party ? 2.25 : fight ? 1.65 : 1);
     if (selfMesh.userData.partyShadow)
       selfMesh.userData.partyShadow.visible = !!party || !!fight;
-    selfMesh.position.set(local.x, terrainHeight(local.x, local.z), local.z);
+    selfMesh.position.set(
+      local.x,
+      local.y || terrainHeight(local.x, local.z),
+      local.z,
+    );
     selfMesh.rotation.z =
       fight && fight.players.find((p) => p.id === selfId)?.hp <= 0
         ? Math.PI / 2
         : 0;
-    selfMesh.rotation.y = party || fight ? selfState?.yaw || 0 : yaw;
+    selfMesh.rotation.y =
+      party || fight || selfState?.sitting ? selfState?.yaw || 0 : yaw;
+    equipment(
+      selfMesh,
+      fight?.players.find((p) => p.id === selfId),
+    );
     selfMesh.userData.animate(
       (Date.now() + timeOffset) / 1000,
       Math.hypot(local.vx, local.vz) > 0.3,
@@ -655,6 +767,10 @@ function frame(now) {
       fight && fight.players.find((p) => p.id === peer.state.id)?.hp <= 0
         ? Math.PI / 2
         : 0;
+    equipment(
+      peer.mesh,
+      fight?.players.find((p) => p.id === peer.state.id),
+    );
     peer.mesh.userData.animate(time, peer.moving, peer.state.emote);
     if (peer.mesh.userData.label) {
       const offset =
@@ -684,20 +800,45 @@ function frame(now) {
       minute = Math.floor((environment.hour % 1) * 60);
     $("#weather-hud").textContent =
       `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} · ${environment.weather[0].toUpperCase() + environment.weather.slice(1)}`;
-    const near = exploration.nearCar(local.x, local.z);
+    const jumpLabel = selfState?.vehicle
+      ? "Brake"
+      : fight
+        ? "Cast"
+        : party
+          ? "Action"
+          : "Jump";
+    if ($("#jump-button").firstChild.nodeValue !== jumpLabel)
+      $("#jump-button").firstChild.nodeValue = jumpLabel;
+    const near = exploration.nearCar(local.x, local.z),
+      context = expansion.context(selfState);
     $("#interaction-hint").hidden =
-      !entered || (!near && !vehicle && !doll && !selfState?.grabbed);
+      !entered ||
+      (!near && !vehicle && !doll && !selfState?.grabbed && !context);
     $("#interaction-hint").textContent = doll
-      ? "R — get up"
-      : vehicle
-        ? "E — exit · WASD — drive · Space — brake"
-        : selfState?.grabbed
-          ? "F — release · Q — throw"
-          : "E — enter car";
+      ? selfState?.grabbedBy
+        ? "R — break free"
+        : "R — get up"
+      : selfState?.grabbed
+        ? "F — release · Q — throw"
+        : context || (near ? "E — enter vehicle" : "E — interact");
     $("#drive-hud").hidden = !vehicle;
-    $("#drive-hud").textContent = vehicle
-      ? `${Math.round(Math.abs(vehicle.state.speed) * 3.6)} km/h`
-      : "";
+    if (vehicle) {
+      if (vehicle.driver) vehicle.driver.visible = carCamera !== 1;
+      const speed = Math.round(Math.abs(vehicle.state.speed) * 3.6),
+        health = Math.round(vehicle.state.health ?? 100),
+        mode = ["Chase", "Cockpit", "Hood"][carCamera];
+      $("#drive-hud").textContent = `${speed} km/h
+${vehicle.state.speed < -0.5 ? "R" : speed < 1 ? "N" : Math.min(6, 1 + Math.floor(speed / 24))}  •  ${mode} [C]
+Vehicle ${health}%
+E exit · Space brake`;
+      const crashed =
+        Date.now() + timeOffset - (vehicle.state.crashAt || 0) < 600;
+      $("#drive-hud").classList.toggle("crashed", crashed);
+      if (crashed) {
+        camera.position.x += Math.sin(now * 0.07) * 0.035;
+        camera.position.y += Math.cos(now * 0.08) * 0.025;
+      }
+    }
     const area = fight
       ? "Boss arena"
       : Math.abs(local.x) < 90 && Math.abs(local.z) < 90
@@ -709,7 +850,7 @@ function frame(now) {
             : biomeAt(local.x, local.z);
     $(".location").textContent = area.toUpperCase();
     $("#coordinates").textContent =
-      `${Math.round(local.x)}, ${Math.round(local.z)}`;
+      `${Math.round(local.x)}, ${Math.round(local.z)} · HP ${selfState?.hp ?? 100}${selfState?.wanted ? " · VILLAGERS ALERTED" : ""}`;
   }
   if (fight && keys.has("Space")) send({ type: "boss-fire" });
   ui.renderPreview(time);

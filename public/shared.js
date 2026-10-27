@@ -82,7 +82,62 @@ export function houseWalls(h) {
     },
   ];
 }
-export const SOLID_WALLS = [...VILLAGE_WALLS, ...HOUSES.flatMap(houseWalls)];
+export const STALLS = Array.from({ length: 6 }, (_, i) => ({
+  id: "stall-" + i,
+  x: i % 2 ? 10 : -11,
+  z: -32 + Math.floor(i / 2) * 14,
+  w: 4,
+  d: 2,
+  h: 1.05,
+  owner: i,
+  goods: ["Apple", "Pear", "Loaf", "Berry pie", "Cheese", "Honey"][i],
+  price: 5 + i,
+}));
+export const SEATS = HOUSES.flatMap((h, i) => {
+  if ([2, 3, 5].includes(i % 6)) return [];
+  return [-1.4, 1.4].map((dz, n) => ({
+    id: `seat-${i}-${n}`,
+    x: h.x - h.w * 0.25,
+    z: h.z - h.d * 0.25 + dz,
+    y: 0.55,
+    yaw: dz < 0 ? Math.PI : 0,
+  }));
+});
+export const PLAY_SPOTS = [
+  { id: "fountain", x: 0, z: 4.5, name: "Make a dramatic wish", kind: "wish" },
+  { id: "bell", x: 7, z: 8, name: "Ring the village bell", kind: "bell" },
+  { id: "dance", x: -21, z: 18, name: "Dance floor", kind: "dance" },
+  { id: "spring", x: 155, z: 115, name: "Spring pad", kind: "spring" },
+];
+export const SOLID_WALLS = [
+  ...VILLAGE_WALLS,
+  ...HOUSES.flatMap(houseWalls),
+  ...STALLS,
+];
+export function jump(p) {
+  if (p.vehicle || p.ragdoll || p.sitting || p.party || p.grabbedBy)
+    return false;
+  const ground = terrainHeight(p.x, p.z);
+  if ((p.y || ground) > ground + 0.08 || p.vy > 0) return false;
+  p.y = ground + 0.02;
+  p.vy = 8.4;
+  return true;
+}
+export function vertical(p, dt) {
+  const ground = terrainHeight(p.x, p.z);
+  p.y = Number.isFinite(p.y) ? p.y : ground;
+  if (p.y > ground + 0.001 || p.vy > 0) {
+    p.vy = (p.vy || 0) - 21 * dt;
+    p.y += p.vy * dt;
+    if (p.y <= ground) {
+      p.y = ground;
+      p.vy = 0;
+    }
+  } else {
+    p.y = ground;
+    p.vy = 0;
+  }
+}
 export function inSandbox(x, z) {
   return Math.hypot(x - SANDBOX.x, z - SANDBOX.z) < SANDBOX.radius;
 }

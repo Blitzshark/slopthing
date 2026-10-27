@@ -1,3 +1,5 @@
+import { villageLife } from "./village.js";
+import { loadout } from "./public/catalog.js";
 import { VERSION, CHANGELOG } from "./public/release.js";
 import { bossRoom } from "./bosses.js";
 import { teleportRequests } from "./social.js";
@@ -22,6 +24,8 @@ import {
   environmentAt,
   canStand,
   WORLD_LIMIT,
+  jump,
+  vertical,
 } from "./public/shared.js";
 import { sandboxPhysics } from "./physics.js";
 
@@ -39,6 +43,10 @@ const assets = new Map([
     "boss-view.js",
     "boss-rules.js",
     "extras.js",
+    "catalog.js",
+    "controls.js",
+    "expansion.js",
+    "equipment-view.js",
     "shared.js",
     "voice.js",
     "voice-processor.js",
@@ -79,6 +87,7 @@ export function createGameServer({
       },
     }),
     physics = sandboxPhysics(),
+    village = villageLife(physics),
     tp = teleportRequests(),
     boss = bossRoom({
       onVictory: (fight) => {
@@ -117,7 +126,13 @@ export function createGameServer({
     ragdoll: !!p.ragdoll,
     emote: p.emoteUntil > Date.now() ? p.emote : null,
     emoteUntil: p.emoteUntil || 0,
-    grabbed: p.grabbed || null,
+    grabbed: p.grabbed || p.grabbedPlayer || null,
+    grabbedBy: p.grabbedBy || null,
+    vy: p.vy || 0,
+    hp: p.hp || 100,
+    sitting: p.sitting || null,
+    wanted: Date.now() < (p.wantedUntil || 0),
+    punchAt: p.punchAt || 0,
   });
   const send = (ws, m) => {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 131072)
@@ -136,6 +151,16 @@ export function createGameServer({
         }
       }
   }
+  function sessionCookie(req, res, token) {
+    const proto = String(req.headers["x-forwarded-proto"] || "")
+      .split(",")[0]
+      .trim();
+    const secure = proto === "https" || req.socket.encrypted;
+    res.setHeader(
+      "Set-Cookie",
+      `session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=7776000${secure ? "; Secure" : ""}`,
+    );
+  }
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     const json = (code, body) => {
@@ -152,10 +177,15 @@ export function createGameServer({
       return json(200, { ok: true, players: players.size });
     if (path.startsWith("/api/")) {
       try {
-        if (req.method === "GET" && path === "/api/me")
-          return json(200, {
-            account: accounts.publicAccount(accounts.current(cookie(req))),
-          });
+        if (req.method === "GET" && path === "/api/me") {
+          const token = cookie(req),
+            a = accounts.current(token);
+          if (a) {
+            accounts.renew(token);
+            sessionCookie(req, res, token);
+          }
+          return json(200, { account: accounts.publicAccount(a) });
+        }
         if (req.method === "GET" && path === "/api/friends") {
           const a = accounts.current(cookie(req));
           return a
@@ -196,13 +226,7 @@ export function createGameServer({
                 )
               : await accounts.login(body.username, body.password);
           const token = accounts.session(a);
-          const secure =
-            req.headers["x-forwarded-proto"] === "https" ||
-            req.socket.encrypted;
-          res.setHeader(
-            "Set-Cookie",
-            `session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${secure ? "; Secure" : ""}`,
-          );
+          sessionCookie(req, res, token);
           return json(200, { account: accounts.publicAccount(a) });
         }
         if (path === "/api/logout") {
@@ -216,7 +240,7 @@ export function createGameServer({
             }
           res.setHeader(
             "Set-Cookie",
-            "session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+            "session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
           );
           return json(200, { ok: true });
         }
@@ -347,6 +371,10 @@ export function createGameServer({
     if (saved?.position && canStand(saved.position.x, saved.position.z))
       Object.assign(p, saved.position);
     p.home = saved?.home || null;
+    p.hp = 100;
+    p.vy = 0;
+    p.loadout = loadout(saved?.settings?.loadout);
+    p.allowGrab = saved?.settings?.allowGrab !== false;
     players.set(id, p);
     ws.playerId = id;
     send(ws, {
@@ -387,7 +415,7 @@ export function createGameServer({
         const m = JSON.parse(data),
           now = Date.now();
         if (m.type === "input" && Number.isFinite(m.yaw)) {
-          p.yaw = m.yaw % (Math.PI * 2);
+          if (!p.sitting) p.yaw = m.yaw % (Math.PI * 2);
           p.lastInput = now;
           if (Number.isFinite(m.pitch))
             p.pitch = Math.max(-1.4, Math.min(1.4, m.pitch));
@@ -426,6 +454,44 @@ export function createGameServer({
         } else if (m.type === "voice") {
           p.voice = m.enabled === true;
           if (!p.voice) broadcast({ type: "voice-left", id });
+        } else if (m.type === "jump") {
+          jump(p);
+        } else if (m.type === "loadout" && !boss.member(id)) {
+          p.loadout = loadout(m.loadout);
+          const a = accounts.current(p.token);
+          if (a) accounts.saveProfile(a, { settings: { loadout: p.loadout } });
+          send(ws, { type: "loadout", loadout: p.loadout });
+        } else if (m.type === "grab-permission") {
+          p.allowGrab = m.allow !== false;
+          const a = accounts.current(p.token);
+          if (a)
+            accounts.saveProfile(a, { settings: { allowGrab: p.allowGrab } });
+        } else if (m.type === "punch") {
+          try {
+            const result = village.punch(p, now);
+            if (result)
+              send(ws, {
+                type: "notice",
+                text: result.npc + ": " + result.text,
+              });
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (m.type === "vendor") {
+          try {
+            const result = village.trade(
+              p,
+              m.id,
+              m.steal === true,
+              accounts,
+              accounts.current(p.token),
+              now,
+            );
+            send(ws, { type: "notice", text: result.text });
+            send(ws, { type: "round-rewards" });
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
         } else if (m.type === "boss-join" && rate("bossjoin:" + id, 3, 3000)) {
           try {
             if (p.ragdoll) throw Error("Get up first.");
@@ -541,7 +607,8 @@ export function createGameServer({
           try {
             if (p.party)
               throw Error("Leave the minigame before entering a car.");
-            physics.enter(p);
+            const result = village.interact(p, physics, now);
+            send(ws, { type: "interaction", interaction: result });
             game.leave(id);
           } catch (e) {
             send(ws, { type: "notice", text: e.message });
@@ -576,7 +643,8 @@ export function createGameServer({
             if (p.ragdoll || p.vehicle)
               throw Error("Use sandbox tools on foot.");
             if (m.action === "spawn") physics.spawn(p, m.prop);
-            else if (m.action === "grab") physics.grab(p);
+            else if (m.action === "grab")
+              physics.grab(p, new Map([...players, ...village.npcs]));
             else if (m.action === "throw") physics.throwProp(p);
             else if (m.action === "clear") physics.clearProps(p);
           } catch (e) {
@@ -610,17 +678,19 @@ export function createGameServer({
       dt = Math.min((now - previous) / 1000, 0.1);
     previous = now;
     for (const p of players.values())
-      if (!p.vehicle && !p.ragdoll) {
+      if (!p.vehicle && !p.ragdoll && !p.sitting) {
         const controls = Date.now() - p.lastInput > 500 ? {} : p.input;
         if (
           !boss.control(p, controls, dt, Date.now()) &&
           !game.control(p, controls, dt, Date.now())
         )
           move(p, controls, p.yaw, dt);
-        p.y = terrainHeight(p.x, p.z);
+        if (!p.party) vertical(p, dt);
+        else p.y = terrainHeight(p.x, p.z);
         if (Math.hypot(p.vx || 0, p.vz || 0) > 0.5) p.emote = null;
       }
-    physics.tick(players, dt, Date.now());
+    village.tick(players, Date.now(), dt);
+    physics.tick(new Map([...players, ...village.npcs]), dt, Date.now());
     game.tick(players, Date.now(), dt);
     boss.tick(players, Date.now(), dt);
     if (++ticks % 2 === 0)
@@ -631,6 +701,7 @@ export function createGameServer({
         game: game.snapshot(),
         physics: physics.snapshot(),
         boss: boss.snapshot(Date.now()),
+        npcs: village.snapshot(),
         environment: environmentAt(Date.now()),
       });
   }, 1000 / 60);
@@ -653,7 +724,7 @@ export function createGameServer({
     clearInterval(cleanRate);
     accounts.close();
   });
-  return { server, wss, physics, players, boss };
+  return { server, wss, physics, players, boss, village };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { server, wss } = createGameServer();

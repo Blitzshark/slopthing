@@ -1,3 +1,4 @@
+import { loadout } from "./public/catalog.js";
 import {
   SHOP_ITEMS,
   ACCESSORY_SLOTS,
@@ -17,6 +18,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 const scrypt = promisify(scryptCallback);
 const MONTH = 30 * 24 * 60 * 60 * 1000;
+const SESSION_LIFETIME = 90 * 24 * 60 * 60 * 1000;
 export function accountStore(filename) {
   if (filename !== ":memory:")
     mkdirSync(dirname(filename), { recursive: true });
@@ -113,9 +115,25 @@ export function accountStore(filename) {
     db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(
       tokenHash(token),
       a.id,
-      Date.now() + MONTH,
+      Date.now() + SESSION_LIFETIME,
     );
     return token;
+  }
+  function renew(token) {
+    if (token)
+      db.prepare(
+        "UPDATE sessions SET expires=? WHERE token=? AND expires>?",
+      ).run(Date.now() + SESSION_LIFETIME, tokenHash(token), Date.now());
+  }
+  function spend(id, amount) {
+    if (!Number.isSafeInteger(amount) || amount < 0)
+      throw Error("Invalid price.");
+    const result = db
+      .prepare(
+        "UPDATE wallets SET coins=coins-? WHERE account_id=? AND coins>=?",
+      )
+      .run(amount, id, amount);
+    if (!result.changes) throw Error("Not enough coins.");
   }
   function logout(token) {
     if (token)
@@ -242,6 +260,9 @@ export function accountStore(filename) {
     if (home !== undefined) old.home = validPosition(home);
     if (position !== undefined) old.position = validPosition(position);
     if (settings) {
+      if (settings.loadout) old.settings.loadout = loadout(settings.loadout);
+      if (typeof settings.allowGrab === "boolean")
+        old.settings.allowGrab = settings.allowGrab;
       for (const k of ["music", "musicVolume", "mouseFree"])
         if (k in settings) {
           if (k === "musicVolume" && Number.isFinite(settings[k]))
@@ -335,6 +356,8 @@ export function accountStore(filename) {
     login,
     current,
     session,
+    renew,
+    spend,
     logout,
     rename,
     saveLook,

@@ -1,3 +1,4 @@
+import { loadout, WEAPONS, ARMORS } from "./public/catalog.js";
 import { randomUUID } from "node:crypto";
 import { BOSS_ARENA as A, BOSSES, move } from "./public/shared.js";
 import { ATTACKS, attackShapes, hitShape } from "./public/boss-rules.js";
@@ -27,12 +28,22 @@ export function bossRoom({ onVictory = () => {} } = {}) {
     if (fight.boss.id !== bossId)
       throw Error("The team is preparing another boss.");
     if (fight.members.size >= 8) throw Error("The arena team is full.");
+    const gear = loadout(p.loadout),
+      weapon = WEAPONS.find((w) => w.id === gear.weapon),
+      armor = ARMORS.find((a) => a.id === gear.armor);
     if (!fight.members.has(p.id))
       fight.members.set(p.id, {
         id: p.id,
         name: p.username,
         accountId: p.accountId,
-        hp: 100,
+        hp: armor.hp,
+        maxHp: armor.hp,
+        weapon: weapon.id,
+        armor: armor.id,
+        guard: armor.resist,
+        speed: armor.speed,
+        regen: armor.regen,
+        dodgeCooldown: armor.dodge,
         damage: 0,
         shotAt: 0,
         hitAt: 0,
@@ -95,11 +106,51 @@ export function bossRoom({ onVictory = () => {} } = {}) {
       now < fight.start ||
       !m ||
       m.hp <= 0 ||
-      now - m.shotAt < (m.bot ? 650 : 280)
+      now - m.shotAt <
+        (m.bot ? 650 : WEAPONS.find((w) => w.id === m.weapon).cooldown)
     )
       return false;
     m.shotAt = now;
-    const damage = m.bot ? 6 : 9;
+    const weapon = m.bot ? null : WEAPONS.find((w) => w.id === m.weapon);
+    let damage = m.bot ? 6 : weapon.damage;
+    if (
+      weapon?.style === "critical" &&
+      Math.floor(now / weapon.cooldown) % 4 === 0
+    )
+      damage = Math.round(damage * 1.6);
+    if (weapon?.style === "charge")
+      damage +=
+        Math.min(
+          5,
+          Math.floor(
+            Math.max(0, now - (m.previousShotAt || now) - weapon.cooldown) /
+              1000,
+          ),
+        ) * 3;
+    if (weapon?.effect === "echo" && Math.floor(now / 1000) % 3 === 0)
+      damage = Math.round(damage * 1.3);
+    if (
+      ["leech", "heal", "regen"].includes(weapon?.effect) ||
+      weapon?.style === "leech"
+    )
+      m.hp = Math.min(m.maxHp || 100, m.hp + 1.5);
+    if (weapon?.style === "support")
+      for (const ally of fight.members.values())
+        if (ally.hp > 0) ally.hp = Math.min(ally.maxHp || 100, ally.hp + 1);
+    if (["shield", "guard"].includes(weapon?.effect)) m.shieldUntil = now + 600;
+    if (weapon?.effect === "burn") fight.burnUntil = now + 1200;
+    if (weapon?.effect === "chain") damage = Math.round(damage * 1.12);
+    if (weapon?.effect === "slow" && now - (m.slowAt || 0) > 1500) {
+      m.slowAt = now;
+      fight.nextAttack = Math.min(now + 4500, fight.nextAttack + 180);
+    }
+    if (weapon?.style === "stagger" && now - (m.staggerAt || 0) > 2000) {
+      m.staggerAt = now;
+      fight.nextAttack = Math.min(now + 4800, fight.nextAttack + 300);
+    }
+    if (fight.hp / fight.maxHp < 0.3 && weapon?.style !== "pierce")
+      damage = Math.round(damage * 0.9);
+    m.previousShotAt = now;
     m.damage += damage;
     fight.hp = Math.max(0, fight.hp - damage);
     return true;
@@ -130,7 +181,7 @@ export function bossRoom({ onVictory = () => {} } = {}) {
       p.vz = 0;
       return true;
     }
-    if (input.sprint && now - m.dashAt > 3000) {
+    if (input.sprint && now - m.dashAt > (m.dodgeCooldown || 3000)) {
       m.dashAt = now;
       m.dashUntil = now + 320;
     }
@@ -144,7 +195,7 @@ export function bossRoom({ onVictory = () => {} } = {}) {
         right: input.right,
       },
       0,
-      step,
+      step * (m.speed || 1),
     );
     const dx = p.x - A.x,
       dz = p.z - A.z,
@@ -203,6 +254,7 @@ export function bossRoom({ onVictory = () => {} } = {}) {
       fight.nextAttack = now + 4500 - phase * 450;
     }
     fight.attacks = fight.attacks.filter((a) => now < a.until);
+    if (now < (fight.burnUntil || 0)) fight.hp = Math.max(0, fight.hp - dt * 3);
     const danger = fight.attacks.flatMap((a) =>
         now >= a.start ? attackShapes(a, (now - a.start) / 1000) : [],
       ),
@@ -211,6 +263,8 @@ export function bossRoom({ onVictory = () => {} } = {}) {
       );
     for (const m of fight.members.values()) {
       if (m.hp <= 0) continue;
+      if (now - m.hitAt > 4000)
+        m.hp = Math.min(m.maxHp || 100, m.hp + (m.regen || 0) * dt);
       if (m.bot) {
         const threatened = soon.some((s) => hitShape(s, m.x, m.z, 1));
         let best = { x: m.x, z: m.z, cost: Infinity };
@@ -259,7 +313,13 @@ export function bossRoom({ onVictory = () => {} } = {}) {
         now - m.hitAt > 900 &&
         danger.some((s) => hitShape(s, m.x, m.z))
       ) {
-        m.hp = Math.max(0, m.hp - (12 + phase * 3));
+        m.hp = Math.max(
+          0,
+          m.hp -
+            (12 + phase * 3) *
+              (1 - (m.guard || 0)) *
+              (now < (m.shieldUntil || 0) ? 0.6 : 1),
+        );
         m.hitAt = now;
       }
     }
@@ -280,7 +340,7 @@ export function bossRoom({ onVictory = () => {} } = {}) {
             Math.hypot(m.x - item.x, m.z - item.z) < 2,
         );
         if (m) {
-          m.hp = Math.min(100, m.hp + 30);
+          m.hp = Math.min(m.maxHp || 100, m.hp + 30);
           return false;
         }
         return true;
@@ -309,7 +369,10 @@ export function bossRoom({ onVictory = () => {} } = {}) {
         name: m.name,
         x: m.x ?? A.x,
         z: m.z ?? A.z,
-        hp: m.hp,
+        hp: Math.ceil(m.hp),
+        maxHp: m.maxHp || 100,
+        weapon: m.weapon,
+        armor: m.armor,
         bot: m.bot,
         damage: m.damage,
         shotAt: m.shotAt,

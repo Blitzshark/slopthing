@@ -1,4 +1,5 @@
 import test from "node:test";
+import { VERSION } from "../public/release.js";
 import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 import { createGameServer } from "../server.js";
@@ -427,8 +428,53 @@ test("settings saves, friends, home warps, TP consent and cooperative boss lobbi
   await waitFor(a, (m) => m.type === "state" && !m.boss);
   response = await fetch(origin + "/api/version");
   const release = await response.json();
-  assert.equal(release.version, "0.5.0");
+  assert.equal(release.version, VERSION);
   assert.ok(release.changelog.length >= 4);
   a.close();
   b.close();
+});
+test("persistent sign-in is renewed with a durable cookie and survives an actual server restart", async (t) => {
+  const { mkdtempSync, rmSync } = await import("node:fs"),
+    { tmpdir } = await import("node:os"),
+    { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "placeholder-session-"));
+  let instance;
+  async function start() {
+    instance = createGameServer({ database: join(dir, "account.sqlite") });
+    await new Promise((r) => instance.server.listen(0, "127.0.0.1", r));
+    return `http://127.0.0.1:${instance.server.address().port}`;
+  }
+  async function stop() {
+    for (const ws of instance.wss.clients) ws.terminate();
+    instance.wss.close();
+    await new Promise((r) => instance.server.close(r));
+  }
+  t.after(async () => {
+    if (instance.server.listening) await stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  let origin = await start();
+  let response = await fetch(origin + "/api/register", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Forwarded-Proto": "https, http",
+    },
+    body: JSON.stringify({
+      username: "StaySignedIn",
+      password: "long-test-password",
+    }),
+  });
+  const cookie = response.headers.get("set-cookie");
+  assert.match(cookie, /Max-Age=7776000/);
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Lax/);
+  assert.match(cookie, /Secure/);
+  const session = cookie.split(";")[0];
+  await response.json();
+  await stop();
+  origin = await start();
+  response = await fetch(origin + "/api/me", { headers: { Cookie: session } });
+  assert.equal((await response.json()).account.username, "StaySignedIn");
+  assert.match(response.headers.get("set-cookie"), /Max-Age=7776000/);
 });

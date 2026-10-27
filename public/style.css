@@ -952,3 +952,61 @@ body.boss-mode #interaction-hint {
     max-width: 88vw;
   }
 }
+#expanded-props {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-height: 250px;
+  overflow: auto;
+  margin: 15px 0;
+}
+#expanded-props button {
+  font-size: 11px;
+  padding: 8px;
+}
+#spawn-request {
+  margin: 20px 0 10px;
+}
+#loadout-summary {
+  line-height: 1.8;
+}
+#bosses label {
+  margin-top: 14px;
+}
+.keybind-badge {
+  border: 1px solid #d5e6b740;
+  border-radius: 3px;
+  padding: 2px 4px;
+  margin-left: 7px;
+  font-size: 9px;
+  opacity: 0.85;
+}
+#drive-hud {
+  min-width: 170px;
+  text-align: center;
+  font-size: 15px;
+  white-space: pre-line;
+  border: 1px solid #d3e5bd44;
+}
+#drive-hud.crashed {
+  border-color: #e9a293;
+  background: #593c36e8;
+}
+#jump-button {
+  border-color: #bfdda56b;
+}
+#toolbar {
+  gap: 5px;
+}
+#toolbar button {
+  font-size: 11px;
+  padding: 9px 11px;
+}
+#world-hint {
+  bottom: 128px;
+  font-size: 10px;
+}
+#npc-dialog p {
+  font-size: 15px;
+  line-height: 1.8;
+}

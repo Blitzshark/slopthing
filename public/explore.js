@@ -1,3 +1,4 @@
+import { PROPS } from "./catalog.js";
 import * as THREE from "/vendor/three.js";
 import {
   CHUNK_SIZE,
@@ -181,7 +182,8 @@ export function createExploration(
   function carModel(c) {
     const g = new THREE.Group();
     cuboid(g, 1.95, 0.65, 4, c.color, 0, 0.0, 0);
-    cuboid(g, 1.8, 0.65, 1.95, c.color, 0, 0.6, 0.0);
+    const hood = cuboid(g, 1.8, 0.3, 1.2, c.color, 0, 0.25, -1.3);
+    g.userData.hood = hood;
     const glass = cuboid(g, 1.84, 0.53, 1.82, "#90b2bb", 0, 0.63, -0.03);
     glass.material = new THREE.MeshStandardMaterial({
       color: "#8aaeb9",
@@ -203,22 +205,154 @@ export function createExploration(
         const hub = cylinder(g, 0.21, 0.21, 0.23, "#a5afa9", x, -0.42, z, 10);
         hub.rotation.z = Math.PI / 2;
       }
+    cuboid(g, 1.9, 0.16, 0.14, "#647176", 0, -0.2, -2.08);
+    cuboid(g, 1.9, 0.16, 0.14, "#647176", 0, -0.2, 2.08);
+    for (const side of [-1, 1]) {
+      cuboid(g, 0.04, 0.45, 1.8, c.color, side * 0.87, 0.55, 0);
+      cuboid(g, 0.05, 0.08, 0.3, "#d0d7d4", side * 0.91, 0.42, 0.25);
+      const seat = cuboid(
+        g,
+        0.65,
+        0.65,
+        0.45,
+        "#424b4a",
+        side * 0.4,
+        0.35,
+        0.35,
+      );
+    }
+    const wheel = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.025, 6, 16),
+      mat("#313b3d"),
+    );
+    wheel.position.set(-0.38, 0.48, -0.58);
+    wheel.rotation.x = 0.3;
+    g.add(wheel);
     g.userData.wheels = wheels;
     scene.add(g);
     return g;
   }
   function propModel(p) {
-    const g = new THREE.Group();
-    if (p.type === "ball") sphere(g, 0.65, "#ce9a6c");
-    else if (p.type === "barrel") {
-      cylinder(g, 0.55, 0.55, 1.3, "#7a8c87");
-      for (const y of [-0.45, 0.45])
-        cylinder(g, 0.565, 0.565, 0.06, "#3d5149", 0, y, 0);
-    } else if (p.type === "plank") cuboid(g, 3.6, 0.32, 0.8, "#b79a6c");
-    else {
-      cuboid(g, 1.3, 1.3, 1.3, "#aa8a60");
-      for (const y of [-0.5, 0.5])
-        cuboid(g, 1.35, 0.1, 1.35, "#786347", 0, y, 0);
+    const g = new THREE.Group(),
+      d = p.definition || PROPS.find((d) => d.id === p.type) || PROPS[0],
+      s = d.size,
+      c = d.color;
+    if (d.shape === "wedge") {
+      const profile = new THREE.Shape();
+      profile.moveTo(-s[2], -s[1]);
+      profile.lineTo(s[2], -s[1]);
+      profile.lineTo(s[2], s[1]);
+      profile.closePath();
+      const geo = new THREE.ExtrudeGeometry(profile, {
+        depth: s[0] * 2,
+        bevelEnabled: false,
+      });
+      geo.rotateY(Math.PI / 2);
+      geo.translate(-s[0], 0, 0);
+      shape(g, geo, c);
+    } else if (d.shape === "sphere") {
+      const ball = sphere(g, s[0], c);
+      ball.scale.set(1, s[1] / s[0], s[2] / s[0]);
+    } else if (d.shape === "cylinder") cylinder(g, s[0], s[0], s[1] * 2, c);
+    else if (d.shape === "cone") cylinder(g, 0, s[0], s[1] * 2, c);
+    else if (d.shape === "capsule") {
+      const object = shape(
+        g,
+        new THREE.CapsuleGeometry(
+          s[0],
+          Math.max(0.1, s[1] * 2 - s[0] * 2),
+          4,
+          10,
+        ),
+        c,
+      );
+      object.scale.z = s[2] / s[0];
+    } else cuboid(g, s[0] * 2, s[1] * 2, s[2] * 2, c);
+    const base = d.base,
+      scale =
+        s[0] /
+        (PROPS.find((o) => o.base === base && o.variant === 0)?.size[0] ||
+          s[0]);
+    if (base === "crate")
+      for (const y of [-s[1] * 0.78, s[1] * 0.78])
+        cuboid(
+          g,
+          s[0] * 2 + 0.04,
+          0.1 * scale,
+          s[2] * 2 + 0.04,
+          "#786347",
+          0,
+          y,
+          0,
+        );
+    if (base === "sofa") {
+      cuboid(
+        g,
+        s[0] * 2,
+        0.8 * scale,
+        0.25 * scale,
+        c,
+        0,
+        s[1] + 0.3 * scale,
+        s[2] - 0.1 * scale,
+      );
+      for (const side of [-1, 1])
+        cuboid(
+          g,
+          0.25 * scale,
+          0.5 * scale,
+          s[2] * 2,
+          c,
+          side * (s[0] - 0.1 * scale),
+          s[1],
+          0,
+        );
+    }
+    if (base === "chair" || base === "bench" || base === "table") {
+      for (const x of [-1, 1])
+        for (const z of [-1, 1])
+          cuboid(
+            g,
+            0.1 * scale,
+            s[1],
+            0.1 * scale,
+            "#5b6559",
+            x * s[0] * 0.8,
+            -s[1] * 0.5,
+            z * s[2] * 0.8,
+          );
+    }
+    if (base === "tv")
+      cuboid(g, s[0] * 1.8, s[1] * 1.7, 0.04, "#243a4d", 0, 0, -s[2] - 0.03);
+    if (base === "duck") {
+      sphere(g, 0.32 * scale, "#e5cd78", 0, s[1], -s[2] * 0.7);
+      const beak = cuboid(
+        g,
+        0.25 * scale,
+        0.09 * scale,
+        0.28 * scale,
+        "#d88f54",
+        0,
+        s[1],
+        -s[2] - 0.15,
+      );
+    }
+    if (base === "rocket")
+      cylinder(g, 0, s[0], 0.8 * scale, "#c06d61", 0, s[1] + 0.3 * scale, 0);
+    if (base === "mushroom")
+      sphere(g, s[0] * 1.7, "#b96d70", 0, s[1] * 0.7, 0, 1, 0.45, 1);
+    if (base === "chest") {
+      for (const x of [-0.45, 0.45])
+        cuboid(
+          g,
+          0.08 * scale,
+          s[1] * 2 + 0.02,
+          s[2] * 2 + 0.02,
+          "#dcc77e",
+          x * scale,
+          0,
+          0,
+        );
     }
     scene.add(g);
     return g;
@@ -267,6 +401,7 @@ export function createExploration(
           model.position.fromArray(p.position);
           model.quaternion.fromArray(p.quaternion);
           o = {
+            received: performance.now(),
             model,
             target: new THREE.Vector3(),
             rotation: new THREE.Quaternion(),
@@ -298,6 +433,7 @@ export function createExploration(
           }
         }
         o.state = p;
+        o.received = performance.now();
       }
     }
     const ids = new Set(state.ragdolls.map((d) => d.id));
@@ -322,7 +458,21 @@ export function createExploration(
     updateChunks(x, z);
     const alpha = 1 - Math.exp(-22 * dt);
     for (const o of [...cars.values(), ...props.values()]) {
-      o.model.position.lerp(o.target, alpha);
+      let target = o.target;
+      if (o.state.velocity) {
+        const lead = Math.min(0.075, (performance.now() - o.received) / 1000);
+        target = o.target
+          .clone()
+          .add(new THREE.Vector3(...o.state.velocity).multiplyScalar(lead));
+      }
+      o.model.position.lerp(target, 1 - Math.exp(-35 * dt));
+      if (o.model.userData.hood) {
+        o.model.userData.hood.rotation.x =
+          -(100 - (o.state.health ?? 100)) * 0.003;
+        o.model.userData.hood.position.y =
+          0.25 - (100 - (o.state.health ?? 100)) * 0.001;
+      }
+
       o.model.quaternion.slerp(o.rotation, alpha);
       if (o.state.speed)
         for (const wheel of o.model.userData.wheels || [])

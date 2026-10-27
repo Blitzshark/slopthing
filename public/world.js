@@ -264,6 +264,21 @@ export function human(look = DEFAULT_APPEARANCE, name = "") {
   partyShadow.visible = false;
   group.add(partyShadow);
   group.userData.partyShadow = partyShadow;
+  const mouth = shape(
+    body,
+    new THREE.TorusGeometry(0.045, 0.008, 4, 12, Math.PI),
+    "#8e5d4c",
+    0,
+    1.61,
+    -0.18,
+  );
+  mouth.rotation.z = Math.PI;
+  for (const x of [-0.075, 0.075]) {
+    const brow = cuboid(body, 0.07, 0.012, 0.02, look.hair, x, 1.8, -0.19);
+    brow.rotation.z = x < 0 ? 0.12 : -0.12;
+  }
+  for (const x of [-0.14, 0.14])
+    sphere(body, 0.105, "#272f2b", x, 0.06, -0.06, 1.05, 0.28, 1.65);
   const limbs = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
@@ -296,6 +311,8 @@ export function human(look = DEFAULT_APPEARANCE, name = "") {
       ? Math.abs(Math.sin(time * 9)) * 0.035
       : Math.sin(time * 1.8) * 0.009;
   };
+  group.userData.body = body;
+  group.userData.rightArm = limbs[1].arm;
   const animateWalk = group.userData.animate;
   group.userData.animate = (time, moving, emote = null) => {
     animateWalk(time, moving);
@@ -635,6 +652,18 @@ export function createWorld(canvas) {
             back + dz,
           );
       for (const dz of [-1.4, 1.4]) {
+        for (const dx of [-0.3, 0.3])
+          for (const legZ of [-0.27, 0.27])
+            cuboid(
+              group,
+              0.09,
+              0.46,
+              0.09,
+              "#615e49",
+              tableX + dx,
+              0.25,
+              back + dz + legZ,
+            );
         cuboid(group, 0.85, 0.1, 0.8, "#766c51", tableX, 0.5, back + dz);
         cuboid(
           group,
@@ -644,7 +673,7 @@ export function createWorld(canvas) {
           "#766c51",
           tableX,
           0.9,
-          back + dz + 0.35,
+          back + dz + (dz < 0 ? -0.35 : 0.35),
         );
       }
     }
@@ -811,6 +840,14 @@ export function createWorld(canvas) {
     );
   }
   textSign(scene, "VILLAGE GAMES", ARENA.x, 4.2, ARENA.z - 22, 12);
+  cylinder(scene, 0.5, 0.65, 1, "#b68c55", 7, 3, 8);
+  cylinder(scene, 0.12, 0.12, 3.5, "#776d54", 7, 1.75, 8);
+  textSign(scene, "RING ME · E", 7, 4.2, 8, 3);
+  cylinder(scene, 1.8, 1.8, 0.3, "#9cafc2", 155, 0.15, 115, 24);
+  cylinder(scene, 1.45, 1.45, 0.08, "#cbe6a3", 155, 0.34, 115, 24);
+  textSign(scene, "BOING", 155, 1, 116, 2);
+  const dance = cylinder(scene, 2.5, 2.5, 0.08, "#9e85a8", -21, 0.05, 18, 24);
+  textSign(scene, "DANCE · E", -21, 1.2, 18, 3);
   scene.updateMatrixWorld(true);
   const batches = new Map(),
     remove = [];
@@ -1016,12 +1053,33 @@ export function createWorld(canvas) {
         m.position.y = 1 + Math.sin(elapsed * 3) * 0.15;
       }
   }
+  let npcStates = null;
+  function ingestNPCs(states) {
+    npcStates = states;
+    for (const n of states) {
+      const i = n.index;
+      if (!villagers[i].userData.named) {
+        scene.remove(villagers[i]);
+        disposeHuman(villagers[i]);
+        villagers[i] = human(n.appearance, n.name);
+        villagers[i].userData.named = true;
+        scene.add(villagers[i]);
+      }
+    }
+  }
   function update(time) {
     villagers.forEach((v, i) => {
-      const p = npcPosition(i, time);
-      v.position.set(p.x, 0, p.z);
+      const n = npcStates?.find((n) => n.index === i);
+      const p = n || npcPosition(i, time);
+      v.visible = !n?.ragdoll;
+      v.position.lerp(new THREE.Vector3(p.x, p.y || 0, p.z), 0.28);
       v.rotation.y = p.yaw;
-      v.userData.animate(time, true);
+      v.userData.animate(
+        time,
+        n ? Math.hypot(n.vx, n.vz) > 0.15 : true,
+        n?.state === "angry" ? "point" : null,
+      );
+      if (v.userData.label) v.userData.label.lookAt(camera.position);
     });
     birds.forEach(({ b, left, right, index: i }) => {
       const t = time * 0.15 + i;
@@ -1054,6 +1112,7 @@ export function createWorld(canvas) {
   const atmosphere = createAtmosphere(scene, renderer, sun, hemi);
   return {
     atmosphere,
+    ingestNPCs,
     renderer,
     scene,
     camera,

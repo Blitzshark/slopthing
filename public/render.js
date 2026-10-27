@@ -1,0 +1,775 @@
+import * as T from "/vendor/three.js";
+import { createMap } from "./maps.js";
+import {
+  TEAM_COLORS,
+  DEFAULT_APPEARANCE,
+  weaponById,
+  clamp,
+  groundAt,
+} from "./shared.js";
+import {
+  mesh,
+  box,
+  ball,
+  tube,
+  material,
+  textSprite,
+  weaponModel,
+  bananaModel,
+  dispose,
+  createViewmodel,
+} from "./viewmodels.js";
+export function createRenderer(canvas) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(78, innerWidth / innerHeight, 0.07, 230);
+  camera.rotation.order = "YXZ";
+  scene.background = new T.Color("#b7d0d6");
+  scene.fog = new T.Fog("#bfd4d6", 80, 185);
+  const hemi = new T.HemisphereLight("#e5f3ff", "#61717b", 2.7);
+  scene.add(hemi);
+  const sun = new T.DirectionalLight("#fff0d2", 3.1);
+  sun.position.set(-35, 65, 30);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, {
+    left: -65,
+    right: 65,
+    top: 60,
+    bottom: -60,
+    near: 1,
+    far: 160,
+  });
+  sun.shadow.bias = -0.0004;
+  scene.add(sun);
+  let map = null,
+    mapKey = "",
+    world = new T.Group();
+  scene.add(world);
+  const models = new Map(),
+    shots = new Map(),
+    items = new Map(),
+    peels = new Map(),
+    zones = new Map(),
+    effects = [],
+    view = createViewmodel(renderer);
+  let selfId = null,
+    lastMapKey = "";
+  const effectMaterial = (color) =>
+    new T.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+  function floor() {
+    const m = mesh(world, new T.PlaneGeometry(104, 92), map.ground);
+    m.rotation.x = -Math.PI / 2;
+    m.receiveShadow = true;
+    for (const side of [-1, 1]) {
+      const circle = mesh(
+        world,
+        new T.CircleGeometry(7, 40),
+        TEAM_COLORS[side < 0 ? "red" : "blue"],
+        side * 44,
+        0.015,
+        0,
+      );
+      circle.rotation.x = -Math.PI / 2;
+      circle.material = new T.MeshBasicMaterial({
+        color: TEAM_COLORS[side < 0 ? "red" : "blue"],
+        transparent: true,
+        opacity: 0.19,
+        depthWrite: false,
+      });
+    }
+    const grid = new T.GridHelper(104, 26, "#d6ded6", "#d6ded6");
+    grid.position.y = 0.018;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.045;
+    world.add(grid);
+    for (const side of [-1, 1]) {
+      const sign = textSprite(
+        side < 0 ? "RED / THIS WAY TO TROUBLE" : "BLUE / PROBABLY FINE",
+        TEAM_COLORS[side < 0 ? "red" : "blue"],
+        10,
+      );
+      sign.position.set(side * 49, 5, 0);
+      world.add(sign);
+    }
+  }
+  const blocks = new Map();
+  function block(b) {
+    const g = new T.Group();
+    g.position.set(b.x, 0, b.z);
+    world.add(g);
+    let color =
+      b.color ||
+      (b.destructible
+        ? map.accent
+        : b.kind === "boundary"
+          ? map.wall
+          : ["platform", "diner"].includes(b.kind)
+            ? map.wall
+            : "#708796");
+    if (b.ramp) {
+      const p = new T.Shape();
+      p.moveTo(-b.d / 2, 0);
+      p.lineTo(b.d / 2, 0);
+      p.lineTo(b.reverse ? -b.d / 2 : b.d / 2, b.h);
+      p.closePath();
+      const geo = new T.ExtrudeGeometry(p, { depth: b.w, bevelEnabled: false });
+      geo.rotateY(-Math.PI / 2);
+      geo.translate(b.w / 2, 0, 0);
+      mesh(g, geo, color);
+    } else box(g, b.w, b.h, b.d, color, 0, b.y ?? b.h / 2, 0);
+    if (b.kind === "container") {
+      for (let i = 0; i < Math.floor(b.w); i++) {
+        box(
+          g,
+          0.07,
+          b.h - 0.3,
+          b.d + 0.05,
+          "#000000",
+          -b.w / 2 + i + 0.5,
+          b.h / 2,
+          0,
+        ).material = material(b.color === "#a96d67" ? "#95645f" : "#637d93");
+      }
+      for (const side of [-1, 1])
+        box(g, b.w, 0.1, b.d + 0.06, "#bdc4bd", 0, 0.15 + side * 0.02, 0);
+      const sign = textSprite("FRAGILE / IT IS YOU", "#eddfba", 4);
+      sign.position.set(0, 2, b.d / 2 + 0.04);
+      g.add(sign);
+    }
+    if (b.kind === "diner") {
+      for (const side of [-1, 1])
+        for (let i = 0; i < 4; i++) {
+          box(
+            g,
+            3,
+            2,
+            0.035,
+            "#82b9c5",
+            -8 + i * 5,
+            2.8,
+            side * (b.d / 2 + 0.02),
+          );
+          box(
+            g,
+            3.2,
+            0.12,
+            0.3,
+            "#f1dbb2",
+            -8 + i * 5,
+            1.7,
+            side * (b.d / 2 + 0.1),
+          );
+        }
+      box(g, b.w + 0.5, 0.4, b.d + 0.5, "#d98372", 0, b.h + 0.18, 0);
+      const label = textSprite("LAST MEAL DINER", "#ffe0a9", 10);
+      label.position.set(0, b.h + 1, b.d / 2);
+      g.add(label);
+    }
+    if (b.kind === "module") {
+      box(g, b.w + 0.2, 0.2, b.d + 0.2, "#9bd9d9", 0, b.h - 0.2, 0);
+      for (let i = 0; i < 3; i++)
+        box(g, 2, 1.3, 0.08, "#325e78", -3.5 + i * 3.5, 2, b.d / 2 + 0.06);
+    }
+    if (["crate", "vent", "reactor"].includes(b.kind)) {
+      for (const side of [-1, 1])
+        box(
+          g,
+          b.w + 0.035,
+          0.1,
+          b.d + 0.035,
+          b.kind === "crate" ? "#947255" : "#b0c1c1",
+          0,
+          b.h * (side < 0 ? 0.17 : 0.83),
+          0,
+        );
+      if (b.kind === "vent")
+        for (let i = 0; i < 5; i++)
+          box(
+            g,
+            b.w * 0.7,
+            0.065,
+            0.03,
+            "#405568",
+            0,
+            0.4 + i * 0.3,
+            b.d / 2 + 0.03,
+          );
+      if (b.kind === "reactor") ball(g, 0.55, "#a8e2d9", 0, b.h + 0.25, 0);
+    }
+    if (b.kind === "barrel") {
+      g.children[0].visible = false;
+      for (const side of [-1, 1]) {
+        const m = mesh(
+          g,
+          new T.CylinderGeometry(b.w * 0.22, b.w * 0.24, b.h, 14),
+          color,
+          side * b.w * 0.22,
+          b.h / 2,
+          0,
+        );
+        for (const y of [b.h * 0.2, b.h * 0.8])
+          mesh(
+            g,
+            new T.TorusGeometry(b.w * 0.24, 0.045, 6, 16),
+            "#667b7b",
+            side * b.w * 0.22,
+            y,
+            0,
+          ).rotation.x = Math.PI / 2;
+      }
+    }
+    if (b.kind === "car") {
+      box(g, b.w * 0.7, 0.9, b.d * 0.9, "#7aa9b3", 0, b.h + 0.25, 0);
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          const tyre = mesh(
+            g,
+            new T.CylinderGeometry(0.5, 0.5, 0.25, 12),
+            "#2f414b",
+            x * b.w * 0.4,
+            0.45,
+            z * b.d * 0.35,
+          );
+          tyre.rotation.z = Math.PI / 2;
+        }
+    }
+    if (b.kind === "boundary")
+      for (let i = -b.w / 2 + 3; i < b.w / 2; i += 8)
+        box(g, 0.3, b.h + 0.4, b.d + 0.15, "#96a6a6", i, b.h / 2, 0);
+    blocks.set(b.id, g);
+  }
+  function build(info) {
+    map = createMap(info.id, info.seed);
+    map.destroyed = info.destroyed || [];
+    scene.remove(world);
+    dispose(world);
+    world = new T.Group();
+    scene.add(world);
+    blocks.clear();
+    zones.clear();
+    for (const o of [...shots.values(), ...items.values(), ...peels.values()]) {
+      scene.remove(o.model);
+      dispose(o.model);
+    }
+    shots.clear();
+    items.clear();
+    peels.clear();
+    scene.background.set(map.sky);
+    scene.fog.color.set(map.fog);
+    hemi.intensity = map.id === "moon" ? 2.3 : 2.7;
+    sun.intensity = map.id === "moon" ? 2 : 3.1;
+    floor();
+    for (const b of map.boxes) block(b);
+    for (const d of map.decor) {
+      if (d.kind === "crane") {
+        for (const x of [-2, 2])
+          box(world, 0.5, 18, 0.5, "#e1b866", d.x + x, 9, d.z);
+        box(world, 24, 0.5, 1, "#dbb56b", d.x + 7, 18, d.z);
+        box(world, 0.05, 10, 0.05, "#5f7276", d.x + 17, 13, d.z);
+        box(world, 3, 1, 2, "#c3a263", d.x + 17, 7.5, d.z);
+      } else if (d.kind === "tower") {
+        box(world, 5, 15, 5, "#8996a3", d.x, 7.5, d.z);
+        for (let i = 0; i < 5; i++)
+          box(world, 5.1, 0.35, 5.1, "#b4c3cd", d.x, 2 + i * 3, d.z);
+      } else if (d.kind === "billboard") {
+        box(world, 0.4, 12, 0.4, "#8e857b", d.x, 6, d.z);
+        const sign = textSprite("REGRET / NEXT EXIT", "#f2d5b0", 12);
+        sign.position.set(d.x, 12, d.z);
+        world.add(sign);
+      } else {
+        tube(world, 0.3, 5, "#a5b8c8", d.x, 6, d.z);
+        const dish = mesh(
+          world,
+          new T.SphereGeometry(3, 16, 10, 0, Math.PI * 2, 0, 0.7),
+          "#d1d9dd",
+          d.x,
+          8,
+          d.z,
+        );
+        dish.rotation.z = 0.5;
+      }
+    }
+    for (let i = 0; i < 20; i++) {
+      const a = (i * Math.PI) / 10,
+        r = 76 + Math.sin(i) * 10,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r;
+      if (map.id === "diner") {
+        const rock = mesh(
+          world,
+          new T.DodecahedronGeometry(8 + (i % 4) * 2, 0),
+          "#ac977c",
+          x,
+          5,
+          z,
+        );
+        rock.scale.y = 1.5;
+      } else if (map.id === "moon") {
+        const rock = mesh(
+          world,
+          new T.DodecahedronGeometry(5 + (i % 3), 0),
+          "#687489",
+          x,
+          3,
+          z,
+        );
+      } else {
+        box(
+          world,
+          7 + (i % 3),
+          10 + ((i * 7) % 23),
+          8,
+          "#7f95a5",
+          x,
+          (10 + ((i * 7) % 23)) / 2,
+          z,
+        );
+      }
+    }
+    if (map.id === "moon") {
+      const planet = ball(world, 19, "#b3a5c9", -55, 62, -95);
+      const ring = mesh(
+        world,
+        new T.TorusGeometry(26, 0.5, 6, 80),
+        "#d0b8ce",
+        -55,
+        62,
+        -95,
+      );
+      ring.rotation.x = 1.3;
+    }
+    const label = textSprite(map.name.toUpperCase(), map.accent, 15);
+    label.position.set(0, 10, -44);
+    world.add(label);
+    for (const p of map.jumpPads) {
+      const pad = mesh(
+        world,
+        new T.CylinderGeometry(1.8, 2, 0.25, 24),
+        "#8bdbce",
+        p.x,
+        0.13,
+        p.z,
+      );
+      const sign = textSprite("↑", map.accent, 1);
+      sign.position.set(p.x, 1, p.z);
+      world.add(sign);
+    }
+  }
+  function human(p) {
+    const g = new T.Group(),
+      look = { ...DEFAULT_APPEARANCE, ...p.appearance },
+      team = TEAM_COLORS[p.team],
+      limbs = [];
+    ball(g, 0.31, look.pants, 0, 0.83, 0, 1, 0.65, 0.8);
+    mesh(g, new T.CapsuleGeometry(0.28, 0.35, 5, 12), look.shirt, 0, 1.14, 0);
+    box(g, 0.49, 0.39, 0.16, "#425562", 0, 1.16, -0.19);
+    box(g, 0.1, 0.33, 0.02, team, 0, 1.18, -0.28);
+    for (const x of [-0.21, 0.21])
+      box(g, 0.06, 0.5, 0.045, "#d2c6a5", x, 1.15, -0.21);
+    ball(g, 0.22, look.skin, 0, 1.66, 0, 1, 1.12, 0.95);
+    ball(g, 0.24, look.hair, 0, 1.77, 0.025, 1, 0.56, 1);
+    for (const x of [-0.22, 0.22]) ball(g, 0.055, look.skin, x, 1.66, 0);
+    box(g, 0.34, 0.09, 0.045, "#233947", 0, 1.7, -0.19);
+    box(g, 0.29, 0.04, 0.012, team, 0, 1.7, -0.217);
+    ball(g, 0.04, look.skin, 0, 1.61, -0.21);
+    box(g, 0.09, 0.018, 0.01, "#79584b", 0, 1.54, -0.2);
+    for (const side of [-1, 1]) {
+      const leg = new T.Group();
+      leg.position.set(side * 0.17, 0.8, 0);
+      g.add(leg);
+      mesh(
+        leg,
+        new T.CapsuleGeometry(0.105, 0.24, 4, 9),
+        look.pants,
+        0,
+        -0.2,
+        0,
+      );
+      mesh(
+        leg,
+        new T.CapsuleGeometry(0.09, 0.23, 4, 9),
+        look.pants,
+        0,
+        -0.52,
+        0,
+      );
+      ball(leg, 0.115, "#394c59", 0, -0.72, -0.06, 1, 0.6, 1.6);
+      box(leg, 0.19, 0.14, 0.06, "#778b94", 0, -0.35, -0.09);
+      limbs.push(leg);
+      const arm = new T.Group();
+      arm.position.set(side * 0.4, 1.35, 0);
+      g.add(arm);
+      mesh(
+        arm,
+        new T.CapsuleGeometry(0.09, 0.2, 4, 9),
+        look.shirt,
+        0,
+        -0.16,
+        0,
+      );
+      mesh(
+        arm,
+        new T.CapsuleGeometry(0.075, 0.19, 4, 9),
+        look.skin,
+        0,
+        -0.4,
+        -0.03,
+      );
+      ball(arm, 0.09, "#445461", 0, -0.55, -0.04);
+      arm.rotation.x = -0.65;
+      arm.rotation.z = side * 0.08;
+      limbs.push(arm);
+    }
+    box(g, 0.34, 0.4, 0.16, "#475e65", 0, 1.14, 0.24);
+    const name = textSprite(p.username, team, 2.3);
+    name.position.y = 2.15;
+    g.add(name);
+    g.userData = { limbs, name, weapon: null, weaponId: null };
+    scene.add(g);
+    return g;
+  }
+  function syncMap(state) {
+    const key = state.map.id + ":" + state.map.seed;
+    if (mapKey !== key) {
+      mapKey = key;
+      build(state.map);
+    }
+    map.destroyed = state.map.destroyed || [];
+    for (const [id, g] of blocks) g.visible = !map.destroyed.includes(id);
+  }
+  function syncObjects(list, store, make) {
+    const ids = new Set(list.map((p) => p.id));
+    for (const [id, o] of store)
+      if (!ids.has(id)) {
+        scene.remove(o.model);
+        dispose(o.model);
+        store.delete(id);
+      }
+    for (const p of list) {
+      let o = store.get(p.id);
+      if (!o || o.weapon !== p.weapon) {
+        if (o) {
+          scene.remove(o.model);
+          dispose(o.model);
+        }
+        o = { model: make(p), state: p, weapon: p.weapon };
+        scene.add(o.model);
+        store.set(p.id, o);
+      }
+      o.state = p;
+    }
+  }
+  function ingest(state, id) {
+    selfId = id;
+    syncMap(state);
+    const ids = new Set(state.players.map((p) => p.id));
+    for (const [id, o] of models)
+      if (!ids.has(id)) {
+        scene.remove(o.model);
+        dispose(o.model);
+        models.delete(id);
+      }
+    for (const p of state.players) {
+      if (p.id === id) continue;
+      let o = models.get(p.id);
+      const key = JSON.stringify(p.appearance) + p.team;
+      if (!o || o.look !== key) {
+        if (o) {
+          scene.remove(o.model);
+          dispose(o.model);
+        }
+        o = { model: human(p), look: key, state: p };
+        o.model.position.set(p.x, p.y, p.z);
+        models.set(p.id, o);
+      }
+      o.state = p;
+      const data = o.model.userData;
+      if (data.weaponId !== p.weapon) {
+        if (data.weapon) {
+          o.model.remove(data.weapon);
+          dispose(data.weapon);
+        }
+        data.weapon = weaponModel(p.weapon);
+        data.weapon.scale.setScalar(0.65);
+        data.weapon.position.set(0.25, 1.11, -0.42);
+        o.model.add(data.weapon);
+        data.weaponId = p.weapon;
+      }
+    }
+    syncObjects(state.projectiles, shots, (p) => {
+      const w = weaponById(p.weapon),
+        g = new T.Group();
+      if (p.weapon === "banana" || p.weapon === "peel") {
+        g.add(bananaModel());
+      } else if (p.weapon === "egg") {
+        ball(g, 0.24, "#fff0cc", 0, 0, 0, 0.8, 1.2, 0.8);
+        ball(g, 0.04, "#d0bc82", 0.12, 0.08, 0.13);
+      } else if (p.weapon === "duck") {
+        ball(g, 0.2, w.color, 0, 0, 0);
+        ball(g, 0.12, w.color, 0, 0.15, -0.15);
+      } else if (p.weapon === "toast") box(g, 0.28, 0.3, 0.09, w.color);
+      else {
+        ball(g, 0.12, w.color);
+        tube(g, 0.08, 0.35, w.color, 0, 0, 0.16);
+      }
+      return g;
+    });
+    syncObjects(state.hazards, peels, (p) => {
+      const g = bananaModel();
+      g.scale.setScalar(1.7);
+      return g;
+    });
+    syncObjects(state.pickups, items, (p) => {
+      const g = new T.Group(),
+        w = weaponById(p.weapon),
+        m = weaponModel(p.weapon);
+      m.scale.setScalar(0.8);
+      m.position.y = 1.1;
+      g.add(m);
+      const ring = mesh(g, new T.TorusGeometry(0.8, 0.035, 6, 28), w.color);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.07;
+      const beam = mesh(
+        g,
+        new T.CylinderGeometry(0.08, 0.3, 1.1, 10),
+        w.color,
+        0,
+        0.55,
+        0,
+      );
+      beam.material = new T.MeshBasicMaterial({
+        color: w.color,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+      });
+      g.userData.weapon = m;
+      return g;
+    });
+    for (const [i, z] of state.zones.entries()) {
+      let o = zones.get(z.id);
+      if (!o) {
+        const g = new T.Group(),
+          ring = mesh(g, new T.TorusGeometry(6, 0.1, 6, 50), "#d0d7b6");
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.08;
+        const text = textSprite(z.id, "#ffffff", 2);
+        text.position.y = 3;
+        g.add(text);
+        world.add(g);
+        o = { model: g, ring, text };
+        zones.set(z.id, o);
+      }
+      o.model.position.set(z.x, groundAt(map, z.x, z.z), z.z);
+      o.model.visible = state.mode === "secure" || i === state.front;
+      o.ring.material = material(z.owner ? TEAM_COLORS[z.owner] : "#e5d5a1");
+      o.model.userData.contested = z.contested;
+    }
+  }
+  function spawnEffect(m, duration = 0.5, velocity = null) {
+    scene.add(m);
+    effects.push({ model: m, life: duration, max: duration, velocity });
+  }
+  function event(e, me) {
+    if (e.type === "shot" && e.id === selfId) view.fire();
+    if (e.type === "melee" && e.id === selfId) view.melee();
+    if (e.type === "tracer") {
+      const points = [
+          new T.Vector3(e.from.x, e.from.y, e.from.z),
+          new T.Vector3(e.to.x, e.to.y, e.to.z),
+        ],
+        geometry = new T.BufferGeometry().setFromPoints(points),
+        line = new T.Line(
+          geometry,
+          new T.LineBasicMaterial({
+            color: e.color,
+            transparent: true,
+            opacity: 0.75,
+          }),
+        );
+      spawnEffect(line, 0.09);
+      const spark = ball(new T.Group(), 0.09, e.color);
+      spark.position.set(e.to.x, e.to.y, e.to.z);
+      spark.material = effectMaterial(e.color);
+      spawnEffect(spark, 0.15);
+    }
+    if (e.type === "blast") {
+      const m = new T.Mesh(
+        new T.SphereGeometry(1, 16, 12),
+        effectMaterial(e.color),
+      );
+      m.position.set(e.x, e.y, e.z);
+      m.userData.radius = e.radius;
+      spawnEffect(m, 0.65);
+      for (let i = 0; i < 12; i++) {
+        const bit = new T.Mesh(
+          new T.BoxGeometry(0.14, 0.14, 0.14),
+          effectMaterial(["#f5df89", "#eea1b2", "#9de0d4"][i % 3]),
+        );
+        bit.position.copy(m.position);
+        spawnEffect(bit, 0.8, {
+          x: (Math.random() - 0.5) * 12,
+          y: 3 + Math.random() * 6,
+          z: (Math.random() - 0.5) * 12,
+        });
+      }
+    }
+    if (e.type === "break") {
+      for (let i = 0; i < 8; i++) {
+        const m = new T.Mesh(
+          new T.BoxGeometry(0.3, 0.3, 0.3),
+          material(e.color),
+        );
+        m.position.set(e.x, e.y, e.z);
+        spawnEffect(m, 1.3, {
+          x: (Math.random() - 0.5) * 9,
+          y: 2 + Math.random() * 6,
+          z: (Math.random() - 0.5) * 9,
+        });
+      }
+    }
+  }
+  function render(dt, local, self, state, options = {}) {
+    const time = performance.now() / 1000,
+      now = options.now || Date.now();
+    if (!map) return;
+    for (const o of models.values()) {
+      const p = o.state;
+      const target = new T.Vector3(p.x, p.y - (p.crouch ? 0.35 : 0), p.z);
+      o.model.position.lerp(target, 1 - Math.exp(-18 * dt));
+      const diff = Math.atan2(
+        Math.sin(p.yaw - o.model.rotation.y),
+        Math.cos(p.yaw - o.model.rotation.y),
+      );
+      o.model.rotation.y += diff * (1 - Math.exp(-20 * dt));
+      o.model.rotation.z =
+        p.hp <= 0
+          ? Math.min(1.5, (now - (p.respawnAt - 3200)) / 500)
+          : now < p.stunnedUntil
+            ? 0.6
+            : 0;
+      const speed = Math.hypot(p.vx, p.vz),
+        limbs = o.model.userData.limbs;
+      limbs[0].rotation.x = Math.sin(time * 10) * Math.min(0.65, speed * 0.07);
+      limbs[1].rotation.x = -limbs[0].rotation.x;
+      limbs[2].rotation.x = -0.8 + p.pitch * 0.5;
+      limbs[3].rotation.x = -0.8 + p.pitch * 0.5;
+      o.model.userData.name.visible =
+        p.team === self?.team || Math.hypot(p.x - local.x, p.z - local.z) < 12;
+      o.model.visible = p.hp > 0 || now < p.respawnAt;
+    }
+    for (const o of shots.values()) {
+      const p = o.state;
+      o.model.position.set(p.x, p.y, p.z);
+      o.model.rotation.x += dt * 5;
+      o.model.rotation.y += dt * 3;
+    }
+    for (const o of peels.values())
+      o.model.position.set(
+        o.state.x,
+        groundAtRender(o.state.x, o.state.z) + 0.13,
+        o.state.z,
+      );
+    for (const o of items.values()) {
+      o.model.position.set(
+        o.state.x,
+        groundAtRender(o.state.x, o.state.z),
+        o.state.z,
+      );
+      o.model.userData.weapon.rotation.y = time * 0.8;
+      o.model.userData.weapon.position.y = 1.15 + Math.sin(time * 2) * 0.13;
+    }
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const e = effects[i];
+      e.life -= dt;
+      if (e.life <= 0) {
+        scene.remove(e.model);
+        dispose(e.model);
+        if (e.model.material?.transparent) e.model.material.dispose();
+        effects.splice(i, 1);
+        continue;
+      }
+      if (e.model.userData.radius)
+        e.model.scale.setScalar(
+          0.4 + (1 - e.life / e.max) * e.model.userData.radius,
+        );
+      if (e.model.material?.transparent)
+        e.model.material.opacity = (e.life / e.max) * 0.55;
+      if (e.velocity) {
+        e.model.position.x += e.velocity.x * dt;
+        e.model.position.z += e.velocity.z * dt;
+        e.velocity.y -= 12 * dt;
+        e.model.position.y += e.velocity.y * dt;
+        e.model.rotation.x += dt * 5;
+      }
+    }
+    if (self?.active) {
+      const eye = self.hp > 0 ? (self.crouch ? 1.15 : 1.6) : 0.65;
+      camera.position.set(local.x, local.y + eye, local.z);
+      camera.rotation.set(
+        options.pitch || 0,
+        options.yaw || 0,
+        now < (self.stunnedUntil || 0) ? Math.sin(time * 15) * 0.1 : 0,
+      );
+      camera.fov +=
+        ((options.aim ? 60 : 78) - camera.fov) * (1 - Math.exp(-14 * dt));
+    } else {
+      camera.position.set(-26, 14, 34);
+      camera.lookAt(0, 1, 0);
+    }
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    if (self?.active && self.hp > 0)
+      view.render(self, {
+        dt,
+        time,
+        aim: options.aim,
+        moving: Math.hypot(local.vx || 0, local.vz || 0) > 1,
+        now,
+      });
+  }
+  function groundAtRender(x, z) {
+    let h = 0;
+    for (const b of map.boxes)
+      if (
+        !map.destroyed.includes(b.id) &&
+        Math.abs(x - b.x) < b.w / 2 &&
+        Math.abs(z - b.z) < b.d / 2 &&
+        !b.ramp
+      )
+        h = Math.max(h, (b.y ?? b.h / 2) + b.h / 2);
+    return h;
+  }
+  addEventListener("resize", () => {
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  return {
+    renderer,
+    camera,
+    scene,
+    ingest,
+    event,
+    render,
+    getMap: () => map,
+    models,
+    view,
+  };
+}

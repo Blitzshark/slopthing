@@ -1,6 +1,6 @@
 {
   "name": "placeholder",
-  "version": "0.6.1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,6 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
-    "cannon-es": "0.20.0",
     "three": "0.180.0",
     "ws": "8.22.0"
   }

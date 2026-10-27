@@ -213,6 +213,10 @@ export const DEFAULT_APPEARANCE = {
   pants: "#394a60",
   hair: "#392920",
   hairStyle: "short",
+  hat: "none",
+  face: "none",
+  back: "none",
+  neck: "none",
 };
 export const HAIR_STYLES = ["short", "long", "bald"];
 export function appearance(value = {}) {
@@ -221,6 +225,12 @@ export function appearance(value = {}) {
     if (typeof value[key] === "string" && /^#[0-9a-f]{6}$/i.test(value[key]))
       out[key] = value[key];
   if (HAIR_STYLES.includes(value.hairStyle)) out.hairStyle = value.hairStyle;
+  for (const slot of ACCESSORY_SLOTS)
+    if (
+      value[slot] === "none" ||
+      SHOP_ITEMS.some((item) => item.slot === slot && item.id === value[slot])
+    )
+      out[slot] = value[slot];
   return out;
 }
 const TYPES = [
@@ -426,4 +436,197 @@ export function cachedDecorations(cx, cz) {
     decorationCache.set(key, chunkDecorations(cx, cz));
   }
   return decorationCache.get(key);
+}
+
+export const SHOP_ITEMS = [
+  {
+    id: "cap",
+    name: "Canvas cap",
+    slot: "hat",
+    price: 40,
+    icon: "🧢",
+    description: "A blue cap with a curved brim.",
+  },
+  {
+    id: "crown",
+    name: "Gold crown",
+    slot: "hat",
+    price: 150,
+    icon: "👑",
+    description: "A crown for the winner’s circle.",
+  },
+  {
+    id: "halo",
+    name: "Halo",
+    slot: "hat",
+    price: 120,
+    icon: "✦",
+    description: "A floating golden halo.",
+  },
+  {
+    id: "glasses",
+    name: "Sunglasses",
+    slot: "face",
+    price: 60,
+    icon: "🕶",
+    description: "Dark lenses and gold frames.",
+  },
+  {
+    id: "backpack",
+    name: "Trail pack",
+    slot: "back",
+    price: 90,
+    icon: "🎒",
+    description: "A red backpack for exploring.",
+  },
+  {
+    id: "wings",
+    name: "Paper wings",
+    slot: "back",
+    price: 180,
+    icon: "🪽",
+    description: "Folded ivory wings.",
+  },
+  {
+    id: "scarf",
+    name: "Red scarf",
+    slot: "neck",
+    price: 50,
+    icon: "🧣",
+    description: "A warm scarf with a trailing end.",
+  },
+  {
+    id: "bowtie",
+    name: "Bow tie",
+    slot: "neck",
+    price: 70,
+    icon: "🎀",
+    description: "A violet bow tie.",
+  },
+];
+export const ACCESSORY_SLOTS = ["hat", "face", "back", "neck"];
+export const GAME_PRESENTATION = {
+  coin: {
+    title: "Pocket Parade",
+    camera: "top",
+    example:
+      "Sweep through the coins. Grab as many as you can before time runs out.",
+    controls: "WASD / arrows — move",
+    goal: "Most coins wins",
+    color: "#e2b756",
+  },
+  checkpoint: {
+    title: "Garden Dash",
+    camera: "angled",
+    example:
+      "Follow the glowing flags in order. The next flag appears when you reach one.",
+    controls: "WASD / arrows — move",
+    goal: "Most checkpoints wins",
+    color: "#79bcb0",
+  },
+  survival: {
+    title: "Marble Mayhem",
+    camera: "angled",
+    example: "Keep away from the rolling marbles. Three hits and you are out!",
+    controls: "WASD / arrows — dodge",
+    goal: "Survive and avoid hits",
+    color: "#df8d8d",
+  },
+  zone: {
+    title: "Spotlight Shuffle",
+    camera: "top",
+    example: "Chase the spotlight and stay inside it to earn points.",
+    controls: "WASD / arrows — move",
+    goal: "Most time in the spotlight wins",
+    color: "#a8c97d",
+  },
+  color: {
+    title: "Color Scramble",
+    camera: "top",
+    example:
+      "Watch the color call, then find a matching tile before the buzzer.",
+    controls: "WASD / arrows — move",
+    goal: "Reach the called color",
+    color: "#b39acb",
+  },
+  memory: {
+    title: "Follow That Path",
+    camera: "top",
+    example:
+      "Remember the five numbered markers. Visit them in order after they disappear.",
+    controls: "WASD / arrows — move",
+    goal: "Remember the route",
+    color: "#80b9d4",
+  },
+  reaction: {
+    title: "Ready, Steady, Snap!",
+    camera: "side",
+    example: "Wait for GO, then press Space. Pressing early loses points.",
+    controls: "Space — react",
+    goal: "Fastest reactions win",
+    color: "#e5b07c",
+  },
+  sprint: {
+    title: "Back-and-Forth",
+    camera: "side",
+    example:
+      "Race between the two gates. Every completed crossing scores a point.",
+    controls: "A / D or left / right — run",
+    goal: "Most crossings wins",
+    color: "#9ebce0",
+  },
+  orbit: {
+    title: "Round We Go",
+    camera: "top",
+    example: "Stay inside the moving ring as it travels around the arena.",
+    controls: "WASD / arrows — move",
+    goal: "Stay with the ring",
+    color: "#b5c97d",
+  },
+};
+export function roundPhase(round, now) {
+  if (!round) return "none";
+  if (round.results || now >= round.end) return "results";
+  if (now >= round.start) return "play";
+  return now >= round.start - 3000 ? "countdown" : "intro";
+}
+export function partyInput(input, type) {
+  if (type === "reaction") return {};
+  return {
+    forward: type === "sprint" ? false : !!input.forward,
+    backward: type === "sprint" ? false : !!input.backward,
+    left: !!input.left,
+    right: !!input.right,
+  };
+}
+export function environmentAt(now) {
+  const dayLength = 18 * 60 * 1000,
+    phase = (((now % dayLength) + dayLength) % dayLength) / dayLength;
+  const hour = (phase * 24 + 6) % 24,
+    altitude = Math.sin(phase * Math.PI * 2),
+    daylight = Math.max(0.04, Math.min(1, (altitude + 0.12) / 0.85));
+  const period = 4 * 60 * 1000,
+    index = Math.floor(now / period),
+    cycle = ((index % 8) + 8) % 8;
+  const weather = [
+    "clear",
+    "cloudy",
+    "rain",
+    "clear",
+    "snow",
+    "cloudy",
+    "rain",
+    "storm",
+  ][cycle];
+  const within = (((now % period) + period) % period) / period,
+    fade = Math.min(1, within / 0.08, (1 - within) / 0.08);
+  return {
+    hour,
+    phase,
+    altitude,
+    daylight,
+    weather,
+    intensity: Math.max(0, fade),
+    weatherEndsAt: (index + 1) * period,
+  };
 }

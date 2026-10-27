@@ -3,6 +3,9 @@ import { createWorld } from "./world.js";
 import {
   move,
   GAMES,
+  GAME_PRESENTATION,
+  roundPhase,
+  partyInput,
   terrainHeight,
   biomeAt,
   ARENA,
@@ -57,6 +60,16 @@ function notify(text) {
 function send(m) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
 }
+function partyState() {
+  const member = round?.players.find((p) => p.id === selfId);
+  return member
+    ? {
+        member,
+        game: GAMES.find((g) => g.id === round.id),
+        phase: roundPhase(round, Date.now() + timeOffset),
+      }
+    : null;
+}
 function active() {
   return (
     entered &&
@@ -69,8 +82,9 @@ function active() {
   );
 }
 function currentInput() {
-  const allowed = active();
-  return {
+  const party = partyState();
+  const allowed = active() && (!party || party.phase === "play");
+  const input = {
     forward: allowed && (keys.has("KeyW") || keys.has("ArrowUp")),
     backward: allowed && (keys.has("KeyS") || keys.has("ArrowDown")),
     left: allowed && (keys.has("KeyA") || keys.has("ArrowLeft")),
@@ -78,9 +92,15 @@ function currentInput() {
     sprint: allowed && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
     brake: allowed && keys.has("Space"),
   };
+  return party ? partyInput(input, party.game.type) : input;
 }
 function input() {
-  send({ type: "input", yaw, pitch, ...currentInput() });
+  send({
+    type: "input",
+    yaw: partyState() ? 0 : yaw,
+    pitch,
+    ...currentInput(),
+  });
 }
 function release() {
   keys.clear();
@@ -96,7 +116,7 @@ async function resume() {
   entered = true;
   $("#menu").hidden = true;
   $("#resume").hidden = true;
-  if (!mouseFree) {
+  if (!mouseFree && !partyState()) {
     try {
       await canvas.requestPointerLock();
     } catch {
@@ -156,7 +176,7 @@ function updateSelf(p) {
       scene.remove(selfMesh);
       world.disposeHuman(selfMesh);
     }
-    selfMesh = world.human(p.appearance);
+    selfMesh = world.human(p.appearance, "YOU");
     scene.add(selfMesh);
     selfLookKey = key;
   }
@@ -257,6 +277,7 @@ function connect() {
       voice.sync(m.players);
       const member = round?.players.some((p) => p.id === selfId);
       if (member && !wasMember) {
+        document.exitPointerLock?.();
         ui.gameJoined();
         notify("Round joined.");
       }
@@ -269,6 +290,7 @@ function connect() {
     else if (m.type === "voice-left") voice.remove(m.id);
     else if (m.type === "notice") notify(m.text);
     else if (m.type === "game") round = m.game;
+    else if (m.type === "round-rewards") ui.refreshAccount().catch(() => {});
   });
   socket.addEventListener("close", () => {
     connected = false;
@@ -312,7 +334,11 @@ document.addEventListener("pointerlockchange", () => {
   release();
 });
 document.addEventListener("mousemove", (e) => {
-  if (!active() || (!dragLook && document.pointerLockElement !== canvas))
+  if (
+    partyState() ||
+    !active() ||
+    (!dragLook && document.pointerLockElement !== canvas)
+  )
     return;
   yaw -= e.movementX * 0.002;
   pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.002, -1.35, 1.35);
@@ -323,6 +349,11 @@ document.addEventListener("keydown", (e) => {
     document.querySelector("dialog[open]")
   )
     return;
+  if (e.code === "Escape" && partyState()) {
+    send({ type: "game-leave" });
+    return;
+  }
+  if (partyState() && partyState().phase !== "play") return;
   if (e.code === "Escape") {
     pause();
     $("#menu").hidden = !$("#menu").hidden;
@@ -413,11 +444,14 @@ document.addEventListener("visibilitychange", () => {
 setInterval(input, 1000 / 30);
 setInterval(() => send({ type: "ping", sent: performance.now() }), 2000);
 let previous = performance.now(),
-  uiPrevious = 0;
+  uiPrevious = 0,
+  lastWorldRender = 0,
+  lastShadow = 0;
 const cameraTarget = new THREE.Vector3(),
   cameraDesired = new THREE.Vector3();
 function frame(now) {
   const dt = Math.min((now - previous) / 1000, 0.05);
+  const party = partyState();
   previous = now;
   if (
     connected &&
@@ -425,7 +459,12 @@ function frame(now) {
     !selfState?.vehicle &&
     !selfState?.ragdoll
   ) {
-    move(local, currentInput(), yaw, dt);
+    if (!party || party.phase === "play") {
+      move(local, currentInput(), party ? 0 : yaw, dt);
+    } else {
+      local.vx = 0;
+      local.vz = 0;
+    }
     const a = 1 - Math.exp(-10 * dt);
     local.x += correction.x * a;
     local.z += correction.z * a;
@@ -451,7 +490,7 @@ function frame(now) {
     local.z = pelvis.z;
     ground = pelvis.y - 0.5;
   }
-  const third = !!(vehicle || doll || emote || thirdPerson);
+  const third = !!(party || vehicle || doll || emote || thirdPerson);
   cameraTarget.set(
     local.x,
     ground + (vehicle ? 0.9 : doll ? 0.8 : 1.45),
@@ -486,8 +525,11 @@ function frame(now) {
   }
   if (selfMesh) {
     selfMesh.visible = third && !doll && !vehicle;
+    selfMesh.scale.setScalar(party ? 2.25 : 1);
+    if (selfMesh.userData.partyShadow)
+      selfMesh.userData.partyShadow.visible = !!party;
     selfMesh.position.set(local.x, terrainHeight(local.x, local.z), local.z);
-    selfMesh.rotation.y = yaw;
+    selfMesh.rotation.y = party ? selfState?.yaw || 0 : yaw;
     selfMesh.userData.animate(
       (Date.now() + timeOffset) / 1000,
       Math.hypot(local.vx, local.vz) > 0.3,
@@ -496,16 +538,53 @@ function frame(now) {
   }
   const time = (Date.now() + timeOffset) / 1000;
   world.update(time);
+  const viewCamera = party
+    ? ui.partyCamera(party.game, innerWidth, innerHeight)
+    : camera;
+  if (selfMesh?.userData.label) {
+    const top = party && GAME_PRESENTATION[party.game.type].camera === "top",
+      offset = top ? 0.9 : 0;
+    selfMesh.userData.label.position.set(
+      -Math.sin(selfMesh.rotation.y) * offset,
+      2.25,
+      Math.cos(selfMesh.rotation.y) * offset,
+    );
+    selfMesh.userData.label.visible = !!party;
+    selfMesh.userData.label.quaternion
+      .copy(selfMesh.quaternion)
+      .invert()
+      .multiply(viewCamera.quaternion);
+  }
+  const environment = world.atmosphere.update(
+    Date.now() + timeOffset,
+    dt,
+    viewCamera,
+    { party: !!party },
+  );
   for (const peer of peers.values()) {
     peer.mesh.visible = !peer.state.ragdoll && !peer.state.vehicle;
+    const isParticipant =
+      !!party && round.players.some((p) => p.id === peer.state.id);
+    peer.mesh.scale.setScalar(isParticipant ? 2.25 : 1);
+    if (peer.mesh.userData.partyShadow)
+      peer.mesh.userData.partyShadow.visible = isParticipant;
     peer.mesh.position.lerp(peer.target, 1 - Math.exp(-18 * dt));
     peer.mesh.rotation.y = peer.yaw;
     peer.mesh.userData.animate(time, peer.moving, peer.state.emote);
+    if (peer.mesh.userData.label) {
+      const offset =
+        party && GAME_PRESENTATION[party.game.type].camera === "top" ? 0.9 : 0;
+      peer.mesh.userData.label.position.set(
+        -Math.sin(peer.yaw) * offset,
+        2.25,
+        Math.cos(peer.yaw) * offset,
+      );
+    }
     if (peer.mesh.userData.label)
       peer.mesh.userData.label.quaternion
         .copy(peer.mesh.quaternion)
         .invert()
-        .multiply(camera.quaternion);
+        .multiply(viewCamera.quaternion);
   }
   world.gameVisual(
     round,
@@ -516,6 +595,10 @@ function frame(now) {
   if (now - uiPrevious > 100) {
     ui.updateRound(round, selfId, Date.now() + timeOffset);
     uiPrevious = now;
+    const hour = Math.floor(environment.hour),
+      minute = Math.floor((environment.hour % 1) * 60);
+    $("#weather-hud").textContent =
+      `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} · ${environment.weather[0].toUpperCase() + environment.weather.slice(1)}`;
     const near = exploration.nearCar(local.x, local.z);
     $("#interaction-hint").hidden =
       !entered || (!near && !vehicle && !doll && !selfState?.grabbed);
@@ -543,7 +626,22 @@ function frame(now) {
       `${Math.round(local.x)}, ${Math.round(local.z)}`;
   }
   ui.renderPreview(time);
-  renderer.render(scene, camera);
+  if (party?.phase === "intro")
+    ui.renderParty(party.game, Date.now() + timeOffset);
+  const obscured =
+    !$("#menu").hidden ||
+    document.querySelector("dialog[open]") ||
+    !$("#party-intro").hidden ||
+    !$("#party-results").hidden ||
+    !document.hasFocus();
+  if (!obscured || now - lastWorldRender > 100) {
+    if (now - lastShadow > 100) {
+      renderer.shadowMap.needsUpdate = true;
+      lastShadow = now;
+    }
+    renderer.render(scene, viewCamera);
+    lastWorldRender = now;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

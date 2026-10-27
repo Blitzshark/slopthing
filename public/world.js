@@ -1,4 +1,5 @@
 import * as THREE from "/vendor/three.js";
+import { createAtmosphere } from "./atmosphere.js";
 import { createExploration } from "./explore.js";
 import {
   HOUSES,
@@ -16,6 +17,12 @@ import {
   reactionTiming,
 } from "./shared.js";
 const materials = new Map();
+const partyShadowMaterial = new THREE.MeshBasicMaterial({
+  color: "#183747",
+  transparent: true,
+  opacity: 0.3,
+  depthWrite: false,
+});
 function mat(color) {
   if (!materials.has(color))
     materials.set(
@@ -134,6 +141,129 @@ export function human(look = DEFAULT_APPEARANCE, name = "") {
       0.65,
     );
   }
+  // Accessories are part of the animated human, including previews and car occupants.
+  if (look.hat === "cap") {
+    const cap = shape(
+      body,
+      new THREE.SphereGeometry(0.24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      "#638bb0",
+      0,
+      1.89,
+      0,
+    );
+    sphere(body, 0.2, "#52789c", 0, 1.91, -0.17, 1, 0.12, 1.1);
+  }
+  if (look.hat === "crown") {
+    cylinder(body, 0.235, 0.23, 0.16, "#e4bd59", 0, 1.99, 0, 12);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      cylinder(
+        body,
+        0,
+        0.055,
+        0.17,
+        "#f2d174",
+        Math.cos(a) * 0.2,
+        2.14,
+        Math.sin(a) * 0.2,
+        6,
+      );
+    }
+  }
+  if (look.hat === "halo") {
+    const halo = shape(
+      body,
+      new THREE.TorusGeometry(0.28, 0.035, 7, 24),
+      "#f2d67e",
+      0,
+      2.21,
+      0,
+    );
+    halo.rotation.x = Math.PI / 2;
+  }
+  if (look.face === "glasses") {
+    for (const x of [-0.085, 0.085]) {
+      sphere(body, 0.075, "#292f39", x, 1.75, -0.205, 1, 0.72, 0.2);
+      const frame = shape(
+        body,
+        new THREE.TorusGeometry(0.074, 0.008, 5, 14),
+        "#c6ab68",
+        x,
+        1.75,
+        -0.22,
+      );
+      frame.scale.y = 0.75;
+    }
+    cuboid(body, 0.06, 0.016, 0.02, "#c6ab68", 0, 1.75, -0.222);
+  }
+  if (look.back === "backpack") {
+    const pack = shape(
+      body,
+      new THREE.CapsuleGeometry(0.19, 0.26, 4, 9),
+      "#ad685c",
+      0,
+      1.12,
+      0.25,
+    );
+    pack.scale.set(1.2, 1, 0.65);
+    cuboid(body, 0.18, 0.18, 0.08, "#c89271", 0, 1.06, 0.39);
+    for (const x of [-0.19, 0.19])
+      cuboid(body, 0.045, 0.45, 0.045, "#bda47b", x, 1.2, -0.16);
+  }
+  if (look.back === "wings")
+    for (const sign of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const wing = sphere(
+          body,
+          0.3,
+          "#eee6cc",
+          sign * (0.28 + i * 0.13),
+          1.25 + i * 0.12,
+          0.22,
+          1,
+          1.7 - i * 0.2,
+          0.15,
+        );
+        wing.rotation.z = -sign * (0.4 + i * 0.15);
+      }
+  if (look.neck === "scarf") {
+    const scarf = shape(
+      body,
+      new THREE.TorusGeometry(0.135, 0.052, 7, 16),
+      "#c16b5d",
+      0,
+      1.48,
+      0,
+    );
+    scarf.rotation.x = Math.PI / 2;
+    cuboid(body, 0.12, 0.42, 0.05, "#b75c50", 0.12, 1.25, -0.19);
+  }
+  if (look.neck === "bowtie") {
+    for (const sign of [-1, 1]) {
+      const bow = cylinder(
+        body,
+        0.005,
+        0.095,
+        0.13,
+        "#9971ab",
+        sign * 0.08,
+        1.47,
+        -0.19,
+        4,
+      );
+      bow.rotation.z = (sign * Math.PI) / 2;
+    }
+    sphere(body, 0.04, "#b592c4", 0, 1.47, -0.21);
+  }
+  const partyShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.5, 18),
+    partyShadowMaterial,
+  );
+  partyShadow.rotation.x = -Math.PI / 2;
+  partyShadow.position.y = 0.08;
+  partyShadow.visible = false;
+  group.add(partyShadow);
+  group.userData.partyShadow = partyShadow;
   const limbs = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
@@ -217,6 +347,8 @@ export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -232,7 +364,8 @@ export function createWorld(canvas) {
   );
   camera.rotation.order = "YXZ";
   camera.position.set(0, 1.72, 13);
-  scene.add(new THREE.HemisphereLight("#e4f3e5", "#69754c", 2.7));
+  const hemi = new THREE.HemisphereLight("#e4f3e5", "#69754c", 2.7);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight("#fff0c9", 3.2);
   sun.position.set(-60, 90, 30);
   sun.castShadow = true;
@@ -776,6 +909,7 @@ export function createWorld(canvas) {
       z,
     );
     m.scale.setScalar(scale);
+    m.rotation.x = -Math.PI / 2;
     return m;
   }
   function gameVisual(round, game, selfId, now) {
@@ -789,10 +923,22 @@ export function createWorld(canvas) {
       activityKey = key;
     }
     tiles.forEach((t) => {
+      t.mesh.receiveShadow = !member;
       t.mesh.material = mat(
         game?.type === "color" && member && !round.results
           ? GAME_COLORS[t.color]
-          : "#b2b49b",
+          : game && member
+            ? {
+                coin: "#58868a",
+                checkpoint: "#709d79",
+                survival: "#8c718a",
+                zone: "#687e9f",
+                memory: "#707f9a",
+                reaction: "#907263",
+                sprint: "#698aa0",
+                orbit: "#7a8d6b",
+              }[game.type] || "#b2b49b"
+            : "#b2b49b",
       );
     });
     if (!key || round.results || now < round.start) return;
@@ -825,13 +971,24 @@ export function createWorld(canvas) {
           sphere(activity, 0.8, "#d76659", h.x, 0.85, h.z);
       if (game.type === "zone" || game.type === "orbit")
         activityMarker(ARENA.x, ARENA.z, "#b3f59e", 3);
-      if (game.type === "sprint")
-        activityMarker(
-          ARENA.x + (member.progress % 2 ? 14 : -14),
+      if (game.type === "sprint") {
+        const target = member.progress % 2 ? 1 : -1;
+        for (const sign of [-1, 1]) {
+          const x = ARENA.x + sign * 14,
+            color = sign === target ? "#b8e7a0" : "#8fa0af";
+          cylinder(activity, 0.14, 0.16, 3.5, color, x, 1.75, ARENA.z);
+          sphere(activity, 0.35, color, x, 3.6, ARENA.z);
+        }
+        const ring = activityMarker(
+          ARENA.x + target * 14,
           ARENA.z,
           "#aedbf1",
-          2,
+          1.8,
         );
+        ring.rotation.x = 0;
+        ring.position.y = 2;
+        ring.userData.gateRing = true;
+      }
     }
     if (game.type === "memory" && elapsed >= 6 && activity.children.length)
       clearActivity();
@@ -850,9 +1007,12 @@ export function createWorld(canvas) {
         ARENA.z + Math.sin(elapsed * 0.4 * game.difficulty) * 12,
       );
       if (activity.children[0]) activity.children[0].rotation.x = -Math.PI / 2;
-    } else if (!["survival", "color", "reaction"].includes(game.type))
+    } else if (game.type === "sprint") {
+      for (const m of activity.children)
+        if (m.userData.gateRing) m.rotation.z = elapsed;
+    } else if (!["survival", "color", "reaction", "sprint"].includes(game.type))
       for (const m of activity.children) {
-        m.rotation.y = elapsed * 1.5;
+        if (!m.material?.map) m.rotation.z = elapsed * 1.5;
         m.position.y = 1 + Math.sin(elapsed * 3) * 0.15;
       }
   }
@@ -891,7 +1051,9 @@ export function createWorld(canvas) {
     mat,
     human,
   });
+  const atmosphere = createAtmosphere(scene, renderer, sun, hemi);
   return {
+    atmosphere,
     renderer,
     scene,
     camera,

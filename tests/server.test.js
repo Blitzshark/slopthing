@@ -257,3 +257,66 @@ test("sandbox props, emotes and ragdolls synchronize to a second client", async 
   a.close();
   b.close();
 });
+test("shop purchases and equipped accessories synchronize with account balances and other players", async (t) => {
+  const { origin, connect } = await fixture(t);
+  const post = (path, body, cookie) =>
+    fetch(origin + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  let response = await post("/api/register", {
+    username: "StyleTest",
+    password: "long-enough-password",
+    appearance: { hat: "crown" },
+  });
+  assert.equal(response.status, 200);
+  const cookie = response.headers.get("set-cookie").split(";")[0];
+  let data = await response.json();
+  assert.equal(data.account.coins, 100);
+  assert.equal(data.account.appearance.hat, "none");
+  const a = connect(cookie),
+    wa = await waitFor(a, (m) => m.type === "welcome"),
+    b = connect();
+  await waitFor(b, (m) => m.type === "welcome");
+  assert.equal((await post("/api/shop/buy", { id: "cap" })).status, 401);
+  response = await post("/api/shop/buy", { id: "cap", price: 0 }, cookie);
+  data = await response.json();
+  assert.equal(data.account.coins, 60);
+  response = await post("/api/shop/equip", { id: "cap" }, cookie);
+  assert.equal(response.status, 200);
+  await waitFor(
+    b,
+    (m) =>
+      m.type === "state" &&
+      m.players.some((p) => p.id === wa.id && p.appearance.hat === "cap"),
+  );
+  a.send(
+    JSON.stringify({
+      type: "appearance",
+      appearance: { hat: "crown", back: "wings" },
+    }),
+  );
+  await waitFor(
+    b,
+    (m) =>
+      m.type === "state" &&
+      m.players.some(
+        (p) =>
+          p.id === wa.id &&
+          p.appearance.hat === "none" &&
+          p.appearance.back === "none",
+      ),
+  );
+  response = await post("/api/shop/buy", { id: "crown" }, cookie);
+  assert.equal(response.status, 400);
+  response = await fetch(origin + "/api/shop", { headers: { Cookie: cookie } });
+  data = await response.json();
+  assert.equal(data.items.length, 8);
+  assert.equal(data.account.coins, 60);
+  a.close();
+  b.close();
+});

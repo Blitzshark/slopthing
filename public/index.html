@@ -18,6 +18,7 @@
     </header>
     <nav id="toolbar" aria-label="Game menu">
       <button id="free-mouse" aria-pressed="true">Free mouse: on</button
+      ><button data-panel="shop">Shop</button
       ><button data-panel="emotes">Emotes</button
       ><button data-panel="sandbox">Sandbox</button
       ><button data-panel="customize">Customize</button
@@ -46,6 +47,7 @@
     <div id="interaction-hint" hidden></div>
     <div id="drive-hud" hidden></div>
     <div id="coordinates"></div>
+    <div id="weather-hud"></div>
     <div id="toast" role="status" hidden></div>
     <aside id="chat-panel" class="card" hidden>
       <div class="panel-heading">
@@ -136,6 +138,64 @@
       </div>
       <p id="account-status" role="status"></p>
     </dialog>
+    <dialog id="shop" class="card">
+      <div class="panel-heading">
+        <div>
+          <div class="eyebrow">ACCESSORIES</div>
+          <h2>Village shop</h2>
+        </div>
+        <button data-close aria-label="Close">×</button>
+      </div>
+      <div class="shop-summary">
+        <span id="shop-coins">Sign in to collect coins</span
+        ><span>Earn coins in minigames</span>
+      </div>
+      <div class="shop-layout">
+        <div>
+          <canvas id="shop-preview" aria-label="Accessory preview"></canvas>
+          <p id="shop-preview-label" class="muted">
+            Select an item to try it on.
+          </p>
+          <div id="unequip-list"></div>
+        </div>
+        <div id="shop-items"></div>
+      </div>
+      <p id="shop-status" role="status"></p>
+    </dialog>
+    <section id="party-intro" hidden>
+      <div class="party-window">
+        <div class="eyebrow">HOW TO PLAY</div>
+        <h2 id="party-title"></h2>
+        <canvas
+          id="party-example"
+          width="720"
+          height="340"
+          aria-label="Animated minigame example"
+        ></canvas>
+        <p id="party-rules"></p>
+        <div class="party-controls" id="party-controls"></div>
+        <div class="party-intro-footer">
+          <span id="party-ready-status"></span
+          ><button id="party-ready" class="primary">Ready!</button
+          ><button id="party-intro-leave">Leave</button>
+        </div>
+      </div>
+    </section>
+    <div id="party-countdown" hidden aria-live="polite"></div>
+    <div id="party-call" hidden></div>
+    <section id="party-results" hidden>
+      <div class="party-window">
+        <div class="eyebrow">RESULTS</div>
+        <h2 id="party-winner"></h2>
+        <ol id="party-standings"></ol>
+        <p id="party-reward"></p>
+        <div class="party-result-actions">
+          <button id="party-again" class="primary">Play again</button
+          ><button id="party-choose">Choose game</button
+          ><button id="party-exit">Back to village</button>
+        </div>
+      </div>
+    </section>
     <dialog id="emotes" class="card">
       <div class="panel-heading">
         <h2>Emotes</h2>

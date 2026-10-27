@@ -155,7 +155,7 @@ export function sandboxPhysics() {
     release(p);
   }
   function ragdoll(p, velocity = v(0, 4, 0), now = Date.now()) {
-    if (p.ragdoll || p.vehicle || now < (p.invulnerableUntil || 0))
+    if (p.party || p.ragdoll || p.vehicle || now < (p.invulnerableUntil || 0))
       return false;
     release(p);
     const bodies = RAGDOLL_PARTS.map((part, i) => {

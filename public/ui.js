@@ -2,12 +2,17 @@ import {
   appearance,
   DEFAULT_APPEARANCE,
   GAMES,
+  SHOP_ITEMS,
+  ACCESSORY_SLOTS,
+  GAME_PRESENTATION,
+  roundPhase,
   EMOTES,
   PROP_TYPES,
   GAME_COLORS,
   colorRound,
   reactionTiming,
 } from "./shared.js";
+import { createPartyView } from "./party.js";
 import { createPreview } from "./world.js";
 export function setupUI({
   send,
@@ -23,7 +28,13 @@ export function setupUI({
     account = null,
     registering = false,
     preview,
-    round = null;
+    round = null,
+    shopPreview = null,
+    selectedItem = null,
+    lastResult = null,
+    catalogRoundKey = "",
+    roundNow = 0;
+  const party = createPartyView($("#party-example"));
   try {
     look = appearance(
       JSON.parse(localStorage.getItem("placeholder-look") || "{}"),
@@ -33,16 +44,33 @@ export function setupUI({
   function loadLook(value) {
     look = appearance(value);
     for (const [k, v] of Object.entries(look))
-      appearanceForm.elements[k].value = v;
+      if (appearanceForm.elements[k]) appearanceForm.elements[k].value = v;
     onAppearance(look);
     if (preview) preview.set(look);
+    if (shopPreview) shopPreview.set(look);
   }
   function open(id) {
     pause();
     if (!$("#" + id).open) $("#" + id).showModal();
+    if (id === "shop") {
+      if (!shopPreview) shopPreview = createPreview($("#shop-preview"));
+      shopPreview.set(look);
+      renderShop();
+      api("/api/shop")
+        .then((d) => {
+          accountUI(d.account);
+          renderShop();
+        })
+        .catch((e) => ($("#shop-status").textContent = e.message));
+    }
     if (id === "customize") {
       if (!preview) preview = createPreview($("#avatar-preview"));
-      preview.set(appearance(Object.fromEntries(new FormData(appearanceForm))));
+      preview.set(
+        appearance({
+          ...look,
+          ...Object.fromEntries(new FormData(appearanceForm)),
+        }),
+      );
     }
   }
   document
@@ -52,11 +80,16 @@ export function setupUI({
     .querySelectorAll("[data-close]")
     .forEach((b) => (b.onclick = () => b.closest("dialog").close()));
   appearanceForm.addEventListener("input", () => {
-    preview?.set(appearance(Object.fromEntries(new FormData(appearanceForm))));
+    preview?.set(
+      appearance({
+        ...look,
+        ...Object.fromEntries(new FormData(appearanceForm)),
+      }),
+    );
   });
   appearanceForm.onsubmit = async (e) => {
     e.preventDefault();
-    loadLook(Object.fromEntries(new FormData(appearanceForm)));
+    loadLook({ ...look, ...Object.fromEntries(new FormData(appearanceForm)) });
     try {
       localStorage.setItem("placeholder-look", JSON.stringify(look));
     } catch {}
@@ -106,6 +139,7 @@ export function setupUI({
         Date.now() < account.renameAvailableAt;
       $("#appearance-status").textContent = "Appearance saved to your account.";
       loadLook(account.appearance);
+      renderShop();
     }
   }
   $("#auth-switch").onclick = () => {
@@ -145,7 +179,7 @@ export function setupUI({
             password,
             name: data.account.username,
           });
-          await navigator.credentials.store(credential);
+          navigator.credentials.store(credential).catch(() => {});
         } catch {
           /* Browser decides whether to show a save prompt. */
         }
@@ -245,22 +279,142 @@ export function setupUI({
     $("#messages").scrollTop = $("#messages").scrollHeight;
     if ($("#chat-panel").hidden) notify(`${m.name}: ${m.text}`);
   }
+  function renderShop() {
+    $("#shop-coins").textContent = account
+      ? `${account.coins} coins`
+      : "Sign in to collect coins";
+    $("#shop-items").replaceChildren();
+    for (const item of SHOP_ITEMS) {
+      const owned = account?.inventory?.includes(item.id),
+        equipped = look[item.slot] === item.id,
+        card = document.createElement("article");
+      card.className =
+        "shop-item" + (selectedItem === item.id ? " selected" : "");
+      const icon = document.createElement("div");
+      icon.className = "shop-icon";
+      icon.textContent = item.icon;
+      const title = document.createElement("h3");
+      title.textContent = item.name;
+      const description = document.createElement("p");
+      description.textContent = item.description;
+      const price = document.createElement("span");
+      price.className = "shop-price";
+      price.textContent = equipped
+        ? "Equipped"
+        : owned
+          ? "Owned"
+          : `${item.price} coins`;
+      const buttons = document.createElement("div");
+      buttons.className = "shop-buttons";
+      const tryOn = document.createElement("button");
+      tryOn.textContent = "Try on";
+      tryOn.onclick = () => {
+        selectedItem = item.id;
+        shopPreview?.set({ ...look, [item.slot]: item.id });
+        $("#shop-preview-label").textContent = item.name + " · preview";
+        renderShop();
+      };
+      const buy = document.createElement("button");
+      buy.dataset.item = item.id;
+      buy.textContent = !account
+        ? "Sign in"
+        : equipped
+          ? "Unequip"
+          : owned
+            ? "Equip"
+            : "Buy & equip";
+      buy.disabled = !!account && !owned && account.coins < item.price;
+      buy.onclick = async () => {
+        if (!account) {
+          $("#shop").close();
+          open("account");
+          return;
+        }
+        buy.disabled = true;
+        $("#shop-status").textContent = "";
+        try {
+          let data;
+          if (!owned) {
+            data = await api("/api/shop/buy", { id: item.id });
+            accountUI(data.account);
+          }
+          data = await api("/api/shop/equip", {
+            id: equipped ? item.slot : item.id,
+          });
+          accountUI(data.account);
+          selectedItem = null;
+          shopPreview?.set(look);
+          $("#shop-preview-label").textContent = "Your equipped accessories";
+          $("#shop-status").textContent = equipped
+            ? "Accessory removed."
+            : item.name + " equipped.";
+          renderShop();
+        } catch (e) {
+          $("#shop-status").textContent = e.message;
+          buy.disabled = false;
+        }
+      };
+      buttons.append(tryOn, buy);
+      card.append(icon, title, description, price, buttons);
+      $("#shop-items").append(card);
+    }
+    $("#unequip-list").replaceChildren();
+    for (const slot of ACCESSORY_SLOTS)
+      if (look[slot] !== "none") {
+        const b = document.createElement("button");
+        b.textContent = "Remove " + slot;
+        b.onclick = async () => {
+          try {
+            const d = await api("/api/shop/equip", { id: slot });
+            accountUI(d.account);
+            renderShop();
+          } catch (e) {
+            $("#shop-status").textContent = e.message;
+          }
+        };
+        $("#unequip-list").append(b);
+      }
+  }
+  $("#party-ready").onclick = () => send({ type: "game-ready" });
+  $("#party-intro-leave").onclick = () => send({ type: "game-leave" });
+  $("#party-again").onclick = () => {
+    if (round) send({ type: "game-join", id: round.id });
+  };
+  $("#party-choose").onclick = () => {
+    send({ type: "game-leave" });
+    $("#party-results").hidden = true;
+    open("games");
+  };
+  $("#party-exit").onclick = () => {
+    send({ type: "game-leave" });
+    send({ type: "travel", destination: "village" });
+    $("#party-results").hidden = true;
+  };
   function renderGames() {
     const query = $("#game-search").value.toLowerCase();
     $("#game-list").replaceChildren();
     for (const game of GAMES.filter((g) =>
-      (g.title + " " + g.rules).toLowerCase().includes(query),
+      (g.title + " " + GAME_PRESENTATION[g.type].title + " " + g.rules)
+        .toLowerCase()
+        .includes(query),
     )) {
       const card = document.createElement("article");
       card.className = "game-card";
       const title = document.createElement("h3");
-      title.textContent = game.title;
+      title.textContent = `${GAME_PRESENTATION[game.type].title} · ${game.title.split(" ")[0]}`;
       const rules = document.createElement("p");
       rules.textContent = game.rules;
       const details = document.createElement("small");
-      details.textContent = `${game.duration}s · variant ${game.variant + 1}`;
+      details.textContent = `${game.duration}s · ${GAME_PRESENTATION[game.type].camera === "top" ? "Top-down" : GAME_PRESENTATION[game.type].camera === "side" ? "Side view" : "3D arena"}`;
       const button = document.createElement("button");
-      button.textContent = "Join";
+      const busy = round && roundNow < round.end;
+      button.disabled =
+        !!busy && (round.id !== game.id || roundNow >= round.start - 6000);
+      button.textContent = button.disabled
+        ? round.id === game.id
+          ? "Round starting / active"
+          : "Another round is active"
+        : "Join";
       button.onclick = () => {
         send({ type: "game-join", id: game.id });
       };
@@ -274,6 +428,14 @@ export function setupUI({
   renderGames();
   function updateRound(value, selfId, now) {
     round = value;
+    roundNow = now;
+    const catalogKey = round
+      ? `${round.roundId}:${now < round.start - 6000}:${now < round.end}`
+      : "none";
+    if (catalogKey !== catalogRoundKey) {
+      catalogRoundKey = catalogKey;
+      renderGames();
+    }
     const game = GAMES.find((g) => g.id === round?.id),
       member = round?.players.find((p) => p.id === selfId);
     $("#active-round").replaceChildren();
@@ -281,16 +443,87 @@ export function setupUI({
       const text = document.createElement("span");
       text.textContent = `Current round: ${game.title} · ${now < round.start ? "starting soon" : "in progress"} `;
       $("#active-round").append(text);
-      if (now < round.start) {
+      if (now < round.start - 6000) {
         const b = document.createElement("button");
         b.textContent = "Join round";
         b.onclick = () => send({ type: "game-join", id: round.id });
         $("#active-round").append(b);
       }
     }
+    const phase = roundPhase(round, now),
+      meta = game ? GAME_PRESENTATION[game.type] : null;
+    $("#party-intro").hidden = !member || phase !== "intro";
+    $("#party-results").hidden = !member || phase !== "results";
+    $("#party-countdown").hidden = !member || !["countdown"].includes(phase);
+    $("#party-call").hidden = true;
+    document.body.classList.toggle("party-mode", !!member);
+    if (member) {
+      $("#party-title").textContent = meta.title;
+      $("#party-rules").textContent = meta.example;
+      $("#party-controls").textContent = meta.controls + " · " + meta.goal;
+      $("#party-ready").disabled = !!member.ready;
+      $("#party-ready").textContent = member.ready ? "Ready ✓" : "Ready!";
+      $("#party-ready-status").textContent =
+        `${round.players.filter((p) => p.ready).length}/${round.players.length} ready · auto-start in ${Math.max(0, Math.ceil((round.start - now) / 1000))}s`;
+      $("#party-countdown").textContent = Math.max(
+        1,
+        Math.ceil((round.start - now) / 1000),
+      );
+      if (phase === "play") {
+        const e = (now - round.start) / 1000;
+        if (e < 0.8) {
+          $("#party-call").hidden = false;
+          $("#party-call").textContent = "GO!";
+          $("#party-call").style.color = "#d2ef9e";
+        } else if (game.type === "reaction") {
+          const r = reactionTiming(game, e);
+          $("#party-call").hidden = false;
+          $("#party-call").textContent = r.go ? "GO!" : "WAIT…";
+          $("#party-call").style.color = r.go ? "#d2ef9e" : "#efcf8a";
+        } else if (game.type === "sprint") {
+          $("#party-call").hidden = false;
+          $("#party-call").textContent =
+            member.progress % 2 ? "RIGHT GATE →" : "← LEFT GATE";
+          $("#party-call").style.color = "#c9e8ab";
+        } else if (game.type === "color") {
+          const c = colorRound(game, e);
+          $("#party-call").hidden = false;
+          $("#party-call").textContent =
+            ["RED", "BLUE", "YELLOW", "GREEN"][c.color] +
+            (c.checking ? "!" : "");
+          $("#party-call").style.color = GAME_COLORS[c.color];
+        }
+      }
+      if (phase === "results") {
+        const winners = [...round.players].sort((a, b) => b.score - a.score),
+          first = winners[0];
+        $("#party-winner").textContent = first
+          ? first.name + " wins!"
+          : "Round finished";
+        $("#party-standings").replaceChildren();
+        for (const p of winners) {
+          const li = document.createElement("li"),
+            name = document.createElement("span"),
+            score = document.createElement("strong");
+          name.textContent = `${p.rank || winners.indexOf(p) + 1}. ${p.name}`;
+          score.textContent = Math.round(p.score) + " pts";
+          li.append(name, score);
+          $("#party-standings").append(li);
+        }
+        $("#party-reward").textContent = account
+          ? `+${member.coins || 0} coins${member.coins ? " · visit the shop for accessories" : ""}`
+          : "Sign in to earn and keep accessory coins.";
+        if (lastResult !== round.roundId) {
+          lastResult = round.roundId;
+          api("/api/me")
+            .then((d) => accountUI(d.account))
+            .catch(() => {});
+        }
+      }
+    }
     $("#round-hud").hidden = !member;
     if (!member) return;
-    $("#round-title").textContent = game.title;
+    $("#round-title").textContent = GAME_PRESENTATION[game.type].title;
     let instruction = game.rules;
     const e = Math.max(0, (now - round.start) / 1000);
     if (now < round.start) instruction = "Get ready. Round starts together.";
@@ -336,7 +569,11 @@ export function setupUI({
     look: () => look,
     account: () => account,
     updateRound,
+    partyCamera: (game, width, height) =>
+      party.updateCamera(game, width, height),
+    renderParty: (game, now) => party.demo(game, now),
     renderPreview: (time) => {
+      if ($("#shop").open) shopPreview?.render(time);
       if ($("#customize").open) preview?.render(time);
     },
     gameJoined() {

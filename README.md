@@ -63,7 +63,21 @@ The stadium outside the eastern village gate has **108 named challenges: nine ga
 - Shuttle sprint: alternate between two gates.
 - Ring runner: stay with an orbiting ring.
 
-Choose a challenge in **Minigames**. The first player starts an eight-second shared lobby; others can join the same challenge before the countdown finishes. All participants play concurrently on a common clock and server-scored leaderboard. One round is active at a time. Late entry is blocked until the next round. Different variants change routes, hazard counts/speeds, reaction windows and duration. Players can leave a round anytime. Game scores are temporary.
+Choose a challenge in **Minigames**. Every round opens with a **How to play** screen containing an animated example, the objective and the controls. All participants share the same server clock. The automatic introduction lasts up to 12 seconds followed by a three-second countdown; when everyone clicks **Ready**, the countdown can begin after at least four seconds of explanation. New joins close six seconds before the scheduled start so late joiners have time to see the example.
+
+The camera switches for the game: coin collection, color calls, memory and moving-zone games use an overhead orthographic view; dodgeball and checkpoint races use an angled 3D arena; reaction contests and shuttle races use a side view. Game movement is relative to the screen, with sprint disabled and players kept inside the arena. Side-view shuttle races use A/D or the left/right arrows. Reaction games use Space. Characters are enlarged and the local character is labeled **YOU** for readability.
+
+Results show the rankings and coin rewards, with options to play again, choose a game, or return to the village. A scoring player who participates for at least five seconds earns 10 coins, plus a placement bonus: 20 for first, 10 for second, or 5 for third. Tied scores receive the same placement. Guests can play; an account is required to retain coins. Rewards are credited once per account per round. One shared round runs at a time.
+
+## Accessory shop
+
+Open **Shop** from the toolbar. Accounts receive 100 starter coins, including existing accounts when the shop schema is first added. Buy with in-game coins; there are no real-money payments. Eight accessories include a cap, crown, halo, sunglasses, backpack, wings, scarf and bow tie. Try-on previews do not spend coins. Buying, equipping and removing accessories use the server-checked inventory and prices; equipped items appear on your character, in customization previews, and to other players.
+
+Purchases, equipped slots, and balances are saved in the same SQLite database as accounts. Keep the Railway persistent volume configured. Clients cannot grant themselves unowned accessories by sending appearance updates.
+
+## Day, night and weather
+
+Everyone shares an **18-minute day/night cycle** and deterministic **four-minute weather periods**, independent of server restarts. Clear, cloudy, rainy, snowy and stormy periods change the sky, sunlight, fog and clouds. Nights have moonlight and stars. Rain and snow are visible outdoors; storms include occasional lightning. Precipitation is hidden inside houses, and minigame cameras keep a readable stage without precipitation obscuring it. The HUD shows the fictional world time and current weather. Weather does not change car handling or grant gameplay advantages.
 
 ## Networking and limitations
 
@@ -92,4 +106,4 @@ npm test
 npm audit --omit=dev
 ```
 
-Tests cover HTTP assets, two-player movement, chat, appearance synchronization, account creation/login/logout, case-insensitive usernames, rename cooldown, sessions, voice opt-in and audio relay, wall/house collision, normalized movement, and scoring/end states for all 108 challenges. Browser smoke checks additionally cover WebGL, customization, account forms, tab switching, two-client chat, actual relayed non-silent audio playback buffers using synthetic input, joining a shared round, free and captured mouse controls, entering furnished homes, emotes, prop grab/throw, driving through the gate into generated terrain, and third-person ragdoll recovery.
+Tests cover HTTP assets, two-player movement, chat, appearance synchronization, account creation/login/logout, case-insensitive usernames, rename cooldown, sessions, voice opt-in and audio relay, wall/house collision, normalized movement, and scoring/end states for all 108 challenges. Browser smoke checks additionally cover WebGL, customization, account forms, tab switching, two-client chat, actual relayed non-silent audio playback buffers using synthetic input, joining a shared round, free and captured mouse controls, entering furnished homes, emotes, prop grab/throw, driving through the gate into generated terrain, and third-person ragdoll recovery. Party/shop checks cover rules and animated examples, a shared countdown, top-down and side-view controls, a full scored round and coin payout, accessory purchases and equipped-item synchronization. Automated tests also check reward idempotency, protected accessory slots, persistence and the shared environmental schedule.

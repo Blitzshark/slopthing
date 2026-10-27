@@ -533,3 +533,249 @@ body.locked #toolbar {
   padding: 5px 9px;
   border-radius: 4px;
 }
+#weather-hud {
+  position: fixed;
+  right: 30px;
+  top: 70px;
+  font-size: 11px;
+  text-shadow: 0 1px 5px #132a25;
+  pointer-events: none;
+  color: #edf3ec;
+}
+#voice-status {
+  top: 92px;
+}
+#shop {
+  width: 820px;
+}
+.shop-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  font-size: 12px;
+  margin-bottom: 20px;
+  color: #cee4ab;
+}
+#shop-coins {
+  font-weight: 700;
+}
+.shop-layout {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 22px;
+}
+#shop-preview {
+  width: 190px;
+  height: 300px;
+  background: #809b8b;
+  border-radius: 12px;
+}
+#shop-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.shop-item {
+  padding: 14px;
+  border: 1px solid #ffffff26;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.shop-item.selected {
+  border-color: #c9e6a0;
+}
+.shop-item h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.shop-icon {
+  font-size: 29px;
+}
+.shop-item p {
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 0;
+  flex: 1;
+}
+.shop-item .shop-buttons {
+  display: flex;
+  gap: 6px;
+}
+.shop-item button {
+  font-size: 11px;
+  padding: 7px 9px;
+}
+.shop-price {
+  color: #e5cc84;
+  font: 12px monospace;
+}
+#unequip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#unequip-list button {
+  font-size: 10px;
+  padding: 5px;
+}
+#party-intro,
+#party-results {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  background: #13283b99;
+  backdrop-filter: blur(8px);
+  overflow: auto;
+  padding: 20px;
+}
+.party-window {
+  width: min(760px, 94vw);
+  border: 2px solid #d5e8ef77;
+  background: #213d4ff5;
+  border-radius: 24px;
+  padding: 30px;
+  box-shadow: 0 20px 90px #11203980;
+  text-align: center;
+}
+.party-window .eyebrow {
+  color: #e4cc8d;
+  font-size: 11px;
+}
+.party-window h2 {
+  font-size: clamp(25px, 4vw, 40px);
+  margin: 14px 0 20px;
+  letter-spacing: -1px;
+}
+.party-window p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #e2eced;
+}
+#party-example {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 16px;
+  border: 1px solid #ffffff26;
+}
+.party-controls {
+  display: inline-block;
+  padding: 10px 17px;
+  background: #ffffff12;
+  border-radius: 9px;
+  font: 13px monospace;
+  color: #e7d9ac;
+}
+.party-intro-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 25px;
+}
+.party-intro-footer span {
+  flex: 1;
+  text-align: left;
+  font-size: 12px;
+  color: #b4ced6;
+}
+#party-countdown {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(100px, 20vw, 220px);
+  font-weight: 900;
+  color: #f2d890;
+  text-shadow:
+    0 8px 0 #314c66,
+    0 12px 30px #18273188;
+  pointer-events: none;
+  z-index: 14;
+}
+#party-call {
+  position: fixed;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 900;
+  font-size: clamp(30px, 5vw, 70px);
+  text-shadow: 0 3px 8px #122738;
+  color: #f0df9d;
+  pointer-events: none;
+  z-index: 5;
+}
+#party-standings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#party-standings li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: #ffffff10;
+  font-size: 17px;
+}
+#party-standings li:first-child {
+  background: #e5ca7a22;
+  border: 1px solid #e5ca7a77;
+}
+.party-result-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+body.party-mode #world-hint,
+body.party-mode #interaction-hint,
+body.party-mode #drive-hud {
+  display: none;
+}
+body.party-mode #round-hud {
+  top: 105px;
+  background: #203e52e8;
+}
+body.party-mode #toolbar {
+  opacity: 0.65;
+}
+body.party-mode #round-title {
+  color: #edcf89;
+}
+@media (max-width: 750px) {
+  .shop-layout {
+    grid-template-columns: 1fr;
+  }
+  #shop-preview {
+    display: none;
+  }
+  #shop-items {
+    max-height: 45vh;
+  }
+  .party-window {
+    padding: 20px;
+  }
+  .party-intro-footer {
+    flex-wrap: wrap;
+  }
+  .shop-summary {
+    flex-direction: column;
+  }
+  .party-window p {
+    font-size: 13px;
+  }
+  #weather-hud {
+    top: 82px;
+  }
+}

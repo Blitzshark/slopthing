@@ -14,6 +14,9 @@ import {
   SANDBOX,
   ARENA,
   terrainHeight,
+  SHOP_ITEMS,
+  ACCESSORY_SLOTS,
+  environmentAt,
 } from "./public/shared.js";
 import { sandboxPhysics } from "./physics.js";
 
@@ -24,6 +27,8 @@ const assets = new Map([
     "game.js",
     "world.js",
     "explore.js",
+    "party.js",
+    "atmosphere.js",
     "shared.js",
     "voice.js",
     "voice-processor.js",
@@ -54,7 +59,14 @@ export function createGameServer({
 } = {}) {
   const accounts = accountStore(database),
     players = new Map(),
-    game = gameRoom(),
+    game = gameRoom({
+      onFinish: (round) => {
+        for (const member of round.players)
+          if (member.accountId && member.coins > 0)
+            accounts.reward(member.accountId, round.roundId, member.coins);
+        broadcast({ type: "round-rewards", roundId: round.roundId });
+      },
+    }),
     physics = sandboxPhysics(),
     attempts = new Map();
   const cleanRate = setInterval(() => {
@@ -122,6 +134,11 @@ export function createGameServer({
           return json(200, {
             account: accounts.publicAccount(accounts.current(cookie(req))),
           });
+        if (req.method === "GET" && path === "/api/shop")
+          return json(200, {
+            items: SHOP_ITEMS,
+            account: accounts.publicAccount(accounts.current(cookie(req))),
+          });
         if (req.method !== "POST")
           return json(405, { error: "Method not allowed." });
         const origin = req.headers.origin;
@@ -177,6 +194,15 @@ export function createGameServer({
         }
         const a = accounts.current(cookie(req));
         if (!a) return json(401, { error: "Sign in first." });
+        if (path === "/api/shop/buy") {
+          const updated = accounts.purchase(a, body.id);
+          return json(200, { account: accounts.publicAccount(updated) });
+        }
+        if (path === "/api/shop/equip") {
+          const updated = accounts.equip(a, body.id);
+          syncAccount(a.id);
+          return json(200, { account: accounts.publicAccount(updated) });
+        }
         if (path === "/api/rename") {
           const renamed = accounts.rename(a, body.username);
           syncAccount(a.id);
@@ -307,8 +333,8 @@ export function createGameServer({
             p.appearance = appearance(JSON.parse(current.appearance));
           }
         } else if (m.type === "appearance" && rate("look:" + id, 6, 1000)) {
-          p.appearance = appearance(m.appearance);
           const current = accounts.current(p.token);
+          p.appearance = accounts.authorizeLook(current, m.appearance);
           if (current) accounts.saveLook(current, p.appearance);
         } else if (
           m.type === "chat" &&
@@ -336,8 +362,12 @@ export function createGameServer({
           } catch (e) {
             send(ws, { type: "notice", text: e.message });
           }
+        } else if (m.type === "game-ready") {
+          game.ready(id);
         } else if (m.type === "interact" && rate("interact:" + id, 4, 1000)) {
           try {
+            if (p.party)
+              throw Error("Leave the minigame before entering a car.");
             physics.enter(p);
             game.leave(id);
           } catch (e) {
@@ -348,7 +378,7 @@ export function createGameServer({
           EMOTES.includes(m.emote) &&
           rate("emote:" + id, 3, 3000)
         ) {
-          if (!p.vehicle && !p.ragdoll) {
+          if (!p.vehicle && !p.ragdoll && !p.party) {
             p.emote = m.emote;
             p.emoteUntil = now + 4500;
           }
@@ -387,6 +417,7 @@ export function createGameServer({
     });
     ws.on("error", () => {});
     ws.on("close", () => {
+      p.party = false;
       physics.disconnect(p);
       players.delete(id);
       game.leave(id);
@@ -401,7 +432,9 @@ export function createGameServer({
     previous = now;
     for (const p of players.values())
       if (!p.vehicle && !p.ragdoll) {
-        move(p, Date.now() - p.lastInput > 500 ? {} : p.input, p.yaw, dt);
+        const controls = Date.now() - p.lastInput > 500 ? {} : p.input;
+        if (!game.control(p, controls, dt, Date.now()))
+          move(p, controls, p.yaw, dt);
         p.y = terrainHeight(p.x, p.z);
         if (Math.hypot(p.vx || 0, p.vz || 0) > 0.5) p.emote = null;
       }
@@ -414,6 +447,7 @@ export function createGameServer({
         players: [...players.values()].map(publicPlayer),
         game: game.snapshot(),
         physics: physics.snapshot(),
+        environment: environmentAt(Date.now()),
       });
   }, 1000 / 60);
   const heartbeat = setInterval(() => {

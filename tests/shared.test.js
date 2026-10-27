@@ -71,15 +71,16 @@ test("108 unique playable challenges have valid objectives and server scoring", 
       p = { id: "a", username: "Alice", x: 0, z: 10, input: {} },
       players = new Map([["a", p]]);
     room.join(p, g.id, 0);
-    const t = 9000;
+    const start = room.snapshot().start;
+    const t = start + 1000;
     if (["coin", "checkpoint"].includes(g.type))
       Object.assign(p, gamePoint(g, 0));
     if (g.type === "memory") {
       Object.assign(p, gamePoint(g, 0));
-      room.tick(players, 15000, 0.1);
+      room.tick(players, start + 7000, 0.1);
     } else if (g.type === "zone") Object.assign(p, zonePoint(g, 1));
     else if (g.type === "sprint")
-      Object.assign(p, { x: ARENA.x - 14, z: ARENA.z });
+      Object.assign(p, { x: ARENA.x + 14, z: ARENA.z });
     else if (g.type === "orbit")
       Object.assign(p, {
         x: ARENA.x + Math.cos(0.4 * g.difficulty) * 12,
@@ -95,10 +96,10 @@ test("108 unique playable challenges have valid objectives and server scoring", 
             found = true;
             break;
           }
-      room.tick(players, 12100, 0.1);
+      room.tick(players, start + 4100, 0.1);
     } else if (g.type === "reaction") {
       const timing = reactionTiming(g, 0);
-      room.action(p, 8000 + (timing.goAt + 0.1) * 1000);
+      room.action(p, start + (timing.goAt + 0.1) * 1000);
     }
     if (!["memory", "color", "reaction"].includes(g.type))
       room.tick(players, t, 0.5);

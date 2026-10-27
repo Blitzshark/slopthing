@@ -50,7 +50,7 @@ const target=camera.position.clone();
 join.addEventListener('click',async()=>{try{await canvas.requestPointerLock();}catch{status.textContent='Mouse capture was blocked. Click Enter to try again.';}});
 document.addEventListener('pointerlockchange',()=>{document.body.classList.toggle('playing',document.pointerLockElement===canvas);release();});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas)return;yaw-=e.movementX*.002;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-1.5,1.5);});
-document.addEventListener('keydown',e=>{if(document.pointerLockElement===canvas&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}});
+document.addEventListener('keydown',e=>{if(e.code==='Escape'){document.exitPointerLock?.();release();return;}if(document.pointerLockElement===canvas&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}});
 document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
 setInterval(input,1000/30);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});renderer.setSize(innerWidth,innerHeight);

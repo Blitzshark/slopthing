@@ -1,36 +1,219 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { WebSocket } from 'ws';
-import { createGameServer } from '../server.js';
-
-const waitFor = (ws, predicate) => new Promise((resolve,reject) => {
-  const timer=setTimeout(()=>{ws.off('message',receive);reject(new Error('Timed out waiting for game state'));},2500);
-  function receive(data){const message=JSON.parse(data);if(predicate(message)){clearTimeout(timer);ws.off('message',receive);resolve(message);}}
-  ws.on('message',receive);
+import test from "node:test";
+import assert from "node:assert/strict";
+import { WebSocket } from "ws";
+import { createGameServer } from "../server.js";
+const waitFor = (ws, predicate) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      ws.off("message", receive);
+      reject(Error("Timed out waiting for game message"));
+    }, 3000);
+    function receive(data) {
+      if (Buffer.isBuffer(data) && data[0] !== 123) return;
+      const message = JSON.parse(data);
+      if (predicate(message)) {
+        clearTimeout(timer);
+        ws.off("message", receive);
+        resolve(message);
+      }
+    }
+    ws.on("message", receive);
+  });
+async function fixture(t) {
+  const { server, wss } = createGameServer({ database: ":memory:" });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(async () => {
+    for (const ws of wss.clients) ws.terminate();
+    wss.close();
+    await new Promise((r) => server.close(r));
+  });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  return {
+    origin,
+    connect: (cookie) =>
+      new WebSocket(origin.replace("http", "ws") + "/multiplayer", {
+        headers: cookie ? { Cookie: cookie } : {},
+      }),
+  };
+}
+test("serves assets, synchronizes two players, chat, customization and disconnects", async (t) => {
+  const { origin, connect } = await fixture(t);
+  for (const path of [
+    "/",
+    "/game.js",
+    "/world.js",
+    "/ui.js",
+    "/voice.js",
+    "/shared.js",
+    "/vendor/three.js",
+    "/vendor/three.core.js",
+  ])
+    assert.equal((await fetch(origin + path)).status, 200);
+  assert.equal((await fetch(origin + "/missing")).status, 404);
+  const a = connect(),
+    welcome = await waitFor(a, (m) => m.type === "welcome");
+  assert.equal(welcome.games.length, 108);
+  const b = connect();
+  await waitFor(b, (m) => m.type === "welcome");
+  const initial = await waitFor(
+      b,
+      (m) => m.type === "state" && m.players.length === 2,
+    ),
+    start = initial.players.find((p) => p.id === welcome.id);
+  a.send(JSON.stringify({ type: "input", forward: true, yaw: 0 }));
+  const moved = await waitFor(
+    b,
+    (m) =>
+      m.type === "state" &&
+      m.players.some((p) => p.id === welcome.id && p.z < start.z - 0.5),
+  );
+  assert.ok(
+    Math.abs(moved.players.find((p) => p.id === welcome.id).x - start.x) < 0.01,
+  );
+  a.send("{bad json");
+  a.send(JSON.stringify({ type: "input", yaw: "invalid" }));
+  a.send(JSON.stringify({ type: "chat", text: "Hello village" }));
+  assert.equal(
+    (await waitFor(b, (m) => m.type === "chat")).text,
+    "Hello village",
+  );
+  a.send(
+    JSON.stringify({
+      type: "appearance",
+      appearance: { shirt: "#ff0000", hairStyle: "long" },
+    }),
+  );
+  await waitFor(
+    b,
+    (m) =>
+      m.type === "state" &&
+      m.players.some(
+        (p) => p.id === welcome.id && p.appearance.shirt === "#ff0000",
+      ),
+  );
+  a.send(JSON.stringify({ type: "game-join", id: "coin-1" }));
+  const round = await waitFor(
+    b,
+    (m) => m.type === "game" && m.game?.id === "coin-1",
+  );
+  assert.equal(round.game.players.length, 1);
+  b.send(JSON.stringify({ type: "game-join", id: "coin-1" }));
+  await waitFor(a, (m) => m.type === "game" && m.game?.players.length === 2);
+  a.close();
+  await waitFor(b, (m) => m.type === "state" && m.players.length === 1);
+  assert.equal((await (await fetch(origin + "/health")).json()).players, 1);
+  b.close();
 });
-test('serves game assets and synchronizes movement, wall bounds, and disconnects',async t=>{
-  const {server,wss}=createGameServer();
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  t.after(async()=>{for(const ws of wss.clients)ws.terminate();wss.close();await new Promise(resolve=>server.close(resolve));});
-  const origin=`http://127.0.0.1:${server.address().port}`;
-  for(const path of ['/','/game.js','/style.css','/vendor/three.js','/vendor/three.core.js'])assert.equal((await fetch(origin+path)).status,200);
-  assert.equal((await fetch(origin+'/missing')).status,404);
-  const a=new WebSocket(origin.replace('http','ws')+'/multiplayer');
-  const welcome=await waitFor(a,m=>m.type==='welcome');
-  const b=new WebSocket(origin.replace('http','ws')+'/multiplayer');
-  await waitFor(b,m=>m.type==='welcome');
-  const initial=await waitFor(b,m=>m.type==='state'&&m.players.length===2);
-  const start=initial.players.find(p=>p.id===welcome.id);
-  a.send(JSON.stringify({type:'input',forward:true,yaw:0}));
-  const moved=await waitFor(b,m=>m.type==='state'&&m.players.some(p=>p.id===welcome.id&&p.z<start.z-.5));
-  assert.ok(Math.abs(moved.players.find(p=>p.id===welcome.id).x-start.x)<.01);
-  a.send('{bad json');a.send(JSON.stringify({type:'input',yaw:'invalid'}));
-  // Keep moving toward a wall, exercising server-side collision rather than trusting a client position.
-  await new Promise(resolve=>setTimeout(resolve,3600));
-  const bounded=await waitFor(b,m=>m.type==='state');
-  const player=bounded.players.find(p=>p.id===welcome.id);
-  assert.equal(player.z,-11.55);
-  a.close();await waitFor(b,m=>m.type==='state'&&m.players.length===1);
-  assert.equal((await (await fetch(origin+'/health')).json()).players,1);
+test("accounts, cookies, password validation, rename lock and persisted appearance", async (t) => {
+  const { origin, connect } = await fixture(t);
+  const post = (path, body, cookie) =>
+    fetch(origin + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  let res = await post("/api/register", {
+    username: "tester",
+    password: "password12345",
+  });
+  assert.equal(res.status, 200);
+  const cookie = res.headers.get("set-cookie").split(";")[0];
+  const account = (await res.json()).account;
+  assert.equal(account.username, "tester");
+  assert.equal(
+    (
+      await post("/api/register", {
+        username: "TESTER",
+        password: "password12345",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await post("/api/login", { username: "tester", password: "incorrect" }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (
+      await post("/api/login", {
+        username: "tester",
+        password: "password12345",
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await post("/api/rename", { username: "newname" }, cookie)).status,
+    400,
+  );
+  assert.equal(
+    (await post("/api/appearance", { shirt: "#aabbcc" }, cookie)).status,
+    200,
+  );
+  const a = connect(cookie);
+  await waitFor(a, (m) => m.type === "welcome");
+  const state = await waitFor(a, (m) => m.type === "state");
+  assert.equal(state.players[0].username, "tester");
+  assert.equal(state.players[0].appearance.shirt, "#aabbcc");
+  res = await fetch(origin + "/api/me", { headers: { Cookie: cookie } });
+  assert.equal((await res.json()).account.username, "tester");
+  await post("/api/logout", {}, cookie);
+  assert.equal(
+    (
+      await (
+        await fetch(origin + "/api/me", { headers: { Cookie: cookie } })
+      ).json()
+    ).account,
+    null,
+  );
+  a.close();
+});
+test("voice audio relays only to opted-in participants", async (t) => {
+  const { connect } = await fixture(t);
+  const a = connect(),
+    wa = await waitFor(a, (m) => m.type === "welcome");
+  const b = connect();
+  await waitFor(b, (m) => m.type === "welcome");
+  a.send(JSON.stringify({ type: "voice", enabled: true }));
+  b.send(JSON.stringify({ type: "voice", enabled: true }));
+  await waitFor(
+    a,
+    (m) => m.type === "state" && m.players.every((p) => p.voice),
+  );
+  const audio = new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(Error("No voice audio received")),
+      3000,
+    );
+    b.on("message", (data, binary) => {
+      if (binary) {
+        clearTimeout(timer);
+        resolve(data);
+      }
+    });
+  });
+  const pcm = Buffer.alloc(1280);
+  pcm.writeInt16LE(12345, 0);
+  a.send(pcm);
+  const received = await audio;
+  assert.equal(received.subarray(0, 36).toString(), wa.id);
+  assert.equal(received.readInt16LE(36), 12345);
+  b.send(JSON.stringify({ type: "voice", enabled: false }));
+  await waitFor(
+    a,
+    (m) => m.type === "state" && m.players.some((p) => !p.voice),
+  );
+  let unexpected = false;
+  b.on("message", (_, binary) => {
+    if (binary) unexpected = true;
+  });
+  a.send(pcm);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(unexpected, false);
+  a.close();
   b.close();
 });

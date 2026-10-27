@@ -19,7 +19,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
   const rng = random(seed),
     players = new Map(),
     projectiles = new Map(),
-    hazards = new Map(),
+    coins = new Map(),
     pickups = new Map();
   let map = createMap(MAPS[Math.floor(rng() * 4)].id, seed),
     mode = "tdm",
@@ -32,13 +32,15 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     front = 2,
     zones = [],
     serial = 0,
-    lastScore = 0;
+    lastScore = 0,
+    slowOwner = null,
+    slowUntil = 0;
   const event = (type, data = {}) => onEvent({ type, ...data });
   const choose = (array) => array[Math.floor(rng() * array.length)];
   function inventory() {
-    const pool = WEAPONS.filter((w) => !w.rare || rng() < 0.2),
+    const pool = WEAPONS,
       ids = [];
-    while (ids.length < 3) {
+    while (ids.length < 2) {
       const w = choose(pool);
       if (!ids.includes(w.id)) ids.push(w.id);
     }
@@ -145,8 +147,19 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       protectedUntil: now + 1800,
       lastHit: 0,
       shotAt: 0,
-      noteTarget: null,
-      noteAt: 0,
+      stamina: 100,
+      staminaAt: 0,
+      exhausted: false,
+      slideUntil: 0,
+      wasCrouch: false,
+      fan: null,
+      stormUntil: 0,
+      stormShots: 0,
+      specialUntil: 0,
+      rideRocket: null,
+      rideReadyUntil: 0,
+      lockTarget: null,
+      cooldowns: {},
       stunnedUntil: 0,
       slowUntil: 0,
       knockX: 0,
@@ -154,6 +167,9 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       grounded: true,
       input: {},
     });
+    p.botEnemy = null;
+    p.botSeen = now + 900;
+    p.botNextFire = now + 900;
     p.yaw = p.team === "red" ? -Math.PI / 2 : Math.PI / 2;
     p.pitch = 0;
     p.spawnSerial = (p.spawnSerial || 0) + 1;
@@ -192,7 +208,9 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
             progress: 0,
           }));
     projectiles.clear();
-    hazards.clear();
+    coins.clear();
+    slowOwner = null;
+    slowUntil = 0;
     pickups.clear();
     for (const pad of map.pads)
       pickups.set(pad.id, {
@@ -207,6 +225,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
         p.deaths = 0;
         p.score = 0;
         p.assists = 0;
+        p.ultimateCharge = 0;
         p.vote = null;
         spawn(p, now);
       }
@@ -236,8 +255,9 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       p.slot !== slot
     ) {
       p.slot = slot;
-      p.noteTarget = null;
-      p.noteAt = 0;
+      p.fan = null;
+      p.stormUntil = 0;
+      p.stormShots = 0;
     }
   }
   function reload(p, now) {
@@ -246,8 +266,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     const w = weaponById(item.id);
     if (w.mag && item.ammo < w.mag && !item.reloading) {
       item.reloading = now + w.reload;
-      p.noteAt = 0;
-      p.noteTarget = null;
+      p.fan = null;
     }
   }
   function ray(origin, dir, max, ignore, team) {
@@ -288,6 +307,14 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       (source && source.team === target.team && source.id !== target.id)
     )
       return false;
+    if (source?.bot) damage *= 0.7;
+    const dealt = Math.min(target.hp, damage);
+    if (source && source.id !== target.id)
+      source.ultimateCharge = clamp(
+        (source.ultimateCharge || 0) + dealt * 0.18,
+        0,
+        100,
+      );
     target.hp = Math.max(0, target.hp - damage);
     target.lastHit = now;
     target.lastAttacker = source?.id;
@@ -306,8 +333,20 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       target.deaths++;
       target.respawnAt = now + RESPAWN_DELAY;
       target.input = {};
+      target.rideRocket = null;
+      target.fan = null;
+      target.stormShots = 0;
+      if (slowOwner === target.id) {
+        slowOwner = null;
+        slowUntil = 0;
+      }
       if (source && source.id !== target.id) {
         source.kills++;
+        source.ultimateCharge = clamp(
+          (source.ultimateCharge || 0) + 12,
+          0,
+          100,
+        );
         source.score += 100;
         if (mode === "tdm") scores[source.team]++;
       } else if (mode === "tdm" && source?.id === target.id)
@@ -351,143 +390,357 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       });
     }
   }
+  function timeScale(id, now) {
+    return now < slowUntil && id !== slowOwner ? 0.35 : 1;
+  }
+  function eyeOf(p) {
+    return { x: p.x, y: p.y + (p.crouching ? 1.12 : 1.58), z: p.z };
+  }
+  function visible(from, target, ignore, team, max = 100) {
+    const to = { x: target.x, y: target.y + 1.15, z: target.z },
+      dx = to.x - from.x,
+      dy = to.y - from.y,
+      dz = to.z - from.z,
+      d = Math.hypot(dx, dy, dz);
+    if (d > max) return false;
+    const hit = ray(
+      from,
+      { x: dx / d, y: dy / d, z: dz / d },
+      d + 0.7,
+      ignore,
+      team,
+    );
+    return hit.player?.id === target.id;
+  }
+  function enemyNear(from, p, max = 100, cone = null) {
+    return [...players.values()]
+      .filter((q) => q.active && q.hp > 0 && q.team !== p.team && q.id !== p.id)
+      .map((q) => ({
+        q,
+        d: Math.hypot(q.x - from.x, q.y + 1.15 - from.y, q.z - from.z),
+      }))
+      .filter(({ q, d }) => {
+        if (cone) {
+          const aim = direction(p.yaw, p.pitch),
+            dot =
+              ((q.x - from.x) * aim.x +
+                (q.y + 1.15 - from.y) * aim.y +
+                (q.z - from.z) * aim.z) /
+              d;
+          if (dot < cone) return false;
+        }
+        return visible(from, q, p.id, p.team, max);
+      })
+      .sort((a, b) => a.d - b.d)[0]?.q;
+  }
+  function impulse(p, pos, power) {
+    const dx = p.x - pos.x,
+      dz = p.z - pos.z,
+      d = Math.hypot(dx, dz) || 1;
+    p.knockX = (dx / d) * power;
+    p.knockZ = (dz / d) * power;
+    p.vy = Math.max(p.vy || 0, Math.max(7, power * 0.75));
+    p.grounded = false;
+    p.slideUntil = 0;
+  }
   function blast(proj, pos, now) {
     const w = weaponById(proj.weapon),
       source = players.get(proj.owner),
-      radius = w.blast || 0;
-    if (radius) {
-      for (const b of map.boxes)
-        if (
-          b.destructible &&
-          Math.hypot(b.x - pos.x, b.z - pos.z) < radius + Math.max(b.w, b.d) / 2
-        )
-          damageBox(b, w.damage * 2);
-      for (const p of players.values()) {
-        const d = Math.hypot(p.x - pos.x, p.y + 0.8 - pos.y, p.z - pos.z);
-        if (d < radius) {
-          const amount =
-            w.damage *
-            (0.35 + 0.65 * (1 - d / radius)) *
-            (p.id === source?.id ? 0.45 : 1);
-          hurt(p, amount, source, w.id, now, w.knock || 12, pos);
-        }
+      radius = w.blast || 8;
+    for (const b of map.boxes)
+      if (
+        b.destructible &&
+        Math.hypot(b.x - pos.x, b.z - pos.z) < radius + Math.max(b.w, b.d) / 2
+      )
+        damageBox(b, w.damage * 1.5);
+    for (const p of players.values()) {
+      if (!p.active || p.hp <= 0) continue;
+      const d = Math.hypot(p.x - pos.x, p.y + 0.8 - pos.y, p.z - pos.z);
+      if (d >= radius) continue;
+      if (p.id === proj.owner) {
+        impulse(p, pos, 16 * (1 - d / radius) + 5);
+        continue;
       }
+      const clear = visible(pos, p, proj.owner, source?.team, radius + 2);
+      if (clear)
+        hurt(
+          p,
+          w.damage * (0.3 + 0.7 * (1 - d / radius)),
+          source,
+          w.id,
+          now,
+          12,
+          pos,
+        );
     }
-    if (w.peels) {
-      for (let i = 0; i < w.peels; i++) {
-        const id = "peel-" + serial++,
-          a = rng() * Math.PI * 2,
-          r = w.peels === 1 ? 0 : 1 + rng() * 4;
-        hazards.set(id, {
-          id,
-          x: clamp(pos.x + Math.cos(a) * r, -50, 50),
-          z: clamp(pos.z + Math.sin(a) * r, -44, 44),
-          expires: now + 24000,
-          armedAt: now + 500,
-        });
+    for (const p of players.values())
+      if (p.rideRocket === proj.id) {
+        p.rideRocket = null;
+        impulse(p, pos, 15);
       }
-    }
     event("blast", {
       x: pos.x,
       y: pos.y,
       z: pos.z,
-      radius: radius || 1,
-      color: w.color,
+      radius,
+      color: "#e8b372",
       weapon: w.id,
     });
   }
-  function shoot(p, now) {
-    if (!active(p, now) || now < (p.stunnedUntil || 0)) return false;
-    const item = p.inventory[p.slot];
-    if (!item) return false;
-    const w = weaponById(item.id);
-    if (item.reloading || now - p.shotAt < w.delay) return false;
-    if (w.mag && item.ammo <= 0) {
-      reload(p, now);
-      return false;
+  function tracer(p, from, to, hit, coin = false) {
+    event("tracer", {
+      owner: p.id,
+      from,
+      to,
+      color: coin ? "#efcc76" : "#e9d9b7",
+      hit,
+      weapon: p.inventory[p.slot]?.id,
+      coin,
+    });
+  }
+  function clearLine(from, to) {
+    const dx = to.x - from.x,
+      dy = to.y - from.y,
+      dz = to.z - from.z,
+      length = Math.hypot(dx, dy, dz);
+    if (length < 0.01) return true;
+    const dir = { x: dx / length, y: dy / length, z: dz / length };
+    return !map.boxes.some(
+      (b) =>
+        !map.destroyed.includes(b.id) &&
+        boxRay(from, dir, b, length) < length - 0.1,
+    );
+  }
+  function coinShot(p, coin, now, storm = false) {
+    coins.delete(coin.id);
+    const origin = { x: coin.x, y: coin.y, z: coin.z };
+    tracer(p, eyeOf(p), origin, false, true);
+    let from = origin,
+      excluded = new Set();
+    for (let i = 0; i < (storm ? 3 : 1); i++) {
+      const target = [...players.values()]
+        .filter(
+          (q) =>
+            q.active &&
+            q.hp > 0 &&
+            q.team !== p.team &&
+            !excluded.has(q.id) &&
+            visible(from, q, p.id, p.team, 100),
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - from.x, a.z - from.z) -
+            Math.hypot(b.x - from.x, b.z - from.z),
+        )[0];
+      if (!target) break;
+      excluded.add(target.id);
+      const to = { x: target.x, y: target.y + 1.15, z: target.z };
+      tracer(p, from, to, true, true);
+      hurt(target, storm ? 32 : 60, p, "marksman", now);
+      from = to;
     }
-    const eye = { x: p.x, y: p.y + (p.input.crouch ? 1.2 : 1.58), z: p.z },
-      dir = direction(p.yaw, p.pitch);
-    if (w.type === "note") {
-      const hit = ray(eye, dir, w.range, p.id, p.team);
-      if (!hit.player) {
-        p.noteAt = 0;
-        p.noteTarget = null;
-        return false;
+    event("coin-hit", { id: coin.id, x: coin.x, y: coin.y, z: coin.z });
+  }
+  function tossCoin(p, now, storm = false, index = 0) {
+    const own = [...coins.values()].filter((c) => c.owner === p.id);
+    if (!storm && own.length >= 3) return false;
+    const eye = eyeOf(p),
+      dir = direction(p.yaw, p.pitch),
+      id = "coin-" + serial++,
+      angle = index * 0.85;
+    coins.set(id, {
+      id,
+      owner: p.id,
+      x: eye.x,
+      y: eye.y + 0.1,
+      z: eye.z,
+      vx: dir.x * (storm ? 4 : 7) + (storm ? Math.cos(angle) * 4 : 0),
+      vy: storm ? 10 + (index % 3) * 1.5 : 9,
+      vz: dir.z * (storm ? 4 : 7) + (storm ? Math.sin(angle) * 4 : 0),
+      expires: now + 4200,
+      storm,
+    });
+    return true;
+  }
+  function launch(p, now, homing = false) {
+    const eye = eyeOf(p),
+      dir = direction(p.yaw, p.pitch),
+      id = "rocket-" + serial++,
+      target = homing
+        ? [...players.values()]
+            .filter((q) => q.active && q.hp > 0 && q.team !== p.team)
+            .sort(
+              (a, b) =>
+                Math.hypot(a.x - p.x, a.z - p.z) -
+                Math.hypot(b.x - p.x, b.z - p.z),
+            )[0]
+        : null;
+    if (homing && !target) return false;
+    const rocket = {
+      id,
+      owner: p.id,
+      team: p.team,
+      weapon: "rpg",
+      x: eye.x,
+      y: eye.y,
+      z: eye.z,
+      vx: homing ? 0 : dir.x * 26,
+      vy: homing ? 32 : dir.y * 26,
+      vz: homing ? 0 : dir.z * 26,
+      expires: now + 8000,
+      launchAt: now,
+      homing: homing ? target.id : null,
+    };
+    projectiles.set(id, rocket);
+    if (now < (p.rideReadyUntil || 0)) {
+      p.rideRocket = id;
+      p.rideReadyUntil = 0;
+    }
+    return rocket;
+  }
+  function fireRound(p, now, { fan = false } = {}) {
+    const item = p.inventory[p.slot],
+      w = weaponById(item?.id);
+    if (!item || item.reloading || item.ammo <= 0) return false;
+    const eye = eyeOf(p);
+    let aim = direction(p.yaw, p.pitch);
+    if (w.id === "rpg") launch(p, now);
+    else {
+      const lock =
+        w.id === "revolver" && slowOwner === p.id && now < slowUntil
+          ? enemyNear(eye, p, 100, 0.94)
+          : null;
+      p.lockTarget = lock?.id || null;
+      if (lock) {
+        const dx = lock.x - eye.x,
+          dy = lock.y + 1.15 - eye.y,
+          dz = lock.z - eye.z,
+          d = Math.hypot(dx, dy, dz);
+        aim = { x: dx / d, y: dy / d, z: dz / d };
+      } else {
+        const motion = Math.min(1, Math.hypot(p.vx || 0, p.vz || 0) / 6),
+          spread =
+            (fan ? 0.065 : !p.grounded ? 0.07 : 0.0015 + motion * 0.025) *
+            (p.input.aim ? 0.45 : 1);
+        aim = direction(
+          p.yaw + (rng() - 0.5) * spread,
+          p.pitch + (rng() - 0.5) * spread,
+        );
       }
-      if (p.noteTarget !== hit.player.id) {
-        p.noteTarget = hit.player.id;
-        p.noteAt = now;
-        return false;
-      }
-      if (now - p.noteAt < w.charge) return false;
-      hurt(hit.player, w.damage, p, w.id, now);
-      p.noteTarget = null;
-      p.noteAt = 0;
-    } else if (w.type === "projectile") {
-      const id = "shot-" + serial++;
-      projectiles.set(id, {
-        id,
-        owner: p.id,
-        team: p.team,
-        weapon: w.id,
-        x: eye.x,
-        y: eye.y,
-        z: eye.z,
-        vx: dir.x * w.speed,
-        vy: dir.y * w.speed,
-        vz: dir.z * w.speed,
-        expires: now + 5000,
-        bounces: w.bounce || 0,
-      });
-    } else {
-      const pellets = w.pellets || 1;
-      for (let i = 0; i < pellets; i++) {
-        const aim = direction(
-            p.yaw + (rng() - 0.5) * (w.spread || 0),
-            p.pitch + (rng() - 0.5) * (w.spread || 0),
-          ),
-          hit = ray(eye, aim, w.range || 80, p.id, p.team);
+      const hit = ray(eye, aim, w.range, p.id, p.team);
+      const coin =
+        w.id === "marksman"
+          ? [...coins.values()]
+              .map((c) => ({
+                c,
+                d: sphereRay(eye, aim, c, 0.48, hit.distance),
+              }))
+              .filter((q) => q.d < hit.distance && q.d > 0.45)
+              .sort((a, b) => a.d - b.d)[0]?.c
+          : null;
+      if (coin) coinShot(p, coin, now);
+      else {
         if (hit.player)
-          hurt(
-            hit.player,
-            w.damage * (hit.head ? 1.5 : 1),
-            p,
-            w.id,
-            now,
-            w.knock || 0,
-            eye,
-          );
+          hurt(hit.player, w.damage * (hit.head ? 1.65 : 1), p, w.id, now);
         if (hit.box) damageBox(hit.box, w.damage);
-        event("tracer", {
-          owner: p.id,
-          from: eye,
-          to: {
+        tracer(
+          p,
+          eye,
+          {
             x: eye.x + aim.x * hit.distance,
             y: eye.y + aim.y * hit.distance,
             z: eye.z + aim.z * hit.distance,
           },
-          color: w.color,
-          hit: !!hit.player,
-          weapon: w.id,
-        });
+          !!hit.player,
+        );
       }
     }
     p.protectedUntil = 0;
     p.shotAt = now;
     p.shotSerial++;
-    if (w.mag) item.ammo--;
+    item.ammo--;
     event("shot", { id: p.id, weapon: w.id });
     return true;
   }
-  function melee(p, now) {
-    if (!active(p, now) || now - (p.meleeAt || 0) < 650) return;
-    p.meleeAt = now;
+  function shoot(p, now) {
+    if (
+      !active(p, now) ||
+      p.sprinting ||
+      p.fan ||
+      p.stormShots > 0 ||
+      now < (p.stunnedUntil || 0)
+    )
+      return false;
+    const item = p.inventory[p.slot],
+      w = weaponById(item?.id);
+    if (
+      !item ||
+      item.reloading ||
+      now - p.shotAt < w.delay / timeScale(p.id, now)
+    )
+      return false;
+    if (item.ammo <= 0) {
+      reload(p, now);
+      return false;
+    }
+    return fireRound(p, now);
+  }
+  function special(p, now) {
+    if (!active(p, now)) return false;
+    const item = p.inventory[p.slot],
+      w = weaponById(item?.id);
+    if (!item || item.reloading || now < (p.cooldowns?.[w.id] || 0))
+      return false;
+    if (w.id === "revolver") {
+      if (item.ammo <= 0) return false;
+      p.fan = { slot: p.slot, left: item.ammo, next: now };
+    }
+    if (w.id === "marksman") {
+      if (!tossCoin(p, now)) return false;
+    }
+    if (w.id === "rpg") {
+      const rocket = [...projectiles.values()]
+        .filter(
+          (r) =>
+            r.owner === p.id &&
+            Math.hypot(r.x - p.x, r.y - p.y, r.z - p.z) < 14,
+        )
+        .at(-1);
+      if (rocket) p.rideRocket = rocket.id;
+      else p.rideReadyUntil = now + 5000;
+    }
+    p.cooldowns ||= {};
+    p.cooldowns[w.id] = now + w.specialCooldown;
+    event("ability", { id: p.id, weapon: w.id, ability: "special" });
+    return true;
+  }
+  function ultimate(p, now) {
+    if (!active(p, now) || (p.ultimateCharge || 0) < 100) return false;
+    const item = p.inventory[p.slot],
+      w = weaponById(item?.id);
+    if (!item) return false;
+    if (w.id === "revolver") {
+      if (now < slowUntil) return false;
+      slowOwner = p.id;
+      slowUntil = now + 6000;
+      item.ammo = w.mag;
+      item.reloading = 0;
+    }
+    if (w.id === "rpg") {
+      if (!launch(p, now, true)) return false;
+      item.reloading = 0;
+    }
+    if (w.id === "marksman") {
+      for (let i = 0; i < 12; i++) tossCoin(p, now, true, i);
+      p.stormUntil = now + 2600;
+      p.stormShots = 12;
+      p.stormNext = now + 120;
+      item.reloading = 0;
+    }
+    p.ultimateCharge = 0;
     p.protectedUntil = 0;
-    const eye = { x: p.x, y: p.y + 1.3, z: p.z },
-      hit = ray(eye, direction(p.yaw, p.pitch), 3, p.id, p.team);
-    if (hit.player) hurt(hit.player, 35, p, "glove", now, 9, eye);
-    event("melee", { id: p.id });
+    event("ability", { id: p.id, weapon: w.id, ability: "ultimate" });
+    return true;
   }
   function pickup(p, now) {
     if (!active(p, now)) return false;
@@ -513,63 +766,93 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
   }
   function botInput(p, now) {
     if (!active(p, now)) return;
-    const enemies = [...players.values()].filter(
-        (q) => q.active && q.hp > 0 && q.team !== p.team,
-      ),
-      enemy = enemies.sort(
-        (a, b) =>
-          Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
-      )[0];
-    let target =
-      mode === "tdm"
-        ? enemy
-        : mode === "frontlines"
-          ? zones[clamp(front, 0, 4)]
-          : zones
-              .filter((q) => q.owner !== p.team)
-              .sort(
-                (a, b) =>
-                  Math.hypot(a.x - p.x, a.z - p.z) -
-                  Math.hypot(b.x - p.x, b.z - p.z),
-              )[0] || enemy;
-    if (!target) return;
-    let dx = target.x - p.x,
-      dz = target.z - p.z;
-    const distance = enemy ? Math.hypot(enemy.x - p.x, enemy.z - p.z) : 999;
-    if (enemy && distance < 32) {
-      target = enemy;
+    const eye = eyeOf(p),
+      nearest = [...players.values()]
+        .filter((q) => q.active && q.hp > 0 && q.team !== p.team)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
+        )[0],
+      enemy = enemyNear(eye, p, 45),
+      goal =
+        mode === "tdm"
+          ? nearest
+          : mode === "frontlines"
+            ? zones[clamp(front, 0, 4)]
+            : zones.find((z) => z.owner !== p.team) || enemy;
+    if (!goal) {
+      p.input = {};
+      return;
+    }
+    let dx = goal.x - p.x,
+      dz = goal.z - p.z;
+    const distance = enemy ? Math.hypot(enemy.x - p.x, enemy.z - p.z) : 100;
+    if (enemy) {
       dx = enemy.x - p.x;
       dz = enemy.z - p.z;
-      p.pitch =
-        Math.atan2(enemy.y + 0.9 - (p.y + 1.5), Math.hypot(dx, dz)) +
-        (rng() - 0.5) * 0.08;
-      p.yaw = Math.atan2(-dx, -dz) + (rng() - 0.5) * 0.08;
+      if (p.botEnemy !== enemy.id) {
+        p.botEnemy = enemy.id;
+        p.botSeen = now + 850 + rng() * 450;
+      }
     } else {
-      p.yaw = Math.atan2(-dx, -dz);
-      p.pitch = 0;
+      p.botEnemy = null;
+      p.botSeen = now + 1000;
     }
-    const ahead = direction(p.yaw);
+    const wanted = Math.atan2(-dx, -dz),
+      diff = Math.atan2(Math.sin(wanted - p.yaw), Math.cos(wanted - p.yaw));
+    p.yaw += clamp(diff, -0.035, 0.035);
+    p.pitch = enemy
+      ? Math.atan2(enemy.y + 0.9 - eye.y, Math.hypot(dx, dz)) +
+        0.045 * Math.sin(now / 850 + p.botSeed)
+      : 0;
     p.input = {
-      forward: Math.hypot(dx, dz) > 6,
-      backward: distance < 7,
-      left: Math.sin(now / 1200 + p.botSeed) > 0.6,
-      right: Math.sin(now / 1200 + p.botSeed) < -0.6,
-      jump:
-        collides(map, p.x + ahead.x * 1.2, p.y, p.z + ahead.z * 1.2) ||
-        now % 3000 < 35,
-      fire: !!enemy && distance < 60 && now > p.botReady,
+      forward: Math.hypot(dx, dz) > 11,
+      left: Math.sin(now / 2100 + p.botSeed) > 0.8,
+      right: Math.sin(now / 2100 + p.botSeed) < -0.8,
+      jump: collides(map, p.x - Math.sin(p.yaw), p.y, p.z - Math.cos(p.yaw)),
+      fire:
+        !!enemy &&
+        now > p.botSeen &&
+        now > p.botReady &&
+        Math.abs(diff) < 0.16 &&
+        distance < 38 &&
+        now > (p.botNextFire || 0),
     };
+    if (
+      collides(
+        map,
+        p.x - Math.sin(p.yaw) * 1.2,
+        p.y,
+        p.z - Math.cos(p.yaw) * 1.2,
+      )
+    ) {
+      const leftYaw = p.yaw + Math.PI / 2,
+        rightYaw = p.yaw - Math.PI / 2,
+        leftFree = !collides(
+          map,
+          p.x - Math.sin(leftYaw) * 1.8,
+          p.y,
+          p.z - Math.cos(leftYaw) * 1.8,
+        ),
+        rightFree = !collides(
+          map,
+          p.x - Math.sin(rightYaw) * 1.8,
+          p.y,
+          p.z - Math.cos(rightYaw) * 1.8,
+        );
+      p.input.forward = false;
+      p.input.left = leftFree;
+      p.input.right = !leftFree && rightFree;
+      if (!leftFree && !rightFree) p.input.backward = true;
+    }
+    if (p.input.fire) p.botNextFire = now + 900 + rng() * 650;
     p.lastInput = now;
-    const item = p.inventory[p.slot];
-    if (item && weaponById(item.id).type === "melee" && distance > 8)
-      p.slot = (p.slot + 1) % 3;
-    if (p.noteTarget && rng() < 0.005) p.input.fire = false;
   }
   function fillBots(now) {
     const human = [...players.values()].filter(
         (p) => p.active && !p.bot,
       ).length,
-      target = human ? Math.max(0, 6 - human) : 0,
+      target = human ? Math.max(0, 4 - human) : 0,
       bots = [...players.values()].filter((p) => p.bot);
     while (bots.length > target) {
       const p = bots.pop();
@@ -612,44 +895,104 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
         }
       if (phase !== "active") continue;
       p.now = now;
-      const input = now - p.lastInput < 600 ? p.input : {};
-      move(p, input, map, dt);
-      if (input.fire) shoot(p, now);
-      else {
-        p.noteTarget = null;
-        p.noteAt = 0;
+      const scale = timeScale(p.id, now),
+        input = now - p.lastInput < 600 ? p.input : {};
+      p.timeScale = scale;
+      p.ultimateCharge = clamp((p.ultimateCharge || 0) + dt * 1.5, 0, 100);
+      if (scale < 1)
+        for (const item of p.inventory)
+          if (item.reloading > now) item.reloading += dt * 1000 * (1 - scale);
+      if (!p.rideRocket) move(p, input, map, dt * scale);
+      else if (input.jump) {
+        const r = projectiles.get(p.rideRocket);
+        p.rideRocket = null;
+        if (r) {
+          p.knockX = r.vx * 0.7;
+          p.knockZ = r.vz * 0.7;
+          p.vy = 9;
+          p.grounded = false;
+        }
       }
-      if (p.hp < 100 && now - p.lastHit > 5500)
-        p.hp = Math.min(100, p.hp + 10 * dt);
+      if (p.fan && now >= p.fan.next) {
+        if (
+          p.fan.slot !== p.slot ||
+          !fireRound(p, now, { fan: true }) ||
+          --p.fan.left <= 0
+        )
+          p.fan = null;
+        else p.fan.next = now + 90 / scale;
+      }
+      if (p.stormShots > 0 && now >= p.stormNext) {
+        const coin = [...coins.values()]
+          .filter((c) => c.owner === p.id && c.storm && clearLine(eyeOf(p), c))
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - p.x, a.z - p.z) -
+              Math.hypot(b.x - p.x, b.z - p.z),
+          )[0];
+        if (coin) {
+          coinShot(p, coin, now, true);
+          p.shotAt = now;
+          p.shotSerial++;
+          event("shot", { id: p.id, weapon: "marksman" });
+        }
+        p.stormShots--;
+        p.stormNext = now + 155 / scale;
+      }
+      if (input.fire) shoot(p, now);
+      if (p.hp < 100 && now - p.lastHit > 6500)
+        p.hp = Math.min(100, p.hp + 8 * dt);
+      if (slowOwner === p.id && now < slowUntil)
+        p.lockTarget = enemyNear(eyeOf(p), p, 100, 0.94)?.id || null;
+      else p.lockTarget = null;
       for (const pad of map.jumpPads)
         if (p.grounded && Math.hypot(p.x - pad.x, p.z - pad.z) < 1.8) {
           p.vy = 13;
           p.grounded = false;
           event("boing", { id: p.id, x: p.x, z: p.z });
         }
-      for (const [id, h] of hazards)
-        if (
-          now > h.armedAt &&
-          now > (p.protectedUntil || 0) &&
-          Math.hypot(p.x - h.x, p.z - h.z) < 1.1 &&
-          p.y < groundAt(map, h.x, h.z) + 1
-        ) {
-          p.stunnedUntil = now + 900;
-          p.knockX = -Math.sin(p.yaw) * 13;
-          p.knockZ = -Math.cos(p.yaw) * 13;
-          p.vy = 5;
-          p.grounded = false;
-          hazards.delete(id);
-          event("slip", { id: p.id, name: p.username });
-        }
+    }
+    if (now >= slowUntil) {
+      slowOwner = null;
+      slowUntil = 0;
+    }
+    for (const [id, c] of coins) {
+      const delta = dt * timeScale(c.owner, now);
+      c.expires += dt * 1000 * (1 - timeScale(c.owner, now));
+      c.vy -= 12 * delta;
+      c.x += c.vx * delta;
+      c.y += c.vy * delta;
+      c.z += c.vz * delta;
+      if (now > c.expires || c.y < groundAt(map, c.x, c.z, c.y + 0.2) + 0.1)
+        coins.delete(id);
     }
     for (const [id, proj] of projectiles) {
-      const w = weaponById(proj.weapon),
+      const delta = dt * timeScale(proj.owner, now),
         old = { x: proj.x, y: proj.y, z: proj.z };
-      proj.vy -= (w.gravity || 0) * dt;
-      const dx = proj.vx * dt,
-        dy = proj.vy * dt,
-        dz = proj.vz * dt,
+      proj.expires += dt * 1000 * (1 - timeScale(proj.owner, now));
+      if (proj.homing && now - proj.launchAt > 650) {
+        let target = players.get(proj.homing);
+        if (!target || target.hp <= 0)
+          target = enemyNear(
+            proj,
+            players.get(proj.owner) || { team: proj.team },
+            130,
+          );
+        if (target) {
+          proj.homing = target.id;
+          const dx = target.x - proj.x,
+            dy = target.y + 1 - proj.y,
+            dz = target.z - proj.z,
+            d = Math.hypot(dx, dy, dz),
+            a = 1 - Math.exp(-4 * delta);
+          proj.vx += ((dx / d) * 34 - proj.vx) * a;
+          proj.vy += ((dy / d) * 34 - proj.vy) * a;
+          proj.vz += ((dz / d) * 34 - proj.vz) * a;
+        }
+      }
+      const dx = proj.vx * delta,
+        dy = proj.vy * delta,
+        dz = proj.vz * delta,
         len = Math.hypot(dx, dy, dz) || 1,
         hit = ray(
           old,
@@ -661,36 +1004,29 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       proj.x += dx;
       proj.y += dy;
       proj.z += dz;
-      const floor = groundAt(map, proj.x, proj.z, proj.y + 0.5),
-        contact = hit.distance < len || proj.y < floor + 0.12;
-      if (contact && proj.bounces > 0 && !hit.player) {
-        proj.bounces--;
-        proj.vy = Math.abs(proj.vy) + 5;
-        proj.vx *= -0.7;
-        proj.vz *= -0.7;
-        proj.y = Math.max(floor + 0.2, old.y);
-      } else if (contact || now > proj.expires) {
+      const impact =
+        hit.distance < len ||
+        proj.y < groundAt(map, proj.x, proj.z, proj.y + 0.3) + 0.1;
+      for (const p of players.values())
+        if (p.rideRocket === id) {
+          p.x = proj.x;
+          p.y = proj.y + 0.25;
+          p.z = proj.z;
+          p.vx = 0;
+          p.vz = 0;
+          p.vy = 0;
+          p.grounded = false;
+        }
+      if (impact || now > proj.expires) {
         if (hit.distance < len) {
           proj.x = old.x + (dx / len) * hit.distance;
           proj.y = old.y + (dy / len) * hit.distance;
           proj.z = old.z + (dz / len) * hit.distance;
-          if (hit.player && !w.blast)
-            hurt(
-              hit.player,
-              w.damage,
-              players.get(proj.owner),
-              w.id,
-              now,
-              w.knock || 0,
-              old,
-            );
-          if (hit.box && !w.blast) damageBox(hit.box, w.damage);
         }
         blast(proj, proj, now);
         projectiles.delete(id);
       }
     }
-    for (const [id, h] of hazards) if (now >= h.expires) hazards.delete(id);
     for (const [id, p] of pickups)
       if (p.expires && now > p.expires) pickups.delete(id);
     if (phase === "active") {
@@ -745,6 +1081,10 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     }
   }
   function remove(id) {
+    if (slowOwner === id) {
+      slowOwner = null;
+      slowUntil = 0;
+    }
     players.delete(id);
   }
   function snapshot(now = Date.now()) {
@@ -786,13 +1126,22 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
           spawnSerial: p.spawnSerial,
           respawnAt: p.respawnAt,
           protectedUntil: p.protectedUntil,
-          crouch: !!p.input.crouch,
+          crouch: !!p.crouching,
+          stamina: p.stamina,
+          sliding: !!p.sliding,
+          sprinting: !!p.sprinting,
+          timeScale: p.timeScale || 1,
+          rideRocket: p.rideRocket,
+          ultimateCharge: p.ultimateCharge || 0,
+          specialUntil: p.cooldowns?.[p.inventory[p.slot]?.id] || 0,
+          lockTarget: p.lockTarget,
           grounded: p.grounded,
           stunnedUntil: p.stunnedUntil,
           voice: p.voice,
         })),
       projectiles: [...projectiles.values()].map((p) => ({ ...p })),
-      hazards: [...hazards.values()],
+      coins: [...coins.values()],
+      slow: { owner: slowOwner, until: slowUntil },
       pickups: [...pickups.values()].filter((p) => p.readyAt <= now),
     };
   }
@@ -800,13 +1149,14 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     players,
     projectiles,
     pickups,
-    hazards,
+    coins,
     add,
     join,
     spawn,
     tick,
     shoot,
-    melee,
+    special,
+    ultimate,
     pickup,
     reload,
     switchWeapon,

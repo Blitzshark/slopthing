@@ -16,7 +16,6 @@ import {
   material,
   textSprite,
   weaponModel,
-  bananaModel,
   dispose,
   createViewmodel,
 } from "./viewmodels.js";
@@ -38,12 +37,12 @@ export function createRenderer(canvas) {
   camera.rotation.order = "YXZ";
   scene.background = new T.Color("#b7d0d6");
   scene.fog = new T.Fog("#bfd4d6", 80, 185);
-  const hemi = new T.HemisphereLight("#e5f3ff", "#61717b", 2.7);
+  const hemi = new T.HemisphereLight("#d2dce7", "#434d52", 1.55);
   scene.add(hemi);
   const sun = new T.DirectionalLight("#fff0d2", 3.1);
   sun.position.set(-35, 65, 30);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
     left: -65,
     right: 65,
@@ -61,10 +60,11 @@ export function createRenderer(canvas) {
   const models = new Map(),
     shots = new Map(),
     items = new Map(),
-    peels = new Map(),
+    coins = new Map(),
     zones = new Map(),
     effects = [],
     view = createViewmodel(renderer);
+  scene.environment = view.environment;
   let selfId = null,
     lastMapKey = "";
   const effectMaterial = (color) =>
@@ -77,6 +77,29 @@ export function createRenderer(canvas) {
   function floor() {
     const m = mesh(world, new T.PlaneGeometry(104, 92), map.ground);
     m.rotation.x = -Math.PI / 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#a2a4a2";
+    ctx.fillRect(0, 0, 128, 128);
+    let seed = 17;
+    for (let i = 0; i < 1600; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const v = 125 + (seed % 60);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(seed % 128, (seed >>> 8) % 128, 1 + (seed % 3), 1);
+    }
+    ctx.strokeStyle = "#777b7b";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, 127, 127);
+    const tex = new T.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.repeat.set(26, 23);
+    tex.colorSpace = T.SRGBColorSpace;
+    m.material = m.material.clone();
+    m.material.map = tex;
+    m.material.userData.owned = true;
+    m.material.roughness = 0.85;
     m.receiveShadow = true;
     for (const side of [-1, 1]) {
       const circle = mesh(
@@ -351,16 +374,16 @@ export function createRenderer(canvas) {
     scene.add(world);
     blocks.clear();
     zones.clear();
-    for (const o of [...shots.values(), ...items.values(), ...peels.values()]) {
+    for (const o of [...shots.values(), ...items.values(), ...coins.values()]) {
       scene.remove(o.model);
       dispose(o.model);
     }
     shots.clear();
     items.clear();
-    peels.clear();
+    coins.clear();
     scene.background.set(map.sky);
     scene.fog.color.set(map.fog);
-    hemi.intensity = map.id === "moon" ? 2.3 : 2.7;
+    hemi.intensity = map.id === "moon" ? 1.5 : 1.55;
     sun.intensity = map.id === "moon" ? 2 : 3.1;
     floor();
     for (const b of map.boxes) block(b);
@@ -601,26 +624,35 @@ export function createRenderer(canvas) {
       }
     }
     syncObjects(state.projectiles, shots, (p) => {
-      const w = weaponById(p.weapon),
-        g = new T.Group();
-      if (p.weapon === "banana" || p.weapon === "peel") {
-        g.add(bananaModel());
-      } else if (p.weapon === "egg") {
-        ball(g, 0.24, "#fff0cc", 0, 0, 0, 0.8, 1.2, 0.8);
-        ball(g, 0.04, "#d0bc82", 0.12, 0.08, 0.13);
-      } else if (p.weapon === "duck") {
-        ball(g, 0.2, w.color, 0, 0, 0);
-        ball(g, 0.12, w.color, 0, 0.15, -0.15);
-      } else if (p.weapon === "toast") box(g, 0.28, 0.3, 0.09, w.color);
-      else {
-        ball(g, 0.12, w.color);
-        tube(g, 0.08, 0.35, w.color, 0, 0, 0.16);
-      }
+      const g = new T.Group();
+      const body = tube(g, 0.065, 0.38, "#667457");
+      const tip = mesh(
+        g,
+        new T.ConeGeometry(0.068, 0.2, 12),
+        "#899675",
+        0,
+        0,
+        -0.27,
+      );
+      tip.rotation.x = -Math.PI / 2;
+      for (const x of [-1, 1])
+        box(g, 0.16, 0.015, 0.12, "#526153", x * 0.055, 0, 0.12);
       return g;
     });
-    syncObjects(state.hazards, peels, (p) => {
-      const g = bananaModel();
-      g.scale.setScalar(1.7);
+    syncObjects(state.coins || [], coins, (p) => {
+      const g = new T.Group();
+      const disk = mesh(
+        g,
+        new T.CylinderGeometry(0.15, 0.15, 0.028, 24),
+        "#d3b262",
+      );
+      disk.material = new T.MeshStandardMaterial({
+        color: "#d3b262",
+        metalness: 0.85,
+        roughness: 0.22,
+      });
+      disk.rotation.x = Math.PI / 2;
+      const rim = mesh(g, new T.TorusGeometry(0.14, 0.008, 5, 24), "#efcd7d");
       return g;
     });
     syncObjects(state.pickups, items, (p) => {
@@ -676,62 +708,83 @@ export function createRenderer(canvas) {
   }
   function event(e, me) {
     if (e.type === "shot" && e.id === selfId) view.fire();
-    if (e.type === "melee" && e.id === selfId) view.melee();
+    if (e.type === "ability" && e.id === selfId) view.ability(e.ability);
     if (e.type === "tracer") {
-      const points = [
+      const geometry = new T.BufferGeometry().setFromPoints([
           new T.Vector3(e.from.x, e.from.y, e.from.z),
           new T.Vector3(e.to.x, e.to.y, e.to.z),
-        ],
-        geometry = new T.BufferGeometry().setFromPoints(points),
+        ]),
         line = new T.Line(
           geometry,
           new T.LineBasicMaterial({
-            color: e.color,
+            color: e.coin ? "#e6c987" : "#d9cfb5",
             transparent: true,
-            opacity: 0.75,
+            opacity: e.coin ? 0.85 : 0.5,
           }),
         );
-      spawnEffect(line, 0.09);
-      const spark = ball(new T.Group(), 0.09, e.color);
+      spawnEffect(line, e.coin ? 0.15 : 0.06);
+      const spark = new T.Mesh(
+        new T.SphereGeometry(0.035, 6, 4),
+        effectMaterial("#e0bf85"),
+      );
       spark.position.set(e.to.x, e.to.y, e.to.z);
-      spark.material = effectMaterial(e.color);
-      spawnEffect(spark, 0.15);
+      spawnEffect(spark, 0.12);
+      for (let i = 0; i < 3; i++) {
+        const dust = new T.Mesh(
+          new T.SphereGeometry(0.05, 6, 4),
+          effectMaterial("#8c8a7c"),
+        );
+        dust.position.copy(spark.position);
+        spawnEffect(dust, 0.28, {
+          x: (Math.random() - 0.5) * 0.7,
+          y: Math.random(),
+          z: (Math.random() - 0.5) * 0.7,
+        });
+      }
     }
     if (e.type === "blast") {
-      const m = new T.Mesh(
-        new T.SphereGeometry(1, 16, 12),
-        effectMaterial(e.color),
+      const flash = new T.Mesh(
+        new T.SphereGeometry(1, 14, 10),
+        effectMaterial("#e5b77c"),
       );
-      m.position.set(e.x, e.y, e.z);
-      m.userData.radius = e.radius;
-      spawnEffect(m, 0.65);
-      for (let i = 0; i < 12; i++) {
-        const bit = new T.Mesh(
-          new T.BoxGeometry(0.14, 0.14, 0.14),
-          effectMaterial(["#f5df89", "#eea1b2", "#9de0d4"][i % 3]),
+      flash.position.set(e.x, e.y, e.z);
+      flash.userData.radius = e.radius * 0.45;
+      spawnEffect(flash, 0.22);
+      const ring = new T.Mesh(
+        new T.TorusGeometry(1, 0.08, 6, 40),
+        effectMaterial("#aaa191"),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(e.x, 0.13, e.z);
+      ring.userData.radius = e.radius;
+      spawnEffect(ring, 0.65);
+      for (let i = 0; i < 14; i++) {
+        const smoke = new T.Mesh(
+          new T.SphereGeometry(0.2 + Math.random() * 0.3, 7, 5),
+          effectMaterial(i % 2 ? "#5a6061" : "#a59a83"),
         );
-        bit.position.copy(m.position);
-        spawnEffect(bit, 0.8, {
-          x: (Math.random() - 0.5) * 12,
-          y: 3 + Math.random() * 6,
-          z: (Math.random() - 0.5) * 12,
+        smoke.position.copy(flash.position);
+        smoke.userData.radius = 1.5;
+        spawnEffect(smoke, 1 + Math.random(), {
+          x: (Math.random() - 0.5) * 7,
+          y: 2 + Math.random() * 5,
+          z: (Math.random() - 0.5) * 7,
         });
       }
     }
-    if (e.type === "break") {
+    if (e.type === "break")
       for (let i = 0; i < 8; i++) {
-        const m = new T.Mesh(
-          new T.BoxGeometry(0.3, 0.3, 0.3),
+        const bit = new T.Mesh(
+          new T.BoxGeometry(0.18, 0.18, 0.18),
           material(e.color),
         );
-        m.position.set(e.x, e.y, e.z);
-        spawnEffect(m, 1.3, {
-          x: (Math.random() - 0.5) * 9,
-          y: 2 + Math.random() * 6,
-          z: (Math.random() - 0.5) * 9,
+        bit.position.set(e.x, e.y, e.z);
+        spawnEffect(bit, 1.2, {
+          x: (Math.random() - 0.5) * 8,
+          y: 2 + Math.random() * 5,
+          z: (Math.random() - 0.5) * 8,
         });
       }
-    }
   }
   function render(dt, local, self, state, options = {}) {
     const time = performance.now() / 1000,
@@ -764,16 +817,25 @@ export function createRenderer(canvas) {
     }
     for (const o of shots.values()) {
       const p = o.state;
-      o.model.position.set(p.x, p.y, p.z);
-      o.model.rotation.x += dt * 5;
-      o.model.rotation.y += dt * 3;
-    }
-    for (const o of peels.values())
-      o.model.position.set(
-        o.state.x,
-        groundAtRender(o.state.x, o.state.z) + 0.13,
-        o.state.z,
+      const scale =
+        state.slow?.until > now && state.slow?.owner !== p.owner ? 0.35 : 1;
+      const lead = 0.025;
+      o.model.position.lerp(
+        new T.Vector3(
+          p.x + p.vx * lead * scale,
+          p.y + p.vy * lead * scale,
+          p.z + p.vz * lead * scale,
+        ),
+        1 - Math.exp(-35 * dt),
       );
+      o.model.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+      o.model.rotateY(Math.PI);
+    }
+    for (const o of coins.values()) {
+      o.model.position.set(o.state.x, o.state.y, o.state.z);
+      o.model.rotation.y = time * 8;
+      o.model.rotation.z = time * 3;
+    }
     for (const o of items.values()) {
       o.model.position.set(
         o.state.x,
@@ -809,7 +871,11 @@ export function createRenderer(canvas) {
     }
     if (self?.active) {
       const eye = self.hp > 0 ? (self.crouch ? 1.15 : 1.6) : 0.65;
-      camera.position.set(local.x, local.y + eye, local.z);
+      const desiredY = local.y + eye;
+      camera.position.x = local.x;
+      camera.position.z = local.z;
+      camera.position.y +=
+        (desiredY - camera.position.y) * (1 - Math.exp(-24 * dt));
       camera.rotation.set(
         options.pitch || 0,
         options.yaw || 0,
@@ -823,6 +889,20 @@ export function createRenderer(canvas) {
     }
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const bracket = document.querySelector("#lock-bracket");
+    const target = state?.players.find((p) => p.id === self?.lockTarget);
+    if (bracket) {
+      bracket.hidden = !target;
+      if (target) {
+        const point = new T.Vector3(target.x, target.y + 1.2, target.z).project(
+          camera,
+        );
+        bracket.hidden = point.z < 0 || point.z > 1;
+        bracket.style.left = `${(point.x * 0.5 + 0.5) * innerWidth}px`;
+        bracket.style.top = `${(-point.y * 0.5 + 0.5) * innerHeight}px`;
+      }
+    }
     renderer.render(scene, camera);
     if (self?.active && self.hp > 0)
       view.render(self, {

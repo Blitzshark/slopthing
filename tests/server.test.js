@@ -93,14 +93,14 @@ test("two players receive one shared map, mode, match clock and private randomiz
   assert.equal(sb.mode, "secure");
   assert.equal(sa.map.seed, sb.map.seed);
   assert.equal(sa.starts, sb.starts);
-  assert.equal(sa.self.inventory.length, 3);
-  assert.equal(sb.self.inventory.length, 3);
+  assert.equal(sa.self.inventory.length, 2);
+  assert.equal(sb.self.inventory.length, 2);
   assert.notEqual(sa.self.team, sb.self.team);
   assert.equal(sa.players.find((p) => p.id === wb.id).inventory, undefined);
   assert.equal(sa.self.id, wa.id);
-  a.send(JSON.stringify({ type: "slot", slot: 2 }));
-  const changed = await wait(a, (m) => m.type === "state" && m.self.slot === 2);
-  assert.equal(changed.self.inventory.length, 3);
+  a.send(JSON.stringify({ type: "slot", slot: 1 }));
+  const changed = await wait(a, (m) => m.type === "state" && m.self.slot === 1);
+  assert.equal(changed.self.inventory.length, 2);
   a.send(
     JSON.stringify({
       type: "input",
@@ -243,18 +243,22 @@ test("all connected players automatically respawn after a shared lethal explosio
     second = players.get(wb.id),
     serialA = first.spawnSerial,
     serialB = second.spawnSerial;
-  Object.assign(first, {
-    x: -4,
+  Object.assign(first, { x: -4, y: 0, z: -40, hp: 10, protectedUntil: 0 });
+  Object.assign(second, { x: -1, y: 0, z: -40, hp: 10, protectedUntil: 0 });
+  const attacker = room.add({ id: "attacker", username: "Attacker" });
+  room.join(attacker, "tdm", Date.now());
+  Object.assign(attacker, {
+    team: first.team === "red" ? "blue" : "red",
+    x: -7,
     y: 0,
     z: -40,
-    yaw: 0,
-    pitch: -1,
-    hp: 10,
+    yaw: -Math.PI / 2,
+    pitch: 0,
     protectedUntil: 0,
   });
-  Object.assign(second, { x: -1, y: 0, z: -40, hp: 10, protectedUntil: 0 });
-  first.slot = 0;
-  first.inventory[0] = { id: "egg", ammo: 1, reloading: 0 };
+  second.team = first.team;
+  attacker.slot = 0;
+  attacker.inventory[0] = { id: "rpg", ammo: 1, reloading: 0 };
   const dead = wait(
     a,
     (m) =>
@@ -263,7 +267,7 @@ test("all connected players automatically respawn after a shared lethal explosio
         .filter((p) => p.id === wa.id || p.id === wb.id)
         .every((p) => p.hp === 0),
   );
-  assert.equal(room.shoot(first, Date.now()), true);
+  assert.equal(room.shoot(attacker, Date.now()), true);
   await dead;
   const [aliveA, aliveB] = await Promise.all([
     wait(
@@ -277,10 +281,41 @@ test("all connected players automatically respawn after a shared lethal explosio
         m.type === "state" && m.self.hp === 100 && m.self.spawnSerial > serialB,
     ),
   ]);
-  assert.equal(aliveA.self.inventory.length, 3);
-  assert.equal(aliveB.self.inventory.length, 3);
+  assert.equal(aliveA.self.inventory.length, 2);
+  assert.equal(aliveB.self.inventory.length, 2);
   assert.equal(aliveA.self.respawnAt, 0);
   assert.equal(aliveB.self.respawnAt, 0);
   a.close();
   b.close();
+});
+
+test("brief fire requests are validated immediately and cannot bypass shot cooldown or magazine limits", async (t) => {
+  const { connect, room, players } = await fixture(t),
+    socket = connect(),
+    welcome = await wait(socket, (m) => m.type === "welcome");
+  socket.send(JSON.stringify({ type: "join", mode: "tdm" }));
+  await wait(socket, (m) => m.type === "state" && m.self.active);
+  room.start(Date.now() - 8000, false);
+  await wait(socket, (m) => m.type === "state" && m.phase === "active");
+  const p = players.get(welcome.id);
+  p.inventory = [
+    { id: "revolver", ammo: 6, reloading: 0 },
+    { id: "rpg", ammo: 1, reloading: 0 },
+  ];
+  p.slot = 0;
+  p.protectedUntil = 0;
+  socket.send(JSON.stringify({ type: "shoot", yaw: p.yaw, pitch: 0 }));
+  socket.send(
+    JSON.stringify({ type: "input", yaw: p.yaw, pitch: 0, fire: false }),
+  );
+  const fired = await wait(
+    socket,
+    (m) => m.type === "state" && m.self.inventory[0].ammo === 5,
+  );
+  assert.equal(fired.self.shotSerial, 1);
+  for (let i = 0; i < 8; i++)
+    socket.send(JSON.stringify({ type: "shoot", yaw: p.yaw, pitch: 0 }));
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(p.inventory[0].ammo, 5);
+  socket.close();
 });

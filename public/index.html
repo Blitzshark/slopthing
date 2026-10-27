@@ -29,27 +29,29 @@
         </div>
         <h1>Team combat.<br /><em>Random loadouts.</em></h1>
         <p class="intro">
-          Three random weapons on every respawn.<br />Play objective modes with
+          Two random weapons on every respawn.<br />Play objective modes with
           your team or join friends in a squad.
         </p>
         <div id="mode-options" class="mode-options"></div>
         <button id="play" class="primary" disabled>CONNECTING…</button>
         <p id="match-info">Loading arena…</p>
         <div class="menu-stats">
-          <span><b>18</b> weapons</span><span><b>4</b> maps</span
+          <span><b>3</b> weapons</span><span><b>4</b> maps</span
           ><span><b>3</b> team modes</span>
         </div>
         <div class="controls-note">
-          WASD move · Mouse look · Space jump · Shift sprint<br />1 / 2 / 3
-          weapons · R reload · E pickup · F punch
+          WASD move · Shift sprint · C crouch / slide · Space jump<br />
+          1 / 2 weapons · R reload · E scope · F ability · G ultimate · I
+          inspect<br />
+          Change controls in Settings
         </div>
       </section>
       <aside class="arsenal-preview">
         <div class="eyebrow">WEAPON DETAILS</div>
         <div class="preview-icon">↻</div>
-        <h2 id="featured-name">Banana Bazooka</h2>
+        <h2 id="featured-name">Revolver</h2>
         <p id="featured-description">
-          Explosive launcher that drops banana peels.
+          Six-shot revolver with Fan Fire and Deadeye.
         </p>
         <div class="preview-tags">
           <span>RANDOM LOADOUTS</span><span>DESTRUCTIBLE COVER</span
@@ -89,16 +91,29 @@
         <div id="reload-label">R RELOAD</div>
       </div>
       <div id="pickup-hint" hidden></div>
-      <div id="charge" hidden>
-        <span>HOLD TARGET IN SIGHT</span
-        ><progress id="charge-progress" max="1"></progress>
+      <div id="scope-overlay" hidden></div>
+      <div id="slow-status" hidden></div>
+      <div id="lock-status" hidden></div>
+      <div id="lock-bracket" hidden></div>
+      <div id="ultimate-hud">
+        <div>
+          <kbd id="ultimate-key">G</kbd><span id="ultimate-name">Deadeye</span
+          ><b id="ultimate-value">0%</b>
+        </div>
+        <div class="ultimate-track"><i id="ultimate-fill"></i></div>
+        <small id="special-status"></small>
+      </div>
+      <div id="stamina-hud">
+        <span>STAMINA <b id="stamina-value">100</b></span>
+        <div><i id="stamina-fill"></i></div>
+        <small id="movement-status"></small>
       </div>
       <div id="respawn" hidden>
         <div class="eyebrow">RESPAWNING</div>
         <h2 id="death-title">Eliminated</h2>
         <p id="respawn-timer"></p>
         <div class="reroll">
-          <span>↻</span> AUTOMATIC RESPAWN · RANDOM WEAPONS
+          <span>↻</span> AUTOMATIC RESPAWN · RANDOM LOADOUT
         </div>
       </div>
       <div id="round-results" hidden>
@@ -230,10 +245,12 @@
         look)</label
       >
       <p>
-        On every respawn all three weapon slots reroll. Pickups replace your
-        selected slot. Reserve ammunition is unlimited; magazines still need
-        reloading.
+        On every respawn both weapon slots reroll. Pickups replace your selected
+        slot. Reserve ammunition is unlimited; magazines still need reloading.
       </p>
+      <h3>Controls</h3>
+      <div id="bindings-list"></div>
+      <button id="reset-bindings">Reset controls</button>
       <h3>Vote for the next mode</h3>
       <div id="mode-votes"></div>
       <button id="reload-latest">Reload latest version</button>

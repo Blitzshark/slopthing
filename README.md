@@ -1,65 +1,84 @@
 # Placeholder · Arena
 
-A first-person multiplayer arena fighter. All three weapon slots reroll on every respawn. The village game has been replaced.
+First-person multiplayer team combat with two random weapons on each automatic respawn.
 
-## Play
+## Run
 
 ```sh
 npm ci
 npm start
 ```
 
-Requires Node.js **22.13+** with built-in SQLite. Open `http://localhost:3000`. `PORT` defaults to 3000. There is no build step, downloaded asset pack, or paid service.
+Requires Node.js **22.13+** with built-in SQLite. Open `http://localhost:3000`; `PORT` defaults to 3000. No build step or external asset service is required.
 
-- **18 weapons**: pistol, revolver, SMG, shotgun, rail rifle, rocket launcher, Egg Launcher, Banana Bazooka, Death Note, frying pan, boxing glove, rubber duck, snowball launcher, toaster, paintball rifle, gravity launcher, banana peels and confetti shotgun.
-- **Four original arenas**: Freight Depot, Rooftops, Desert Outpost and Lunar Base. Matches shuffle layouts without repeating the previous map, with seeded cover variations and roughly 70 cover pieces and structures per map. Ramps, raised platforms, breakable cover, pickups and low-gravity lunar jump pads affect play.
-- **Three server-run modes**: Team Deathmatch (40 eliminations), Frontlines (push a capture sector to the enemy base), and Secure (three capture zones, 180 points). Matches last up to four minutes, followed by a ten-second result screen. Mode votes apply to the next round.
-- Human character models, visible first-person hands and distinct weapon models, recoil, aim, reloads, muzzle light, tracers, projectiles, explosions, hit feedback and a scoreboard.
-- Up to 24 connected human players; bots fill a small game to six combatants. Bots are identified on the scoreboard.
-- Saved accounts/friends, accepted squad invitations for up to four players, same-team squad spawning, text chat, and opt-in proximity voice.
+## Weapons
 
-This is a finite, curated arsenal and four map families, not an unlimited content generator. The large egg blast can demolish a wide area of breakable cover; arena floors and structural boundaries remain intact. No game assets are copied from other games.
+The arsenal contains only these three weapons. Server-chosen loadouts contain two distinct weapons, and pickups replace the selected slot.
+
+| Weapon | Primary fire | Special ability | Ultimate |
+| --- | --- | --- | --- |
+| Revolver | Six-round cylinder; a shot every 380 ms | Fan Fire: fires the loaded cylinder rapidly; eight-second cooldown | Deadeye: six seconds of full-speed movement for the owner while everyone else and their projectiles move at 35% speed. Shots lock to visible enemies within the aim cone. |
+| RPG | Single slow rocket with splash damage; 2.6-second reload | Rocket Ride: boards a nearby owned rocket, or arms the next rocket for five seconds; seven-second cooldown. Jump to dismount. | Homing Strike: launches upward, then turns toward an enemy. |
+| Marksman Revolver | Six-round accurate revolver | Coin Toss: throws a physical coin. Hitting it redirects the round toward a visible enemy; three-second cooldown. | Coin Storm: throws twelve coins and automatically fires ricochet bursts that can chain through visible enemies. |
+
+The RPG never damages its owner. Ground or wall blasts apply launch momentum, allowing rocket jumps. Enemy splash damage still applies. Friendly damage is disabled. Walls block hits and redirects. Specials have separate cooldowns per weapon; the ultimate meter is shared between both slots.
+
+Ultimate charge is earned over time, through damage and through eliminations. Activating the selected weapon's ultimate consumes the full meter. Charge survives death and resets for a new round. Ultimates are server-validated; clients cannot grant charge, damage, ammo or chosen respawn weapons.
+
+First-person models are original procedural assets with gloved hands, metallic surfaces, moving revolver cylinders and hammers, reload and inspect poses, recoil, muzzle effects and layered gunshot audio.
 
 ## Controls
 
 | Control | Action |
 | --- | --- |
-| WASD / arrows | Move |
-| Mouse | Look |
-| Left click | Fire / swing / hold a Death Note target in your sights |
-| Right click | Aim; right-drag look in Free mouse mode |
-| Space / Shift / Ctrl | Jump / sprint / crouch |
-| 1 / 2 / 3 or wheel | Select a randomized weapon slot |
-| R / E / F | Reload / nearby pickup / punch |
+| WASD | Move |
+| Mouse / left click | Look / fire |
+| Shift / Space | Sprint / jump |
+| C | Hold to crouch; press while moving and sprinting to slide |
+| E / right mouse | Toggle scope / hold aim |
+| R / I | Reload / inspect |
+| F / G | Weapon special / selected weapon's ultimate |
+| 1 / 2 or wheel | Select weapon |
+| Z | Pick up a nearby weapon |
 | Tab / P / T / V | Scoreboard / friends / chat / proximity voice |
-| Y / N | Accept / decline a squad invitation |
+| Y / N | Accept / decline squad invitation |
 | Escape / F1 | Menu / settings |
 
-Play captures the pointer. Free mouse and sensitivity can be changed in Settings. Switching tabs clears movement and firing without opening the menu. Click the arena to recapture the mouse.
+Gameplay bindings can be changed in Settings and persist in the browser. Binding a key already used by another action swaps the two bindings. Escape cancels key capture; Reset controls restores defaults. Sensitivity, sound volume and optional free mouse mode are configurable.
 
-Each life starts with three distinct random weapons and full health/ammunition. Pickups replace the selected slot; dropped weapons expire and pickup pads respawn. Magazines must be reloaded, with unlimited reserve ammunition. Health regenerates after 5.5 seconds without damage. Spawn protection lasts 1.8 seconds and ends when attacking. Team damage is disabled. Dying starts an automatic two-second respawn countdown; the new loadout is chosen on the server.
+Movement uses quick acceleration and counter-strafing. Sprinting prevents primary fire. Movement and jumping reduce shot accuracy; aiming improves it. Stamina starts at 100, drains while sprinting, and regenerates after a short pause. Slides cost 25 stamina and last up to 0.8 seconds. Empty stamina requires recovery before sprinting resumes.
 
-The Death Note requires continuous targeting for 1.8 seconds. Banana peels arm before tripping players. Explosions apply damage, knockback and shared cover destruction. Walls and ramps block shots. Clients cannot submit damage, health, hit confirmations or chosen respawn loadouts.
+Deaths automatically respawn after two seconds with two new random weapons. Health and magazines reset. Spawn protection lasts 1.8 seconds and ends when attacking. Reserve ammunition is unlimited, but magazines require reloading. Health regeneration starts after 6.5 seconds without damage. Changing tabs clears held input without opening the menu.
 
-## Friends and squads
+## Maps and modes
 
-Guests can join and invite online players to a squad. Create an account to save friends by username; friend requests must be accepted. Squad invitations also require acceptance, expire after 30 seconds, and cannot be accepted by another player. Accepted squadmates join the same team in the shared arena. Joining a squad on the other team gives a short respawn rather than instantly switching in place.
+Four original map families—Freight Depot, Rooftops, Desert Outpost and Lunar Base—rotate without consecutive repeats. Seeded layouts contain roughly 70 cover pieces and structures, ramps, raised platforms, pickups and lunar jump pads. Structural boundaries remain intact when cover is destroyed.
 
-Usernames contain 3–20 letters, numbers or underscores; passwords contain 10–128 characters. Passwords use salted scrypt. Sessions use hashed server tokens and renewable 90-day HTTP-only, SameSite=Lax cookies, with Secure on HTTPS. Standard autocomplete fields support browser password saving. A username can change once every 30 days. Existing account credentials and friendships remain compatible with the previous SQLite database.
+- **Team Deathmatch:** first team to 40 eliminations, or highest score at the time limit.
+- **Frontlines:** capture the active sector and push it to the enemy base.
+- **Secure:** capture three zones; held zones score toward 180 points.
 
-## Railway deployment
+Matches last up to four minutes, then show results for ten seconds. Mode votes apply to the next round. The room supports up to 24 connected human players. Bots fill a small game to **four combatants**, react after roughly a second, fire in spaced intervals, and deal 70% of normal damage. Bot ability use is disabled.
 
-Deploy `Blitzshark/slopthing`, branch `main`, repository root. `railway.json` uses `npm start` and the `/health` endpoint. Static assets, HTTP accounts and the `/multiplayer` WebSocket use the same service and port.
+## Accounts, friends and squads
 
-**Mount a persistent volume at `/data` and set `DATA_DIR=/data`.** Accounts and friendships are stored in `placeholder.sqlite` there. The server also honors `RAILWAY_VOLUME_MOUNT_PATH`; without either setting it uses `./data`. Do not clear an existing volume when updating. Use **one replica**, because matches and squads are in memory and reset on deployment. No additional secrets are needed.
+Guests can join and invite online players into a squad. Accounts save friends by username. Friend requests and squad invitations require acceptance; squads hold four players, place them on the same team, and use expiring server-checked invitations. All players in this service share one arena.
 
-Settings → Reload latest version loads the latest version already deployed to Railway; it does not trigger a deployment. GitHub pushes alone do not prove Railway completed a release.
+Passwords use salted scrypt. Session tokens are hashed in SQLite; cookies are HTTP-only, SameSite=Lax and renewable for 90 days, with Secure on HTTPS. Browser password-manager fields are provided. Usernames contain 3–20 letters, numbers or underscores; passwords contain 10–128 characters. Username changes have a 30-day cooldown. Existing account credentials and friendships remain compatible.
+
+## Railway
+
+Deploy `Blitzshark/slopthing`, branch `main`, repository root. `railway.json` runs `npm start` and checks `/health`. Static assets, HTTP accounts and WebSocket `/multiplayer` use the same port.
+
+**Mount a persistent volume at `/data` and set `DATA_DIR=/data`.** SQLite is stored in `placeholder.sqlite`; `RAILWAY_VOLUME_MOUNT_PATH` is also supported. Without either setting the default is `./data`. Keep the existing volume when updating. Use **one replica** because matches, squads and temporary combat state are held in memory. Deployment restarts a match; saved accounts and friendships survive with the volume.
+
+Settings → Reload latest version loads the latest version already deployed. It does not initiate deployment. A GitHub push does not verify a successful Railway release.
 
 ## Networking and voice
 
-The authoritative server simulates at 60 Hz and sends snapshots at 30 Hz. Clients predict their movement and interpolate other players. Real network distance adds latency. Match clocks, teams, scoring, objective capture, projectiles, pickups, ammunition, damage, respawns and destruction come from the server.
+The authoritative server simulates at 60 Hz and broadcasts snapshots at 30 Hz. Clients predict movement and interpolate other players. Match timing, capture, shots, projectiles, abilities, ultimate charge, time slowdown, pickups, destruction and respawns are server-controlled. Physical network latency still applies.
 
-Both players enable their microphones to participate in proximity voice. HTTPS and microphone permission are required. Capture uses the device's native sample rate and resamples to mono 16 kHz, sending 40 ms PCM frames over the encrypted game WebSocket. The relay excludes listeners beyond 32 metres and playback fades with distance. Voice is ephemeral. This simple transport is intended for small voice groups; bandwidth grows with the number of nearby speakers. A real-device listening check remains useful.
+Proximity voice requires HTTPS and microphone permission. Both players opt in. Native-rate audio capture resamples to mono 16 kHz and sends 40 ms frames over the game WebSocket. The relay limits listeners to 32 metres and playback fades with distance. Voice is ephemeral and intended for small groups. Actual-device listening checks remain useful.
 
 ## Validation
 
@@ -67,4 +86,4 @@ Both players enable their microphones to participate in proximity voice. HTTPS a
 npm test
 ```
 
-Tests cover randomized lives, ammunition/cooldowns/reloads, hit and wall checks, team and spawn protection, Death Note charging, rocket and egg blasts, cover destruction, banana slips, pickups, respawns, both objective modes, map rotation/votes, movement/collision, saved accounts/friends, shared multiplayer state, private inventories, squad consent and voice range. Browser checks cover WebGL startup, first-person viewmodels, switching weapons, reload feedback, the scoreboard, friends dialogs, death and automatic loadout rerolls.
+Tests cover the three-weapon restriction, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.

@@ -19,6 +19,7 @@ const files = new Map([
     "game.js",
     "shared.js",
     "maps.js",
+    "controls.js",
     "render.js",
     "viewmodels.js",
     "voice.js",
@@ -293,13 +294,24 @@ export function createGameServer({ database, seed } = {}) {
               "jump",
               "sprint",
               "crouch",
+              "aim",
               "fire",
             ].map((k) => [k, m[k] === true]),
           );
           p.lastInput = now;
+        } else if (
+          m.type === "shoot" &&
+          Number.isFinite(m.yaw) &&
+          Number.isFinite(m.pitch) &&
+          rate("shot:" + p.id, 15)
+        ) {
+          p.yaw = m.yaw % (Math.PI * 2);
+          p.pitch = clamp(m.pitch, -1.45, 1.45);
+          room.shoot(p, now);
         } else if (m.type === "slot") room.switchWeapon(p, m.slot);
         else if (m.type === "reload") room.reload(p, now);
-        else if (m.type === "melee") room.melee(p, now);
+        else if (m.type === "special") room.special(p, now);
+        else if (m.type === "ultimate") room.ultimate(p, now);
         else if (m.type === "pickup") room.pickup(p, now);
         else if (
           m.type === "vote" &&
@@ -423,8 +435,7 @@ export function createGameServer({ database, seed } = {}) {
             active: p.active,
             inventory: p.inventory,
             slot: p.slot,
-            noteAt: p.noteAt,
-            noteTarget: p.noteTarget,
+
             vote: p.vote,
           },
         });

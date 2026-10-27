@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — Weapon abilities and movement
+
+- Replaced the arsenal with Revolver, RPG and Marksman Revolver. Each life rolls two distinct weapons.
+- Added weapon-specific special abilities and ultimates using one earned ultimate meter.
+- Added global Deadeye slowdown and visible-target lock-on, cylinder fan fire, rocket rides and jumps, upward-launched homing rockets, physical coins and automatic ricochet bursts.
+- Added sprint stamina, C crouch/slide, E scope, I inspect and editable saved keybindings.
+- Reduced bot count, reaction speed, accuracy, fire rate and damage.
+- Rebuilt first-person gloves and weapon models, cylinder/reload/inspect animation, metallic lighting, gunshot audio and impact/explosion effects.
+
 ## 1.0.1 — Map density and respawns
 
 - Removed joke names, promotional copy, taunts and map-sign jokes. Weapon descriptions now explain their behavior.

@@ -48,170 +48,212 @@ export function textSprite(text, color = "#fff", width = 2) {
   m.scale.set(width, (width * 96) / 512, 1);
   return m;
 }
-export function bananaModel() {
-  const g = new T.Group(),
-    curve = new T.CatmullRomCurve3([
-      new T.Vector3(-0.3, 0, 0),
-      new T.Vector3(-0.15, 0.16, 0),
-      new T.Vector3(0.12, 0.18, 0),
-      new T.Vector3(0.36, 0.04, 0),
-    ]);
-  mesh(g, new T.TubeGeometry(curve, 12, 0.08, 7, false), "#f5d267");
-  ball(g, 0.085, "#706044", -0.3, 0, 0);
-  ball(g, 0.065, "#706044", 0.36, 0.04, 0);
-  return g;
+function metalize(m, color = "#75838b", roughness = 0.28) {
+  m.material = new T.MeshStandardMaterial({
+    color,
+    metalness: 0.85,
+    roughness,
+  });
+  m.material.userData.owned = true;
+  return m;
+}
+function rounded(parent, w, h, d, color, x = 0, y = 0, z = 0, bevel = 0.018) {
+  const shape = new T.Shape(),
+    r = Math.min(bevel, w / 4, h / 4);
+  shape.moveTo(-w / 2 + r, -h / 2);
+  shape.lineTo(w / 2 - r, -h / 2);
+  shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+  shape.lineTo(w / 2, h / 2 - r);
+  shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+  shape.lineTo(-w / 2 + r, h / 2);
+  shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+  shape.lineTo(-w / 2, -h / 2 + r);
+  shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+  const geometry = new T.ExtrudeGeometry(shape, {
+    depth: d,
+    bevelEnabled: true,
+    bevelSize: r * 0.35,
+    bevelThickness: r * 0.35,
+    bevelSegments: 2,
+    steps: 1,
+  });
+  geometry.translate(0, 0, -d / 2);
+  return mesh(parent, geometry, color, x, y, z);
 }
 export function weaponModel(id) {
   const w = weaponById(id),
     g = new T.Group(),
-    dark = "#293b48",
-    silver = "#a3b7c0",
-    c = w.color;
-  if (w.kind === "book") {
-    box(g, 0.48, 0.07, 0.62, c, 0, 0, 0);
-    box(g, 0.43, 0.045, 0.56, "#ece3c7", 0, 0.055, 0);
-    box(g, 0.01, 0.008, 0.55, "#837960", 0, 0.083, 0);
+    steel = "#55616a",
+    dark = "#202a30",
+    bright = "#a6afb4",
+    brass = "#c1a568";
+  if (w.id === "rpg") {
+    metalize(tube(g, 0.105, 0.94, "#566348", 0, 0.015, -0.23), "#59654c", 0.42);
+    tube(g, 0.08, 0.98, "#172025", 0, 0.015, -0.24);
+    for (const z of [-0.68, 0.18])
+      metalize(tube(g, 0.119, 0.065, steel, 0, 0.015, z), steel);
+    const flare = mesh(
+      g,
+      new T.CylinderGeometry(0.14, 0.105, 0.14, 24),
+      steel,
+      0,
+      0.015,
+      0.29,
+    );
+    flare.rotation.x = Math.PI / 2;
+    metalize(flare, steel);
+    const warhead = mesh(
+      g,
+      new T.ConeGeometry(0.102, 0.3, 24),
+      "#78805a",
+      0,
+      0.015,
+      -0.86,
+    );
+    warhead.rotation.x = -Math.PI / 2;
+    metalize(warhead, "#79815e", 0.45);
     for (const side of [-1, 1])
-      for (let i = 0; i < 6; i++)
-        box(
-          g,
-          0.17,
-          0.003,
-          0.005,
-          "#8f8a7e",
-          side * 0.11,
-          0.083,
-          -0.18 + i * 0.055,
-        );
-    const cover = box(g, 0.24, 0.02, 0.62, c, -0.26, 0.15, 0);
-    cover.rotation.z = -0.5;
-    const title = textSprite("DEATH NOTE", "#e8e4da", 0.26);
-    title.position.set(-0.28, 0.18, 0.02);
-    title.rotation.x = -Math.PI / 2;
-    g.add(title);
-  } else if (w.kind === "pan") {
-    const pan = mesh(
-      g,
-      new T.CylinderGeometry(0.32, 0.29, 0.055, 28),
-      "#465764",
-      0,
-      0.04,
-      -0.28,
-    );
-    pan.rotation.x = Math.PI / 2;
-    mesh(g, new T.TorusGeometry(0.3, 0.02, 6, 28), "#b5c3ca", 0, 0.04, -0.31);
-    box(g, 0.1, 0.09, 0.6, dark, 0, 0, 0.18);
-    box(g, 0.07, 0.03, 0.22, silver, 0, 0.06, 0.17);
-  } else if (w.kind === "glove") {
-    ball(g, 0.24, c, 0, 0.04, -0.16, 1, 1, 1.2);
-    ball(g, 0.11, c, -0.21, -0.03, -0.1);
-    tube(g, 0.13, 0.25, "#e8d0bd", 0, 0, 0.15);
-    box(g, 0.23, 0.12, 0.12, "#e6dfd1", 0, -0.02, 0.05);
-  } else if (w.kind === "peel") g.add(bananaModel());
-  else if (w.kind === "banana") {
-    for (const x of [-0.11, 0, 0.11]) {
-      const banana = bananaModel();
-      banana.rotation.y = Math.PI / 2;
-      banana.scale.setScalar(1.3);
-      banana.position.set(x, 0, -0.24);
-      g.add(banana);
+      rounded(g, 0.065, 0.2, 0.14, "#3c3b31", side * 0.035, -0.13, -0.02);
+    rounded(g, 0.14, 0.07, 0.25, "#303b37", 0, -0.08, 0.08);
+    rounded(g, 0.09, 0.22, 0.1, "#34372d", 0, -0.2, 0.02);
+    for (const z of [-0.37, 0.05]) {
+      rounded(g, 0.025, 0.16, 0.035, steel, 0, 0.15, z);
+      rounded(g, 0.12, 0.025, 0.035, steel, 0, 0.24, z);
     }
-    tube(g, 0.18, 0.22, dark, 0, 0, 0.16);
-    box(g, 0.1, 0.23, 0.12, dark, 0, -0.18, 0.1);
-    box(g, 0.045, 0.04, 0.15, "#f0dd9b", 0, 0.24, -0.22);
-  } else if (w.kind === "egg") {
-    tube(g, 0.2, 0.7, c, 0, 0.02, -0.23);
-    tube(g, 0.23, 0.08, "#d8b766", 0, 0.02, -0.62);
-    ball(g, 0.18, "#fbf1d8", 0.23, 0.16, -0.07, 0.8, 1.3, 0.8);
-    ball(g, 0.18, "#fbf1d8", -0.23, 0.16, -0.07, 0.8, 1.3, 0.8);
-    box(g, 0.12, 0.25, 0.14, dark, 0, -0.18, 0.05);
-    box(g, 0.33, 0.08, 0.2, silver, 0, 0.25, 0.07);
-  } else if (w.kind === "duck") {
-    ball(g, 0.21, c, 0, 0, -0.21, 1, 1, 1.5);
-    ball(g, 0.13, c, 0, 0.2, -0.44);
-    box(g, 0.15, 0.05, 0.13, "#e8a064", 0, 0.17, -0.56);
-    for (const x of [-0.06, 0.06]) ball(g, 0.016, dark, x, 0.23, -0.54);
-    box(g, 0.12, 0.23, 0.12, dark, 0, -0.2, 0.03);
-    tube(g, 0.09, 0.25, dark, 0, 0, -0.53);
-  } else if (w.kind === "toast") {
-    box(g, 0.36, 0.27, 0.42, silver, 0, 0, -0.17);
-    box(g, 0.04, 0.03, 0.35, dark, -0.1, 0.15, -0.17);
-    box(g, 0.04, 0.03, 0.35, dark, 0.1, 0.15, -0.17);
-    for (const x of [-0.1, 0.1])
-      box(g, 0.05, 0.2, 0.22, "#d7a274", x, 0.24, -0.15);
-    tube(g, 0.095, 0.29, c, 0, -0.01, -0.5);
-    box(g, 0.1, 0.25, 0.12, dark, 0, -0.22, 0.04);
-    ball(g, 0.035, "#ef8a64", 0.2, 0.02, -0.04);
-  } else if (["launcher", "gravity", "snow"].includes(w.kind)) {
-    tube(g, w.kind === "launcher" ? 0.17 : 0.14, 0.95, c, 0, 0, -0.25);
-    tube(g, 0.19, 0.08, dark, 0, 0, -0.76);
-    tube(g, 0.19, 0.08, silver, 0, 0, 0.22);
-    box(g, 0.12, 0.27, 0.13, dark, 0, -0.2, 0.03);
-    box(g, 0.14, 0.04, 0.26, dark, 0, 0.2, -0.1);
-    ball(g, 0.07, w.kind === "gravity" ? "#9ee7da" : "#f6d796", 0, 0.14, -0.38);
-    if (w.kind === "gravity")
-      for (let i = 0; i < 3; i++)
-        mesh(
-          g,
-          new T.TorusGeometry(0.17, 0.015, 6, 18),
-          c,
-          0,
-          0,
-          -0.4 + i * 0.12,
-        );
+    rounded(g, 0.05, 0.13, 0.035, "#1d2b31", 0, 0.19, -0.36);
+    rounded(g, 0.12, 0.045, 0.16, "#79856a", 0, -0.065, -0.4);
+    for (let i = 0; i < 5; i++)
+      rounded(g, 0.13, 0.012, 0.025, "#454c3c", 0, -0.105, -0.48 + i * 0.035);
+    const scope = tube(g, 0.035, 0.21, dark, -0.14, 0.09, -0.25);
+    metalize(scope, dark);
+    ball(g, 0.028, "#739ca3", -0.14, 0.09, -0.36, 1, 1, 0.2);
+    g.userData.warhead = warhead;
   } else {
-    const pistol = ["pistol", "revolver"].includes(w.kind),
-      shot = w.kind === "shotgun";
-    box(g, pistol ? 0.16 : 0.17, 0.15, pistol ? 0.4 : 0.72, c, 0, 0.02, -0.15);
-    tube(
-      g,
-      shot ? 0.055 : 0.036,
-      pistol ? 0.24 : 0.48,
-      dark,
-      0,
-      0.04,
-      pistol ? -0.43 : -0.68,
+    const marks = w.id === "marksman",
+      body = marks ? "#42867b" : "#737f87";
+    metalize(
+      rounded(g, 0.12, 0.13, 0.38, body, 0, 0.01, -0.09),
+      body,
+      marks ? 0.3 : 0.23,
     );
-    box(g, 0.11, 0.27, 0.15, dark, 0, -0.18, pistol ? -0.01 : 0.04);
-    box(g, 0.04, 0.04, 0.04, silver, 0, 0.13, -0.3);
-    box(g, 0.08, 0.02, 0.09, dark, 0, 0.12, 0.02);
-    if (!pistol) {
-      box(g, 0.13, 0.23, 0.17, dark, 0, -0.18, -0.27);
-      box(g, 0.16, 0.2, 0.3, dark, 0, -0.03, 0.35);
-      box(g, 0.19, 0.1, 0.29, shot ? "#97704f" : dark, 0, -0.06, -0.52);
+    metalize(rounded(g, 0.09, 0.045, 0.55, steel, 0, 0.105, -0.26), steel);
+    metalize(
       tube(
         g,
-        0.065,
-        0.24,
-        w.kind === "rail" ? "#c3a9f0" : silver,
+        marks ? 0.038 : 0.033,
+        marks ? 0.42 : 0.34,
+        steel,
         0,
-        0.18,
-        -0.18,
-      );
-    }
-    if (w.kind === "revolver") {
-      const drum = mesh(
-        g,
-        new T.CylinderGeometry(0.12, 0.12, 0.17, 10),
-        dark,
-        0,
-        0,
-        -0.07,
-      );
-      drum.rotation.z = Math.PI / 2;
-    }
-    if (w.kind === "confetti")
-      for (let i = 0; i < 4; i++)
-        box(
+        0.04,
+        marks ? -0.48 : -0.42,
+      ),
+      marks ? "#718f91" : "#8a959c",
+    );
+    metalize(tube(g, 0.047, 0.035, dark, 0, 0.04, marks ? -0.7 : -0.59), dark);
+    tube(g, 0.022, 0.04, "#10191e", 0, 0.04, marks ? -0.72 : -0.61);
+    for (const side of [-1, 1]) {
+      metalize(
+        rounded(
           g,
-          0.03,
-          0.02,
+          0.012,
+          0.045,
+          0.24,
+          marks ? "#aad2bc" : "#a5acb0",
+          side * 0.064,
+          0.015,
+          -0.3,
+        ),
+        marks ? "#83b7a4" : bright,
+      );
+      for (let i = 0; i < 4; i++)
+        rounded(
+          g,
+          0.014,
+          0.008,
+          0.026,
+          "#35434a",
+          side * 0.071,
           0.04,
-          ["#ef9eaf", "#f4dc79", "#8cd5ce", "#aa9ed8"][i],
-          (i - 1.5) * 0.03,
-          0.13,
-          -0.48,
+          -0.34 + i * 0.045,
         );
+    }
+    const grip = rounded(
+      g,
+      0.115,
+      0.235,
+      0.13,
+      marks ? "#283f43" : "#41382f",
+      0,
+      -0.165,
+      0.075,
+    );
+    grip.rotation.x = -0.23;
+    for (const side of [-1, 1])
+      for (let i = 0; i < 7; i++) {
+        const cut = rounded(
+          g,
+          0.008,
+          0.008,
+          0.09,
+          "#262e31",
+          side * 0.06,
+          -0.09 - i * 0.019,
+          0.06,
+        );
+        cut.rotation.x = -0.23;
+      }
+    for (const side of [-1, 1])
+      metalize(ball(g, 0.014, brass, side * 0.064, -0.16, 0.07), brass);
+    const guard = mesh(
+      g,
+      new T.TorusGeometry(0.057, 0.009, 6, 24, Math.PI * 1.8),
+      steel,
+      0,
+      -0.092,
+      -0.025,
+    );
+    guard.rotation.y = Math.PI / 2;
+    guard.scale.z = 1.2;
+    metalize(guard, steel);
+    metalize(rounded(g, 0.013, 0.05, 0.015, bright, 0, -0.068, -0.035), bright);
+    const pivot = new T.Group();
+    pivot.position.set(-0.055, 0.015, -0.09);
+    g.add(pivot);
+    const drum = new T.Group();
+    drum.position.x = 0.055;
+    pivot.add(drum);
+    metalize(
+      tube(drum, 0.073, 0.16, steel, 0, 0, 0),
+      marks ? "#507b78" : "#79858d",
+    );
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3,
+        x = Math.cos(a) * 0.046,
+        y = Math.sin(a) * 0.046;
+      const hole = tube(drum, 0.018, 0.165, "#172329", x, y, -0.002);
+      metalize(hole, "#27373f");
+      const cartridge = tube(drum, 0.014, 0.11, brass, x, y, 0.03);
+      metalize(cartridge, brass);
+      metalize(ball(drum, 0.01, brass, x, y, 0.094, 1, 1, 0.18), brass);
+    }
+    const hammer = new T.Group();
+    hammer.position.set(0, 0.08, 0.09);
+    g.add(hammer);
+    metalize(rounded(hammer, 0.04, 0.06, 0.025, steel, 0, 0.022, 0), steel);
+    metalize(
+      rounded(hammer, 0.065, 0.015, 0.04, bright, 0, 0.052, 0.012),
+      bright,
+    );
+    for (const z of [-0.48, 0.09])
+      metalize(rounded(g, 0.028, 0.028, 0.025, dark, 0, 0.14, z), dark);
+    if (marks) {
+      rounded(g, 0.09, 0.025, 0.28, "#5aa68d", 0, 0.145, -0.22);
+      for (const side of [-1, 1])
+        rounded(g, 0.008, 0.02, 0.14, "#b1b981", side * 0.069, -0.005, -0.08);
+    }
+    g.userData.cylinderPivot = pivot;
+    g.userData.drum = drum;
+    g.userData.hammer = hammer;
   }
   g.userData.weapon = w;
   return g;
@@ -219,56 +261,143 @@ export function weaponModel(id) {
 export function dispose(group) {
   group.traverse((m) => {
     m.geometry?.dispose();
-    if (m.isSprite) m.material.map?.dispose();
+    if (m.material?.userData.owned) {
+      m.material.map?.dispose();
+      m.material.dispose();
+    }
+    if (m.isSprite) {
+      m.material.map?.dispose();
+      m.material.dispose();
+    }
   });
+}
+function hand(parent, side) {
+  const g = new T.Group();
+  parent.add(g);
+  rounded(g, 0.088, 0.12, 0.052, "#333c40", 0, 0, 0);
+  rounded(g, 0.077, 0.05, 0.055, "#465259", 0, -0.064, 0);
+  for (let i = 0; i < 4; i++) {
+    const finger = new T.Group();
+    finger.position.set((i - 1.5) * 0.021, 0.055, -0.006);
+    g.add(finger);
+    rounded(finger, 0.018, 0.035, 0.027, "#30393d", 0, 0.015, -0.005);
+    const joint = rounded(
+      finger,
+      0.018,
+      0.028,
+      0.024,
+      "#788181",
+      0,
+      0.035,
+      -0.021,
+    );
+    joint.rotation.x = -0.65;
+  }
+  const thumb = rounded(
+    g,
+    0.029,
+    0.055,
+    0.035,
+    "#555f61",
+    side * -0.05,
+    0.015,
+    -0.014,
+  );
+  thumb.rotation.z = side * 0.45;
+  g.userData.side = side;
+  return g;
 }
 export function createViewmodel(renderer) {
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.01, 10);
-  scene.add(new T.HemisphereLight("#f8f4e9", "#6b8191", 2.7));
-  const light = new T.DirectionalLight("#fff0d5", 3);
-  light.position.set(-2, 4, 2);
-  scene.add(light);
-  const rig = new T.Group();
-  scene.add(rig);
-  let model = null,
-    key = "",
-    recoil = 0,
-    punch = 0;
-  const arms = [];
-  for (const side of [-1, 1]) {
-    const arm = new T.Group();
-    arm.position.set(side * 0.29, -0.46, side < 0 ? -0.73 : -0.54);
-    arm.scale.setScalar(0.75);
-    arm.rotation.x = -0.9;
-    arm.rotation.z = side * 0.12;
-    rig.add(arm);
-    mesh(
-      arm,
-      new T.CapsuleGeometry(0.078, 0.26, 4, 10),
-      "#435d70",
-      0,
-      -0.12,
-      0,
-    );
-    mesh(arm, new T.CapsuleGeometry(0.066, 0.21, 4, 10), "#bd9473", 0, 0.12, 0);
-    ball(arm, 0.081, "#bd9473", 0, 0.28, 0, 1, 1.3, 0.8);
-    box(arm, 0.12, 0.06, 0.1, "#43505c", 0, 0.29, -0.015);
-    for (let i = 0; i < 4; i++)
-      box(arm, 0.021, 0.065, 0.04, "#c8a081", (i - 1.5) * 0.027, 0.34, -0.02);
-    ball(arm, 0.033, "#bd9473", side * -0.08, 0.28, 0);
-    arms.push(arm);
+    camera = new T.PerspectiveCamera(63, innerWidth / innerHeight, 0.01, 10);
+  scene.add(new T.HemisphereLight("#e5edf1", "#26313c", 1.8));
+  const keyLight = new T.DirectionalLight("#fff0dc", 3.6);
+  keyLight.position.set(-3, 4, 2);
+  scene.add(keyLight);
+  const rim = new T.DirectionalLight("#96bedb", 2);
+  rim.position.set(4, 1, -2);
+  scene.add(rim);
+  const faces = [];
+  for (let i = 0; i < 6; i++) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const ctx = c.getContext("2d"),
+      gradient = ctx.createLinearGradient(0, 0, 0, 64);
+    gradient.addColorStop(0, "#bbc7d1");
+    gradient.addColorStop(0.45, "#45515e");
+    gradient.addColorStop(0.5, "#edf1f4");
+    gradient.addColorStop(0.57, "#3c4854");
+    gradient.addColorStop(1, "#18232e");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+    faces.push(c);
   }
-  const flash = new T.PointLight("#ffd796", 0, 3);
-  flash.position.set(0.3, -0.16, -1.25);
+  scene.environment = new T.CubeTexture(faces);
+  scene.environment.needsUpdate = true;
+  const rig = new T.Group(),
+    weaponRoot = new T.Group();
+  scene.add(rig);
+  rig.add(weaponRoot);
+  const right = hand(rig, 1),
+    left = hand(rig, -1),
+    sleeves = [];
+  for (const side of [-1, 1]) {
+    const sleeve = rounded(rig, 0.1, 0.1, 0.4, "#35454d");
+    sleeves.push(sleeve);
+  }
+  const flash = new T.PointLight("#ffd4a0", 0, 3);
   scene.add(flash);
+  const flashMesh = mesh(rig, new T.ConeGeometry(0.045, 0.19, 6), "#fff2c7");
+  flashMesh.material = new T.MeshBasicMaterial({
+    color: "#fff2c7",
+    transparent: true,
+    opacity: 0.9,
+  });
+  flashMesh.rotation.x = -Math.PI / 2;
+  flashMesh.visible = false;
+  const feedRocket = new T.Mesh(
+    new T.ConeGeometry(0.102, 0.3, 24),
+    material("#79815e", 0.5),
+  );
+  rig.add(feedRocket);
+  feedRocket.visible = false;
+  let model = null,
+    id = "",
+    kick = 0,
+    kickVelocity = 0,
+    inspectAt = -Infinity,
+    flashUntil = 0,
+    abilityAt = -Infinity,
+    abilityKind = "",
+    lastReload = 0,
+    transition = 0;
+  const smooth = (a, b, t) => a + (b - a) * t;
+  function arm(sleeve, wrist, elbow) {
+    const delta = new T.Vector3().subVectors(wrist, elbow);
+    sleeve.position.copy(wrist).add(elbow).multiplyScalar(0.5);
+    sleeve.scale.z = delta.length() / 0.4;
+    sleeve.quaternion.setFromUnitVectors(
+      new T.Vector3(0, 0, 1),
+      delta.normalize(),
+    );
+  }
   return {
+    environment: scene.environment,
     fire() {
-      recoil = 0.12;
-      flash.intensity = 2.5;
+      kickVelocity += 1.8;
+      flashUntil = performance.now() + 45;
+      inspectAt = -Infinity;
     },
-    melee() {
-      punch = 1;
+    inspect() {
+      inspectAt = performance.now();
+    },
+    ability(kind) {
+      abilityAt = performance.now();
+      abilityKind = kind;
+      inspectAt = -Infinity;
+    },
+    cancelInspect() {
+      inspectAt = -Infinity;
     },
     render(
       self,
@@ -280,45 +409,111 @@ export function createViewmodel(renderer) {
         now = Date.now(),
       } = {},
     ) {
+      if (!self?.hp) return;
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
-      if (!self?.hp) return;
-      const item = self.inventory?.[self.slot],
-        id = item?.id;
-      if (!id) return;
-      if (key !== id) {
+      const item = self.inventory?.[self.slot];
+      if (!item) return;
+      const w = weaponById(item.id);
+      if (id !== w.id) {
         if (model) {
-          rig.remove(model);
+          weaponRoot.remove(model);
           dispose(model);
         }
-        model = weaponModel(id);
-        rig.add(model);
-        key = id;
+        model = weaponModel(w.id);
+        weaponRoot.add(model);
+        id = w.id;
+        transition = 1;
+        weaponRoot.position.set(0.24, -0.6, -0.8);
+        inspectAt = -Infinity;
       }
-      const w = weaponById(id),
+      transition = Math.max(0, transition - dt * 5);
+      const real = performance.now(),
+        inspect = clamp01((real - inspectAt) / 1800),
+        inspectPose =
+          inspect > 0 && inspect < 1 && !aim && !item.reloading
+            ? Math.sin(inspect * Math.PI)
+            : 0,
         reload = item.reloading
-          ? Math.sin(
-              Math.max(0, Math.min(1, 1 - (item.reloading - now) / w.reload)) *
-                Math.PI,
-            )
-          : 0;
-      recoil *= Math.exp(-15 * dt);
-      punch *= Math.exp(-9 * dt);
-      flash.intensity *= Math.exp(-35 * dt);
-      const bob = moving
-        ? Math.sin(time * 10) * 0.008
-        : Math.sin(time * 2) * 0.002;
-      rig.position.set(0, bob - reload * 0.12, -punch * 0.4);
-      rig.rotation.set(recoil + reload * 0.3, 0, -reload * 0.3);
-      model.position.set(
-        aim ? 0 : w.kind === "book" ? 0.12 : 0.33,
-        w.kind === "book" ? -0.34 : -0.32,
-        -0.85 + recoil * 0.35,
+          ? clamp01(1 - (item.reloading - now) / w.reload)
+          : 0,
+        reloadPose = Math.sin(reload * Math.PI),
+        t = 1 - Math.exp(-14 * dt),
+        abilityAge = (real - abilityAt) / 1000;
+      kickVelocity += (-kick * 125 - kickVelocity * 18) * dt;
+      kick += kickVelocity * dt;
+      const sprint = self.sprinting && !aim,
+        slide = self.sliding,
+        bob =
+          moving && !aim
+            ? Math.sin(time * 9) * 0.004
+            : Math.sin(time * 1.6) * 0.001;
+      const px = aim ? 0 : w.id === "rpg" ? 0.31 : 0.24,
+        py = aim ? -0.105 : w.id === "rpg" ? -0.3 : -0.25,
+        pz = w.id === "rpg" ? -0.82 : -0.76;
+      weaponRoot.position.set(
+        smooth(weaponRoot.position.x, px - inspectPose * 0.12, t),
+        smooth(
+          weaponRoot.position.y,
+          py - reloadPose * 0.16 - transition * 0.18 - (sprint ? 0.1 : 0) + bob,
+          t,
+        ),
+        smooth(weaponRoot.position.z, pz + kick * 0.6, t),
       );
-      model.rotation.set(w.kind === "book" ? 0.23 : 0, aim ? 0 : -0.025, 0);
-      model.scale.setScalar(w.kind === "book" ? 0.65 : 0.55);
-      arms[0].position.x = aim ? -0.08 : w.kind === "book" ? -0.14 : 0.06;
-      arms[1].position.x = aim ? 0.16 : 0.3;
+      weaponRoot.rotation.set(
+        -kick * 0.75 + reloadPose * 0.35 + (sprint ? 0.32 : 0),
+        inspectPose * 0.75,
+        -inspectPose * 0.45 - reloadPose * 0.28 + (slide ? 0.12 : 0),
+      );
+      model.scale.setScalar(w.id === "rpg" ? 0.82 : 0.95);
+      if (model.userData.cylinderPivot) {
+        model.userData.cylinderPivot.rotation.z =
+          reload > 0.13 && reload < 0.87
+            ? Math.sin(((reload - 0.13) / 0.74) * Math.PI) * 1.05
+            : 0;
+        model.userData.drum.rotation.z =
+          (-self.shotSerial * Math.PI) / 3 + (reload ? reload * 18 : 0);
+        model.userData.hammer.rotation.x = kick * 5;
+      }
+      if (model.userData.warhead)
+        model.userData.warhead.visible = !!item.ammo || reload > 0.68;
+      const throwPose =
+        abilityAge >= 0 && abilityAge < 0.55
+          ? Math.sin((abilityAge / 0.55) * Math.PI)
+          : 0;
+      right.position
+        .copy(weaponRoot.position)
+        .add(new T.Vector3(w.id === "rpg" ? 0.015 : 0, -0.165, 0.07));
+      right.rotation.set(-0.1, -0.05, -0.1);
+      left.position.set(
+        aim ? -0.08 : 0.12 - reloadPose * 0.2,
+        -0.37 + reloadPose * 0.12 + throwPose * 0.2,
+        -0.95 + reloadPose * 0.3,
+      );
+      left.rotation.set(-0.25 - throwPose * 0.6, 0.3, reloadPose * 0.8);
+      if (w.id === "rpg") {
+        left.position.set(
+          0.17 - reloadPose * 0.3,
+          -0.35 + reloadPose * 0.12,
+          -1.12 + reloadPose * 0.55,
+        );
+        feedRocket.visible = reload > 0.28 && reload < 0.76;
+        feedRocket.position.set(
+          -0.17 + reload * 0.55,
+          -0.38 + reload * 0.18,
+          -1.1 + reload * 0.2,
+        );
+        feedRocket.rotation.x = -Math.PI / 2;
+      } else feedRocket.visible = false;
+      arm(sleeves[0], left.position, new T.Vector3(-0.13, -0.78, -0.13));
+      arm(sleeves[1], right.position, new T.Vector3(0.48, -0.77, -0.09));
+      flashMesh.visible = real < flashUntil;
+      flashMesh.position
+        .copy(weaponRoot.position)
+        .add(new T.Vector3(0, 0.04, w.id === "rpg" ? -0.75 : -0.6));
+      flashMesh.scale.setScalar(w.id === "rpg" ? 1.7 : 1);
+      flash.position.copy(flashMesh.position);
+      flash.intensity = real < flashUntil ? 3 : 0;
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(scene, camera);
@@ -326,3 +521,4 @@ export function createViewmodel(renderer) {
     },
   };
 }
+const clamp01 = (n) => Math.max(0, Math.min(1, n));

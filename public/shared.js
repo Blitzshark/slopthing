@@ -1,5 +1,5 @@
 export const RESPAWN_DELAY = 2000;
-export const VERSION = "1.0.1";
+export const VERSION = "1.1.0";
 export const TEAM_COLORS = { red: "#f4876e", blue: "#74c5e9" };
 export const DEFAULT_APPEARANCE = {
   skin: "#bc8d69",
@@ -40,263 +40,57 @@ export const MODES = [
 ];
 export const WEAPONS = [
   {
-    id: "pistol",
-    name: "Pistol",
-    kind: "pistol",
-    type: "hitscan",
-    damage: 26,
-    delay: 260,
-    mag: 12,
-    reload: 1100,
-    range: 85,
-    color: "#e4c9a6",
-    description: "Semi-automatic sidearm.",
-  },
-  {
     id: "revolver",
     name: "Revolver",
     kind: "revolver",
     type: "hitscan",
-    damage: 55,
-    delay: 650,
-    mag: 6,
-    reload: 1700,
-    range: 90,
-    color: "#c2d1dd",
-    description: "High-damage revolver.",
-  },
-  {
-    id: "smg",
-    name: "SMG",
-    kind: "rifle",
-    type: "hitscan",
-    damage: 12,
-    delay: 85,
-    mag: 30,
-    reload: 1500,
-    range: 65,
-    spread: 0.025,
-    color: "#98c5b2",
-    description: "Automatic weapon with a 30-round magazine.",
-  },
-  {
-    id: "shotgun",
-    name: "Shotgun",
-    kind: "shotgun",
-    type: "hitscan",
-    damage: 11,
-    pellets: 8,
-    delay: 850,
+    damage: 42,
+    delay: 380,
     mag: 6,
     reload: 1900,
-    range: 30,
-    spread: 0.1,
-    color: "#c1946d",
-    description: "Close-range weapon with an eight-pellet spread.",
+    range: 100,
+    color: "#9ba6ad",
+    special: "Fan Fire",
+    specialCooldown: 8000,
+    ultimate: "Deadeye",
+    description:
+      "Six-shot revolver. Fan Fire rapidly empties the loaded cylinder.",
   },
   {
-    id: "rail",
-    name: "Rail Rifle",
-    kind: "rail",
-    type: "hitscan",
-    damage: 95,
-    delay: 1400,
-    mag: 3,
-    reload: 2000,
-    range: 130,
-    color: "#ab9ee6",
-    description: "Long-range rifle with a three-round magazine.",
-  },
-  {
-    id: "rocket",
-    name: "Rocket Launcher",
-    kind: "launcher",
+    id: "rpg",
+    name: "RPG",
+    kind: "rpg",
     type: "projectile",
     damage: 100,
     blast: 8,
     delay: 1100,
-    mag: 3,
-    reload: 2100,
-    speed: 37,
-    color: "#a1aa85",
-    description: "Fires rockets that deal splash damage.",
-  },
-  {
-    id: "egg",
-    name: "Egg Launcher",
-    kind: "egg",
-    type: "projectile",
-    damage: 180,
-    blast: 32,
-    delay: 3000,
     mag: 1,
-    reload: 4200,
-    speed: 25,
-    gravity: 5,
-    color: "#f6e4a6",
-    description: "Large blast radius that destroys cover.",
-    rare: true,
+    reload: 2600,
+    range: 100,
+    speed: 26,
+    color: "#8b9877",
+    special: "Rocket Ride",
+    specialCooldown: 7000,
+    ultimate: "Homing Strike",
+    description:
+      "Explosive launcher. Its blast propels you without dealing self-damage.",
   },
   {
-    id: "banana",
-    name: "Banana Bazooka",
-    kind: "banana",
-    type: "projectile",
-    damage: 65,
-    blast: 6,
-    delay: 1100,
-    mag: 4,
-    reload: 1800,
-    speed: 30,
-    gravity: 3,
-    peels: 5,
-    color: "#f5d666",
-    description: "Explosive launcher that drops banana peels.",
-  },
-  {
-    id: "note",
-    name: "Death Note",
-    kind: "book",
-    type: "note",
-    damage: 1000,
-    delay: 2800,
-    mag: 2,
-    reload: 3300,
-    range: 42,
-    charge: 1800,
-    color: "#343440",
-    description: "Hold a target in sight for 1.8 seconds to eliminate them.",
-    rare: true,
-  },
-  {
-    id: "pan",
-    name: "Frying Pan",
-    kind: "pan",
-    type: "melee",
-    damage: 62,
-    delay: 750,
-    mag: 0,
-    range: 3.4,
-    knock: 13,
-    color: "#7b8992",
-    description: "Close-range melee weapon.",
-  },
-  {
-    id: "glove",
-    name: "Boxing Glove",
-    kind: "glove",
-    type: "melee",
-    damage: 40,
-    delay: 600,
-    mag: 0,
-    range: 5,
-    knock: 22,
-    color: "#ef857c",
-    description: "Melee weapon with strong knockback.",
-  },
-  {
-    id: "duck",
-    name: "Duck Launcher",
-    kind: "duck",
-    type: "projectile",
-    damage: 36,
-    blast: 3,
-    delay: 500,
-    mag: 8,
-    reload: 1400,
-    speed: 32,
-    bounce: 2,
-    color: "#f1d56f",
-    description: "Fires bouncing projectiles.",
-  },
-  {
-    id: "snow",
-    name: "Snowball Launcher",
-    kind: "snow",
-    type: "projectile",
-    damage: 30,
-    delay: 380,
-    mag: 10,
-    reload: 1300,
-    speed: 40,
-    gravity: 5,
-    slow: 1300,
-    color: "#d3eff8",
-    description: "Slows players on impact.",
-  },
-  {
-    id: "toast",
-    name: "Toaster Launcher",
-    kind: "toast",
-    type: "projectile",
-    damage: 24,
-    delay: 190,
-    mag: 16,
-    reload: 1700,
-    speed: 48,
-    gravity: 3,
-    color: "#d6a174",
-    description: "Rapid-fire projectile launcher.",
-  },
-  {
-    id: "paint",
-    name: "Paintball Rifle",
-    kind: "rifle",
+    id: "marksman",
+    name: "Marksman Revolver",
+    kind: "marksman",
     type: "hitscan",
-    damage: 20,
-    delay: 160,
-    mag: 18,
-    reload: 1300,
-    range: 70,
-    spread: 0.015,
-    color: "#caa0dc",
-    description: "Semi-automatic paintball rifle.",
-  },
-  {
-    id: "gravity",
-    name: "Gravity Launcher",
-    kind: "gravity",
-    type: "projectile",
-    damage: 28,
-    blast: 5,
-    delay: 900,
-    mag: 5,
-    reload: 1900,
-    speed: 35,
-    knock: 24,
-    color: "#83dcce",
-    description: "Explosive projectiles with strong knockback.",
-  },
-  {
-    id: "peel",
-    name: "Banana Peel",
-    kind: "peel",
-    type: "projectile",
-    damage: 0,
-    delay: 450,
-    mag: 8,
-    reload: 1500,
-    speed: 16,
-    gravity: 16,
-    peels: 1,
-    color: "#f1d462",
-    description: "Throwable peel that trips players.",
-  },
-  {
-    id: "confetti",
-    name: "Confetti Shotgun",
-    kind: "confetti",
-    type: "hitscan",
-    damage: 8,
-    pellets: 10,
-    delay: 900,
-    mag: 5,
+    damage: 34,
+    delay: 400,
+    mag: 6,
     reload: 1800,
-    range: 24,
-    spread: 0.13,
-    knock: 7,
-    color: "#e8a5c3",
-    description: "Close-range shotgun with a wide spread.",
+    range: 100,
+    color: "#70b5a5",
+    special: "Coin Toss",
+    specialCooldown: 3000,
+    ultimate: "Coin Storm",
+    description:
+      "Shoot an airborne coin to redirect the round toward a visible enemy.",
   },
 ];
 export const weaponById = (id) =>
@@ -391,15 +185,57 @@ export function move(p, input, map, dt) {
     len = Math.hypot(x, z) || 1;
   x /= len;
   z /= len;
-  const speed = (input.sprint ? 11.8 : input.crouch ? 4.5 : 8.2) * slow,
-    alpha = 1 - Math.exp(-12 * dt),
+  p.stamina = Number.isFinite(p.stamina) ? p.stamina : 100;
+  const crouchPressed = input.crouch && !p.wasCrouch;
+  p.wasCrouch = !!input.crouch;
+  if (
+    crouchPressed &&
+    input.sprint &&
+    p.grounded &&
+    Math.hypot(p.vx || 0, p.vz || 0) > 4.5 &&
+    p.stamina >= 25
+  ) {
+    p.slideUntil = now + 800;
+    p.slideYaw = p.yaw;
+    p.stamina -= 25;
+    p.staminaAt = now;
+  }
+  p.sliding = now < (p.slideUntil || 0) && p.grounded;
+  p.crouching = !!input.crouch || p.sliding;
+  p.sprinting =
+    !!input.sprint &&
+    !p.crouching &&
+    !input.aim &&
+    len > 0 &&
+    Math.hypot(x, z) > 0 &&
+    p.stamina > 0 &&
+    !p.exhausted;
+  if (p.sprinting) {
+    p.stamina = Math.max(0, p.stamina - 19 * dt);
+    p.staminaAt = now;
+    if (p.stamina <= 0) p.exhausted = true;
+  } else if (now - (p.staminaAt || 0) > 900)
+    p.stamina = Math.min(100, p.stamina + 24 * dt);
+  if (p.stamina > 25) p.exhausted = false;
+  const speed =
+      (p.sprinting ? 8.6 : p.crouching ? 2.6 : 5.8) *
+      (input.aim ? 0.72 : 1) *
+      slow,
+    alpha = 1 - Math.exp(-(Math.hypot(x, z) > 0 ? 25 : 32) * dt),
     vx = (x * Math.cos(p.yaw) + z * Math.sin(p.yaw)) * speed,
     vz = (z * Math.cos(p.yaw) - x * Math.sin(p.yaw)) * speed;
-  p.vx = (p.vx || 0) + (vx - (p.vx || 0)) * alpha;
-  p.vz = (p.vz || 0) + (vz - (p.vz || 0)) * alpha;
+  if (p.sliding) {
+    const amount = 8 + 3 * clamp(((p.slideUntil || now) - now) / 800, 0, 1);
+    p.vx = -Math.sin(p.slideYaw) * amount;
+    p.vz = -Math.cos(p.slideYaw) * amount;
+  } else {
+    p.vx = (p.vx || 0) + (vx - (p.vx || 0)) * alpha;
+    p.vz = (p.vz || 0) + (vz - (p.vz || 0)) * alpha;
+  }
   if (input.jump && p.grounded && !stunned) {
     p.vy = 8.3;
     p.grounded = false;
+    p.slideUntil = 0;
   }
   const nx = clamp(
       p.x + (p.vx + (p.knockX || 0)) * dt,

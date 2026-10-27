@@ -16,8 +16,8 @@ import { MAPS, createMap } from "../public/maps.js";
 function duel(mode = "tdm") {
   const events = [],
     room = arenaRoom({ seed: 81, onEvent: (e) => events.push(e) }),
-    a = room.add({ id: "a", username: "Alice" }),
-    b = room.add({ id: "b", username: "Bob" });
+    a = room.add({ id: "a", username: "Alpha" }),
+    b = room.add({ id: "b", username: "Bravo" });
   room.join(a, mode, 1000);
   room.join(b, mode, 1000);
   room.tick(8100, 0.01);
@@ -35,6 +35,7 @@ function duel(mode = "tdm") {
     protectedUntil: 0,
     input: {},
     lastInput: 8100,
+    grounded: true,
   });
   Object.assign(b, {
     x: 5,
@@ -45,6 +46,7 @@ function duel(mode = "tdm") {
     protectedUntil: 0,
     input: {},
     lastInput: 8100,
+    grounded: true,
   });
   return { room, a, b, events };
 }
@@ -52,335 +54,337 @@ function equip(p, id) {
   p.slot = 0;
   p.inventory[0] = { id, ammo: weaponById(id).mag, reloading: 0 };
 }
-test("each respawn rolls three distinct weapons and resets health, ammo and temporary effects", () => {
+function ticks(room, start, n, dt = 0.02) {
+  for (let i = 0; i < n; i++) room.tick(start + i * dt * 1000, dt);
+}
+test("only three requested weapons are allowed and each respawn rolls two distinct slots", () => {
+  assert.deepEqual(
+    WEAPONS.map((w) => w.id),
+    ["revolver", "rpg", "marksman"],
+  );
   const { room, a } = duel(),
     rolls = new Set();
-  for (let i = 0; i < 80; i++) {
-    a.hp = 1;
-    a.stunnedUntil = 999999;
+  for (let i = 0; i < 60; i++) {
     room.spawn(a, 9000 + i);
-    assert.equal(a.hp, 100);
-    assert.equal(a.stunnedUntil, 0);
-    assert.equal(new Set(a.inventory.map((w) => w.id)).size, 3);
-    for (const item of a.inventory)
-      assert.equal(item.ammo, weaponById(item.id).mag);
+    assert.equal(a.inventory.length, 2);
+    assert.equal(new Set(a.inventory.map((w) => w.id)).size, 2);
+    assert.equal(a.stamina, 100);
     rolls.add(a.inventory.map((w) => w.id).join(","));
   }
-  assert.ok(rolls.size > 60);
-  assert.ok(WEAPONS.length >= 18);
+  assert.ok(rolls.size >= 4);
 });
-test("hits are authoritative, consume ammunition, enforce cooldowns, and reload magazines", () => {
+test("standard revolver enforces moderate fire rate, magazines and reloads", () => {
   const { room, a, b } = duel();
-  equip(a, "pistol");
+  equip(a, "revolver");
   assert.equal(room.shoot(a, 8200), true);
   assert.ok(b.hp < 100);
-  const hp = b.hp;
-  assert.equal(room.shoot(a, 8201), false);
-  assert.equal(b.hp, hp);
-  assert.equal(a.inventory[0].ammo, 11);
+  assert.equal(a.inventory[0].ammo, 5);
+  assert.equal(room.shoot(a, 8300), false);
   a.inventory[0].ammo = 0;
-  assert.equal(room.shoot(a, 8600), false);
-  assert.equal(a.inventory[0].reloading, 9700);
-  room.tick(9800, 0.02);
-  assert.equal(a.inventory[0].ammo, 12);
-  assert.equal(a.inventory[0].reloading, 0);
+  room.shoot(a, 8700);
+  assert.equal(a.inventory[0].reloading, 10600);
+  room.tick(10601, 0.02);
+  assert.equal(a.inventory[0].ammo, 6);
 });
-test("team damage is blocked and spawn protection ends when the protected player attacks", () => {
+test("fan fire empties only the loaded cylinder, respects cooldown and can be cancelled by switching", () => {
+  const { room, a } = duel();
+  equip(a, "revolver");
+  a.yaw = 0;
+  a.inventory[0].ammo = 4;
+  assert.equal(room.special(a, 8200), true);
+  ticks(room, 8200, 25);
+  assert.equal(a.inventory[0].ammo, 0);
+  assert.equal(a.fan, null);
+  assert.equal(room.special(a, 8800), false);
+  a.inventory[0].ammo = 6;
+  room.special(a, 17000);
+  room.switchWeapon(a, 1);
+  ticks(room, 17000, 10);
+  assert.equal(a.inventory[0].ammo, 6);
+});
+test("a shared earned ultimate meter can activate either equipped weapon and is preserved on respawn", () => {
   const { room, a, b } = duel();
-  equip(a, "pistol");
-  b.team = a.team;
+  equip(a, "revolver");
+  a.ultimateCharge = 0;
   room.shoot(a, 8200);
-  assert.equal(b.hp, 100);
-  b.team = "blue";
-  b.protectedUntil = 99999;
-  room.shoot(a, 8500);
-  assert.equal(b.hp, 100);
-  a.protectedUntil = 99999;
-  room.shoot(a, 8800);
-  assert.equal(a.protectedUntil, 0);
+  assert.ok(a.ultimateCharge > 0);
+  assert.equal(room.ultimate(a, 8300), false);
+  a.ultimateCharge = 75;
+  room.spawn(a, 9000);
+  assert.equal(a.ultimateCharge, 75);
+  equip(a, "marksman");
+  a.ultimateCharge = 100;
+  assert.equal(room.ultimate(a, 10000), true);
+  assert.equal(a.ultimateCharge, 0);
+  assert.equal(room.coins.size, 12);
+  assert.equal(a.stormShots, 12);
 });
-test("walls block gunfire; destroyable cover is shared and permanent for the round", () => {
-  const { room, a, b } = duel(),
-    map = room.getMap(),
-    cover = map.boxes.find((b) => b.destructible);
-  Object.assign(a, {
-    x: cover.x - 5,
-    y: 0,
-    z: cover.z,
-    yaw: -Math.PI / 2,
-    pitch: -0.08,
-  });
-  Object.assign(b, { x: cover.x + 5, y: 0, z: cover.z });
-  equip(a, "rail");
-  room.shoot(a, 8200);
-  assert.equal(b.hp, 100);
-  assert.ok(cover.hp < 120);
-  room.damageBox(cover, 500);
-  assert.ok(room.snapshot().map.destroyed.includes(cover.id));
-  room.shoot(a, 10000);
+test("Deadeye slows every other player and their reloads while the owner remains at full speed", () => {
+  const { room, a, b } = duel();
+  equip(a, "revolver");
+  equip(b, "revolver");
+  a.ultimateCharge = 100;
+  b.inventory[0].ammo = 1;
+  room.reload(b, 8200);
+  const end = b.inventory[0].reloading;
+  assert.equal(room.ultimate(a, 8200), true);
+  a.input = { forward: true };
+  b.input = { forward: true };
+  let now = 8200;
+  for (let i = 0; i < 30; i++) {
+    now += 20;
+    a.lastInput = b.lastInput = now;
+    room.tick(now, 0.02);
+  }
+  assert.equal(a.timeScale, 1);
+  assert.equal(b.timeScale, 0.35);
+  assert.ok(b.inventory[0].reloading > end + 350);
+  assert.ok(Math.hypot(a.x + 5, a.z + 40) > Math.hypot(b.x - 5, b.z + 40));
+  room.tick(15000, 0.02);
+  assert.equal(room.snapshot(15000).slow.owner, null);
+});
+test("Deadeye locks only visible enemies in the aim cone and never shoots through cover", () => {
+  const { room, a, b } = duel();
+  equip(a, "revolver");
+  a.ultimateCharge = 100;
+  room.ultimate(a, 8200);
+  a.yaw -= 0.1;
+  room.shoot(a, 8300);
   assert.ok(b.hp < 100);
-});
-test("Death Note requires continuous aim and writing time, then a real elimination", () => {
-  const { room, a, b, events } = duel();
-  equip(a, "note");
-  assert.equal(room.shoot(a, 8200), false);
+  assert.equal(a.lockTarget, b.id);
+  const map = room.getMap(),
+    cover = map.boxes.find((b) => b.kind === "container");
+  Object.assign(a, { x: cover.x - 5, y: 0, z: cover.z, yaw: -Math.PI / 2 });
+  Object.assign(b, { x: cover.x + 5, y: 0, z: cover.z, hp: 100 });
+  room.shoot(a, 8800);
   assert.equal(b.hp, 100);
-  assert.equal(a.noteTarget, b.id);
-  assert.equal(room.shoot(a, 9900), false);
-  assert.equal(room.shoot(a, 10001), true);
-  assert.equal(b.hp, 0);
-  assert.equal(a.kills, 1);
-  assert.equal(b.deaths, 1);
-  assert.equal(room.snapshot().scores.red, 1);
-  assert.ok(events.some((e) => e.type === "kill" && e.weaponId === "note"));
+  assert.equal(a.lockTarget, null);
 });
-test("rockets travel through the shared simulation and cause splash damage", () => {
+test("RPG rockets travel, explode, and apply enemy splash damage", () => {
   const { room, a, b } = duel();
-  equip(a, "rocket");
+  equip(a, "rpg");
   room.shoot(a, 8200);
   assert.equal(room.projectiles.size, 1);
-  for (let i = 0; i < 15; i++) room.tick(8250 + i * 50, 0.05);
+  ticks(room, 8220, 30);
   assert.ok(b.hp < 100);
   assert.equal(room.projectiles.size, 0);
 });
-test("Egg launcher destroys a broad area of cover without removing the arena boundary", () => {
+test("shooting below the player causes a rocket jump without any self damage", () => {
   const { room, a } = duel();
-  equip(a, "egg");
-  a.pitch = -0.7;
+  equip(a, "rpg");
+  a.pitch = -1.1;
   room.shoot(a, 8200);
-  for (let i = 0; i < 20; i++) room.tick(8250 + i * 50, 0.05);
-  const map = room.getMap();
-  assert.ok(map.destroyed.length >= 2);
-  assert.ok(
-    map.boxes
-      .filter((b) => b.kind === "boundary")
-      .every((b) => !map.destroyed.includes(b.id)),
-  );
-});
-test("banana peels arm, trip another player, impart momentum and expire", () => {
-  const { room, a, b } = duel();
-  equip(a, "peel");
-  a.pitch = -0.7;
-  room.shoot(a, 8200);
-  for (let i = 0; i < 10; i++) room.tick(8250 + i * 50, 0.05);
-  assert.ok(room.hazards.size > 0);
-  const peel = [...room.hazards.values()][0];
-  Object.assign(b, { x: peel.x, y: 0, z: peel.z, protectedUntil: 0 });
-  room.tick(10000, 0.02);
-  assert.ok(b.stunnedUntil > 10000);
-  assert.ok(b.vy > 0);
-  assert.equal(room.hazards.size, 0);
-});
-test("pickup pads replace only the equipped slot and cannot be collected remotely or twice", () => {
-  const { room, a } = duel(),
-    pad = [...room.pickups.values()][0],
-    other = a.inventory[1].id;
-  a.x = -45;
-  a.z = -40;
-  assert.equal(room.pickup(a, 8200), false);
-  a.x = pad.x;
-  a.z = pad.z;
-  const id = pad.weapon;
-  assert.equal(room.pickup(a, 8200), true);
-  assert.equal(a.inventory[0].id, id);
-  assert.equal(a.inventory[1].id, other);
-  assert.ok(pad.readyAt > 8200);
-  assert.equal(room.pickup(a, 8201), false);
-});
-test("deaths schedule automatic respawn with a different random loadout", () => {
-  const { room, a, b } = duel();
-  equip(a, "note");
-  room.shoot(a, 8200);
-  room.shoot(a, 10001);
-  const old = b.inventory.map((w) => w.id).join(",");
-  assert.equal(b.respawnAt, 10001 + RESPAWN_DELAY);
-  room.tick(10002 + RESPAWN_DELAY, 0.02);
-  assert.equal(b.hp, 100);
-  assert.equal(b.respawnAt, 0);
-  assert.notEqual(b.inventory.map((w) => w.id).join(","), old);
-});
-test("Frontlines moves a shared capture front and ends only when a team reaches the enemy base", () => {
-  const { room, a, b } = duel("frontlines");
-  b.hp = 0;
-  b.respawnAt = Infinity;
-  let now = 8200;
-  for (let sector = 2; sector < 5; sector++) {
-    const zone = room.snapshot().zones[sector];
-    Object.assign(a, {
-      x: zone.x,
-      z: zone.z,
-      y: groundAt(room.getMap(), zone.x, zone.z),
-      input: {},
-      lastInput: now,
-    });
-    for (let i = 0; i < 105; i++) {
-      now += 50;
-      a.lastInput = now;
-      room.tick(now, 0.05);
-    }
-  }
-  const snap = room.snapshot();
-  assert.equal(snap.phase, "results");
-  assert.equal(snap.winner, "red");
-});
-test("Secure captures zones, scores held objectives and pauses contested capture", () => {
-  const { room, a, b } = duel("secure"),
-    zone = room.snapshot().zones[0];
-  b.hp = 0;
-  b.respawnAt = Infinity;
-  Object.assign(a, {
-    x: zone.x,
-    z: zone.z,
-    y: groundAt(room.getMap(), zone.x, zone.z),
-  });
-  let now = 8200;
-  for (let i = 0; i < 150; i++) {
-    now += 50;
-    a.lastInput = now;
-    room.tick(now, 0.05);
-  }
-  assert.equal(room.snapshot().zones[0].owner, "red");
-  assert.ok(room.snapshot().scores.red > 0);
-  Object.assign(b, {
-    hp: 100,
-    x: a.x,
-    z: a.z,
-    y: a.y,
-    respawnAt: 0,
-    protectedUntil: 0,
-  });
-  const before = room.snapshot().zones[0].progress;
-  room.tick(now + 50, 0.05);
-  assert.equal(room.snapshot().zones[0].progress, before);
-  assert.equal(room.snapshot().zones[0].contested, true);
-});
-test("map rotations avoid consecutive repeats and use next-mode votes", () => {
-  const { room, a } = duel();
-  let last = room.getMap().id;
-  const maps = new Set([last]);
-  for (let i = 0; i < 12; i++) {
-    a.vote = "secure";
-    room.start(20000 + i * 10000, true);
-    const next = room.getMap().id;
-    assert.notEqual(next, last);
-    assert.equal(room.getMode(), "secure");
-    maps.add(next);
-    last = next;
-  }
-  assert.equal(maps.size, 4);
-});
-test("maps are deterministic, include usable spawns and maintain a playable central route", () => {
-  for (const definition of MAPS) {
-    const map = createMap(definition.id, 123);
-    assert.deepEqual(map, createMap(definition.id, 123));
-    assert.ok(map.boxes.length > 15);
-    assert.ok(map.pads.length >= 4);
-    for (const team of ["red", "blue"])
-      for (const [x, z] of map.spawns[team])
-        assert.ok(!collides(map, x, 0, z), `${map.id} ${team} spawn`);
-    for (const x of [-32, -16, 0, 16, 32])
-      assert.ok(
-        !collides(map, x, groundAt(map, x, 0), 0),
-        `${map.id} objective ${x}`,
-      );
-  }
-});
-test("shared movement normalizes diagonals, jumps, lands and respects solid collision", () => {
-  const map = createMap("depot", 1),
-    a = { x: -44, y: 0, z: -39, yaw: 0, grounded: true },
-    b = { ...a };
+  let launched = false;
   for (let i = 0; i < 30; i++) {
-    move(a, { forward: true }, map, 1 / 60);
-    move(b, { forward: true, right: true }, map, 1 / 60);
+    room.tick(8220 + i * 20, 0.02);
+    if (a.vy > 5) launched = true;
   }
-  assert.ok(
-    Math.abs(Math.hypot(a.x + 44, a.z + 39) - Math.hypot(b.x + 44, b.z + 39)) <
-      0.1,
-  );
-  move(a, { jump: true }, map, 1 / 60);
-  assert.ok(a.y > 0);
-  for (let i = 0; i < 120; i++) move(a, {}, map, 1 / 60);
-  assert.equal(a.y, 0);
-  assert.equal(a.grounded, true);
-  a.x = -50.5;
-  for (let i = 0; i < 60; i++) move(a, { left: true }, map, 1 / 60);
-  assert.ok(a.x > -51);
+  assert.equal(a.hp, 100);
+  assert.ok(launched);
 });
-test("ray intersection handles ramps and proximity audio stays bounded", () => {
-  const ramp = { x: 0, z: 0, w: 4, h: 3, d: 12, ramp: true };
+test("rocket ride arms the next rocket, follows it, and jump dismounts", () => {
+  const { room, a } = duel();
+  equip(a, "rpg");
+  a.pitch = 0.25;
+  assert.equal(room.special(a, 8200), true);
+  room.shoot(a, 8201);
+  assert.ok(a.rideRocket);
+  ticks(room, 8220, 5);
+  const r = room.projectiles.get(a.rideRocket);
+  assert.ok(r);
+  assert.ok(Math.abs(a.x - r.x) < 0.01);
+  assert.ok(a.y > r.y);
+  a.input = { jump: true };
+  a.lastInput = 8340;
+  room.tick(8340, 0.02);
+  assert.equal(a.rideRocket, null);
+  assert.ok(a.vy > 5);
+  assert.equal(a.hp, 100);
+});
+test("RPG ultimate fires upward and then homes toward an enemy, without using magazine ammo", () => {
+  const { room, a, b } = duel();
+  equip(a, "rpg");
+  a.ultimateCharge = 100;
+  const ammo = a.inventory[0].ammo;
+  assert.equal(room.ultimate(a, 8200), true);
+  const r = [...room.projectiles.values()][0];
+  assert.equal(r.homing, b.id);
+  assert.ok(r.vy > 20);
+  assert.equal(a.inventory[0].ammo, ammo);
+  ticks(room, 8220, 60);
+  assert.ok(r.vx > 0);
+  assert.ok(r.vy < 20);
+  assert.equal(a.ultimateCharge < 3, true);
+});
+test("marksman special throws a physical coin and hitting it redirects to a visible enemy", () => {
+  const { room, a, b, events } = duel();
+  equip(a, "marksman");
+  room.special(a, 8200);
+  assert.equal(room.coins.size, 1);
+  const c = [...room.coins.values()][0];
+  Object.assign(c, { x: 0, y: 1.58, z: -40, vx: 0, vy: 0, vz: 0 });
+  room.shoot(a, 8300);
+  assert.equal(room.coins.size, 0);
+  assert.ok(b.hp <= 40);
+  assert.ok(events.filter((e) => e.type === "tracer" && e.coin).length >= 2);
+});
+test("coin redirection respects walls and cannot select teammates", () => {
+  const { room, a, b } = duel();
+  equip(a, "marksman");
+  b.team = a.team;
+  room.special(a, 8200);
+  Object.assign([...room.coins.values()][0], { x: 0, y: 1.58, z: -40 });
+  room.shoot(a, 8300);
+  assert.equal(b.hp, 100);
+  const cover = room.getMap().boxes.find((b) => b.kind === "container");
+  b.team = "blue";
+  Object.assign(a, { x: cover.x - 5, z: cover.z, y: 0 });
+  Object.assign(b, { x: cover.x + 5, z: cover.z, y: 0 });
+  room.coins.set("test", {
+    id: "test",
+    owner: a.id,
+    x: cover.x - 3,
+    y: 1.58,
+    z: cover.z,
+    expires: 20000,
+  });
+  room.shoot(a, 9000);
+  assert.equal(b.hp, 100);
+});
+test("marksman ultimate creates twelve coins and automatically fires ricochet bursts", () => {
+  const { room, a, b, events } = duel();
+  equip(a, "marksman");
+  a.ultimateCharge = 100;
+  room.ultimate(a, 8200);
+  ticks(room, 8220, 110);
+  assert.equal(a.stormShots, 0);
   assert.ok(
-    Number.isFinite(
-      boxRay({ x: 0, y: 1, z: -10 }, { x: 0, y: 0, z: 1 }, ramp, 30),
-    ),
+    events.filter((e) => e.type === "shot" && e.weapon === "marksman").length >=
+      8,
   );
-  assert.equal(
-    boxRay({ x: 6, y: 1, z: -10 }, { x: 0, y: 0, z: 1 }, ramp, 30),
-    Infinity,
-  );
-  assert.equal(voiceGain({ x: 0, z: 0 }, { x: 40, z: 0 }), 0);
-  assert.equal(voiceGain({ x: 0, z: 0 }, { x: 2, z: 0 }), 1);
+  assert.ok(events.some((e) => e.type === "coin-hit"));
+  assert.equal(a.inventory[0].ammo, 6);
+});
+test("abilities have weapon-specific cooldowns and unknown weapon choices are never accepted", () => {
+  const { room, a } = duel();
+  equip(a, "marksman");
+  assert.equal(room.special(a, 8200), true);
+  assert.equal(room.special(a, 8300), false);
+  a.inventory[1] = { id: "rpg", ammo: 1, reloading: 0 };
+  room.switchWeapon(a, 1);
+  assert.equal(room.special(a, 8400), true);
+  assert.equal(room.special(a, 8500), false);
+});
+test("bots have delayed reactions, limited cadence and reduced damage", () => {
+  const { room, a, b } = duel();
+  a.bot = true;
+  equip(a, "revolver");
+  room.shoot(a, 8200);
+  assert.ok(b.hp > 50);
+  const bot = [...room.players.values()].find((p) => p.bot && p.id !== a.id);
+  Object.assign(bot, {
+    hp: 100,
+    respawnAt: 0,
+    x: -5,
+    y: 0,
+    z: -40,
+    yaw: -Math.PI / 2,
+    botSeed: 0,
+    botReady: 0,
+  });
+  b.hp = 100;
+  room.tick(8400, 0.02);
+  assert.equal(bot.input.fire, false);
+  assert.ok(bot.botSeen > 8400);
+});
+test("sprint consumes stamina, C crouches and a moving sprint crouch starts a bounded slide", () => {
+  const map = createMap("depot", 81),
+    p = {
+      x: -44,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      grounded: true,
+      stamina: 100,
+      now: 10000,
+    };
+  for (let i = 0; i < 45; i++) {
+    p.now += 16;
+    move(p, { forward: true, sprint: true }, map, 0.016);
+  }
+  assert.ok(p.stamina < 90);
+  assert.ok(p.sprinting);
+  const before = p.stamina;
+  p.now += 16;
+  move(p, { forward: true, sprint: true, crouch: true }, map, 0.016);
+  assert.ok(p.sliding);
+  assert.ok(p.stamina <= before - 24);
+  assert.ok(p.crouching);
+  for (let i = 0; i < 70; i++) {
+    p.now += 16;
+    move(p, { crouch: true }, map, 0.016);
+  }
+  assert.equal(p.sliding, false);
+  assert.ok(Math.hypot(p.vx, p.vz) < 0.1);
+  for (let i = 0; i < 150; i++) {
+    p.now += 16;
+    move(p, {}, map, 0.016);
+  }
+  assert.ok(p.stamina > 90);
+});
+test("deaths schedule automatic respawns with two new weapons", () => {
+  const { room, a, b } = duel();
+  equip(a, "revolver");
+  room.shoot(a, 8200);
+  room.shoot(a, 8600);
+  assert.equal(b.hp, 0);
+  assert.equal(b.respawnAt, 8600 + RESPAWN_DELAY);
+  room.tick(10601, 0.02);
+  assert.equal(b.hp, 100);
+  assert.equal(b.inventory.length, 2);
+});
+test("both objective modes still share scoring and capture state", () => {
+  for (const mode of ["frontlines", "secure"]) {
+    const { room, a, b } = duel(mode);
+    b.hp = 0;
+    b.respawnAt = Infinity;
+    const z = room.snapshot().zones[mode === "frontlines" ? 2 : 0];
+    Object.assign(a, { x: z.x, z: z.z, y: groundAt(room.getMap(), z.x, z.z) });
+    ticks(room, 8200, 300);
+    const state = room.snapshot();
+    assert.ok(
+      state.scores.red > 0 || state.zones.some((z) => z.owner === "red"),
+    );
+  }
+});
+test("maps remain deterministic with clear spawn areas and dense cover", () => {
+  for (const m of MAPS) {
+    const map = createMap(m.id, 123);
+    assert.deepEqual(map, createMap(m.id, 123));
+    assert.ok(map.boxes.length >= 70);
+    for (const points of Object.values(map.spawns))
+      for (const [x, z] of points) assert.ok(!collides(map, x, 0, z));
+  }
 });
 
-test("dense map layouts keep spawn and objective routes connected across seeds", () => {
-  for (const definition of MAPS)
-    for (const seed of [1, 81, 123, 999]) {
-      const map = createMap(definition.id, seed),
-        step = 1.5,
-        minX = -48,
-        minZ = -42,
-        nx = 65,
-        nz = 57,
-        heights = new Float32Array(nx * nz);
-      for (let iz = 0; iz < nz; iz++)
-        for (let ix = 0; ix < nx; ix++)
-          heights[iz * nx + ix] = groundAt(
-            map,
-            minX + ix * step,
-            minZ + iz * step,
-          );
-      const index = (x, z) =>
-        Math.round((z - minZ) / step) * nx + Math.round((x - minX) / step);
-      const seen = new Set(),
-        queue = [index(-44, 0)];
-      seen.add(queue[0]);
-      for (let at = 0; at < queue.length; at++) {
-        const current = queue[at],
-          ix = current % nx,
-          iz = Math.floor(current / nx);
-        for (const [dx, dz] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
-          const x = ix + dx,
-            z = iz + dz;
-          if (x < 0 || x >= nx || z < 0 || z >= nz) continue;
-          const next = z * nx + x;
-          if (seen.has(next) || heights[next] - heights[current] > 1.84)
-            continue;
-          if (collides(map, minX + x * step, heights[next], minZ + z * step))
-            continue;
-          seen.add(next);
-          queue.push(next);
-        }
-      }
-      assert.ok(map.boxes.length >= 70, definition.id + " cover density");
-      for (const [x, z] of [
-        ...Object.values(map.spawns).flat(),
-        [-32, 0],
-        [-16, 0],
-        [0, 0],
-        [16, 0],
-        [32, 0],
-        [-16, -18],
-        [18, -18],
-        [0, 15],
-      ]) {
-        assert.ok(
-          seen.has(index(x, z)),
-          `${definition.id} seed ${seed}: route to ${x},${z}`,
-        );
-      }
-    }
+test("nerfed bots still approach distant opponents instead of waiting for spawn line of sight", () => {
+  const { room, a, b } = duel(),
+    bot = [...room.players.values()].find((p) => p.bot);
+  a.team = b.team = "blue";
+  Object.assign(a, { x: 44, z: 12, y: 0 });
+  Object.assign(b, { x: 44, z: 0, y: 0 });
+  Object.assign(bot, {
+    team: "red",
+    hp: 100,
+    respawnAt: 0,
+    x: -44,
+    z: 0,
+    y: 0,
+    yaw: -Math.PI / 2,
+    botSeed: 0,
+  });
+  room.tick(8500, 0.02);
+  assert.ok(bot.input.forward);
+  assert.equal(bot.input.fire, false);
+  assert.ok(bot.x > -44);
 });

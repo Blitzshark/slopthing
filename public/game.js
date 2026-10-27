@@ -1,3 +1,4 @@
+import { createBindings } from "./controls.js";
 import { createRenderer } from "./render.js";
 import {
   WEAPONS,
@@ -50,7 +51,8 @@ let socket,
   joinPending = false,
   lastHealth = 100,
   friendRefresh = 0,
-  audio = null;
+  audio = null,
+  noiseBuffer = null;
 let settings = { sensitivity: 1, volume: 0.4, mouseFree: false };
 try {
   settings = {
@@ -58,6 +60,8 @@ try {
     ...JSON.parse(localStorage.getItem("placeholder-arena-settings") || "{}"),
   };
 } catch {}
+const bindings = createBindings($("#bindings-list"));
+$("#reset-bindings").onclick = () => bindings.reset();
 const send = (m) => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
 };
@@ -79,46 +83,79 @@ function open(id) {
   if (id === "friends") refreshFriends();
   if (id === "scoreboard") scoreboard();
 }
-function sound(kind = "shot", weapon = "pistol", gain = 1) {
+function sound(kind = "shot", weapon = "revolver", gain = 1) {
   if (!audio || settings.volume <= 0) return;
   try {
+    const t = audio.currentTime,
+      w = weaponById(weapon);
     if (audio.state === "suspended") audio.resume();
-    const w = weaponById(weapon),
-      osc = audio.createOscillator(),
-      vol = audio.createGain(),
-      t = audio.currentTime;
-    osc.type =
-      kind === "hit"
-        ? "sine"
-        : w.kind === "duck"
-          ? "sawtooth"
-          : w.kind === "book"
-            ? "sine"
-            : "triangle";
-    const low =
-      kind === "boom"
-        ? 55
-        : kind === "hit"
-          ? 850
-          : w.kind === "duck"
-            ? 260
-            : w.type === "melee"
-              ? 130
-              : 140 + (w.mag || 1) * 9;
-    osc.frequency.setValueAtTime(low, t);
-    osc.frequency.exponentialRampToValueAtTime(
-      Math.max(25, low * 0.3),
-      t + 0.13,
+    if (kind === "hit") {
+      const o = audio.createOscillator(),
+        g = audio.createGain();
+      o.frequency.setValueAtTime(1000, t);
+      g.gain.setValueAtTime(settings.volume * 0.07 * gain, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+      o.connect(g);
+      g.connect(audio.destination);
+      o.start();
+      o.stop(t + 0.06);
+      o.onended = () => {
+        o.disconnect();
+        g.disconnect();
+      };
+      return;
+    }
+    if (!noiseBuffer) {
+      noiseBuffer = audio.createBuffer(
+        1,
+        audio.sampleRate * 0.4,
+        audio.sampleRate,
+      );
+      const channel = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < channel.length; i++)
+        channel[i] =
+          (Math.random() * 2 - 1) * Math.exp((-i / channel.length) * 4);
+    }
+    const source = audio.createBufferSource(),
+      filter = audio.createBiquadFilter(),
+      volume = audio.createGain();
+    source.buffer = noiseBuffer;
+    filter.type = kind === "boom" ? "lowpass" : "bandpass";
+    filter.frequency.value =
+      kind === "boom" ? 650 : w.id === "rpg" ? 1200 : 2600;
+    filter.Q.value = 0.7;
+    volume.gain.setValueAtTime(
+      settings.volume * (kind === "boom" ? 0.7 : 0.38) * gain,
+      t,
     );
-    vol.gain.setValueAtTime(Math.min(0.3, settings.volume * 0.2 * gain), t);
-    vol.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    osc.connect(vol);
-    vol.connect(audio.destination);
-    osc.start();
-    osc.stop(t + 0.18);
-    osc.onended = () => {
-      osc.disconnect();
-      vol.disconnect();
+    volume.gain.exponentialRampToValueAtTime(
+      0.0001,
+      t + (kind === "boom" ? 0.38 : 0.16),
+    );
+    source.connect(filter);
+    filter.connect(volume);
+    volume.connect(audio.destination);
+    source.start();
+    source.stop(t + 0.4);
+    source.onended = () => {
+      source.disconnect();
+      filter.disconnect();
+      volume.disconnect();
+    };
+    const body = audio.createOscillator(),
+      bodyGain = audio.createGain();
+    body.type = "sine";
+    body.frequency.setValueAtTime(kind === "boom" ? 65 : 145, t);
+    body.frequency.exponentialRampToValueAtTime(35, t + 0.18);
+    bodyGain.gain.setValueAtTime(settings.volume * 0.2 * gain, t);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    body.connect(bodyGain);
+    bodyGain.connect(audio.destination);
+    body.start();
+    body.stop(t + 0.21);
+    body.onended = () => {
+      body.disconnect();
+      bodyGain.disconnect();
     };
   } catch {}
 }
@@ -449,7 +486,7 @@ const voice = voiceChat({
     if (!$("#voice").textContent.startsWith(name)) {
       $("#voice").textContent = name;
       const k = document.createElement("kbd");
-      k.textContent = "V";
+      k.textContent = bindings.label("voice");
       $("#voice").append(k);
     }
     $("#voice-status").textContent = text;
@@ -600,6 +637,8 @@ function connect() {
           local.z += (self.z - local.z) * 0.16;
           if (Math.abs(local.y - self.y) > 0.8) local.y = self.y;
         }
+        local.stamina = self.stamina ?? 100;
+        local.slideUntil = self.sliding ? Date.now() + offset + 200 : 0;
         if (self.hp < lastHealth) {
           $("#damage-vignette").style.opacity = String(
             Math.min(0.8, (lastHealth - self.hp) / 50),
@@ -626,6 +665,8 @@ function connect() {
           Math.hypot(event.x - local.x, event.z - local.z) < 45
         )
           sound("boom", event.weapon, 0.7);
+        if (event.type === "shot" && event.id === selfId)
+          sound("shot", event.weapon);
         if (event.type === "shot" && event.id !== selfId) {
           const p = m.players.find((p) => p.id === event.id);
           if (p) {
@@ -633,8 +674,7 @@ function connect() {
             if (d < 45) sound("shot", event.weapon, (1 - d / 45) * 0.45);
           }
         }
-        if (event.type === "slip" && event.id === selfId)
-          notify("Slipped on a banana peel.");
+
         if (event.type === "pickup" && event.id === selfId)
           notify(`Picked up ${weaponById(event.weapon).name}.`);
       }
@@ -678,13 +718,14 @@ function input() {
   return {
     yaw,
     pitch,
-    forward: allowed && (keys.has("KeyW") || keys.has("ArrowUp")),
-    backward: allowed && (keys.has("KeyS") || keys.has("ArrowDown")),
-    left: allowed && (keys.has("KeyA") || keys.has("ArrowLeft")),
-    right: allowed && (keys.has("KeyD") || keys.has("ArrowRight")),
-    jump: allowed && keys.has("Space"),
-    sprint: allowed && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
-    crouch: allowed && (keys.has("ControlLeft") || keys.has("ControlRight")),
+    forward: allowed && bindings.down("forward", keys),
+    backward: allowed && bindings.down("backward", keys),
+    left: allowed && bindings.down("left", keys),
+    right: allowed && bindings.down("right", keys),
+    jump: allowed && bindings.down("jump", keys),
+    sprint: allowed && bindings.down("sprint", keys),
+    crouch: allowed && bindings.down("crouch", keys),
+    aim: allowed && aim,
     fire: allowed && fire,
   };
 }
@@ -695,6 +736,7 @@ setInterval(() => {
   if (connected) send({ type: "ping", sent: performance.now() });
 }, 2000);
 document.addEventListener("keydown", (e) => {
+  if (bindings.capture(e)) return;
   if (e.target.matches("input,textarea,select")) return;
   if (e.code === "Escape") {
     if (document.querySelector("dialog[open]")) return;
@@ -711,48 +753,73 @@ document.addEventListener("keydown", (e) => {
     replyInvite(false);
     return;
   }
-  if (e.code === "Tab" && $("#scoreboard").open) {
+  const action = bindings.action(e.code);
+  if (action === "scoreboard" && $("#scoreboard").open) {
     e.preventDefault();
     $("#scoreboard").close();
     return;
   }
   if (document.querySelector("dialog[open]")) return;
-  if (e.code === "Tab") {
-    e.preventDefault();
-    open("scoreboard");
-    return;
-  }
   if (e.repeat) return;
+  if (
+    [
+      "reload",
+      "inspect",
+      "scope",
+      "special",
+      "ultimate",
+      "pickup",
+      "slot1",
+      "slot2",
+    ].includes(action) &&
+    (!self?.active || !$("#menu").hidden)
+  )
+    return;
   const actions = {
-    KeyP: () => open("friends"),
-    KeyL: () => open("account"),
-    F1: () => open("settings"),
-    KeyV: () => voice.toggle(),
-    KeyT: () => $("#chat-toggle").click(),
-    KeyR: () => send({ type: "reload" }),
-    KeyF: () => {
-      send({ type: "melee" });
-      graphics.view.melee();
+    friends: () => open("friends"),
+    scoreboard: () => open("scoreboard"),
+    voice: () => voice.toggle(),
+    chat: () => $("#chat-toggle").click(),
+    reload: () => {
+      graphics.view.cancelInspect();
+      send({ type: "reload" });
     },
-    KeyE: () => send({ type: "pickup" }),
-    Digit1: () => send({ type: "slot", slot: 0 }),
-    Digit2: () => send({ type: "slot", slot: 1 }),
-    Digit3: () => send({ type: "slot", slot: 2 }),
+    inspect: () => graphics.view.inspect(),
+    scope: () => {
+      aim = !aim;
+      graphics.view.cancelInspect();
+    },
+    special: () => {
+      graphics.view.cancelInspect();
+      send({ type: "special" });
+    },
+    ultimate: () => {
+      graphics.view.cancelInspect();
+      send({ type: "ultimate" });
+    },
+    pickup: () => send({ type: "pickup" }),
+    slot1: () => send({ type: "slot", slot: 0 }),
+    slot2: () => send({ type: "slot", slot: 1 }),
   };
-  if (actions[e.code]) {
+  if (action && actions[action]) {
     e.preventDefault();
-    actions[e.code]();
+    actions[action]();
     return;
   }
-  if (
-    ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
-      e.code,
-    )
-  )
+  if (e.code === "F1") {
     e.preventDefault();
-  keys.add(e.code);
+    open("settings");
+    return;
+  }
+  if (action) {
+    e.preventDefault();
+    keys.add(e.code);
+  }
 });
-document.addEventListener("keyup", (e) => keys.delete(e.code));
+document.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+  if (connected) send({ type: "input", ...input() });
+});
 addEventListener("blur", () => {
   keys.clear();
   fire = false;
@@ -779,7 +846,11 @@ canvas.addEventListener("pointerdown", (e) => {
     canvas.requestPointerLock().catch(() => {});
     return;
   }
-  if (e.button === 0) fire = true;
+  if (e.button === 0) {
+    fire = true;
+    graphics.view.cancelInspect();
+    if (input().fire) send({ type: "shoot", yaw, pitch });
+  }
   if (e.button === 2) {
     aim = true;
     drag = settings.mouseFree;
@@ -787,7 +858,10 @@ canvas.addEventListener("pointerdown", (e) => {
   }
 });
 addEventListener("pointerup", (e) => {
-  if (e.button === 0) fire = false;
+  if (e.button === 0) {
+    fire = false;
+    send({ type: "input", ...input() });
+  }
   if (e.button === 2) {
     aim = false;
     drag = false;
@@ -808,7 +882,7 @@ canvas.addEventListener(
   (e) => {
     e.preventDefault();
     if (self?.inventory?.length)
-      send({ type: "slot", slot: (self.slot + (e.deltaY > 0 ? 1 : 2)) % 3 });
+      send({ type: "slot", slot: (self.slot + 1) % 2 });
   },
   { passive: false },
 );
@@ -848,6 +922,11 @@ function updateHud() {
       d.append(fill, name);
       $("#objectives").append(d);
     }
+  $("#friends-button kbd").textContent = bindings.label("friends");
+  $(".controls-note").textContent =
+    `${bindings.label("forward")}${bindings.label("left")}${bindings.label("backward")}${bindings.label("right")} move · ${bindings.label("sprint")} sprint · ${bindings.label("crouch")} crouch / slide · ${bindings.label("jump")} jump
+${bindings.label("reload")} reload · ${bindings.label("scope")} scope · ${bindings.label("special")} ability · ${bindings.label("ultimate")} ultimate · ${bindings.label("inspect")} inspect
+Change controls in Settings`;
   if (!self?.active) return;
   const item = self.inventory?.[self.slot],
     w = weaponById(item?.id);
@@ -857,27 +936,27 @@ function updateHud() {
     self.team.toUpperCase() + " TEAM" + (self.squad ? " · SQUAD" : "");
   $("#team-label").style.color = TEAM_COLORS[self.team];
   document.body.classList.toggle("low-health", self.hp < 30);
+  $("#score-button kbd").textContent = bindings.label("scoreboard");
+  $("#chat-toggle kbd").textContent = bindings.label("chat");
   $("#health-status").textContent =
     now < self.protectedUntil
       ? "SPAWN PROTECTION · FIRING ENDS IT"
       : now < self.stunnedUntil
         ? "SLIPPED"
         : self.hp < 100
-          ? "HEALTH REGENERATION AFTER 5.5 SECONDS"
+          ? "HEALTH REGENERATION AFTER 6.5 SECONDS"
           : "READY";
   $("#weapon-name").textContent = w.name;
   $("#ammo").textContent = w.mag ? String(item?.ammo ?? 0) : "∞";
   const total = document.createElement("small");
   total.textContent = w.mag ? " / " + w.mag : " MELEE";
   $("#ammo").append(total);
-  $("#reload-label").textContent = item?.reloading
-    ? "RELOADING…"
-    : w.type === "note"
-      ? "HOLD FIRE · KEEP TARGET IN SIGHTS"
-      : w.mag
-        ? "R RELOAD · UNLIMITED RESERVE"
-        : "LEFT CLICK TO SWING";
-  const key = self.inventory.map((w) => w.id).join(":") + ":" + self.slot;
+  const key =
+    self.inventory.map((w) => w.id).join(":") +
+    ":" +
+    self.slot +
+    ":" +
+    bindings.label("special");
   if (lastSlotKey !== key) {
     lastSlotKey = key;
     $("#loadout").replaceChildren();
@@ -892,13 +971,7 @@ function updateHud() {
         name = document.createElement("strong"),
         detail = document.createElement("small");
       name.textContent = w.name;
-      detail.textContent = w.rare
-        ? "RARE"
-        : w.type === "melee"
-          ? "MELEE / NO AMMO"
-          : w.type === "note"
-            ? "HOLD TO WRITE"
-            : w.mag + " ROUND MAG";
+      detail.textContent = `${w.mag} rounds · ${bindings.label("special")} ${w.special}`;
       text.append(name, detail);
       b.append(n, text);
       b.onclick = () => send({ type: "slot", slot: i });
@@ -930,14 +1003,55 @@ function updateHud() {
   $("#pickup-hint").textContent = near
     ? `E — pick up ${weaponById(near.weapon).name} · replaces slot ${self.slot + 1}`
     : "";
-  $("#charge").hidden = !self.noteAt;
-  $("#charge-progress").value = self.noteAt
-    ? Math.min(1, (now - self.noteAt) / (w.charge || 1800))
-    : 0;
+  const ready = (self.ultimateCharge || 0) >= 100;
+  $("#ultimate-fill").style.width = `${self.ultimateCharge || 0}%`;
+  $("#ultimate-value").textContent = ready
+    ? "READY"
+    : Math.floor(self.ultimateCharge || 0) + "%";
+  $("#ultimate-name").textContent = w.ultimate;
+  $("#ultimate-key").textContent = bindings.label("ultimate");
+  $("#ultimate-hud").classList.toggle("ready", ready);
+  const cooldown = Math.max(
+    0,
+    Math.ceil(((self.specialUntil || 0) - now) / 1000),
+  );
+  $("#special-status").textContent =
+    `${bindings.label("special")} · ${w.special}${cooldown ? " · " + cooldown + "s" : " · Ready"}`;
+  $("#stamina-fill").style.width = `${self.stamina ?? 100}%`;
+  $("#stamina-value").textContent = Math.round(self.stamina ?? 100);
+  $("#movement-status").textContent = self.rideRocket
+    ? "ROCKET RIDE · JUMP TO DISMOUNT"
+    : self.sliding
+      ? "SLIDING"
+      : self.sprinting
+        ? "SPRINTING"
+        : self.crouch
+          ? "CROUCHING"
+          : "";
+  document.body.classList.toggle(
+    "deadeye",
+    state.slow?.owner === selfId && state.slow?.until > now,
+  );
+  document.body.classList.toggle(
+    "time-slowed",
+    state.slow?.owner !== selfId && state.slow?.until > now,
+  );
+  $("#slow-status").hidden = !(state.slow?.until > now);
+  $("#slow-status").textContent =
+    state.slow?.owner === selfId ? "DEADEYE ACTIVE" : "TIME SLOWED";
+  $("#lock-status").hidden = !self.lockTarget;
+  $("#lock-status").textContent = self.lockTarget ? "TARGET LOCKED" : "";
+  $("#scope-overlay").hidden = !aim || self.hp <= 0;
+  $("#reload-label").textContent = item?.reloading
+    ? "RELOADING…"
+    : `${bindings.label("reload")} Reload · ${bindings.label("scope")} Scope · ${bindings.label("inspect")} Inspect`;
+  $("#pickup-hint").textContent = near
+    ? `${bindings.label("pickup")} — pick up ${weaponById(near.weapon).name} · replaces slot ${self.slot + 1}`
+    : "";
 }
 let feature = 0;
 setInterval(() => {
-  const w = WEAPONS[[7, 6, 8, 11, 9, 13][feature++ % 6]];
+  const w = WEAPONS[feature++ % WEAPONS.length];
   $("#featured-name").textContent = w.name;
   $("#featured-description").textContent = w.description;
 }, 5000);
@@ -949,20 +1063,9 @@ function frame(now) {
     local.yaw = yaw;
     local.now = Date.now() + offset;
     if (self.hp > 0 && state.phase === "active")
-      move(local, controls, graphics.getMap(), dt);
-    const item = self.inventory?.[self.slot],
-      w = weaponById(item?.id);
-    if (
-      controls.fire &&
-      w.type !== "note" &&
-      !item?.reloading &&
-      (!w.mag || item?.ammo > 0) &&
-      now - lastPredicted > w.delay
-    ) {
-      lastPredicted = now;
-      graphics.view.fire();
-      sound("shot", w.id);
-    }
+      if (!self.rideRocket)
+        move(local, controls, graphics.getMap(), dt * (self.timeScale || 1));
+      else Object.assign(local, { x: self.x, y: self.y, z: self.z });
   }
   graphics.render(dt, local, self, state, {
     yaw,

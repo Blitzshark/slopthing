@@ -1,3 +1,4 @@
+import { createChatBubbles } from "./chat-bubbles.js";
 import { equipment } from "./equipment-view.js";
 import { bindToolbar } from "./controls.js";
 import { setupExpansion } from "./expansion.js";
@@ -36,7 +37,8 @@ try {
 }
 const { scene, camera, renderer, exploration } = world,
   keys = new Set(),
-  peers = new Map();
+  peers = new Map(),
+  chatBubbles = createChatBubbles($("#chat-bubbles"));
 let socket,
   selfId = null,
   yaw = 0,
@@ -336,7 +338,7 @@ function connect() {
         peer.yaw = p.yaw;
         peer.state = p;
       }
-      voice.sync(m.players);
+      voice.sync(m.players, selfId);
       const member = round?.players.some((p) => p.id === selfId);
       if (member && !wasMember) {
         document.exitPointerLock?.();
@@ -348,8 +350,10 @@ function connect() {
       latency = performance.now() - m.sent;
       timeOffset = m.time + latency / 2 - Date.now();
       $("#latency").textContent = `${Math.round(latency)} ms`;
-    } else if (m.type === "chat") ui.chat(m);
-    else if (m.type === "voice-left") voice.remove(m.id);
+    } else if (m.type === "chat") {
+      ui.chat(m, selfId);
+      chatBubbles.add(m);
+    } else if (m.type === "voice-left") voice.remove(m.id);
     else if (m.type === "notice") notify(m.text);
     else if (m.type === "game") round = m.game;
     else if (m.type === "notice-private" && m.to === selfId) notify(m.text);
@@ -370,6 +374,7 @@ function connect() {
     pause();
     for (const peer of peers.values()) disposePeer(peer);
     peers.clear();
+    chatBubbles.clear();
     clearTimeout(retryTimer);
     retryTimer = setTimeout(connect, 1000);
   });
@@ -787,6 +792,24 @@ function frame(now) {
         .invert()
         .multiply(viewCamera.quaternion);
   }
+  const chatActors = new Map(
+    [...peers].map(([id, peer]) => [
+      id,
+      {
+        x: peer.mesh.position.x,
+        y: peer.mesh.position.y,
+        z: peer.mesh.position.z,
+      },
+    ]),
+  );
+  if (selfId) chatActors.set(selfId, local);
+  chatBubbles.update(
+    viewCamera,
+    chatActors,
+    local,
+    selfId,
+    !!selfMesh?.visible,
+  );
   world.gameVisual(
     round,
     GAMES.find((g) => g.id === round?.id),

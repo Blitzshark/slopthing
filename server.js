@@ -22,6 +22,7 @@ import {
   SHOP_ITEMS,
   ACCESSORY_SLOTS,
   environmentAt,
+  voiceGain,
   canStand,
   WORLD_LIMIT,
   jump,
@@ -51,6 +52,7 @@ const assets = new Map([
     "voice.js",
     "voice-processor.js",
     "ui.js",
+    "chat-bubbles.js",
   ].map((f) => ["/" + f, [f, "text/javascript"]]),
   ["/style.css", ["style.css", "text/css"]],
   [
@@ -405,6 +407,7 @@ export function createGameServer({
             if (
               other !== ws &&
               players.get(other.playerId)?.voice &&
+              voiceGain(p, players.get(other.playerId)) > 0 &&
               other.readyState === WebSocket.OPEN &&
               other.bufferedAmount < 32768
             )

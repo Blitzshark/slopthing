@@ -666,15 +666,28 @@ export function environmentAt(now) {
     daylight = Math.max(0.04, Math.min(1, (altitude + 0.12) / 0.85));
   const period = 4 * 60 * 1000,
     index = Math.floor(now / period),
-    cycle = ((index % 8) + 8) % 8;
+    cycle = ((index % 20) + 20) % 20;
+  // 65% clear, 15% cloudy, 10% rain, 5% snow and 5% storms.
   const weather = [
     "clear",
+    "clear",
+    "clear",
     "cloudy",
+    "clear",
     "rain",
     "clear",
+    "clear",
+    "clear",
     "snow",
+    "clear",
+    "clear",
     "cloudy",
+    "clear",
+    "clear",
     "rain",
+    "clear",
+    "clear",
+    "cloudy",
     "storm",
   ][cycle];
   const within = (((now % period) + period) % period) / period,
@@ -716,3 +729,16 @@ export const BOSSES = [
     hp: 4600,
   },
 ];
+
+// Shared by the relay and playback so distant speech never reaches listeners.
+export const VOICE_RANGE = 32;
+export function voiceGain(listener, speaker) {
+  if (!listener || !speaker) return 0;
+  const distance = Math.hypot(
+    listener.x - speaker.x,
+    (listener.y || 0) - (speaker.y || 0),
+    listener.z - speaker.z,
+  );
+  if (!Number.isFinite(distance) || distance >= VOICE_RANGE) return 0;
+  return Math.pow(1 - Math.max(0, distance - 5) / (VOICE_RANGE - 5), 2);
+}

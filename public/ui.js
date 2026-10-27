@@ -33,7 +33,8 @@ export function setupUI({
     selectedItem = null,
     lastResult = null,
     catalogRoundKey = "",
-    roundNow = 0;
+    roundNow = 0,
+    unreadChats = 0;
   const party = createPartyView($("#party-example"));
   try {
     look = appearance(
@@ -219,10 +220,45 @@ export function setupUI({
     }
   };
   $("#voice").onclick = onVoice;
+  function chatAtBottom() {
+    const messages = $("#messages");
+    return (
+      messages.scrollHeight - messages.clientHeight - messages.scrollTop < 24
+    );
+  }
+  function chatVisible() {
+    return (
+      !$("#chat-panel").hidden &&
+      document.visibilityState === "visible" &&
+      document.hasFocus()
+    );
+  }
+  function updateUnread() {
+    const badge = $("#chat-unread");
+    badge.textContent = unreadChats > 99 ? "99+" : String(unreadChats);
+    badge.hidden = unreadChats === 0;
+    $("#chat-toggle").setAttribute(
+      "aria-label",
+      unreadChats ? `Chat, ${unreadChats} unread messages` : "Chat",
+    );
+  }
+  function markChatRead() {
+    if (chatVisible() && chatAtBottom()) {
+      unreadChats = 0;
+      updateUnread();
+    }
+  }
+  $("#messages").addEventListener("scroll", markChatRead);
+  document.addEventListener("visibilitychange", markChatRead);
+  window.addEventListener("focus", markChatRead);
   $("#chat-toggle").onclick = () => {
     pause();
     $("#chat-panel").hidden = !$("#chat-panel").hidden;
-    if (!$("#chat-panel").hidden) $("#chat-input").focus();
+    if (!$("#chat-panel").hidden) {
+      $("#messages").scrollTop = $("#messages").scrollHeight;
+      $("#chat-input").focus();
+      markChatRead();
+    }
   };
   $("#chat-close").onclick = () => {
     $("#chat-panel").hidden = true;
@@ -268,7 +304,8 @@ export function setupUI({
   );
   $("#clear-props").onclick = () => send({ type: "sandbox", action: "clear" });
   $("#leave-game").onclick = () => send({ type: "game-leave" });
-  function chat(m) {
+  function chat(m, selfId) {
+    const wasAtBottom = chatAtBottom();
     const line = document.createElement("p"),
       name = document.createElement("strong");
     name.textContent = m.name + ": ";
@@ -276,8 +313,12 @@ export function setupUI({
     $("#messages").append(line);
     while ($("#messages").children.length > 100)
       $("#messages").firstChild.remove();
-    $("#messages").scrollTop = $("#messages").scrollHeight;
-    if ($("#chat-panel").hidden) notify(`${m.name}: ${m.text}`);
+    if (wasAtBottom) $("#messages").scrollTop = $("#messages").scrollHeight;
+    if (m.id !== selfId && (!chatVisible() || !wasAtBottom)) {
+      unreadChats++;
+      updateUnread();
+    }
+    markChatRead();
   }
   function renderShop() {
     $("#shop-coins").textContent = account

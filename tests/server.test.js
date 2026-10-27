@@ -21,7 +21,7 @@ const waitFor = (ws, predicate) =>
     ws.on("message", receive);
   });
 async function fixture(t) {
-  const { server, wss } = createGameServer({ database: ":memory:" });
+  const { server, wss, players } = createGameServer({ database: ":memory:" });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   t.after(async () => {
     for (const ws of wss.clients) ws.terminate();
@@ -31,6 +31,7 @@ async function fixture(t) {
   const origin = `http://127.0.0.1:${server.address().port}`;
   return {
     origin,
+    players,
     connect: (cookie) =>
       new WebSocket(origin.replace("http", "ws") + "/multiplayer", {
         headers: cookie ? { Cookie: cookie } : {},
@@ -477,4 +478,39 @@ test("persistent sign-in is renewed with a durable cookie and survives an actual
   response = await fetch(origin + "/api/me", { headers: { Cookie: session } });
   assert.equal((await response.json()).account.username, "StaySignedIn");
   assert.match(response.headers.get("set-cookie"), /Max-Age=7776000/);
+});
+
+test("proximity voice is relayed nearby, blocked at distance and restored on return", async (t) => {
+  const { connect, players } = await fixture(t);
+  const a = connect(),
+    wa = await waitFor(a, (m) => m.type === "welcome");
+  const b = connect(),
+    wb = await waitFor(b, (m) => m.type === "welcome");
+  a.send(JSON.stringify({ type: "voice", enabled: true }));
+  b.send(JSON.stringify({ type: "voice", enabled: true }));
+  await waitFor(
+    a,
+    (m) => m.type === "state" && m.players.every((p) => p.voice),
+  );
+  let frames = 0;
+  b.on("message", (_, binary) => {
+    if (binary) frames++;
+  });
+  const pcm = Buffer.alloc(1280);
+  const sendFrame = async () => {
+    a.send(pcm);
+    await new Promise((r) => setTimeout(r, 100));
+  };
+  Object.assign(players.get(wa.id), { x: 0, z: 12 });
+  Object.assign(players.get(wb.id), { x: 3, z: 12 });
+  await sendFrame();
+  assert.equal(frames, 1);
+  Object.assign(players.get(wb.id), { x: 100, z: 12 });
+  await sendFrame();
+  assert.equal(frames, 1);
+  Object.assign(players.get(wb.id), { x: 2, z: 12 });
+  await sendFrame();
+  assert.equal(frames, 2);
+  a.close();
+  b.close();
 });

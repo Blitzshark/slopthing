@@ -127,7 +127,7 @@ test("day and night and all weather types follow one deterministic clock", () =>
   assert.ok(noon.daylight > 0.95);
   assert.ok(night.daylight < 0.1);
   const weather = new Set();
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 20; i++) {
     const now = i * 240000 + 120000,
       a = environmentAt(now),
       b = environmentAt(now);
@@ -143,6 +143,14 @@ test("day and night and all weather types follow one deterministic clock", () =>
     "snow",
     "storm",
   ]);
+  const periods = Array.from(
+    { length: 20 },
+    (_, i) => environmentAt(i * 240000 + 120000).weather,
+  );
+  assert.ok(
+    periods.filter((w) => w === "clear").length >
+      periods.filter((w) => w !== "clear").length,
+  );
   assert.equal(SHOP_ITEMS.length, 8);
   assert.equal(new Set(GAMES.map((g) => g.id)).size, 108);
 });

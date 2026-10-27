@@ -1,5 +1,14 @@
-export const VERSION = "0.6.0";
+export const VERSION = "0.6.1";
 export const CHANGELOG = [
+  {
+    version: "0.6.1",
+    title: "Nearby voices & chat bubbles",
+    items: [
+      "Device-rate microphone capture with 32-metre proximity voice and distance-based volume.",
+      "Overhead chat bubbles and an unread chat count instead of top-screen message popups.",
+      "Mostly sunny weather: 65% clear skies, with occasional clouds, rain, snow and storms.",
+    ],
+  },
   {
     version: "0.6.0",
     title: "Village playground",

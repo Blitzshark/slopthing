@@ -50,9 +50,13 @@ Deploy GitHub `Blitzshark/slopthing`, branch `main`, repository root. The public
 
 ## Voice
 
-Click **Mic off** and allow browser microphone access. Voice is opt-in and requires HTTPS (or localhost), Web Audio / AudioWorklet support, and a microphone. Captured mono 16 kHz audio travels through the existing encrypted WebSocket. The server forwards 40 ms PCM frames only to other opted-in participants; clients schedule playback with a small jitter buffer. Turning voice off stops capture, closes the audio context and releases the microphone.
+Click **Mic off** and allow browser microphone access. Voice is opt-in and requires HTTPS (or localhost), Web Audio / AudioWorklet support, and a microphone. Microphone capture uses the device’s native audio rate, then resamples to mono 16 kHz audio sent through the existing encrypted WebSocket. The server forwards 40 ms PCM frames only to other opted-in participants within **32 metres**. Playback stays at full volume within five metres and fades with distance; clients schedule playback with a small jitter buffer. Both players enable voice to participate. Suspended audio resumes on a keyboard or pointer gesture. Turning voice off stops capture, closes the audio context and releases the microphone.
 
 No STUN server, TURN service or extra credentials are required. The server relays audio, so this transport works even when direct peer-to-peer UDP is blocked. Voice uses approximately 32 KB/s per speaker before protocol overhead; every listener receives each speaker. This implementation targets small groups. TCP congestion and real network distance still add delay, and large voice groups will need an SFU or a more efficient codec. Frames are ephemeral and are not recorded by the application. Local browser testing verifies capture, network relay and scheduled non-silent playback with synthetic microphone input; a human listening check across separate physical devices remains useful.
+
+## Text chat
+
+Open **Chat** or press T to read and send messages. The toolbar badge counts unseen messages from other players; opening chat or returning to the latest messages clears it. Reading older messages preserves your scroll position. Messages no longer produce top-screen toasts. Nearby players’ speech appears above their heads for seven seconds, with up to three bubbles per player. Your own bubble is visible in third person. Chat text stays plain text, including markup characters.
 
 ## Minigames
 
@@ -82,7 +86,7 @@ Purchases, equipped slots, and balances are saved in the same SQLite database as
 
 ## Day, night and weather
 
-Everyone shares an **18-minute day/night cycle** and deterministic **four-minute weather periods**, independent of server restarts. Clear, cloudy, rainy, snowy and stormy periods change the sky, sunlight, fog and clouds. Nights have moonlight and stars. Rain and snow are visible outdoors; storms include occasional lightning. Precipitation is hidden inside houses, and minigame cameras keep a readable stage without precipitation obscuring it. The HUD shows the fictional world time and current weather. Weather does not change car handling or grant gameplay advantages.
+Everyone shares an **18-minute day/night cycle** and deterministic **four-minute weather periods**, independent of server restarts. The repeating weather schedule is **65% clear, 15% cloudy, 10% rain, 5% snow and 5% storm**. Clear, cloudy, rainy, snowy and stormy periods change the sky, sunlight, fog and clouds. Nights have moonlight and stars. Rain and snow are visible outdoors; storms include occasional lightning. Precipitation is hidden inside houses, and minigame cameras keep a readable stage without precipitation obscuring it. The HUD shows the fictional world time and current weather. Weather does not change car handling or grant gameplay advantages.
 
 ## Networking and limitations
 

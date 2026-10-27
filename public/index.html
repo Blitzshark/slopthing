@@ -33,7 +33,9 @@
       ><button data-panel="games">Minigames</button
       ><button data-panel="account" id="account-button">Sign in</button
       ><button id="voice">Mic off</button
-      ><button id="chat-toggle">Chat <kbd>T</kbd></button
+      ><button id="chat-toggle">
+        Chat <span id="chat-unread" class="chat-unread" hidden>0</span>
+        <kbd>T</kbd></button
       ><button id="menu-button">Menu <kbd>Esc</kbd></button>
     </nav>
     <section id="menu" class="card">
@@ -56,6 +58,7 @@
     <div id="drive-hud" hidden></div>
     <div id="coordinates"></div>
     <div id="weather-hud"></div>
+    <div id="chat-bubbles" aria-hidden="true"></div>
     <div id="toast" role="status" hidden></div>
     <aside id="chat-panel" class="card" hidden>
       <div class="panel-heading">

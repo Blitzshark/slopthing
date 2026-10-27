@@ -1,4 +1,10 @@
-import { SHOP_ITEMS, ACCESSORY_SLOTS, appearance } from "./public/shared.js";
+import {
+  SHOP_ITEMS,
+  ACCESSORY_SLOTS,
+  appearance,
+  canStand,
+  WORLD_LIMIT,
+} from "./public/shared.js";
 import { DatabaseSync } from "node:sqlite";
 import {
   randomBytes,
@@ -21,6 +27,8 @@ export function accountStore(filename) {
     CREATE TABLE IF NOT EXISTS wallets(account_id TEXT PRIMARY KEY REFERENCES accounts(id),coins INTEGER NOT NULL DEFAULT 100 CHECK(coins>=0));
     CREATE TABLE IF NOT EXISTS inventory(account_id TEXT REFERENCES accounts(id),item_id TEXT NOT NULL,PRIMARY KEY(account_id,item_id));
     CREATE TABLE IF NOT EXISTS rewards(account_id TEXT REFERENCES accounts(id),round_id TEXT NOT NULL,PRIMARY KEY(account_id,round_id));
+    CREATE TABLE IF NOT EXISTS profiles(account_id TEXT PRIMARY KEY REFERENCES accounts(id),home TEXT,position TEXT,settings TEXT NOT NULL DEFAULT '{}');
+    CREATE TABLE IF NOT EXISTS friendships(requester TEXT REFERENCES accounts(id),target TEXT REFERENCES accounts(id),status TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(requester,target),CHECK(requester!=target));
     INSERT OR IGNORE INTO wallets(account_id) SELECT id FROM accounts;`);
   const publicAccount = (a) =>
     a
@@ -33,6 +41,7 @@ export function accountStore(filename) {
             db.prepare("SELECT coins FROM wallets WHERE account_id=?").get(a.id)
               ?.coins || 0,
           inventory: owned(a.id),
+          profile: profile(a.id),
         }
       : null;
   const tokenHash = (token) => createHash("sha256").update(token).digest("hex");
@@ -206,7 +215,118 @@ export function accountStore(filename) {
       throw e;
     }
   }
+  function profile(id) {
+    const p = db.prepare("SELECT * FROM profiles WHERE account_id=?").get(id);
+    return p
+      ? {
+          home: JSON.parse(p.home || "null"),
+          position: JSON.parse(p.position || "null"),
+          settings: JSON.parse(p.settings),
+        }
+      : { home: null, position: null, settings: {} };
+  }
+  function validPosition(p) {
+    if (
+      !p ||
+      !Number.isFinite(p.x) ||
+      !Number.isFinite(p.z) ||
+      Math.abs(p.x) > WORLD_LIMIT ||
+      Math.abs(p.z) > WORLD_LIMIT ||
+      !canStand(p.x, p.z)
+    )
+      throw Error("Choose a safe place on foot.");
+    return { x: p.x, z: p.z };
+  }
+  function saveProfile(a, { home, position, settings } = {}) {
+    const old = profile(a.id);
+    if (home !== undefined) old.home = validPosition(home);
+    if (position !== undefined) old.position = validPosition(position);
+    if (settings) {
+      for (const k of ["music", "musicVolume", "mouseFree"])
+        if (k in settings) {
+          if (k === "musicVolume" && Number.isFinite(settings[k]))
+            old.settings[k] = Math.max(0, Math.min(1, settings[k]));
+          else if (k !== "musicVolume" && typeof settings[k] === "boolean")
+            old.settings[k] = settings[k];
+        }
+    }
+    db.prepare(
+      "INSERT INTO profiles VALUES (?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET home=excluded.home,position=excluded.position,settings=excluded.settings",
+    ).run(
+      a.id,
+      JSON.stringify(old.home),
+      JSON.stringify(old.position),
+      JSON.stringify(old.settings),
+    );
+    return old;
+  }
+  function social(a) {
+    const rows = db
+      .prepare(
+        `SELECT f.*,r.username AS from_name,t.username AS to_name FROM friendships f JOIN accounts r ON r.id=f.requester JOIN accounts t ON t.id=f.target WHERE f.requester=? OR f.target=?`,
+      )
+      .all(a.id, a.id);
+    return {
+      friends: rows
+        .filter((r) => r.status === "accepted")
+        .map((r) => ({
+          id: r.requester === a.id ? r.target : r.requester,
+          username: r.requester === a.id ? r.to_name : r.from_name,
+        })),
+      incoming: rows
+        .filter((r) => r.status === "pending" && r.target === a.id)
+        .map((r) => ({ id: r.requester, username: r.from_name })),
+      outgoing: rows
+        .filter((r) => r.status === "pending" && r.requester === a.id)
+        .map((r) => ({ id: r.target, username: r.to_name })),
+    };
+  }
+  function friend(a, action, value) {
+    if (action === "request") {
+      if (typeof value !== "string") throw Error("Enter a username.");
+      const target = db
+        .prepare("SELECT id FROM accounts WHERE username=?")
+        .get(value);
+      if (!target) throw Error("Username not found.");
+      if (target.id === a.id) throw Error("That is your own account.");
+      if (social(a).friends.length >= 100) throw Error("Friend list is full.");
+      const existing = db
+        .prepare(
+          "SELECT * FROM friendships WHERE (requester=? AND target=?) OR (requester=? AND target=?)",
+        )
+        .get(a.id, target.id, target.id, a.id);
+      if (existing) {
+        if (existing.requester !== a.id && existing.status === "pending")
+          throw Error(
+            "This player already sent you a request. Accept it below.",
+          );
+        return social(a);
+      }
+      db.prepare("INSERT INTO friendships VALUES (?,?,?,?)").run(
+        a.id,
+        target.id,
+        "pending",
+        Date.now(),
+      );
+    } else if (action === "accept") {
+      const result = db
+        .prepare(
+          "UPDATE friendships SET status='accepted' WHERE requester=? AND target=? AND status='pending'",
+        )
+        .run(value, a.id);
+      if (!result.changes) throw Error("Friend request no longer exists.");
+    } else if (action === "remove" || action === "decline") {
+      db.prepare(
+        "DELETE FROM friendships WHERE (requester=? AND target=?) OR (requester=? AND target=?)",
+      ).run(a.id, value, value, a.id);
+    } else throw Error("Unknown friend action.");
+    return social(a);
+  }
   return {
+    profile,
+    saveProfile,
+    social,
+    friend,
     purchase,
     equip,
     reward,

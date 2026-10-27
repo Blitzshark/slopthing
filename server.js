@@ -1,3 +1,6 @@
+import { VERSION, CHANGELOG } from "./public/release.js";
+import { bossRoom } from "./bosses.js";
+import { teleportRequests } from "./social.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -17,6 +20,8 @@ import {
   SHOP_ITEMS,
   ACCESSORY_SLOTS,
   environmentAt,
+  canStand,
+  WORLD_LIMIT,
 } from "./public/shared.js";
 import { sandboxPhysics } from "./physics.js";
 
@@ -29,6 +34,11 @@ const assets = new Map([
     "explore.js",
     "party.js",
     "atmosphere.js",
+    "release.js",
+    "music.js",
+    "boss-view.js",
+    "boss-rules.js",
+    "extras.js",
     "shared.js",
     "voice.js",
     "voice-processor.js",
@@ -57,6 +67,7 @@ export function createGameServer({
     "placeholder.sqlite",
   ),
 } = {}) {
+  let closed = false;
   const accounts = accountStore(database),
     players = new Map(),
     game = gameRoom({
@@ -68,6 +79,15 @@ export function createGameServer({
       },
     }),
     physics = sandboxPhysics(),
+    tp = teleportRequests(),
+    boss = bossRoom({
+      onVictory: (fight) => {
+        for (const m of fight.players)
+          if (m.accountId && m.damage >= 20)
+            accounts.reward(m.accountId, "boss:" + fight.id, 60);
+        broadcast({ type: "round-rewards" });
+      },
+    }),
     attempts = new Map();
   const cleanRate = setInterval(() => {
     for (const [k, v] of attempts) if (v.until < Date.now()) attempts.delete(k);
@@ -126,6 +146,8 @@ export function createGameServer({
       });
       res.end(JSON.stringify(body));
     };
+    if (path === "/api/version")
+      return json(200, { version: VERSION, changelog: CHANGELOG });
     if (path === "/health")
       return json(200, { ok: true, players: players.size });
     if (path.startsWith("/api/")) {
@@ -134,6 +156,12 @@ export function createGameServer({
           return json(200, {
             account: accounts.publicAccount(accounts.current(cookie(req))),
           });
+        if (req.method === "GET" && path === "/api/friends") {
+          const a = accounts.current(cookie(req));
+          return a
+            ? json(200, accounts.social(a))
+            : json(401, { error: "Sign in to add friends." });
+        }
         if (req.method === "GET" && path === "/api/shop")
           return json(200, {
             items: SHOP_ITEMS,
@@ -193,7 +221,41 @@ export function createGameServer({
           return json(200, { ok: true });
         }
         const a = accounts.current(cookie(req));
+        if (path === "/api/save") {
+          const p = players.get(body.playerId);
+          if (p?.accountId && p.accountId !== a?.id)
+            return json(403, { error: "Sign in to save this player." });
+          const position =
+            p && !p.party && !p.vehicle && !p.ragdoll
+              ? { x: p.x, z: p.z }
+              : undefined;
+          const profile = a
+            ? accounts.saveProfile(a, { position, settings: body.settings })
+            : {
+                position: position || null,
+                home: p?.home || null,
+                settings: body.settings || {},
+              };
+          return json(200, {
+            profile,
+            appearance:
+              p?.appearance || (a && JSON.parse(a.appearance)) || appearance(),
+            version: VERSION,
+          });
+        }
         if (!a) return json(401, { error: "Sign in first." });
+        if (path === "/api/friends") {
+          if (body.action) {
+            if (!rate("social:" + a.id, 20, 60000))
+              return json(429, {
+                error: "Wait a moment before sending more friend requests.",
+              });
+            const result = accounts.friend(a, body.action, body.target);
+            broadcast({ type: "social-refresh" });
+            return json(200, result);
+          }
+          return json(200, accounts.social(a));
+        }
         if (path === "/api/shop/buy") {
           const updated = accounts.purchase(a, body.id);
           return json(200, { account: accounts.publicAccount(updated) });
@@ -281,14 +343,28 @@ export function createGameServer({
       vehicle: null,
       ragdoll: false,
     };
+    const saved = a ? accounts.profile(a.id) : null;
+    if (saved?.position && canStand(saved.position.x, saved.position.z))
+      Object.assign(p, saved.position);
+    p.home = saved?.home || null;
     players.set(id, p);
     ws.playerId = id;
-    send(ws, { type: "welcome", id, time: Date.now(), games: GAMES });
+    send(ws, {
+      type: "welcome",
+      id,
+      time: Date.now(),
+      games: GAMES,
+      version: VERSION,
+      authenticated: !!a,
+      home: p.home,
+      settings: saved?.settings || {},
+    });
     ws.on("pong", () => {
       p.alive = true;
     });
     ws.on("message", (data, isBinary) => {
       try {
+        if (closed) return;
         if (isBinary) {
           if (
             !p.voice ||
@@ -350,6 +426,102 @@ export function createGameServer({
         } else if (m.type === "voice") {
           p.voice = m.enabled === true;
           if (!p.voice) broadcast({ type: "voice-left", id });
+        } else if (m.type === "boss-join" && rate("bossjoin:" + id, 3, 3000)) {
+          try {
+            if (p.ragdoll) throw Error("Get up first.");
+            physics.exit(p);
+            physics.release(p);
+            game.leave(id);
+            boss.join(p, m.boss, m.bots, now);
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (m.type === "boss-leave") {
+          boss.leave(p);
+          Object.assign(p, { x: 0, z: 13, vx: 0, vz: 0, input: {} });
+        } else if (m.type === "boss-fire") {
+          boss.fire(id, now);
+        } else if (m.type === "boss-revive") {
+          try {
+            boss.revive(p, players, now);
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (m.type === "tp-request" && rate("tpreq:" + id, 3, 10000)) {
+          try {
+            const target = players.get(m.to),
+              request = tp.request(p, target, now);
+            const targetWs = [...wss.clients].find(
+              (c) => c.playerId === target.id,
+            );
+            if (targetWs) send(targetWs, { type: "tp-request", request });
+            send(ws, {
+              type: "notice",
+              text: "Teleport request sent. It expires in 30 seconds.",
+            });
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (m.type === "tp-respond") {
+          try {
+            const from = tp.respond(m.id, p, m.accept === true, players, now);
+            if (from)
+              broadcast({
+                type: "notice-private",
+                to: from.id,
+                text: "Teleport accepted.",
+              });
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (m.type === "home-set" && rate("homeset:" + id, 2, 3000)) {
+          try {
+            if (p.party || p.vehicle || p.ragdoll)
+              throw Error("Set home while free and on foot.");
+            p.home = { x: p.x, z: p.z };
+            const a = accounts.current(p.token);
+            if (a) accounts.saveProfile(a, { home: p.home });
+            send(ws, { type: "home", home: p.home });
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (m.type === "home-warp" && rate("home:" + id, 2, 5000)) {
+          if (p.party || p.vehicle || p.ragdoll)
+            send(ws, {
+              type: "notice",
+              text: "Leave your activity or car before warping home.",
+            });
+          else {
+            const a = accounts.current(p.token),
+              home = a ? accounts.profile(a.id).home : p.home;
+            Object.assign(p, home || { x: 0, z: 13 }, {
+              vx: 0,
+              vz: 0,
+              input: {},
+            });
+          }
+        } else if (m.type === "resume" && !p.accountId && !p.party) {
+          if (
+            m.position &&
+            Number.isFinite(m.position.x) &&
+            Number.isFinite(m.position.z) &&
+            Math.abs(m.position.x) <= WORLD_LIMIT &&
+            Math.abs(m.position.z) <= WORLD_LIMIT &&
+            canStand(m.position.x, m.position.z)
+          )
+            Object.assign(p, {
+              x: m.position.x,
+              z: m.position.z,
+              vx: 0,
+              vz: 0,
+            });
+          if (
+            m.home &&
+            Number.isFinite(m.home.x) &&
+            Number.isFinite(m.home.z) &&
+            canStand(m.home.x, m.home.z)
+          )
+            p.home = { x: m.home.x, z: m.home.z };
         } else if (m.type === "game-join" && rate("join:" + id, 3, 3000)) {
           try {
             if (p.ragdoll) throw Error("Get up before joining a game.");
@@ -357,6 +529,7 @@ export function createGameServer({
             physics.release(p);
             p.vx = 0;
             p.vz = 0;
+            boss.leave(p);
             game.join(p, m.id, now);
             broadcast({ type: "game", game: game.snapshot() });
           } catch (e) {
@@ -395,6 +568,7 @@ export function createGameServer({
             physics.exit(p);
             physics.release(p);
             game.leave(id);
+            boss.leave(p);
             Object.assign(p, destination, { vx: 0, vz: 0, input: {}, y: 0 });
           }
         } else if (m.type === "sandbox" && rate("sandbox:" + id, 5, 1000)) {
@@ -417,7 +591,12 @@ export function createGameServer({
     });
     ws.on("error", () => {});
     ws.on("close", () => {
+      const a = closed ? null : accounts.current(p.token);
+      if (a && !p.party && !p.vehicle && !p.ragdoll && canStand(p.x, p.z))
+        accounts.saveProfile(a, { position: { x: p.x, z: p.z } });
       p.party = false;
+      boss.leave(p);
+      tp.disconnect(id);
       physics.disconnect(p);
       players.delete(id);
       game.leave(id);
@@ -433,13 +612,17 @@ export function createGameServer({
     for (const p of players.values())
       if (!p.vehicle && !p.ragdoll) {
         const controls = Date.now() - p.lastInput > 500 ? {} : p.input;
-        if (!game.control(p, controls, dt, Date.now()))
+        if (
+          !boss.control(p, controls, dt, Date.now()) &&
+          !game.control(p, controls, dt, Date.now())
+        )
           move(p, controls, p.yaw, dt);
         p.y = terrainHeight(p.x, p.z);
         if (Math.hypot(p.vx || 0, p.vz || 0) > 0.5) p.emote = null;
       }
     physics.tick(players, dt, Date.now());
     game.tick(players, Date.now(), dt);
+    boss.tick(players, Date.now(), dt);
     if (++ticks % 2 === 0)
       broadcast({
         type: "state",
@@ -447,6 +630,7 @@ export function createGameServer({
         players: [...players.values()].map(publicPlayer),
         game: game.snapshot(),
         physics: physics.snapshot(),
+        boss: boss.snapshot(Date.now()),
         environment: environmentAt(Date.now()),
       });
   }, 1000 / 60);
@@ -463,12 +647,13 @@ export function createGameServer({
     }
   }, 15000);
   server.on("close", () => {
+    closed = true;
     clearInterval(tick);
     clearInterval(heartbeat);
     clearInterval(cleanRate);
     accounts.close();
   });
-  return { server, wss, physics, players };
+  return { server, wss, physics, players, boss };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { server, wss } = createGameServer();

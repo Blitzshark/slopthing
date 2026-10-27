@@ -1,3 +1,6 @@
+import { setupExtras } from "./extras.js";
+import { createBossView } from "./boss-view.js";
+import { createAmbientMusic } from "./music.js";
 import * as THREE from "/vendor/three.js";
 import { createWorld } from "./world.js";
 import {
@@ -13,6 +16,7 @@ import {
   HOUSES,
   canStand,
   inSandbox,
+  BOSS_ARENA,
 } from "./shared.js";
 import { voiceChat } from "./voice.js";
 import { setupUI } from "./ui.js";
@@ -60,6 +64,10 @@ function notify(text) {
 function send(m) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
 }
+function bossState() {
+  const fight = extras?.boss();
+  return fight?.players.some((p) => p.id === selfId) ? fight : null;
+}
 function partyState() {
   const member = round?.players.find((p) => p.id === selfId);
   return member
@@ -82,8 +90,15 @@ function active() {
   );
 }
 function currentInput() {
-  const party = partyState();
-  const allowed = active() && (!party || party.phase === "play");
+  const party = partyState(),
+    fight = bossState();
+  const allowed =
+    active() &&
+    (!party || party.phase === "play") &&
+    (!fight ||
+      (fight.status === "active" &&
+        fight.players.find((p) => p.id === selfId)?.hp > 0 &&
+        Date.now() + timeOffset >= fight.start));
   const input = {
     forward: allowed && (keys.has("KeyW") || keys.has("ArrowUp")),
     backward: allowed && (keys.has("KeyS") || keys.has("ArrowDown")),
@@ -97,7 +112,7 @@ function currentInput() {
 function input() {
   send({
     type: "input",
-    yaw: partyState() ? 0 : yaw,
+    yaw: partyState() || bossState() ? 0 : yaw,
     pitch,
     ...currentInput(),
   });
@@ -116,7 +131,8 @@ async function resume() {
   entered = true;
   $("#menu").hidden = true;
   $("#resume").hidden = true;
-  if (!mouseFree && !partyState()) {
+  extras.play();
+  if (!mouseFree && !partyState() && !bossState()) {
     try {
       await canvas.requestPointerLock();
     } catch {
@@ -124,12 +140,12 @@ async function resume() {
     }
   }
 }
-function setMouseFree(value) {
+function setMouseFree(value, capture = true) {
   mouseFree = value;
   $("#free-mouse").textContent = `Free mouse: ${value ? "on" : "off"}`;
   $("#free-mouse").setAttribute("aria-pressed", String(value));
   if (value) document.exitPointerLock?.();
-  else if (entered) resume();
+  else if (entered && capture) resume();
 }
 $("#free-mouse").onclick = () => setMouseFree(!mouseFree);
 const voice = voiceChat({
@@ -156,6 +172,22 @@ const ui = setupUI({
     await voice.toggle();
   },
 });
+const music = createAmbientMusic();
+const extras = setupExtras({
+  send,
+  pause,
+  resume,
+  notify,
+  getId: () => selfId,
+  getSelf: () => selfState,
+  getAppearance: () => ui.look(),
+  getAccount: () => ui.account(),
+  music,
+  setMouseFree,
+  isMouseFree: () => mouseFree,
+});
+const bossView = createBossView(scene, world.human);
+ui.ready.then(() => extras.loadAccount());
 function disposePeer(peer) {
   scene.remove(peer.mesh);
   world.disposeHuman(peer.mesh);
@@ -236,9 +268,12 @@ function connect() {
         if (!ui.account()) send({ type: "appearance", appearance: ui.look() });
       });
       voice.reconnect();
+      extras.welcome(m);
     } else if (m.type === "state") {
       lastState = performance.now();
       round = m.game;
+      extras.ingest(m, Date.now() + timeOffset);
+      bossView.ingest(m.boss);
       if (m.physics) exploration.ingest(m.physics, m.players);
       const ids = new Set(m.players.map((p) => p.id));
       for (const [id, peer] of peers)
@@ -290,7 +325,9 @@ function connect() {
     else if (m.type === "voice-left") voice.remove(m.id);
     else if (m.type === "notice") notify(m.text);
     else if (m.type === "game") round = m.game;
+    else if (m.type === "notice-private" && m.to === selfId) notify(m.text);
     else if (m.type === "round-rewards") ui.refreshAccount().catch(() => {});
+    else extras.message(m);
   });
   socket.addEventListener("close", () => {
     connected = false;
@@ -313,6 +350,10 @@ function connect() {
 $("#join").onclick = resume;
 canvas.addEventListener("pointerdown", (e) => {
   if (!entered) return;
+  if (e.button === 0 && bossState() && active()) {
+    send({ type: "boss-fire" });
+    return;
+  }
   if (e.button === 2 && mouseFree) {
     e.preventDefault();
     dragLook = true;
@@ -336,6 +377,7 @@ document.addEventListener("pointerlockchange", () => {
 document.addEventListener("mousemove", (e) => {
   if (
     partyState() ||
+    bossState() ||
     !active() ||
     (!dragLook && document.pointerLockElement !== canvas)
   )
@@ -349,6 +391,10 @@ document.addEventListener("keydown", (e) => {
     document.querySelector("dialog[open]")
   )
     return;
+  if (e.code === "Escape" && bossState()) {
+    send({ type: "boss-leave" });
+    return;
+  }
   if (e.code === "Escape" && partyState()) {
     send({ type: "game-leave" });
     return;
@@ -384,6 +430,12 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (!active()) return;
+  if (bossState() && ["KeyE", "Space"].includes(e.code) && !e.repeat) {
+    e.preventDefault();
+    send({ type: e.code === "KeyE" ? "boss-revive" : "boss-fire" });
+    if (e.code === "Space") keys.add("Space");
+    return;
+  }
   if (e.code === "KeyE" && !e.repeat) {
     e.preventDefault();
     send({ type: "interact" });
@@ -451,7 +503,8 @@ const cameraTarget = new THREE.Vector3(),
   cameraDesired = new THREE.Vector3();
 function frame(now) {
   const dt = Math.min((now - previous) / 1000, 0.05);
-  const party = partyState();
+  const party = partyState(),
+    fight = bossState();
   previous = now;
   if (
     connected &&
@@ -459,8 +512,15 @@ function frame(now) {
     !selfState?.vehicle &&
     !selfState?.ragdoll
   ) {
-    if (!party || party.phase === "play") {
-      move(local, currentInput(), party ? 0 : yaw, dt);
+    if (
+      (!party || party.phase === "play") &&
+      (!fight ||
+        (fight.status === "active" &&
+          fight.players.find((p) => p.id === selfId)?.hp > 0 &&
+          Date.now() + timeOffset >= fight.start))
+    ) {
+      const controls = currentInput();
+      move(local, controls, party || fight ? 0 : yaw, dt);
     } else {
       local.vx = 0;
       local.vz = 0;
@@ -490,7 +550,7 @@ function frame(now) {
     local.z = pelvis.z;
     ground = pelvis.y - 0.5;
   }
-  const third = !!(party || vehicle || doll || emote || thirdPerson);
+  const third = !!(party || fight || vehicle || doll || emote || thirdPerson);
   cameraTarget.set(
     local.x,
     ground + (vehicle ? 0.9 : doll ? 0.8 : 1.45),
@@ -525,11 +585,15 @@ function frame(now) {
   }
   if (selfMesh) {
     selfMesh.visible = third && !doll && !vehicle;
-    selfMesh.scale.setScalar(party ? 2.25 : 1);
+    selfMesh.scale.setScalar(party ? 2.25 : fight ? 1.65 : 1);
     if (selfMesh.userData.partyShadow)
-      selfMesh.userData.partyShadow.visible = !!party;
+      selfMesh.userData.partyShadow.visible = !!party || !!fight;
     selfMesh.position.set(local.x, terrainHeight(local.x, local.z), local.z);
-    selfMesh.rotation.y = party ? selfState?.yaw || 0 : yaw;
+    selfMesh.rotation.z =
+      fight && fight.players.find((p) => p.id === selfId)?.hp <= 0
+        ? Math.PI / 2
+        : 0;
+    selfMesh.rotation.y = party || fight ? selfState?.yaw || 0 : yaw;
     selfMesh.userData.animate(
       (Date.now() + timeOffset) / 1000,
       Math.hypot(local.vx, local.vz) > 0.3,
@@ -538,9 +602,20 @@ function frame(now) {
   }
   const time = (Date.now() + timeOffset) / 1000;
   world.update(time);
-  const viewCamera = party
-    ? ui.partyCamera(party.game, innerWidth, innerHeight)
-    : camera;
+  const bossCamera = bossView.update(
+    dt,
+    (Date.now() + timeOffset) / 1000,
+    selfId,
+    innerWidth,
+    innerHeight,
+  );
+  document.body.classList.toggle("boss-mode", !!fight);
+  renderer.shadowMap.enabled = !party && !fight;
+  const viewCamera = fight
+    ? bossCamera
+    : party
+      ? ui.partyCamera(party.game, innerWidth, innerHeight)
+      : camera;
   if (selfMesh?.userData.label) {
     const top = party && GAME_PRESENTATION[party.game.type].camera === "top",
       offset = top ? 0.9 : 0;
@@ -549,7 +624,7 @@ function frame(now) {
       2.25,
       Math.cos(selfMesh.rotation.y) * offset,
     );
-    selfMesh.userData.label.visible = !!party;
+    selfMesh.userData.label.visible = !!party || !!fight;
     selfMesh.userData.label.quaternion
       .copy(selfMesh.quaternion)
       .invert()
@@ -559,17 +634,27 @@ function frame(now) {
     Date.now() + timeOffset,
     dt,
     viewCamera,
-    { party: !!party },
+    { party: !!party || !!fight },
   );
   for (const peer of peers.values()) {
     peer.mesh.visible = !peer.state.ragdoll && !peer.state.vehicle;
     const isParticipant =
       !!party && round.players.some((p) => p.id === peer.state.id);
-    peer.mesh.scale.setScalar(isParticipant ? 2.25 : 1);
+    peer.mesh.scale.setScalar(
+      isParticipant
+        ? 2.25
+        : fight?.players.some((p) => p.id === peer.state.id)
+          ? 1.65
+          : 1,
+    );
     if (peer.mesh.userData.partyShadow)
-      peer.mesh.userData.partyShadow.visible = isParticipant;
+      peer.mesh.userData.partyShadow.visible = isParticipant || !!fight;
     peer.mesh.position.lerp(peer.target, 1 - Math.exp(-18 * dt));
     peer.mesh.rotation.y = peer.yaw;
+    peer.mesh.rotation.z =
+      fight && fight.players.find((p) => p.id === peer.state.id)?.hp <= 0
+        ? Math.PI / 2
+        : 0;
     peer.mesh.userData.animate(time, peer.moving, peer.state.emote);
     if (peer.mesh.userData.label) {
       const offset =
@@ -613,8 +698,9 @@ function frame(now) {
     $("#drive-hud").textContent = vehicle
       ? `${Math.round(Math.abs(vehicle.state.speed) * 3.6)} km/h`
       : "";
-    const area =
-      Math.abs(local.x) < 90 && Math.abs(local.z) < 90
+    const area = fight
+      ? "Boss arena"
+      : Math.abs(local.x) < 90 && Math.abs(local.z) < 90
         ? "Willow village"
         : inSandbox(local.x, local.z)
           ? "Sandbox yard"
@@ -625,6 +711,7 @@ function frame(now) {
     $("#coordinates").textContent =
       `${Math.round(local.x)}, ${Math.round(local.z)}`;
   }
+  if (fight && keys.has("Space")) send({ type: "boss-fire" });
   ui.renderPreview(time);
   if (party?.phase === "intro")
     ui.renderParty(party.game, Date.now() + timeOffset);

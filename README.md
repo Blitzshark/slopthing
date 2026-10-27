@@ -107,3 +107,36 @@ npm audit --omit=dev
 ```
 
 Tests cover HTTP assets, two-player movement, chat, appearance synchronization, account creation/login/logout, case-insensitive usernames, rename cooldown, sessions, voice opt-in and audio relay, wall/house collision, normalized movement, and scoring/end states for all 108 challenges. Browser smoke checks additionally cover WebGL, customization, account forms, tab switching, two-client chat, actual relayed non-silent audio playback buffers using synthetic input, joining a shared round, free and captured mouse controls, entering furnished homes, emotes, prop grab/throw, driving through the gate into generated terrain, and third-person ragdoll recovery. Party/shop checks cover rules and animated examples, a shared countdown, top-down and side-view controls, a full scored round and coin payout, accessory purchases and equipped-item synchronization. Automated tests also check reward idempotency, protected accessory slots, persistence and the shared environmental schedule.
+
+## Settings, releases and ambient music
+
+Open **Settings** for the in-game changelog, music toggle and volume, mouse preference, and **Save & reload latest version**. The button first waits for the server to save your validated appearance, settings and safe return position, then fetches `/api/version` without caching and navigates to the latest **deployed** version. A failed save prevents reload and shows an error. It does not deploy pending GitHub changes or preserve a live minigame, car ride or boss encounter.
+
+Accounts retain saves in SQLite; guests retain their save in browser local storage. Account positions are saved only while free and on foot, preserving a previous safe save during activities. Homes and settings survive server restarts when the Railway volume is mounted. Never clear the volume to update the game.
+
+The ambient score is an original generative Web Audio composition. It starts after **Play**, satisfying browser audio-gesture requirements. It can be muted or adjusted in Settings and pauses when the tab is hidden. No music files, third-party recordings, additional services or credentials are needed.
+
+Release metadata lives in `public/release.js`, with a readable copy in `CHANGELOG.md`. Update its version and changelog together with `package.json` and the lockfile version for future releases.
+
+## Friends, teleport requests and home
+
+Open **Friends** to send a username-based friend request, explicitly accept/decline incoming requests, cancel outgoing requests, remove friends, or see which friends and players are online. Saved friends require an account. Online players can request a teleport without adding each other as friends.
+
+A TP request moves **the requester to the target**, only after the target accepts. Requests expire after 30 seconds; requesters have a ten-second cooldown. Both players must still be connected, free and on foot when accepting. Requests cannot force a player out of a game, boss fight, car or ragdoll state. The server chooses a safe nearby arrival position.
+
+**Set home here** records your current safe on-foot position. **Warp home** returns there; an unset home returns to village spawn. Account homes are stored in SQLite; guest homes are retained locally after saving/reloading. Leave an activity or vehicle before warping.
+
+## Cooperative boss arena
+
+**Boss arena** offers three original procedural bosses: the floating **Astral Warden**, mechanical **Ironheart Colossus**, and winged **Tempest Leviathan**. Each uses a repertoire of **36 named attack patterns across 12 mechanics with three variants**, including targeted meteors, expanding rings, rotating beams, cones, checker grids, safe-zone checks, spirals, orbiting hazards, lanes and closing walls. These are 36 patterns, not 36 unrelated combat engines. Bosses use different attack sequences, models and health totals. Three health phases increase attack cadence and damage.
+
+The shared arena supports up to eight team members, with zero to three server-controlled bots. Choose the same boss before the 6.5-second preparation countdown ends to join friends. Late joins are blocked once combat begins. Bots cast, seek safer positions and revive nearby downed teammates. They are helpers, not guaranteed to win every encounter.
+
+- WASD/arrows move relative to the fixed arena camera.
+- **Space** (hold for repeat casts) or **left-click** fires a magic bolt that aims at the boss. The server enforces the cast cooldown.
+- **Shift** dodges, with about 0.32 seconds of invulnerability and a three-second cooldown.
+- **E** revives a nearby downed teammate. Each teammate can be revived three times.
+- Amber shapes warn of upcoming attacks; red shapes deal damage; green circles mark a safe zone. Avoid standing in overlapping attacks. Green crystal pickups restore health.
+- Escape or **Leave arena** exits. A team wipe ends the fight; choose a boss again to retry.
+
+Player damage, health, attacks, bot decisions and rewards are authoritative on the server. Accounts dealing at least 20 damage receive 60 coins on victory, credited once per encounter. Boss fights and their bots are temporary and reset on server restart; rewards already credited remain in SQLite.

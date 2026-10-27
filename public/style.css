@@ -779,3 +779,176 @@ body.party-mode #round-title {
     top: 82px;
   }
 }
+#settings,
+#friends {
+  width: 600px;
+}
+#settings h3,
+#friends h3 {
+  margin-top: 25px;
+  font-size: 15px;
+}
+.setting-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 18px 0;
+  gap: 12px;
+}
+.setting-check input {
+  width: 18px;
+  height: 18px;
+}
+#settings input[type="range"] {
+  padding: 8px 0;
+}
+#save-reload {
+  margin-top: 22px;
+  width: 100%;
+}
+#changelog article {
+  padding: 8px 0;
+  border-top: 1px solid #ffffff20;
+}
+#changelog h4 {
+  font-size: 13px;
+  margin: 12px 0;
+}
+#changelog ul {
+  padding-left: 18px;
+  color: #bdcebf;
+  font-size: 12px;
+  line-height: 1.8;
+}
+#friend-form {
+  margin-top: 20px;
+}
+.social-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid #ffffff15;
+  padding: 11px 0;
+  font-size: 12px;
+}
+.social-row span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.social-row button {
+  font-size: 10px;
+  padding: 6px 9px;
+}
+#tp-requests {
+  position: fixed;
+  right: 24px;
+  bottom: 160px;
+  width: 330px;
+  z-index: 18;
+}
+.tp-card {
+  background: #29443fed;
+  backdrop-filter: blur(14px);
+  border: 1px solid #d2e1b55c;
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 8px;
+}
+.tp-card .social-row {
+  flex-wrap: wrap;
+  border: 0;
+}
+.tp-card span {
+  flex-basis: 100%;
+  margin-bottom: 8px;
+}
+#bosses {
+  width: 690px;
+}
+#boss-roster {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.boss-card {
+  border: 1px solid;
+  border-radius: 12px;
+  padding: 18px;
+  background: #ffffff06;
+}
+.boss-card h3 {
+  margin: 0;
+  font-size: 19px;
+}
+.boss-card p {
+  font-size: 12px;
+}
+.boss-card button {
+  font-size: 12px;
+}
+#boss-hud {
+  position: fixed;
+  right: 24px;
+  top: 110px;
+  width: 290px;
+  padding: 20px;
+  background: #24293eea;
+  border: 1px solid #c6b7f188;
+  border-radius: 14px;
+  z-index: 8;
+  backdrop-filter: blur(12px);
+}
+#boss-name {
+  font-size: 20px;
+  font-weight: 750;
+  color: #e4d8ff;
+}
+#boss-health {
+  width: 100%;
+  height: 18px;
+  margin: 12px 0;
+  accent-color: #c2a4ee;
+}
+#boss-phase,
+#boss-attack,
+#boss-help {
+  font-size: 11px;
+  line-height: 1.6;
+  margin-bottom: 10px;
+  color: #d2c9e8;
+}
+#boss-team {
+  font: 11px monospace;
+  line-height: 1.9;
+  max-height: 190px;
+  overflow: auto;
+  margin-bottom: 12px;
+}
+#boss-leave {
+  font-size: 11px;
+}
+#toolbar {
+  right: 25px;
+}
+#world-hint {
+  bottom: 115px;
+}
+body.boss-mode #world-hint,
+body.boss-mode #interaction-hint {
+  display: none;
+}
+@media (max-width: 1100px) {
+  #boss-hud {
+    width: 230px;
+    padding: 13px;
+  }
+  #toolbar button {
+    padding: 7px;
+    font-size: 10px;
+  }
+  #tp-requests {
+    bottom: 160px;
+    right: 15px;
+    max-width: 88vw;
+  }
+}

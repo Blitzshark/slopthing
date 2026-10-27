@@ -320,3 +320,115 @@ test("shop purchases and equipped accessories synchronize with account balances 
   a.close();
   b.close();
 });
+test("settings saves, friends, home warps, TP consent and cooperative boss lobbies work over HTTP/WebSocket", async (t) => {
+  const { origin, connect } = await fixture(t);
+  const post = (path, body, cookie) =>
+    fetch(origin + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  async function register(username) {
+    const r = await post("/api/register", {
+      username,
+      password: "long-test-password",
+    });
+    assert.equal(r.status, 200);
+    return {
+      cookie: r.headers.get("set-cookie").split(";")[0],
+      account: (await r.json()).account,
+    };
+  }
+  const aa = await register("FriendA"),
+    bb = await register("FriendB"),
+    a = connect(aa.cookie),
+    wa = await waitFor(a, (m) => m.type === "welcome"),
+    b = connect(bb.cookie),
+    wb = await waitFor(b, (m) => m.type === "welcome");
+  let response = await post(
+    "/api/friends",
+    { action: "request", target: "FriendB" },
+    aa.cookie,
+  );
+  assert.equal(response.status, 200);
+  response = await fetch(origin + "/api/friends", {
+    headers: { Cookie: bb.cookie },
+  });
+  assert.equal((await response.json()).incoming[0].id, aa.account.id);
+  await post(
+    "/api/friends",
+    { action: "accept", target: aa.account.id },
+    bb.cookie,
+  );
+  a.send(JSON.stringify({ type: "home-set" }));
+  const home = await waitFor(a, (m) => m.type === "home");
+  assert.ok(Number.isFinite(home.home.x));
+  response = await post(
+    "/api/save",
+    {
+      playerId: wa.id,
+      position: { x: 999, z: 999 },
+      settings: { music: false, musicVolume: 0.2 },
+    },
+    aa.cookie,
+  );
+  let saved = await response.json();
+  assert.notEqual(saved.profile.position.x, 999);
+  assert.equal(saved.profile.settings.music, false);
+  assert.equal(
+    (await post("/api/save", { playerId: wa.id }, bb.cookie)).status,
+    403,
+  );
+  a.send(JSON.stringify({ type: "tp-request", to: wb.id }));
+  const request = await waitFor(b, (m) => m.type === "tp-request");
+  b.send(
+    JSON.stringify({
+      type: "tp-respond",
+      id: request.request.id,
+      accept: true,
+    }),
+  );
+  await waitFor(
+    a,
+    (m) =>
+      m.type === "state" &&
+      (() => {
+        const x = m.players.find((p) => p.id === wa.id),
+          y = m.players.find((p) => p.id === wb.id);
+        return Math.hypot(x.x - y.x, x.z - y.z) < 3;
+      })(),
+  );
+  a.send(JSON.stringify({ type: "home-warp" }));
+  await waitFor(
+    a,
+    (m) =>
+      m.type === "state" &&
+      m.players.some(
+        (p) =>
+          p.id === wa.id &&
+          Math.abs(p.x - home.home.x) < 0.01 &&
+          Math.abs(p.z - home.home.z) < 0.01,
+      ),
+  );
+  a.send(JSON.stringify({ type: "boss-join", boss: "astral", bots: 2 }));
+  await waitFor(b, (m) => m.type === "state" && m.boss?.players.length === 3);
+  b.send(JSON.stringify({ type: "boss-join", boss: "astral", bots: 0 }));
+  const fight = await waitFor(
+    a,
+    (m) => m.type === "state" && m.boss?.players.length === 4,
+  );
+  assert.equal(fight.boss.attackCount, 36);
+  assert.equal(fight.boss.hp, fight.boss.maxHp);
+  a.send(JSON.stringify({ type: "boss-leave" }));
+  b.send(JSON.stringify({ type: "boss-leave" }));
+  await waitFor(a, (m) => m.type === "state" && !m.boss);
+  response = await fetch(origin + "/api/version");
+  const release = await response.json();
+  assert.equal(release.version, "0.5.0");
+  assert.ok(release.changelog.length >= 4);
+  a.close();
+  b.close();
+});

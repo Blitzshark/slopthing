@@ -165,8 +165,11 @@ export function terrainHeight(x, z) {
   const edge = Math.max(Math.abs(x) - 108, Math.abs(z) - 108, 0);
   const arena = Math.max(0, Math.hypot(x - ARENA.x, z - ARENA.z) - 46);
   const sandbox = Math.max(0, Math.hypot(x - SANDBOX.x, z - SANDBOX.z) - 50);
+  const boss = Math.max(0, Math.hypot(x - BOSS_ARENA.x, z - BOSS_ARENA.z) - 48);
   const road = z > 85 ? Math.max(0, Math.abs(x) - 11) : 100000;
-  const blend = smooth(Math.min(1, Math.min(edge, arena, sandbox, road) / 45));
+  const blend = smooth(
+    Math.min(1, Math.min(edge, arena, sandbox, road, boss) / 45),
+  );
   return (
     blend *
     (noise(x, z, 200, 1) * 24 +
@@ -183,6 +186,7 @@ export function chunkDecorations(cx, cz) {
       (Math.abs(x) < 106 && Math.abs(z) < 106) ||
       Math.hypot(x - ARENA.x, z - ARENA.z) < 49 ||
       Math.hypot(x - SANDBOX.x, z - SANDBOX.z) < 52 ||
+      Math.hypot(x - BOSS_ARENA.x, z - BOSS_ARENA.z) < 50 ||
       (z > 80 && Math.abs(x) < 15)
     )
       continue;
@@ -630,3 +634,30 @@ export function environmentAt(now) {
     weatherEndsAt: (index + 1) * period,
   };
 }
+export const BOSS_ARENA = { x: -170, z: 90, radius: 36 };
+export const BOSSES = [
+  {
+    id: "astral",
+    name: "The Astral Warden",
+    subtitle: "A shattered star held together by gravity",
+    color: "#a59ce5",
+    core: "#e2d4ff",
+    hp: 5000,
+  },
+  {
+    id: "forge",
+    name: "Ironheart Colossus",
+    subtitle: "A walking furnace with a molten heart",
+    color: "#a88b72",
+    core: "#ffad66",
+    hp: 5800,
+  },
+  {
+    id: "tempest",
+    name: "Tempest Leviathan",
+    subtitle: "A storm serpent wrapped in lightning",
+    color: "#73b6bb",
+    core: "#b8eff7",
+    hp: 4600,
+  },
+];

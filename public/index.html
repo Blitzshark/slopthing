@@ -18,6 +18,10 @@
     </header>
     <nav id="toolbar" aria-label="Game menu">
       <button id="free-mouse" aria-pressed="true">Free mouse: on</button
+      ><button data-panel="settings">Settings</button
+      ><button data-panel="friends">Friends</button
+      ><button data-panel="bosses">Boss arena</button
+      ><button id="warp-home">Warp home</button
       ><button data-panel="shop">Shop</button
       ><button data-panel="emotes">Emotes</button
       ><button data-panel="sandbox">Sandbox</button
@@ -138,6 +142,99 @@
       </div>
       <p id="account-status" role="status"></p>
     </dialog>
+    <dialog id="settings" class="card">
+      <div class="panel-heading">
+        <h2>Settings</h2>
+        <button data-close aria-label="Close">×</button>
+      </div>
+      <p id="version-label" class="muted"></p>
+      <label class="setting-check"
+        ><input id="music-enabled" type="checkbox" checked />Ambient
+        music</label
+      ><label
+        >Music volume<input
+          id="music-volume"
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="0.18" /></label
+      ><label class="setting-check"
+        ><input id="setting-free-mouse" type="checkbox" checked />Free
+        mouse</label
+      ><button id="save-reload" class="primary">
+        Save & reload latest version
+      </button>
+      <p class="muted">
+        Saves your appearance, settings and safe return position. Reloading
+        leaves the current game or fight.
+      </p>
+      <p id="settings-status" role="status"></p>
+      <h3>Changelog</h3>
+      <div id="changelog"></div>
+    </dialog>
+    <dialog id="friends" class="card">
+      <div class="panel-heading">
+        <h2>Friends & travel</h2>
+        <button data-close aria-label="Close">×</button>
+      </div>
+      <div class="travel-buttons">
+        <button id="set-home">Set home here</button
+        ><button id="friends-warp-home">Warp home</button>
+      </div>
+      <p id="home-label" class="muted">Home: village spawn</p>
+      <h3>Teleport requests</h3>
+      <div id="tp-incoming"></div>
+      <form id="friend-form">
+        <label
+          >Add friend by username<input
+            id="friend-name"
+            maxlength="20"
+            autocomplete="off"
+            required /></label
+        ><button>Send friend request</button>
+      </form>
+      <p id="friends-status" role="status"></p>
+      <h3>Friend requests</h3>
+      <div id="friend-requests"></div>
+      <h3>Your friends</h3>
+      <div id="friend-list"></div>
+      <h3>Online players</h3>
+      <div id="online-players"></div>
+    </dialog>
+    <div id="tp-requests" aria-live="polite"></div>
+    <dialog id="bosses" class="card">
+      <div class="panel-heading">
+        <div>
+          <div class="eyebrow">COOPERATIVE ARENA</div>
+          <h2>Boss battles</h2>
+        </div>
+        <button data-close aria-label="Close">×</button>
+      </div>
+      <label
+        >Bot teammates<select id="boss-bots">
+          <option value="0">Friends only</option>
+          <option value="1">1 bot</option>
+          <option value="2" selected>2 bots</option>
+          <option value="3">3 bots</option>
+        </select></label
+      >
+      <p class="muted">
+        WASD move · Space / click cast · Shift dodge · E revive · Escape leave.
+        Dodge the amber warnings before they turn red. Green circles mark safe
+        zones.
+      </p>
+      <div id="boss-roster"></div>
+    </dialog>
+    <section id="boss-hud" hidden>
+      <div id="boss-name"></div>
+      <progress id="boss-health" max="1" value="1"></progress>
+      <div id="boss-phase"></div>
+      <div id="boss-attack"></div>
+      <div id="boss-team"></div>
+      <div id="boss-help"></div>
+      <button id="boss-leave">Leave arena</button>
+    </section>
     <dialog id="shop" class="card">
       <div class="panel-heading">
         <div>

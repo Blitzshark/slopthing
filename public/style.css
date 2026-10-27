@@ -463,3 +463,73 @@ body.locked #toolbar {
     bottom: 110px;
   }
 }
+#toolbar {
+  max-width: calc(100vw - 50px);
+  flex-wrap: wrap;
+}
+#world-hint {
+  bottom: 82px;
+  font-size: 10px;
+  max-width: 90vw;
+}
+#coordinates {
+  position: fixed;
+  left: 30px;
+  top: 70px;
+  font: 11px monospace;
+  color: #edf3ec;
+  text-shadow: 0 1px 4px #23372c;
+  pointer-events: none;
+}
+#interaction-hint {
+  position: fixed;
+  bottom: 145px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #16372cde;
+  padding: 12px 18px;
+  border: 1px solid #d8e8bf44;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+#drive-hud {
+  position: fixed;
+  bottom: 150px;
+  right: 30px;
+  background: #17322be8;
+  padding: 15px 20px;
+  border-radius: 10px;
+  font: 20px monospace;
+  pointer-events: none;
+}
+#emote-list,
+#prop-list,
+.travel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#sandbox h3 {
+  font-size: 13px;
+  margin-top: 25px;
+}
+#free-mouse[aria-pressed="true"] {
+  border-color: #c1e69b77;
+  color: #d1efb1;
+}
+body.locked #toolbar {
+  pointer-events: auto;
+}
+#sandbox {
+  width: 530px;
+}
+#sandbox .travel-buttons button {
+  font-size: 12px;
+}
+.location {
+  background: #243f3060;
+  padding: 5px 9px;
+  border-radius: 4px;
+}

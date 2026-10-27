@@ -1,6 +1,10 @@
-export const WORLD_LIMIT = 88;
+export const WORLD_LIMIT = 200000;
 export const SPEED = 7;
-export const ARENA = { x: 55, z: 50, radius: 20 };
+export const ARENA = { x: 165, z: 0, radius: 20 };
+export const SANDBOX = { x: 165, z: 90, radius: 36 };
+export const CHUNK_SIZE = 64;
+export const EMOTES = ["wave", "dance", "cheer", "sit", "point"];
+export const PROP_TYPES = ["crate", "ball", "barrel", "plank"];
 export const HOUSES = [
   [-53, -48, 10, 9, 0],
   [-32, -48, 11, 8, 1],
@@ -20,15 +24,92 @@ export const HOUSES = [
   [-29, 31, 10, 8, 1],
   [-54, 56, 11, 9, 2],
   [-28, 57, 9, 10, 0],
-  [0, 57, 10, 9, 1],
+  [21, 57, 10, 9, 1],
+  [77, -68, 10, 9, 2],
+  [77, -42, 9, 10, 0],
+  [77, -15, 10, 8, 1],
+  [76, 42, 10, 10, 2],
+  [52, 70, 11, 8, 0],
+  [-77, -70, 10, 9, 1],
+  [-77, -42, 9, 10, 2],
+  [-77, 10, 10, 8, 0],
+  [-77, 43, 9, 9, 1],
+  [40, -73, 10, 8, 2],
+  [-10, -73, 11, 9, 0],
+  [-40, -73, 9, 10, 1],
 ].map(([x, z, w, d, style]) => ({ x, z, w, d, style }));
-export function canStand(x, z) {
+
+// Shared wall geometry keeps rendering, walking and rigid-body collisions aligned.
+export const VILLAGE_WALLS = [
+  { x: 0, z: -91, w: 184, d: 3, h: 24 },
+  { x: -91, z: 0, w: 3, d: 184, h: 24 },
+  { x: -51, z: 91, w: 80, d: 3, h: 24 },
+  { x: 51, z: 91, w: 80, d: 3, h: 24 },
+  { x: 0, z: 91, w: 22, d: 3, h: 10, y: 19 },
+  { x: 91, z: -43, w: 3, d: 96, h: 24 },
+  { x: 91, z: 64, w: 3, d: 58, h: 24 },
+  { x: 91, z: 17, w: 3, d: 24, h: 10, y: 19 },
+];
+export function houseWalls(h) {
+  const thickness = 0.32,
+    height = 4.1 + h.style * 0.45,
+    front = (h.w - 2.6) / 2;
+  return [
+    { x: h.x, z: h.z - h.d / 2, w: h.w, d: thickness, h: height },
+    { x: h.x - h.w / 2, z: h.z, w: thickness, d: h.d, h: height },
+    { x: h.x + h.w / 2, z: h.z, w: thickness, d: h.d, h: height },
+    {
+      x: h.x - (h.w + 2.6) / 4,
+      z: h.z + h.d / 2,
+      w: front,
+      d: thickness,
+      h: height,
+    },
+    {
+      x: h.x + (h.w + 2.6) / 4,
+      z: h.z + h.d / 2,
+      w: front,
+      d: thickness,
+      h: height,
+    },
+    {
+      x: h.x,
+      z: h.z + h.d / 2,
+      w: 2.6,
+      d: thickness,
+      h: height - 2.8,
+      y: 2.8 + (height - 2.8) / 2,
+    },
+  ];
+}
+export const SOLID_WALLS = [...VILLAGE_WALLS, ...HOUSES.flatMap(houseWalls)];
+export function inSandbox(x, z) {
+  return Math.hypot(x - SANDBOX.x, z - SANDBOX.z) < SANDBOX.radius;
+}
+export function canStand(x, z, radius = 0.35) {
   if (Math.abs(x) > WORLD_LIMIT || Math.abs(z) > WORLD_LIMIT) return false;
-  if (Math.hypot(x, z) < 3.3) return false; // fountain
-  return !HOUSES.some(
-    (h) =>
-      Math.abs(x - h.x) < h.w / 2 + 0.45 && Math.abs(z - h.z) < h.d / 2 + 0.45,
-  );
+  if (Math.hypot(x, z) < 3.3 + radius) return false;
+  if (
+    SOLID_WALLS.some(
+      (w) =>
+        !(w.y && w.y - w.h / 2 > 2) &&
+        Math.abs(x - w.x) < w.w / 2 + radius &&
+        Math.abs(z - w.z) < w.d / 2 + radius,
+    )
+  )
+    return false;
+  const cx = Math.floor(x / CHUNK_SIZE),
+    cz = Math.floor(z / CHUNK_SIZE);
+  for (let i = cx - 1; i <= cx + 1; i++)
+    for (let j = cz - 1; j <= cz + 1; j++)
+      for (const d of cachedDecorations(i, j)) {
+        if (
+          Math.hypot(x - d.x, z - d.z) <
+          radius + (d.type === "rock" ? 0.8 : 0.35) * d.scale
+        )
+          return false;
+      }
+  return true;
 }
 export function move(position, input, yaw, dt) {
   let x = Number(!!input.right) - Number(!!input.left),
@@ -36,22 +117,95 @@ export function move(position, input, yaw, dt) {
   const length = Math.hypot(x, z) || 1;
   x /= length;
   z /= length;
+  const speed = input.sprint ? SPEED * 1.55 : SPEED;
+  const desiredX = (x * Math.cos(yaw) + z * Math.sin(yaw)) * speed,
+    desiredZ = (z * Math.cos(yaw) - x * Math.sin(yaw)) * speed;
+  const alpha =
+    1 - Math.exp(-(length > 0 && Math.hypot(x, z) > 0 ? 14 : 20) * dt);
+  position.vx = (position.vx || 0) + (desiredX - (position.vx || 0)) * alpha;
+  position.vz = (position.vz || 0) + (desiredZ - (position.vz || 0)) * alpha;
   const nx = Math.max(
     -WORLD_LIMIT,
-    Math.min(
-      WORLD_LIMIT,
-      position.x + (x * Math.cos(yaw) + z * Math.sin(yaw)) * SPEED * dt,
-    ),
+    Math.min(WORLD_LIMIT, position.x + position.vx * dt),
   );
   const nz = Math.max(
     -WORLD_LIMIT,
-    Math.min(
-      WORLD_LIMIT,
-      position.z + (z * Math.cos(yaw) - x * Math.sin(yaw)) * SPEED * dt,
-    ),
+    Math.min(WORLD_LIMIT, position.z + position.vz * dt),
   );
   if (canStand(nx, position.z)) position.x = nx;
+  else position.vx = 0;
   if (canStand(position.x, nz)) position.z = nz;
+  else position.vz = 0;
+}
+export function randomAt(x, z, seed = 0) {
+  let h =
+    Math.imul(x | 0, 374761393) ^
+    Math.imul(z | 0, 668265263) ^
+    Math.imul(seed, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const smooth = (t) => t * t * (3 - 2 * t);
+function noise(x, z, scale, seed) {
+  const xx = x / scale,
+    zz = z / scale,
+    i = Math.floor(xx),
+    j = Math.floor(zz),
+    u = smooth(xx - i),
+    v = smooth(zz - j);
+  const a = randomAt(i, j, seed) * (1 - u) + randomAt(i + 1, j, seed) * u,
+    b = randomAt(i, j + 1, seed) * (1 - u) + randomAt(i + 1, j + 1, seed) * u;
+  return a * (1 - v) + b * v;
+}
+export function biomeAt(x, z) {
+  const n = noise(x, z, 340, 81);
+  return n < 0.35 ? "desert" : n > 0.65 ? "pine" : "meadow";
+}
+export function terrainHeight(x, z) {
+  const edge = Math.max(Math.abs(x) - 108, Math.abs(z) - 108, 0);
+  const arena = Math.max(0, Math.hypot(x - ARENA.x, z - ARENA.z) - 46);
+  const sandbox = Math.max(0, Math.hypot(x - SANDBOX.x, z - SANDBOX.z) - 50);
+  const road = z > 85 ? Math.max(0, Math.abs(x) - 11) : 100000;
+  const blend = smooth(Math.min(1, Math.min(edge, arena, sandbox, road) / 45));
+  return (
+    blend *
+    (noise(x, z, 200, 1) * 24 +
+      noise(x, z, 65, 7) * 9 +
+      noise(x, z, 22, 17) * 2)
+  );
+}
+export function chunkDecorations(cx, cz) {
+  const out = [];
+  for (let i = 0; i < 14; i++) {
+    const x = (cx + randomAt(cx, cz, i * 3 + 9)) * CHUNK_SIZE,
+      z = (cz + randomAt(cx, cz, i * 3 + 10)) * CHUNK_SIZE;
+    if (
+      (Math.abs(x) < 106 && Math.abs(z) < 106) ||
+      Math.hypot(x - ARENA.x, z - ARENA.z) < 49 ||
+      Math.hypot(x - SANDBOX.x, z - SANDBOX.z) < 52 ||
+      (z > 80 && Math.abs(x) < 15)
+    )
+      continue;
+    const biome = biomeAt(x, z),
+      roll = randomAt(cx, cz, i * 3 + 11);
+    out.push({
+      x,
+      z,
+      y: terrainHeight(x, z),
+      type:
+        biome === "desert"
+          ? roll < 0.6
+            ? "cactus"
+            : "rock"
+          : roll < 0.7
+            ? biome === "pine"
+              ? "pine"
+              : "tree"
+            : "rock",
+      scale: 0.7 + roll * 1.2,
+    });
+  }
+  return out;
 }
 export const DEFAULT_APPEARANCE = {
   skin: "#bd8b65",
@@ -182,4 +336,94 @@ export function npcPosition(index, time) {
     z: 56 + Math.sin(t) * 15,
     yaw: -t - Math.PI / 2,
   };
+}
+export const RAGDOLL_PARTS = [
+  {
+    name: "pelvis",
+    offset: [0, 0.85, 0],
+    size: [0.23, 0.16, 0.15],
+    color: "pants",
+  },
+  {
+    name: "torso",
+    offset: [0, 1.23, 0],
+    size: [0.27, 0.23, 0.16],
+    color: "shirt",
+    parent: 0,
+  },
+  {
+    name: "head",
+    offset: [0, 1.75, 0],
+    size: [0.21, 0.24, 0.2],
+    color: "skin",
+    parent: 1,
+    round: true,
+  },
+  {
+    name: "upperArmL",
+    offset: [-0.4, 1.29, 0],
+    size: [0.075, 0.18, 0.08],
+    color: "shirt",
+    parent: 1,
+  },
+  {
+    name: "lowerArmL",
+    offset: [-0.4, 0.93, 0],
+    size: [0.065, 0.18, 0.07],
+    color: "skin",
+    parent: 3,
+  },
+  {
+    name: "upperArmR",
+    offset: [0.4, 1.29, 0],
+    size: [0.075, 0.18, 0.08],
+    color: "shirt",
+    parent: 1,
+  },
+  {
+    name: "lowerArmR",
+    offset: [0.4, 0.93, 0],
+    size: [0.065, 0.18, 0.07],
+    color: "skin",
+    parent: 5,
+  },
+  {
+    name: "thighL",
+    offset: [-0.14, 0.55, 0],
+    size: [0.1, 0.2, 0.1],
+    color: "pants",
+    parent: 0,
+  },
+  {
+    name: "shinL",
+    offset: [-0.14, 0.15, 0],
+    size: [0.085, 0.2, 0.09],
+    color: "pants",
+    parent: 7,
+  },
+  {
+    name: "thighR",
+    offset: [0.14, 0.55, 0],
+    size: [0.1, 0.2, 0.1],
+    color: "pants",
+    parent: 0,
+  },
+  {
+    name: "shinR",
+    offset: [0.14, 0.15, 0],
+    size: [0.085, 0.2, 0.09],
+    color: "pants",
+    parent: 9,
+  },
+];
+
+const decorationCache = new Map();
+export function cachedDecorations(cx, cz) {
+  const key = `${cx},${cz}`;
+  if (!decorationCache.has(key)) {
+    if (decorationCache.size >= 512)
+      decorationCache.delete(decorationCache.keys().next().value);
+    decorationCache.set(key, chunkDecorations(cx, cz));
+  }
+  return decorationCache.get(key);
 }

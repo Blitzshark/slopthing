@@ -1,6 +1,10 @@
 import * as THREE from "/vendor/three.js";
+import { createExploration } from "./explore.js";
 import {
   HOUSES,
+  VILLAGE_WALLS,
+  houseWalls,
+  SANDBOX,
   ARENA,
   DEFAULT_APPEARANCE,
   npcPosition,
@@ -72,9 +76,13 @@ function textSign(parent, text, x, y, z, width = 5, color = "#f1dfb4") {
   texture.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(width, (width * 160) / 768),
-    new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ map: texture, side: THREE.FrontSide }),
   );
   mesh.position.set(x, y, z);
+  const back = new THREE.Mesh(mesh.geometry, mesh.material);
+  back.rotation.y = Math.PI;
+  back.position.z = -0.01;
+  mesh.add(back);
   parent.add(mesh);
   return mesh;
 }
@@ -141,7 +149,12 @@ export function human(look = DEFAULT_APPEARANCE, name = "") {
     sphere(leg, 0.11, "#33362d", 0, -0.68, -0.055, 1, 0.55, 1.5);
     limbs.push({ arm, leg, side });
   }
-  group.userData.animate = (time, moving) => {
+  group.userData.animate = (time, moving, emote = null) => {
+    body.rotation.set(0, 0, 0);
+    for (const { arm, leg } of limbs) {
+      arm.rotation.z = 0;
+      leg.rotation.z = 0;
+    }
     for (const { arm, leg, side } of limbs) {
       const angle = moving
         ? Math.sin(time * 9) * 0.55 * side
@@ -152,6 +165,38 @@ export function human(look = DEFAULT_APPEARANCE, name = "") {
     body.position.y = moving
       ? Math.abs(Math.sin(time * 9)) * 0.035
       : Math.sin(time * 1.8) * 0.009;
+  };
+  const animateWalk = group.userData.animate;
+  group.userData.animate = (time, moving, emote = null) => {
+    animateWalk(time, moving);
+    if (!emote) return;
+    const left = limbs[0],
+      right = limbs[1];
+    if (emote === "wave") {
+      right.arm.rotation.z = -2.4;
+      right.arm.rotation.x = Math.sin(time * 9) * 0.5;
+    }
+    if (emote === "cheer") {
+      left.arm.rotation.z = 2.5;
+      right.arm.rotation.z = -2.5;
+      body.position.y = Math.abs(Math.sin(time * 6)) * 0.2;
+    }
+    if (emote === "dance") {
+      body.rotation.z = Math.sin(time * 6) * 0.15;
+      left.arm.rotation.z = 1 + Math.sin(time * 5) * 0.7;
+      right.arm.rotation.z = -1 + Math.sin(time * 5) * 0.7;
+      left.leg.rotation.x = Math.sin(time * 6) * 0.6;
+      right.leg.rotation.x = -Math.sin(time * 6) * 0.6;
+    }
+    if (emote === "sit") {
+      body.position.y = -0.55;
+      left.leg.rotation.x = -1.5;
+      right.leg.rotation.x = -1.5;
+    }
+    if (emote === "point") {
+      right.arm.rotation.x = -Math.PI / 2;
+      right.arm.rotation.z = -0.1;
+    }
   };
   if (name) {
     const label = textSign(group, name, 0, 2.25, 0, 1.8);
@@ -208,25 +253,26 @@ export function createWorld(canvas) {
     0,
     -0.025,
   ).rotation.x = -Math.PI / 2;
-  // Towering stone boundary, a closed gate, and rounded watchtowers.
-  for (const z of [-91, 91]) cuboid(scene, 184, 24, 3, "#8f9a89", 0, 12, z);
-  for (const x of [-91, 91]) cuboid(scene, 3, 24, 184, "#879382", x, 12, 0);
+  // Tall defensive walls, with a southern road gate and an eastern park gate.
+  for (const w of VILLAGE_WALLS)
+    cuboid(scene, w.w, w.h, w.d, "#8f9a89", w.x, w.y || w.h / 2, w.z);
   for (let i = -88; i <= 88; i += 5) {
-    for (const z of [-91, 91])
-      cuboid(scene, 2.5, 1.6, 3.5, "#8a9583", i, 24.6, z);
-    for (const x of [-91, 91])
-      cuboid(scene, 3.5, 1.6, 2.5, "#8a9583", x, 24.6, i);
+    cuboid(scene, 2.5, 1.6, 3.5, "#8a9583", i, 24.6, -91);
+    if (Math.abs(i) > 12) cuboid(scene, 2.5, 1.6, 3.5, "#8a9583", i, 24.6, 91);
+    cuboid(scene, 3.5, 1.6, 2.5, "#8a9583", -91, 24.6, i);
+    if (i < 4 || i > 35) cuboid(scene, 3.5, 1.6, 2.5, "#8a9583", 91, 24.6, i);
   }
-  for (const x of [-90, 0, 90])
+  for (const x of [-90, 90])
     for (const z of [-90, 90]) {
       cylinder(scene, 5, 5.5, 29, "#929f8c", x, 14.5, z, 16);
       cylinder(scene, 6, 5.6, 1.6, "#778575", x, 28.5, z, 16);
       cylinder(scene, 0, 6.5, 7, "#455d53", x, 32.8, z, 16);
     }
-  cuboid(scene, 9, 13, 0.25, "#544a37", 0, 6.5, 89.3);
-  for (let i = -4; i <= 4; i++)
-    cuboid(scene, 0.1, 13, 0.1, "#343d31", i, 6.5, 89.1);
-  textSign(scene, "WILLOW", 0, 16, 89.2, 8).rotation.y = Math.PI;
+  textSign(scene, "OPEN ROAD", 0, 15.5, 89.3, 9).rotation.y = Math.PI;
+  const parkSign = textSign(scene, "GAMES & SANDBOX", 89.3, 15.5, 17, 14);
+  parkSign.rotation.y = -Math.PI / 2;
+  cuboid(scene, 13, 0.05, 75, "#b6b8a3", 0, 0.01, 119);
+  cuboid(scene, 85, 0.05, 10, "#c9bc94", 129, 0.02, 17);
   // Main paths and square.
   cuboid(scene, 13, 0.05, 174, "#cabf98", 0, 0.015, 0);
   cuboid(scene, 173, 0.05, 10, "#c9bc94", 0, 0.02, 17);
@@ -275,78 +321,253 @@ export function createWorld(canvas) {
       continue;
     tree(x, z, 0.8 + (i % 4) * 0.15);
   }
-  const roofColors = ["#966a52", "#5c7769", "#b78662"];
+  const roofColors = [
+    "#966a52",
+    "#5c7769",
+    "#b78662",
+    "#7a6984",
+    "#647d8c",
+    "#8b604b",
+  ];
   HOUSES.forEach((h, index) => {
     const group = new THREE.Group();
     group.position.set(h.x, 0, h.z);
     scene.add(group);
-    const height = 4.1 + h.style * 0.45;
-    cuboid(
-      group,
-      h.w,
-      height,
-      h.d,
-      ["#e2d1ac", "#d7cfb4", "#c9c6ae"][h.style],
-      0,
-      height / 2,
-      0,
-    );
-    cuboid(group, h.w + 0.2, 0.3, h.d + 0.2, "#a69e81", 0, 0.15, 0);
-    // Sloped pitched roof, using a triangular prism instead of cubes.
-    const roofShape = new THREE.Shape();
-    roofShape.moveTo(-h.w / 2 - 0.65, 0);
-    roofShape.lineTo(0, 3);
-    roofShape.lineTo(h.w / 2 + 0.65, 0);
-    roofShape.closePath();
-    const geometry = new THREE.ExtrudeGeometry(roofShape, {
-      depth: h.d + 1.1,
-      bevelEnabled: false,
-    });
-    shape(group, geometry, roofColors[h.style], 0, height, -h.d / 2 - 0.55);
-    for (const x of [-h.w / 2 + 0.15, h.w / 2 - 0.15])
+    const style = index % 6,
+      height = 4.1 + h.style * 0.45;
+    const plaster = [
+      "#e2d1ac",
+      "#d7cfb4",
+      "#c4cfd3",
+      "#d4bfd1",
+      "#c8d6b4",
+      "#d6be9f",
+    ][style];
+    for (const wall of houseWalls(h))
       cuboid(
         group,
-        0.2,
-        height,
-        0.2,
-        "#6d604a",
-        x,
-        height / 2,
-        -h.d / 2 - 0.04,
+        wall.w,
+        wall.h,
+        wall.d,
+        plaster,
+        wall.x - h.x,
+        wall.y || wall.h / 2,
+        wall.z - h.z,
       );
-    cuboid(group, 1.5, 2.6, 0.12, "#665b43", 0, 1.3, h.d / 2 + 0.03);
-    sphere(group, 0.055, "#e0c77f", 0.48, 1.25, h.d / 2 + 0.12);
-    for (const x of [-h.w * 0.3, h.w * 0.3])
-      for (const z of [-h.d / 2 - 0.08, h.d / 2 + 0.08]) {
-        cuboid(group, 1.3, 1.6, 0.14, "#736b51", x, 2.6, z);
-        cuboid(group, 1.05, 1.34, 0.16, "#9bbab6", x, 2.6, z);
-        cuboid(group, 0.07, 1.4, 0.2, "#eee0b9", x, 2.6, z);
-        cuboid(group, 1.1, 0.07, 0.2, "#eee0b9", x, 2.6, z);
-        cuboid(group, 1.5, 0.25, 0.65, "#87694a", x, 1.65, z);
+    for (let j = 0; j < Math.ceil(h.w / 0.7); j++)
+      cuboid(
+        group,
+        0.68,
+        0.08,
+        h.d,
+        "#a28b65",
+        -h.w / 2 + 0.35 + j * 0.7,
+        0.02,
+        0,
+      );
+    if (style === 3) {
+      const roof = cylinder(
+        group,
+        0.4,
+        Math.max(h.w, h.d) * 0.78,
+        3.5,
+        roofColors[style],
+        0,
+        height + 1.75,
+        0,
+        8,
+      );
+      roof.rotation.y = Math.PI / 8;
+    } else if (style === 4) {
+      cuboid(
+        group,
+        h.w + 1,
+        0.35,
+        h.d + 1,
+        roofColors[style],
+        0,
+        height + 0.1,
+        0,
+      );
+      cuboid(
+        group,
+        h.w + 0.7,
+        0.3,
+        0.3,
+        "#eee3c8",
+        0,
+        height + 0.4,
+        h.d / 2 + 0.3,
+      );
+    } else {
+      const roofShape = new THREE.Shape();
+      roofShape.moveTo(-h.w / 2 - 0.65, 0);
+      roofShape.lineTo(style === 2 ? -h.w * 0.2 : 0, style === 1 ? 4 : 2.6);
+      roofShape.lineTo(h.w / 2 + 0.65, 0);
+      roofShape.closePath();
+      shape(
+        group,
+        new THREE.ExtrudeGeometry(roofShape, {
+          depth: h.d + 1.1,
+          bevelEnabled: false,
+        }),
+        roofColors[style],
+        0,
+        height,
+        -h.d / 2 - 0.55,
+      );
+    }
+    for (const x of [-h.w / 2 + 0.15, h.w / 2 - 0.15])
+      cuboid(group, 0.2, height, 0.3, "#6d604a", x, height / 2, h.d / 2 + 0.04);
+    // Open doorway, lintel and doormat; no hidden wall across the entrance.
+    for (const x of [-1.4, 1.4])
+      cuboid(group, 0.16, 2.9, 0.25, "#6a5c43", x, 1.45, h.d / 2 + 0.08);
+    cuboid(group, 2.95, 0.18, 0.28, "#6a5c43", 0, 2.88, h.d / 2 + 0.08);
+    cuboid(group, 2, 0.025, 1, "#665d44", 0, 0.08, h.d / 2 - 0.4);
+    for (const x of [-h.w * 0.32, h.w * 0.32])
+      for (const z of [-h.d / 2 - 0.18, h.d / 2 + 0.18]) {
+        cuboid(group, 1.3, 1.6, 0.1, "#736b51", x, 2.6, z);
+        cuboid(group, 1.05, 1.34, 0.12, "#a9c9c5", x, 2.6, z);
+        cuboid(group, 0.07, 1.4, 0.14, "#eee0b9", x, 2.6, z);
+        cuboid(group, 1.1, 0.07, 0.14, "#eee0b9", x, 2.6, z);
+        cuboid(group, 1.5, 0.25, 0.6, "#87694a", x, 1.55, z);
         for (let j = 0; j < 3; j++) {
-          sphere(group, 0.23, "#7c985d", x - 0.45 + j * 0.45, 1.9, z);
+          sphere(group, 0.21, "#7c985d", x - 0.45 + j * 0.45, 1.8, z);
           sphere(
             group,
-            0.09,
+            0.08,
             ["#ecc391", "#d996a6", "#d7b8e1"][index % 3],
             x - 0.45 + j * 0.45,
-            2.08,
+            2,
             z,
           );
         }
       }
-    cuboid(group, 0.8, 3, 0.9, "#a7a08b", h.w * 0.25, height + 1.3, 0);
-    if (index % 3 === 0)
-      textSign(
+    // Different furnishings for a home, cafe, library, workshop, inn and studio.
+    const rug = cylinder(
+      group,
+      2,
+      2,
+      0.015,
+      ["#9c6860", "#7d9486", "#9a8ca4"][index % 3],
+      0,
+      0.08,
+      0,
+      24,
+    );
+    rug.scale.z = 0.7;
+    const tableX = -h.w * 0.25,
+      back = -h.d * 0.25;
+    if (style === 2) {
+      for (const x of [-h.w / 2 + 0.5, h.w / 2 - 0.5]) {
+        cuboid(group, 0.7, 3, h.d * 0.65, "#806c4e", x, 1.5, -0.5);
+        for (let row = 0; row < 4; row++)
+          for (let j = 0; j < 7; j++)
+            cuboid(
+              group,
+              0.78,
+              0.5,
+              0.18,
+              ["#8d6b59", "#768575", "#8f839e", "#b09c68"][j % 4],
+              x,
+              0.45 + row * 0.65,
+              -h.d * 0.28 + j * 0.6,
+            );
+      }
+    } else if (style === 3) {
+      cuboid(group, h.w * 0.65, 0.2, 1.5, "#82694c", 0, 1, -h.d / 2 + 1.1);
+      for (let j = 0; j < 4; j++)
+        cylinder(
+          group,
+          0.3,
+          0.35,
+          0.8,
+          ["#a68b6b", "#b3aaa0"][j % 2],
+          -2 + j * 1.1,
+          1.5,
+          -h.d / 2 + 1.1,
+        );
+    } else {
+      cuboid(group, 2.6, 0.2, 1.6, "#8b7251", tableX, 0.9, back);
+      for (const dx of [-1, 1])
+        for (const dz of [-0.6, 0.6])
+          cuboid(
+            group,
+            0.12,
+            0.8,
+            0.12,
+            "#6c5b42",
+            tableX + dx,
+            0.4,
+            back + dz,
+          );
+      for (const dz of [-1.4, 1.4]) {
+        cuboid(group, 0.85, 0.1, 0.8, "#766c51", tableX, 0.5, back + dz);
+        cuboid(
+          group,
+          0.85,
+          0.85,
+          0.12,
+          "#766c51",
+          tableX,
+          0.9,
+          back + dz + 0.35,
+        );
+      }
+    }
+    if (style === 0 || style === 4) {
+      cuboid(group, 1.8, 0.35, 3, "#77634a", h.w * 0.25, 0.3, -h.d * 0.22);
+      cuboid(
         group,
-        ["BAKERY", "TAILOR", "BOOKS", "TEA HOUSE", "INN", "POTTERY", "MARKET"][
-          index % 7
-        ],
-        0,
-        3.55,
-        h.d / 2 + 0.11,
-        3.4,
+        1.75,
+        0.22,
+        2.9,
+        style === 0 ? "#9ba78a" : "#9e839a",
+        h.w * 0.25,
+        0.57,
+        -h.d * 0.22,
       );
+      cuboid(
+        group,
+        1.5,
+        0.18,
+        0.65,
+        "#ebe1c8",
+        h.w * 0.25,
+        0.77,
+        -h.d * 0.22 - 1,
+      );
+    }
+    if (style === 1) {
+      for (const x of [-2, 2]) {
+        cuboid(group, 1.8, 0.7, 1, "#89745a", x, 0.35, -h.d * 0.25);
+        cylinder(group, 0.22, 0.25, 0.35, "#e9ddbc", x, 0.9, -h.d * 0.25);
+      }
+    }
+    if (style === 5) {
+      cuboid(group, 2, 0.1, 1, "#8f7756", h.w * 0.25, 1.3, -h.d * 0.25);
+      const artwork = cuboid(
+        group,
+        1.4,
+        1.4,
+        0.08,
+        "#9ba8b8",
+        h.w * 0.25,
+        2.1,
+        -h.d * 0.25 - 0.1,
+      );
+      sphere(group, 0.3, "#b98d6a", -h.w * 0.25, 1.1, 0);
+    }
+    textSign(
+      group,
+      ["HOME", "TEA HOUSE", "LIBRARY", "WORKSHOP", "INN", "STUDIO"][style],
+      0,
+      3.4,
+      h.d / 2 + 0.2,
+      3.1,
+    );
+    if (style !== 4)
+      cuboid(group, 0.8, 2.2, 0.9, "#a7a08b", h.w * 0.25, height + 1.3, 0);
   });
   // Market stalls, produce, benches, lamps and laundry.
   for (let i = 0; i < 6; i++) {
@@ -396,7 +617,38 @@ export function createWorld(canvas) {
   }
   // Arena on a raised, colorful courtyard; it is reachable from the main road.
   cuboid(scene, 45, 0.1, 45, "#c2bca4", ARENA.x, 0.04, ARENA.z);
-  cuboid(scene, 8, 0.06, 25, "#c9bc94", ARENA.x, 0.03, 25);
+  cuboid(scene, 8, 0.06, 90, "#c9bc94", ARENA.x, 0.03, 43);
+  // Dedicated stadium: terraced seating, floodlights and entry arches.
+  for (const side of [-1, 1])
+    for (let row = 0; row < 4; row++) {
+      cuboid(
+        scene,
+        3,
+        0.7 + row * 0.65,
+        48,
+        "#a9a99a",
+        ARENA.x + side * (25 + row * 2.5),
+        (0.7 + row * 0.65) / 2,
+        ARENA.z,
+      );
+      for (let seat = 0; seat < 15; seat++)
+        cuboid(
+          scene,
+          0.9,
+          0.18,
+          1.4,
+          row % 2 ? "#7b9c88" : "#b29573",
+          ARENA.x + side * (25 + row * 2.5),
+          0.85 + row * 0.65,
+          ARENA.z - 21 + seat * 3,
+        );
+    }
+  for (const x of [ARENA.x - 24, ARENA.x + 24])
+    for (const z of [-25, 25]) {
+      cylinder(scene, 0.13, 0.18, 12, "#6f7d75", x, 6, z);
+      cuboid(scene, 3, 0.6, 0.5, "#e4e8cb", x, 12, z);
+    }
+  textSign(scene, "WILLOW GAMES", ARENA.x, 6, -24, 15);
   const tiles = [];
   for (let x = 0; x < 8; x++)
     for (let z = 0; z < 8; z++) {
@@ -630,7 +882,25 @@ export function createWorld(canvas) {
   }
   resize();
   window.addEventListener("resize", resize);
-  return { renderer, scene, camera, update, gameVisual, human, disposeHuman };
+  const exploration = createExploration(scene, {
+    shape,
+    cuboid,
+    sphere,
+    cylinder,
+    textSign,
+    mat,
+    human,
+  });
+  return {
+    renderer,
+    scene,
+    camera,
+    update,
+    gameVisual,
+    human,
+    disposeHuman,
+    exploration,
+  };
 }
 export function createPreview(canvas) {
   const renderer = new THREE.WebGLRenderer({

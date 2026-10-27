@@ -2,6 +2,8 @@ import {
   appearance,
   DEFAULT_APPEARANCE,
   GAMES,
+  EMOTES,
+  PROP_TYPES,
   GAME_COLORS,
   colorRound,
   reactionTiming,
@@ -204,6 +206,33 @@ export function setupUI({
     $("#resume").hidden = true;
   };
   $("#resume-button").onclick = resume;
+  for (const emote of EMOTES) {
+    const button = document.createElement("button");
+    button.textContent = emote[0].toUpperCase() + emote.slice(1);
+    button.onclick = () => {
+      send({ type: "emote", emote });
+      $("#emotes").close();
+    };
+    $("#emote-list").append(button);
+  }
+  for (const prop of [...PROP_TYPES, "car"]) {
+    const button = document.createElement("button");
+    button.textContent = prop[0].toUpperCase() + prop.slice(1);
+    button.onclick = () => {
+      send({ type: "sandbox", action: "spawn", prop });
+    };
+    $("#prop-list").append(button);
+  }
+  document.querySelectorAll("[data-travel]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        send({ type: "travel", destination: b.dataset.travel });
+        $("#sandbox").close();
+        $("#menu").hidden = true;
+        resume();
+      }),
+  );
+  $("#clear-props").onclick = () => send({ type: "sandbox", action: "clear" });
   $("#leave-game").onclick = () => send({ type: "game-leave" });
   function chat(m) {
     const line = document.createElement("p"),
@@ -313,7 +342,8 @@ export function setupUI({
     gameJoined() {
       if ($("#games").open) $("#games").close();
       $("#menu").hidden = true;
-      $("#resume").hidden = false;
+      $("#resume").hidden = true;
+      resume();
     },
     refreshAccount: () => api("/api/me").then((d) => accountUI(d.account)),
   };

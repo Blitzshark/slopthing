@@ -6,7 +6,16 @@ import { WebSocketServer, WebSocket } from "ws";
 import { randomUUID } from "node:crypto";
 import { accountStore } from "./accounts.js";
 import { gameRoom } from "./minigames.js";
-import { appearance, move, GAMES } from "./public/shared.js";
+import {
+  appearance,
+  move,
+  GAMES,
+  EMOTES,
+  SANDBOX,
+  ARENA,
+  terrainHeight,
+} from "./public/shared.js";
+import { sandboxPhysics } from "./physics.js";
 
 const root = fileURLToPath(new URL("./public/", import.meta.url));
 const assets = new Map([
@@ -14,6 +23,7 @@ const assets = new Map([
   ...[
     "game.js",
     "world.js",
+    "explore.js",
     "shared.js",
     "voice.js",
     "voice-processor.js",
@@ -45,6 +55,7 @@ export function createGameServer({
   const accounts = accountStore(database),
     players = new Map(),
     game = gameRoom(),
+    physics = sandboxPhysics(),
     attempts = new Map();
   const cleanRate = setInterval(() => {
     for (const [k, v] of attempts) if (v.until < Date.now()) attempts.delete(k);
@@ -67,6 +78,14 @@ export function createGameServer({
     username: p.username,
     appearance: p.appearance,
     voice: p.voice,
+    y: p.y || 0,
+    vx: p.vx || 0,
+    vz: p.vz || 0,
+    vehicle: p.vehicle || null,
+    ragdoll: !!p.ragdoll,
+    emote: p.emoteUntil > Date.now() ? p.emote : null,
+    emoteUntil: p.emoteUntil || 0,
+    grabbed: p.grabbed || null,
   });
   const send = (ws, m) => {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 131072)
@@ -229,6 +248,12 @@ export function createGameServer({
       lastInput: 0,
       alive: true,
       voice: false,
+      y: 0,
+      pitch: 0,
+      vx: 0,
+      vz: 0,
+      vehicle: null,
+      ragdoll: false,
     };
     players.set(id, p);
     ws.playerId = id;
@@ -262,11 +287,15 @@ export function createGameServer({
         if (m.type === "input" && Number.isFinite(m.yaw)) {
           p.yaw = m.yaw % (Math.PI * 2);
           p.lastInput = now;
+          if (Number.isFinite(m.pitch))
+            p.pitch = Math.max(-1.4, Math.min(1.4, m.pitch));
           p.input = {
             forward: m.forward === true,
             backward: m.backward === true,
             left: m.left === true,
             right: m.right === true,
+            sprint: m.sprint === true,
+            brake: m.brake === true,
           };
         } else if (m.type === "ping")
           send(ws, { type: "pong", sent: m.sent, time: now });
@@ -297,8 +326,55 @@ export function createGameServer({
           if (!p.voice) broadcast({ type: "voice-left", id });
         } else if (m.type === "game-join" && rate("join:" + id, 3, 3000)) {
           try {
+            if (p.ragdoll) throw Error("Get up before joining a game.");
+            physics.exit(p);
+            physics.release(p);
+            p.vx = 0;
+            p.vz = 0;
             game.join(p, m.id, now);
             broadcast({ type: "game", game: game.snapshot() });
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (m.type === "interact" && rate("interact:" + id, 4, 1000)) {
+          try {
+            physics.enter(p);
+            game.leave(id);
+          } catch (e) {
+            send(ws, { type: "notice", text: e.message });
+          }
+        } else if (
+          m.type === "emote" &&
+          EMOTES.includes(m.emote) &&
+          rate("emote:" + id, 3, 3000)
+        ) {
+          if (!p.vehicle && !p.ragdoll) {
+            p.emote = m.emote;
+            p.emoteUntil = now + 4500;
+          }
+        } else if (m.type === "ragdoll" && rate("ragdoll:" + id, 2, 2000)) {
+          if (p.ragdoll) physics.recover(p);
+          else physics.ragdoll(p);
+        } else if (m.type === "travel" && rate("travel:" + id, 3, 5000)) {
+          const destination = {
+            village: { x: 0, z: 13 },
+            games: { x: ARENA.x, z: ARENA.z + 25 },
+            sandbox: { x: SANDBOX.x, z: SANDBOX.z + 22 },
+          }[m.destination];
+          if (destination && !p.ragdoll) {
+            physics.exit(p);
+            physics.release(p);
+            game.leave(id);
+            Object.assign(p, destination, { vx: 0, vz: 0, input: {}, y: 0 });
+          }
+        } else if (m.type === "sandbox" && rate("sandbox:" + id, 5, 1000)) {
+          try {
+            if (p.ragdoll || p.vehicle)
+              throw Error("Use sandbox tools on foot.");
+            if (m.action === "spawn") physics.spawn(p, m.prop);
+            else if (m.action === "grab") physics.grab(p);
+            else if (m.action === "throw") physics.throwProp(p);
+            else if (m.action === "clear") physics.clearProps(p);
           } catch (e) {
             send(ws, { type: "notice", text: e.message });
           }
@@ -311,6 +387,7 @@ export function createGameServer({
     });
     ws.on("error", () => {});
     ws.on("close", () => {
+      physics.disconnect(p);
       players.delete(id);
       game.leave(id);
       broadcast({ type: "voice-left", id });
@@ -323,7 +400,12 @@ export function createGameServer({
       dt = Math.min((now - previous) / 1000, 0.1);
     previous = now;
     for (const p of players.values())
-      move(p, Date.now() - p.lastInput > 500 ? {} : p.input, p.yaw, dt);
+      if (!p.vehicle && !p.ragdoll) {
+        move(p, Date.now() - p.lastInput > 500 ? {} : p.input, p.yaw, dt);
+        p.y = terrainHeight(p.x, p.z);
+        if (Math.hypot(p.vx || 0, p.vz || 0) > 0.5) p.emote = null;
+      }
+    physics.tick(players, dt, Date.now());
     game.tick(players, Date.now(), dt);
     if (++ticks % 2 === 0)
       broadcast({
@@ -331,6 +413,7 @@ export function createGameServer({
         time: Date.now(),
         players: [...players.values()].map(publicPlayer),
         game: game.snapshot(),
+        physics: physics.snapshot(),
       });
   }, 1000 / 60);
   const heartbeat = setInterval(() => {
@@ -351,7 +434,7 @@ export function createGameServer({
     clearInterval(cleanRate);
     accounts.close();
   });
-  return { server, wss };
+  return { server, wss, physics, players };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { server, wss } = createGameServer();

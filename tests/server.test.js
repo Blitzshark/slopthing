@@ -217,3 +217,43 @@ test("voice audio relays only to opted-in participants", async (t) => {
   a.close();
   b.close();
 });
+test("sandbox props, emotes and ragdolls synchronize to a second client", async (t) => {
+  const { connect } = await fixture(t);
+  const a = connect(),
+    wa = await waitFor(a, (m) => m.type === "welcome"),
+    b = connect();
+  await waitFor(b, (m) => m.type === "welcome");
+  a.send(JSON.stringify({ type: "emote", emote: "dance" }));
+  await waitFor(
+    b,
+    (m) =>
+      m.type === "state" &&
+      m.players.some((p) => p.id === wa.id && p.emote === "dance"),
+  );
+  a.send(JSON.stringify({ type: "travel", destination: "sandbox" }));
+  await waitFor(
+    b,
+    (m) =>
+      m.type === "state" &&
+      m.players.some((p) => p.id === wa.id && p.x === 165),
+  );
+  a.send(JSON.stringify({ type: "sandbox", action: "spawn", prop: "ball" }));
+  const state = await waitFor(
+    b,
+    (m) => m.type === "state" && m.physics.props.length === 1,
+  );
+  assert.equal(state.physics.props[0].type, "ball");
+  a.send(JSON.stringify({ type: "ragdoll" }));
+  const doll = await waitFor(
+    b,
+    (m) => m.type === "state" && m.physics.ragdolls.some((d) => d.id === wa.id),
+  );
+  assert.equal(doll.physics.ragdolls[0].parts.length, 11);
+  a.send(JSON.stringify({ type: "ragdoll" }));
+  await waitFor(
+    b,
+    (m) => m.type === "state" && !m.players.find((p) => p.id === wa.id).ragdoll,
+  );
+  a.close();
+  b.close();
+});

@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <canvas id="world" aria-label="Multiplayer village"></canvas>
+    <canvas id="world" tabindex="0" aria-label="Multiplayer village"></canvas>
     <header>
       <a class="brand" href="/">placeholder<span>●</span></a>
       <div class="location">WILLOW VILLAGE</div>
@@ -17,7 +17,10 @@
       </div>
     </header>
     <nav id="toolbar" aria-label="Game menu">
-      <button data-panel="customize">Customize</button
+      <button id="free-mouse" aria-pressed="true">Free mouse: on</button
+      ><button data-panel="emotes">Emotes</button
+      ><button data-panel="sandbox">Sandbox</button
+      ><button data-panel="customize">Customize</button
       ><button data-panel="games">Minigames</button
       ><button data-panel="account" id="account-button">Sign in</button
       ><button id="voice">Mic off</button
@@ -27,7 +30,7 @@
     <section id="menu" class="card">
       <div class="eyebrow">WILLOW VILLAGE</div>
       <h1>placeholder</h1>
-      <p>WASD / arrows to move<br />Mouse to look · Escape for menu</p>
+      <p>WASD / arrows to move<br />Right-drag to look · Escape for menu</p>
       <button id="join" class="primary" disabled>Connecting…</button>
       <div id="status" role="status"></div>
       <div class="menu-links">
@@ -40,6 +43,9 @@
       <button id="resume-button">Click to resume</button>
     </div>
     <div class="crosshair" aria-hidden="true">+</div>
+    <div id="interaction-hint" hidden></div>
+    <div id="drive-hud" hidden></div>
+    <div id="coordinates"></div>
     <div id="toast" role="status" hidden></div>
     <aside id="chat-panel" class="card" hidden>
       <div class="panel-heading">
@@ -130,6 +136,32 @@
       </div>
       <p id="account-status" role="status"></p>
     </dialog>
+    <dialog id="emotes" class="card">
+      <div class="panel-heading">
+        <h2>Emotes</h2>
+        <button data-close aria-label="Close">×</button>
+      </div>
+      <div id="emote-list"></div>
+      <p class="muted">Movement ends the emote. R toggles ragdoll.</p>
+    </dialog>
+    <dialog id="sandbox" class="card">
+      <div class="panel-heading">
+        <h2>Sandbox</h2>
+        <button data-close aria-label="Close">×</button>
+      </div>
+      <div class="travel-buttons">
+        <button data-travel="sandbox">Go to sandbox</button
+        ><button data-travel="games">Go to stadium</button
+        ><button data-travel="village">Back to village</button>
+      </div>
+      <h3>Spawn</h3>
+      <div id="prop-list"></div>
+      <p class="muted">
+        F grab / release · Q throw · R ragdoll / get up · E enter / exit car · C
+        camera · Shift sprint · Space brake
+      </p>
+      <button id="clear-props">Clear my props & parked cars</button>
+    </dialog>
     <dialog id="games" class="card">
       <div class="panel-heading">
         <div>
@@ -156,7 +188,8 @@
       <button id="leave-game">Leave game</button>
     </section>
     <div id="world-hint">
-      WASD / arrows · Mouse look · T chat · M customize · G games · V voice
+      WASD move · Right-drag look · E car · F grab · Q throw · R ragdoll · B
+      sandbox
     </div>
     <div id="voice-status" aria-live="polite"></div>
     <div id="audio-container"></div>

@@ -1,6 +1,16 @@
 import * as THREE from "/vendor/three.js";
 import { createWorld } from "./world.js";
-import { move, GAMES } from "./shared.js";
+import {
+  move,
+  GAMES,
+  terrainHeight,
+  biomeAt,
+  ARENA,
+  SANDBOX,
+  HOUSES,
+  canStand,
+  inSandbox,
+} from "./shared.js";
 import { voiceChat } from "./voice.js";
 import { setupUI } from "./ui.js";
 const $ = (s) => document.querySelector(s),
@@ -8,11 +18,11 @@ const $ = (s) => document.querySelector(s),
 let world;
 try {
   world = createWorld(canvas);
-} catch {
+} catch (e) {
   $("#status").textContent = "WebGL is required to play.";
-  throw Error("WebGL unavailable");
+  throw e;
 }
-const { scene, camera, renderer } = world,
+const { scene, camera, renderer, exploration } = world,
   keys = new Set(),
   peers = new Map();
 let socket,
@@ -28,8 +38,15 @@ let socket,
   lastState = 0,
   round = null,
   wasMember = false;
-let serverPosition = null,
-  local = { x: 0, z: 13 },
+let mouseFree = true,
+  dragLook = false,
+  thirdPerson = false,
+  selfState = null,
+  selfMesh = null,
+  selfLookKey = "",
+  serverPosition = null,
+  previousVehicle = null;
+let local = { x: 0, z: 13, vx: 0, vz: 0 },
   correction = { x: 0, z: 0 };
 function notify(text) {
   $("#toast").textContent = text;
@@ -40,20 +57,35 @@ function notify(text) {
 function send(m) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
 }
+function active() {
+  return (
+    entered &&
+    connected &&
+    $("#menu").hidden &&
+    !document.querySelector("dialog[open]") &&
+    !document.activeElement?.matches("input,textarea,select") &&
+    document.visibilityState === "visible" &&
+    document.hasFocus()
+  );
+}
 function currentInput() {
+  const allowed = active();
   return {
-    forward: keys.has("KeyW") || keys.has("ArrowUp"),
-    backward: keys.has("KeyS") || keys.has("ArrowDown"),
-    left: keys.has("KeyA") || keys.has("ArrowLeft"),
-    right: keys.has("KeyD") || keys.has("ArrowRight"),
+    forward: allowed && (keys.has("KeyW") || keys.has("ArrowUp")),
+    backward: allowed && (keys.has("KeyS") || keys.has("ArrowDown")),
+    left: allowed && (keys.has("KeyA") || keys.has("ArrowLeft")),
+    right: allowed && (keys.has("KeyD") || keys.has("ArrowRight")),
+    sprint: allowed && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
+    brake: allowed && keys.has("Space"),
   };
 }
 function input() {
-  send({ type: "input", yaw, ...currentInput() });
+  send({ type: "input", yaw, pitch, ...currentInput() });
 }
 function release() {
   keys.clear();
   input();
+  dragLook = false;
 }
 function pause() {
   release();
@@ -61,15 +93,25 @@ function pause() {
 }
 async function resume() {
   if (!connected) return;
-  try {
-    await canvas.requestPointerLock();
-    entered = true;
-    $("#menu").hidden = true;
-    $("#resume").hidden = true;
-  } catch {
-    notify("Click the game to resume mouse control.");
+  entered = true;
+  $("#menu").hidden = true;
+  $("#resume").hidden = true;
+  if (!mouseFree) {
+    try {
+      await canvas.requestPointerLock();
+    } catch {
+      notify("Click the game to capture the mouse.");
+    }
   }
 }
+function setMouseFree(value) {
+  mouseFree = value;
+  $("#free-mouse").textContent = `Free mouse: ${value ? "on" : "off"}`;
+  $("#free-mouse").setAttribute("aria-pressed", String(value));
+  if (value) document.exitPointerLock?.();
+  else if (entered) resume();
+}
+$("#free-mouse").onclick = () => setMouseFree(!mouseFree);
 const voice = voiceChat({
   send,
   sendAudio: (data) => {
@@ -87,10 +129,8 @@ const ui = setupUI({
   pause,
   resume,
   notify,
-  onAppearance: (look) => {},
-  onAuth: () => {
-    socket?.close(1000, "Account updated");
-  },
+  onAppearance: () => {},
+  onAuth: () => socket?.close(1000, "Account updated"),
   onVoice: async () => {
     pause();
     await voice.toggle();
@@ -99,6 +139,58 @@ const ui = setupUI({
 function disposePeer(peer) {
   scene.remove(peer.mesh);
   world.disposeHuman(peer.mesh);
+}
+function updateSelf(p) {
+  if (
+    serverPosition &&
+    !p.vehicle &&
+    !p.ragdoll &&
+    Math.hypot(p.x - serverPosition.x, p.z - serverPosition.z) > 20
+  ) {
+    yaw = 0;
+    pitch = 0;
+  }
+  const key = JSON.stringify(p.appearance);
+  if (key !== selfLookKey) {
+    if (selfMesh) {
+      scene.remove(selfMesh);
+      world.disposeHuman(selfMesh);
+    }
+    selfMesh = world.human(p.appearance);
+    scene.add(selfMesh);
+    selfLookKey = key;
+  }
+  if (p.vehicle !== previousVehicle) {
+    if (p.vehicle) {
+      yaw = 0;
+      pitch = -0.12;
+    } else if (previousVehicle) {
+      const car = exploration.cars.get(previousVehicle);
+      if (car) yaw = car.state.yaw;
+    }
+    previousVehicle = p.vehicle;
+  }
+  if (
+    !serverPosition ||
+    Math.hypot(p.x - local.x, p.z - local.z) > 8 ||
+    p.vehicle ||
+    p.ragdoll
+  ) {
+    local.x = p.x;
+    local.z = p.z;
+    local.vx = p.vx || 0;
+    local.vz = p.vz || 0;
+    correction = { x: 0, z: 0 };
+  }
+  serverPosition = { x: p.x, z: p.z };
+  if (!p.vehicle && !p.ragdoll) {
+    const ahead = Math.min(latency / 2000, 0.08);
+    correction = {
+      x: p.x + (p.vx || 0) * ahead - local.x,
+      z: p.z + (p.vz || 0) * ahead - local.z,
+    };
+  }
+  selfState = p;
 }
 function connect() {
   socket = new WebSocket(
@@ -127,6 +219,7 @@ function connect() {
     } else if (m.type === "state") {
       lastState = performance.now();
       round = m.game;
+      if (m.physics) exploration.ingest(m.physics, m.players);
       const ids = new Set(m.players.map((p) => p.id));
       for (const [id, peer] of peers)
         if (!ids.has(id)) {
@@ -136,44 +229,36 @@ function connect() {
       $("#population").textContent = `${m.players.length} online`;
       for (const p of m.players) {
         if (p.id === selfId) {
-          if (!serverPosition || Math.hypot(p.x - local.x, p.z - local.z) > 5) {
-            local.x = p.x;
-            local.z = p.z;
-            correction = { x: 0, z: 0 };
-          }
-          serverPosition = { x: p.x, z: p.z };
-          // Predict the server position forward by half the measured round trip.
-          const projected = { ...serverPosition };
-          move(projected, currentInput(), yaw, Math.min(latency / 2000, 0.08));
-          correction = { x: projected.x - local.x, z: projected.z - local.z };
+          updateSelf(p);
           continue;
         }
-        const lookKey = JSON.stringify(p.appearance) + p.username;
+        const key = JSON.stringify(p.appearance) + p.username;
         let peer = peers.get(p.id);
-        if (!peer || peer.lookKey !== lookKey) {
+        if (!peer || peer.lookKey !== key) {
           if (peer) disposePeer(peer);
           const mesh = world.human(p.appearance, p.username);
-          mesh.position.set(p.x, 0, p.z);
+          mesh.position.set(p.x, p.y || 0, p.z);
           scene.add(mesh);
           peer = {
             mesh,
-            target: new THREE.Vector3(p.x, 0, p.z),
+            target: new THREE.Vector3(),
             yaw: p.yaw,
-            lookKey,
+            lookKey: key,
             moving: false,
+            state: p,
           };
           peers.set(p.id, peer);
         }
-        peer.moving =
-          Math.hypot(p.x - peer.target.x, p.z - peer.target.z) > 0.015;
-        peer.target.set(p.x, 0, p.z);
+        peer.moving = Math.hypot(p.vx || 0, p.vz || 0) > 0.3;
+        peer.target.set(p.x, p.y || 0, p.z);
         peer.yaw = p.yaw;
+        peer.state = p;
       }
       voice.sync(m.players);
       const member = round?.players.some((p) => p.id === selfId);
       if (member && !wasMember) {
         ui.gameJoined();
-        notify("Joined round. Click the game to resume.");
+        notify("Round joined.");
       }
       wasMember = member;
     } else if (m.type === "pong") {
@@ -204,34 +289,33 @@ function connect() {
   });
 }
 $("#join").onclick = resume;
-canvas.addEventListener("click", () => {
-  if (
-    entered &&
-    !document.querySelector("dialog[open]") &&
-    $("#chat-panel").hidden &&
-    $("#menu").hidden
+canvas.addEventListener("pointerdown", (e) => {
+  if (!entered) return;
+  if (e.button === 2 && mouseFree) {
+    e.preventDefault();
+    dragLook = true;
+    canvas.setPointerCapture(e.pointerId);
+  } else if (
+    e.button === 0 &&
+    !mouseFree &&
+    !document.querySelector("dialog[open]")
   )
     resume();
 });
+canvas.addEventListener("pointerup", () => (dragLook = false));
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => {
-  const locked = document.pointerLockElement === canvas;
-  document.body.classList.toggle("locked", locked);
+  document.body.classList.toggle(
+    "locked",
+    document.pointerLockElement === canvas,
+  );
   release();
-  if (locked) {
-    $("#menu").hidden = true;
-    $("#resume").hidden = true;
-    $("#chat-panel").hidden = true;
-  } else if (
-    entered &&
-    $("#menu").hidden &&
-    !document.querySelector("dialog[open]")
-  )
-    $("#resume").hidden = false;
 });
 document.addEventListener("mousemove", (e) => {
-  if (document.pointerLockElement !== canvas) return;
+  if (!active() || (!dragLook && document.pointerLockElement !== canvas))
+    return;
   yaw -= e.movementX * 0.002;
-  pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.002, -1.48, 1.48);
+  pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.002, -1.35, 1.35);
 });
 document.addEventListener("keydown", (e) => {
   if (
@@ -241,8 +325,19 @@ document.addEventListener("keydown", (e) => {
     return;
   if (e.code === "Escape") {
     pause();
-    $("#menu").hidden = false;
+    $("#menu").hidden = !$("#menu").hidden;
     $("#resume").hidden = true;
+    return;
+  }
+  const panels = {
+    KeyM: "customize",
+    KeyG: "games",
+    KeyB: "sandbox",
+    KeyN: "emotes",
+  };
+  if (panels[e.code]) {
+    e.preventDefault();
+    ui.open(panels[e.code]);
     return;
   }
   if (e.code === "KeyT") {
@@ -252,28 +347,42 @@ document.addEventListener("keydown", (e) => {
     $("#chat-input").focus();
     return;
   }
-  if (e.code === "KeyM") {
-    e.preventDefault();
-    ui.open("customize");
-    return;
-  }
-  if (e.code === "KeyG") {
-    e.preventDefault();
-    ui.open("games");
-    return;
-  }
   if (e.code === "KeyV") {
     e.preventDefault();
     $("#voice").click();
     return;
   }
-  if (e.code === "Space" && document.pointerLockElement === canvas) {
+  if (!active()) return;
+  if (e.code === "KeyE" && !e.repeat) {
+    e.preventDefault();
+    send({ type: "interact" });
+    return;
+  }
+  if (e.code === "KeyR" && !e.repeat) {
+    e.preventDefault();
+    send({ type: "ragdoll" });
+    return;
+  }
+  if (e.code === "KeyC" && !e.repeat) {
+    thirdPerson = !thirdPerson;
+    return;
+  }
+  if (e.code === "KeyF" && !e.repeat) {
+    e.preventDefault();
+    send({ type: "sandbox", action: "grab" });
+    return;
+  }
+  if (e.code === "KeyQ" && !e.repeat) {
+    e.preventDefault();
+    send({ type: "sandbox", action: "throw" });
+    return;
+  }
+  if (e.code === "Space" && !selfState?.vehicle) {
     e.preventDefault();
     if (!e.repeat) send({ type: "game-action" });
     return;
   }
   if (
-    document.pointerLockElement === canvas &&
     [
       "KeyW",
       "KeyA",
@@ -283,6 +392,9 @@ document.addEventListener("keydown", (e) => {
       "ArrowDown",
       "ArrowLeft",
       "ArrowRight",
+      "ShiftLeft",
+      "ShiftRight",
+      "Space",
     ].includes(e.code)
   ) {
     e.preventDefault();
@@ -297,43 +409,138 @@ document.addEventListener("keyup", (e) => {
 window.addEventListener("blur", release);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) release();
-  else if (entered && $("#menu").hidden) $("#resume").hidden = false;
 });
 setInterval(input, 1000 / 30);
 setInterval(() => send({ type: "ping", sent: performance.now() }), 2000);
 let previous = performance.now(),
   uiPrevious = 0;
+const cameraTarget = new THREE.Vector3(),
+  cameraDesired = new THREE.Vector3();
 function frame(now) {
   const dt = Math.min((now - previous) / 1000, 0.05);
   previous = now;
-  if (connected && performance.now() - lastState < 1000) {
-    const active = document.pointerLockElement === canvas;
-    move(local, active ? currentInput() : {}, yaw, dt);
-    const alpha = 1 - Math.exp(-12 * dt);
-    local.x += correction.x * alpha;
-    local.z += correction.z * alpha;
-    correction.x *= 1 - alpha;
-    correction.z *= 1 - alpha;
+  if (
+    connected &&
+    now - lastState < 1000 &&
+    !selfState?.vehicle &&
+    !selfState?.ragdoll
+  ) {
+    move(local, currentInput(), yaw, dt);
+    const a = 1 - Math.exp(-10 * dt);
+    local.x += correction.x * a;
+    local.z += correction.z * a;
+    correction.x *= 1 - a;
+    correction.z *= 1 - a;
   }
-  camera.position.set(local.x, 1.72, local.z);
-  camera.rotation.set(pitch, yaw, 0);
+  exploration.update(dt, local.x, local.z);
+  const vehicle = exploration.cars.get(selfState?.vehicle),
+    doll = exploration.dolls.get(selfId),
+    emote =
+      selfState?.emoteUntil > Date.now() + timeOffset ? selfState.emote : null;
+  let ground = terrainHeight(local.x, local.z),
+    cameraYaw = yaw;
+  if (vehicle) {
+    local.x = vehicle.model.position.x;
+    local.z = vehicle.model.position.z;
+    ground = vehicle.model.position.y;
+    cameraYaw = vehicle.state.yaw + yaw;
+  }
+  if (doll) {
+    const pelvis = doll.model.children[0].position;
+    local.x = pelvis.x;
+    local.z = pelvis.z;
+    ground = pelvis.y - 0.5;
+  }
+  const third = !!(vehicle || doll || emote || thirdPerson);
+  cameraTarget.set(
+    local.x,
+    ground + (vehicle ? 0.9 : doll ? 0.8 : 1.45),
+    local.z,
+  );
+  if (third) {
+    let distance = vehicle ? 7 : doll ? 6 : 4.5;
+    for (let d = 0.4; d < distance; d += 0.35)
+      if (
+        !canStand(
+          local.x + Math.sin(cameraYaw) * d,
+          local.z + Math.cos(cameraYaw) * d,
+          0.05,
+        )
+      ) {
+        distance = Math.max(0.5, d - 0.35);
+        break;
+      }
+    cameraDesired.set(
+      local.x + Math.sin(cameraYaw) * distance * Math.cos(pitch),
+      cameraTarget.y + 2 - Math.sin(pitch) * distance,
+      local.z + Math.cos(cameraYaw) * distance * Math.cos(pitch),
+    );
+    camera.position.lerp(cameraDesired, 1 - Math.exp(-16 * dt));
+    camera.lookAt(cameraTarget);
+  } else {
+    cameraDesired.set(local.x, ground + 1.72, local.z);
+    if (camera.position.distanceTo(cameraDesired) > 9)
+      camera.position.copy(cameraDesired);
+    else camera.position.lerp(cameraDesired, 1 - Math.exp(-28 * dt));
+    camera.rotation.set(pitch, yaw, 0);
+  }
+  if (selfMesh) {
+    selfMesh.visible = third && !doll && !vehicle;
+    selfMesh.position.set(local.x, terrainHeight(local.x, local.z), local.z);
+    selfMesh.rotation.y = yaw;
+    selfMesh.userData.animate(
+      (Date.now() + timeOffset) / 1000,
+      Math.hypot(local.vx, local.vz) > 0.3,
+      emote,
+    );
+  }
   const time = (Date.now() + timeOffset) / 1000;
   world.update(time);
   for (const peer of peers.values()) {
-    peer.mesh.position.lerp(peer.target, 1 - Math.exp(-25 * dt));
+    peer.mesh.visible = !peer.state.ragdoll && !peer.state.vehicle;
+    peer.mesh.position.lerp(peer.target, 1 - Math.exp(-18 * dt));
     peer.mesh.rotation.y = peer.yaw;
-    peer.mesh.userData.animate(time, peer.moving);
+    peer.mesh.userData.animate(time, peer.moving, peer.state.emote);
     if (peer.mesh.userData.label)
       peer.mesh.userData.label.quaternion
         .copy(peer.mesh.quaternion)
         .invert()
         .multiply(camera.quaternion);
   }
-  const game = GAMES.find((g) => g.id === round?.id);
-  world.gameVisual(round, game, selfId, Date.now() + timeOffset);
+  world.gameVisual(
+    round,
+    GAMES.find((g) => g.id === round?.id),
+    selfId,
+    Date.now() + timeOffset,
+  );
   if (now - uiPrevious > 100) {
     ui.updateRound(round, selfId, Date.now() + timeOffset);
     uiPrevious = now;
+    const near = exploration.nearCar(local.x, local.z);
+    $("#interaction-hint").hidden =
+      !entered || (!near && !vehicle && !doll && !selfState?.grabbed);
+    $("#interaction-hint").textContent = doll
+      ? "R — get up"
+      : vehicle
+        ? "E — exit · WASD — drive · Space — brake"
+        : selfState?.grabbed
+          ? "F — release · Q — throw"
+          : "E — enter car";
+    $("#drive-hud").hidden = !vehicle;
+    $("#drive-hud").textContent = vehicle
+      ? `${Math.round(Math.abs(vehicle.state.speed) * 3.6)} km/h`
+      : "";
+    const area =
+      Math.abs(local.x) < 90 && Math.abs(local.z) < 90
+        ? "Willow village"
+        : inSandbox(local.x, local.z)
+          ? "Sandbox yard"
+          : Math.hypot(local.x - ARENA.x, local.z - ARENA.z) < 45
+            ? "Willow games"
+            : biomeAt(local.x, local.z);
+    $(".location").textContent = area.toUpperCase();
+    $("#coordinates").textContent =
+      `${Math.round(local.x)}, ${Math.round(local.z)}`;
   }
   ui.renderPreview(time);
   renderer.render(scene, camera);

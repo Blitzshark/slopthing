@@ -4,6 +4,9 @@ import {
   move,
   canStand,
   WORLD_LIMIT,
+  terrainHeight,
+  chunkDecorations,
+  biomeAt,
   HOUSES,
   GAMES,
   ARENA,
@@ -16,21 +19,48 @@ import {
 } from "../public/shared.js";
 import { gameRoom } from "../minigames.js";
 import { accountStore } from "../accounts.js";
-test("movement stays in the village, collides with homes and normalizes diagonals", () => {
-  const p = { x: 87.9, z: 10 };
-  move(p, { right: true }, 0, 1);
-  assert.equal(p.x, WORLD_LIMIT);
+test("smooth movement, open house doors, solid walls and open world gates", () => {
   const h = HOUSES[0];
-  assert.equal(canStand(h.x, h.z), false);
-  const q = { x: h.x - h.w / 2 - 0.5, z: h.z };
-  move(q, { right: true }, 0, 0.1);
-  assert.ok(q.x < h.x - h.w / 2);
+  assert.equal(canStand(h.x, h.z), true);
+  assert.equal(canStand(h.x, h.z + h.d / 2), true);
+  assert.equal(canStand(h.x - h.w / 2, h.z), false);
+  assert.equal(canStand(0, 91), true);
+  assert.equal(canStand(30, 91), false);
+  assert.equal(canStand(91, 17), true);
+  assert.equal(canStand(91, -40), false);
+  assert.equal(canStand(0, 300), true);
+  const p = { x: 0, z: 105 };
+  for (let i = 0; i < 120; i++) move(p, { backward: true }, 0, 1 / 60);
+  assert.ok(p.z > 117);
   const a = { x: 0, z: 20 },
     b = { ...a };
-  move(a, { forward: true }, 0, 0.1);
-  move(b, { forward: true, right: true }, 0, 0.1);
+  for (let i = 0; i < 30; i++) {
+    move(a, { forward: true }, 0, 1 / 60);
+    move(b, { forward: true, right: true }, 0, 1 / 60);
+  }
   assert.ok(
     Math.abs(Math.hypot(a.x, a.z - 20) - Math.hypot(b.x, b.z - 20)) < 0.001,
+  );
+  const before = a.vz;
+  move(a, {}, 0, 1 / 60);
+  assert.ok(Math.abs(a.vz) < Math.abs(before) && Math.abs(a.vz) > 0);
+});
+test("procedural chunks are deterministic, seamless and include different landscapes", () => {
+  assert.deepEqual(chunkDecorations(8, -3), chunkDecorations(8, -3));
+  assert.notDeepEqual(chunkDecorations(8, -3), chunkDecorations(9, -3));
+  assert.equal(terrainHeight(0, 300), 0);
+  assert.equal(terrainHeight(165, 0), 0);
+  const biomes = new Set();
+  for (let x = -2000; x <= 2000; x += 150) {
+    biomes.add(biomeAt(x, 1000));
+    assert.ok(Number.isFinite(terrainHeight(x, 1000)));
+  }
+  assert.ok(biomes.size >= 2);
+  const x = 512,
+    z = 319;
+  assert.ok(
+    Math.abs(terrainHeight(x - 0.0001, z) - terrainHeight(x + 0.0001, z)) <
+      0.01,
   );
 });
 test("108 unique playable challenges have valid objectives and server scoring", () => {

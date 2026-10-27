@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   WEAPONS,
+  RESPAWN_DELAY,
   MODES,
   weaponById,
   random,
@@ -303,7 +304,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     }
     if (target.hp <= 0) {
       target.deaths++;
-      target.respawnAt = now + 3200;
+      target.respawnAt = now + RESPAWN_DELAY;
       target.input = {};
       if (source && source.id !== target.id) {
         source.kills++;
@@ -325,14 +326,13 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
         });
       }
       event("kill", {
-        killer: source?.username || "The universe",
+        killer: source?.username || "Environment",
         victim: target.username,
         weapon: w.name,
         weaponId: w.id,
         killerId: source?.id,
         victimId: target.id,
         team: source?.team,
-        quip: w.quip,
       });
     }
     return true;
@@ -578,14 +578,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     while (bots.length < target) {
       const n = bots.length,
         p = add({
-          username: [
-            "Tax Evasion",
-            "Soup Inspector",
-            "Unpaid Intern",
-            "Goose Attorney",
-            "Captain Oops",
-            "Mild Inconvenience",
-          ][n],
+          username: `Bot ${String(n + 1).padStart(2, "0")}`,
           bot: true,
         });
       p.team = teamFor(p);

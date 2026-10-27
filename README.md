@@ -1,4 +1,4 @@
-# Placeholder · Reroll Arena
+# Placeholder · Arena
 
 A first-person multiplayer arena fighter. All three weapon slots reroll on every respawn. The village game has been replaced.
 
@@ -11,8 +11,8 @@ npm start
 
 Requires Node.js **22.13+** with built-in SQLite. Open `http://localhost:3000`. `PORT` defaults to 3000. There is no build step, downloaded asset pack, or paid service.
 
-- **18 weapons**: pistol, revolver, SMG, shotgun, rail rifle, rocket launcher, Extinction Egg, Banana Bazooka, Death Note, frying pan, boxing glove, rubber duck, snowball launcher, toaster, paintball rifle, gravity launcher, banana peels and confetti shotgun.
-- **Four original arenas**: Parcel Panic, Highrise Nonsense, Last Exit Diner and Moonbase Mayhem. Matches shuffle layouts without repeating the previous map, with seeded cover variations. Ramps, raised platforms, breakable cover, pickups and low-gravity lunar jump pads affect play.
+- **18 weapons**: pistol, revolver, SMG, shotgun, rail rifle, rocket launcher, Egg Launcher, Banana Bazooka, Death Note, frying pan, boxing glove, rubber duck, snowball launcher, toaster, paintball rifle, gravity launcher, banana peels and confetti shotgun.
+- **Four original arenas**: Freight Depot, Rooftops, Desert Outpost and Lunar Base. Matches shuffle layouts without repeating the previous map, with seeded cover variations and roughly 70 cover pieces and structures per map. Ramps, raised platforms, breakable cover, pickups and low-gravity lunar jump pads affect play.
 - **Three server-run modes**: Team Deathmatch (40 eliminations), Frontlines (push a capture sector to the enemy base), and Secure (three capture zones, 180 points). Matches last up to four minutes, followed by a ten-second result screen. Mode votes apply to the next round.
 - Human character models, visible first-person hands and distinct weapon models, recoil, aim, reloads, muzzle light, tracers, projectiles, explosions, hit feedback and a scoreboard.
 - Up to 24 connected human players; bots fill a small game to six combatants. Bots are identified on the scoreboard.
@@ -37,7 +37,7 @@ This is a finite, curated arsenal and four map families, not an unlimited conten
 
 Play captures the pointer. Free mouse and sensitivity can be changed in Settings. Switching tabs clears movement and firing without opening the menu. Click the arena to recapture the mouse.
 
-Each life starts with three distinct random weapons and full health/ammunition. Pickups replace the selected slot; dropped weapons expire and pickup pads respawn. Magazines must be reloaded, with unlimited reserve ammunition. Health regenerates after 5.5 seconds without damage. Spawn protection lasts 1.8 seconds and ends when attacking. Team damage is disabled. Dying starts a 3.2-second respawn countdown; the new loadout is chosen on the server.
+Each life starts with three distinct random weapons and full health/ammunition. Pickups replace the selected slot; dropped weapons expire and pickup pads respawn. Magazines must be reloaded, with unlimited reserve ammunition. Health regenerates after 5.5 seconds without damage. Spawn protection lasts 1.8 seconds and ends when attacking. Team damage is disabled. Dying starts an automatic two-second respawn countdown; the new loadout is chosen on the server.
 
 The Death Note requires continuous targeting for 1.8 seconds. Banana peels arm before tripping players. Explosions apply damage, knockback and shared cover destruction. Walls and ramps block shots. Clients cannot submit damage, health, hit confirmations or chosen respawn loadouts.
 

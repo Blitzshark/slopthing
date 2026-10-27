@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 — Map density and respawns
+
+- Removed joke names, promotional copy, taunts and map-sign jokes. Weapon descriptions now explain their behavior.
+- Standardized automatic respawns at two seconds for all players, with randomized weapons.
+- Increased cover density across every map, adding tanks, planters, cargo pallets, barriers and kiosks.
+- Preserved connected spawn and objective routes, checked across multiple map seeds.
+- Corrected elevated rooftop equipment placement.
+
 ## 1.0.0 — Reroll Arena
 
 - Replaced the village sandbox with a first-person multiplayer arena fighter.

@@ -151,7 +151,7 @@ $("#play").onclick = play;
 $("#menu-button").onclick = () => {
   pause();
   $("#menu").hidden = false;
-  $("#play").textContent = self?.active ? "RESUME MATCH" : "JOIN THE NONSENSE";
+  $("#play").textContent = self?.active ? "RESUME MATCH" : "JOIN MATCH";
 };
 $("#friends-button").onclick = () => open("friends");
 $("#account-button").onclick = () => open("account");
@@ -528,12 +528,12 @@ function killfeed(e) {
   while ($("#killfeed").children.length > 5) $("#killfeed").lastChild.remove();
   setTimeout(() => line.remove(), 6500);
   if (e.victimId === selfId) {
-    $("#death-title").textContent = e.quip;
+    $("#death-title").textContent = `Eliminated by ${e.killer}`;
     lastHealth = 0;
   }
   if (e.killerId === selfId) {
     sound("hit");
-    notify(`+100 · ${e.victim} has filed a complaint.`);
+    notify(`Eliminated ${e.victim} · +100`);
   }
 }
 function connect() {
@@ -551,7 +551,7 @@ function connect() {
       selfId = m.id;
       connected = true;
       $("#play").disabled = false;
-      $("#play").textContent = entered ? "REJOIN MATCH" : "JOIN THE NONSENSE";
+      $("#play").textContent = entered ? "REJOIN MATCH" : "JOIN MATCH";
       accountUI(m.account);
       voice.reconnect();
       if (entered) {
@@ -634,7 +634,7 @@ function connect() {
           }
         }
         if (event.type === "slip" && event.id === selfId)
-          notify("TACTICALLY OUTMANEUVERED BY FRUIT.");
+          notify("Slipped on a banana peel.");
         if (event.type === "pickup" && event.id === selfId)
           notify(`Picked up ${weaponById(event.weapon).name}.`);
       }
@@ -700,9 +700,7 @@ document.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
     pause();
     $("#menu").hidden = !$("#menu").hidden;
-    $("#play").textContent = self?.active
-      ? "RESUME MATCH"
-      : "JOIN THE NONSENSE";
+    $("#play").textContent = self?.active ? "RESUME MATCH" : "JOIN MATCH";
     return;
   }
   if (e.code === "KeyY" && invite) {
@@ -863,10 +861,10 @@ function updateHud() {
     now < self.protectedUntil
       ? "SPAWN PROTECTION · FIRING ENDS IT"
       : now < self.stunnedUntil
-        ? "BANANA-RELATED WORKPLACE INCIDENT"
+        ? "SLIPPED"
         : self.hp < 100
-          ? "HEALTH REGENERATES AFTER A BREATHER"
-          : "READY FOR QUESTIONABLE DECISIONS";
+          ? "HEALTH REGENERATION AFTER 5.5 SECONDS"
+          : "READY";
   $("#weapon-name").textContent = w.name;
   $("#ammo").textContent = w.mag ? String(item?.ammo ?? 0) : "∞";
   const total = document.createElement("small");
@@ -895,7 +893,7 @@ function updateHud() {
         detail = document.createElement("small");
       name.textContent = w.name;
       detail.textContent = w.rare
-        ? "ABSOLUTELY UNREASONABLE"
+        ? "RARE"
         : w.type === "melee"
           ? "MELEE / NO AMMO"
           : w.type === "note"
@@ -909,16 +907,16 @@ function updateHud() {
   }
   $("#respawn").hidden = self.hp > 0 || state.phase === "results";
   $("#respawn-timer").textContent =
-    `Back in ${Math.max(0, Math.ceil((self.respawnAt - now) / 1000))} · New life, new problems.`;
+    `Automatic respawn in ${Math.max(0, Math.ceil((self.respawnAt - now) / 1000))} seconds.`;
   $("#crosshair").hidden = self.hp <= 0;
   $("#round-results").hidden = state.phase !== "results";
   if (state.phase === "results") {
     $("#winner").textContent =
       state.winner === "draw"
-        ? "A mutually embarrassing draw."
+        ? "DRAW"
         : state.winner.toUpperCase() + " TEAM WINS";
     $("#result-summary").textContent =
-      `${self.kills} eliminations · ${self.deaths} deaths · Your next loadout is already judging you.`;
+      `${self.kills} eliminations · ${self.deaths} deaths`;
     $("#next-round").textContent = `New arena in ${seconds}…`;
   }
   const near = state.pickups
@@ -941,7 +939,7 @@ let feature = 0;
 setInterval(() => {
   const w = WEAPONS[[7, 6, 8, 11, 9, 13][feature++ % 6]];
   $("#featured-name").textContent = w.name;
-  $("#featured-quip").textContent = w.quip;
+  $("#featured-description").textContent = w.description;
 }, 5000);
 function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);

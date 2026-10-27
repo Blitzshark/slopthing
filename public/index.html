@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#132330" />
-    <title>Placeholder · Reroll Arena</title>
+    <title>Placeholder · Arena</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
@@ -25,19 +25,19 @@
     <main id="menu">
       <section class="menu-copy">
         <div class="eyebrow">
-          <span class="live-dot"></span> EVERY LIFE. A DIFFERENT BAD IDEA.
+          <span class="live-dot"></span> FIRST-PERSON MULTIPLAYER
         </div>
-        <h1>Good aim.<br /><em>Terrible weapons.</em></h1>
+        <h1>Team combat.<br /><em>Random loadouts.</em></h1>
         <p class="intro">
-          One life you get a pistol. The next, an extinction-level egg.<br />Pick
-          a side. Bring a friend. Make it everybody’s problem.
+          Three random weapons on every respawn.<br />Play objective modes with
+          your team or join friends in a squad.
         </p>
         <div id="mode-options" class="mode-options"></div>
         <button id="play" class="primary" disabled>CONNECTING…</button>
         <p id="match-info">Loading arena…</p>
         <div class="menu-stats">
-          <span><b>18</b> ridiculous weapons</span
-          ><span><b>4</b> original arenas</span><span><b>3</b> team modes</span>
+          <span><b>18</b> weapons</span><span><b>4</b> maps</span
+          ><span><b>3</b> team modes</span>
         </div>
         <div class="controls-note">
           WASD move · Mouse look · Space jump · Shift sprint<br />1 / 2 / 3
@@ -45,10 +45,12 @@
         </div>
       </section>
       <aside class="arsenal-preview">
-        <div class="eyebrow">THE NEXT RESPAWN IS A SURPRISE</div>
+        <div class="eyebrow">WEAPON DETAILS</div>
         <div class="preview-icon">↻</div>
         <h2 id="featured-name">Banana Bazooka</h2>
-        <p id="featured-quip">Potassium is a contact sport.</p>
+        <p id="featured-description">
+          Explosive launcher that drops banana peels.
+        </p>
         <div class="preview-tags">
           <span>RANDOM LOADOUTS</span><span>DESTRUCTIBLE COVER</span
           ><span>FRIEND SQUADS</span>
@@ -78,7 +80,7 @@
         <span id="team-label">RED TEAM</span
         ><strong><b id="health">100</b><small> HP</small></strong>
         <div class="health-track"><div id="health-fill"></div></div>
-        <small id="health-status">READY FOR QUESTIONABLE DECISIONS</small>
+        <small id="health-status">READY</small>
       </div>
       <div id="loadout"></div>
       <div id="ammo-hud">
@@ -88,14 +90,16 @@
       </div>
       <div id="pickup-hint" hidden></div>
       <div id="charge" hidden>
-        <span>WRITING YOUR OBITUARY…</span
+        <span>HOLD TARGET IN SIGHT</span
         ><progress id="charge-progress" max="1"></progress>
       </div>
       <div id="respawn" hidden>
-        <div class="eyebrow">AN UNFORTUNATE SKILL ISSUE</div>
-        <h2 id="death-title">You have been rearranged.</h2>
+        <div class="eyebrow">RESPAWNING</div>
+        <h2 id="death-title">Eliminated</h2>
         <p id="respawn-timer"></p>
-        <div class="reroll"><span>↻</span> REROLLING ALL THREE WEAPONS</div>
+        <div class="reroll">
+          <span>↻</span> AUTOMATIC RESPAWN · RANDOM WEAPONS
+        </div>
       </div>
       <div id="round-results" hidden>
         <div class="eyebrow">ROUND COMPLETE</div>
@@ -123,7 +127,7 @@
         <input
           id="chat-input"
           maxlength="240"
-          placeholder="Say something unwise…"
+          placeholder="Message…"
           aria-label="Chat message"
           autocomplete="off"
         /><button>Send</button>

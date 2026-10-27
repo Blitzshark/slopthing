@@ -2,6 +2,7 @@ import * as T from "/vendor/three.js";
 import { createMap } from "./maps.js";
 import {
   TEAM_COLORS,
+  RESPAWN_DELAY,
   DEFAULT_APPEARANCE,
   weaponById,
   clamp,
@@ -101,7 +102,7 @@ export function createRenderer(canvas) {
     world.add(grid);
     for (const side of [-1, 1]) {
       const sign = textSprite(
-        side < 0 ? "RED / THIS WAY TO TROUBLE" : "BLUE / PROBABLY FINE",
+        side < 0 ? "RED BASE" : "BLUE BASE",
         TEAM_COLORS[side < 0 ? "red" : "blue"],
         10,
       );
@@ -112,10 +113,17 @@ export function createRenderer(canvas) {
   const blocks = new Map();
   function block(b) {
     const g = new T.Group();
-    g.position.set(b.x, 0, b.z);
+    g.position.set(b.x, (b.y ?? b.h / 2) - b.h / 2, b.z);
     world.add(g);
     let color =
       b.color ||
+      {
+        pallet: "#947e65",
+        barrier: "#a2aba9",
+        planter: "#89947f",
+        tank: "#8298a3",
+        kiosk: "#bba88c",
+      }[b.kind] ||
       (b.destructible
         ? map.accent
         : b.kind === "boundary"
@@ -133,7 +141,86 @@ export function createRenderer(canvas) {
       geo.rotateY(-Math.PI / 2);
       geo.translate(b.w / 2, 0, 0);
       mesh(g, geo, color);
-    } else box(g, b.w, b.h, b.d, color, 0, b.y ?? b.h / 2, 0);
+    } else box(g, b.w, b.h, b.d, color, 0, b.h / 2, 0);
+    if (b.kind === "pallet") {
+      for (let i = 0; i < 4; i++)
+        box(
+          g,
+          b.w + 0.04,
+          0.1,
+          b.d + 0.04,
+          "#94765a",
+          0,
+          0.25 + (i * (b.h - 0.4)) / 3,
+          0,
+        );
+      for (const side of [-1, 1])
+        box(
+          g,
+          0.08,
+          b.h + 0.02,
+          b.d + 0.07,
+          "#71818a",
+          side * b.w * 0.3,
+          b.h / 2,
+          0,
+        );
+    }
+    if (b.kind === "barrier") {
+      box(g, b.w + 0.15, 0.2, b.d + 0.35, "#71818a", 0, 0.12, 0);
+      for (let i = 0; i < 4; i++)
+        box(
+          g,
+          0.3,
+          0.18,
+          0.02,
+          "#414e58",
+          -b.w * 0.35 + i * b.w * 0.23,
+          b.h * 0.72,
+          b.d / 2 + 0.02,
+        );
+    }
+    if (b.kind === "planter") {
+      box(g, b.w, 0.12, b.d, "#c4c3ae", 0, b.h * 0.55, 0);
+      for (const x of [-0.25, 0.25])
+        ball(g, b.w * 0.32, "#648b6d", x * b.w, b.h * 0.73, 0, 1, 0.65, 1);
+    }
+    if (b.kind === "tank") {
+      g.children[0].visible = false;
+      const radius = Math.min(b.w, b.d) * 0.45;
+      mesh(
+        g,
+        new T.CylinderGeometry(radius, radius, b.h, 16),
+        "#92a5af",
+        0,
+        b.h / 2,
+        0,
+      );
+      for (const y of [b.h * 0.18, b.h * 0.82])
+        mesh(
+          g,
+          new T.TorusGeometry(radius, 0.055, 6, 20),
+          "#506978",
+          0,
+          y,
+          0,
+        ).rotation.x = Math.PI / 2;
+      box(g, 0.25, 0.2, 0.12, map.accent, 0, b.h * 0.65, -radius);
+    }
+    if (b.kind === "kiosk") {
+      box(g, b.w + 0.3, 0.18, b.d + 0.3, "#78959c", 0, b.h - 0.08, 0);
+      box(
+        g,
+        b.w * 0.65,
+        b.h * 0.35,
+        0.03,
+        "#486c7b",
+        0,
+        b.h * 0.58,
+        b.d / 2 + 0.02,
+      );
+      box(g, b.w * 0.7, 0.1, 0.4, "#cdbb99", 0, b.h * 0.36, b.d / 2 + 0.12);
+    }
     if (b.kind === "container") {
       for (let i = 0; i < Math.floor(b.w); i++) {
         box(
@@ -149,7 +236,7 @@ export function createRenderer(canvas) {
       }
       for (const side of [-1, 1])
         box(g, b.w, 0.1, b.d + 0.06, "#bdc4bd", 0, 0.15 + side * 0.02, 0);
-      const sign = textSprite("FRAGILE / IT IS YOU", "#eddfba", 4);
+      const sign = textSprite("CARGO", "#eddfba", 4);
       sign.position.set(0, 2, b.d / 2 + 0.04);
       g.add(sign);
     }
@@ -178,7 +265,7 @@ export function createRenderer(canvas) {
           );
         }
       box(g, b.w + 0.5, 0.4, b.d + 0.5, "#d98372", 0, b.h + 0.18, 0);
-      const label = textSprite("LAST MEAL DINER", "#ffe0a9", 10);
+      const label = textSprite("DINER", "#ffe0a9", 10);
       label.position.set(0, b.h + 1, b.d / 2);
       g.add(label);
     }
@@ -290,7 +377,7 @@ export function createRenderer(canvas) {
           box(world, 5.1, 0.35, 5.1, "#b4c3cd", d.x, 2 + i * 3, d.z);
       } else if (d.kind === "billboard") {
         box(world, 0.4, 12, 0.4, "#8e857b", d.x, 6, d.z);
-        const sign = textSprite("REGRET / NEXT EXIT", "#f2d5b0", 12);
+        const sign = textSprite("DINER / NEXT EXIT", "#f2d5b0", 12);
         sign.position.set(d.x, 12, d.z);
         world.add(sign);
       } else {
@@ -661,7 +748,7 @@ export function createRenderer(canvas) {
       o.model.rotation.y += diff * (1 - Math.exp(-20 * dt));
       o.model.rotation.z =
         p.hp <= 0
-          ? Math.min(1.5, (now - (p.respawnAt - 3200)) / 500)
+          ? Math.min(1.5, (now - (p.respawnAt - RESPAWN_DELAY)) / 500)
           : now < p.stunnedUntil
             ? 0.6
             : 0;

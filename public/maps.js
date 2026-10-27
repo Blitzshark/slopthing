@@ -2,7 +2,7 @@ import { random, collides } from "./shared.js";
 export const MAPS = [
   {
     id: "depot",
-    name: "Parcel Panic",
+    name: "Freight Depot",
     tag: "Cargo yard · long lanes & breakable freight",
     sky: "#b4d3d7",
     ground: "#59777b",
@@ -12,7 +12,7 @@ export const MAPS = [
   },
   {
     id: "rooftops",
-    name: "Highrise Nonsense",
+    name: "Rooftops",
     tag: "Rooftop terraces · ramps & vertical fights",
     sky: "#b8c4d9",
     ground: "#81848b",
@@ -22,8 +22,8 @@ export const MAPS = [
   },
   {
     id: "diner",
-    name: "Last Exit Diner",
-    tag: "Desert crossroads · diner, signs & chaos",
+    name: "Desert Outpost",
+    tag: "Desert crossroads · diner, buildings & cover",
     sky: "#e6c8aa",
     ground: "#c7ae88",
     wall: "#d1bb99",
@@ -32,7 +32,7 @@ export const MAPS = [
   },
   {
     id: "moon",
-    name: "Moonbase Mayhem",
+    name: "Lunar Base",
     tag: "Lunar outpost · low gravity & jump pads",
     sky: "#192a43",
     ground: "#606c83",
@@ -71,8 +71,8 @@ export function createMap(id = "depot", seed = 1) {
       hp: destructible ? 120 : 0,
       ...extra,
     });
-  const cover = (x, z, w = 3, h = 2, d = 3, kind = "crate") =>
-    add(x, z, w, h, d, kind, true);
+  const cover = (x, z, w = 3, h = 2, d = 3, kind = "crate", extra = {}) =>
+    add(x, z, w, h, d, kind, true, extra);
   for (const [x, z, w, h, d] of [
     [-52, 0, 2, 8, 94],
     [52, 0, 2, 8, 94],
@@ -194,6 +194,104 @@ export function createMap(id = "depot", seed = 1) {
           ]
         : [],
   };
+  // Balanced cover clusters narrow the open spaces without blocking objectives or spawn exits.
+  const pickupPoints = [
+    [0, -32],
+    [-34, -15],
+    [34, 15],
+    [-15, 29],
+    [15, -29],
+    [-38, 28],
+    [38, -28],
+  ];
+  const reserved = [
+    ...Object.values(map.spawns)
+      .flat()
+      .map(([x, z]) => ({ x, z, r: 3.5 })),
+    ...[-32, -16, 0, 16, 32].map((x) => ({ x, z: 0, r: 3 })),
+    ...[
+      [-16, -18],
+      [18, -18],
+      [0, 15],
+      [16, 18],
+      [-18, 18],
+      [0, -15],
+    ].map(([x, z]) => ({ x, z, r: 4 })),
+    ...pickupPoints.map(([x, z]) => ({ x, z, r: 2.2 })),
+    ...map.jumpPads.map((p) => ({ ...p, r: 2.5 })),
+  ];
+  const candidates = [];
+  for (let x = -42; x <= 42; x += 6.5)
+    for (let z = -38; z <= 38; z += 6.5)
+      if (x > 0)
+        candidates.push({ x: x + (rng() - 0.5), z: z + (rng() - 0.5) });
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+  const palettes = {
+    depot: ["crate", "barrel", "pallet", "barrier"],
+    rooftops: ["vent", "planter", "tank", "barrier"],
+    diner: ["kiosk", "planter", "pallet", "barrier"],
+    moon: ["reactor", "tank", "vent", "barrier"],
+  };
+  function site(x, z, w, h, d) {
+    if (
+      reserved.some(
+        (p) =>
+          Math.abs(p.x - x) < w / 2 + p.r && Math.abs(p.z - z) < d / 2 + p.r,
+      )
+    )
+      return null;
+    if (
+      boxes.some(
+        (b) =>
+          b.ramp &&
+          Math.abs(b.x - x) < b.w / 2 + w / 2 + 2 &&
+          Math.abs(b.z - z) < b.d / 2 + d / 2 + 2,
+      )
+    )
+      return null;
+    const support = boxes.find(
+      (b) =>
+        b.kind === "platform" &&
+        Math.abs(x - b.x) + w / 2 < b.w / 2 - 0.2 &&
+        Math.abs(z - b.z) + d / 2 < b.d / 2 - 0.2,
+    );
+    const bottom = support ? (support.y ?? support.h / 2) + support.h / 2 : 0;
+    if (
+      boxes.some(
+        (b) =>
+          bottom < (b.y ?? b.h / 2) + b.h / 2 - 0.05 &&
+          bottom + h > (b.y ?? b.h / 2) - b.h / 2 + 0.05 &&
+          Math.abs(x - b.x) < (w + b.w) / 2 + 1.2 &&
+          Math.abs(z - b.z) < (d + b.d) / 2 + 1.2,
+      )
+    )
+      return null;
+    return { y: bottom + h / 2 };
+  }
+  for (const p of candidates) {
+    if (boxes.length >= 72) break;
+    const kinds = palettes[id] || palettes.moon,
+      kind = kinds[Math.floor(rng() * kinds.length)];
+    const w =
+        kind === "barrier" ? 4.6 : kind === "kiosk" ? 3.6 : 2.2 + rng() * 0.8,
+      d = kind === "barrier" ? 1 : kind === "kiosk" ? 3 : 2.1 + rng() * 0.8,
+      h =
+        kind === "barrier"
+          ? 1.35
+          : kind === "kiosk"
+            ? 3.1
+            : kind === "tank"
+              ? 3
+              : 1.5 + rng() * 0.8;
+    const a = site(p.x, p.z, w, h, d),
+      b = site(-p.x, -p.z, w, h, d);
+    if (!a || !b) continue;
+    cover(p.x, p.z, w, h, d, kind, a);
+    cover(-p.x, -p.z, w, h, d, kind, b);
+  }
   for (const [i, [x, z]] of [
     [0, -32],
     [-34, -15],

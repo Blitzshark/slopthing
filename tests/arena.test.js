@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { arenaRoom } from "../arena.js";
 import {
   WEAPONS,
+  RESPAWN_DELAY,
   weaponById,
   direction,
   move,
@@ -142,7 +143,7 @@ test("rockets travel through the shared simulation and cause splash damage", () 
   assert.ok(b.hp < 100);
   assert.equal(room.projectiles.size, 0);
 });
-test("Extinction Egg destroys a broad area of cover without removing the arena boundary", () => {
+test("Egg launcher destroys a broad area of cover without removing the arena boundary", () => {
   const { room, a } = duel();
   equip(a, "egg");
   a.pitch = -0.7;
@@ -192,8 +193,8 @@ test("deaths schedule automatic respawn with a different random loadout", () => 
   room.shoot(a, 8200);
   room.shoot(a, 10001);
   const old = b.inventory.map((w) => w.id).join(",");
-  assert.equal(b.respawnAt, 13201);
-  room.tick(13202, 0.02);
+  assert.equal(b.respawnAt, 10001 + RESPAWN_DELAY);
+  room.tick(10002 + RESPAWN_DELAY, 0.02);
   assert.equal(b.hp, 100);
   assert.equal(b.respawnAt, 0);
   assert.notEqual(b.inventory.map((w) => w.id).join(","), old);
@@ -318,4 +319,68 @@ test("ray intersection handles ramps and proximity audio stays bounded", () => {
   );
   assert.equal(voiceGain({ x: 0, z: 0 }, { x: 40, z: 0 }), 0);
   assert.equal(voiceGain({ x: 0, z: 0 }, { x: 2, z: 0 }), 1);
+});
+
+test("dense map layouts keep spawn and objective routes connected across seeds", () => {
+  for (const definition of MAPS)
+    for (const seed of [1, 81, 123, 999]) {
+      const map = createMap(definition.id, seed),
+        step = 1.5,
+        minX = -48,
+        minZ = -42,
+        nx = 65,
+        nz = 57,
+        heights = new Float32Array(nx * nz);
+      for (let iz = 0; iz < nz; iz++)
+        for (let ix = 0; ix < nx; ix++)
+          heights[iz * nx + ix] = groundAt(
+            map,
+            minX + ix * step,
+            minZ + iz * step,
+          );
+      const index = (x, z) =>
+        Math.round((z - minZ) / step) * nx + Math.round((x - minX) / step);
+      const seen = new Set(),
+        queue = [index(-44, 0)];
+      seen.add(queue[0]);
+      for (let at = 0; at < queue.length; at++) {
+        const current = queue[at],
+          ix = current % nx,
+          iz = Math.floor(current / nx);
+        for (const [dx, dz] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const x = ix + dx,
+            z = iz + dz;
+          if (x < 0 || x >= nx || z < 0 || z >= nz) continue;
+          const next = z * nx + x;
+          if (seen.has(next) || heights[next] - heights[current] > 1.84)
+            continue;
+          if (collides(map, minX + x * step, heights[next], minZ + z * step))
+            continue;
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+      assert.ok(map.boxes.length >= 70, definition.id + " cover density");
+      for (const [x, z] of [
+        ...Object.values(map.spawns).flat(),
+        [-32, 0],
+        [-16, 0],
+        [0, 0],
+        [16, 0],
+        [32, 0],
+        [-16, -18],
+        [18, -18],
+        [0, 15],
+      ]) {
+        assert.ok(
+          seen.has(index(x, z)),
+          `${definition.id} seed ${seed}: route to ${x},${z}`,
+        );
+      }
+    }
 });

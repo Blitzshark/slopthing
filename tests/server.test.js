@@ -221,3 +221,66 @@ test("chat and proximity voice synchronize without enabling an opted-out listene
   a.close();
   b.close();
 });
+
+test("all connected players automatically respawn after a shared lethal explosion", async (t) => {
+  const { connect, room, players } = await fixture(t),
+    a = connect(),
+    wa = await wait(a, (m) => m.type === "welcome"),
+    b = connect(),
+    wb = await wait(b, (m) => m.type === "welcome");
+  a.send(JSON.stringify({ type: "join", mode: "tdm" }));
+  b.send(JSON.stringify({ type: "join", mode: "tdm" }));
+  await wait(
+    a,
+    (m) =>
+      m.type === "state" &&
+      m.self.active &&
+      m.players.some((p) => p.id === wb.id),
+  );
+  room.start(Date.now() - 8000, false);
+  await wait(a, (m) => m.type === "state" && m.phase === "active");
+  const first = players.get(wa.id),
+    second = players.get(wb.id),
+    serialA = first.spawnSerial,
+    serialB = second.spawnSerial;
+  Object.assign(first, {
+    x: -4,
+    y: 0,
+    z: -40,
+    yaw: 0,
+    pitch: -1,
+    hp: 10,
+    protectedUntil: 0,
+  });
+  Object.assign(second, { x: -1, y: 0, z: -40, hp: 10, protectedUntil: 0 });
+  first.slot = 0;
+  first.inventory[0] = { id: "egg", ammo: 1, reloading: 0 };
+  const dead = wait(
+    a,
+    (m) =>
+      m.type === "state" &&
+      m.players
+        .filter((p) => p.id === wa.id || p.id === wb.id)
+        .every((p) => p.hp === 0),
+  );
+  assert.equal(room.shoot(first, Date.now()), true);
+  await dead;
+  const [aliveA, aliveB] = await Promise.all([
+    wait(
+      a,
+      (m) =>
+        m.type === "state" && m.self.hp === 100 && m.self.spawnSerial > serialA,
+    ),
+    wait(
+      b,
+      (m) =>
+        m.type === "state" && m.self.hp === 100 && m.self.spawnSerial > serialB,
+    ),
+  ]);
+  assert.equal(aliveA.self.inventory.length, 3);
+  assert.equal(aliveB.self.inventory.length, 3);
+  assert.equal(aliveA.self.respawnAt, 0);
+  assert.equal(aliveB.self.respawnAt, 0);
+  a.close();
+  b.close();
+});

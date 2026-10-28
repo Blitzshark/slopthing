@@ -57,7 +57,17 @@ function metalize(m, color = "#75838b", roughness = 0.28) {
   m.material.userData.owned = true;
   return m;
 }
-function rounded(parent, w, h, d, color, x = 0, y = 0, z = 0, bevel = 0.018) {
+export function rounded(
+  parent,
+  w,
+  h,
+  d,
+  color,
+  x = 0,
+  y = 0,
+  z = 0,
+  bevel = 0.018,
+) {
   const shape = new T.Shape(),
     r = Math.min(bevel, w / 4, h / 4);
   shape.moveTo(-w / 2 + r, -h / 2);
@@ -226,6 +236,7 @@ export function weaponModel(id) {
       tube(drum, 0.073, 0.16, steel, 0, 0, 0),
       marks ? "#507b78" : "#79858d",
     );
+    const cartridges = [];
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3,
         x = Math.cos(a) * 0.046,
@@ -234,6 +245,7 @@ export function weaponModel(id) {
       metalize(hole, "#27373f");
       const cartridge = tube(drum, 0.014, 0.11, brass, x, y, 0.03);
       metalize(cartridge, brass);
+      cartridges.push(cartridge);
       metalize(ball(drum, 0.01, brass, x, y, 0.094, 1, 1, 0.18), brass);
     }
     const hammer = new T.Group();
@@ -251,6 +263,47 @@ export function weaponModel(id) {
       for (const side of [-1, 1])
         rounded(g, 0.008, 0.02, 0.14, "#b1b981", side * 0.069, -0.005, -0.08);
     }
+    for (const side of [-1, 1]) {
+      for (const z of [-0.18, 0.035]) {
+        const screw = ball(
+          g,
+          0.012,
+          "#abb3b6",
+          side * 0.067,
+          0.014,
+          z,
+          0.25,
+          1,
+          1,
+        );
+        metalize(screw, "#abb3b6");
+        rounded(
+          g,
+          0.002,
+          0.002,
+          0.014,
+          "#28343b",
+          side * 0.071,
+          0.014,
+          z,
+          0.001,
+        );
+      }
+      for (let i = 0; i < 5; i++)
+        rounded(
+          g,
+          0.006,
+          0.008,
+          0.009,
+          marks ? "#779d8a" : "#8c8f87",
+          side * 0.066,
+          -0.11 - i * 0.018,
+          0.112,
+          0.002,
+        );
+    }
+    ball(g, 0.007, "#d86649", 0, 0.154, -0.48, 1, 0.7, 1);
+    g.userData.cartridges = cartridges;
     g.userData.cylinderPivot = pivot;
     g.userData.drum = drum;
     g.userData.hammer = hammer;
@@ -276,6 +329,7 @@ function hand(parent, side) {
   parent.add(g);
   rounded(g, 0.088, 0.12, 0.052, "#333c40", 0, 0, 0);
   rounded(g, 0.077, 0.05, 0.055, "#465259", 0, -0.064, 0);
+  const fingers = [];
   for (let i = 0; i < 4; i++) {
     const finger = new T.Group();
     finger.position.set((i - 1.5) * 0.021, 0.055, -0.006);
@@ -292,6 +346,18 @@ function hand(parent, side) {
       -0.021,
     );
     joint.rotation.x = -0.65;
+    fingers.push(finger);
+    rounded(
+      g,
+      0.016,
+      0.018,
+      0.012,
+      "#6a7479",
+      (i - 1.5) * 0.021,
+      0.036,
+      0.03,
+      0.004,
+    );
   }
   const thumb = rounded(
     g,
@@ -304,6 +370,21 @@ function hand(parent, side) {
     -0.014,
   );
   thumb.rotation.z = side * 0.45;
+  rounded(g, 0.06, 0.075, 0.008, "#273237", 0, -0.003, 0.03, 0.012);
+  for (const x of [-0.038, 0.038])
+    for (let y = 0; y < 4; y++)
+      rounded(
+        g,
+        0.003,
+        0.006,
+        0.003,
+        "#88918d",
+        x,
+        -0.02 + y * 0.015,
+        0.032,
+        0.001,
+      );
+  g.userData.fingers = fingers;
   g.userData.side = side;
   return g;
 }
@@ -361,6 +442,47 @@ export function createViewmodel(renderer) {
   );
   rig.add(feedRocket);
   feedRocket.visible = false;
+  const speedLoader = new T.Group();
+  rig.add(speedLoader);
+  speedLoader.visible = false;
+  const loader = mesh(
+    speedLoader,
+    new T.CylinderGeometry(0.065, 0.065, 0.035, 12),
+    "#242e34",
+  );
+  loader.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    metalize(
+      tube(
+        speedLoader,
+        0.012,
+        0.11,
+        "#c1a568",
+        Math.cos(a) * 0.043,
+        Math.sin(a) * 0.043,
+        -0.06,
+      ),
+      "#c1a568",
+    );
+  }
+  const cases = [];
+  const coinBag = new T.Group();
+  rig.add(coinBag);
+  coinBag.visible = false;
+  rounded(coinBag, 0.12, 0.14, 0.09, "#695b40", 0, 0, 0, 0.025);
+  rounded(coinBag, 0.1, 0.015, 0.09, "#252e30", 0, 0.06, 0, 0.005);
+  for (let i = 0; i < 4; i++) {
+    const coin = mesh(
+      coinBag,
+      new T.CylinderGeometry(0.025, 0.025, 0.006, 12),
+      "#d5b363",
+      (i - 1.5) * 0.025,
+      0.08,
+      0,
+    );
+    coin.rotation.x = 0.8;
+  }
   let model = null,
     id = "",
     kick = 0,
@@ -370,6 +492,12 @@ export function createViewmodel(renderer) {
     abilityAt = -Infinity,
     abilityKind = "",
     lastReload = 0,
+    ejectedReload = 0,
+    lastYaw = null,
+    lastPitch = null,
+    swayX = 0,
+    swayY = 0,
+    drumAngle = 0,
     transition = 0;
   const smooth = (a, b, t) => a + (b - a) * t;
   function arm(sleeve, wrist, elbow) {
@@ -384,8 +512,8 @@ export function createViewmodel(renderer) {
   return {
     environment: scene.environment,
     fire() {
-      kickVelocity += 1.8;
-      flashUntil = performance.now() + 45;
+      kickVelocity += 4.2;
+      flashUntil = performance.now() + 75;
       inspectAt = -Infinity;
     },
     inspect() {
@@ -407,6 +535,8 @@ export function createViewmodel(renderer) {
         aim = false,
         moving = false,
         now = Date.now(),
+        lookYaw = 0,
+        lookPitch = 0,
       } = {},
     ) {
       if (!self?.hp) return;
@@ -416,6 +546,13 @@ export function createViewmodel(renderer) {
       if (!item) return;
       const w = weaponById(item.id);
       if (id !== w.id) {
+        for (const c of cases) {
+          rig.remove(c.model);
+          dispose(c.model);
+        }
+        cases.length = 0;
+        lastReload = ejectedReload = 0;
+        drumAngle = (-self.shotSerial * Math.PI) / 3;
         if (model) {
           weaponRoot.remove(model);
           dispose(model);
@@ -440,6 +577,18 @@ export function createViewmodel(renderer) {
         reloadPose = Math.sin(reload * Math.PI),
         t = 1 - Math.exp(-14 * dt),
         abilityAge = (real - abilityAt) / 1000;
+      const turn =
+        lastYaw === null
+          ? 0
+          : Math.atan2(
+              Math.sin(lookYaw - lastYaw),
+              Math.cos(lookYaw - lastYaw),
+            );
+      const tilt = lastPitch === null ? 0 : lookPitch - lastPitch;
+      lastYaw = lookYaw;
+      lastPitch = lookPitch;
+      swayX = smooth(swayX, Math.max(-0.06, Math.min(0.06, -turn * 0.45)), t);
+      swayY = smooth(swayY, Math.max(-0.04, Math.min(0.04, -tilt * 0.4)), t);
       kickVelocity += (-kick * 125 - kickVelocity * 18) * dt;
       kick += kickVelocity * dt;
       const sprint = self.sprinting && !aim,
@@ -448,22 +597,30 @@ export function createViewmodel(renderer) {
           moving && !aim
             ? Math.sin(time * 9) * 0.004
             : Math.sin(time * 1.6) * 0.001;
-      const px = aim ? 0 : w.id === "rpg" ? 0.31 : 0.24,
-        py = aim ? -0.105 : w.id === "rpg" ? -0.3 : -0.25,
-        pz = w.id === "rpg" ? -0.82 : -0.76;
+      const px = aim ? 0 : w.id === "rpg" ? 0.28 : 0.22,
+        py = aim ? -0.105 : w.id === "rpg" ? -0.24 : -0.18,
+        pz = w.id === "rpg" ? -0.95 : -0.88;
       weaponRoot.position.set(
-        smooth(weaponRoot.position.x, px - inspectPose * 0.12, t),
+        smooth(weaponRoot.position.x, px - inspectPose * 0.12 + swayX, t),
         smooth(
           weaponRoot.position.y,
-          py - reloadPose * 0.16 - transition * 0.18 - (sprint ? 0.1 : 0) + bob,
+          py -
+            reloadPose * 0.16 -
+            transition * 0.18 -
+            (sprint ? 0.1 : 0) +
+            bob +
+            swayY,
           t,
         ),
         smooth(weaponRoot.position.z, pz + kick * 0.6, t),
       );
       weaponRoot.rotation.set(
-        -kick * 0.75 + reloadPose * 0.35 + (sprint ? 0.32 : 0),
+        kick * 1.1 + reloadPose * 0.35 + (sprint ? -0.32 : 0),
         inspectPose * 0.75,
-        -inspectPose * 0.45 - reloadPose * 0.28 + (slide ? 0.12 : 0),
+        -inspectPose * 0.45 -
+          reloadPose * 0.28 +
+          (slide ? 0.12 : 0) +
+          swayX * 0.7,
       );
       model.scale.setScalar(w.id === "rpg" ? 0.82 : 0.95);
       if (model.userData.cylinderPivot) {
@@ -471,20 +628,85 @@ export function createViewmodel(renderer) {
           reload > 0.13 && reload < 0.87
             ? Math.sin(((reload - 0.13) / 0.74) * Math.PI) * 1.05
             : 0;
+        drumAngle = smooth(drumAngle, (-self.shotSerial * Math.PI) / 3, t);
         model.userData.drum.rotation.z =
-          (-self.shotSerial * Math.PI) / 3 + (reload ? reload * 18 : 0);
+          drumAngle + (reload ? Math.sin(reload * Math.PI) * 1.5 : 0);
+        for (const [i, cartridge] of model.userData.cartridges.entries())
+          cartridge.visible = reload
+            ? reload < 0.28 || reload > 0.66
+            : i < item.ammo;
         model.userData.hammer.rotation.x = kick * 5;
       }
       if (model.userData.warhead)
         model.userData.warhead.visible = !!item.ammo || reload > 0.68;
+      if (item.reloading && lastReload !== item.reloading) {
+        lastReload = item.reloading;
+        ejectedReload = 0;
+      }
+      if (
+        w.id !== "rpg" &&
+        reload > 0.28 &&
+        reload < 0.6 &&
+        ejectedReload !== lastReload
+      ) {
+        ejectedReload = lastReload;
+        for (let i = 0; i < 6; i++) {
+          const c = tube(rig, 0.012, 0.075, "#c7a16a");
+          metalize(c, "#c7a16a");
+          const start = new T.Vector3(-0.11, 0.025, -0.04)
+            .applyQuaternion(weaponRoot.quaternion)
+            .add(weaponRoot.position);
+          c.position.copy(start);
+          cases.push({
+            model: c,
+            life: 0.9,
+            v: new T.Vector3(
+              -0.2 - Math.random() * 0.35,
+              0.3 + Math.random() * 0.3,
+              0.3 + Math.random() * 0.2,
+            ),
+          });
+        }
+      }
+      for (let i = cases.length - 1; i >= 0; i--) {
+        const c = cases[i];
+        c.life -= dt;
+        c.v.y -= 1.7 * dt;
+        c.model.position.addScaledVector(c.v, dt);
+        c.model.rotation.x += dt * 8;
+        c.model.rotation.z += dt * 6;
+        if (c.life <= 0) {
+          rig.remove(c.model);
+          dispose(c.model);
+          cases.splice(i, 1);
+        }
+      }
+      const fan =
+        w.id === "revolver" && abilityKind === "special" && abilityAge < 0.65;
+      const upShot =
+        w.id === "rpg" && abilityKind === "ultimate" && abilityAge < 0.65
+          ? Math.sin((abilityAge / 0.65) * Math.PI)
+          : 0;
+      weaponRoot.rotation.x += upShot * 0.9;
+      speedLoader.visible = w.id !== "rpg" && reload > 0.45 && reload < 0.72;
       const throwPose =
-        abilityAge >= 0 && abilityAge < 0.55
+        w.id === "marksman" && abilityAge >= 0 && abilityAge < 0.55
           ? Math.sin((abilityAge / 0.55) * Math.PI)
           : 0;
       right.position
-        .copy(weaponRoot.position)
-        .add(new T.Vector3(w.id === "rpg" ? 0.015 : 0, -0.165, 0.07));
-      right.rotation.set(-0.1, -0.05, -0.1);
+        .copy(
+          new T.Vector3(
+            w.id === "rpg" ? 0.015 : 0,
+            -0.165,
+            0.07,
+          ).applyQuaternion(weaponRoot.quaternion),
+        )
+        .add(weaponRoot.position);
+      right.quaternion.copy(weaponRoot.quaternion);
+      right.rotateX(-0.1);
+      right.rotateZ(-0.1);
+      for (const [i, finger] of right.userData.fingers.entries())
+        finger.rotation.x = i === 0 ? -kick * 3 : -0.1;
       left.position.set(
         aim ? -0.08 : 0.12 - reloadPose * 0.2,
         -0.37 + reloadPose * 0.12 + throwPose * 0.2,
@@ -504,13 +726,44 @@ export function createViewmodel(renderer) {
           -1.1 + reload * 0.2,
         );
         feedRocket.rotation.x = -Math.PI / 2;
-      } else feedRocket.visible = false;
+      } else {
+        feedRocket.visible = false;
+        if (!reload && !throwPose) {
+          left.position
+            .copy(
+              new T.Vector3(-0.075, -0.17, 0.015).applyQuaternion(
+                weaponRoot.quaternion,
+              ),
+            )
+            .add(weaponRoot.position);
+          left.quaternion.copy(weaponRoot.quaternion);
+          left.rotateY(0.25);
+        }
+        if (fan) {
+          left.position
+            .copy(weaponRoot.position)
+            .add(new T.Vector3(-0.035, 0.14, 0.08));
+          left.rotation.set(-0.4 + Math.sin(abilityAge * 65) * 0.28, 0.3, 0.2);
+        }
+      }
+      speedLoader.position
+        .copy(left.position)
+        .add(new T.Vector3(0.04, 0.05, -0.07));
+      speedLoader.rotation.copy(weaponRoot.rotation);
+      coinBag.visible =
+        w.id === "marksman" && abilityKind === "ultimate" && abilityAge < 0.4;
+      coinBag.position.copy(left.position).add(new T.Vector3(0, 0.07, -0.04));
+      coinBag.rotation.copy(left.rotation);
       arm(sleeves[0], left.position, new T.Vector3(-0.13, -0.78, -0.13));
       arm(sleeves[1], right.position, new T.Vector3(0.48, -0.77, -0.09));
       flashMesh.visible = real < flashUntil;
-      flashMesh.position
-        .copy(weaponRoot.position)
-        .add(new T.Vector3(0, 0.04, w.id === "rpg" ? -0.75 : -0.6));
+      const muzzle = new T.Vector3(0, 0.04, w.id === "rpg" ? -0.86 : -0.64)
+        .multiplyScalar(model.scale.x)
+        .applyQuaternion(weaponRoot.quaternion)
+        .add(weaponRoot.position);
+      flashMesh.position.copy(muzzle);
+      flashMesh.quaternion.copy(weaponRoot.quaternion);
+      flashMesh.rotateX(-Math.PI / 2);
       flashMesh.scale.setScalar(w.id === "rpg" ? 1.7 : 1);
       flash.position.copy(flashMesh.position);
       flash.intensity = real < flashUntil ? 3 : 0;

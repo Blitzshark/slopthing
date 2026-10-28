@@ -1,3 +1,10 @@
+import {
+  createSoldier,
+  animateSoldier,
+  soldierFire,
+  createBullet,
+  advanceBullet,
+} from "./combat.js";
 import { createRagdoll, stepRagdoll, RAGDOLL_BONES } from "./ragdoll.js";
 import { canSpectate } from "./spectator.js";
 import * as T from "/vendor/three.js";
@@ -5,9 +12,8 @@ import { createMap } from "./maps.js";
 import {
   TEAM_COLORS,
   RESPAWN_DELAY,
-  DEFAULT_APPEARANCE,
+  combatAppearance,
   weaponById,
-  clamp,
   groundAt,
 } from "./shared.js";
 import {
@@ -65,11 +71,11 @@ export function createRenderer(canvas) {
     coins = new Map(),
     zones = new Map(),
     effects = [],
+    bullets = [],
     bodies = new Map(),
     view = createViewmodel(renderer);
   scene.environment = view.environment;
   let selfId = null,
-    lastMapKey = "",
     observedId = null,
     observedShot = 0;
   const effectMaterial = (color) =>
@@ -138,6 +144,43 @@ export function createRenderer(canvas) {
       world.add(sign);
     }
   }
+  function plasterTexture(w = 4, h = 4) {
+    // Per-wall repeat uses world-scale UVs; a shared canvas keeps masonry detail inexpensive.
+    if (!createRenderer.plaster) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#d8d5ce";
+      ctx.fillRect(0, 0, 128, 128);
+      let seed = 81;
+      for (let i = 0; i < 2200; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = 174 + (seed % 60);
+        ctx.fillStyle = `rgba(${v},${v},${v},.3)`;
+        ctx.fillRect(seed % 128, (seed >>> 9) % 128, 1, 1);
+      }
+      ctx.strokeStyle = "#b9b6af";
+      ctx.lineWidth = 0.6;
+      for (let y = 0; y < 128; y += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(128, y);
+        ctx.stroke();
+        for (let x = y % 48 ? 24 : 0; x < 128; x += 48) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + 24);
+          ctx.stroke();
+        }
+      }
+      createRenderer.plaster = c;
+    }
+    const tex = new T.CanvasTexture(createRenderer.plaster);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.repeat.set(w / 4, h / 4);
+    return tex;
+  }
   const blocks = new Map();
   function block(b) {
     const g = new T.Group();
@@ -170,6 +213,31 @@ export function createRenderer(canvas) {
       geo.translate(b.w / 2, 0, 0);
       mesh(g, geo, color);
     } else box(g, b.w, b.h, b.d, color, 0, b.h / 2, 0);
+    if (b.kind === "architecture") {
+      const base = g.children[0];
+      base.material = base.material.clone();
+      base.material.userData.owned = true;
+      base.material.roughness = 0.94;
+      base.material.map = plasterTexture(Math.max(b.w, b.d), b.h);
+      box(g, b.w + 0.08, 0.22, b.d + 0.08, "#8a8478", 0, 0.12, 0);
+      box(g, b.w + 0.15, 0.14, b.d + 0.15, "#ded2bb", 0, b.h - 0.05, 0);
+      const horizontal = b.w > b.d,
+        length = horizontal ? b.w : b.d;
+      if (length > 5)
+        for (const side of [-1, 1]) {
+          const x = horizontal ? 0 : side * (b.w / 2 + 0.025),
+            z = horizontal ? side * (b.d / 2 + 0.025) : 0;
+          const frame = new T.Group();
+          frame.position.set(x, 3.3, z);
+          if (!horizontal) frame.rotation.y = Math.PI / 2;
+          g.add(frame);
+          box(frame, 1.2, 1.4, 0.04, "#59635f", 0, 0, 0);
+          box(frame, 1.34, 0.08, 0.14, "#e3d6bc", 0, -0.73, 0);
+          for (const dx of [-0.56, 0, 0.56])
+            box(frame, 0.045, 1.4, 0.06, "#333e3e", dx, 0, -0.035);
+          box(frame, 1.2, 0.045, 0.06, "#333e3e", 0, 0, -0.035);
+        }
+    }
     if (b.kind === "pallet") {
       for (let i = 0; i < 4; i++)
         box(
@@ -371,6 +439,11 @@ export function createRenderer(canvas) {
     blocks.set(b.id, g);
   }
   function build(info) {
+    for (const b of bullets) {
+      scene.remove(b.model);
+      dispose(b.model);
+    }
+    bullets.length = 0;
     map = createMap(info.id, info.seed);
     map.destroyed = info.destroyed || [];
     scene.remove(world);
@@ -393,7 +466,12 @@ export function createRenderer(canvas) {
     floor();
     for (const b of map.boxes) block(b);
     for (const d of map.decor) {
-      if (d.kind === "crane") {
+      if (d.kind === "streetlamp") {
+        tube(world, 0.065, 5, "#39464b", d.x, 2.5, d.z);
+        box(world, 1.2, 0.1, 0.12, "#39464b", d.x + 0.5, 4.9, d.z);
+        box(world, 0.45, 0.08, 0.3, "#e2d5ac", d.x + 1, 4.8, d.z);
+        box(world, 0.22, 0.06, 0.22, "#39464b", d.x, 0.06, d.z);
+      } else if (d.kind === "crane") {
         for (const x of [-2, 2])
           box(world, 0.5, 18, 0.5, "#e1b866", d.x + x, 9, d.z);
         box(world, 24, 0.5, 1, "#dbb56b", d.x + 7, 18, d.z);
@@ -487,99 +565,8 @@ export function createRenderer(canvas) {
       world.add(sign);
     }
   }
-  function human(p) {
-    const g = new T.Group(),
-      look = { ...DEFAULT_APPEARANCE, ...p.appearance },
-      team = TEAM_COLORS[p.team],
-      limbs = [];
-    ball(g, 0.31, look.pants, 0, 0.83, 0, 1, 0.65, 0.8);
-    mesh(g, new T.CapsuleGeometry(0.28, 0.35, 5, 12), look.shirt, 0, 1.14, 0);
-    box(g, 0.49, 0.39, 0.16, "#425562", 0, 1.16, -0.19);
-    box(g, 0.1, 0.33, 0.02, team, 0, 1.18, -0.28);
-    for (const x of [-0.21, 0.21])
-      box(g, 0.06, 0.5, 0.045, "#d2c6a5", x, 1.15, -0.21);
-    ball(g, 0.22, look.skin, 0, 1.66, 0, 1, 1.12, 0.95);
-    ball(g, 0.24, look.hair, 0, 1.77, 0.025, 1, 0.56, 1);
-    for (const x of [-0.22, 0.22]) ball(g, 0.055, look.skin, x, 1.66, 0);
-    box(g, 0.34, 0.09, 0.045, "#233947", 0, 1.7, -0.19);
-    box(g, 0.29, 0.04, 0.012, team, 0, 1.7, -0.217);
-    ball(g, 0.04, look.skin, 0, 1.61, -0.21);
-    box(g, 0.09, 0.018, 0.01, "#79584b", 0, 1.54, -0.2);
-    for (const side of [-1, 1]) {
-      const leg = new T.Group();
-      leg.position.set(side * 0.17, 0.8, 0);
-      g.add(leg);
-      mesh(
-        leg,
-        new T.CapsuleGeometry(0.105, 0.24, 4, 9),
-        look.pants,
-        0,
-        -0.2,
-        0,
-      );
-      mesh(
-        leg,
-        new T.CapsuleGeometry(0.09, 0.23, 4, 9),
-        look.pants,
-        0,
-        -0.52,
-        0,
-      );
-      ball(leg, 0.115, "#394c59", 0, -0.72, -0.06, 1, 0.6, 1.6);
-      box(leg, 0.19, 0.14, 0.06, "#778b94", 0, -0.35, -0.09);
-      limbs.push(leg);
-      const arm = new T.Group();
-      arm.position.set(side * 0.4, 1.35, 0);
-      g.add(arm);
-      mesh(
-        arm,
-        new T.CapsuleGeometry(0.09, 0.2, 4, 9),
-        look.shirt,
-        0,
-        -0.16,
-        0,
-      );
-      mesh(
-        arm,
-        new T.CapsuleGeometry(0.075, 0.19, 4, 9),
-        look.skin,
-        0,
-        -0.4,
-        -0.03,
-      );
-      ball(arm, 0.09, "#445461", 0, -0.55, -0.04);
-      arm.rotation.x = -0.65;
-      arm.rotation.z = side * 0.08;
-      limbs.push(arm);
-    }
-    box(g, 0.34, 0.4, 0.16, "#475e65", 0, 1.14, 0.24);
-    const name = textSprite(p.username, team, 2.3);
-    name.position.y = 2.15;
-    g.add(name);
-    const outlines = [];
-    g.traverse((part) => {
-      if (part.isMesh) outlines.push(part);
-    });
-    const outlineMaterial = new T.MeshBasicMaterial({
-      color: "#ff765f",
-      side: T.BackSide,
-      depthTest: false,
-      depthWrite: false,
-      transparent: true,
-      opacity: 0.85,
-    });
-    outlineMaterial.userData.owned = true;
-    const hulls = outlines.map((part) => {
-      const hull = new T.Mesh(part.geometry.clone(), outlineMaterial);
-      hull.position.copy(part.position);
-      hull.rotation.copy(part.rotation);
-      hull.scale.copy(part.scale).multiplyScalar(1.12);
-      hull.renderOrder = 30;
-      hull.visible = false;
-      part.parent.add(hull);
-      return hull;
-    });
-    g.userData = { limbs, name, hulls, weapon: null, weaponId: null };
+  function human(p, team) {
+    const g = createSoldier(p, team);
     scene.add(g);
     return g;
   }
@@ -625,7 +612,7 @@ export function createRenderer(canvas) {
   function deathBody(p) {
     const physics = createRagdoll(p),
       model = new T.Group();
-    const look = { ...DEFAULT_APPEARANCE, ...p.appearance };
+    const look = combatAppearance(p, models.get(selfId)?.state.team);
     const segments = RAGDOLL_BONES.map(([a, b, r, color]) => {
       const part = mesh(model, new T.CylinderGeometry(r, r, 1, 8), look[color]);
       part.castShadow = true;
@@ -651,6 +638,7 @@ export function createRenderer(canvas) {
   function ingest(state, id) {
     selfId = id;
     syncMap(state);
+    const observerTeam = state.players.find((p) => p.id === id)?.team;
     if (bodyRound !== state.round || state.mode !== "classic") {
       clearBodies();
       bodyRound = state.round;
@@ -677,13 +665,13 @@ export function createRenderer(canvas) {
       }
     for (const p of state.players) {
       let o = models.get(p.id);
-      const key = JSON.stringify(p.appearance) + p.team;
+      const key = JSON.stringify(p.appearance) + p.team + observerTeam;
       if (!o || o.look !== key) {
         if (o) {
           scene.remove(o.model);
           dispose(o.model);
         }
-        o = { model: human(p), look: key, state: p };
+        o = { model: human(p, observerTeam), look: key, state: p };
         o.model.position.set(p.x, p.y, p.z);
         models.set(p.id, o);
       }
@@ -691,13 +679,13 @@ export function createRenderer(canvas) {
       const data = o.model.userData;
       if (data.weaponId !== p.weapon) {
         if (data.weapon) {
-          o.model.remove(data.weapon);
+          data.weapon.removeFromParent();
           dispose(data.weapon);
         }
         data.weapon = weaponModel(p.weapon);
         data.weapon.scale.setScalar(0.65);
-        data.weapon.position.set(0.25, 1.11, -0.42);
-        o.model.add(data.weapon);
+        data.weapon.position.set(0, 0, 0);
+        data.rig.mount.add(data.weapon);
         data.weaponId = p.weapon;
       }
     }
@@ -715,6 +703,14 @@ export function createRenderer(canvas) {
       tip.rotation.x = -Math.PI / 2;
       for (const x of [-1, 1])
         box(g, 0.16, 0.015, 0.12, "#526153", x * 0.055, 0, 0.12);
+      const flame = new T.Mesh(
+        new T.ConeGeometry(0.065, 0.32, 8),
+        effectMaterial("#ffd48a"),
+      );
+      flame.position.z = 0.33;
+      flame.rotation.x = Math.PI / 2;
+      g.add(flame);
+      g.userData.flame = flame;
       return g;
     });
     syncObjects(state.coins || [], coins, (p) => {
@@ -787,39 +783,35 @@ export function createRenderer(canvas) {
     effects.push({ model: m, life: duration, max: duration, velocity });
   }
   function event(e, me) {
-    if (e.type === "shot" && e.id === selfId) view.fire();
+    if (e.type === "shot") {
+      if (e.id === selfId) view.fire();
+      const model = models.get(e.id)?.model;
+      if (model) soldierFire(model, performance.now() / 1000);
+    }
     if (e.type === "ability" && e.id === selfId) view.ability(e.ability);
     if (e.type === "tracer") {
-      const geometry = new T.BufferGeometry().setFromPoints([
-          new T.Vector3(e.from.x, e.from.y, e.from.z),
-          new T.Vector3(e.to.x, e.to.y, e.to.z),
-        ]),
-        line = new T.Line(
-          geometry,
-          new T.LineBasicMaterial({
-            color: e.coin ? "#e6c987" : "#d9cfb5",
-            transparent: true,
-            opacity: e.coin ? 0.85 : 0.5,
-          }),
-        );
-      spawnEffect(line, e.coin ? 0.15 : 0.06);
-      const spark = new T.Mesh(
-        new T.SphereGeometry(0.035, 6, 4),
-        effectMaterial("#e0bf85"),
+      const owner = models.get(e.owner)?.state;
+      const from = { ...e.from };
+      if (!e.coin && owner) {
+        from.x += Math.cos(owner.yaw) * 0.13 - Math.sin(owner.yaw) * 0.35;
+        from.y -= 0.13;
+        from.z -= Math.sin(owner.yaw) * 0.13 + Math.cos(owner.yaw) * 0.35;
+      }
+      const scale = owner?.timeScale || 1;
+      const bullet = createBullet(
+        from,
+        e.to,
+        e.coin,
+        owner?.team !== me?.team,
+        scale,
       );
-      spark.position.set(e.to.x, e.to.y, e.to.z);
-      spawnEffect(spark, 0.12);
-      for (let i = 0; i < 3; i++) {
-        const dust = new T.Mesh(
-          new T.SphereGeometry(0.05, 6, 4),
-          effectMaterial("#8c8a7c"),
-        );
-        dust.position.copy(spark.position);
-        spawnEffect(dust, 0.28, {
-          x: (Math.random() - 0.5) * 0.7,
-          y: Math.random(),
-          z: (Math.random() - 0.5) * 0.7,
-        });
+      bullet.impact = e;
+      scene.add(bullet.model);
+      bullets.push(bullet);
+      if (bullets.length > 120) {
+        const old = bullets.shift();
+        scene.remove(old.model);
+        dispose(old.model);
       }
     }
     if (e.type === "blast") {
@@ -870,6 +862,32 @@ export function createRenderer(canvas) {
     const time = performance.now() / 1000,
       now = options.now || Date.now();
     if (!map) return;
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      if (advanceBullet(b, dt)) {
+        const spark = new T.Mesh(
+          new T.SphereGeometry(0.045, 6, 4),
+          effectMaterial(b.coin ? "#efcd72" : "#d2b58b"),
+        );
+        spark.position.copy(b.end);
+        spawnEffect(spark, 0.14);
+        for (let n = 0; n < 3; n++) {
+          const dust = new T.Mesh(
+            new T.SphereGeometry(0.035, 5, 4),
+            effectMaterial("#a7a18f"),
+          );
+          dust.position.copy(b.end);
+          spawnEffect(dust, 0.22, {
+            x: (Math.random() - 0.5) * 1.5,
+            y: Math.random() * 1.2,
+            z: (Math.random() - 0.5) * 1.5,
+          });
+        }
+        scene.remove(b.model);
+        dispose(b.model);
+        bullets.splice(i, 1);
+      }
+    }
     const spectating = canSpectate(state, self);
     const watched = spectating ? options.spectator?.target : null;
     for (const o of bodies.values()) {
@@ -906,14 +924,7 @@ export function createRenderer(canvas) {
           : now < p.stunnedUntil
             ? 0.6
             : 0;
-      const speed = Math.hypot(p.vx, p.vz),
-        limbs = o.model.userData.limbs;
-      limbs[0].rotation.x = Math.sin(time * 10) * Math.min(0.65, speed * 0.07);
-      limbs[1].rotation.x = -limbs[0].rotation.x;
-      limbs[2].rotation.x = -0.8 + p.pitch * 0.5;
-      limbs[3].rotation.x = -0.8 + p.pitch * 0.5;
-      o.model.userData.name.visible =
-        p.team === self?.team || Math.hypot(p.x - local.x, p.z - local.z) < 12;
+      animateSoldier(o.model, p, dt, time, now);
       const hideFirstPerson =
         watched?.id === p.id && options.spectator?.mode === "first";
       o.model.visible =
@@ -944,6 +955,18 @@ export function createRenderer(canvas) {
       );
       o.model.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
       o.model.rotateY(Math.PI);
+      o.model.userData.flame.scale.y = 0.8 + Math.sin(time * 81) * 0.25;
+      o.smokeAt = (o.smokeAt || 0) + dt;
+      if (o.smokeAt > 0.06) {
+        o.smokeAt = 0;
+        const smoke = new T.Mesh(
+          new T.SphereGeometry(0.085, 5, 4),
+          effectMaterial("#a7a59c"),
+        );
+        smoke.position.copy(o.model.position);
+        smoke.userData.radius = 0.3;
+        spawnEffect(smoke, 0.45, { x: 0, y: 0.25, z: 0 });
+      }
     }
     for (const o of coins.values()) {
       o.model.position.set(o.state.x, o.state.y, o.state.z);
@@ -1086,6 +1109,8 @@ export function createRenderer(canvas) {
           aim: firstPersonSpectator ? false : options.aim,
           moving: Math.hypot(local.vx || 0, local.vz || 0) > 1,
           now,
+          lookYaw: firstPersonSpectator ? watched.yaw : options.yaw,
+          lookPitch: firstPersonSpectator ? watched.pitch : options.pitch,
         },
       );
   }
@@ -1113,6 +1138,7 @@ export function createRenderer(canvas) {
     render,
     getMap: () => map,
     models,
+    bullets,
     view,
   };
 }

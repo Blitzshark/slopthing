@@ -753,6 +753,16 @@ setInterval(() => {
 setInterval(() => {
   if (connected) send({ type: "ping", sent: performance.now() });
 }, 2000);
+document.addEventListener(
+  "pointerdown",
+  (e) => bindings.capturePointer(e),
+  true,
+);
+function beginFire() {
+  fire = true;
+  graphics.view.cancelInspect();
+  if (input().fire) send({ type: "shoot", yaw, pitch });
+}
 document.addEventListener("keydown", (e) => {
   if (bindings.capture(e)) return;
   if (e.target.matches("input,textarea,select")) return;
@@ -781,6 +791,7 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   if (
     [
+      "fire",
       "reload",
       "inspect",
       "scope",
@@ -794,6 +805,7 @@ document.addEventListener("keydown", (e) => {
   )
     return;
   const actions = {
+    fire: beginFire,
     spectatePrevious: () => cycleSpectator(-1),
     spectateNext: () => cycleSpectator(1),
     spectateCamera: toggleSpectatorCamera,
@@ -839,6 +851,7 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keyup", (e) => {
   keys.delete(e.code);
+  if (e.code === bindings.code("fire")) fire = false;
   if (connected) send({ type: "input", ...input() });
 });
 addEventListener("blur", () => {
@@ -872,19 +885,23 @@ canvas.addEventListener("pointerdown", (e) => {
     if (e.button === 2) toggleSpectatorCamera();
     return;
   }
-  if (e.button === 0) {
-    fire = true;
-    graphics.view.cancelInspect();
-    if (input().fire) send({ type: "shoot", yaw, pitch });
-  }
+  const code = "Mouse" + e.button,
+    action = bindings.action(code);
+  if (action) e.preventDefault();
+  if (action === "fire") beginFire();
+  else if (action)
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
   if (e.button === 2) {
-    aim = true;
+    if (!action) aim = true;
     drag = settings.mouseFree;
-    canvas.setPointerCapture?.(e.pointerId);
+    if (settings.mouseFree && !document.pointerLockElement)
+      canvas.setPointerCapture?.(e.pointerId);
   }
 });
 addEventListener("pointerup", (e) => {
-  if (e.button === 0) {
+  const code = "Mouse" + e.button;
+  keys.delete(code);
+  if (code === bindings.code("fire")) {
     fire = false;
     send({ type: "input", ...input() });
   }
@@ -951,7 +968,7 @@ function updateHud() {
     }
   $("#friends-button kbd").textContent = bindings.label("friends");
   $(".controls-note").textContent =
-    `${bindings.label("forward")}${bindings.label("left")}${bindings.label("backward")}${bindings.label("right")} move · ${bindings.label("sprint")} sprint · ${bindings.label("crouch")} crouch / slide · ${bindings.label("jump")} jump
+    `${bindings.label("fire")} fire · ${bindings.label("forward")}${bindings.label("left")}${bindings.label("backward")}${bindings.label("right")} move · ${bindings.label("sprint")} sprint · ${bindings.label("crouch")} crouch / slide · ${bindings.label("jump")} jump
 ${bindings.label("reload")} reload · ${bindings.label("scope")} scope · ${bindings.label("special")} ability · ${bindings.label("ultimate")} ultimate · ${bindings.label("inspect")} inspect
 Change controls in Settings`;
   if (!self?.active) return;

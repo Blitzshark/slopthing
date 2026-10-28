@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — Combat presentation and Old Quarter
+
+- Added visible moving bullet cores and trails for every player, ricochet travel, impact sparks, and rocket exhaust. Damage remains server-authoritative.
+- Rebuilt third-person soldiers with articulated knees, elbows, hands, tactical equipment, aiming, recoil, reload poses and muzzle flashes. Enemy uniforms are red from either team’s perspective.
+- Improved first-person weapon framing, glove details, hand recoil, view sway, cylinder motion, spent-case ejection, speedloader reloads and weapon-specific ability poses.
+- Fire can be rebound to keyboard keys or five mouse buttons, with saved settings and conflict swapping.
+- Added Old Quarter: connected rooms, offset doorways, courtyards, corners, and flanking alleys. Classic uses the same Old Quarter layout across rounds; other modes can rotate through five maps.
+- Bots retain random two-weapon lives and now navigate Old Quarter using collision-aware paths.
+
 ## 1.2.0 — Classic elimination and spectating
 
 - Added Classic: one life per round, team elimination, a two-minute limit, and next-round respawns. Late joins wait for the next round.

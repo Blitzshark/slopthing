@@ -1,5 +1,5 @@
 export const RESPAWN_DELAY = 2000;
-export const VERSION = "1.2.0";
+export const VERSION = "1.3.0";
 export const TEAM_COLORS = { red: "#f4876e", blue: "#74c5e9" };
 export const DEFAULT_APPEARANCE = {
   skin: "#bc8d69",
@@ -14,6 +14,18 @@ export function appearance(value = {}) {
       /^#[0-9a-f]{6}$/i.test(value?.[k]) ? value[k] : v,
     ]),
   );
+}
+export function combatAppearance(player, observerTeam) {
+  const look = appearance(player.appearance);
+  const enemy = !!observerTeam && player.team !== observerTeam;
+  return {
+    ...look,
+    shirt: enemy ? "#a34b43" : look.shirt,
+    pants: enemy ? "#49393b" : look.pants,
+    vest: enemy ? "#703c39" : "#3c515d",
+    accent: enemy ? "#ff6555" : "#7ac9eb",
+    enemy,
+  };
 }
 export const MODES = [
   {

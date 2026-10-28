@@ -1,6 +1,16 @@
 import { random, collides } from "./shared.js";
 export const MAPS = [
   {
+    id: "district",
+    name: "Old Quarter",
+    tag: "Urban lanes · connected rooms, courtyards & tight corners",
+    sky: "#c3ccd0",
+    ground: "#827d72",
+    wall: "#c9bda7",
+    accent: "#d3ac73",
+    fog: "#bfc4bf",
+  },
+  {
     id: "depot",
     name: "Freight Depot",
     tag: "Cargo yard · long lanes & breakable freight",
@@ -42,7 +52,7 @@ export const MAPS = [
     gravity: 15,
   },
 ];
-export function createMap(id = "depot", seed = 1) {
+export function createMap(id = "district", seed = 1) {
   const theme = MAPS.find((m) => m.id === id) || MAPS[0],
     rng = random(seed),
     boxes = [],
@@ -80,7 +90,43 @@ export function createMap(id = "depot", seed = 1) {
     [0, 46, 106, 8, 2],
   ])
     add(x, z, w, h, d, "boundary", false);
-  if (id === "depot") {
+  if (id === "district") {
+    const wall = (x, z, w, d, color = "#c6b99f") =>
+      add(x, z, w, 5.4, d, "architecture", false, { color });
+    // Four rooms link the outer alleys to the inner lanes. Doors stay at least four metres wide.
+    for (const side of [-1, 1])
+      for (const row of [-1, 1]) {
+        const cx = side * 28,
+          cz = row * 24,
+          color = row < 0 ? "#c4b59b" : "#acb8b4";
+        wall(cx - 6, cz - 8, 4, 1.2, color);
+        wall(cx + 4, cz - 8, 8, 1.2, color);
+        wall(cx - 4, cz + 8, 8, 1.2, color);
+        wall(cx + 6, cz + 8, 4, 1.2, color);
+        // Long faces have offset entrances, so both sides of a doorway can be checked.
+        for (const face of [-1, 1]) {
+          wall(cx + face * 8, cz - 5, 1.2, 6, color);
+          wall(cx + face * 8, cz + 5, 1.2, 6, color);
+        }
+        wall(cx + side * 2, cz + row * 2, 1.1, 6, color);
+        cover(cx - side * 3, cz - row * 3, 2.2, 1.25, 1.6, "pallet");
+        decor.push({ kind: "streetlamp", x: cx - side * 10, z: cz + row * 10 });
+      }
+    for (const side of [-1, 1]) {
+      // Dog-leg lane dividers leave separate routes into each capture area.
+      wall(side * 12, side * 13, 1.4, 10, "#cbbb9f");
+      wall(side * 16, side * 18, 9.4, 1.4, "#cbbb9f");
+      wall(side * 24, 0, 1.4, 10, "#b1b8b0");
+      wall(side * 6, -side * 29, 1.4, 10, "#b9b19f");
+      wall(side * 10, -side * 34, 9.4, 1.4, "#b9b19f");
+      cover(side * 3, side * 9, 3.4, 1.15, 1.2, "planter");
+      cover(side * 16, -side * 10, 2.2, 1.8, 2.2, "crate");
+    }
+    decor.push(
+      { kind: "streetlamp", x: 0, z: -8 },
+      { kind: "streetlamp", x: 0, z: 26 },
+    );
+  } else if (id === "depot") {
     for (const side of [-1, 1])
       for (const row of [-1, 0, 1]) {
         add(
@@ -230,6 +276,7 @@ export function createMap(id = "depot", seed = 1) {
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
   const palettes = {
+    district: ["crate", "planter", "pallet", "barrier"],
     depot: ["crate", "barrel", "pallet", "barrier"],
     rooftops: ["vent", "planter", "tank", "barrier"],
     diner: ["kiosk", "planter", "pallet", "barrier"],

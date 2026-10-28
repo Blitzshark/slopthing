@@ -1,4 +1,5 @@
 export const DEFAULT_BINDINGS = {
+  fire: "Mouse0",
   forward: "KeyW",
   backward: "KeyS",
   left: "KeyA",
@@ -23,6 +24,7 @@ export const DEFAULT_BINDINGS = {
   spectateCamera: "KeyB",
 };
 export const ACTION_LABELS = {
+  fire: "Fire weapon",
   forward: "Move forward",
   backward: "Move backward",
   left: "Strafe left",
@@ -46,8 +48,20 @@ export const ACTION_LABELS = {
   spectateNext: "Next teammate",
   spectateCamera: "Spectator camera",
 };
+export const validBinding = (code) =>
+  /^(Mouse[0-4]|Key[A-Z]|Digit[0-9]|Space|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|AltLeft|AltRight|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(
+    code,
+  );
 export const keyLabel = (code) =>
-  code
+  (
+    ({
+      Mouse0: "Left mouse",
+      Mouse1: "Middle mouse",
+      Mouse2: "Right mouse",
+      Mouse3: "Mouse 4",
+      Mouse4: "Mouse 5",
+    })[code] || code
+  )
     .replace(/^Key/, "")
     .replace(/^Digit/, "")
     .replace("ShiftLeft", "Shift")
@@ -61,13 +75,7 @@ export function createBindings(container) {
   try {
     const stored = JSON.parse(localStorage.getItem("arena-bindings") || "{}");
     for (const [a, k] of Object.entries(stored))
-      if (
-        a in values &&
-        /^(Key[A-Z]|Digit[0-9]|Space|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|AltLeft|AltRight|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(
-          k,
-        )
-      )
-        values[a] = k;
+      if (a in values && validBinding(k)) values[a] = k;
   } catch {}
   const save = () => {
     localStorage.setItem("arena-bindings", JSON.stringify(values));
@@ -107,12 +115,7 @@ export function createBindings(container) {
         render();
         return true;
       }
-      if (
-        !/^(Key[A-Z]|Digit[0-9]|Space|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|AltLeft|AltRight|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(
-          e.code,
-        )
-      )
-        return true;
+      if (!validBinding(e.code)) return true;
       const action = pending,
         other = Object.keys(values).find(
           (a) => a !== action && values[a] === e.code,
@@ -123,6 +126,14 @@ export function createBindings(container) {
       pending = null;
       save();
       return true;
+    },
+    capturePointer(e) {
+      if (!pending) return false;
+      return this.capture({
+        code: "Mouse" + e.button,
+        preventDefault: () => e.preventDefault(),
+        stopImmediatePropagation: () => e.stopImmediatePropagation(),
+      });
     },
     reset() {
       values = { ...DEFAULT_BINDINGS };

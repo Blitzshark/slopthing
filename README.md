@@ -25,7 +25,9 @@ The RPG never damages its owner. Ground or wall blasts apply launch momentum, al
 
 Ultimate charge is earned over time, through damage and through eliminations. Activating the selected weapon's ultimate consumes the full meter. Charge survives death and resets for a new round. Ultimates are server-validated; clients cannot grant charge, damage, ammo or chosen respawn weapons.
 
-First-person models are original procedural assets with gloved hands, metallic surfaces, moving revolver cylinders and hammers, reload and inspect poses, recoil, muzzle effects and layered gunshot audio.
+First-person models are original procedural assets with detailed gloves, metallic surfaces, articulated hand recoil, look sway, moving cylinders and hammers, spent-case ejection, speedloader reloads, inspect poses and weapon-specific ability animations. Third-person soldiers have jointed knees and elbows, tactical equipment, aiming, locomotion, recoil, reload poses and muzzle flashes. Opponents wear red uniforms and accents from either team’s perspective.
+
+Every confirmed shot creates visible bullet travel and a luminous trail for all players. Ricochet segments travel between their actual hit points. Rockets have visible exhaust and smoke. These effects are cosmetic: hitscan damage remains immediate and server-authoritative.
 
 ## Controls
 
@@ -44,7 +46,7 @@ First-person models are original procedural assets with gloved hands, metallic s
 | Y / N | Accept / decline squad invitation |
 | Escape / F1 | Menu / settings |
 
-Gameplay bindings can be changed in Settings and persist in the browser. Binding a key already used by another action swaps the two bindings. Escape cancels key capture; Reset controls restores defaults. Sensitivity, sound volume and optional free mouse mode are configurable.
+Gameplay bindings, including Fire weapon, can be changed in Settings and persist in the browser. Select an action and press a keyboard key or one of five mouse buttons. Rebinding fire replaces the old fire button; right mouse holds aim when it is not assigned to another action. Binding a key already used by another action swaps the two bindings. Escape cancels key capture; Reset controls restores defaults. Sensitivity, sound volume and optional free mouse mode are configurable.
 
 Movement uses quick acceleration and counter-strafing. Sprinting prevents primary fire. Movement and jumping reduce shot accuracy; aiming improves it. Stamina starts at 100, drains while sprinting, and regenerates after a short pause. Slides cost 25 stamina and last up to 0.8 seconds. Empty stamina requires recovery before sprinting resumes.
 
@@ -52,14 +54,14 @@ Deaths automatically respawn after two seconds with two new random weapons. Heal
 
 ## Maps and modes
 
-Four original map families—Freight Depot, Rooftops, Desert Outpost and Lunar Base—rotate without consecutive repeats. Seeded layouts contain roughly 70 cover pieces and structures, ramps, raised platforms, pickups and lunar jump pads. Structural boundaries remain intact when cover is destroyed.
+Five original map families—Old Quarter, Freight Depot, Rooftops, Desert Outpost and Lunar Base—are available. Other modes rotate without consecutive map repeats. Classic uses Old Quarter and keeps its layout across rounds. Old Quarter has connected interiors, four-metre doorways, offset approaches, L-shaped corners, courtyards and outer flanking alleys, with collision-aware bot navigation. Seeded layouts contain roughly 70 cover pieces and structures, ramps, raised platforms, pickups and lunar jump pads. Structural boundaries remain intact when cover is destroyed.
 
 - **Classic:** single-life elimination with teammate spectating; return at the next round.
 - **Team Deathmatch:** first team to 40 eliminations, or highest score at the time limit.
 - **Frontlines:** capture the active sector and push it to the enemy base.
 - **Secure:** capture three zones; held zones score toward 180 points.
 
-Matches last up to four minutes, then show results for ten seconds. Mode votes apply to the next round. The room supports up to 24 connected human players. Bots fill a small game to **four combatants**, react after roughly a second, fire in spaced intervals, and deal 70% of normal damage. Bot ability use is disabled.
+Classic rounds last up to two minutes; other modes last up to four minutes. Results show for ten seconds. Mode votes apply to the next round. The room supports up to 24 connected human players. Bots fill a small game to **four combatants**, react after roughly a second, fire in spaced intervals, and deal 70% of normal damage. Bot ability use is disabled.
 
 ## Accounts, friends and squads
 

@@ -153,7 +153,9 @@ test("Deadeye locks only visible enemies in the aim cone and never shoots throug
   assert.ok(b.hp < 100);
   assert.equal(a.lockTarget, b.id);
   const map = room.getMap(),
-    cover = map.boxes.find((b) => b.kind === "container");
+    cover = map.boxes.find(
+      (b) => b.kind === "container" || (b.kind === "architecture" && b.w > 6),
+    );
   Object.assign(a, { x: cover.x - 5, y: 0, z: cover.z, yaw: -Math.PI / 2 });
   Object.assign(b, { x: cover.x + 5, y: 0, z: cover.z, hp: 100 });
   room.shoot(a, 8800);
@@ -236,7 +238,11 @@ test("coin redirection respects walls and cannot select teammates", () => {
   Object.assign([...room.coins.values()][0], { x: 0, y: 1.58, z: -40 });
   room.shoot(a, 8300);
   assert.equal(b.hp, 100);
-  const cover = room.getMap().boxes.find((b) => b.kind === "container");
+  const cover = room
+    .getMap()
+    .boxes.find(
+      (b) => b.kind === "container" || (b.kind === "architecture" && b.w > 6),
+    );
   b.team = "blue";
   Object.assign(a, { x: cover.x - 5, z: cover.z, y: 0 });
   Object.assign(b, { x: cover.x + 5, z: cover.z, y: 0 });
@@ -414,6 +420,7 @@ test("Classic deaths wait for the next round, team wipes finish it, and late joi
   assert.equal(room.snapshot().winner, a.team);
   room.tick(22200, 0.02);
   assert.equal(room.getMode(), "classic");
+  assert.equal(room.getMap().id, "district");
   assert.equal(b.hp, 100);
   assert.equal(late.hp, 100);
   assert.equal(b.deathAt, 0);

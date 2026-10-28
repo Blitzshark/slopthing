@@ -1,3 +1,4 @@
+import { findPath } from "./navigation.js";
 import { randomUUID } from "node:crypto";
 import {
   WEAPONS,
@@ -21,7 +22,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     projectiles = new Map(),
     coins = new Map(),
     pickups = new Map();
-  let map = createMap(MAPS[Math.floor(rng() * 4)].id, seed),
+  let map = createMap(MAPS[Math.floor(rng() * MAPS.length)].id, seed),
     mode = "tdm",
     phase = "waiting",
     round = 1,
@@ -111,6 +112,8 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     if (!MODES.some((m) => m.id === requested)) requested = mode;
     if (![...players.values()].some((q) => q.active && !q.bot)) {
       mode = requested;
+      if (mode === "classic")
+        map = createMap("district", Math.floor(rng() * 2147483647));
       start(now, false);
     }
     p.team = teamFor(p);
@@ -174,6 +177,8 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       grounded: true,
       input: {},
     });
+    p.path = [];
+    p.pathAt = 0;
     p.botEnemy = null;
     p.botSeen = now + 900;
     p.botNextFire = now + 900;
@@ -186,7 +191,6 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     if (!rotate) map = createMap(map.id, map.seed);
     if (rotate) {
       const ids = MAPS.filter((m) => m.id !== map.id);
-      map = createMap(choose(ids).id, Math.floor(rng() * 2147483647));
       const votes = [...players.values()]
         .filter((p) => p.active && !p.bot && p.vote)
         .map((p) => p.vote);
@@ -195,6 +199,13 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
         : mode === "classic"
           ? "classic"
           : choose(MODES).id;
+      map =
+        mode === "classic"
+          ? createMap(
+              "district",
+              map.id === "district" ? map.seed : Math.floor(rng() * 2147483647),
+            )
+          : createMap(choose(ids).id, Math.floor(rng() * 2147483647));
       round++;
     }
     phase = "countdown";
@@ -801,8 +812,22 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       p.input = {};
       return;
     }
-    let dx = goal.x - p.x,
-      dz = goal.z - p.z;
+    let navigationGoal = goal;
+    if (map.id === "district" && !enemy) {
+      if (now > (p.pathAt || 0) || !p.path?.length || p.pathGoal !== goal.id) {
+        p.path = findPath(map, p, goal);
+        p.pathAt = now + 1500;
+        p.pathGoal = goal.id;
+      }
+      while (
+        p.path?.length &&
+        Math.hypot(p.path[0].x - p.x, p.path[0].z - p.z) < 1.1
+      )
+        p.path.shift();
+      navigationGoal = p.path?.[0] || goal;
+    }
+    let dx = navigationGoal.x - p.x,
+      dz = navigationGoal.z - p.z;
     const distance = enemy ? Math.hypot(enemy.x - p.x, enemy.z - p.z) : 100;
     if (enemy) {
       dx = enemy.x - p.x;
@@ -823,7 +848,8 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
         0.045 * Math.sin(now / 850 + p.botSeed)
       : 0;
     p.input = {
-      forward: Math.hypot(dx, dz) > 11,
+      forward:
+        Math.hypot(dx, dz) > (map.id === "district" && !enemy ? 0.7 : 11),
       left: Math.sin(now / 2100 + p.botSeed) > 0.8,
       right: Math.sin(now / 2100 + p.botSeed) < -0.8,
       jump: collides(map, p.x - Math.sin(p.yaw), p.y, p.z - Math.cos(p.yaw)),
@@ -1159,6 +1185,8 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
           deaths: p.deaths,
           score: p.score,
           weapon: p.inventory[p.slot]?.id,
+          reloadingUntil: p.inventory[p.slot]?.reloading || 0,
+          reloadDuration: weaponById(p.inventory[p.slot]?.id).reload,
           shotAt: p.shotAt,
           shotSerial: p.shotSerial,
           spawnSerial: p.spawnSerial,

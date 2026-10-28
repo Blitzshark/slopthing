@@ -1,5 +1,5 @@
 export const RESPAWN_DELAY = 2000;
-export const VERSION = "1.3.0";
+export const VERSION = "1.4.0";
 export const TEAM_COLORS = { red: "#f4876e", blue: "#74c5e9" };
 export const DEFAULT_APPEARANCE = {
   skin: "#bc8d69",
@@ -110,6 +110,43 @@ export const WEAPONS = [
     ultimate: "Coin Storm",
     description:
       "Shoot an airborne coin to redirect the round toward a visible enemy.",
+  },
+  {
+    id: "banana",
+    name: "Banana Bazooka",
+    kind: "banana",
+    type: "projectile",
+    damage: 78,
+    blast: 6,
+    delay: 780,
+    mag: 3,
+    reload: 2400,
+    range: 100,
+    speed: 24,
+    gravity: 4,
+    color: "#d4b655",
+    special: "Triple Volley",
+    specialCooldown: 8000,
+    ultimate: "Banana Barrage",
+    description:
+      "Arcing explosive bananas. Triple Volley fires up to three loaded rounds; Banana Barrage launches eight explosive rounds.",
+  },
+  {
+    id: "sniper",
+    name: "Sniper",
+    kind: "sniper",
+    type: "hitscan",
+    damage: 90,
+    delay: 1300,
+    mag: 5,
+    reload: 2500,
+    range: 160,
+    color: "#899b98",
+    special: "Focus",
+    specialCooldown: 10000,
+    ultimate: "Piercing Shot",
+    description:
+      "Scoped bolt-action rifle. Focus steadies shots for five seconds. Piercing Shot primes one high-damage round that passes through players, stopping at cover.",
   },
 ];
 export const weaponById = (id) =>

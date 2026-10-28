@@ -173,6 +173,7 @@ export function createSoldier(p, observerTeam) {
   outlineMaterial.userData.owned = true;
   const hulls = source.map((part) => {
     const hull = new T.Mesh(part.geometry.clone(), outlineMaterial);
+    hull.geometry.userData.shared = false;
     hull.position.copy(part.position);
     hull.rotation.copy(part.rotation);
     hull.scale.copy(part.scale).multiplyScalar(1.09);
@@ -200,7 +201,7 @@ export function animateSoldier(model, p, dt, time, now) {
     r = data.rig,
     speed = Math.hypot(p.vx, p.vz),
     amount = clamp(speed / 5.8, 0, 1),
-    crouch = p.crouch ? 1 : 0;
+    crouch = p.crouchAmount ?? (p.crouch ? 1 : 0);
   data.phase += dt * (p.sprinting ? 13 : 9) * Math.max(0.15, amount);
   const stride = Math.sin(data.phase) * amount,
     kick = data.recoil;
@@ -250,7 +251,15 @@ export function animateSoldier(model, p, dt, time, now) {
   }
   r.mount.rotation.set(p.pitch - kick * 0.4 + reload * 0.55, 0, -reload * 0.35);
   r.mount.position.y = 0.32 - kick * 0.025;
-  const muzzle = new T.Vector3(0, 0.04, p.weapon === "rpg" ? -0.86 : -0.64);
+  const muzzle = new T.Vector3(
+    0,
+    0.04,
+    p.weapon === "sniper"
+      ? -1.21
+      : p.weapon === "rpg" || p.weapon === "banana"
+        ? -0.86
+        : -0.64,
+  );
   if (data.weapon) {
     data.weapon.updateWorldMatrix(true, false);
     data.weapon.localToWorld(muzzle);

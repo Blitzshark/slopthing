@@ -1,3 +1,6 @@
+import { createEffects } from "./effects.js";
+import { batchStatic } from "./batching.js";
+import { sampleMotion } from "./motion.js";
 import {
   createSoldier,
   animateSoldier,
@@ -23,7 +26,8 @@ import {
   tube,
   material,
   textSprite,
-  weaponModel,
+  worldWeaponModel,
+  bananaModel,
   dispose,
   createViewmodel,
 } from "./viewmodels.js";
@@ -33,7 +37,10 @@ export function createRenderer(canvas) {
     antialias: true,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  let pixelRatio = Math.min(devicePixelRatio, 1.5),
+    frameAverage = 16.7,
+    qualityClock = 0;
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -75,6 +82,7 @@ export function createRenderer(canvas) {
     bodies = new Map(),
     view = createViewmodel(renderer);
   scene.environment = view.environment;
+  const particles = createEffects(scene);
   let selfId = null,
     observedId = null,
     observedShot = 0;
@@ -444,6 +452,7 @@ export function createRenderer(canvas) {
       dispose(b.model);
     }
     bullets.length = 0;
+    particles.clear();
     map = createMap(info.id, info.seed);
     map.destroyed = info.destroyed || [];
     scene.remove(world);
@@ -564,6 +573,13 @@ export function createRenderer(canvas) {
       sign.position.set(p.x, 1, p.z);
       world.add(sign);
     }
+    batchStatic(
+      world,
+      map.boxes
+        .filter((b) => !b.destructible)
+        .map((b) => blocks.get(b.id))
+        .filter(Boolean),
+    );
   }
   function human(p, team) {
     const g = createSoldier(p, team);
@@ -671,10 +687,17 @@ export function createRenderer(canvas) {
           scene.remove(o.model);
           dispose(o.model);
         }
-        o = { model: human(p, observerTeam), look: key, state: p };
+        o = { model: human(p, observerTeam), look: key, state: p, samples: [] };
         o.model.position.set(p.x, p.y, p.z);
         models.set(p.id, o);
       }
+      if (
+        o.state.spawnSerial !== p.spawnSerial ||
+        Math.hypot(o.state.x - p.x, o.state.z - p.z) > 8
+      )
+        o.samples = [];
+      o.samples.push({ ...p, time: state.time });
+      if (o.samples.length > 8) o.samples.shift();
       o.state = p;
       const data = o.model.userData;
       if (data.weaponId !== p.weapon) {
@@ -682,7 +705,7 @@ export function createRenderer(canvas) {
           data.weapon.removeFromParent();
           dispose(data.weapon);
         }
-        data.weapon = weaponModel(p.weapon);
+        data.weapon = worldWeaponModel(p.weapon);
         data.weapon.scale.setScalar(0.65);
         data.weapon.position.set(0, 0, 0);
         data.rig.mount.add(data.weapon);
@@ -690,6 +713,11 @@ export function createRenderer(canvas) {
       }
     }
     syncObjects(state.projectiles, shots, (p) => {
+      if (p.weapon === "banana") {
+        const g = bananaModel();
+        g.scale.setScalar(0.65);
+        return g;
+      }
       const g = new T.Group();
       const body = tube(g, 0.065, 0.38, "#667457");
       const tip = mesh(
@@ -732,7 +760,7 @@ export function createRenderer(canvas) {
     syncObjects(state.pickups, items, (p) => {
       const g = new T.Group(),
         w = weaponById(p.weapon),
-        m = weaponModel(p.weapon);
+        m = worldWeaponModel(p.weapon);
       m.scale.setScalar(0.8);
       m.position.y = 1.1;
       g.add(m);
@@ -815,34 +843,15 @@ export function createRenderer(canvas) {
       }
     }
     if (e.type === "blast") {
-      const flash = new T.Mesh(
-        new T.SphereGeometry(1, 14, 10),
-        effectMaterial("#e5b77c"),
-      );
-      flash.position.set(e.x, e.y, e.z);
-      flash.userData.radius = e.radius * 0.45;
-      spawnEffect(flash, 0.22);
+      particles.explosion(e);
       const ring = new T.Mesh(
-        new T.TorusGeometry(1, 0.08, 6, 40),
-        effectMaterial("#aaa191"),
+        new T.TorusGeometry(1, 0.035, 5, 40),
+        effectMaterial("#d7c6a8"),
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(e.x, 0.13, e.z);
+      ring.position.set(e.x, 0.12, e.z);
       ring.userData.radius = e.radius;
-      spawnEffect(ring, 0.65);
-      for (let i = 0; i < 14; i++) {
-        const smoke = new T.Mesh(
-          new T.SphereGeometry(0.2 + Math.random() * 0.3, 7, 5),
-          effectMaterial(i % 2 ? "#5a6061" : "#a59a83"),
-        );
-        smoke.position.copy(flash.position);
-        smoke.userData.radius = 1.5;
-        spawnEffect(smoke, 1 + Math.random(), {
-          x: (Math.random() - 0.5) * 7,
-          y: 2 + Math.random() * 5,
-          z: (Math.random() - 0.5) * 7,
-        });
-      }
+      spawnEffect(ring, 0.4);
     }
     if (e.type === "break")
       for (let i = 0; i < 8; i++) {
@@ -861,28 +870,34 @@ export function createRenderer(canvas) {
   function render(dt, local, self, state, options = {}) {
     const time = performance.now() / 1000,
       now = options.now || Date.now();
+    if (options.frameMs && options.frameMs < 250) {
+      frameAverage += (options.frameMs - frameAverage) * 0.025;
+      qualityClock += Math.min(options.frameMs / 1000, 0.1);
+      if (qualityClock > 2) {
+        qualityClock = 0;
+        const next =
+          frameAverage > 24
+            ? Math.max(0.75, pixelRatio - 0.15)
+            : frameAverage < 17
+              ? Math.min(devicePixelRatio, 1.5, pixelRatio + 0.1)
+              : pixelRatio;
+        if (Math.abs(next - pixelRatio) > 0.02) {
+          pixelRatio = next;
+          renderer.setPixelRatio(pixelRatio);
+          renderer.setSize(innerWidth, innerHeight);
+        }
+      }
+    }
     if (!map) return;
+    particles.update(dt, camera);
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
       if (advanceBullet(b, dt)) {
-        const spark = new T.Mesh(
-          new T.SphereGeometry(0.045, 6, 4),
-          effectMaterial(b.coin ? "#efcd72" : "#d2b58b"),
+        particles.impact(
+          b.end,
+          { x: -b.direction.x, y: -b.direction.y, z: -b.direction.z },
+          b.coin,
         );
-        spark.position.copy(b.end);
-        spawnEffect(spark, 0.14);
-        for (let n = 0; n < 3; n++) {
-          const dust = new T.Mesh(
-            new T.SphereGeometry(0.035, 5, 4),
-            effectMaterial("#a7a18f"),
-          );
-          dust.position.copy(b.end);
-          spawnEffect(dust, 0.22, {
-            x: (Math.random() - 0.5) * 1.5,
-            y: Math.random() * 1.2,
-            z: (Math.random() - 0.5) * 1.5,
-          });
-        }
         scene.remove(b.model);
         dispose(b.model);
         bullets.splice(i, 1);
@@ -910,21 +925,21 @@ export function createRenderer(canvas) {
         part.position.set(points[index].x, points[index].y, points[index].z);
     }
     for (const o of models.values()) {
-      const p = o.state;
-      const target = new T.Vector3(p.x, p.y - (p.crouch ? 0.35 : 0), p.z);
-      o.model.position.lerp(target, 1 - Math.exp(-18 * dt));
-      const diff = Math.atan2(
-        Math.sin(p.yaw - o.model.rotation.y),
-        Math.cos(p.yaw - o.model.rotation.y),
-      );
-      o.model.rotation.y += diff * (1 - Math.exp(-20 * dt));
+      const sampled = sampleMotion(o.samples, now - 50);
+      o.crouchAmount =
+        (o.crouchAmount || 0) +
+        ((o.state.crouch ? 1 : 0) - (o.crouchAmount || 0)) *
+          (1 - Math.exp(-14 * dt));
+      const p = { ...o.state, ...sampled, crouchAmount: o.crouchAmount };
+      o.model.position.set(p.x, p.y - o.crouchAmount * 0.35, p.z);
+      o.model.rotation.y = p.yaw;
       o.model.rotation.z =
         p.hp <= 0
           ? Math.min(1.5, (now - (p.respawnAt - RESPAWN_DELAY)) / 500)
           : now < p.stunnedUntil
             ? 0.6
             : 0;
-      animateSoldier(o.model, p, dt, time, now);
+      animateSoldier(o.model, p, dt * (p.timeScale || 1), time, now);
       const hideFirstPerson =
         watched?.id === p.id && options.spectator?.mode === "first";
       o.model.visible =
@@ -955,17 +970,24 @@ export function createRenderer(canvas) {
       );
       o.model.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
       o.model.rotateY(Math.PI);
-      o.model.userData.flame.scale.y = 0.8 + Math.sin(time * 81) * 0.25;
+      if (o.model.userData.flame)
+        o.model.userData.flame.scale.y = 0.8 + Math.sin(time * 81) * 0.25;
+      if (p.weapon === "banana") o.model.rotateZ(time * 8);
       o.smokeAt = (o.smokeAt || 0) + dt;
       if (o.smokeAt > 0.06) {
         o.smokeAt = 0;
-        const smoke = new T.Mesh(
-          new T.SphereGeometry(0.085, 5, 4),
-          effectMaterial("#a7a59c"),
-        );
-        smoke.position.copy(o.model.position);
-        smoke.userData.radius = 0.3;
-        spawnEffect(smoke, 0.45, { x: 0, y: 0.25, z: 0 });
+        particles.emit({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          radius: 0.07,
+          growth: 0.35,
+          life: 0.45,
+          color: "#a7a59c",
+          gravity: 0,
+          vy: 0.25,
+          alpha: 0.35,
+        });
       }
     }
     for (const o of coins.values()) {
@@ -1065,7 +1087,13 @@ export function createRenderer(canvas) {
         now < (self.stunnedUntil || 0) ? Math.sin(time * 15) * 0.1 : 0,
       );
       camera.fov +=
-        ((options.aim ? 60 : 78) - camera.fov) * (1 - Math.exp(-14 * dt));
+        ((options.aim
+          ? self?.inventory?.[self.slot]?.id === "sniper"
+            ? 28
+            : 60
+          : 78) -
+          camera.fov) *
+        (1 - Math.exp(-14 * dt));
     } else {
       camera.position.set(-26, 14, 34);
       camera.lookAt(0, 1, 0);
@@ -1111,6 +1139,7 @@ export function createRenderer(canvas) {
           now,
           lookYaw: firstPersonSpectator ? watched.yaw : options.yaw,
           lookPitch: firstPersonSpectator ? watched.pitch : options.pitch,
+          landing: self?.grounded,
         },
       );
   }
@@ -1139,6 +1168,7 @@ export function createRenderer(canvas) {
     getMap: () => map,
     models,
     bullets,
+    particles,
     view,
   };
 }

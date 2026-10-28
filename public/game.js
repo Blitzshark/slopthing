@@ -1,3 +1,4 @@
+import { correctionTarget } from "./motion.js";
 import { canSpectate, selectSpectator } from "./spectator.js";
 import { createBindings } from "./controls.js";
 import { createRenderer } from "./render.js";
@@ -8,6 +9,7 @@ import {
   weaponById,
   move,
   clamp,
+  collides,
   TEAM_COLORS,
 } from "./shared.js";
 import { voiceChat } from "./voice.js";
@@ -36,6 +38,10 @@ let socket,
   latency = 0,
   spawnSerial = 0,
   lastFrame = performance.now(),
+  physicsTime = 0,
+  previousLocal = { x: 0, y: 0, z: 0 },
+  correctionX = 0,
+  correctionZ = 0,
   fire = false,
   aim = false,
   drag = false,
@@ -140,7 +146,13 @@ function sound(kind = "shot", weapon = "revolver", gain = 1) {
     source.buffer = noiseBuffer;
     filter.type = kind === "boom" ? "lowpass" : "bandpass";
     filter.frequency.value =
-      kind === "boom" ? 650 : w.id === "rpg" ? 1200 : 2600;
+      kind === "boom"
+        ? 650
+        : w.type === "projectile"
+          ? 1200
+          : w.id === "sniper"
+            ? 1800
+            : 2600;
     filter.Q.value = 0.7;
     volume.gain.setValueAtTime(
       settings.volume * (kind === "boom" ? 0.7 : 0.38) * gain,
@@ -163,7 +175,16 @@ function sound(kind = "shot", weapon = "revolver", gain = 1) {
     const body = audio.createOscillator(),
       bodyGain = audio.createGain();
     body.type = "sine";
-    body.frequency.setValueAtTime(kind === "boom" ? 65 : 145, t);
+    body.frequency.setValueAtTime(
+      kind === "boom"
+        ? 65
+        : w.id === "sniper"
+          ? 95
+          : w.type === "projectile"
+            ? 110
+            : 145,
+      t,
+    );
     body.frequency.exponentialRampToValueAtTime(35, t + 0.18);
     bodyGain.gain.setValueAtTime(settings.volume * 0.2 * gain, t);
     bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
@@ -616,7 +637,8 @@ function connect() {
     } else if (m.type === "state") {
       state = m;
       self = m.self;
-      offset = m.time - Date.now();
+      const clockTarget = m.time - Date.now();
+      offset += (clockTarget - offset) * 0.12;
       if (self.active) {
         if (joinPending) {
           joinPending = false;
@@ -627,6 +649,7 @@ function connect() {
         }
         if (self.spawnSerial !== spawnSerial) {
           spawnSerial = self.spawnSerial;
+          correctionX = correctionZ = physicsTime = 0;
           local = {
             x: self.x,
             y: self.y,
@@ -636,11 +659,13 @@ function connect() {
             vy: 0,
             grounded: true,
           };
+          previousLocal = { x: local.x, y: local.y, z: local.z };
           yaw = self.yaw;
           pitch = 0;
           lastHealth = self.hp;
           lastSlotKey = "";
         } else if (Math.hypot(local.x - self.x, local.z - self.z) > 9) {
+          correctionX = correctionZ = physicsTime = 0;
           Object.assign(local, {
             x: self.x,
             y: self.y,
@@ -650,10 +675,15 @@ function connect() {
             vy: self.vy,
             grounded: self.grounded,
           });
+          previousLocal = { x: local.x, y: local.y, z: local.z };
         } else {
-          local.x += (self.x - local.x) * 0.16;
-          local.z += (self.z - local.z) * 0.16;
-          if (Math.abs(local.y - self.y) > 0.8) local.y = self.y;
+          const target = correctionTarget(self, latency, graphics.getMap());
+          correctionX = target.x - local.x;
+          correctionZ = target.z - local.z;
+          if (Math.abs(local.y - self.y) > 1.2) {
+            local.y = self.y;
+            previousLocal.y = self.y;
+          }
         }
         local.stamina = self.stamina ?? 100;
         local.slideUntil = self.sliding ? Date.now() + offset + 200 : 0;
@@ -1080,7 +1110,7 @@ Change controls in Settings`;
     Math.ceil(((self.specialUntil || 0) - now) / 1000),
   );
   $("#special-status").textContent =
-    `${bindings.label("special")} · ${w.special}${cooldown ? " · " + cooldown + "s" : " · Ready"}`;
+    `${bindings.label("special")} · ${w.special}${self.piercing && w.id === "sniper" ? " · Piercing round ready" : self.focusUntil > now && w.id === "sniper" ? " · Active" : cooldown ? " · " + cooldown + "s" : " · Ready"}`;
   $("#stamina-fill").style.width = `${self.stamina ?? 100}%`;
   $("#stamina-value").textContent = Math.round(self.stamina ?? 100);
   $("#movement-status").textContent = self.rideRocket
@@ -1106,6 +1136,7 @@ Change controls in Settings`;
   $("#lock-status").hidden = !self.lockTarget;
   $("#lock-status").textContent = self.lockTarget ? "TARGET LOCKED" : "";
   $("#scope-overlay").hidden = !aim || self.hp <= 0;
+  $("#scope-overlay").classList.toggle("sniper", w.id === "sniper");
   $("#reload-label").textContent = item?.reloading
     ? "RELOADING…"
     : `${bindings.label("reload")} Reload · ${bindings.label("scope")} Scope · ${bindings.label("inspect")} Inspect`;
@@ -1120,21 +1151,77 @@ setInterval(() => {
   $("#featured-description").textContent = w.description;
 }, 5000);
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  const frameMs = now - lastFrame;
+  const simulationDelta = Math.min(0.15, frameMs / 1000);
+  const dt = Math.min(0.05, simulationDelta);
   lastFrame = now;
   if (state && self?.active) {
+    if (
+      self.hp > 0 &&
+      state.slow?.owner === selfId &&
+      self.lockTarget &&
+      self.inventory[self.slot]?.id === "revolver"
+    ) {
+      const target = state.players.find(
+        (p) => p.id === self.lockTarget && p.hp > 0,
+      );
+      if (target) {
+        const dx = target.x - local.x,
+          dz = target.z - local.z,
+          desired = Math.atan2(-dx, -dz),
+          blend = 1 - Math.exp(-20 * dt);
+        yaw +=
+          Math.atan2(Math.sin(desired - yaw), Math.cos(desired - yaw)) * blend;
+        pitch +=
+          (Math.atan2(target.y + 1.15 - local.y - 1.58, Math.hypot(dx, dz)) -
+            pitch) *
+          blend;
+      }
+    }
     const controls = input();
     local.yaw = yaw;
     local.now = Date.now() + offset;
-    if (self.hp > 0 && state.phase === "active")
-      if (!self.rideRocket)
-        move(local, controls, graphics.getMap(), dt * (self.timeScale || 1));
-      else Object.assign(local, { x: self.x, y: self.y, z: self.z });
+    if (self.hp > 0 && state.phase === "active") {
+      if (!self.rideRocket) {
+        physicsTime += simulationDelta;
+        while (physicsTime >= 1 / 120) {
+          previousLocal = { x: local.x, y: local.y, z: local.z };
+          move(local, controls, graphics.getMap(), (self.timeScale || 1) / 120);
+          physicsTime -= 1 / 120;
+        }
+        const blend = 1 - Math.exp(-5 * simulationDelta),
+          cx = correctionX * blend,
+          cz = correctionZ * blend;
+        if (!collides(graphics.getMap(), local.x + cx, local.y, local.z)) {
+          local.x += cx;
+          previousLocal.x += cx;
+        }
+        if (!collides(graphics.getMap(), local.x, local.y, local.z + cz)) {
+          local.z += cz;
+          previousLocal.z += cz;
+        }
+        correctionX -= cx;
+        correctionZ -= cz;
+      } else {
+        const blend = 1 - Math.exp(-22 * dt);
+        local.x += (self.x - local.x) * blend;
+        local.y += (self.y - local.y) * blend;
+        local.z += (self.z - local.z) * blend;
+        correctionX = correctionZ = 0;
+        previousLocal = { x: local.x, y: local.y, z: local.z };
+      }
+    } else previousLocal = { x: local.x, y: local.y, z: local.z };
   }
-  graphics.render(dt, local, self, state, {
+  const fraction = Math.min(1, physicsTime * 120),
+    renderLocal = { ...local };
+  for (const axis of ["x", "y", "z"])
+    renderLocal[axis] =
+      previousLocal[axis] + (local[axis] - previousLocal[axis]) * fraction;
+  graphics.render(dt, renderLocal, self, state, {
     yaw,
     pitch,
     aim,
+    frameMs,
     now: Date.now() + offset,
     spectator: spectator(),
   });

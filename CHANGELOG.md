@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 — Automatic Deadeye, new weapons and animation polish
+
+- Deadeye now automatically acquires visible enemies, turns toward them, and fires without holding the primary button. It still respects cover and the loaded cylinder.
+- Added Banana Bazooka with arcing explosive rounds, Triple Volley and Banana Barrage; added a scoped bolt-action Sniper with Focus and Piercing Shot. Random lives still grant two distinct weapons.
+- Added two authored inspect timelines per weapon: cylinder checks, revolver spins, coin handling, launcher checks and sniper bolt/scope checks.
+- Added new weapon models, bolt and magazine motion, sniper casing ejection, banana reload payload, scope reticle and weapon-specific audio.
+- Smoothed local reconciliation, remote-player motion, crouching, rocket riding and aim-angle transitions; recoil is frame-rate independent.
+- Batched static details, cached repeated model geometry, added adaptive render resolution, and replaced allocating impact/explosion meshes with a capped pool of soft billboard particles.
+
 ## 1.3.0 — Combat presentation and Old Quarter
 
 - Added visible moving bullet cores and trails for every player, ricochet travel, impact sparks, and rocket exhaust. Damage remains server-authoritative.

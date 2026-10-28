@@ -13,19 +13,21 @@ Requires Node.js **22.13+** with built-in SQLite. Open `http://localhost:3000`; 
 
 ## Weapons
 
-The arsenal contains only these three weapons. Server-chosen loadouts contain two distinct weapons, and pickups replace the selected slot.
+The arsenal contains these five weapons. Server-chosen loadouts contain two distinct weapons, and pickups replace the selected slot.
 
 | Weapon | Primary fire | Special ability | Ultimate |
 | --- | --- | --- | --- |
-| Revolver | Six-round cylinder; a shot every 380 ms | Fan Fire: fires the loaded cylinder rapidly; eight-second cooldown | Deadeye: six seconds of full-speed movement for the owner while everyone else and their projectiles move at 35% speed. Shots lock to visible enemies within the aim cone. |
+| Revolver | Six-round cylinder; a shot every 380 ms | Fan Fire: fires the loaded cylinder rapidly; eight-second cooldown | Deadeye: six seconds of full-speed movement for the owner while everyone else and their projectiles move at 35% speed. Automatically acquires visible enemies, turns toward them and fires the cylinder without primary-fire input; cover blocks targeting. |
 | RPG | Single slow rocket with splash damage; 2.6-second reload | Rocket Ride: boards a nearby owned rocket, or arms the next rocket for five seconds; seven-second cooldown. Jump to dismount. | Homing Strike: launches upward, then turns toward an enemy. |
 | Marksman Revolver | Six-round accurate revolver | Coin Toss: throws a physical coin. Hitting it redirects the round toward a visible enemy; three-second cooldown. | Coin Storm: throws twelve coins and automatically fires ricochet bursts that can chain through visible enemies. |
+| Banana Bazooka | Three arcing explosive rounds; 78 base damage and six-metre blast radius | Triple Volley: fires up to three loaded rounds; eight-second cooldown. | Banana Barrage: eight arcing explosive rounds, independent of magazine ammo. |
+| Sniper | Five-round bolt-action rifle; 90 body damage and lethal headshots; 1.3 seconds between shots | Focus: five seconds of perfect shot alignment; ten-second cooldown. | Piercing Shot: primes one 180-damage round that passes through opponents and stops at cover. |
 
 The RPG never damages its owner. Ground or wall blasts apply launch momentum, allowing rocket jumps. Enemy splash damage still applies. Friendly damage is disabled. Walls block hits and redirects. Specials have separate cooldowns per weapon; the ultimate meter is shared between both slots.
 
 Ultimate charge is earned over time, through damage and through eliminations. Activating the selected weapon's ultimate consumes the full meter. Charge survives death and resets for a new round. Ultimates are server-validated; clients cannot grant charge, damage, ammo or chosen respawn weapons.
 
-First-person models are original procedural assets with detailed gloves, metallic surfaces, articulated hand recoil, look sway, moving cylinders and hammers, spent-case ejection, speedloader reloads, inspect poses and weapon-specific ability animations. Third-person soldiers have jointed knees and elbows, tactical equipment, aiming, locomotion, recoil, reload poses and muzzle flashes. Opponents wear red uniforms and accents from either team’s perspective.
+First-person models are original procedural assets with detailed gloves, metallic surfaces, articulated hand recoil, look sway, moving cylinders and hammers, spent-case ejection, speedloader reloads, two authored inspect sequences per weapon and weapon-specific ability animations. The sniper has a moving bolt, spent-case ejection and magazine reload; the banana bazooka has a curved payload and an open launcher model. Third-person soldiers have jointed knees and elbows, tactical equipment, aiming, locomotion, recoil, reload poses and muzzle flashes. Opponents wear red uniforms and accents from either team’s perspective.
 
 Every confirmed shot creates visible bullet travel and a luminous trail for all players. Ricochet segments travel between their actual hit points. Rockets have visible exhaust and smoke. These effects are cosmetic: hitscan damage remains immediate and server-authoritative.
 
@@ -89,10 +91,14 @@ Proximity voice requires HTTPS and microphone permission. Both players opt in. N
 npm test
 ```
 
-Tests cover the three-weapon restriction, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.
+Tests cover the five-weapon arsenal, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, automatic Deadeye, both new weapon kits, frame-rate-independent recoil, distinct inspect tracks, buffered motion, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.
 
 ### Classic mode
 
 Classic is a single-life elimination round with a two-minute time limit. Eliminate the opposing team to win; at the time limit the team with more survivors wins, with equal survivor counts producing a draw. Players joining an active round wait until the next round. Classic continues into another Classic round unless players vote for another mode.
 
 Deaths leave physics ragdolls. While dead, use Left/Right arrows or the mouse wheel to cycle living teammates, and B to switch between first-person and third-person views. On-screen spectator buttons also work, and the three keyboard controls can be changed in Settings. The spectator automatically switches when a target dies or leaves. Enemy outlines are visible through cover while spectating in Classic and disappear when you return to play. Other modes keep automatic respawns.
+
+### Rendering and movement
+
+Movement prediction uses small fixed simulation steps. Authoritative horizontal corrections are blended across frames with collision checks, and remote players use a short interpolation buffer with bounded extrapolation during packet gaps. Aim turns interpolate across angle wrap. Recoil uses an exact damped spring so it behaves consistently at different frame rates. Static structure details and world weapon meshes batch by material; repeated bevel geometry is cached. Impact, smoke and explosion particles share a capped instanced pool with soft billboard textures. Render resolution adapts within a bounded range under sustained frame pressure.

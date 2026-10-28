@@ -57,10 +57,10 @@ function equip(p, id) {
 function ticks(room, start, n, dt = 0.02) {
   for (let i = 0; i < n; i++) room.tick(start + i * dt * 1000, dt);
 }
-test("only three requested weapons are allowed and each respawn rolls two distinct slots", () => {
+test("only five requested weapons are allowed and each respawn rolls two distinct slots", () => {
   assert.deepEqual(
     WEAPONS.map((w) => w.id),
-    ["revolver", "rpg", "marksman"],
+    ["revolver", "rpg", "marksman", "banana", "sniper"],
   );
   const { room, a } = duel(),
     rolls = new Set();
@@ -143,7 +143,7 @@ test("Deadeye slows every other player and their reloads while the owner remains
   room.tick(15000, 0.02);
   assert.equal(room.snapshot(15000).slow.owner, null);
 });
-test("Deadeye locks only visible enemies in the aim cone and never shoots through cover", () => {
+test("Deadeye locks only visible enemies and never shoots through cover", () => {
   const { room, a, b } = duel();
   equip(a, "revolver");
   a.ultimateCharge = 100;
@@ -439,4 +439,101 @@ test("Classic time limit resolves by surviving players, including ties", () => {
   uneven.room.spawn(extra, 8100);
   uneven.room.tick(128001, 0.01);
   assert.equal(uneven.room.snapshot().winner, uneven.b.team);
+});
+
+test("Deadeye acquires visible enemies and fires automatically without fire input, even when facing away", () => {
+  const { room, a, b, events } = duel();
+  equip(a, "revolver");
+  a.ultimateCharge = 100;
+  a.yaw = Math.PI / 2;
+  a.input = {};
+  room.ultimate(a, 8200);
+  room.tick(8220, 0.02);
+  assert.equal(a.lockTarget, b.id);
+  room.tick(8420, 0.02);
+  assert.ok(b.hp < 100);
+  assert.equal(a.inventory[0].ammo, 5);
+  assert.ok(events.some((e) => e.type === "shot" && e.id === a.id));
+  const ammo = a.inventory[0].ammo;
+  room.switchWeapon(a, 1);
+  room.tick(9000, 0.02);
+  assert.equal(a.inventory[0].ammo, ammo);
+});
+test("banana projectiles arc, volley uses loaded ammo, and barrage uses the shared ultimate meter", () => {
+  const { room, a, b, events } = duel();
+  equip(a, "banana");
+  b.x = 35;
+  assert.equal(room.shoot(a, 8200), true);
+  const rocket = [...room.projectiles.values()][0],
+    y = rocket.y;
+  room.tick(8250, 0.05);
+  assert.equal(rocket.weapon, "banana");
+  assert.ok(rocket.y < y);
+  a.inventory[0].ammo = 3;
+  assert.equal(room.special(a, 9000), true);
+  ticks(room, 9000, 30);
+  assert.equal(a.inventory[0].ammo, 0);
+  assert.equal(
+    events.filter((e) => e.type === "shot" && e.weapon === "banana").length,
+    4,
+  );
+  a.ultimateCharge = 100;
+  assert.equal(room.ultimate(a, 10000), true);
+  assert.equal(a.ultimateCharge, 0);
+  const before = events.filter(
+    (e) => e.type === "shot" && e.weapon === "banana",
+  ).length;
+  ticks(room, 10000, 80);
+  assert.equal(
+    events.filter((e) => e.type === "shot" && e.weapon === "banana").length -
+      before,
+    8,
+  );
+  assert.equal(a.inventory[0].ammo, 0);
+});
+test("sniper has a bolt-action cadence, steady scoped shots and a single piercing round that respects cover", () => {
+  const { room, a, b } = duel();
+  equip(a, "sniper");
+  a.input.aim = true;
+  a.pitch = Math.atan2(-0.6, 10);
+  assert.equal(room.special(a, 8200), true);
+  assert.ok(a.focusUntil > 8200);
+  assert.equal(room.shoot(a, 8250), true);
+  assert.equal(b.hp, 10);
+  assert.equal(room.shoot(a, 8400), false);
+  b.hp = 100;
+  const extra = room.add({ id: "extra-target" });
+  Object.assign(extra, {
+    active: true,
+    team: b.team,
+    hp: 100,
+    x: 10,
+    y: 0,
+    z: -40,
+    protectedUntil: 0,
+  });
+  a.ultimateCharge = 100;
+  assert.equal(room.ultimate(a, 9600), true);
+  assert.equal(a.piercing, true);
+  assert.equal(room.shoot(a, 9600), true);
+  assert.equal(a.piercing, false);
+  assert.equal(b.hp, 0);
+  assert.equal(extra.hp, 0);
+  const cover = room
+    .getMap()
+    .boxes.find(
+      (b) => b.kind === "container" || (b.kind === "architecture" && b.w > 6),
+    );
+  Object.assign(a, {
+    x: cover.x - 5,
+    y: 0,
+    z: cover.z,
+    yaw: -Math.PI / 2,
+    pitch: 0,
+  });
+  Object.assign(b, { hp: 100, x: cover.x + 5, y: 0, z: cover.z });
+  a.ultimateCharge = 100;
+  room.ultimate(a, 11000);
+  room.shoot(a, 11000);
+  assert.equal(b.hp, 100);
 });

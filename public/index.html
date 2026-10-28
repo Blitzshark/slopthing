@@ -3,303 +3,57 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#132330" />
-    <title>Placeholder · Arena</title>
+    <meta name="theme-color" content="#171b1e" />
+    <title>Placeholder</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three.js" } }
+    </script>
   </head>
   <body>
-    <canvas
-      id="world"
-      tabindex="0"
-      aria-label="First person multiplayer arena"
-    ></canvas>
-    <header>
-      <a class="brand" href="/">placeholder<span> / ARENA</span></a>
-      <div id="connection">CONNECTING</div>
-      <div class="header-buttons">
-        <button id="crate-button">Crates</button
-        ><button id="friends-button">Friends <kbd>P</kbd></button
-        ><button id="account-button">Sign in</button
-        ><button id="settings-button" aria-label="Settings">⚙</button>
-      </div>
-    </header>
-    <main id="menu">
-      <section class="menu-copy">
-        <div class="eyebrow">
-          <span class="live-dot"></span> FIRST-PERSON MULTIPLAYER
-        </div>
-        <h1>Team combat.<br /><em>Random loadouts.</em></h1>
-        <p class="intro">
-          Two random weapons on every respawn.<br />Play objective modes with
-          your team or join friends in a squad.
-        </p>
-        <div id="mode-options" class="mode-options"></div>
-        <button id="play" class="primary" disabled>CONNECTING…</button>
-        <p id="match-info">Loading arena…</p>
-        <div class="menu-stats">
-          <span><b>6</b> weapons</span><span><b>6</b> maps</span
-          ><span><b>4</b> team modes</span>
-        </div>
-        <div class="controls-note">
-          WASD move · Shift sprint · C crouch / slide · Space jump<br />
-          1 / 2 weapons · R reload · E scope · F ability · G ultimate · I
-          inspect<br />
-          Change controls in Settings
-        </div>
-      </section>
-      <aside class="arsenal-preview">
-        <div class="eyebrow">WEAPON DETAILS</div>
-        <div class="preview-icon">↻</div>
-        <h2 id="featured-name">Revolver</h2>
-        <p id="featured-description">
-          Six-shot revolver with Fan Fire and Deadeye.
-        </p>
-        <div class="preview-tags">
-          <span>RANDOM LOADOUTS</span><span>DESTRUCTIBLE COVER</span
-          ><span>FRIEND SQUADS</span>
-        </div>
-      </aside>
-    </main>
-    <section id="hud" hidden>
-      <div id="match-hud">
-        <div class="team-score red">
-          <span>RED</span><b id="red-score">0</b>
-        </div>
-        <div class="match-center">
-          <span id="mode-name">TEAM DEATHMATCH</span
-          ><strong id="match-time">4:00</strong><small id="map-name"></small>
-        </div>
-        <div class="team-score blue">
-          <span>BLUE</span><b id="blue-score">0</b>
+    <canvas id="game" aria-label="First person shooter"></canvas>
+    <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="hitmarker" aria-hidden="true">×</div>
+    <div id="prompt">
+      <span id="prompt-title">CLICK TO PLAY</span
+      ><small>WASD MOVE &nbsp; · &nbsp; MOUSE LOOK</small>
+    </div>
+    <div id="connection" role="status"></div>
+    <div id="damage" aria-hidden="true"></div>
+    <div id="hud" aria-label="Health and ammunition">
+      <div class="health-label">HEALTH <span id="health-value">100</span></div>
+      <div class="health-track"><div id="health-fill"></div></div>
+      <div class="weapon-row">
+        <svg
+          id="weapon-icon"
+          viewBox="0 0 180 70"
+          aria-label="Revolver silhouette"
+        >
+          <path
+            d="M9 18h91v-5h55v6h17v16h-63l-5 5H76l-3 5 12 19-10 5-24-25H28V33H9z"
+          />
+          <path
+            d="M76 38h20v14H80l-4-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="5"
+          />
+        </svg>
+        <div class="ammo">
+          <span id="ammo">6</span><span class="separator">/</span
+          ><span class="reserve">9999<span class="plus">+</span></span>
         </div>
       </div>
-      <div id="objectives"></div>
-      <div id="announcement" hidden></div>
-      <div id="crosshair"><i></i><i></i><i></i><i></i></div>
-      <div id="hitmarker" hidden>×</div>
-      <div id="damage-vignette"></div>
-      <div id="killfeed"></div>
-      <div id="health-hud">
-        <span id="team-label">RED TEAM</span
-        ><strong><b id="health">100</b><small> HP</small></strong>
-        <div class="health-track"><div id="health-fill"></div></div>
-        <small id="health-status">READY</small>
+      <div class="weapon-caption">
+        <span>REVOLVER</span><span id="weapon-status">.357 MAGNUM</span>
       </div>
-      <div id="loadout"></div>
-      <div id="ammo-hud">
-        <div id="weapon-name"></div>
-        <div id="weapon-state" hidden></div>
-        <strong id="ammo">12 <small>/ 12</small></strong>
-        <div id="reload-label">R RELOAD</div>
-      </div>
-      <div id="pickup-hint" hidden></div>
-      <div id="scope-overlay" hidden></div>
-      <div id="slow-status" hidden></div>
-      <div id="lock-status" hidden></div>
-      <div id="lock-bracket" hidden></div>
-      <div id="ultimate-hud">
-        <div>
-          <kbd id="ultimate-key">G</kbd><span id="ultimate-name">Deadeye</span
-          ><b id="ultimate-value">0%</b>
-        </div>
-        <div class="ultimate-track"><i id="ultimate-fill"></i></div>
-        <small id="special-status"></small>
-      </div>
-      <div id="stamina-hud">
-        <span>STAMINA <b id="stamina-value">100</b></span>
-        <div><i id="stamina-fill"></i></div>
-        <small id="movement-status"></small>
-      </div>
-      <section id="spectator" hidden aria-label="Teammate spectator">
-        <small id="spectate-status"></small>
-        <h2 id="spectate-name"></h2>
-        <p id="spectate-health"></p>
-        <div>
-          <button id="spectate-prev">Previous</button
-          ><button id="spectate-camera">Third person</button
-          ><button id="spectate-next">Next</button>
-        </div>
-        <small>Enemy outlines are visible while spectating.</small>
-      </section>
-      <div id="respawn" hidden>
-        <div class="eyebrow">RESPAWNING</div>
-        <h2 id="death-title">Eliminated</h2>
-        <p id="respawn-timer"></p>
-        <div class="reroll">
-          <span>↻</span> AUTOMATIC RESPAWN · RANDOM LOADOUT
-        </div>
-      </div>
-      <div id="round-results" hidden>
-        <div class="eyebrow">ROUND COMPLETE</div>
-        <h2 id="winner"></h2>
-        <p id="result-summary"></p>
-        <p id="next-round"></p>
-      </div>
-      <div id="game-actions">
-        <button id="chat-toggle">
-          Chat <span id="unread" hidden>0</span><kbd>T</kbd></button
-        ><button id="voice">Mic off <kbd>V</kbd></button
-        ><button id="score-button">Scoreboard <kbd>Tab</kbd></button
-        ><button id="menu-button">Menu <kbd>Esc</kbd></button>
-      </div>
-      <div id="voice-status"></div>
-    </section>
-    <div id="notice" role="status" hidden></div>
-    <aside id="chat-panel" class="panel" hidden>
-      <div class="panel-heading">
-        <h2>Chat</h2>
-        <button id="chat-close" aria-label="Close chat">×</button>
-      </div>
-      <div id="messages" role="log" aria-live="polite"></div>
-      <form id="chat-form">
-        <input
-          id="chat-input"
-          maxlength="240"
-          placeholder="Message…"
-          aria-label="Chat message"
-          autocomplete="off"
-        /><button>Send</button>
-      </form>
-    </aside>
-    <aside id="invitation" class="panel" hidden>
-      <h3>Squad invitation</h3>
-      <p id="invite-text"></p>
-      <button id="invite-accept" class="primary">Join squad</button
-      ><button id="invite-decline">Decline</button>
-    </aside>
-    <dialog id="crates" class="panel">
-      <div class="panel-heading">
-        <h2>Weapon finishes</h2>
-        <button data-close aria-label="Close crates">×</button>
-      </div>
-      <p>Earned crates · Weapon finishes and model skins</p>
-      <p>
-        Three starter crates. Complete a match for one crate; wins award two.
-        Play at least 30 seconds to qualify. Duplicates give salvage.
-      </p>
-      <strong id="crate-balance"></strong
-      ><button id="crate-signin">Sign in</button>
-      <div id="crate-result" aria-live="polite">
-        <p>Open a crate to reveal a finish.</p>
-      </div>
-      <div class="crate-actions">
-        <button id="crate-open" class="primary">Open crate</button
-        ><button id="crate-exchange">Exchange 5 salvage</button>
-      </div>
-      <p id="crate-error" role="status"></p>
-      <div id="crate-odds"></div>
-      <h3>Your finishes</h3>
-      <div id="finish-inventory"></div>
-    </dialog>
-    <dialog id="account" class="panel">
-      <div class="panel-heading">
-        <h2 id="account-title">Sign in</h2>
-        <button data-close aria-label="Close">×</button>
-      </div>
-      <p>Save your identity and add friends. Your weapons always reroll.</p>
-      <form id="account-form" action="/api/login" method="post">
-        <label
-          >Username<input
-            name="username"
-            autocomplete="username"
-            minlength="3"
-            maxlength="20"
-            required /></label
-        ><label
-          >Password<input
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            minlength="10"
-            maxlength="128"
-            required /></label
-        ><button id="auth-submit" class="primary">Sign in</button>
-      </form>
-      <button id="auth-switch" class="text-button">Create an account</button>
-      <section id="signed-in" hidden>
-        <p id="account-name"></p>
-        <form id="rename-form">
-          <label
-            >Change username<input
-              name="username"
-              minlength="3"
-              maxlength="20"
-              placeholder="New username"
-              required /></label
-          ><button>Change username</button>
-        </form>
-        <p id="rename-status"></p>
-        <button id="logout">Sign out</button>
-      </section>
-      <p id="auth-status" role="status"></p>
-    </dialog>
-    <dialog id="friends" class="panel">
-      <div class="panel-heading">
-        <h2>Friends & squads</h2>
-        <button data-close aria-label="Close">×</button>
-      </div>
-      <p>Squads hold up to four friends and spawn on the same team.</p>
-      <form id="friend-form">
-        <input
-          name="username"
-          placeholder="Add a friend by username"
-          aria-label="Friend username"
-          maxlength="20"
-          required
-        /><button>Add friend</button>
-      </form>
-      <p id="friend-status"></p>
-      <div id="friend-requests"></div>
-      <h3>Your friends</h3>
-      <div id="friend-list"></div>
-      <h3>In this arena</h3>
-      <div id="online-list"></div>
-      <button id="squad-leave">Leave squad</button>
-    </dialog>
-    <dialog id="settings" class="panel">
-      <div class="panel-heading">
-        <h2>Settings</h2>
-        <button data-close aria-label="Close">×</button>
-      </div>
-      <label
-        >Sensitivity<input
-          id="sensitivity"
-          type="range"
-          min="0.4"
-          max="3"
-          value="1"
-          step="0.1" /></label
-      ><label
-        >Sound volume<input
-          id="sound-volume"
-          type="range"
-          min="0"
-          max="1"
-          value="0.4"
-          step="0.05" /></label
-      ><label
-        ><input id="mouse-free" type="checkbox" /> Free mouse (right-drag to
-        look)</label
-      >
-      <p>
-        On every respawn both weapon slots reroll. Pickups replace your selected
-        slot. Reserve ammunition is unlimited; magazines still need reloading.
-      </p>
-      <h3>Controls</h3>
-      <div id="bindings-list"></div>
-      <button id="reset-bindings">Reset controls</button>
-      <h3>Vote for the next mode</h3>
-      <div id="mode-votes"></div>
-      <button id="reload-latest">Reload latest version</button>
-      <p id="version-label"></p>
-    </dialog>
-    <dialog id="scoreboard" class="panel">
-      <div class="panel-heading">
-        <h2>Scoreboard</h2>
-        <button data-close aria-label="Close">×</button>
-      </div>
-      <div id="score-teams"></div>
-    </dialog>
+    </div>
+    <div id="controls">
+      R RELOAD &nbsp;&nbsp; I INSPECT &nbsp;&nbsp; RMB AIM &nbsp;&nbsp; SHIFT
+      SPRINT &nbsp;&nbsp; C CROUCH &nbsp;&nbsp; SPACE JUMP
+    </div>
+    <div id="respawn" role="status"></div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

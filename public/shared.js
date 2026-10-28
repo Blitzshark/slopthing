@@ -1,5 +1,5 @@
 export const RESPAWN_DELAY = 2000;
-export const VERSION = "1.1.0";
+export const VERSION = "1.2.0";
 export const TEAM_COLORS = { red: "#f4876e", blue: "#74c5e9" };
 export const DEFAULT_APPEARANCE = {
   skin: "#bc8d69",
@@ -16,6 +16,13 @@ export function appearance(value = {}) {
   );
 }
 export const MODES = [
+  {
+    id: "classic",
+    name: "Classic",
+    short: "CLASSIC",
+    goal: "One life per round. Eliminate the other team. Spectate teammates after death.",
+    target: 1,
+  },
   {
     id: "tdm",
     name: "Team Deathmatch",

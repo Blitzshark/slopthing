@@ -1,3 +1,4 @@
+import { canSpectate, selectSpectator } from "./spectator.js";
 import { createBindings } from "./controls.js";
 import { createRenderer } from "./render.js";
 import {
@@ -53,6 +54,23 @@ let socket,
   friendRefresh = 0,
   audio = null,
   noiseBuffer = null;
+let spectateId = null,
+  spectateMode = "third";
+function spectator(step = 0) {
+  const target = selectSpectator(state, self, spectateId, step);
+  spectateId = target?.id || null;
+  return { target, mode: spectateMode };
+}
+function cycleSpectator(step) {
+  if (canSpectate(state, self)) spectator(step);
+}
+function toggleSpectatorCamera() {
+  if (canSpectate(state, self))
+    spectateMode = spectateMode === "first" ? "third" : "first";
+}
+$("#spectate-prev").onclick = () => cycleSpectator(-1);
+$("#spectate-next").onclick = () => cycleSpectator(1);
+$("#spectate-camera").onclick = toggleSpectatorCamera;
 let settings = { sensitivity: 1, volume: 0.4, mouseFree: false };
 try {
   settings = {
@@ -776,6 +794,9 @@ document.addEventListener("keydown", (e) => {
   )
     return;
   const actions = {
+    spectatePrevious: () => cycleSpectator(-1),
+    spectateNext: () => cycleSpectator(1),
+    spectateCamera: toggleSpectatorCamera,
     friends: () => open("friends"),
     scoreboard: () => open("scoreboard"),
     voice: () => voice.toggle(),
@@ -846,6 +867,11 @@ canvas.addEventListener("pointerdown", (e) => {
     canvas.requestPointerLock().catch(() => {});
     return;
   }
+  if (canSpectate(state, self)) {
+    if (e.button === 0) cycleSpectator(1);
+    if (e.button === 2) toggleSpectatorCamera();
+    return;
+  }
   if (e.button === 0) {
     fire = true;
     graphics.view.cancelInspect();
@@ -881,7 +907,8 @@ canvas.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
-    if (self?.inventory?.length)
+    if (canSpectate(state, self)) cycleSpectator(e.deltaY > 0 ? 1 : -1);
+    else if (self?.inventory?.length)
       send({ type: "slot", slot: (self.slot + 1) % 2 });
   },
   { passive: false },
@@ -905,7 +932,7 @@ function updateHud() {
   $("#announcement").textContent =
     `${Math.max(1, Math.ceil((state.starts - now) / 1000))}`;
   $("#objectives").replaceChildren();
-  if (state.mode !== "tdm")
+  if (state.mode === "frontlines" || state.mode === "secure")
     for (const [i, z] of state.zones.entries()) {
       const d = document.createElement("div");
       d.className =
@@ -978,7 +1005,27 @@ Change controls in Settings`;
       $("#loadout").append(b);
     });
   }
-  $("#respawn").hidden = self.hp > 0 || state.phase === "results";
+  const watching = canSpectate(state, self),
+    spec = spectator();
+  document.body.classList.toggle("spectating", watching);
+  $("#spectator").hidden = !watching;
+  $("#spectate-name").textContent = spec.target
+    ? spec.target.username
+    : "No surviving teammates";
+  $("#spectate-status").textContent = self.waitingRound
+    ? "Waiting for the next round"
+    : "Eliminated · Return next round";
+  $("#spectate-health").textContent = spec.target
+    ? `${spec.target.hp} HP`
+    : "Waiting for round results";
+  $("#spectate-camera").textContent =
+    `${bindings.label("spectateCamera")} · ${spectateMode === "first" ? "First person" : "Third person"}`;
+  $("#spectate-prev").textContent =
+    `${bindings.label("spectatePrevious")} · Previous`;
+  $("#spectate-next").textContent = `${bindings.label("spectateNext")} · Next`;
+  $("#spectate-prev").disabled = $("#spectate-next").disabled = !spec.target;
+  $("#respawn").hidden =
+    state.mode === "classic" || self.hp > 0 || state.phase === "results";
   $("#respawn-timer").textContent =
     `Automatic respawn in ${Math.max(0, Math.ceil((self.respawnAt - now) / 1000))} seconds.`;
   $("#crosshair").hidden = self.hp <= 0;
@@ -1072,6 +1119,7 @@ function frame(now) {
     pitch,
     aim,
     now: Date.now() + offset,
+    spectator: spectator(),
   });
   if (invite && Date.now() + offset > invite.expires) {
     invite = null;

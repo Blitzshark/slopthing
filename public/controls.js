@@ -18,6 +18,9 @@ export const DEFAULT_BINDINGS = {
   friends: "KeyP",
   chat: "KeyT",
   voice: "KeyV",
+  spectatePrevious: "ArrowLeft",
+  spectateNext: "ArrowRight",
+  spectateCamera: "KeyB",
 };
 export const ACTION_LABELS = {
   forward: "Move forward",
@@ -39,6 +42,9 @@ export const ACTION_LABELS = {
   friends: "Friends",
   chat: "Chat",
   voice: "Voice",
+  spectatePrevious: "Previous teammate",
+  spectateNext: "Next teammate",
+  spectateCamera: "Spectator camera",
 };
 export const keyLabel = (code) =>
   code

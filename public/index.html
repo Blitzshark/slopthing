@@ -37,7 +37,7 @@
         <p id="match-info">Loading arena…</p>
         <div class="menu-stats">
           <span><b>3</b> weapons</span><span><b>4</b> maps</span
-          ><span><b>3</b> team modes</span>
+          ><span><b>4</b> team modes</span>
         </div>
         <div class="controls-note">
           WASD move · Shift sprint · C crouch / slide · Space jump<br />
@@ -108,6 +108,17 @@
         <div><i id="stamina-fill"></i></div>
         <small id="movement-status"></small>
       </div>
+      <section id="spectator" hidden aria-label="Teammate spectator">
+        <small id="spectate-status"></small>
+        <h2 id="spectate-name"></h2>
+        <p id="spectate-health"></p>
+        <div>
+          <button id="spectate-prev">Previous</button
+          ><button id="spectate-camera">Third person</button
+          ><button id="spectate-next">Next</button>
+        </div>
+        <small>Enemy outlines are visible while spectating.</small>
+      </section>
       <div id="respawn" hidden>
         <div class="eyebrow">RESPAWNING</div>
         <h2 id="death-title">Eliminated</h2>

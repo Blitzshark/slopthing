@@ -20,6 +20,8 @@ const files = new Map([
     "shared.js",
     "maps.js",
     "controls.js",
+    "spectator.js",
+    "ragdoll.js",
     "render.js",
     "viewmodels.js",
     "voice.js",

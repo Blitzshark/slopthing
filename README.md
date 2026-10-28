@@ -54,6 +54,7 @@ Deaths automatically respawn after two seconds with two new random weapons. Heal
 
 Four original map families—Freight Depot, Rooftops, Desert Outpost and Lunar Base—rotate without consecutive repeats. Seeded layouts contain roughly 70 cover pieces and structures, ramps, raised platforms, pickups and lunar jump pads. Structural boundaries remain intact when cover is destroyed.
 
+- **Classic:** single-life elimination with teammate spectating; return at the next round.
 - **Team Deathmatch:** first team to 40 eliminations, or highest score at the time limit.
 - **Frontlines:** capture the active sector and push it to the enemy base.
 - **Secure:** capture three zones; held zones score toward 180 points.
@@ -87,3 +88,9 @@ npm test
 ```
 
 Tests cover the three-weapon restriction, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.
+
+### Classic mode
+
+Classic is a single-life elimination round with a two-minute time limit. Eliminate the opposing team to win; at the time limit the team with more survivors wins, with equal survivor counts producing a draw. Players joining an active round wait until the next round. Classic continues into another Classic round unless players vote for another mode.
+
+Deaths leave physics ragdolls. While dead, use Left/Right arrows or the mouse wheel to cycle living teammates, and B to switch between first-person and third-person views. On-screen spectator buttons also work, and the three keyboard controls can be changed in Settings. The spectator automatically switches when a target dies or leaves. Enemy outlines are visible through cover while spectating in Classic and disappear when you return to play. Other modes keep automatic respawns.

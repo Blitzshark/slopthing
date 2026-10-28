@@ -1,3 +1,5 @@
+import { createRagdoll, stepRagdoll, RAGDOLL_BONES } from "./ragdoll.js";
+import { canSpectate } from "./spectator.js";
 import * as T from "/vendor/three.js";
 import { createMap } from "./maps.js";
 import {
@@ -63,10 +65,13 @@ export function createRenderer(canvas) {
     coins = new Map(),
     zones = new Map(),
     effects = [],
+    bodies = new Map(),
     view = createViewmodel(renderer);
   scene.environment = view.environment;
   let selfId = null,
-    lastMapKey = "";
+    lastMapKey = "",
+    observedId = null,
+    observedShot = 0;
   const effectMaterial = (color) =>
     new T.MeshBasicMaterial({
       color,
@@ -551,7 +556,30 @@ export function createRenderer(canvas) {
     const name = textSprite(p.username, team, 2.3);
     name.position.y = 2.15;
     g.add(name);
-    g.userData = { limbs, name, weapon: null, weaponId: null };
+    const outlines = [];
+    g.traverse((part) => {
+      if (part.isMesh) outlines.push(part);
+    });
+    const outlineMaterial = new T.MeshBasicMaterial({
+      color: "#ff765f",
+      side: T.BackSide,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.85,
+    });
+    outlineMaterial.userData.owned = true;
+    const hulls = outlines.map((part) => {
+      const hull = new T.Mesh(part.geometry.clone(), outlineMaterial);
+      hull.position.copy(part.position);
+      hull.rotation.copy(part.rotation);
+      hull.scale.copy(part.scale).multiplyScalar(1.12);
+      hull.renderOrder = 30;
+      hull.visible = false;
+      part.parent.add(hull);
+      return hull;
+    });
+    g.userData = { limbs, name, hulls, weapon: null, weaponId: null };
     scene.add(g);
     return g;
   }
@@ -586,9 +614,60 @@ export function createRenderer(canvas) {
       o.state = p;
     }
   }
+  function clearBodies() {
+    for (const o of bodies.values()) {
+      scene.remove(o.model);
+      dispose(o.model);
+    }
+    bodies.clear();
+  }
+  let bodyRound = null;
+  function deathBody(p) {
+    const physics = createRagdoll(p),
+      model = new T.Group();
+    const look = { ...DEFAULT_APPEARANCE, ...p.appearance };
+    const segments = RAGDOLL_BONES.map(([a, b, r, color]) => {
+      const part = mesh(model, new T.CylinderGeometry(r, r, 1, 8), look[color]);
+      part.castShadow = true;
+      return { a, b, part };
+    });
+    const head = ball(model, 0.23, look.skin);
+    const helmet = ball(model, 0.235, look.hair, 0, 0, 0, 1, 0.55, 1);
+    const shoes = [10, 12].map((index) => ({
+      index,
+      part: ball(model, 0.13, "#394c59", 0, 0, 0, 1, 0.65, 1.5),
+    }));
+    scene.add(model);
+    return {
+      physics,
+      model,
+      segments,
+      head,
+      helmet,
+      shoes,
+      serial: p.spawnSerial,
+    };
+  }
   function ingest(state, id) {
     selfId = id;
     syncMap(state);
+    if (bodyRound !== state.round || state.mode !== "classic") {
+      clearBodies();
+      bodyRound = state.round;
+    }
+    for (const [key, body] of bodies) {
+      const p = state.players.find((p) => p.id === key);
+      if (!p || p.hp > 0 || body.serial !== p.spawnSerial) {
+        scene.remove(body.model);
+        dispose(body.model);
+        bodies.delete(key);
+      }
+    }
+    if (state.mode === "classic")
+      for (const p of state.players) {
+        if (p.hp <= 0 && p.deathAt && !p.waitingRound && !bodies.has(p.id))
+          bodies.set(p.id, deathBody(p));
+      }
     const ids = new Set(state.players.map((p) => p.id));
     for (const [id, o] of models)
       if (!ids.has(id)) {
@@ -597,7 +676,6 @@ export function createRenderer(canvas) {
         models.delete(id);
       }
     for (const p of state.players) {
-      if (p.id === id) continue;
       let o = models.get(p.id);
       const key = JSON.stringify(p.appearance) + p.team;
       if (!o || o.look !== key) {
@@ -697,7 +775,9 @@ export function createRenderer(canvas) {
         zones.set(z.id, o);
       }
       o.model.position.set(z.x, groundAt(map, z.x, z.z), z.z);
-      o.model.visible = state.mode === "secure" || i === state.front;
+      o.model.visible =
+        state.mode === "secure" ||
+        (state.mode === "frontlines" && i === state.front);
       o.ring.material = material(z.owner ? TEAM_COLORS[z.owner] : "#e5d5a1");
       o.model.userData.contested = z.contested;
     }
@@ -790,6 +870,27 @@ export function createRenderer(canvas) {
     const time = performance.now() / 1000,
       now = options.now || Date.now();
     if (!map) return;
+    const spectating = canSpectate(state, self);
+    const watched = spectating ? options.spectator?.target : null;
+    for (const o of bodies.values()) {
+      stepRagdoll(o.physics, map, dt);
+      const points = o.physics.points;
+      for (const { a, b, part } of o.segments) {
+        const start = new T.Vector3(points[a].x, points[a].y, points[a].z),
+          end = new T.Vector3(points[b].x, points[b].y, points[b].z);
+        part.position.copy(start).add(end).multiplyScalar(0.5);
+        part.scale.y = start.distanceTo(end);
+        part.quaternion.setFromUnitVectors(
+          new T.Vector3(0, 1, 0),
+          end.sub(start).normalize(),
+        );
+      }
+      o.head.position.set(points[2].x, points[2].y, points[2].z);
+      o.helmet.position.copy(o.head.position);
+      o.helmet.position.y += 0.1;
+      for (const { index, part } of o.shoes)
+        part.position.set(points[index].x, points[index].y, points[index].z);
+    }
     for (const o of models.values()) {
       const p = o.state;
       const target = new T.Vector3(p.x, p.y - (p.crouch ? 0.35 : 0), p.z);
@@ -813,7 +914,20 @@ export function createRenderer(canvas) {
       limbs[3].rotation.x = -0.8 + p.pitch * 0.5;
       o.model.userData.name.visible =
         p.team === self?.team || Math.hypot(p.x - local.x, p.z - local.z) < 12;
-      o.model.visible = p.hp > 0 || now < p.respawnAt;
+      const hideFirstPerson =
+        watched?.id === p.id && options.spectator?.mode === "first";
+      o.model.visible =
+        (p.id !== selfId || self?.hp <= 0) &&
+        !hideFirstPerson &&
+        (state.mode === "classic" ? p.hp > 0 : p.hp > 0 || now < p.respawnAt);
+      o.model.userData.name.visible =
+        p.hp > 0 &&
+        !spectating &&
+        p.id !== selfId &&
+        (p.team === self?.team ||
+          Math.hypot(p.x - local.x, p.z - local.z) < 12);
+      for (const hull of o.model.userData.hulls)
+        hull.visible = spectating && p.hp > 0 && p.team !== self.team;
     }
     for (const o of shots.values()) {
       const p = o.state;
@@ -869,7 +983,53 @@ export function createRenderer(canvas) {
         e.model.rotation.x += dt * 5;
       }
     }
-    if (self?.active) {
+    if (watched) {
+      const position =
+        models.get(watched.id)?.model.position ||
+        new T.Vector3(watched.x, watched.y, watched.z);
+      const eye = new T.Vector3(
+        position.x,
+        watched.y + (watched.crouch ? 1.15 : 1.6),
+        position.z,
+      );
+      const first = options.spectator.mode === "first";
+      camera.rotation.set(watched.pitch, watched.yaw, 0);
+      const offset = new T.Vector3(0, 0.65, 4.3).applyEuler(camera.rotation);
+      let distance = offset.length();
+      if (!first) {
+        // Keep the chase camera in front of walls and cover.
+        const ray = new T.Raycaster(
+          eye,
+          offset.clone().normalize(),
+          0,
+          distance,
+        );
+        // Text sprites require a camera for raycasting; only solid meshes block the view.
+        ray.camera = camera;
+        const hit = ray
+          .intersectObjects(
+            [...blocks.values()].filter((o) => o.visible),
+            true,
+          )
+          .find((hit) => hit.object.isMesh);
+        if (hit) distance = Math.max(0.15, hit.distance - 0.2);
+      }
+      camera.position.copy(eye);
+      if (!first) {
+        camera.position.addScaledVector(offset.normalize(), distance);
+        camera.lookAt(eye);
+      }
+      camera.fov = 78;
+    } else if (spectating) {
+      const body = bodies.get(self.id),
+        point = body?.physics.points[0];
+      camera.position.set(
+        point?.x ?? self.x,
+        (point?.y ?? self.y) + 3,
+        (point?.z ?? self.z) + 4,
+      );
+      camera.lookAt(point?.x ?? self.x, point?.y ?? self.y, point?.z ?? self.z);
+    } else if (self?.active) {
       const eye = self.hp > 0 ? (self.crouch ? 1.15 : 1.6) : 0.65;
       const desiredY = local.y + eye;
       camera.position.x = local.x;
@@ -904,14 +1064,30 @@ export function createRenderer(canvas) {
       }
     }
     renderer.render(scene, camera);
-    if (self?.active && self.hp > 0)
-      view.render(self, {
-        dt,
-        time,
-        aim: options.aim,
-        moving: Math.hypot(local.vx || 0, local.vz || 0) > 1,
-        now,
-      });
+    const firstPersonSpectator = watched && options.spectator.mode === "first";
+    if (firstPersonSpectator) {
+      if (observedId === watched.id && observedShot !== watched.shotSerial)
+        view.fire();
+      observedId = watched.id;
+      observedShot = watched.shotSerial;
+    } else observedId = null;
+    if ((self?.active && self.hp > 0) || firstPersonSpectator)
+      view.render(
+        firstPersonSpectator
+          ? {
+              ...watched,
+              inventory: [{ id: watched.weapon, ammo: 0, reloading: 0 }],
+              slot: 0,
+            }
+          : self,
+        {
+          dt,
+          time,
+          aim: firstPersonSpectator ? false : options.aim,
+          moving: Math.hypot(local.vx || 0, local.vz || 0) > 1,
+          now,
+        },
+      );
   }
   function groundAtRender(x, z) {
     let h = 0;

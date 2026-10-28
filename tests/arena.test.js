@@ -388,3 +388,48 @@ test("nerfed bots still approach distant opponents instead of waiting for spawn 
   assert.equal(bot.input.fire, false);
   assert.ok(bot.x > -44);
 });
+
+test("Classic deaths wait for the next round, team wipes finish it, and late joins cannot gain an extra life", () => {
+  const { room, a, b } = duel("classic");
+  const teammate = room.add({ id: "teammate" });
+  teammate.active = true;
+  teammate.team = b.team;
+  room.spawn(teammate, 8100);
+  equip(a, "revolver");
+  for (const time of [8200, 8600, 9000]) room.shoot(a, time);
+  assert.equal(b.hp, 0);
+  assert.equal(b.respawnAt, 0);
+  assert.equal(b.deathAt, 8600);
+  assert.ok(Number.isFinite(b.deathVelocity.x));
+  room.tick(12000, 0.02);
+  assert.equal(b.hp, 0);
+  assert.equal(room.snapshot().phase, "active");
+  const late = room.add({ id: "late" });
+  room.join(late, "classic", 12000);
+  assert.equal(late.hp, 0);
+  assert.equal(late.waitingRound, true);
+  teammate.hp = 0;
+  room.tick(12100, 0.02);
+  assert.equal(room.snapshot().phase, "results");
+  assert.equal(room.snapshot().winner, a.team);
+  room.tick(22200, 0.02);
+  assert.equal(room.getMode(), "classic");
+  assert.equal(b.hp, 100);
+  assert.equal(late.hp, 100);
+  assert.equal(b.deathAt, 0);
+  assert.equal(late.waitingRound, false);
+});
+
+test("Classic time limit resolves by surviving players, including ties", () => {
+  const tie = duel("classic");
+  tie.room.tick(128001, 0.01);
+  assert.equal(tie.room.snapshot().phase, "results");
+  assert.equal(tie.room.snapshot().winner, "draw");
+  const uneven = duel("classic");
+  const extra = uneven.room.add({ id: "extra" });
+  extra.active = true;
+  extra.team = uneven.b.team;
+  uneven.room.spawn(extra, 8100);
+  uneven.room.tick(128001, 0.01);
+  assert.equal(uneven.room.snapshot().winner, uneven.b.team);
+});

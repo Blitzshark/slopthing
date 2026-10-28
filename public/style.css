@@ -1172,3 +1172,46 @@ body.playing header #connection {
 .controls-note {
   white-space: pre-line;
 }
+
+#spectator {
+  position: absolute;
+  bottom: 145px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 340px;
+  max-width: 95vw;
+  padding: 12px 18px;
+  text-align: center;
+  background: rgba(14, 23, 29, 0.92);
+  border: 1px solid #829ba6;
+  border-radius: 8px;
+  pointer-events: auto;
+}
+#spectator h2 {
+  margin: 5px 0;
+  font-size: 20px;
+}
+#spectator p {
+  margin: 4px 0 10px;
+}
+#spectator small {
+  display: block;
+  color: #bacbd2;
+  font-size: 11px;
+}
+#spectator button {
+  padding: 8px;
+  margin: 2px;
+  font-size: 12px;
+}
+#spectator div {
+  margin-bottom: 8px;
+}
+
+.spectating #health-hud,
+.spectating #ammo-hud,
+.spectating #loadout,
+.spectating #stamina-hud,
+.spectating #ultimate-hud {
+  display: none;
+}

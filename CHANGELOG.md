@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — Classic elimination and spectating
+
+- Added Classic: one life per round, team elimination, a two-minute limit, and next-round respawns. Late joins wait for the next round.
+- Classic deaths leave jointed ragdolls with gravity, impact momentum, and cover collisions.
+- Dead Classic players can spectate living teammates in first or third person, cycle targets, and see enemy outlines through cover.
+- Added saved spectator controls: arrow keys cycle teammates and B switches camera. Mouse wheel and on-screen buttons also work.
+- Other modes retain automatic respawns without spectator outlines.
+
 ## 1.1.0 — Weapon abilities and movement
 
 - Replaced the arsenal with Revolver, RPG and Marksman Revolver. Each life rolls two distinct weapons.

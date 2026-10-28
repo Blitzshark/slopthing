@@ -116,6 +116,11 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     p.team = teamFor(p);
     p.active = true;
     spawn(p, now);
+    if (mode === "classic" && phase === "active") {
+      p.hp = 0;
+      p.respawnAt = 0;
+      p.waitingRound = true;
+    }
     event("joined", { id: p.id, name: p.username, team: p.team });
   }
   function spawn(p, now) {
@@ -144,6 +149,8 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       slot: 0,
       inventory: inventory(),
       respawnAt: 0,
+      deathAt: 0,
+      waitingRound: false,
       protectedUntil: now + 1800,
       lastHit: 0,
       shotAt: 0,
@@ -183,12 +190,16 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       const votes = [...players.values()]
         .filter((p) => p.active && !p.bot && p.vote)
         .map((p) => p.vote);
-      mode = votes.length ? choose(votes) : choose(MODES).id;
+      mode = votes.length
+        ? choose(votes)
+        : mode === "classic"
+          ? "classic"
+          : choose(MODES).id;
       round++;
     }
     phase = "countdown";
     starts = now + 7000;
-    ends = starts + 240000;
+    ends = starts + (mode === "classic" ? 120000 : 240000);
     scores = { red: 0, blue: 0 };
     front = 2;
     winner = null;
@@ -331,7 +342,13 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     }
     if (target.hp <= 0) {
       target.deaths++;
-      target.respawnAt = now + RESPAWN_DELAY;
+      target.respawnAt = mode === "classic" ? 0 : now + RESPAWN_DELAY;
+      target.deathAt = now;
+      target.deathVelocity = {
+        x: (target.vx || 0) + (target.knockX || 0),
+        y: Math.max(2, target.vy || 0),
+        z: (target.vz || 0) + (target.knockZ || 0),
+      };
       target.input = {};
       target.rideRocket = null;
       target.fan = null;
@@ -775,7 +792,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
         )[0],
       enemy = enemyNear(eye, p, 45),
       goal =
-        mode === "tdm"
+        mode === "tdm" || mode === "classic"
           ? nearest
           : mode === "frontlines"
             ? zones[clamp(front, 0, 4)]
@@ -874,7 +891,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
   }
   function tick(now, dt) {
     dt = clamp(dt, 0, 0.05);
-    fillBots(now);
+    if (!(mode === "classic" && phase === "active")) fillBots(now);
     if (phase === "waiting") return;
     if (phase === "results") {
       if (now >= ends) start(now, true);
@@ -884,7 +901,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     for (const p of players.values()) {
       if (!p.active) continue;
       if (p.hp <= 0) {
-        if (now >= p.respawnAt) spawn(p, now);
+        if (mode !== "classic" && now >= p.respawnAt) spawn(p, now);
         continue;
       }
       if (p.bot) botInput(p, now);
@@ -1030,7 +1047,28 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     for (const [id, p] of pickups)
       if (p.expires && now > p.expires) pickups.delete(id);
     if (phase === "active") {
-      if (mode !== "tdm")
+      if (mode === "classic") {
+        const alive = [...players.values()].filter((p) => p.active && p.hp > 0);
+        const red = alive.filter((p) => p.team === "red").length;
+        const blue = alive.filter((p) => p.team === "blue").length;
+        if (!red || !blue || now >= ends) {
+          const team =
+            !red && !blue
+              ? "draw"
+              : !red
+                ? "blue"
+                : !blue
+                  ? "red"
+                  : red === blue
+                    ? "draw"
+                    : red > blue
+                      ? "red"
+                      : "blue";
+          if (team !== "draw") scores[team] = 1;
+          finish(now, team);
+        }
+      }
+      if (mode === "frontlines" || mode === "secure")
         for (const [i, z] of zones.entries()) {
           if (mode === "frontlines" && i !== front) continue;
           const inside = [...players.values()].filter(
@@ -1125,6 +1163,9 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
           shotSerial: p.shotSerial,
           spawnSerial: p.spawnSerial,
           respawnAt: p.respawnAt,
+          deathAt: p.deathAt,
+          deathVelocity: p.deathVelocity,
+          waitingRound: !!p.waitingRound,
           protectedUntil: p.protectedUntil,
           crouch: !!p.crouching,
           stamina: p.stamina,

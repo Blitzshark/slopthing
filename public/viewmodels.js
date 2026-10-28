@@ -1,3 +1,4 @@
+import { finishById } from "./cosmetics.js";
 import { batchStatic } from "./batching.js";
 import { spring, inspectPose } from "./animation.js";
 import * as T from "/vendor/three.js";
@@ -141,7 +142,101 @@ export function weaponModel(id) {
     dark = "#202a30",
     bright = "#a6afb4",
     brass = "#c1a568";
-  if (w.id === "sniper") {
+  if (w.id === "smg") {
+    metalize(
+      rounded(g, 0.115, 0.17, 0.43, "#536568", 0, 0.01, -0.22, 0.025),
+      "#536568",
+      0.4,
+    );
+    rounded(g, 0.1, 0.12, 0.24, dark, 0, -0.05, -0.48, 0.02);
+    metalize(tube(g, 0.026, 0.27, steel, 0, 0.035, -0.65), steel);
+    metalize(tube(g, 0.042, 0.07, dark, 0, 0.035, -0.81), dark);
+    tube(g, 0.015, 0.008, "#111c21", 0, 0.035, -0.852);
+    for (let i = 0; i < 6; i++)
+      rounded(g, 0.125, 0.012, 0.022, dark, 0, 0.11, -0.42 + i * 0.043, 0.003);
+    const grip = rounded(
+      g,
+      0.095,
+      0.23,
+      0.12,
+      "#26373b",
+      0,
+      -0.17,
+      -0.02,
+      0.022,
+    );
+    grip.rotation.x = -0.18;
+    const magazine = rounded(
+      g,
+      0.073,
+      0.29,
+      0.12,
+      "#44555b",
+      0,
+      -0.23,
+      -0.24,
+      0.015,
+    );
+    g.userData.magazine = magazine;
+    g.userData.magazineBase = -0.23;
+    for (const side of [-1, 1])
+      rounded(g, 0.016, 0.06, 0.25, steel, side * 0.075, -0.02, 0.18, 0.008);
+    rounded(g, 0.16, 0.2, 0.045, dark, 0, -0.04, 0.31, 0.02);
+    for (const z of [-0.52, -0.02])
+      rounded(g, 0.035, 0.05, 0.035, dark, 0, 0.12, z, 0.006);
+    rounded(g, 0.018, 0.018, 0.018, "#c0d0c7", 0, 0.15, -0.52, 0.003);
+    const bolt = rounded(
+      g,
+      0.03,
+      0.03,
+      0.07,
+      steel,
+      0.075,
+      0.035,
+      -0.19,
+      0.006,
+    );
+    g.userData.bolt = bolt;
+    g.userData.boltBase = -0.19;
+  } else if (w.id === "shotgun") {
+    metalize(
+      rounded(g, 0.13, 0.15, 0.32, "#65716e", 0, 0.02, -0.14, 0.024),
+      "#65716e",
+      0.33,
+    );
+    metalize(tube(g, 0.036, 0.67, steel, 0, 0.055, -0.64), "#677673");
+    tube(g, 0.026, 0.02, "#111c1e", 0, 0.055, -0.985);
+    metalize(tube(g, 0.027, 0.55, steel, 0, -0.035, -0.58), steel);
+    const pump = rounded(
+      g,
+      0.13,
+      0.115,
+      0.29,
+      "#554b3a",
+      0,
+      -0.035,
+      -0.5,
+      0.025,
+    );
+    g.userData.pump = pump;
+    for (let i = 0; i < 7; i++)
+      rounded(
+        pump,
+        0.14,
+        0.008,
+        0.012,
+        "#302f27",
+        0,
+        0,
+        -0.11 + i * 0.035,
+        0.003,
+      );
+    const grip = rounded(g, 0.1, 0.18, 0.14, "#534a39", 0, -0.12, 0.04, 0.025);
+    grip.rotation.x = -0.22;
+    rounded(g, 0.1, 0.13, 0.37, "#635943", 0, -0.04, 0.25, 0.03);
+    rounded(g, 0.14, 0.2, 0.04, dark, 0, -0.05, 0.44, 0.015);
+    rounded(g, 0.025, 0.03, 0.025, "#cd684d", 0, 0.105, -0.9, 0.005);
+  } else if (w.id === "sniper") {
     metalize(
       rounded(g, 0.12, 0.13, 0.56, "#586461", 0, 0.015, -0.2),
       "#687775",
@@ -499,8 +594,22 @@ export function weaponModel(id) {
   g.userData.weapon = w;
   return g;
 }
-export function worldWeaponModel(id) {
-  const g = weaponModel(id);
+export function applyFinish(root, id) {
+  const finish = finishById(id);
+  if (!finish) return root;
+  root.traverse((m) => {
+    if (m.isMesh && m.material?.metalness > 0.4) {
+      m.material = m.material.clone();
+      m.material.color.lerp(new T.Color(finish.color), 0.72);
+      m.material.metalness = finish.metalness;
+      m.material.roughness = finish.roughness;
+      m.material.userData.owned = true;
+    }
+  });
+  return root;
+}
+export function worldWeaponModel(id, finish) {
+  const g = applyFinish(weaponModel(id), finish);
   g.userData.savedDrawCalls = batchStatic(g, [g], true);
   return g;
 }
@@ -688,6 +797,7 @@ export function createViewmodel(renderer) {
   }
   let model = null,
     id = "",
+    finishId = null,
     kick = 0,
     kickVelocity = 0,
     inspectAt = -Infinity,
@@ -708,6 +818,9 @@ export function createViewmodel(renderer) {
     slideAmount = 0,
     inspectRotation = new T.Vector3(),
     sniperEjected = 0,
+    landOffset = 0,
+    landVelocity = 0,
+    lastGrounded = true,
     transition = 0;
   const smooth = (a, b, t) => a + (b - a) * t;
   function arm(sleeve, wrist, elbow) {
@@ -724,7 +837,16 @@ export function createViewmodel(renderer) {
     rig,
     weaponRoot,
     fire() {
-      kickVelocity += 4.2;
+      kickVelocity +=
+        id === "smg"
+          ? 0.95
+          : id === "shotgun"
+            ? 5.2
+            : id === "sniper"
+              ? 4.8
+              : id === "rpg" || id === "banana"
+                ? 5.5
+                : 3.5;
       flashUntil = performance.now() + 75;
       inspectAt = -Infinity;
     },
@@ -759,7 +881,7 @@ export function createViewmodel(renderer) {
       const item = self.inventory?.[self.slot];
       if (!item) return;
       const w = weaponById(item.id);
-      if (id !== w.id) {
+      if (id !== w.id || finishId !== (self.finish || null)) {
         for (const c of cases) {
           rig.remove(c.model);
           dispose(c.model);
@@ -771,7 +893,8 @@ export function createViewmodel(renderer) {
           weaponRoot.remove(model);
           dispose(model);
         }
-        model = weaponModel(w.id);
+        model = applyFinish(weaponModel(w.id), self.finish);
+        finishId = self.finish || null;
         weaponRoot.add(model);
         id = w.id;
         transition = 1;
@@ -803,6 +926,9 @@ export function createViewmodel(renderer) {
       swayX = smooth(swayX, Math.max(-0.06, Math.min(0.06, -turn * 0.45)), t);
       swayY = smooth(swayY, Math.max(-0.04, Math.min(0.04, -tilt * 0.4)), t);
       [kick, kickVelocity] = spring(kick, kickVelocity, dt, 15);
+      if (self.grounded && !lastGrounded) landVelocity = -0.8;
+      lastGrounded = self.grounded;
+      [landOffset, landVelocity] = spring(landOffset, landVelocity, dt, 14);
       sprintAmount = smooth(sprintAmount, self.sprinting && !aim ? 1 : 0, t);
       slideAmount = smooth(slideAmount, self.sliding ? 1 : 0, t);
       for (const [axis, key] of [
@@ -836,7 +962,8 @@ export function createViewmodel(renderer) {
             sprintAmount * 0.1 +
             bob +
             swayY +
-            (inspection.y || 0),
+            (inspection.y || 0) +
+            landOffset,
           t,
         ),
         smooth(weaponRoot.position.z, pz + kick * 0.6 + (inspection.z || 0), t),
@@ -875,14 +1002,24 @@ export function createViewmodel(renderer) {
         model.userData.payload.visible = !!item.ammo || reload > 0.65;
         model.userData.payload.position.z = -0.9 + (inspection.payload || 0);
       }
-      const boltCycle = sniper
-        ? Math.sin(clamp01((real - (flashUntil - 75) - 180) / 600) * Math.PI)
-        : 0;
+      const boltCycle =
+        w.id === "smg"
+          ? Math.sin(clamp01((real - (flashUntil - 75)) / 80) * Math.PI)
+          : sniper || w.id === "shotgun"
+            ? Math.sin(
+                clamp01((real - (flashUntil - 75) - 180) / 600) * Math.PI,
+              )
+            : 0;
+      if (model.userData.pump)
+        model.userData.pump.position.z = -0.5 + boltCycle * 0.16;
       if (model.userData.bolt) {
         model.userData.bolt.position.z =
-          -0.02 + 0.13 * Math.max(boltCycle, inspection.bolt || 0);
+          (model.userData.boltBase || -0.02) +
+          (w.id === "smg" ? 0.05 : 0.13) *
+            Math.max(boltCycle, inspection.bolt || 0);
         model.userData.bolt.rotation.z =
-          -0.7 * Math.max(boltCycle, inspection.bolt || 0);
+          (w.id === "smg" ? 0 : -0.7) *
+          Math.max(boltCycle, inspection.bolt || 0);
       }
       if (sniper && boltCycle > 0.7 && sniperEjected !== self.shotSerial) {
         sniperEjected = self.shotSerial;
@@ -895,7 +1032,7 @@ export function createViewmodel(renderer) {
       }
       if (model.userData.magazine)
         model.userData.magazine.position.y =
-          -0.19 -
+          (model.userData.magazineBase || -0.19) -
           (inspection.magazine || 0) -
           (reload > 0 && reload < 0.8
             ? Math.sin((reload / 0.8) * Math.PI) * 0.25
@@ -1006,7 +1143,7 @@ export function createViewmodel(renderer) {
           left.rotation.set(-0.4 + Math.sin(abilityAge * 65) * 0.28, 0.3, 0.2);
         }
       }
-      if (sniper && !reload) {
+      if ((sniper || w.id === "smg" || w.id === "shotgun") && !reload) {
         left.position
           .copy(
             new T.Vector3(-0.06, -0.11, -0.4).applyQuaternion(
@@ -1016,7 +1153,7 @@ export function createViewmodel(renderer) {
           .add(weaponRoot.position);
         left.quaternion.copy(weaponRoot.quaternion);
       }
-      if (sniper && reload) {
+      if ((sniper || w.id === "smg") && reload) {
         const position = new T.Vector3();
         model.userData.magazine.getWorldPosition(position);
         left.position.copy(position).add(new T.Vector3(-0.06, -0.02, 0.02));
@@ -1065,7 +1202,15 @@ export function createViewmodel(renderer) {
       const muzzle = new T.Vector3(
         0,
         0.04,
-        sniper ? -1.21 : launcher ? -0.86 : -0.64,
+        sniper
+          ? -1.21
+          : w.id === "shotgun"
+            ? -0.99
+            : w.id === "smg"
+              ? -0.85
+              : launcher
+                ? -0.86
+                : -0.64,
       )
         .multiplyScalar(model.scale.x)
         .applyQuaternion(weaponRoot.quaternion)

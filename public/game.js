@@ -1,4 +1,5 @@
-import { correctionTarget } from "./motion.js";
+import { createCrates } from "./crates.js";
+import { MOVE_STEP, replayMovement } from "./prediction.js";
 import { canSpectate, selectSpectator } from "./spectator.js";
 import { createBindings } from "./controls.js";
 import { createRenderer } from "./render.js";
@@ -15,6 +16,7 @@ import {
 import { voiceChat } from "./voice.js";
 const $ = (s) => document.querySelector(s),
   keys = new Set(),
+  latchedKeys = new Set(),
   canvas = $("#world");
 let graphics;
 try {
@@ -40,8 +42,12 @@ let socket,
   lastFrame = performance.now(),
   physicsTime = 0,
   previousLocal = { x: 0, y: 0, z: 0 },
-  correctionX = 0,
-  correctionZ = 0,
+  viewOffsetX = 0,
+  viewOffsetY = 0,
+  viewOffsetZ = 0,
+  pendingInputs = [],
+  inputSequence = 0,
+  simulationTime = 0,
   fire = false,
   aim = false,
   drag = false,
@@ -97,6 +103,7 @@ function notify(text) {
 }
 function pause() {
   keys.clear();
+  latchedKeys.clear();
   fire = false;
   aim = false;
   document.exitPointerLock?.();
@@ -198,6 +205,7 @@ function sound(kind = "shot", weapon = "revolver", gain = 1) {
     };
   } catch {}
 }
+const crates = createCrates({ api, open });
 async function play() {
   if (!connected) return;
   try {
@@ -625,6 +633,9 @@ function connect() {
     const m = JSON.parse(e.data);
     if (m.type === "welcome") {
       selfId = m.id;
+      spawnSerial = 0;
+      pendingInputs = [];
+      inputSequence = 0;
       connected = true;
       $("#play").disabled = false;
       $("#play").textContent = entered ? "REJOIN MATCH" : "JOIN MATCH";
@@ -649,7 +660,9 @@ function connect() {
         }
         if (self.spawnSerial !== spawnSerial) {
           spawnSerial = self.spawnSerial;
-          correctionX = correctionZ = physicsTime = 0;
+          viewOffsetX = viewOffsetY = viewOffsetZ = physicsTime = 0;
+          pendingInputs = [];
+          simulationTime = self.simulationTime || m.time;
           local = {
             x: self.x,
             y: self.y,
@@ -664,29 +677,45 @@ function connect() {
           pitch = 0;
           lastHealth = self.hp;
           lastSlotKey = "";
-        } else if (Math.hypot(local.x - self.x, local.z - self.z) > 9) {
-          correctionX = correctionZ = physicsTime = 0;
-          Object.assign(local, {
-            x: self.x,
-            y: self.y,
-            z: self.z,
-            vx: 0,
-            vz: 0,
-            vy: self.vy,
-            grounded: self.grounded,
-          });
-          previousLocal = { x: local.x, y: local.y, z: local.z };
-        } else {
-          const target = correctionTarget(self, latency, graphics.getMap());
-          correctionX = target.x - local.x;
-          correctionZ = target.z - local.z;
-          if (Math.abs(local.y - self.y) > 1.2) {
-            local.y = self.y;
-            previousLocal.y = self.y;
+        } else if (self.motion) {
+          const before = { x: local.x, y: local.y, z: local.z };
+          pendingInputs = pendingInputs.filter(
+            (c) => c.seq > (self.lastProcessedInput || 0),
+          );
+          const replay = self.rideRocket
+            ? {
+                state: self.motion,
+                previous: self.previousPosition || self.motion,
+                time:
+                  (self.simulationTime || m.time) +
+                  pendingInputs.length * MOVE_STEP * 1000,
+              }
+            : replayMovement(
+                self.motion,
+                self.simulationTime || m.time,
+                pendingInputs,
+                graphics.getMap(),
+                self.timeScale || 1,
+                self.previousPosition,
+              );
+          local = { ...local, ...replay.state };
+          previousLocal = replay.previous;
+          simulationTime = replay.time;
+          if (
+            Math.hypot(
+              before.x - local.x,
+              before.y - local.y,
+              before.z - local.z,
+            ) > 5
+          ) {
+            viewOffsetX = viewOffsetY = viewOffsetZ = 0;
+            previousLocal = { x: local.x, y: local.y, z: local.z };
+          } else {
+            viewOffsetX += before.x - local.x;
+            viewOffsetY += before.y - local.y;
+            viewOffsetZ += before.z - local.z;
           }
         }
-        local.stamina = self.stamina ?? 100;
-        local.slideUntil = self.sliding ? Date.now() + offset + 200 : 0;
         if (self.hp < lastHealth) {
           $("#damage-vignette").style.opacity = String(
             Math.min(0.8, (lastHealth - self.hp) / 50),
@@ -770,15 +799,17 @@ function input() {
     backward: allowed && bindings.down("backward", keys),
     left: allowed && bindings.down("left", keys),
     right: allowed && bindings.down("right", keys),
-    jump: allowed && bindings.down("jump", keys),
+    jump: allowed && (bindings.down("jump", keys) || latchedKeys.has("jump")),
     sprint: allowed && bindings.down("sprint", keys),
-    crouch: allowed && bindings.down("crouch", keys),
+    crouch:
+      allowed && (bindings.down("crouch", keys) || latchedKeys.has("crouch")),
     aim: allowed && aim,
     fire: allowed && fire,
   };
 }
 setInterval(() => {
-  if (connected) send({ type: "input", ...input() });
+  if (connected && (!self?.active || document.hidden))
+    send({ type: "input", ...input() });
 }, 1000 / 30);
 setInterval(() => {
   if (connected) send({ type: "ping", sent: performance.now() });
@@ -877,6 +908,12 @@ document.addEventListener("keydown", (e) => {
   if (action) {
     e.preventDefault();
     keys.add(e.code);
+    if (
+      (action === "jump" || action === "crouch") &&
+      self?.hp > 0 &&
+      $("#menu").hidden
+    )
+      latchedKeys.add(action);
   }
 });
 document.addEventListener("keyup", (e) => {
@@ -886,12 +923,14 @@ document.addEventListener("keyup", (e) => {
 });
 addEventListener("blur", () => {
   keys.clear();
+  latchedKeys.clear();
   fire = false;
   aim = false;
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     keys.clear();
+    latchedKeys.clear();
     fire = false;
     aim = false;
   }
@@ -899,6 +938,7 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("pointerlockchange", () => {
   if (document.pointerLockElement !== canvas) {
     keys.clear();
+    latchedKeys.clear();
     fire = false;
     aim = false;
   }
@@ -1110,7 +1150,7 @@ Change controls in Settings`;
     Math.ceil(((self.specialUntil || 0) - now) / 1000),
   );
   $("#special-status").textContent =
-    `${bindings.label("special")} · ${w.special}${self.piercing && w.id === "sniper" ? " · Piercing round ready" : self.focusUntil > now && w.id === "sniper" ? " · Active" : cooldown ? " · " + cooldown + "s" : " · Ready"}`;
+    `${bindings.label("special")} · ${w.special}${self.piercing && w.id === "sniper" ? " · Piercing round ready" : self.slug && w.id === "shotgun" ? " · Slug ready" : self.breach && w.id === "shotgun" ? " · Breach shell ready" : self.overdriveUntil > now && w.id === "smg" ? " · Overdrive active" : self.focusUntil > now && w.id === "sniper" ? " · Active" : cooldown ? " · " + cooldown + "s" : " · Ready"}`;
   $("#stamina-fill").style.width = `${self.stamina ?? 100}%`;
   $("#stamina-value").textContent = Math.round(self.stamina ?? 100);
   $("#movement-status").textContent = self.rideRocket
@@ -1183,40 +1223,54 @@ function frame(now) {
     local.now = Date.now() + offset;
     if (self.hp > 0 && state.phase === "active") {
       if (!self.rideRocket) {
-        physicsTime += simulationDelta;
-        while (physicsTime >= 1 / 120) {
+        physicsTime = Math.min(0.15, physicsTime + simulationDelta);
+        while (physicsTime >= MOVE_STEP && pendingInputs.length < 120) {
           previousLocal = { x: local.x, y: local.y, z: local.z };
-          move(local, controls, graphics.getMap(), (self.timeScale || 1) / 120);
-          physicsTime -= 1 / 120;
+          const command = { ...controls, seq: ++inputSequence };
+          pendingInputs.push(command);
+          simulationTime += MOVE_STEP * 1000;
+          local.now = simulationTime;
+          move(
+            local,
+            command,
+            graphics.getMap(),
+            MOVE_STEP * (self.timeScale || 1),
+          );
+          send({ type: "input", ...command });
+          latchedKeys.clear();
+          physicsTime -= MOVE_STEP;
         }
-        const blend = 1 - Math.exp(-5 * simulationDelta),
-          cx = correctionX * blend,
-          cz = correctionZ * blend;
-        if (!collides(graphics.getMap(), local.x + cx, local.y, local.z)) {
-          local.x += cx;
-          previousLocal.x += cx;
-        }
-        if (!collides(graphics.getMap(), local.x, local.y, local.z + cz)) {
-          local.z += cz;
-          previousLocal.z += cz;
-        }
-        correctionX -= cx;
-        correctionZ -= cz;
       } else {
+        physicsTime = Math.min(0.15, physicsTime + simulationDelta);
+        while (physicsTime >= MOVE_STEP && pendingInputs.length < 120) {
+          const command = { ...controls, seq: ++inputSequence };
+          pendingInputs.push(command);
+          simulationTime += MOVE_STEP * 1000;
+          send({ type: "input", ...command });
+          latchedKeys.clear();
+          physicsTime -= MOVE_STEP;
+        }
         const blend = 1 - Math.exp(-22 * dt);
         local.x += (self.x - local.x) * blend;
         local.y += (self.y - local.y) * blend;
         local.z += (self.z - local.z) * blend;
-        correctionX = correctionZ = 0;
+        viewOffsetX = viewOffsetY = viewOffsetZ = 0;
         previousLocal = { x: local.x, y: local.y, z: local.z };
       }
     } else previousLocal = { x: local.x, y: local.y, z: local.z };
   }
-  const fraction = Math.min(1, physicsTime * 120),
+  const fraction = Math.min(1, physicsTime / MOVE_STEP),
     renderLocal = { ...local };
   for (const axis of ["x", "y", "z"])
     renderLocal[axis] =
       previousLocal[axis] + (local[axis] - previousLocal[axis]) * fraction;
+  const settle = Math.exp(-14 * simulationDelta);
+  viewOffsetX *= settle;
+  viewOffsetY *= settle;
+  viewOffsetZ *= settle;
+  renderLocal.x += viewOffsetX;
+  renderLocal.y += viewOffsetY;
+  renderLocal.z += viewOffsetZ;
   graphics.render(dt, renderLocal, self, state, {
     yaw,
     pitch,

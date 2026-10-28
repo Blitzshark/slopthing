@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 — Dust routes, movement replay and cosmetic crates
+
+- Replaced position chasing with numbered movement commands, server acknowledgements and replay of unacknowledged inputs. Server movement is bounded by elapsed time; collision and stamina stay authoritative.
+- Smoothed sprint acceleration, slide entry/deceleration, predicted stance/FOV, weapon recoil and landing motion. Short jump/slide presses are retained until the next simulation step.
+- Reduced bot damage to 35% capped at 22 per hit, removed bot headshot bonuses, slowed reactions/turning/fire cadence, shortened engagement range and increased aiming error.
+- Added an original Dust-style map with long doors, mid double doors, raised catwalk, B tunnels, arched entries and two sites. Classic uses this layout.
+- Added SMG with Quick Reload/Overdrive, and pump-action Shotgun with Slug Round/Breach Shell; seven weapons now enter random loadouts.
+- Added account-persistent cosmetic crates: three starters, match rewards, server-rolled finishes, published odds, duplicate salvage and inventory equip. Finishes change weapon appearance without combat bonuses.
+
 ## 1.4.0 — Automatic Deadeye, new weapons and animation polish
 
 - Deadeye now automatically acquires visible enemies, turns toward them, and fires without holding the primary button. It still respects cover and the loaded cylinder.

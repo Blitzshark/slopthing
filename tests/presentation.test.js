@@ -85,9 +85,17 @@ test("recoil springs settle identically at different render frame rates", async 
     assert.ok(Math.abs(r[1] - results[0][1]) < 1e-10);
   }
 });
-test("all five weapons have two different complete inspect timelines", async () => {
+test("all seven weapons have two different complete inspect timelines", async () => {
   const { INSPECTS, inspectPose } = await import("../public/animation.js");
-  for (const id of ["revolver", "rpg", "marksman", "banana", "sniper"]) {
+  for (const id of [
+    "revolver",
+    "rpg",
+    "marksman",
+    "banana",
+    "sniper",
+    "smg",
+    "shotgun",
+  ]) {
     assert.equal(INSPECTS[id].length, 2);
     assert.notDeepEqual(inspectPose(id, 0, 0.9), inspectPose(id, 1, 0.9));
     assert.deepEqual(inspectPose(id, 0, 10), {});
@@ -119,4 +127,25 @@ test("remote motion interpolation handles wrapped aim and limits extrapolation d
     destroyed: [],
   };
   assert.deepEqual(correctionTarget({ ...a, x: 0 }, 500, map), { x: 0, z: 0 });
+});
+
+test("Dust routes link both spawns to A, B, mid and the opposing spawn", () => {
+  const map = createMap("dust", 81);
+  assert.ok(map.boxes.some((b) => b.kind === "wooddoor"));
+  assert.ok(map.boxes.some((b) => b.ramp));
+  for (const start of [
+    { x: -22, z: 36 },
+    { x: 20, z: -39 },
+  ])
+    for (const to of [
+      ...map.secureSites,
+      { x: 27, z: -38 },
+      { x: -22, z: 36 },
+    ]) {
+      if (Math.hypot(start.x - to.x, start.z - to.z) < 3) continue;
+      const path = findPath(map, start, to),
+        end = path.at(-1);
+      assert.ok(end);
+      assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < 3);
+    }
 });

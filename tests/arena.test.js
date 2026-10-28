@@ -57,10 +57,10 @@ function equip(p, id) {
 function ticks(room, start, n, dt = 0.02) {
   for (let i = 0; i < n; i++) room.tick(start + i * dt * 1000, dt);
 }
-test("only five requested weapons are allowed and each respawn rolls two distinct slots", () => {
+test("only seven requested weapons are allowed and each respawn rolls two distinct slots", () => {
   assert.deepEqual(
     WEAPONS.map((w) => w.id),
-    ["revolver", "rpg", "marksman", "banana", "sniper"],
+    ["revolver", "rpg", "marksman", "banana", "sniper", "smg", "shotgun"],
   );
   const { room, a } = duel(),
     rolls = new Set();
@@ -420,7 +420,7 @@ test("Classic deaths wait for the next round, team wipes finish it, and late joi
   assert.equal(room.snapshot().winner, a.team);
   room.tick(22200, 0.02);
   assert.equal(room.getMode(), "classic");
-  assert.equal(room.getMap().id, "district");
+  assert.equal(room.getMap().id, "dust");
   assert.equal(b.hp, 100);
   assert.equal(late.hp, 100);
   assert.equal(b.deathAt, 0);
@@ -536,4 +536,52 @@ test("sniper has a bolt-action cadence, steady scoped shots and a single piercin
   room.ultimate(a, 11000);
   room.shoot(a, 11000);
   assert.equal(b.hp, 100);
+});
+
+test("bot sniper shots cannot headshot or deal more than 22 damage", () => {
+  const { room, a, b } = duel();
+  a.bot = true;
+  equip(a, "sniper");
+  b.x = a.x + 0.8;
+  a.yaw = -Math.PI / 2;
+  a.pitch = 0;
+  room.shoot(a, 8200);
+  assert.equal(b.hp, 78);
+});
+test("SMG supports rapid controlled fire, immediate reload and timed Overdrive", () => {
+  const { room, a, b } = duel();
+  equip(a, "smg");
+  a.inventory[0].ammo = 3;
+  room.reload(a, 8200);
+  assert.equal(room.special(a, 8250), true);
+  assert.equal(a.inventory[0].ammo, 30);
+  assert.equal(a.inventory[0].reloading, 0);
+  assert.equal(room.shoot(a, 8300), true);
+  assert.equal(room.shoot(a, 8365), false);
+  a.ultimateCharge = 100;
+  room.ultimate(a, 8310);
+  assert.equal(room.shoot(a, 8365), true);
+  assert.ok(a.ultimateCharge < 10);
+  assert.ok(a.overdriveUntil > 8365);
+});
+test("shotgun fires eight pellets and has working slug and explosive shells", () => {
+  const { room, a, b, events } = duel();
+  equip(a, "shotgun");
+  b.x = a.x + 2;
+  a.pitch = Math.atan2(-0.6, 2);
+  room.shoot(a, 8200);
+  assert.equal(events.filter((e) => e.type === "tracer").length, 8);
+  assert.equal(a.inventory[0].ammo, 5);
+  assert.ok(b.hp < 100);
+  b.hp = 100;
+  room.special(a, 9000);
+  room.shoot(a, 9200);
+  assert.equal(a.slug, false);
+  assert.equal(b.hp, 10);
+  b.hp = 100;
+  a.ultimateCharge = 100;
+  room.ultimate(a, 10500);
+  room.shoot(a, 10500);
+  assert.equal(a.breach, false);
+  assert.ok(events.some((e) => e.type === "blast" && e.weapon === "shotgun"));
 });

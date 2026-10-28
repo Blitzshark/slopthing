@@ -17,7 +17,8 @@
       <a class="brand" href="/">placeholder<span> / ARENA</span></a>
       <div id="connection">CONNECTING</div>
       <div class="header-buttons">
-        <button id="friends-button">Friends <kbd>P</kbd></button
+        <button id="crate-button">Crates</button
+        ><button id="friends-button">Friends <kbd>P</kbd></button
         ><button id="account-button">Sign in</button
         ><button id="settings-button" aria-label="Settings">⚙</button>
       </div>
@@ -36,7 +37,7 @@
         <button id="play" class="primary" disabled>CONNECTING…</button>
         <p id="match-info">Loading arena…</p>
         <div class="menu-stats">
-          <span><b>5</b> weapons</span><span><b>5</b> maps</span
+          <span><b>7</b> weapons</span><span><b>6</b> maps</span
           ><span><b>4</b> team modes</span>
         </div>
         <div class="controls-note">
@@ -165,6 +166,30 @@
       <button id="invite-accept" class="primary">Join squad</button
       ><button id="invite-decline">Decline</button>
     </aside>
+    <dialog id="crates" class="panel">
+      <div class="panel-heading">
+        <h2>Weapon finishes</h2>
+        <button data-close aria-label="Close crates">×</button>
+      </div>
+      <p>Earned crates · Cosmetic finishes for every weapon</p>
+      <p>
+        Three starter crates. Complete a match for one crate; wins award two.
+        Play at least 30 seconds to qualify. Duplicates give salvage.
+      </p>
+      <strong id="crate-balance"></strong
+      ><button id="crate-signin">Sign in</button>
+      <div id="crate-result" aria-live="polite">
+        <p>Open a crate to reveal a finish.</p>
+      </div>
+      <div class="crate-actions">
+        <button id="crate-open" class="primary">Open crate</button
+        ><button id="crate-exchange">Exchange 5 salvage</button>
+      </div>
+      <p id="crate-error" role="status"></p>
+      <div id="crate-odds"></div>
+      <h3>Your finishes</h3>
+      <div id="finish-inventory"></div>
+    </dialog>
     <dialog id="account" class="panel">
       <div class="panel-heading">
         <h2 id="account-title">Sign in</h2>

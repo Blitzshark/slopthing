@@ -13,7 +13,7 @@ Requires Node.js **22.13+** with built-in SQLite. Open `http://localhost:3000`; 
 
 ## Weapons
 
-The arsenal contains these five weapons. Server-chosen loadouts contain two distinct weapons, and pickups replace the selected slot.
+The arsenal contains these seven weapons. Server-chosen loadouts contain two distinct weapons, and pickups replace the selected slot.
 
 | Weapon | Primary fire | Special ability | Ultimate |
 | --- | --- | --- | --- |
@@ -22,6 +22,8 @@ The arsenal contains these five weapons. Server-chosen loadouts contain two dist
 | Marksman Revolver | Six-round accurate revolver | Coin Toss: throws a physical coin. Hitting it redirects the round toward a visible enemy; three-second cooldown. | Coin Storm: throws twelve coins and automatically fires ricochet bursts that can chain through visible enemies. |
 | Banana Bazooka | Three arcing explosive rounds; 78 base damage and six-metre blast radius | Triple Volley: fires up to three loaded rounds; eight-second cooldown. | Banana Barrage: eight arcing explosive rounds, independent of magazine ammo. |
 | Sniper | Five-round bolt-action rifle; 90 body damage and lethal headshots; 1.3 seconds between shots | Focus: five seconds of perfect shot alignment; ten-second cooldown. | Piercing Shot: primes one 180-damage round that passes through opponents and stops at cover. |
+| SMG | 30 rounds; automatic fire every 95 ms | Quick Reload: immediately fills the magazine, including during reload. | Overdrive: refills the magazine and speeds firing for six seconds. |
+| Shotgun | Six shells; eight pellets per shot | Slug Round: primes one precise 90-damage slug. | Breach Shell: primes an explosive impact. |
 
 The RPG never damages its owner. Ground or wall blasts apply launch momentum, allowing rocket jumps. Enemy splash damage still applies. Friendly damage is disabled. Walls block hits and redirects. Specials have separate cooldowns per weapon; the ultimate meter is shared between both slots.
 
@@ -56,14 +58,14 @@ Deaths automatically respawn after two seconds with two new random weapons. Heal
 
 ## Maps and modes
 
-Five original map families—Old Quarter, Freight Depot, Rooftops, Desert Outpost and Lunar Base—are available. Other modes rotate without consecutive map repeats. Classic uses Old Quarter and keeps its layout across rounds. Old Quarter has connected interiors, four-metre doorways, offset approaches, L-shaped corners, courtyards and outer flanking alleys, with collision-aware bot navigation. Seeded layouts contain roughly 70 cover pieces and structures, ramps, raised platforms, pickups and lunar jump pads. Structural boundaries remain intact when cover is destroyed.
+Six original map families—Dust, Old Quarter, Freight Depot, Rooftops, Desert Outpost and Lunar Base—are available. Other modes rotate without consecutive map repeats. Classic uses the original Dust-inspired layout and keeps it across rounds. Old Quarter has connected interiors, four-metre doorways, offset approaches, L-shaped corners, courtyards and outer flanking alleys, with collision-aware bot navigation. Seeded layouts contain roughly 70 cover pieces and structures, ramps, raised platforms, pickups and lunar jump pads. Structural boundaries remain intact when cover is destroyed.
 
 - **Classic:** single-life elimination with teammate spectating; return at the next round.
 - **Team Deathmatch:** first team to 40 eliminations, or highest score at the time limit.
 - **Frontlines:** capture the active sector and push it to the enemy base.
 - **Secure:** capture three zones; held zones score toward 180 points.
 
-Classic rounds last up to two minutes; other modes last up to four minutes. Results show for ten seconds. Mode votes apply to the next round. The room supports up to 24 connected human players. Bots fill a small game to **four combatants**, react after roughly a second, fire in spaced intervals, and deal 70% of normal damage. Bot ability use is disabled.
+Classic rounds last up to two minutes; other modes last up to four minutes. Results show for ten seconds. Mode votes apply to the next round. The room supports up to 24 connected human players. Bots fill a small game to **four combatants**, fire every 1.8–3 seconds, miss more often, and deal 35% of normal damage capped at 22 per hit. Bots cannot headshot, move more slowly, react after 1.5–2.2 seconds, and engage within 26 metres. Bot ability use is disabled.
 
 ## Accounts, friends and squads
 
@@ -91,7 +93,7 @@ Proximity voice requires HTTPS and microphone permission. Both players opt in. N
 npm test
 ```
 
-Tests cover the five-weapon arsenal, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, automatic Deadeye, both new weapon kits, frame-rate-independent recoil, distinct inspect tracks, buffered motion, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.
+Tests cover the seven-weapon arsenal, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, automatic Deadeye, both new weapon kits, frame-rate-independent recoil, distinct inspect tracks, buffered motion, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.
 
 ### Classic mode
 
@@ -101,4 +103,12 @@ Deaths leave physics ragdolls. While dead, use Left/Right arrows or the mouse wh
 
 ### Rendering and movement
 
-Movement prediction uses small fixed simulation steps. Authoritative horizontal corrections are blended across frames with collision checks, and remote players use a short interpolation buffer with bounded extrapolation during packet gaps. Aim turns interpolate across angle wrap. Recoil uses an exact damped spring so it behaves consistently at different frame rates. Static structure details and world weapon meshes batch by material; repeated bevel geometry is cached. Impact, smoke and explosion particles share a capped instanced pool with soft billboard textures. Render resolution adapts within a bounded range under sustained frame pressure.
+Movement prediction uses numbered 60 Hz commands. The server acknowledges processed commands and the client rebuilds movement from the authoritative state plus its unacknowledged commands. This removes the old correction against past positions. Server movement uses a bounded time budget; clients cannot accelerate by flooding commands. Visual offsets settle after genuine collisions/impulses, and remote players use a short interpolation buffer with bounded extrapolation during packet gaps. Aim turns interpolate across angle wrap. Recoil uses an exact damped spring so it behaves consistently at different frame rates. Static structure details and world weapon meshes batch by material; repeated bevel geometry is cached. Impact, smoke and explosion particles share a capped instanced pool with soft billboard textures. Render resolution adapts within a bounded range under sustained frame pressure.
+
+### Dust and crates
+
+Dust is an original procedural interpretation of the desert map style: A long and long doors, mid double doors, raised short/catwalk with an underpass, bent B tunnels, two sites, palms, domes and arched entries. It uses original geometry and materials. Capture locations follow its routes, and bot navigation reaches both sites and spawns.
+
+Open **Crates** from the header after signing in. Accounts receive three starter crates once, earn one for completing a match after at least 30 seconds of participation, and earn two for a win. Rewards are cosmetic weapon finishes with no stat bonuses, cash value, trading, purchases or cash-out. Rolls happen on the server and debit one stored crate atomically.
+
+Tier odds: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 1%. Each tier has two equally likely finishes. Duplicate finishes grant one salvage; five salvage exchange for one crate. Owned finishes, equipped finish, crate balance and salvage persist with the account database. Match rewards are deduplicated per account per match. Existing accounts migrate automatically.

@@ -1241,3 +1241,83 @@ body.playing header #connection {
   height: 46vh;
   width: 1px;
 }
+
+#crates {
+  width: min(740px, 96vw);
+}
+#crate-result {
+  height: 215px;
+  display: grid;
+  place-items: center;
+  margin: 15px 0;
+  background: #0d1920;
+  border: 1px solid #425563;
+  border-radius: 10px;
+}
+#crate-result .finish-card {
+  width: 210px;
+  text-align: center;
+  border-color: #a7b7bb;
+}
+#crate-result.opening .finish-card {
+  animation: crate-pulse 0.2s ease-in-out infinite alternate;
+}
+@keyframes crate-pulse {
+  to {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+}
+#finish-inventory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.finish-card {
+  padding: 12px;
+  background: #1c2c35;
+  border: 1px solid #3c515d;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.finish-swatch {
+  height: 55px;
+  background:
+    linear-gradient(135deg, #ffffff66, transparent 35%, #0006 60%, #fff4),
+    var(--finish);
+  border-radius: 5px;
+  box-shadow: inset 0 0 10px #0004;
+}
+.finish-card small {
+  color: #b8c9cf;
+}
+.finish-card p {
+  margin: 0;
+  font-size: 12px;
+}
+#crate-odds {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #b8c9cf;
+  padding: 12px 0;
+}
+.crate-actions {
+  display: flex;
+  gap: 10px;
+}
+.crate-actions button {
+  padding: 10px 15px;
+}
+#crate-error {
+  color: #f3ac99;
+  min-height: 1em;
+}
+@media (prefers-reduced-motion: reduce) {
+  #crate-result.opening .finish-card {
+    animation: none;
+  }
+}

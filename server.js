@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { movementState } from "./public/prediction.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -23,6 +25,9 @@ const files = new Map([
     "combat.js",
     "animation.js",
     "motion.js",
+    "prediction.js",
+    "cosmetics.js",
+    "crates.js",
     "effects.js",
     "batching.js",
     "spectator.js",
@@ -61,12 +66,31 @@ export function createGameServer({ database, seed } = {}) {
     events = [],
     invitations = new Map(),
     rates = new Map();
+  const matchSession = randomUUID();
   let eventId = 0;
   const room = arenaRoom({
     seed,
     onEvent: (e) => {
       events.push({ ...e, eventId: ++eventId });
       if (events.length > 150) events.shift();
+      if (e.type === "finished") {
+        const awarded = new Set();
+        for (const p of room.players.values())
+          if (
+            p.accountId &&
+            !p.bot &&
+            p.active &&
+            Date.now() - (p.joinedAt || Date.now()) >= 30000 &&
+            !awarded.has(p.accountId)
+          ) {
+            accounts.awardCrates(
+              { id: p.accountId },
+              matchSession + ":" + room.snapshot().round,
+              p.team === e.winner ? 2 : 1,
+            );
+            awarded.add(p.accountId);
+          }
+      }
     },
   });
   const rate = (key, max, span = 1000) => {
@@ -121,6 +145,7 @@ export function createGameServer({ database, seed } = {}) {
       if (p.accountId === a.id) {
         p.username = a.username;
         p.appearance = appearance(JSON.parse(a.appearance));
+        p.finish = accounts.cosmetics(a).equipped;
       }
   }
   const server = createServer(async (req, res) => {
@@ -149,6 +174,15 @@ export function createGameServer({ database, seed } = {}) {
             cookie(req, res, token);
           }
           return json(res, { account: accounts.publicAccount(a) });
+        }
+        if (req.method === "GET" && path === "/api/crates") {
+          if (!a)
+            return json(
+              res,
+              { error: "Sign in to save your crates and finishes." },
+              401,
+            );
+          return json(res, { profile: accounts.cosmetics(a) });
         }
         if (req.method === "GET" && path === "/api/friends") {
           if (!a) return json(res, { error: "Sign in to save friends." }, 401);
@@ -189,6 +223,17 @@ export function createGameServer({ database, seed } = {}) {
           return json(res, { ok: true });
         }
         if (!a) return json(res, { error: "Sign in first." }, 401);
+        if (path === "/api/crates") {
+          if (!rate("crate:" + a.id, 2, 1000))
+            return json(
+              res,
+              { error: "Wait for the current crate to finish." },
+              429,
+            );
+          const result = accounts.crateAction(a, data);
+          syncAccount(a);
+          return json(res, result);
+        }
         if (path === "/api/friends")
           return json(res, accounts.friend(a, data.action, data.value));
         if (path === "/api/appearance") {
@@ -250,6 +295,7 @@ export function createGameServer({ database, seed } = {}) {
         accountId: account?.id,
         look: account ? JSON.parse(account.appearance) : {},
       });
+    p.finish = account ? accounts.cosmetics(account).equipped : null;
     ws.playerId = p.id;
     p.token = token;
     p.alive = true;
@@ -286,7 +332,7 @@ export function createGameServer({ database, seed } = {}) {
           if (rate("join:" + p.id, 2, 2000)) room.join(p, m.mode, now);
         } else if (
           m.type === "input" &&
-          rate("input:" + p.id, 65) &&
+          rate("input:" + p.id, 100) &&
           Number.isFinite(m.yaw) &&
           Number.isFinite(m.pitch)
         ) {
@@ -306,6 +352,12 @@ export function createGameServer({ database, seed } = {}) {
             ].map((k) => [k, m[k] === true]),
           );
           p.lastInput = now;
+          if (m.seq !== undefined)
+            room.receiveCommand(
+              p,
+              { ...p.input, yaw: p.yaw, pitch: p.pitch, seq: m.seq },
+              now,
+            );
         } else if (
           m.type === "shoot" &&
           Number.isFinite(m.yaw) &&
@@ -442,6 +494,10 @@ export function createGameServer({ database, seed } = {}) {
             active: p.active,
             inventory: p.inventory,
             slot: p.slot,
+            motion: movementState(p),
+            simulationTime: p.simulationTime,
+            lastProcessedInput: p.lastProcessedInput,
+            previousPosition: p.previousPosition,
 
             vote: p.vote,
           },

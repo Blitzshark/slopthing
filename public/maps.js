@@ -1,6 +1,16 @@
 import { random, collides } from "./shared.js";
 export const MAPS = [
   {
+    id: "dust",
+    name: "Dust",
+    tag: "Desert routes · long doors, mid, catwalk & B tunnels",
+    sky: "#c5d6df",
+    ground: "#b5a58b",
+    wall: "#ceb790",
+    accent: "#d8a658",
+    fog: "#d3cebc",
+  },
+  {
     id: "district",
     name: "Old Quarter",
     tag: "Urban lanes · connected rooms, courtyards & tight corners",
@@ -52,7 +62,7 @@ export const MAPS = [
     gravity: 15,
   },
 ];
-export function createMap(id = "district", seed = 1) {
+export function createMap(id = "dust", seed = 1) {
   const theme = MAPS.find((m) => m.id === id) || MAPS[0],
     rng = random(seed),
     boxes = [],
@@ -90,7 +100,117 @@ export function createMap(id = "district", seed = 1) {
     [0, 46, 106, 8, 2],
   ])
     add(x, z, w, h, d, "boundary", false);
-  if (id === "district") {
+  if (id === "dust") {
+    const wall = (x, z, w, d, h = 5.7) =>
+      add(x, z, w, h, d, "architecture", false, { color: "#c9b38f" });
+    // Original reconstruction of the familiar long / mid / catwalk / tunnel route structure.
+    wall(-42, -25, 1.5, 24);
+    wall(-29, -37, 27, 1.5);
+    wall(-18, -31, 1.5, 12);
+    wall(-18, -12, 1.5, 10);
+    add(-18, -24, 0.55, 3.6, 1.5, "wooddoor", false);
+    add(-18, -18, 0.55, 3.6, 1.5, "wooddoor", false);
+    add(-18, -21, 1.6, 0.5, 8, "architecture", false, {
+      y: 5.55,
+      color: "#baa07b",
+    });
+    wall(-36, -10, 12, 1.5);
+    wall(-24, -10, 8, 1.5);
+    // Bent B tunnels, with overhead cover and a second exit toward lower mid.
+    wall(-37, 6, 1.5, 28, 4.2);
+    wall(-22, 10, 1.5, 18, 4.2);
+    wall(-30, 21, 15, 1.5, 4.2);
+    wall(-26, 23, 1.5, 7, 4.2);
+    wall(-16, 16, 12, 1.5, 4.2);
+    wall(-11, 8, 1.5, 14, 4.2);
+    add(-29, 5, 14, 0.4, 27, "architecture", false, {
+      y: 4.4,
+      color: "#af9774",
+    });
+    // Mid double doors and the CT cross, with open approaches on both sides.
+    wall(-10, -7, 10, 1.5);
+    wall(10, -7, 10, 1.5);
+    add(-3.8, -7, 2.1, 3.6, 0.55, "wooddoor", false);
+    add(3.8, -7, 2.1, 3.6, 0.55, "wooddoor", false);
+    add(0, -7, 6.8, 0.5, 1.6, "architecture", false, {
+      y: 5.55,
+      color: "#baa07b",
+    });
+    wall(-9, -23, 1.5, 14);
+    wall(4, -31, 11, 1.5);
+    // A long has two bends and a door court before the outside lane.
+    wall(32, 1, 1.5, 30);
+    wall(44, 9, 1.5, 29);
+    wall(36, 24, 17, 1.5);
+    wall(21, 17, 1.5, 16);
+    wall(13, 26, 17, 1.5);
+    wall(8, 15, 1.5, 15);
+    wall(27, 21, 1.5, 5, 4.8);
+    wall(34, 21, 1.5, 5, 4.8);
+    add(28.7, 21, 1.2, 3.5, 0.55, "wooddoor", false);
+    add(33.7, 21, 1.2, 3.5, 0.55, "wooddoor", false);
+    // Raised short/catwalk and a low underpass. The floor route remains open below it.
+    add(10, -18, 22, 0.45, 5.5, "platform", false, { y: 2.05 });
+    add(7, -9, 5, 2.275, 12, "ramp", false, { ramp: true, color: "#b49d7a" });
+    wall(14, -22, 15, 1.2, 3);
+    wall(22, -11, 1.2, 13);
+    wall(40, -27, 1.5, 13);
+    wall(29, -35, 21, 1.2, 4.2);
+    // A and B retain open fighting space around fixed, readable cover.
+    for (const [x, z, w, h, d] of [
+      [-34, -29, 3, 2.7, 3],
+      [-26, -28, 4, 1.6, 3],
+      [-33, -18, 3, 2, 2],
+      [-23, -34, 2, 2.8, 2],
+      [27, -28, 4, 2.8, 3],
+      [33, -22, 3, 1.5, 3],
+      [23, -23, 2, 2, 2],
+      [37, -31, 2, 2.3, 3],
+      [-5, 10, 2, 1.4, 2],
+      [15, 5, 3, 1.6, 2],
+      [-15, 29, 3, 1.6, 2],
+      [38, 17, 2, 2.4, 2],
+    ])
+      cover(x, z, w, h, d, "crate");
+    for (const [x, z] of [
+      [-40, 32],
+      [-7, 31],
+      [46, -20],
+      [24, -40],
+    ])
+      decor.push({ kind: "palm", x, z });
+    decor.push(
+      { kind: "arch", x: 0, z: -7, width: 6 },
+      { kind: "arch", x: 31, z: 21, width: 5.4 },
+      { kind: "arch", x: -18, z: -21, width: 6, axis: "x" },
+      { kind: "dome", x: -38, z: -54 },
+      { kind: "site", x: -29, z: -25, label: "B" },
+      { kind: "site", x: 29, z: -25, label: "A" },
+    );
+    // Wall buttresses add readable corners without blocking the movement corridors.
+    for (const [x, z] of [
+      [-41, -31],
+      [-41, -20],
+      [-36, 0],
+      [-36, 12],
+      [-21, 6],
+      [-21, 15],
+      [31, -7],
+      [31, 7],
+      [43, -2],
+      [43, 17],
+      [20, 12],
+      [20, 21],
+      [-9, -3],
+      [9, -3],
+      [0, -30],
+      [-40, -5],
+      [-40, 20],
+      [46, 0],
+      [46, 30],
+    ])
+      wall(x, z, 1, 1, 4.5);
+  } else if (id === "district") {
     const wall = (x, z, w, d, color = "#c6b99f") =>
       add(x, z, w, 5.4, d, "architecture", false, { color });
     // Four rooms link the outer alleys to the inner lanes. Doors stay at least four metres wide.
@@ -189,7 +309,7 @@ export function createMap(id = "district", seed = 1) {
     }
   }
   // Small cover variations preserve every spawn and capture route.
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; id !== "dust" && i < 10; i++) {
     const x = (rng() - 0.5) * 70,
       z = (rng() - 0.5) * 68;
     if (
@@ -231,6 +351,24 @@ export function createMap(id = "district", seed = 1) {
         [38, -36],
       ],
     },
+    secureSites:
+      id === "dust"
+        ? [
+            { id: "A", x: 29, z: -25 },
+            { id: "M", x: 0, z: 0 },
+            { id: "B", x: -29, z: -25 },
+          ]
+        : null,
+    frontlineSites:
+      id === "dust"
+        ? [
+            { x: -18, z: 32 },
+            { x: 0, z: 20 },
+            { x: 0, z: 0 },
+            { x: 4, z: -20 },
+            { x: 27, z: -38 },
+          ]
+        : null,
     pads: [],
     jumpPads:
       id === "moon"
@@ -240,6 +378,21 @@ export function createMap(id = "district", seed = 1) {
           ]
         : [],
   };
+  if (id === "dust")
+    map.spawns = {
+      red: [
+        [-30, 34],
+        [-22, 36],
+        [-12, 34],
+        [2, 35],
+      ],
+      blue: [
+        [20, -39],
+        [30, -39],
+        [8, -36],
+        [40, -39],
+      ],
+    };
   // Balanced cover clusters narrow the open spaces without blocking objectives or spawn exits.
   const pickupPoints = [
     [0, -32],
@@ -318,7 +471,7 @@ export function createMap(id = "district", seed = 1) {
       return null;
     return { y: bottom + h / 2 };
   }
-  for (const p of candidates) {
+  for (const p of id === "dust" ? [] : candidates) {
     if (boxes.length >= 72) break;
     const kinds = palettes[id] || palettes.moon,
       kind = kinds[Math.floor(rng() * kinds.length)];

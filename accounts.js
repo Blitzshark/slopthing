@@ -1,7 +1,9 @@
+import { finishById, rollFinish } from "./public/cosmetics.js";
 import { appearance } from "./public/shared.js";
 import { DatabaseSync } from "node:sqlite";
 import {
   randomBytes,
+  randomInt,
   scrypt as scryptCallback,
   timingSafeEqual,
   createHash,
@@ -19,7 +21,9 @@ export function accountStore(filename) {
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,username TEXT NOT NULL COLLATE NOCASE UNIQUE,salt TEXT NOT NULL,hash TEXT NOT NULL,renamed_at INTEGER NOT NULL,appearance TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES accounts(id),expires INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS friendships(requester TEXT REFERENCES accounts(id),target TEXT REFERENCES accounts(id),status TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(requester,target),CHECK(requester!=target));`);
+ CREATE TABLE IF NOT EXISTS friendships(requester TEXT REFERENCES accounts(id),target TEXT REFERENCES accounts(id),status TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(requester,target),CHECK(requester!=target));
+ CREATE TABLE IF NOT EXISTS cosmetics(account_id TEXT PRIMARY KEY REFERENCES accounts(id),crates INTEGER NOT NULL DEFAULT 3 CHECK(crates>=0),salvage INTEGER NOT NULL DEFAULT 0,equipped TEXT NOT NULL DEFAULT 'steel',inventory TEXT NOT NULL DEFAULT '["steel"]');
+ CREATE TABLE IF NOT EXISTS cosmetic_awards(account_id TEXT REFERENCES accounts(id),match_id TEXT NOT NULL,PRIMARY KEY(account_id,match_id));`);
   const publicAccount = (a) =>
     a
       ? {
@@ -27,6 +31,7 @@ export function accountStore(filename) {
           username: a.username,
           appearance: appearance(JSON.parse(a.appearance)),
           renameAvailableAt: a.renamed_at + MONTH,
+          finish: cosmetics(a).equipped,
         }
       : null;
   const tokenHash = (token) => createHash("sha256").update(token).digest("hex");
@@ -196,6 +201,80 @@ export function accountStore(filename) {
     return social(a);
   }
 
+  function cosmetics(a) {
+    db.prepare("INSERT OR IGNORE INTO cosmetics(account_id) VALUES (?)").run(
+      a.id,
+    );
+    const row = db
+      .prepare("SELECT * FROM cosmetics WHERE account_id=?")
+      .get(a.id);
+    return {
+      crates: row.crates,
+      salvage: row.salvage,
+      equipped: row.equipped,
+      inventory: JSON.parse(row.inventory),
+    };
+  }
+  function crateAction(a, data, draw = null) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const profile = cosmetics(a);
+      let reward = null,
+        duplicate = false;
+      if (data.action === "open") {
+        if (profile.crates < 1)
+          throw Error("No crates available. Complete a match to earn more.");
+        reward = rollFinish(draw === null ? randomInt(10000) : draw);
+        profile.crates--;
+        duplicate = profile.inventory.includes(reward.id);
+        if (duplicate) profile.salvage++;
+        else profile.inventory.push(reward.id);
+      } else if (data.action === "equip") {
+        if (
+          !finishById(data.finish) ||
+          !profile.inventory.includes(data.finish)
+        )
+          throw Error("Finish is not owned.");
+        profile.equipped = data.finish;
+      } else if (data.action === "exchange") {
+        if (profile.salvage < 5) throw Error("Five salvage required.");
+        profile.salvage -= 5;
+        profile.crates++;
+      } else throw Error("Unknown crate action.");
+      db.prepare(
+        "UPDATE cosmetics SET crates=?,salvage=?,equipped=?,inventory=? WHERE account_id=?",
+      ).run(
+        profile.crates,
+        profile.salvage,
+        profile.equipped,
+        JSON.stringify(profile.inventory),
+        a.id,
+      );
+      db.exec("COMMIT");
+      return { profile, reward, duplicate };
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  function awardCrates(a, matchId, amount) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      cosmetics(a);
+      const result = db
+        .prepare("INSERT OR IGNORE INTO cosmetic_awards VALUES (?,?)")
+        .run(a.id, matchId);
+      if (result.changes)
+        db.prepare(
+          "UPDATE cosmetics SET crates=MIN(100,crates+?) WHERE account_id=?",
+        ).run(amount, a.id);
+      db.exec("COMMIT");
+      return !!result.changes;
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
   function saveLook(a, value) {
     db.prepare("UPDATE accounts SET appearance=? WHERE id=?").run(
       JSON.stringify(appearance(value)),
@@ -205,6 +284,9 @@ export function accountStore(filename) {
   }
   return {
     register,
+    cosmetics,
+    crateAction,
+    awardCrates,
     login,
     current,
     session,

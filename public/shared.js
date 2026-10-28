@@ -1,5 +1,5 @@
 export const RESPAWN_DELAY = 2000;
-export const VERSION = "1.4.0";
+export const VERSION = "1.5.0";
 export const TEAM_COLORS = { red: "#f4876e", blue: "#74c5e9" };
 export const DEFAULT_APPEARANCE = {
   skin: "#bc8d69",
@@ -148,6 +148,41 @@ export const WEAPONS = [
     description:
       "Scoped bolt-action rifle. Focus steadies shots for five seconds. Piercing Shot primes one high-damage round that passes through players, stopping at cover.",
   },
+  {
+    id: "smg",
+    name: "SMG",
+    kind: "smg",
+    type: "hitscan",
+    damage: 14,
+    delay: 95,
+    mag: 30,
+    reload: 1800,
+    range: 65,
+    color: "#819a9a",
+    special: "Quick Reload",
+    specialCooldown: 12000,
+    ultimate: "Overdrive",
+    description:
+      "Automatic submachine gun. Quick Reload replaces the magazine; Overdrive increases fire rate for six seconds.",
+  },
+  {
+    id: "shotgun",
+    name: "Shotgun",
+    kind: "shotgun",
+    type: "hitscan",
+    damage: 12,
+    pellets: 8,
+    delay: 900,
+    mag: 6,
+    reload: 2600,
+    range: 35,
+    color: "#9f8d74",
+    special: "Slug Round",
+    specialCooldown: 8000,
+    ultimate: "Breach Shell",
+    description:
+      "Pump-action shotgun. Slug Round primes a precise 90-damage shot; Breach Shell primes an explosive impact.",
+  },
 ];
 export const weaponById = (id) =>
   WEAPONS.find((w) => w.id === id) || WEAPONS[0];
@@ -252,6 +287,7 @@ export function move(p, input, map, dt) {
     p.stamina >= 25
   ) {
     p.slideUntil = now + 800;
+    p.slideSpeed = Math.max(7.2, Math.hypot(p.vx || 0, p.vz || 0));
     p.slideYaw = p.yaw;
     p.stamina -= 25;
     p.staminaAt = now;
@@ -276,12 +312,29 @@ export function move(p, input, map, dt) {
   const speed =
       (p.sprinting ? 8.6 : p.crouching ? 2.6 : 5.8) *
       (input.aim ? 0.72 : 1) *
-      slow,
-    alpha = 1 - Math.exp(-(Math.hypot(x, z) > 0 ? 25 : 32) * dt),
+      slow *
+      (p.bot ? 0.8 : 1),
+    alpha =
+      1 -
+      Math.exp(
+        -(Math.hypot(x, z) > 0
+          ? p.sprinting
+            ? 14
+            : p.crouching
+              ? 18
+              : 25
+          : 32) * dt,
+      ),
     vx = (x * Math.cos(p.yaw) + z * Math.sin(p.yaw)) * speed,
     vz = (z * Math.cos(p.yaw) - x * Math.sin(p.yaw)) * speed;
   if (p.sliding) {
-    const amount = 8 + 3 * clamp(((p.slideUntil || now) - now) / 800, 0, 1);
+    const progress = 1 - clamp(((p.slideUntil || now) - now) / 800, 0, 1),
+      phase = progress < 0.15 ? progress / 0.15 : (progress - 0.15) / 0.85,
+      eased = phase * phase * (3 - 2 * phase);
+    const amount =
+      progress < 0.15
+        ? (p.slideSpeed || 8.6) + (10.5 - (p.slideSpeed || 8.6)) * eased
+        : 10.5 + (6 - 10.5) * eased;
     p.vx = -Math.sin(p.slideYaw) * amount;
     p.vz = -Math.cos(p.slideYaw) * amount;
   } else {

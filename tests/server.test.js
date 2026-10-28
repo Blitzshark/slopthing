@@ -319,3 +319,53 @@ test("brief fire requests are validated immediately and cannot bypass shot coold
   assert.equal(p.inventory[0].ammo, 5);
   socket.close();
 });
+
+test("crate API requires sign-in, consumes one server-owned crate and refuses unowned finishes", async (t) => {
+  const { origin, post } = await fixture(t);
+  assert.equal((await fetch(origin + "/api/crates")).status, 401);
+  const registered = await post("/api/register", {
+      username: "CrateUser",
+      password: "a-long-crate-password",
+    }),
+    cookie = registered.response.headers.get("set-cookie").split(";")[0];
+  const before = await (
+    await fetch(origin + "/api/crates", { headers: { Cookie: cookie } })
+  ).json();
+  assert.equal(before.profile.crates, 3);
+  const opened = await post(
+    "/api/crates",
+    { action: "open", draw: 9999, amount: 9999 },
+    cookie,
+  );
+  assert.equal(opened.response.status, 200);
+  assert.equal(opened.data.profile.crates, 2);
+  assert.ok(opened.data.profile.inventory.includes(opened.data.reward.id));
+  const denied = await post(
+    "/api/crates",
+    { action: "equip", finish: "not-owned" },
+    cookie,
+  );
+  assert.equal(denied.response.status, 400);
+});
+
+test("completed matches award persistent crates once to qualifying signed-in players", async (t) => {
+  const game = await fixture(t),
+    registered = await game.post("/api/register", {
+      username: "RewardUser",
+      password: "a-long-reward-password",
+    }),
+    account = registered.data.account,
+    cookie = registered.response.headers.get("set-cookie").split(";")[0];
+  const ws = game.connect(cookie),
+    welcome = await wait(ws, (m) => m.type === "welcome");
+  ws.send(JSON.stringify({ type: "join", mode: "tdm" }));
+  await wait(ws, (m) => m.type === "state" && m.self.active);
+  const p = game.players.get(welcome.id);
+  p.joinedAt = Date.now() - 40000;
+  game.room.start(Date.now() - 300000, false);
+  game.room.tick(Date.now(), 0.016);
+  assert.equal(game.room.snapshot().phase, "results");
+  assert.equal(game.accounts.cosmetics(account).crates, 4);
+  game.room.tick(Date.now() + 100, 0.016);
+  assert.equal(game.accounts.cosmetics(account).crates, 4);
+});

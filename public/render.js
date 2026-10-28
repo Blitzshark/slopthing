@@ -231,7 +231,7 @@ export function createRenderer(canvas) {
       box(g, b.w + 0.15, 0.14, b.d + 0.15, "#ded2bb", 0, b.h - 0.05, 0);
       const horizontal = b.w > b.d,
         length = horizontal ? b.w : b.d;
-      if (length > 5)
+      if (length > 5 && b.h > 4)
         for (const side of [-1, 1]) {
           const x = horizontal ? 0 : side * (b.w / 2 + 0.025),
             z = horizontal ? side * (b.d / 2 + 0.025) : 0;
@@ -245,6 +245,23 @@ export function createRenderer(canvas) {
             box(frame, 0.045, 1.4, 0.06, "#333e3e", dx, 0, -0.035);
           box(frame, 1.2, 0.045, 0.06, "#333e3e", 0, 0, -0.035);
         }
+    }
+    if (b.kind === "wooddoor") {
+      g.children[0].material = material("#78654b");
+      const horizontal = b.w > b.d;
+      for (const y of [0.35, 1.5, 2.9])
+        box(g, b.w + 0.035, 0.1, b.d + 0.035, "#3f4540", 0, y, 0);
+      for (const side of [-1, 1]) {
+        const ring = mesh(
+          g,
+          new T.TorusGeometry(0.12, 0.022, 6, 16),
+          "#444c46",
+          horizontal ? 0 : side * (b.w / 2 + 0.025),
+          1.65,
+          horizontal ? side * (b.d / 2 + 0.025) : 0,
+        );
+        if (!horizontal) ring.rotation.y = Math.PI / 2;
+      }
     }
     if (b.kind === "pallet") {
       for (let i = 0; i < 4; i++)
@@ -475,7 +492,65 @@ export function createRenderer(canvas) {
     floor();
     for (const b of map.boxes) block(b);
     for (const d of map.decor) {
-      if (d.kind === "streetlamp") {
+      if (d.kind === "arch") {
+        const arch = mesh(
+          world,
+          new T.TorusGeometry(d.width / 2, 0.32, 8, 32, Math.PI),
+          "#c6af89",
+          d.x,
+          2.8,
+          d.z,
+        );
+        if (d.axis === "x") arch.rotation.y = Math.PI / 2;
+        box(
+          world,
+          d.axis === "x" ? 0.7 : 0.45,
+          0.5,
+          d.axis === "x" ? 0.45 : 0.7,
+          "#dcc6a0",
+          d.x,
+          2.8 + d.width / 2,
+          d.z,
+        );
+      } else if (d.kind === "palm") {
+        const trunk = tube(world, 0.18, 7, "#8b7351", d.x, 3.5, d.z);
+        trunk.rotation.x = 0;
+        for (let i = 0; i < 7; i++) {
+          const leaf = mesh(
+            world,
+            new T.ConeGeometry(0.8, 4, 4),
+            "#6c8054",
+            d.x + Math.sin(i) * 1.1,
+            6.6,
+            d.z + Math.cos(i) * 1.1,
+          );
+          leaf.rotation.set(0.9, i, 0.75);
+          leaf.scale.set(0.65, 1, 0.3);
+        }
+      } else if (d.kind === "dome") {
+        box(world, 13, 9, 13, "#bda787", d.x, 4.5, d.z);
+        mesh(
+          world,
+          new T.SphereGeometry(6.7, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+          "#a9b2a1",
+          d.x,
+          9,
+          d.z,
+        );
+      } else if (d.kind === "site") {
+        const label = textSprite(d.label, "#f2dcc0", 3);
+        label.position.set(d.x, 3.5, d.z);
+        world.add(label);
+        const ring = mesh(
+          world,
+          new T.RingGeometry(2.8, 2.9, 40),
+          "#c89b59",
+          d.x,
+          0.025,
+          d.z,
+        );
+        ring.rotation.x = -Math.PI / 2;
+      } else if (d.kind === "streetlamp") {
         tube(world, 0.065, 5, "#39464b", d.x, 2.5, d.z);
         box(world, 1.2, 0.1, 0.12, "#39464b", d.x + 0.5, 4.9, d.z);
         box(world, 0.45, 0.08, 0.3, "#e2d5ac", d.x + 1, 4.8, d.z);
@@ -513,7 +588,7 @@ export function createRenderer(canvas) {
         r = 76 + Math.sin(i) * 10,
         x = Math.cos(a) * r,
         z = Math.sin(a) * r;
-      if (map.id === "diner") {
+      if (map.id === "diner" || map.id === "dust") {
         const rock = mesh(
           world,
           new T.DodecahedronGeometry(8 + (i % 4) * 2, 0),
@@ -557,9 +632,11 @@ export function createRenderer(canvas) {
       );
       ring.rotation.x = 1.3;
     }
-    const label = textSprite(map.name.toUpperCase(), map.accent, 15);
-    label.position.set(0, 10, -44);
-    world.add(label);
+    if (map.id !== "dust") {
+      const label = textSprite(map.name.toUpperCase(), map.accent, 15);
+      label.position.set(0, 10, -44);
+      world.add(label);
+    }
     for (const p of map.jumpPads) {
       const pad = mesh(
         world,
@@ -700,16 +777,17 @@ export function createRenderer(canvas) {
       if (o.samples.length > 8) o.samples.shift();
       o.state = p;
       const data = o.model.userData;
-      if (data.weaponId !== p.weapon) {
+      if (data.weaponId !== p.weapon || data.finishId !== p.finish) {
         if (data.weapon) {
           data.weapon.removeFromParent();
           dispose(data.weapon);
         }
-        data.weapon = worldWeaponModel(p.weapon);
+        data.weapon = worldWeaponModel(p.weapon, p.finish);
         data.weapon.scale.setScalar(0.65);
         data.weapon.position.set(0, 0, 0);
         data.rig.mount.add(data.weapon);
         data.weaponId = p.weapon;
+        data.finishId = p.finish;
       }
     }
     syncObjects(state.projectiles, shots, (p) => {
@@ -1075,7 +1153,7 @@ export function createRenderer(canvas) {
       );
       camera.lookAt(point?.x ?? self.x, point?.y ?? self.y, point?.z ?? self.z);
     } else if (self?.active) {
-      const eye = self.hp > 0 ? (self.crouch ? 1.15 : 1.6) : 0.65;
+      const eye = self.hp > 0 ? (local.crouching ? 1.15 : 1.6) : 0.65;
       const desiredY = local.y + eye;
       camera.position.x = local.x;
       camera.position.z = local.z;
@@ -1091,7 +1169,11 @@ export function createRenderer(canvas) {
           ? self?.inventory?.[self.slot]?.id === "sniper"
             ? 28
             : 60
-          : 78) -
+          : local.sprinting
+            ? 82
+            : local.sliding
+              ? 80
+              : 78) -
           camera.fov) *
         (1 - Math.exp(-14 * dt));
     } else {
@@ -1130,7 +1212,12 @@ export function createRenderer(canvas) {
               inventory: [{ id: watched.weapon, ammo: 0, reloading: 0 }],
               slot: 0,
             }
-          : self,
+          : {
+              ...self,
+              sprinting: local.sprinting,
+              sliding: local.sliding,
+              crouch: local.crouching,
+            },
         {
           dt,
           time,

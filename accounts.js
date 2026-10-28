@@ -24,6 +24,15 @@ export function accountStore(filename) {
  CREATE TABLE IF NOT EXISTS friendships(requester TEXT REFERENCES accounts(id),target TEXT REFERENCES accounts(id),status TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(requester,target),CHECK(requester!=target));
  CREATE TABLE IF NOT EXISTS cosmetics(account_id TEXT PRIMARY KEY REFERENCES accounts(id),crates INTEGER NOT NULL DEFAULT 3 CHECK(crates>=0),salvage INTEGER NOT NULL DEFAULT 0,equipped TEXT NOT NULL DEFAULT 'steel',inventory TEXT NOT NULL DEFAULT '["steel"]');
  CREATE TABLE IF NOT EXISTS cosmetic_awards(account_id TEXT REFERENCES accounts(id),match_id TEXT NOT NULL,PRIMARY KEY(account_id,match_id));`);
+  if (
+    !db
+      .prepare("PRAGMA table_info(cosmetics)")
+      .all()
+      .some((c) => c.name === "weapon_skins")
+  )
+    db.exec(
+      "ALTER TABLE cosmetics ADD COLUMN weapon_skins TEXT NOT NULL DEFAULT '{}'",
+    );
   const publicAccount = (a) =>
     a
       ? {
@@ -32,6 +41,7 @@ export function accountStore(filename) {
           appearance: appearance(JSON.parse(a.appearance)),
           renameAvailableAt: a.renamed_at + MONTH,
           finish: cosmetics(a).equipped,
+          skins: cosmetics(a).weaponSkins,
         }
       : null;
   const tokenHash = (token) => createHash("sha256").update(token).digest("hex");
@@ -213,6 +223,7 @@ export function accountStore(filename) {
       salvage: row.salvage,
       equipped: row.equipped,
       inventory: JSON.parse(row.inventory),
+      weaponSkins: JSON.parse(row.weapon_skins),
     };
   }
   function crateAction(a, data, draw = null) {
@@ -235,19 +246,25 @@ export function accountStore(filename) {
           !profile.inventory.includes(data.finish)
         )
           throw Error("Finish is not owned.");
-        profile.equipped = data.finish;
+        const item = finishById(data.finish);
+        if (item.weapon) profile.weaponSkins[item.weapon] = item.id;
+        else profile.equipped = data.finish;
+      } else if (data.action === "unequip-skin") {
+        if (data.weapon !== "rpg") throw Error("Unknown weapon skin slot.");
+        delete profile.weaponSkins.rpg;
       } else if (data.action === "exchange") {
         if (profile.salvage < 5) throw Error("Five salvage required.");
         profile.salvage -= 5;
         profile.crates++;
       } else throw Error("Unknown crate action.");
       db.prepare(
-        "UPDATE cosmetics SET crates=?,salvage=?,equipped=?,inventory=? WHERE account_id=?",
+        "UPDATE cosmetics SET crates=?,salvage=?,equipped=?,inventory=?,weapon_skins=? WHERE account_id=?",
       ).run(
         profile.crates,
         profile.salvage,
         profile.equipped,
         JSON.stringify(profile.inventory),
+        JSON.stringify(profile.weaponSkins),
         a.id,
       );
       db.exec("COMMIT");

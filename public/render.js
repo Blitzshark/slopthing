@@ -1,3 +1,4 @@
+import { spring, clamp01, ease } from "./animation.js";
 import { createEffects } from "./effects.js";
 import { batchStatic } from "./batching.js";
 import { sampleMotion } from "./motion.js";
@@ -85,7 +86,18 @@ export function createRenderer(canvas) {
   const particles = createEffects(scene);
   let selfId = null,
     observedId = null,
-    observedShot = 0;
+    observedShot = 0,
+    adsBlend = 0,
+    cameraLand = 0,
+    cameraLandVelocity = 0,
+    lastGrounded = true,
+    lastVy = 0,
+    cameraSerial = null,
+    strafeBank = 0,
+    sprintFov = 0;
+  const reduceCameraMotion = matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
   const effectMaterial = (color) =>
     new T.MeshBasicMaterial({
       color,
@@ -777,21 +789,27 @@ export function createRenderer(canvas) {
       if (o.samples.length > 8) o.samples.shift();
       o.state = p;
       const data = o.model.userData;
-      if (data.weaponId !== p.weapon || data.finishId !== p.finish) {
+      const skin = p.skins?.[p.weapon] || null;
+      if (
+        data.weaponId !== p.weapon ||
+        data.finishId !== p.finish ||
+        data.skinId !== skin
+      ) {
         if (data.weapon) {
           data.weapon.removeFromParent();
           dispose(data.weapon);
         }
-        data.weapon = worldWeaponModel(p.weapon, p.finish);
+        data.weapon = worldWeaponModel(p.weapon, p.finish, skin);
         data.weapon.scale.setScalar(0.65);
         data.weapon.position.set(0, 0, 0);
         data.rig.mount.add(data.weapon);
         data.weaponId = p.weapon;
         data.finishId = p.finish;
+        data.skinId = skin;
       }
     }
     syncObjects(state.projectiles, shots, (p) => {
-      if (p.weapon === "banana") {
+      if (p.skin === "banana") {
         const g = bananaModel();
         g.scale.setScalar(0.65);
         return g;
@@ -890,7 +908,7 @@ export function createRenderer(canvas) {
   }
   function event(e, me) {
     if (e.type === "shot") {
-      if (e.id === selfId) view.fire();
+      if (e.id === selfId) view.fire(e.empowered);
       const model = models.get(e.id)?.model;
       if (model) soldierFire(model, performance.now() / 1000);
     }
@@ -910,6 +928,7 @@ export function createRenderer(canvas) {
         e.coin,
         owner?.team !== me?.team,
         scale,
+        e.empowered,
       );
       bullet.impact = e;
       scene.add(bullet.model);
@@ -1050,7 +1069,7 @@ export function createRenderer(canvas) {
       o.model.rotateY(Math.PI);
       if (o.model.userData.flame)
         o.model.userData.flame.scale.y = 0.8 + Math.sin(time * 81) * 0.25;
-      if (p.weapon === "banana") o.model.rotateZ(time * 8);
+      if (p.skin === "banana") o.model.rotateZ(time * 8);
       o.smokeAt = (o.smokeAt || 0) + dt;
       if (o.smokeAt > 0.06) {
         o.smokeAt = 0;
@@ -1154,7 +1173,29 @@ export function createRenderer(canvas) {
       camera.lookAt(point?.x ?? self.x, point?.y ?? self.y, point?.z ?? self.z);
     } else if (self?.active) {
       const eye = self.hp > 0 ? (local.crouching ? 1.15 : 1.6) : 0.65;
-      const desiredY = local.y + eye;
+      if (cameraSerial !== self.spawnSerial) {
+        cameraSerial = self.spawnSerial;
+        cameraLand = cameraLandVelocity = strafeBank = adsBlend = 0;
+        lastGrounded = local.grounded;
+        camera.position.y = local.y + eye;
+      }
+      if (local.grounded && !lastGrounded)
+        cameraLandVelocity = -Math.min(1.2, Math.abs(lastVy) * 0.08);
+      lastGrounded = local.grounded;
+      lastVy = local.vy || 0;
+      [cameraLand, cameraLandVelocity] = spring(
+        cameraLand,
+        cameraLandVelocity,
+        dt,
+        18,
+      );
+      const rightSpeed =
+        (local.vx || 0) * Math.cos(options.yaw || 0) -
+        (local.vz || 0) * Math.sin(options.yaw || 0);
+      strafeBank +=
+        ((reduceCameraMotion ? 0 : -rightSpeed * 0.001) - strafeBank) *
+        (1 - Math.exp(-10 * dt));
+      const desiredY = local.y + eye + (reduceCameraMotion ? 0 : cameraLand);
       camera.position.x = local.x;
       camera.position.z = local.z;
       camera.position.y +=
@@ -1162,23 +1203,31 @@ export function createRenderer(canvas) {
       camera.rotation.set(
         options.pitch || 0,
         options.yaw || 0,
-        now < (self.stunnedUntil || 0) ? Math.sin(time * 15) * 0.1 : 0,
+        (now < (self.stunnedUntil || 0) ? Math.sin(time * 15) * 0.1 : 0) +
+          strafeBank,
       );
-      camera.fov +=
-        ((options.aim
-          ? self?.inventory?.[self.slot]?.id === "sniper"
-            ? 28
-            : 60
-          : local.sprinting
-            ? 82
-            : local.sliding
-              ? 80
-              : 78) -
-          camera.fov) *
-        (1 - Math.exp(-14 * dt));
+      adsBlend += ((options.aim ? 1 : 0) - adsBlend) * (1 - Math.exp(-12 * dt));
+      sprintFov +=
+        ((local.sprinting ? 4 : local.sliding ? 2 : 0) - sprintFov) *
+        (1 - Math.exp(-10 * dt));
+      const baseFov = 78 + sprintFov,
+        aimFov = self?.inventory?.[self.slot]?.id === "sniper" ? 28 : 60;
+      camera.fov = baseFov + (aimFov - baseFov) * ease(adsBlend);
     } else {
       camera.position.set(-26, 14, 34);
       camera.lookAt(0, 1, 0);
+    }
+    const scope = document.querySelector("#scope-overlay");
+    if (scope) {
+      const sniper = self?.inventory?.[self.slot]?.id === "sniper";
+      document.body.classList.toggle(
+        "scoped",
+        sniper && adsBlend > 0.5 && !!self?.hp && !watched,
+      );
+      scope.hidden = !self?.hp || !!watched || adsBlend < 0.02;
+      scope.style.opacity = String(
+        sniper ? clamp01((adsBlend - 0.4) / 0.4) : adsBlend,
+      );
     }
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();

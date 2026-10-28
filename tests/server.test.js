@@ -369,3 +369,22 @@ test("completed matches award persistent crates once to qualifying signed-in pla
   game.room.tick(Date.now() + 100, 0.016);
   assert.equal(game.accounts.cosmetics(account).crates, 4);
 });
+
+test("primary fire interrupts sprinting without dropping a short trigger press", async (t) => {
+  const { connect, room, players } = await fixture(t),
+    ws = connect(),
+    welcome = await wait(ws, (m) => m.type === "welcome");
+  ws.send(JSON.stringify({ type: "join", mode: "tdm" }));
+  await wait(ws, (m) => m.type === "state" && m.self.active);
+  room.start(Date.now() - 8000, false);
+  room.tick(Date.now(), 1 / 60);
+  const p = players.get(welcome.id);
+  p.slot = 0;
+  p.inventory[0] = { id: "revolver", ammo: 6, reloading: 0 };
+  p.sprinting = true;
+  p.input = { sprint: true };
+  ws.send(JSON.stringify({ type: "shoot", yaw: 0, pitch: 0 }));
+  await wait(ws, (m) => m.type === "state" && m.self.inventory[0].ammo === 5);
+  assert.equal(p.sprinting, false);
+  assert.equal(p.input.sprint, false);
+});

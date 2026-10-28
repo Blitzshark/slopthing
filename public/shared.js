@@ -1,5 +1,5 @@
 export const RESPAWN_DELAY = 2000;
-export const VERSION = "1.5.1";
+export const VERSION = "1.6.0";
 export const TEAM_COLORS = { red: "#f4876e", blue: "#74c5e9" };
 export const DEFAULT_APPEARANCE = {
   skin: "#bc8d69",
@@ -112,26 +112,6 @@ export const WEAPONS = [
       "Shots automatically hit your thrown coin for three seconds, then ricochet toward a visible enemy.",
   },
   {
-    id: "banana",
-    name: "Banana Bazooka",
-    kind: "banana",
-    type: "projectile",
-    damage: 78,
-    blast: 6,
-    delay: 780,
-    mag: 3,
-    reload: 2400,
-    range: 100,
-    speed: 24,
-    gravity: 4,
-    color: "#d4b655",
-    special: "Triple Volley",
-    specialCooldown: 8000,
-    ultimate: "Banana Barrage",
-    description:
-      "Arcing explosive bananas. Triple Volley fires up to three loaded rounds; Banana Barrage launches eight explosive rounds.",
-  },
-  {
     id: "sniper",
     name: "Sniper",
     kind: "sniper",
@@ -144,9 +124,9 @@ export const WEAPONS = [
     color: "#899b98",
     special: "Focus",
     specialCooldown: 10000,
-    ultimate: "Piercing Shot",
+    ultimate: "Overwatch",
     description:
-      "Scoped bolt-action rifle. Focus steadies shots for five seconds. Piercing Shot primes one high-damage round that passes through players, stopping at cover.",
+      "Scoped bolt-action rifle. Focus steadies aim. Overwatch grants three empowered shots for eight seconds, with faster bolt cycling.",
   },
   {
     id: "smg",
@@ -255,7 +235,7 @@ export function groundAt(map, x, z, y = Infinity) {
   }
   return floor;
 }
-export function collides(map, x, y, z) {
+export function collides(map, x, y, z, height = 1.65) {
   return map.boxes.some(
     (b) =>
       !b.ramp &&
@@ -263,7 +243,7 @@ export function collides(map, x, y, z) {
       Math.abs(x - b.x) < b.w / 2 + 0.36 &&
       Math.abs(z - b.z) < b.d / 2 + 0.36 &&
       y < (b.y ?? b.h / 2) + b.h / 2 - 0.08 &&
-      y + 1.65 > (b.y ?? b.h / 2) - b.h / 2 + 0.08,
+      y + height > (b.y ?? b.h / 2) - b.h / 2 + 0.08,
   );
 }
 export function move(p, input, map, dt) {
@@ -272,98 +252,169 @@ export function move(p, input, map, dt) {
     stunned = now < (p.stunnedUntil || 0),
     slow = now < (p.slowUntil || 0) ? 0.6 : 1;
   let x = stunned ? 0 : Number(!!input.right) - Number(!!input.left),
-    z = stunned ? 0 : Number(!!input.backward) - Number(!!input.forward),
-    len = Math.hypot(x, z) || 1;
-  x /= len;
-  z /= len;
+    z = stunned ? 0 : Number(!!input.backward) - Number(!!input.forward);
+  const magnitude = Math.hypot(x, z);
+  x /= magnitude || 1;
+  z /= magnitude || 1;
   p.stamina = Number.isFinite(p.stamina) ? p.stamina : 100;
-  const crouchPressed = input.crouch && !p.wasCrouch;
+  const crouchPressed = !!input.crouch && !p.wasCrouch,
+    jumpPressed = !!input.jump && !p.wasJump;
   p.wasCrouch = !!input.crouch;
-  if (
+  p.wasJump = !!input.jump;
+  if (jumpPressed) p.jumpBufferedUntil = now + 120;
+  if (p.grounded) p.coyoteUntil = now + 100;
+  const wasSliding = p.grounded && now < (p.slideUntil || 0);
+  if (crouchPressed && wasSliding) p.slideUntil = 0;
+  else if (
     crouchPressed &&
     input.sprint &&
     p.grounded &&
     Math.hypot(p.vx || 0, p.vz || 0) > 4.5 &&
-    p.stamina >= 25
+    p.stamina >= 20 &&
+    now >= (p.nextSlideAt || 0)
   ) {
     p.slideUntil = now + 800;
+    p.nextSlideAt = now + 1050;
     p.slideSpeed = Math.max(7.2, Math.hypot(p.vx || 0, p.vz || 0));
     p.slideYaw = p.yaw;
-    p.stamina -= 25;
+    p.stamina -= 20;
     p.staminaAt = now;
   }
   p.sliding = now < (p.slideUntil || 0) && p.grounded;
-  p.crouching = !!input.crouch || p.sliding;
+  const canStand = !collides(map, p.x, p.y, p.z, 1.65);
+  p.crouching = !!input.crouch || p.sliding || (!canStand && !!p.crouching);
   p.sprinting =
     !!input.sprint &&
     !p.crouching &&
     !input.aim &&
-    len > 0 &&
-    Math.hypot(x, z) > 0 &&
+    magnitude > 0 &&
     p.stamina > 0 &&
-    !p.exhausted;
+    !p.exhausted &&
+    p.grounded;
   if (p.sprinting) {
-    p.stamina = Math.max(0, p.stamina - 19 * dt);
+    p.stamina = Math.max(0, p.stamina - 16 * dt);
     p.staminaAt = now;
-    if (p.stamina <= 0) p.exhausted = true;
+    if (!p.stamina) p.exhausted = true;
   } else if (now - (p.staminaAt || 0) > 900)
     p.stamina = Math.min(100, p.stamina + 24 * dt);
   if (p.stamina > 25) p.exhausted = false;
   const speed =
-      (p.sprinting ? 8.6 : p.crouching ? 2.6 : 5.8) *
-      (input.aim ? 0.72 : 1) *
-      slow *
-      (p.bot ? 0.8 : 1),
-    alpha =
-      1 -
-      Math.exp(
-        -(Math.hypot(x, z) > 0
-          ? p.sprinting
-            ? 14
-            : p.crouching
-              ? 18
-              : 25
-          : 32) * dt,
-      ),
-    vx = (x * Math.cos(p.yaw) + z * Math.sin(p.yaw)) * speed,
-    vz = (z * Math.cos(p.yaw) - x * Math.sin(p.yaw)) * speed;
+    (p.sprinting ? 9 : p.crouching ? 2.8 : 5.8) *
+    (input.aim ? 0.72 : 1) *
+    slow *
+    (p.bot ? 0.8 : 1);
+  const worldX = x * Math.cos(p.yaw) + z * Math.sin(p.yaw),
+    worldZ = z * Math.cos(p.yaw) - x * Math.sin(p.yaw);
   if (p.sliding) {
     const progress = 1 - clamp(((p.slideUntil || now) - now) / 800, 0, 1),
-      phase = progress < 0.15 ? progress / 0.15 : (progress - 0.15) / 0.85,
-      eased = phase * phase * (3 - 2 * phase);
+      u = progress < 0.15 ? progress / 0.15 : (progress - 0.15) / 0.85,
+      ease = u * u * (3 - 2 * u);
     const amount =
       progress < 0.15
-        ? (p.slideSpeed || 8.6) + (10.5 - (p.slideSpeed || 8.6)) * eased
-        : 10.5 + (6 - 10.5) * eased;
+        ? p.slideSpeed + (10.8 - p.slideSpeed) * ease
+        : 10.8 + (6.4 - 10.8) * ease;
     p.vx = -Math.sin(p.slideYaw) * amount;
     p.vz = -Math.cos(p.slideYaw) * amount;
+  } else if (!p.grounded) {
+    if (magnitude) {
+      const airSpeed =
+          clamp(Math.hypot(p.vx || 0, p.vz || 0), 5.8, 10.8) * slow,
+        alpha = 1 - Math.exp(-7.5 * dt);
+      p.vx = (p.vx || 0) + (worldX * airSpeed - (p.vx || 0)) * alpha;
+      p.vz = (p.vz || 0) + (worldZ * airSpeed - (p.vz || 0)) * alpha;
+    } else {
+      p.vx = (p.vx || 0) * Math.exp(-0.2 * dt);
+      p.vz = (p.vz || 0) * Math.exp(-0.2 * dt);
+    }
   } else {
-    p.vx = (p.vx || 0) + (vx - (p.vx || 0)) * alpha;
-    p.vz = (p.vz || 0) + (vz - (p.vz || 0)) * alpha;
+    const alpha =
+      1 -
+      Math.exp(
+        -(magnitude ? (p.sprinting ? 14 : p.crouching ? 18 : 25) : 32) * dt,
+      );
+    p.vx = (p.vx || 0) + (worldX * speed - (p.vx || 0)) * alpha;
+    p.vz = (p.vz || 0) + (worldZ * speed - (p.vz || 0)) * alpha;
   }
-  if (input.jump && p.grounded && !stunned) {
+  if (
+    p.jumpBufferedUntil > 0 &&
+    now <= p.jumpBufferedUntil &&
+    (p.grounded || now <= (p.coyoteUntil || 0)) &&
+    !stunned &&
+    canStand
+  ) {
     p.vy = 8.3;
     p.grounded = false;
     p.slideUntil = 0;
+    p.sliding = false;
+    p.crouching = false;
+    p.sprinting = false;
+    p.jumpBufferedUntil = 0;
+    p.coyoteUntil = 0;
   }
-  const nx = clamp(
+  const height = p.crouching ? 1.35 : 1.65;
+  function horizontal(axis, value) {
+    const nx = axis === "x" ? value : p.x,
+      nz = axis === "z" ? value : p.z;
+    if (!collides(map, nx, p.y, nz, height)) {
+      p[axis] = value;
+      return;
+    }
+    if (p.grounded) {
+      const floor = groundAt(
+          map,
+          nx + (axis === "x" ? Math.sign(value - p.x) * 0.12 : 0),
+          nz + (axis === "z" ? Math.sign(value - p.z) * 0.12 : 0),
+          p.y + 0.32,
+        ),
+        rise = floor - p.y;
+      if (
+        rise > 0.01 &&
+        rise <= 0.32 &&
+        !collides(map, nx, floor, nz, height)
+      ) {
+        p.y = floor;
+        p[axis] = value;
+        return;
+      }
+    }
+    p[axis === "x" ? "vx" : "vz"] = 0;
+  }
+  horizontal(
+    "x",
+    clamp(
       p.x + (p.vx + (p.knockX || 0)) * dt,
       -map.width / 2 + 1,
       map.width / 2 - 1,
     ),
-    nz = clamp(
+  );
+  horizontal(
+    "z",
+    clamp(
       p.z + (p.vz + (p.knockZ || 0)) * dt,
       -map.depth / 2 + 1,
       map.depth / 2 - 1,
-    );
-  if (!collides(map, nx, p.y, p.z)) p.x = nx;
-  else p.vx = 0;
-  if (!collides(map, p.x, p.y, nz)) p.z = nz;
-  else p.vz = 0;
+    ),
+  );
   p.knockX = (p.knockX || 0) * Math.exp(-3 * dt);
   p.knockZ = (p.knockZ || 0) * Math.exp(-3 * dt);
-  p.vy = (p.vy || 0) - (map.gravity || 23) * dt;
-  p.y += (p.vy || 0) * dt;
+  p.vy = (p.vy || 0) - (map.gravity || 23) * (p.vy < 0 ? 1.12 : 1) * dt;
+  let nextY = p.y + p.vy * dt;
+  if (p.vy > 0)
+    for (const box of map.boxes) {
+      if (
+        box.ramp ||
+        map.destroyed?.includes(box.id) ||
+        Math.abs(p.x - box.x) >= box.w / 2 + 0.33 ||
+        Math.abs(p.z - box.z) >= box.d / 2 + 0.33
+      )
+        continue;
+      const bottom = (box.y ?? box.h / 2) - box.h / 2;
+      if (p.y + height <= bottom + 0.02 && nextY + height > bottom) {
+        nextY = Math.min(nextY, bottom - height - 0.001);
+        p.vy = 0;
+      }
+    }
+  p.y = nextY;
   const floor = groundAt(map, p.x, p.z, p.y + Math.max(0, -p.vy * dt));
   if (p.y <= floor) {
     p.y = floor;

@@ -85,7 +85,7 @@ test("recoil springs settle identically at different render frame rates", async 
     assert.ok(Math.abs(r[1] - results[0][1]) < 1e-10);
   }
 });
-test("all seven weapons have two different complete inspect timelines", async () => {
+test("six weapons and the banana RPG skin have two different complete inspect timelines", async () => {
   const { INSPECTS, inspectPose } = await import("../public/animation.js");
   for (const id of [
     "revolver",

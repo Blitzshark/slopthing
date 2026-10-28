@@ -43,6 +43,7 @@ test("acknowledged command replay preserves predicted movement under delayed sna
         forward: i < 100,
         sprint: i < 70,
         crouch: i >= 45 && i < 65,
+        jump: i === 40,
       };
       time += MOVE_STEP * 1000;
       local.now = time;
@@ -72,7 +73,11 @@ test("acknowledged command replay preserves predicted movement under delayed sna
         time = replay.time;
         maxError = Math.max(
           maxError,
-          Math.hypot(before.x - local.x, before.z - local.z),
+          Math.hypot(
+            before.x - local.x,
+            before.y - local.y,
+            before.z - local.z,
+          ),
         );
       }
     }

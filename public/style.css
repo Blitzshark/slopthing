@@ -1321,3 +1321,42 @@ body.playing header #connection {
     animation: none;
   }
 }
+
+#weapon-state {
+  font-size: 11px;
+  color: #b2eef6;
+  letter-spacing: 1px;
+  margin: 5px 0;
+}
+#weapon-state.skin {
+  color: #caacef;
+}
+#scope-overlay.overwatch.sniper::before,
+#scope-overlay.overwatch.sniper::after {
+  background: #a6e8f0;
+}
+#scope-overlay {
+  z-index: 2;
+}
+#ammo-hud,
+#health-hud,
+#match-hud,
+#game-actions,
+#hitmarker,
+#killfeed {
+  z-index: 4;
+}
+#loadout,
+#ultimate-hud,
+#stamina-hud,
+#pickup-hint {
+  transition: opacity 0.12s ease;
+}
+.scoped #loadout,
+.scoped #ultimate-hud,
+.scoped #stamina-hud,
+.scoped #pickup-hint,
+.scoped #crosshair {
+  opacity: 0;
+  pointer-events: none;
+}

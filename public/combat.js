@@ -254,11 +254,7 @@ export function animateSoldier(model, p, dt, time, now) {
   const muzzle = new T.Vector3(
     0,
     0.04,
-    p.weapon === "sniper"
-      ? -1.21
-      : p.weapon === "rpg" || p.weapon === "banana"
-        ? -0.86
-        : -0.64,
+    p.weapon === "sniper" ? -1.21 : p.weapon === "rpg" ? -0.86 : -0.64,
   );
   if (data.weapon) {
     data.weapon.updateWorldMatrix(true, false);
@@ -275,14 +271,27 @@ export function soldierFire(model, time) {
   model.userData.recoil = Math.min(1, model.userData.recoil + 0.8);
   model.userData.flashUntil = time + 0.11;
 }
-export function createBullet(from, to, coin = false, enemy = false, slow = 1) {
+export function createBullet(
+  from,
+  to,
+  coin = false,
+  enemy = false,
+  slow = 1,
+  powered = false,
+) {
   const start = new T.Vector3(from.x, from.y, from.z),
     end = new T.Vector3(to.x, to.y, to.z),
     delta = end.clone().sub(start),
     distance = delta.length();
   const root = new T.Group();
   root.userData.bullet = true;
-  const color = coin ? "#ffe48f" : enemy ? "#ffaf7d" : "#fff0b2";
+  const color = powered
+    ? "#b5efff"
+    : coin
+      ? "#ffe48f"
+      : enemy
+        ? "#ffaf7d"
+        : "#fff0b2";
   const core = new T.Mesh(
     new T.CapsuleGeometry(0.026, 0.16, 3, 6),
     new T.MeshBasicMaterial({ color, depthWrite: false }),
@@ -321,9 +330,10 @@ export function createBullet(from, to, coin = false, enemy = false, slow = 1) {
     distance,
     direction: delta,
     age: 0,
-    duration: Math.max(0.11, distance / (175 * slow)),
+    duration: Math.max(0.11, distance / ((powered ? 270 : 175) * slow)),
     trail,
     coin,
+    powered,
   };
 }
 export function advanceBullet(b, dt) {
@@ -331,7 +341,11 @@ export function advanceBullet(b, dt) {
   const t = Math.min(1, b.age / b.duration),
     travel = b.distance * t;
   b.model.position.copy(b.start).addScaledVector(b.direction, travel);
-  const length = Math.min(b.coin ? 5 : 3.8, travel, b.distance - travel + 0.12);
+  const length = Math.min(
+    b.powered ? 6 : b.coin ? 5 : 3.8,
+    travel,
+    b.distance - travel + 0.12,
+  );
   b.trail.scale.y = Math.max(0.001, length);
   b.trail.position.z = length * 0.5;
   return t >= 1;

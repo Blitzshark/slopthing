@@ -18,7 +18,7 @@ test("crate table has exact published odds and validates all draws", () => {
     Epic: 400,
     Legendary: 100,
   });
-  assert.equal(FINISHES.length, 10);
+  assert.equal(FINISHES.length, 11);
   assert.throws(() => rollFinish(10000));
   assert.throws(() => rollFinish(-1));
 });
@@ -58,6 +58,61 @@ test("crate debits, ownership, duplicate salvage, match rewards and equipped fin
     assert.equal(store.publicAccount(store.current(token)).finish, "prism");
     assert.ok(store.cosmetics(a).inventory.includes("prism"));
     assert.equal(store.cosmetics(a).crates, 2);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Epic banana skin equips only on RPG and preserves the global finish across restarts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rpg-skin-")),
+    file = join(dir, "account.sqlite");
+  let store = accountStore(file);
+  try {
+    const a = await store.register("SkinPlayer", "a-long-skin-password");
+    store.crateAction(a, { action: "open" }, 6000);
+    store.crateAction(a, { action: "equip", finish: "forest" });
+    const result = store.crateAction(a, { action: "open" }, 9800);
+    assert.equal(result.reward.id, "banana");
+    assert.equal(result.reward.rarity, "Epic");
+    assert.equal(result.reward.weapon, "rpg");
+    store.crateAction(a, { action: "equip", finish: "banana" });
+    assert.equal(store.cosmetics(a).equipped, "forest");
+    assert.deepEqual(store.cosmetics(a).weaponSkins, { rpg: "banana" });
+    store.close();
+    store = accountStore(file);
+    assert.deepEqual(store.publicAccount(a).skins, { rpg: "banana" });
+    store.crateAction(a, { action: "unequip-skin", weapon: "rpg" });
+    assert.deepEqual(store.cosmetics(a).weaponSkins, {});
+    assert.equal(store.cosmetics(a).equipped, "forest");
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("older cosmetic databases migrate without losing owned finishes or crate balance", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = mkdtempSync(join(tmpdir(), "skin-migrate-")),
+    file = join(dir, "account.sqlite");
+  let store = accountStore(file);
+  try {
+    const a = await store.register("LegacySkin", "a-long-legacy-password");
+    store.crateAction(a, { action: "open" }, 6000);
+    store.crateAction(a, { action: "equip", finish: "forest" });
+    store.close();
+    const old = new DatabaseSync(file);
+    old.exec("ALTER TABLE cosmetics DROP COLUMN weapon_skins");
+    old.close();
+    store = accountStore(file);
+    const profile = store.cosmetics(a);
+    assert.equal(profile.crates, 2);
+    assert.equal(profile.equipped, "forest");
+    assert.deepEqual(profile.weaponSkins, {});
+    assert.ok(profile.inventory.includes("forest"));
+    store.crateAction(a, { action: "open" }, 9800);
+    store.crateAction(a, { action: "equip", finish: "banana" });
+    assert.equal(store.publicAccount(a).skins.rpg, "banana");
   } finally {
     store.close();
     rmSync(dir, { recursive: true, force: true });

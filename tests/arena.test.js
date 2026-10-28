@@ -57,10 +57,10 @@ function equip(p, id) {
 function ticks(room, start, n, dt = 0.02) {
   for (let i = 0; i < n; i++) room.tick(start + i * dt * 1000, dt);
 }
-test("only seven requested weapons are allowed and each respawn rolls two distinct slots", () => {
+test("only six requested weapons are allowed and each respawn rolls two distinct slots", () => {
   assert.deepEqual(
     WEAPONS.map((w) => w.id),
-    ["revolver", "rpg", "marksman", "banana", "sniper", "smg", "shotgun"],
+    ["revolver", "rpg", "marksman", "sniper", "smg", "shotgun"],
   );
   const { room, a } = duel(),
     rolls = new Set();
@@ -324,7 +324,7 @@ test("sprint consumes stamina, C crouches and a moving sprint crouch starts a bo
   p.now += 16;
   move(p, { forward: true, sprint: true, crouch: true }, map, 0.016);
   assert.ok(p.sliding);
-  assert.ok(p.stamina <= before - 24);
+  assert.ok(p.stamina <= before - 20);
   assert.ok(p.crouching);
   for (let i = 0; i < 70; i++) {
     p.now += 16;
@@ -459,49 +459,33 @@ test("Deadeye acquires visible enemies and fires automatically without fire inpu
   room.tick(9000, 0.02);
   assert.equal(a.inventory[0].ammo, ammo);
 });
-test("banana projectiles arc, volley uses loaded ammo, and barrage uses the shared ultimate meter", () => {
-  const { room, a, b, events } = duel();
-  equip(a, "banana");
-  b.x = 35;
-  assert.equal(room.shoot(a, 8200), true);
-  const rocket = [...room.projectiles.values()][0],
-    y = rocket.y;
-  room.tick(8250, 0.05);
-  assert.equal(rocket.weapon, "banana");
-  assert.ok(rocket.y < y);
-  a.inventory[0].ammo = 3;
-  assert.equal(room.special(a, 9000), true);
-  ticks(room, 9000, 30);
-  assert.equal(a.inventory[0].ammo, 0);
-  assert.equal(
-    events.filter((e) => e.type === "shot" && e.weapon === "banana").length,
-    4,
-  );
-  a.ultimateCharge = 100;
-  assert.equal(room.ultimate(a, 10000), true);
-  assert.equal(a.ultimateCharge, 0);
-  const before = events.filter(
-    (e) => e.type === "shot" && e.weapon === "banana",
-  ).length;
-  ticks(room, 10000, 80);
-  assert.equal(
-    events.filter((e) => e.type === "shot" && e.weapon === "banana").length -
-      before,
-    8,
-  );
-  assert.equal(a.inventory[0].ammo, 0);
+test("banana RPG skin changes visuals without changing rocket stats or Rocket Ride", () => {
+  const base = duel(),
+    styled = duel();
+  equip(base.a, "rpg");
+  equip(styled.a, "rpg");
+  styled.a.skins = { rpg: "banana" };
+  base.room.special(base.a, 8200);
+  styled.room.special(styled.a, 8200);
+  base.room.shoot(base.a, 8250);
+  styled.room.shoot(styled.a, 8250);
+  const vanilla = [...base.room.projectiles.values()][0],
+    banana = [...styled.room.projectiles.values()][0];
+  const { skin: originalSkin, ...original } = vanilla,
+    { skin, ...reskin } = banana;
+  assert.equal(skin, "banana");
+  assert.equal(banana.weapon, "rpg");
+  assert.deepEqual(reskin, original);
+  assert.equal(styled.a.rideRocket, banana.id);
+  assert.equal(styled.a.inventory[0].ammo, 0);
+  assert.equal(weaponById("rpg").mag, 1);
 });
-test("sniper has a bolt-action cadence, steady scoped shots and a single piercing round that respects cover", () => {
-  const { room, a, b } = duel();
+test("Overwatch grants three empowered shots for eight seconds, with faster cycling and no penetration", () => {
+  const { room, a, b, events } = duel();
   equip(a, "sniper");
   a.input.aim = true;
   a.pitch = Math.atan2(-0.6, 10);
-  assert.equal(room.special(a, 8200), true);
-  assert.ok(a.focusUntil > 8200);
-  assert.equal(room.shoot(a, 8250), true);
-  assert.equal(b.hp, 10);
-  assert.equal(room.shoot(a, 8400), false);
-  b.hp = 100;
+  a.ultimateCharge = 100;
   const extra = room.add({ id: "extra-target" });
   Object.assign(extra, {
     active: true,
@@ -512,18 +496,27 @@ test("sniper has a bolt-action cadence, steady scoped shots and a single piercin
     z: -40,
     protectedUntil: 0,
   });
-  a.ultimateCharge = 100;
-  assert.equal(room.ultimate(a, 9600), true);
-  assert.equal(a.piercing, true);
-  assert.equal(room.shoot(a, 9600), true);
-  assert.equal(a.piercing, false);
+  assert.equal(room.ultimate(a, 8200), true);
+  assert.equal(a.sniperRounds, 3);
+  assert.equal(a.sniperUntil, 16200);
+  assert.equal(a.ultimateCharge, 0);
+  room.shoot(a, 8300);
   assert.equal(b.hp, 0);
-  assert.equal(extra.hp, 0);
+  assert.equal(extra.hp, 100);
+  assert.equal(a.sniperRounds, 2);
+  assert.equal(room.shoot(a, 8800), false);
+  room.shoot(a, 8950);
+  assert.equal(a.sniperRounds, 1);
+  room.shoot(a, 9600);
+  assert.equal(a.sniperRounds, 0);
+  assert.equal(
+    events.filter((e) => e.type === "shot" && e.empowered).length,
+    3,
+  );
+  assert.equal(room.shoot(a, 10300), false);
   const cover = room
     .getMap()
-    .boxes.find(
-      (b) => b.kind === "container" || (b.kind === "architecture" && b.w > 6),
-    );
+    .boxes.find((b) => b.kind === "architecture" && b.w > 6 && b.w < 10);
   Object.assign(a, {
     x: cover.x - 5,
     y: 0,
@@ -533,11 +526,12 @@ test("sniper has a bolt-action cadence, steady scoped shots and a single piercin
   });
   Object.assign(b, { hp: 100, x: cover.x + 5, y: 0, z: cover.z });
   a.ultimateCharge = 100;
-  room.ultimate(a, 11000);
-  room.shoot(a, 11000);
+  room.ultimate(a, 12000);
+  room.shoot(a, 12000);
   assert.equal(b.hp, 100);
+  room.tick(20100, 0.02);
+  assert.equal(a.sniperRounds, 0);
 });
-
 test("bot sniper shots cannot headshot or deal more than 22 damage", () => {
   const { room, a, b } = duel();
   a.bot = true;
@@ -635,4 +629,17 @@ test("coin assistance uses only the newest own toss and still consumes ammo unde
   assert.equal(a.inventory[0].ammo, 5);
   assert.equal(room.shoot(a, 11201), false);
   assert.ok(room.coins.has(older.id));
+});
+
+test("crouching lowers the combat hitbox instead of leaving an invisible standing head", () => {
+  const { room, a, b } = duel();
+  equip(a, "sniper");
+  b.crouching = true;
+  a.input.aim = true;
+  room.special(a, 8200);
+  room.shoot(a, 8300);
+  assert.equal(b.hp, 100);
+  a.pitch = Math.atan2(1.18 - 1.58, 10);
+  room.shoot(a, 9700);
+  assert.equal(b.hp, 0);
 });

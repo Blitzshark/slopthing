@@ -14,6 +14,11 @@ export function createCrates({ api, open }) {
     const rarity = document.createElement("small");
     rarity.textContent = f.rarity;
     el.append(swatch, name, rarity);
+    if (f.weapon) {
+      const tag = document.createElement("small");
+      tag.textContent = "RPG model skin";
+      el.append(tag);
+    }
     return el;
   }
   function render() {
@@ -30,9 +35,21 @@ export function createCrates({ api, open }) {
       if (!f) continue;
       const c = card(f),
         button = document.createElement("button");
-      button.textContent = id === profile.equipped ? "Equipped" : "Equip";
-      button.disabled = busy || id === profile.equipped;
-      button.onclick = () => act({ action: "equip", finish: id });
+      const skinEquipped = f.weapon && profile.weaponSkins?.[f.weapon] === id;
+      button.textContent = f.weapon
+        ? skinEquipped
+          ? "Unequip RPG skin"
+          : "Equip on RPG"
+        : id === profile.equipped
+          ? "Equipped"
+          : "Equip";
+      button.disabled = busy || (!f.weapon && id === profile.equipped);
+      button.onclick = () =>
+        act(
+          skinEquipped
+            ? { action: "unequip-skin", weapon: f.weapon }
+            : { action: "equip", finish: id },
+        );
       c.append(button);
       $("#finish-inventory").append(c);
     }

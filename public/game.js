@@ -65,7 +65,10 @@ let socket,
   lastHealth = 100,
   friendRefresh = 0,
   audio = null,
-  noiseBuffer = null;
+  noiseBuffer = null,
+  footNoise = null,
+  stepDistance = 0,
+  stepGrounded = true;
 let spectateId = null,
   spectateMode = "third";
 function spectator(step = 0) {
@@ -206,6 +209,38 @@ function sound(kind = "shot", weapon = "revolver", gain = 1) {
   } catch {}
 }
 const crates = createCrates({ api, open });
+function footSound(landing = false) {
+  if (!audio || settings.volume <= 0) return;
+  footNoise ||= (() => {
+    const b = audio.createBuffer(
+        1,
+        Math.floor(audio.sampleRate * 0.09),
+        audio.sampleRate,
+      ),
+      v = b.getChannelData(0);
+    for (let i = 0; i < v.length; i++)
+      v[i] = (Math.random() * 2 - 1) * Math.exp((-i / v.length) * 8);
+    return b;
+  })();
+  const source = audio.createBufferSource(),
+    filter = audio.createBiquadFilter(),
+    volume = audio.createGain(),
+    now = audio.currentTime;
+  source.buffer = footNoise;
+  filter.type = "lowpass";
+  filter.frequency.value = landing ? 260 : 430;
+  volume.gain.setValueAtTime(settings.volume * (landing ? 0.1 : 0.065), now);
+  volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+  source.connect(filter);
+  filter.connect(volume);
+  volume.connect(audio.destination);
+  source.start();
+  source.onended = () => {
+    source.disconnect();
+    filter.disconnect();
+    volume.disconnect();
+  };
+}
 async function play() {
   if (!connected) return;
   try {
@@ -800,7 +835,7 @@ function input() {
     left: allowed && bindings.down("left", keys),
     right: allowed && bindings.down("right", keys),
     jump: allowed && (bindings.down("jump", keys) || latchedKeys.has("jump")),
-    sprint: allowed && bindings.down("sprint", keys),
+    sprint: allowed && bindings.down("sprint", keys) && !fire && !aim,
     crouch:
       allowed && (bindings.down("crouch", keys) || latchedKeys.has("crouch")),
     aim: allowed && aim,
@@ -1143,6 +1178,17 @@ Change controls in Settings`;
     ? "READY"
     : Math.floor(self.ultimateCharge || 0) + "%";
   $("#ultimate-name").textContent = w.ultimate;
+  const overwatch =
+    w.id === "sniper" && self.sniperRounds > 0 && now < self.sniperUntil;
+  const bananaSkin = w.id === "rpg" && self.skins?.rpg === "banana";
+  $("#weapon-state").hidden = !overwatch && !bananaSkin;
+  $("#weapon-state").classList.toggle("skin", bananaSkin);
+  $("#weapon-state").textContent = overwatch
+    ? `OVERWATCH · ${self.sniperRounds} SHOTS · ${Math.ceil((self.sniperUntil - now) / 1000)}s`
+    : bananaSkin
+      ? "BANANA BAZOOKA · EPIC RPG SKIN"
+      : "";
+  $("#scope-overlay").classList.toggle("overwatch", overwatch);
   $("#ultimate-key").textContent = bindings.label("ultimate");
   $("#ultimate-hud").classList.toggle("ready", ready);
   const cooldown = Math.max(
@@ -1150,7 +1196,7 @@ Change controls in Settings`;
     Math.ceil(((self.specialUntil || 0) - now) / 1000),
   );
   $("#special-status").textContent =
-    `${bindings.label("special")} · ${w.special}${self.piercing && w.id === "sniper" ? " · Piercing round ready" : self.slug && w.id === "shotgun" ? " · Slug ready" : self.breach && w.id === "shotgun" ? " · Breach shell ready" : self.overdriveUntil > now && w.id === "smg" ? " · Overdrive active" : self.focusUntil > now && w.id === "sniper" ? " · Active" : cooldown ? " · " + cooldown + "s" : " · Ready"}`;
+    `${bindings.label("special")} · ${w.special}${self.slug && w.id === "shotgun" ? " · Slug ready" : self.breach && w.id === "shotgun" ? " · Breach shell ready" : self.overdriveUntil > now && w.id === "smg" ? " · Overdrive active" : self.focusUntil > now && w.id === "sniper" ? " · Active" : cooldown ? " · " + cooldown + "s" : " · Ready"}`;
   $("#stamina-fill").style.width = `${self.stamina ?? 100}%`;
   $("#stamina-value").textContent = Math.round(self.stamina ?? 100);
   $("#movement-status").textContent = self.rideRocket
@@ -1175,7 +1221,7 @@ Change controls in Settings`;
     state.slow?.owner === selfId ? "DEADEYE ACTIVE" : "TIME SLOWED";
   $("#lock-status").hidden = !self.lockTarget;
   $("#lock-status").textContent = self.lockTarget ? "TARGET LOCKED" : "";
-  $("#scope-overlay").hidden = !aim || self.hp <= 0;
+
   $("#scope-overlay").classList.toggle("sniper", w.id === "sniper");
   $("#reload-label").textContent = item?.reloading
     ? "RELOADING…"
@@ -1258,6 +1304,18 @@ function frame(now) {
         previousLocal = { x: local.x, y: local.y, z: local.z };
       }
     } else previousLocal = { x: local.x, y: local.y, z: local.z };
+  }
+  if (self?.hp > 0 && state?.phase === "active") {
+    const speed = Math.hypot(local.vx || 0, local.vz || 0);
+    if (local.grounded && !stepGrounded) footSound(true);
+    stepGrounded = local.grounded;
+    if (local.grounded && !local.sliding && speed > 1 && !local.crouching) {
+      stepDistance += speed * simulationDelta;
+      if (stepDistance > (local.sprinting ? 2.2 : 1.8)) {
+        stepDistance = 0;
+        footSound();
+      }
+    } else stepDistance = 0;
   }
   const fraction = Math.min(1, physicsTime / MOVE_STEP),
     renderLocal = { ...local };

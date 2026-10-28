@@ -146,6 +146,7 @@ export function createGameServer({ database, seed } = {}) {
         p.username = a.username;
         p.appearance = appearance(JSON.parse(a.appearance));
         p.finish = accounts.cosmetics(a).equipped;
+        p.skins = accounts.cosmetics(a).weaponSkins;
       }
   }
   const server = createServer(async (req, res) => {
@@ -296,6 +297,7 @@ export function createGameServer({ database, seed } = {}) {
         look: account ? JSON.parse(account.appearance) : {},
       });
     p.finish = account ? accounts.cosmetics(account).equipped : null;
+    p.skins = account ? accounts.cosmetics(account).weaponSkins : {};
     ws.playerId = p.id;
     p.token = token;
     p.alive = true;
@@ -366,6 +368,8 @@ export function createGameServer({ database, seed } = {}) {
         ) {
           p.yaw = m.yaw % (Math.PI * 2);
           p.pitch = clamp(m.pitch, -1.45, 1.45);
+          p.input.sprint = false;
+          p.sprinting = false;
           room.shoot(p, now);
         } else if (m.type === "slot") room.switchWeapon(p, m.slot);
         else if (m.type === "reload") room.reload(p, now);

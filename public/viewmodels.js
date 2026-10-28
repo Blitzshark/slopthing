@@ -135,13 +135,14 @@ export function bananaModel() {
   }
   return g;
 }
-export function weaponModel(id) {
+export function weaponModel(id, skin = null) {
   const w = weaponById(id),
     g = new T.Group(),
     steel = "#55616a",
     dark = "#202a30",
     bright = "#a6afb4",
-    brass = "#c1a568";
+    brass = "#c1a568",
+    visualId = w.id === "rpg" && skin === "banana" ? "banana" : w.id;
   if (w.id === "smg") {
     metalize(
       rounded(g, 0.115, 0.17, 0.43, "#536568", 0, 0.01, -0.22, 0.025),
@@ -295,7 +296,10 @@ export function weaponModel(id) {
     for (const z of [-0.5, 0.015])
       metalize(tube(g, 0.072, 0.12, steel, 0, 0.21, z), "#45585c");
     const lens = ball(g, 0.062, "#63a4aa", 0, 0.21, 0.078, 1, 1, 0.08);
-    lens.material = material("#3f7d87", 0.55);
+    lens.material = material("#3f7d87", 0.55).clone();
+    lens.material.userData.owned = true;
+    lens.userData.noFinish = true;
+    g.userData.lens = lens;
     ball(g, 0.06, "#427c82", 0, 0.21, -0.565, 1, 1, 0.08);
     tube(g, 0.035, 0.07, dark, 0.07, 0.22, -0.18).rotation.z = Math.PI / 2;
     const bolt = new T.Group();
@@ -321,7 +325,7 @@ export function weaponModel(id) {
         );
         bipod.rotation.z = side * 0.25;
       }
-  } else if (w.id === "banana") {
+  } else if (visualId === "banana") {
     const openTube = (r, len, color, z) => {
       const m = mesh(
         g,
@@ -592,13 +596,15 @@ export function weaponModel(id) {
     g.userData.hammer = hammer;
   }
   g.userData.weapon = w;
+  g.userData.skin = skin;
+  g.userData.visualId = visualId;
   return g;
 }
 export function applyFinish(root, id) {
   const finish = finishById(id);
-  if (!finish) return root;
+  if (!finish || finish.weapon || root.userData.skin) return root;
   root.traverse((m) => {
-    if (m.isMesh && m.material?.metalness > 0.4) {
+    if (m.isMesh && !m.userData.noFinish && m.material?.metalness > 0.4) {
       m.material = m.material.clone();
       m.material.color.lerp(new T.Color(finish.color), 0.72);
       m.material.metalness = finish.metalness;
@@ -608,8 +614,8 @@ export function applyFinish(root, id) {
   });
   return root;
 }
-export function worldWeaponModel(id, finish) {
-  const g = applyFinish(weaponModel(id), finish);
+export function worldWeaponModel(id, finish, skin = null) {
+  const g = applyFinish(weaponModel(id, skin), finish);
   g.userData.savedDrawCalls = batchStatic(g, [g], true);
   return g;
 }
@@ -798,6 +804,7 @@ export function createViewmodel(renderer) {
   let model = null,
     id = "",
     finishId = null,
+    skinId = null,
     kick = 0,
     kickVelocity = 0,
     inspectAt = -Infinity,
@@ -818,6 +825,9 @@ export function createViewmodel(renderer) {
     slideAmount = 0,
     inspectRotation = new T.Vector3(),
     sniperEjected = 0,
+    shotEmpowered = false,
+    bobPhase = 0,
+    bobAmount = 0,
     landOffset = 0,
     landVelocity = 0,
     lastGrounded = true,
@@ -836,15 +846,18 @@ export function createViewmodel(renderer) {
     environment: scene.environment,
     rig,
     weaponRoot,
-    fire() {
+    fire(powered = false) {
+      shotEmpowered = !!powered;
       kickVelocity +=
         id === "smg"
           ? 0.95
           : id === "shotgun"
             ? 5.2
             : id === "sniper"
-              ? 4.8
-              : id === "rpg" || id === "banana"
+              ? powered
+                ? 5.6
+                : 4.8
+              : id === "rpg"
                 ? 5.5
                 : 3.5;
       flashUntil = performance.now() + 75;
@@ -881,19 +894,28 @@ export function createViewmodel(renderer) {
       const item = self.inventory?.[self.slot];
       if (!item) return;
       const w = weaponById(item.id);
-      if (id !== w.id || finishId !== (self.finish || null)) {
+      const weaponSkin = self.skins?.[w.id] || null;
+      if (
+        id !== w.id ||
+        finishId !== (self.finish || null) ||
+        skinId !== weaponSkin
+      ) {
         for (const c of cases) {
           rig.remove(c.model);
           dispose(c.model);
         }
         cases.length = 0;
+        flashUntil = 0;
+        shotEmpowered = false;
+        kick = kickVelocity = 0;
         lastReload = ejectedReload = 0;
         drumAngle = (-self.shotSerial * Math.PI) / 3;
         if (model) {
           weaponRoot.remove(model);
           dispose(model);
         }
-        model = applyFinish(weaponModel(w.id), self.finish);
+        model = applyFinish(weaponModel(w.id, weaponSkin), self.finish);
+        skinId = weaponSkin;
         finishId = self.finish || null;
         weaponRoot.add(model);
         id = w.id;
@@ -905,7 +927,11 @@ export function createViewmodel(renderer) {
       const real = performance.now(),
         inspection =
           !aim && !item.reloading
-            ? inspectPose(w.id, inspectVariant, (real - inspectAt) / 1000)
+            ? inspectPose(
+                model.userData.visualId,
+                inspectVariant,
+                (real - inspectAt) / 1000,
+              )
             : {},
         reload = item.reloading
           ? clamp01(1 - (item.reloading - now) / w.reload)
@@ -941,10 +967,11 @@ export function createViewmodel(renderer) {
           Math.atan2(Math.sin(delta), Math.cos(delta)) *
           (1 - Math.exp(-24 * dt));
       }
+      bobAmount = smooth(bobAmount, moving && !aim ? 1 : 0, t);
+      bobPhase += dt * (self.sprinting ? 12 : 9);
       const bob =
-        moving && !aim
-          ? Math.sin(time * 9) * 0.004
-          : Math.sin(time * 1.6) * 0.001;
+        Math.sin(bobPhase) * 0.004 * bobAmount +
+        Math.sin(time * 1.6) * 0.001 * (1 - bobAmount);
       const launcher = w.type === "projectile",
         sniper = w.id === "sniper";
       adsAmount = smooth(adsAmount, aim ? 1 : 0, t);
@@ -1002,12 +1029,23 @@ export function createViewmodel(renderer) {
         model.userData.payload.visible = !!item.ammo || reload > 0.65;
         model.userData.payload.position.z = -0.9 + (inspection.payload || 0);
       }
+      if (model.userData.lens) {
+        model.userData.lens.material.emissive.set(
+          self.sniperRounds > 0 && now < self.sniperUntil
+            ? "#235661"
+            : "#000000",
+        );
+        model.userData.lens.material.emissiveIntensity = 0.6;
+      }
       const boltCycle =
         w.id === "smg"
           ? Math.sin(clamp01((real - (flashUntil - 75)) / 80) * Math.PI)
           : sniper || w.id === "shotgun"
             ? Math.sin(
-                clamp01((real - (flashUntil - 75) - 180) / 600) * Math.PI,
+                clamp01(
+                  (real - (flashUntil - 75) - (shotEmpowered ? 100 : 180)) /
+                    (shotEmpowered ? 350 : 600),
+                ) * Math.PI,
               )
             : 0;
       if (model.userData.pump)
@@ -1116,7 +1154,11 @@ export function createViewmodel(renderer) {
           -0.35 + reloadPose * 0.12,
           -1.12 + reloadPose * 0.55,
         );
-        feedRocket.visible = w.id === "rpg" && reload > 0.28 && reload < 0.76;
+        feedRocket.visible =
+          w.id === "rpg" &&
+          weaponSkin !== "banana" &&
+          reload > 0.28 &&
+          reload < 0.76;
         feedRocket.position.set(
           -0.17 + reload * 0.55,
           -0.38 + reload * 0.18,
@@ -1158,7 +1200,8 @@ export function createViewmodel(renderer) {
         model.userData.magazine.getWorldPosition(position);
         left.position.copy(position).add(new T.Vector3(-0.06, -0.02, 0.02));
       }
-      feedBanana.visible = w.id === "banana" && reload > 0.25 && reload < 0.75;
+      feedBanana.visible =
+        weaponSkin === "banana" && reload > 0.25 && reload < 0.75;
       feedBanana.position.copy(left.position).add(new T.Vector3(0, 0.08, -0.1));
       feedBanana.rotation.y = Math.PI / 2;
       left.position.add(
@@ -1199,6 +1242,7 @@ export function createViewmodel(renderer) {
       arm(sleeves[0], left.position, new T.Vector3(-0.13, -0.78, -0.13));
       arm(sleeves[1], right.position, new T.Vector3(0.48, -0.77, -0.09));
       flashMesh.visible = real < flashUntil;
+      flashMesh.material.color.set(shotEmpowered ? "#c3f5ff" : "#fff2c7");
       const muzzle = new T.Vector3(
         0,
         0.04,

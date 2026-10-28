@@ -60,7 +60,7 @@ export const FINISHES = [
     color: "#926bc2",
     metalness: 0.75,
     roughness: 0.22,
-    weight: 200,
+    weight: 150,
   },
   {
     id: "ember",
@@ -69,7 +69,18 @@ export const FINISHES = [
     color: "#c75340",
     metalness: 0.7,
     roughness: 0.25,
-    weight: 200,
+    weight: 150,
+  },
+  {
+    id: "banana",
+    name: "Banana Bazooka",
+    rarity: "Epic",
+    weapon: "rpg",
+    model: "banana",
+    color: "#d4b655",
+    metalness: 0.55,
+    roughness: 0.35,
+    weight: 100,
   },
   {
     id: "gold",

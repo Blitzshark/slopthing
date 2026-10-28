@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 — Movement handling, Overwatch and the Epic RPG skin
+
+- Reworked movement with buffered/coyote jumps, momentum-preserving air control and slide jumps, slide cancellation/cooldown, curb stepping, low-clearance crouching and ceiling collision. Crouched combat hitboxes now match the lowered stance.
+- Smoothed ADS/sprint/slide camera transitions and landing motion, added footsteps, improved movement-driven weapon bob, and let firing interrupt sprinting. Reduced-motion preferences suppress camera banking/landing motion.
+- Replaced sniper Piercing Shot with Overwatch: three empowered shots for eight seconds, faster cycling, a charge/timer display and cyan effects. Cover and other players stop shots.
+- Removed Banana Bazooka from the random arsenal. It is now an Epic RPG model skin with a 1% crate drop rate, cosmetic projectiles, and standard RPG stats and abilities.
+- Added RPG-only skin equip/unequip alongside global finishes, with a non-destructive migration for existing cosmetic inventories and balances.
+
 ## 1.5.1 — Guaranteed Coin Toss hits
 
 - Marksman shots automatically hit the player’s newest tossed coin for the first three seconds, regardless of aim. Enemy selection after the ricochet still respects cover and teams.

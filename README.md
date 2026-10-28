@@ -13,15 +13,14 @@ Requires Node.js **22.13+** with built-in SQLite. Open `http://localhost:3000`; 
 
 ## Weapons
 
-The arsenal contains these seven weapons. Server-chosen loadouts contain two distinct weapons, and pickups replace the selected slot.
+The arsenal contains these six weapons. Server-chosen loadouts contain two distinct weapons, and pickups replace the selected slot.
 
 | Weapon | Primary fire | Special ability | Ultimate |
 | --- | --- | --- | --- |
 | Revolver | Six-round cylinder; a shot every 380 ms | Fan Fire: fires the loaded cylinder rapidly; eight-second cooldown | Deadeye: six seconds of full-speed movement for the owner while everyone else and their projectiles move at 35% speed. Automatically acquires visible enemies, turns toward them and fires the cylinder without primary-fire input; cover blocks targeting. |
 | RPG | Single slow rocket with splash damage; 2.6-second reload | Rocket Ride: boards a nearby owned rocket, or arms the next rocket for five seconds; seven-second cooldown. Jump to dismount. | Homing Strike: launches upward, then turns toward an enemy. |
 | Marksman Revolver | Six-round accurate revolver | Coin Toss: throws a physical coin. Shots automatically hit your newest coin during its first three seconds regardless of aim, then redirect toward a visible enemy. After that, aim directly at the coin; three-second cooldown. | Coin Storm: throws twelve coins and automatically fires ricochet bursts that can chain through visible enemies. |
-| Banana Bazooka | Three arcing explosive rounds; 78 base damage and six-metre blast radius | Triple Volley: fires up to three loaded rounds; eight-second cooldown. | Banana Barrage: eight arcing explosive rounds, independent of magazine ammo. |
-| Sniper | Five-round bolt-action rifle; 90 body damage and lethal headshots; 1.3 seconds between shots | Focus: five seconds of perfect shot alignment; ten-second cooldown. | Piercing Shot: primes one 180-damage round that passes through opponents and stops at cover. |
+| Sniper | Five-round bolt-action rifle; 90 body damage and lethal headshots; 1.3 seconds between shots | Focus: five seconds of perfect shot alignment; ten-second cooldown. | Overwatch: refills the magazine and grants three empowered 150-damage shots for eight seconds, cycling every 650 ms. Shots stop at the first target or cover. |
 | SMG | 30 rounds; automatic fire every 95 ms | Quick Reload: immediately fills the magazine, including during reload. | Overdrive: refills the magazine and speeds firing for six seconds. |
 | Shotgun | Six shells; eight pellets per shot | Slug Round: primes one precise 90-damage slug. | Breach Shell: primes an explosive impact. |
 
@@ -29,7 +28,7 @@ The RPG never damages its owner. Ground or wall blasts apply launch momentum, al
 
 Ultimate charge is earned over time, through damage and through eliminations. Activating the selected weapon's ultimate consumes the full meter. Charge survives death and resets for a new round. Ultimates are server-validated; clients cannot grant charge, damage, ammo or chosen respawn weapons.
 
-First-person models are original procedural assets with detailed gloves, metallic surfaces, articulated hand recoil, look sway, moving cylinders and hammers, spent-case ejection, speedloader reloads, two authored inspect sequences per weapon and weapon-specific ability animations. The sniper has a moving bolt, spent-case ejection and magazine reload; the banana bazooka has a curved payload and an open launcher model. Third-person soldiers have jointed knees and elbows, tactical equipment, aiming, locomotion, recoil, reload poses and muzzle flashes. Opponents wear red uniforms and accents from either team’s perspective.
+First-person models are original procedural assets with detailed gloves, metallic surfaces, articulated hand recoil, look sway, moving cylinders and hammers, spent-case ejection, speedloader reloads, two authored inspect sequences per weapon and weapon-specific ability animations. The sniper has a moving bolt, spent-case ejection and magazine reload; the Epic Banana Bazooka RPG skin has a curved payload and an open launcher model. Third-person soldiers have jointed knees and elbows, tactical equipment, aiming, locomotion, recoil, reload poses and muzzle flashes. Opponents wear red uniforms and accents from either team’s perspective.
 
 Every confirmed shot creates visible bullet travel and a luminous trail for all players. Ricochet segments travel between their actual hit points. Rockets have visible exhaust and smoke. These effects are cosmetic: hitscan damage remains immediate and server-authoritative.
 
@@ -52,7 +51,7 @@ Every confirmed shot creates visible bullet travel and a luminous trail for all 
 
 Gameplay bindings, including Fire weapon, can be changed in Settings and persist in the browser. Select an action and press a keyboard key or one of five mouse buttons. Rebinding fire replaces the old fire button; right mouse holds aim when it is not assigned to another action. Binding a key already used by another action swaps the two bindings. Escape cancels key capture; Reset controls restores defaults. Sensitivity, sound volume and optional free mouse mode are configurable.
 
-Movement uses quick acceleration and counter-strafing. Sprinting prevents primary fire. Movement and jumping reduce shot accuracy; aiming improves it. Stamina starts at 100, drains while sprinting, and regenerates after a short pause. Slides cost 25 stamina and last up to 0.8 seconds. Empty stamina requires recovery before sprinting resumes.
+Movement uses quick acceleration and counter-strafing. Primary fire or aiming interrupts sprinting. Movement and jumping reduce shot accuracy; aiming improves it. Stamina starts at 100, drains while sprinting, and regenerates after a short pause. Slides cost 20 stamina, last up to 0.8 seconds, and preserve momentum into a jump. Press C again to cancel a slide; a short cooldown prevents repeated speed boosts. Jumps have a 120 ms input buffer and 100 ms coyote window; holding jump does not automatically bunny hop. Sprint jumps retain horizontal speed with limited air steering. Low-clearance crouching, ceiling collision and 0.32-metre curb stepping use the same authoritative simulation as prediction. Empty stamina requires recovery before sprinting resumes.
 
 Deaths automatically respawn after two seconds with two new random weapons. Health and magazines reset. Spawn protection lasts 1.8 seconds and ends when attacking. Reserve ammunition is unlimited, but magazines require reloading. Health regeneration starts after 6.5 seconds without damage. Changing tabs clears held input without opening the menu.
 
@@ -93,7 +92,7 @@ Proximity voice requires HTTPS and microphone permission. Both players opt in. N
 npm test
 ```
 
-Tests cover the seven-weapon arsenal, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, automatic Deadeye, both new weapon kits, frame-rate-independent recoil, distinct inspect tracks, buffered motion, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.
+Tests cover the six-weapon arsenal, randomized two-slot lives, firing/reloads, specials and cooldowns, shared meter, global slowdown, visible-target lock-on, rocket jumps and ride/dismount, homing launches, coin redirects and storms, sprint/crouch/slide/stamina, automatic Deadeye, both new weapon kits, frame-rate-independent recoil, distinct inspect tracks, buffered motion, weaker bots, objective modes, shared state, private inventories, squad consent, accounts/friends, automatic respawn and native audio resampling.
 
 ### Classic mode
 
@@ -111,4 +110,10 @@ Dust is an original procedural interpretation of the desert map style: A long an
 
 Open **Crates** from the header after signing in. Accounts receive three starter crates once, earn one for completing a match after at least 30 seconds of participation, and earn two for a win. Rewards are cosmetic weapon finishes with no stat bonuses, cash value, trading, purchases or cash-out. Rolls happen on the server and debit one stored crate atomically.
 
-Tier odds: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 1%. Each tier has two equally likely finishes. Duplicate finishes grant one salvage; five salvage exchange for one crate. Owned finishes, equipped finish, crate balance and salvage persist with the account database. Match rewards are deduplicated per account per match. Existing accounts migrate automatically.
+Tier odds: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 1%. Common, Uncommon, Rare and Legendary each contain two equally likely finishes. Epic contains Violet (1.5%), Ember (1.5%) and Banana Bazooka (1%). Duplicate finishes grant one salvage; five salvage exchange for one crate. Owned finishes, equipped finish, crate balance and salvage persist with the account database. Match rewards are deduplicated per account per match. Existing accounts migrate automatically.
+
+### Banana Bazooka RPG skin
+
+The banana bazooka is an **Epic RPG model skin**, not a weapon in the random arsenal. Find it in crates at 1% overall odds and select **Equip on RPG**. The launcher, reload payload, inspect poses and flying rocket use the banana appearance; RPG damage, velocity, magazine, Rocket Ride and Homing Strike remain identical. Other weapons retain their equipped finish. **Unequip RPG skin** restores the normal RPG model. Existing cosmetic inventories and balances migrate automatically.
+
+The sniper ultimate is now **Overwatch**: three empowered shots within eight seconds, 150 base damage, precise alignment and a faster bolt cycle. A counter shows charges and remaining time, and powered shots have cyan muzzle/tracer effects. Shots do not pierce walls or players. Charges expire or clear on death; a miss still consumes a charge.

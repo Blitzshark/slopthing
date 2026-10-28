@@ -176,6 +176,10 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       exhausted: false,
       slideUntil: 0,
       wasCrouch: false,
+      wasJump: false,
+      jumpBufferedUntil: 0,
+      coyoteUntil: 0,
+      nextSlideAt: 0,
       fan: null,
       stormUntil: 0,
       stormShots: 0,
@@ -185,11 +189,12 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       lockTarget: null,
       lockSince: 0,
       focusUntil: 0,
-      piercing: false,
+      sniperRounds: 0,
+      sniperUntil: 0,
       slug: false,
       breach: false,
       overdriveUntil: 0,
-      barrageShots: 0,
+
       cooldowns: {},
       stunnedUntil: 0,
       slowUntil: 0,
@@ -301,7 +306,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     ) {
       p.slot = slot;
       p.fan = null;
-      p.barrageShots = 0;
+
       p.lockTarget = null;
       p.lockSince = 0;
       p.stormUntil = 0;
@@ -330,15 +335,15 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       const head = sphereRay(
           origin,
           dir,
-          { x: p.x, y: p.y + 1.55, z: p.z },
+          { x: p.x, y: p.y + (p.crouching ? 1.18 : 1.55), z: p.z },
           0.25,
           best.distance,
         ),
         body = sphereRay(
           origin,
           dir,
-          { x: p.x, y: p.y + 0.88, z: p.z },
-          0.6,
+          { x: p.x, y: p.y + (p.crouching ? 0.65 : 0.88), z: p.z },
+          p.crouching ? 0.45 : 0.6,
           best.distance,
         ),
         t = Math.min(head, body);
@@ -389,8 +394,9 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       target.input = {};
       target.rideRocket = null;
       target.fan = null;
-      target.barrageShots = 0;
-      target.piercing = false;
+
+      target.sniperRounds = 0;
+      target.sniperUntil = 0;
       target.stormShots = 0;
       if (slowOwner === target.id) {
         slowOwner = null;
@@ -544,12 +550,13 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       weapon: w.id,
     });
   }
-  function tracer(p, from, to, hit, coin = false) {
+  function tracer(p, from, to, hit, coin = false, empowered = false) {
     event("tracer", {
       owner: p.id,
       from,
       to,
-      color: coin ? "#efcc76" : "#e9d9b7",
+      color: empowered ? "#a6ebf5" : coin ? "#efcc76" : "#e9d9b7",
+      empowered,
       hit,
       weapon: p.inventory[p.slot]?.id,
       coin,
@@ -644,6 +651,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       owner: p.id,
       team: p.team,
       weapon: w.id,
+      skin: w.id === "rpg" && p.skins?.rpg === "banana" ? "banana" : null,
       damage: options.damage || w.damage,
       blast: options.blast || w.blast,
       gravity: w.gravity || 0,
@@ -668,7 +676,9 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
     const item = p.inventory[p.slot],
       w = weaponById(item?.id);
     if (!item || item.reloading || item.ammo <= 0) return false;
-    const eye = eyeOf(p);
+    const eye = eyeOf(p),
+      empowered =
+        w.id === "sniper" && p.sniperRounds > 0 && now < p.sniperUntil;
     let aim = direction(
       p.yaw + (p.bot ? (rng() - 0.5) * 0.14 : 0),
       p.pitch + (p.bot ? (rng() - 0.5) * 0.1 : 0),
@@ -689,7 +699,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       } else {
         const motion = Math.min(1, Math.hypot(p.vx || 0, p.vz || 0) / 6),
           spread =
-            (w.id === "sniper" && now < (p.focusUntil || 0)
+            (w.id === "sniper" && (empowered || now < (p.focusUntil || 0))
               ? 0
               : w.id === "sniper"
                 ? p.input.aim
@@ -758,51 +768,11 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
           tracer(p, eye, to, !!impact.player);
         }
       } else if (coin) coinShot(p, coin, now);
-      else if (w.id === "sniper" && p.piercing) {
-        p.piercing = false;
-        const wallDistance = Math.min(
-          w.range,
-          ...map.boxes
-            .filter((b) => !map.destroyed.includes(b.id))
-            .map((b) => boxRay(eye, aim, b, w.range)),
-        );
-        let hits = 0;
-        for (const q of players.values()) {
-          if (!q.active || q.hp <= 0 || q.team === p.team) continue;
-          const d = sphereRay(
-            eye,
-            aim,
-            { x: q.x, y: q.y + 0.95, z: q.z },
-            0.58,
-            wallDistance,
-          );
-          const head = sphereRay(
-            eye,
-            aim,
-            { x: q.x, y: q.y + 1.6, z: q.z },
-            0.25,
-            wallDistance,
-          );
-          if (d < wallDistance || head < wallDistance) {
-            hurt(q, 180, p, w.id, now);
-            hits++;
-          }
-        }
-        tracer(
-          p,
-          eye,
-          {
-            x: eye.x + aim.x * wallDistance,
-            y: eye.y + aim.y * wallDistance,
-            z: eye.z + aim.z * wallDistance,
-          },
-          hits > 0,
-        );
-      } else {
+      else {
         if (hit.player)
           hurt(
             hit.player,
-            w.damage * (hit.head && !p.bot ? 1.65 : 1),
+            (empowered ? 150 : w.damage) * (hit.head && !p.bot ? 1.65 : 1),
             p,
             w.id,
             now,
@@ -817,14 +787,17 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
             z: eye.z + aim.z * hit.distance,
           },
           !!hit.player,
+          false,
+          empowered,
         );
       }
     }
+    if (empowered) p.sniperRounds--;
     p.protectedUntil = 0;
     p.shotAt = now;
     p.shotSerial++;
     item.ammo--;
-    event("shot", { id: p.id, weapon: w.id });
+    event("shot", { id: p.id, weapon: w.id, empowered });
     return true;
   }
   function shoot(p, now) {
@@ -833,7 +806,6 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       p.sprinting ||
       p.fan ||
       p.stormShots > 0 ||
-      p.barrageShots > 0 ||
       now < (p.stunnedUntil || 0)
     )
       return false;
@@ -843,7 +815,9 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       !item ||
       item.reloading ||
       now - p.shotAt <
-        (w.delay * (w.id === "smg" && now < p.overdriveUntil ? 0.65 : 1)) /
+        (w.id === "sniper" && p.sniperRounds > 0 && now < p.sniperUntil
+          ? 650
+          : w.delay * (w.id === "smg" && now < p.overdriveUntil ? 0.65 : 1)) /
           timeScale(p.id, now)
     )
       return false;
@@ -863,11 +837,11 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       now < (p.cooldowns?.[w.id] || 0)
     )
       return false;
-    if (w.id === "revolver" || w.id === "banana") {
+    if (w.id === "revolver") {
       if (item.ammo <= 0) return false;
       p.fan = {
         slot: p.slot,
-        left: w.id === "banana" ? Math.min(3, item.ammo) : item.ammo,
+        left: item.ammo,
         next: now,
       };
     }
@@ -921,16 +895,11 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       p.lockSince = now;
       p.fan = null;
     }
-    if (w.id === "banana") {
-      p.barrageShots = 8;
-      p.barrageNext = now;
-      p.barrageSlot = p.slot;
-      item.reloading = 0;
-    }
-    if (w.id === "sniper" && p.piercing) return false;
     if (w.id === "sniper") {
-      p.piercing = true;
-      item.ammo = Math.max(1, item.ammo);
+      if (p.sniperRounds > 0 && now < p.sniperUntil) return false;
+      p.sniperRounds = 3;
+      p.sniperUntil = now + 8000;
+      item.ammo = w.mag;
       item.reloading = 0;
     }
     if (w.id === "rpg") {
@@ -1187,11 +1156,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
           --p.fan.left <= 0
         )
           p.fan = null;
-        else
-          p.fan.next =
-            now +
-            (weaponById(p.inventory[p.slot]?.id).id === "banana" ? 180 : 90) /
-              scale;
+        else p.fan.next = now + 90 / scale;
       }
       if (p.stormShots > 0 && now >= p.stormNext) {
         const coin = [...coins.values()]
@@ -1210,24 +1175,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
         p.stormShots--;
         p.stormNext = now + 155 / scale;
       }
-      if (p.barrageShots > 0 && now >= p.barrageNext) {
-        if (p.slot !== p.barrageSlot || p.inventory[p.slot]?.id !== "banana")
-          p.barrageShots = 0;
-        else {
-          const n = 8 - p.barrageShots;
-          launch(p, now, false, {
-            yaw: ((n % 3) - 1) * 0.13,
-            pitch: 0.12 + (n % 2) * 0.12,
-            damage: 54,
-            blast: 5,
-          });
-          p.barrageShots--;
-          p.barrageNext = now + 150 / scale;
-          p.shotAt = now;
-          p.shotSerial++;
-          event("shot", { id: p.id, weapon: "banana" });
-        }
-      }
+      if (now >= p.sniperUntil) p.sniperRounds = 0;
       if (input.fire) shoot(p, now);
       if (p.hp < 100 && now - p.lastHit > 6500)
         p.hp = Math.min(100, p.hp + 8 * dt);
@@ -1447,6 +1395,7 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
           username: p.username,
           appearance: p.appearance,
           finish: p.finish || null,
+          skins: p.skins || {},
           bot: p.bot,
           team: p.team,
           squad: p.squad,
@@ -1483,7 +1432,8 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
           specialUntil: p.cooldowns?.[p.inventory[p.slot]?.id] || 0,
           lockTarget: p.lockTarget,
           focusUntil: p.focusUntil || 0,
-          piercing: !!p.piercing,
+          sniperRounds: p.sniperRounds || 0,
+          sniperUntil: p.sniperUntil || 0,
           slug: !!p.slug,
           breach: !!p.breach,
           overdriveUntil: p.overdriveUntil || 0,

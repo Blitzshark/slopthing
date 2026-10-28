@@ -1,11 +1,12 @@
+import { collide } from "./training.js";
 export const STEP = 1 / 60;
 export const SIZE = 80;
 export const WEAPON = Object.freeze({
-  magazine: 6,
+  magazine: 12,
   reserve: 9999,
   damage: 40,
-  interval: 0.32,
-  reload: 2.65,
+  interval: 0.25,
+  reload: 1.9,
   bulletSpeed: 150,
   range: 180,
 });
@@ -61,6 +62,7 @@ export function move(p, input, dt = STEP) {
   p.y = Math.max(0, p.y + p.vy * dt);
   if (p.y === 0) p.vy = 0;
   p.grounded = p.y === 0;
+  collide(p);
   return p;
 }
 export function raySphere(origin, direction, center, radius, maxDistance) {

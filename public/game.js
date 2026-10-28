@@ -1,7 +1,9 @@
+import { buildRange, createDummy } from "./range.js";
+import { inCombat } from "./training.js";
 import * as T from "three";
 import { RoomEnvironment } from "/vendor/environment.js";
 import { STEP, WEAPON, spawn, move } from "./shared.js";
-import { createViewmodel, createPlayer } from "./viewmodel.js";
+import { createViewmodel, createPlayer, loadPistol } from "./viewmodel.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game");
 const renderer = new T.WebGLRenderer({
@@ -16,8 +18,8 @@ renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 const scene = new T.Scene();
-scene.background = new T.Color(0xb8d0de);
-scene.fog = new T.Fog(0xb8d0de, 95, 230);
+scene.background = new T.Color(0x19232f);
+scene.fog = new T.Fog(0x19232f, 45, 145);
 const camera = new T.PerspectiveCamera(
   77,
   innerWidth / innerHeight,
@@ -30,11 +32,11 @@ const pmrem = new T.PMREMGenerator(renderer),
   room = new RoomEnvironment();
 const environment = pmrem.fromScene(room, 0.04);
 scene.environment = environment.texture;
-scene.environmentIntensity = 0.65;
+scene.environmentIntensity = 0.38;
 room.dispose();
 pmrem.dispose();
-scene.add(new T.HemisphereLight(0xdceeff, 0x686655, 1.4));
-const sun = new T.DirectionalLight(0xfff1d5, 2.5);
+scene.add(new T.HemisphereLight(0x8aa8c5, 0x24282c, 0.65));
+const sun = new T.DirectionalLight(0xadc5e4, 0.65);
 sun.position.set(-30, 55, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -75,15 +77,24 @@ const baseplate = new T.Mesh(
   new T.BoxGeometry(160, 0.6, 160),
   new T.MeshStandardMaterial({
     map: floorMap,
-    color: 0xd4d7d3,
+    color: 0x6e7a83,
     roughness: 0.92,
   }),
 );
 baseplate.position.y = -0.3;
 baseplate.receiveShadow = true;
 scene.add(baseplate);
+buildRange(scene);
+camera.position.set(0, 1.62, 12);
+renderer.render(scene, camera);
+try {
+  await loadPistol();
+} catch (error) {
+  $("connection").textContent = "PISTOL MODEL UNAVAILABLE · RELOAD PAGE";
+  throw error;
+}
 const vm = createViewmodel(camera);
-const player = { ...spawn(), health: 100, ammo: 6, reload: 0 },
+const player = { ...spawn(), health: 100, ammo: WEAPON.magazine, reload: 0 },
   keys = new Set(),
   pending = [],
   remotes = new Map(),
@@ -203,7 +214,7 @@ function connect() {
     }
     if (m.type === "state") {
       const seen = new Set();
-      for (const state of m.players) {
+      for (const state of [...m.players, ...(m.entities || [])]) {
         if (state.id === id) {
           const previous = new T.Vector3(player.x, player.y, player.z),
             oldHealth = player.health;
@@ -228,14 +239,17 @@ function connect() {
           seen.add(state.id);
           let other = remotes.get(state.id);
           if (!other) {
-            const model = createPlayer();
+            const model =
+              state.kind === "dummy"
+                ? createDummy()
+                : createPlayer(state.kind === "bot");
             scene.add(model.group);
             other = { ...model, state, phase: 0, shotAt: -10 };
             other.group.position.set(state.x, state.y, state.z);
             remotes.set(state.id, other);
           }
           other.state = state;
-          other.group.visible = state.health > 0;
+          other.group.visible = state.kind === "dummy" || state.health > 0;
         }
       }
       for (const [key, other] of remotes)
@@ -269,6 +283,8 @@ function connect() {
     }
     if (m.type === "impact") {
       removeTracer(m.id);
+      const target = remotes.get(m.target);
+      if (target) target.hitAt = now;
       sparks(m.pos, m.target ? 0xb16c5d : 0xd2c2a4);
       if (m.owner === id) {
         hitUntil = now + 0.16;
@@ -320,7 +336,12 @@ function sparks(p, color) {
   }
 }
 function requestReload() {
-  if (!connected || player.health <= 0 || player.ammo >= 6 || reloadEnd > now)
+  if (
+    !connected ||
+    player.health <= 0 ||
+    player.ammo >= WEAPON.magazine ||
+    reloadEnd > now
+  )
     return;
   reloadEnd = now + WEAPON.reload;
   vm.reload(now);
@@ -503,8 +524,24 @@ function frame(stamp) {
       limb.knee.rotation.x = Math.max(0, -limb.leg.rotation.x) * 0.7;
       limb.arm.rotation.x = -s.pitch * 0.6;
     }
-    other.gun.group.rotation.x =
-      s.pitch + Math.exp(-Math.max(0, now - other.shotAt) * 18) * 0.16;
+    if (other.torso) {
+      other.torso.rotation.x = T.MathUtils.damp(
+        other.torso.rotation.x,
+        s.health <= 0 ? 1.45 : now - other.hitAt < 0.15 ? -0.12 : 0,
+        14,
+        dt,
+      );
+      other.bar.visible = now - other.hitAt < 2.5 && s.health > 0;
+      other.bar.scale.x = s.health / 100;
+      other.bar.quaternion.copy(camera.quaternion);
+    }
+    if (other.flash) {
+      other.flash.visible = now - other.shotAt < 0.055;
+      other.gun.slide.position.z = now - other.shotAt < 0.12 ? 0.025 : 0;
+    }
+    if (other.gun)
+      other.gun.group.rotation.x =
+        s.pitch + Math.exp(-Math.max(0, now - other.shotAt) * 18) * 0.16;
   }
   for (const [key, b] of tracers) {
     const age = now - b.born;
@@ -540,11 +577,11 @@ function frame(stamp) {
     l.upY.value = 1;
     l.upZ.value = 0;
   }
+  $("zone").textContent = inCombat(player) ? "LIVE FIRE · BOT ACTIVE" : "";
   $("ammo").textContent = player.ammo;
   $("health-value").textContent = player.health;
   $("health-fill").style.width = player.health + "%";
-  $("weapon-status").textContent =
-    reloadEnd > now ? "RELOADING" : ".357 MAGNUM";
+  $("weapon-status").textContent = reloadEnd > now ? "RELOADING" : "9 × 19 MM";
   $("hitmarker").style.opacity = now < hitUntil ? 1 : 0;
   damageAmount = Math.max(0, damageAmount - dt * 1.2);
   $("damage").style.opacity = damageAmount;

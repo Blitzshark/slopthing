@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import WebSocket from "ws";
 import { createGameServer } from "../server.js";
-import { move, spawn, STEP, raySphere, aim } from "../public/shared.js";
+import { move, spawn, STEP, WEAPON, raySphere, aim } from "../public/shared.js";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(check, timeout = 3000) {
   const start = Date.now();
@@ -96,7 +96,7 @@ test("fresh server serves only the new game and auto-joins without an account", 
     404,
   );
   const a = await connect(port);
-  assert.equal(game.players.get(a.id).ammo, 6);
+  assert.equal(game.players.get(a.id).ammo, WEAPON.magazine);
   assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
 });
 test("server validates movement, firing cadence, reload, hits and auto-respawn", async (t) => {
@@ -116,11 +116,11 @@ test("server validates movement, firing cadence, reload, hits and auto-respawn",
   assert.equal(p.seq, 0);
   command(a, { fire: true });
   await until(() => target.health === 60);
-  assert.equal(p.ammo, 5);
+  assert.equal(p.ammo, WEAPON.magazine - 1);
   command(a, { fire: false });
   command(a, { fire: true });
   await wait(100);
-  assert.equal(p.ammo, 5);
+  assert.equal(p.ammo, WEAPON.magazine - 1);
   await wait(250);
   command(a, { fire: false });
   command(a, { fire: true });
@@ -129,17 +129,118 @@ test("server validates movement, firing cadence, reload, hits and auto-respawn",
   command(a, { fire: false });
   command(a, { fire: true });
   await until(() => target.health === 0);
-  assert.equal(p.ammo, 3);
+  assert.equal(p.ammo, WEAPON.magazine - 3);
   a.ws.send(JSON.stringify({ type: "reload" }));
   await until(() => p.reloadUntil > 0);
   command(a, { fire: false });
   command(a, { fire: true });
   await wait(100);
-  assert.equal(p.ammo, 3);
+  assert.equal(p.ammo, WEAPON.magazine - 3);
   await until(() => target.health === 100);
-  assert.equal(target.ammo, 6);
+  assert.equal(target.ammo, WEAPON.magazine);
   assert.ok(b.events.some((e) => e.type === "respawn"));
-  await until(() => p.ammo === 6);
+  await until(() => p.ammo === WEAPON.magazine);
   assert.equal(p.reloadUntil, 0);
   assert.ok(a.events.filter((e) => e.type === "shot").length === 3);
+});
+test("dummies register authoritative hits and reset without firing", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id),
+    dummy = game.entities.get("dummy-1");
+  Object.assign(p, { x: -13, z: 2, y: 0 });
+  for (let i = 0; i < 3; i++) {
+    command(a, { fire: false });
+    command(a, { fire: true });
+    await wait(300);
+  }
+  assert.equal(dummy.health, 0);
+  assert.equal(p.health, 100);
+  assert.ok(
+    a.events.some((e) => e.type === "impact" && e.target === "dummy-1"),
+  );
+  await until(() => dummy.health === 100);
+  assert.ok(a.events.filter((e) => e.type === "shot").every((e) => !e.bot));
+});
+test("bot only engages players inside the combat area and stops on exit", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id),
+    bot = game.entities.get("training-bot");
+  await wait(1400);
+  assert.equal(bot.target, null);
+  assert.equal(p.health, 100);
+  Object.assign(p, { x: 24, z: -10, y: 0 });
+  await until(() => a.events.some((e) => e.type === "shot" && e.bot), 4000);
+  assert.equal(bot.target, p.id);
+  await until(() => p.health < 100, 7000);
+  Object.assign(p, { x: 24, z: 2, y: 0 });
+  const health = p.health;
+  await wait(1400);
+  assert.equal(bot.target, null);
+  assert.equal(p.health, health);
+});
+test("cover blocks bullets and movement uses the same cover bounds", async () => {
+  const { wallHit } = await import("../public/training.js");
+  assert.ok(wallHit({ x: 19, y: 0.8, z: -10 }, { x: 0, y: 0, z: -1 }, 10) < 5);
+  assert.equal(
+    wallHit({ x: 24, y: 1.6, z: -8 }, { x: 0, y: 0, z: -1 }, 10),
+    null,
+  );
+  const p = { ...spawn(), x: 19, z: -12 };
+  for (let i = 0; i < 60; i++) move(p, { z: -1, yaw: 0 });
+  assert.ok(p.z >= -14.05 - 1e-6);
+});
+test("players can defeat the training bot and it resets for the next fight", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id),
+    bot = game.entities.get("training-bot");
+  for (let i = 0; i < 3; i++) {
+    Object.assign(p, { x: bot.x, z: bot.z + 2, y: 0 });
+    command(a, { fire: false, pitch: -0.32 });
+    command(a, { fire: true, pitch: -0.32 });
+    await wait(300);
+  }
+  assert.equal(bot.health, 0);
+  assert.ok(
+    a.events.some((e) => e.type === "impact" && e.target === bot.id && e.dead),
+  );
+  Object.assign(p, { x: 0, z: 12 });
+  await until(() => bot.health === 100, 5000);
+  assert.equal(bot.ammo, WEAPON.magazine);
+  assert.equal(bot.target, null);
+});
+test("converted pistol preserves the supplied mesh and batches material draws", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const asset = JSON.parse(
+    await readFile(
+      new URL("../public/assets/pistol.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assert.ok(asset.object.userData.author === "Quaternius");
+  assert.deepEqual(asset.object.children.map((p) => p.name).sort(), [
+    "frame",
+    "magazine",
+    "slide",
+  ]);
+  const vertices = asset.geometries.reduce(
+    (n, g) => n + g.data.attributes.position.array.length / 3,
+    0,
+  );
+  assert.equal(vertices, 2904);
+  assert.ok(asset.geometries.every((g) => g.data.groups.length <= 3));
+  assert.ok(
+    asset.materials.every((m) => m.opacity === undefined || m.opacity === 1),
+  );
 });

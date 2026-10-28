@@ -19,6 +19,7 @@
       <span id="prompt-title">CLICK TO PLAY</span
       ><small>WASD MOVE &nbsp; · &nbsp; MOUSE LOOK</small>
     </div>
+    <div id="zone"></div>
     <div id="connection" role="status"></div>
     <div id="damage" aria-hidden="true"></div>
     <div id="hud" aria-label="Health and ammunition">
@@ -28,11 +29,9 @@
         <svg
           id="weapon-icon"
           viewBox="0 0 180 70"
-          aria-label="Revolver silhouette"
+          aria-label="Pistol silhouette"
         >
-          <path
-            d="M9 18h91v-5h55v6h17v16h-63l-5 5H76l-3 5 12 19-10 5-24-25H28V33H9z"
-          />
+          <path d="M18 12h141v24H94l-5 8H69L57 66H29l15-39H18z" />
           <path
             d="M76 38h20v14H80l-4-5"
             fill="none"
@@ -41,12 +40,12 @@
           />
         </svg>
         <div class="ammo">
-          <span id="ammo">6</span><span class="separator">/</span
+          <span id="ammo">12</span><span class="separator">/</span
           ><span class="reserve">9999<span class="plus">+</span></span>
         </div>
       </div>
       <div class="weapon-caption">
-        <span>REVOLVER</span><span id="weapon-status">.357 MAGNUM</span>
+        <span>PISTOL</span><span id="weapon-status">9 × 19 MM</span>
       </div>
     </div>
     <div id="controls">

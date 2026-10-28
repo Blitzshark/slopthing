@@ -207,3 +207,15 @@ body.dead #crosshair {
   padding: 14px 18px 14px 20px;
   width: 338px;
 }
+
+#zone {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #e0b574;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}

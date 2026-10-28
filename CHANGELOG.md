@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0
+
+- Imported the supplied Quaternius pistol FBX for first-person, player and bot models.
+- Added a twelve-round pistol magazine, moving slide and magazine reload.
+- Rebuilt hands with rounded palms, curved fingers, glove seams and connected forearms.
+- Dimmed the baseplate environment and added lit practice lanes.
+- Added three damageable practice dummies with hit feedback, knockdown and automatic reset.
+- Added a marked live-fire area with a strafing pistol bot, reaction delay, imperfect aim, reloads and automatic reset after defeat.
+- Restricted bot engagement and damage to players inside the area; shared cover blocks movement and bullets.
+
 ## 2.0.0
 
 Restarted the game as a minimal multiplayer shooter.

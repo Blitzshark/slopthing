@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 — Guaranteed Coin Toss hits
+
+- Marksman shots automatically hit the player’s newest tossed coin for the first three seconds, regardless of aim. Enemy selection after the ricochet still respects cover and teams.
+- Normal coins remain available after landing until their existing lifetime expires, so landing cannot shorten the three-second guarantee.
+- After three seconds, direct coin aiming applies as before. Ammo and fire cooldowns remain enforced.
+
 ## 1.5.0 — Dust routes, movement replay and cosmetic crates
 
 - Replaced position chasing with numbered movement commands, server acknowledgements and replay of unacknowledged inputs. Server movement is bounded by elapsed time; collision and stamina stay authoritative.

@@ -614,6 +614,8 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       vx: dir.x * (storm ? 4 : 7) + (storm ? Math.cos(angle) * 4 : 0),
       vy: storm ? 10 + (index % 3) * 1.5 : 9,
       vz: dir.z * (storm ? 4 : 7) + (storm ? Math.sin(angle) * 4 : 0),
+      thrownAt: now,
+      assistUntil: storm ? 0 : now + 3000,
       expires: now + 4200,
       storm,
     });
@@ -708,6 +710,15 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       const coin =
         w.id === "marksman"
           ? [...coins.values()]
+              .filter(
+                (c) =>
+                  c.owner === p.id &&
+                  !c.storm &&
+                  now <= c.assistUntil &&
+                  now >= c.thrownAt,
+              )
+              .sort((a, b) => b.thrownAt - a.thrownAt)[0] ||
+            [...coins.values()]
               .map((c) => ({
                 c,
                 d: sphereRay(eye, aim, c, 0.48, hit.distance),
@@ -1261,8 +1272,18 @@ export function arenaRoom({ seed = Date.now(), onEvent = () => {} } = {}) {
       c.x += c.vx * delta;
       c.y += c.vy * delta;
       c.z += c.vz * delta;
-      if (now > c.expires || c.y < groundAt(map, c.x, c.z, c.y + 0.2) + 0.1)
-        coins.delete(id);
+      const floor = groundAt(map, c.x, c.z, c.y + 0.2) + 0.1;
+      if (now > c.expires) coins.delete(id);
+      else if (c.y < floor) {
+        if (c.storm) coins.delete(id);
+        else {
+          c.y = floor;
+          c.vy = 0;
+          const drag = Math.exp(-8 * delta);
+          c.vx *= drag;
+          c.vz *= drag;
+        }
+      }
     }
     for (const [id, proj] of projectiles) {
       const delta = dt * timeScale(proj.owner, now),

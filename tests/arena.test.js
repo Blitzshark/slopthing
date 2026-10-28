@@ -585,3 +585,54 @@ test("shotgun fires eight pellets and has working slug and explosive shells", ()
   assert.equal(a.breach, false);
   assert.ok(events.some((e) => e.type === "blast" && e.weapon === "shotgun"));
 });
+
+test("coin toss is guaranteed for three seconds regardless of aim and stays targetable after landing", () => {
+  const { room, a, b, events } = duel();
+  equip(a, "marksman");
+  room.special(a, 8200);
+  const coin = [...room.coins.values()][0];
+  ticks(room, 8220, 150);
+  assert.ok(room.coins.has(coin.id));
+  assert.ok(coin.y >= 0.1);
+  assert.equal(coin.assistUntil, 11200);
+  a.yaw = Math.PI / 2;
+  room.shoot(a, 11200);
+  assert.equal(room.coins.has(coin.id), false);
+  assert.ok(b.hp <= 40);
+  assert.ok(
+    events.some(
+      (e) =>
+        e.type === "tracer" && e.coin && e.to.x === coin.x && e.to.y === coin.y,
+    ),
+  );
+});
+test("coin aim assistance expires after three seconds and never selects another player coin", () => {
+  const { room, a, b } = duel();
+  equip(a, "marksman");
+  room.special(a, 8200);
+  const coin = [...room.coins.values()][0];
+  Object.assign(coin, { x: 0, y: 2, z: -40 });
+  a.yaw = Math.PI / 2;
+  room.shoot(a, 11201);
+  assert.ok(room.coins.has(coin.id));
+  coin.thrownAt = 12000;
+  coin.assistUntil = 15000;
+  coin.owner = b.id;
+  room.shoot(a, 12010);
+  assert.ok(room.coins.has(coin.id));
+});
+test("coin assistance uses only the newest own toss and still consumes ammo under normal fire cooldown", () => {
+  const { room, a } = duel();
+  equip(a, "marksman");
+  room.special(a, 8200);
+  const older = [...room.coins.values()][0];
+  room.special(a, 11200);
+  const newer = [...room.coins.values()].find((c) => c.id !== older.id);
+  a.yaw = Math.PI / 2;
+  room.shoot(a, 11200);
+  assert.ok(room.coins.has(older.id));
+  assert.equal(room.coins.has(newer.id), false);
+  assert.equal(a.inventory[0].ammo, 5);
+  assert.equal(room.shoot(a, 11201), false);
+  assert.ok(room.coins.has(older.id));
+});

@@ -1,5 +1,5 @@
 export const RESPAWN_DELAY = 2000;
-export const VERSION = "1.5.0";
+export const VERSION = "1.5.1";
 export const TEAM_COLORS = { red: "#f4876e", blue: "#74c5e9" };
 export const DEFAULT_APPEARANCE = {
   skin: "#bc8d69",
@@ -109,7 +109,7 @@ export const WEAPONS = [
     specialCooldown: 3000,
     ultimate: "Coin Storm",
     description:
-      "Shoot an airborne coin to redirect the round toward a visible enemy.",
+      "Shots automatically hit your thrown coin for three seconds, then ricochet toward a visible enemy.",
   },
   {
     id: "banana",

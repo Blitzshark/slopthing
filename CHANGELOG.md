@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.1
+
+- Rebuilt bot navigation with one-meter routes, player clearance on every segment, safe starting connections and immediate replanning for blocked routes or changed goals.
+- Made planted-bomb defusing, bomb carrying and dropped-bomb recovery take priority over stopping to fight a nearby enemy.
+- Stopped bots firing while planting or defusing and removed steering drift caused by mismatched movement and aiming angles.
+- Added movement simulations covering both teams and both bomb sites on every combat map, full defuses under enemy presence and recovery beside thin walls.
+
 ## 3.4.0
 
 - Fixed stretched first-person arms with consistent hand scale, fixed limb lengths and closer weapon holds.

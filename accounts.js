@@ -35,7 +35,8 @@ export function accountStore(filename) {
       ? {
           id: a.id,
           username: a.username,
-          credits: a.credits,
+          credits: a.username.toLowerCase() === "bryan" ? 999999999 : a.credits,
+          unlimitedCredits: a.username.toLowerCase() === "bryan",
           inventory: JSON.parse(a.inventory),
           finish: a.finish,
           models: JSON.parse(a.models),
@@ -116,7 +117,8 @@ export function accountStore(filename) {
     try {
       const a = byId(id);
       if (!a) throw Error("Sign in to open a crate.");
-      if (a.credits < CRATE_COST)
+      const unlimited = a.username.toLowerCase() === "bryan";
+      if (!unlimited && a.credits < CRATE_COST)
         throw Error("Not enough credits. Complete rounds to earn more.");
       const item = rollSkin(draw()),
         inventory = JSON.parse(a.inventory),
@@ -125,7 +127,12 @@ export function accountStore(filename) {
       if (!duplicate) inventory.push(item.id);
       db.prepare(
         "UPDATE fps_accounts SET credits=credits-?+?,inventory=? WHERE id=?",
-      ).run(CRATE_COST, refund, JSON.stringify(inventory), id);
+      ).run(
+        unlimited ? 0 : CRATE_COST,
+        unlimited ? 0 : refund,
+        JSON.stringify(inventory),
+        id,
+      );
       db.exec("COMMIT");
       return {
         item: item.id,

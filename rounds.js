@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto";
-export const MODES = { tdm: "TEAM DEATHMATCH", secure: "SECURE" };
+import { MAPS, mapInfo } from "./public/maps.js";
+export const MODES = { bomb: "BOMB", tdm: "TEAM DEATHMATCH", secure: "SECURE" };
 export function roundController({
   duration = 120,
   killLimit = 50,
-  intermission = 8,
+  intermission = 12,
+  map = "depot",
 } = {}) {
   const r = {
+    mapId: MAPS[map] ? map : "depot",
+    mapVotes: new Map(),
+    bomb: null,
     id: randomUUID(),
     number: 0,
     phase: "idle",
@@ -31,6 +36,17 @@ export function roundController({
       number: r.number + 1,
       phase: "active",
       mode: MODES[mode] ? mode : r.mode,
+      mapId: nextMap(),
+      bomb: {
+        carrier: players.find((p) => p.team === 0)?.id || null,
+        dropped: null,
+        site: null,
+        plantedAt: 0,
+        plantProgress: 0,
+        defuseProgress: 0,
+        actor: null,
+        armed: false,
+      },
       started: time,
       endsAt: time + duration,
       nextAt: 0,
@@ -45,6 +61,8 @@ export function roundController({
       nuke: null,
       participants: new Map(),
     });
+    r.mapVotes.clear();
+    r.votes.clear();
     for (const p of players) {
       p.roundKills = 0;
       p.roundDeaths = 0;
@@ -103,6 +121,83 @@ export function roundController({
         entry.seconds += dt;
         entry.accountId = p.accountId || entry.accountId;
       }
+    if (r.mode === "bomb") {
+      const bomb = r.bomb,
+        alive = players.filter((p) => !p.inLobby && p.health > 0),
+        attackers = alive.filter((p) => p.team === 0),
+        defenders = alive.filter((p) => p.team === 1);
+      const carrier = alive.find((p) => p.id === bomb.carrier);
+      if (!bomb.armed && !carrier) {
+        const previous = players.find((p) => p.id === bomb.carrier);
+        if (previous) bomb.dropped = { x: previous.x, z: previous.z };
+        bomb.carrier = null;
+        if (!bomb.dropped && attackers.length) bomb.carrier = attackers[0].id;
+        else if (bomb.dropped) {
+          const pickup = attackers.find(
+            (p) => Math.hypot(p.x - bomb.dropped.x, p.z - bomb.dropped.z) < 2,
+          );
+          if (pickup) {
+            bomb.carrier = pickup.id;
+            bomb.dropped = null;
+          }
+        }
+      }
+      const sites = mapInfo(r.mapId).sites;
+      if (!bomb.armed) {
+        const planter = alive.find(
+          (p) =>
+            p.id === bomb.carrier &&
+            p.interact &&
+            p.grounded !== false &&
+            Math.hypot(p.vx || 0, p.vz || 0) < 1.2 &&
+            sites.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 4),
+        );
+        if (planter) {
+          bomb.actor = planter.id;
+          bomb.plantProgress += dt;
+          if (bomb.plantProgress >= 3) {
+            bomb.armed = true;
+            bomb.plantedAt = time;
+            bomb.site = sites.find(
+              ([x, z]) => Math.hypot(planter.x - x, planter.z - z) < 4,
+            );
+            bomb.carrier = null;
+            bomb.actor = null;
+          }
+        } else {
+          bomb.plantProgress = 0;
+          bomb.actor = null;
+        }
+      } else {
+        const defuser = defenders.find(
+          (p) =>
+            p.interact &&
+            Math.hypot(p.x - bomb.site[0], p.z - bomb.site[1]) < 3 &&
+            Math.hypot(p.vx || 0, p.vz || 0) < 1.2,
+        );
+        if (defuser) {
+          if (bomb.actor !== defuser.id) bomb.defuseProgress = 0;
+          bomb.actor = defuser.id;
+          bomb.defuseProgress += dt;
+          if (bomb.defuseProgress >= 5) return finish(time, 1, "BOMB DEFUSED");
+        } else {
+          bomb.defuseProgress = 0;
+          bomb.actor = null;
+        }
+        if (time >= bomb.plantedAt + 40)
+          return finish(time, 0, "BOMB DETONATED");
+      }
+      if (
+        players.some((p) => p.team === 0) &&
+        players.some((p) => p.team === 1)
+      ) {
+        if (!defenders.length) return finish(time, 0, "DEFENDERS ELIMINATED");
+        if (!attackers.length && !bomb.armed)
+          return finish(time, 1, "ATTACKERS ELIMINATED");
+      }
+      if (time >= r.endsAt && !bomb.armed) return finish(time, 1, "TIME LIMIT");
+      return;
+    }
     if (r.mode === "secure") {
       const near = players.filter(
           (p) =>
@@ -142,8 +237,30 @@ export function roundController({
         ? "tdm"
         : r.mode;
   }
+  function nextMap() {
+    const counts = new Map();
+    for (const id of r.mapVotes.values())
+      if (MAPS[id]) counts.set(id, (counts.get(id) || 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || r.mapId;
+  }
   function snapshot(time) {
     return {
+      mapId: r.mapId,
+      mapVotes: Object.fromEntries(
+        Object.keys(MAPS).map((id) => [
+          id,
+          [...r.mapVotes.values()].filter((v) => v === id).length,
+        ]),
+      ),
+      bomb:
+        r.mode === "bomb" && r.bomb
+          ? {
+              ...r.bomb,
+              remaining: r.bomb.armed
+                ? Math.max(0, 40 - (time - r.bomb.plantedAt))
+                : 0,
+            }
+          : null,
       id: r.id,
       number: r.number,
       phase: r.phase,
@@ -165,5 +282,15 @@ export function roundController({
       duration,
     };
   }
-  return { state: r, start, join, finish, score, tick, nextMode, snapshot };
+  return {
+    state: r,
+    start,
+    join,
+    finish,
+    score,
+    tick,
+    nextMode,
+    nextMap,
+    snapshot,
+  };
 }

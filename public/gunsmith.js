@@ -5,7 +5,13 @@ import { SLOTS, OPTIONS, sanitizeLoadouts } from "./attachments.js";
 import { WEAPONS, weaponStats } from "./shared.js";
 import { WEAPON_IDS, weaponCategory } from "./catalog.js";
 const STORE = "placeholder.attachments.v1";
-export function createGunsmith({ onOpen, onChange, onWeapon, selected }) {
+export function createGunsmith({
+  onOpen,
+  onChange,
+  onWeapon,
+  selected,
+  canOpen = () => true,
+}) {
   let saved;
   try {
     saved = JSON.parse(localStorage.getItem(STORE));
@@ -42,13 +48,13 @@ export function createGunsmith({ onOpen, onChange, onWeapon, selected }) {
       previewRenderer = new T.WebGLRenderer({
         canvas,
         antialias: true,
-        alpha: false,
+        alpha: true,
       });
       previewRenderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
       previewRenderer.toneMapping = T.ACESFilmicToneMapping;
       previewRenderer.toneMappingExposure = 1.15;
       scene = new T.Scene();
-      scene.background = new T.Color(0x9fa9aa);
+      scene.background = null;
       camera = new T.PerspectiveCamera(36, 1, 0.01, 50);
       scene.add(new T.HemisphereLight(0xffffff, 0x4a5558, 2));
       const key = new T.DirectionalLight(0xffffff, 3);
@@ -63,7 +69,7 @@ export function createGunsmith({ onOpen, onChange, onWeapon, selected }) {
       scene.add(orbit);
       const grid = new T.GridHelper(8, 40, 0x849293, 0x96a1a2);
       grid.position.y = -0.6;
-      scene.add(grid);
+      // The weapon floats in the workbench, matching the supplied layout.
       canvas.addEventListener("pointerdown", (e) => {
         drag = { x: e.clientX, y: e.clientY };
         canvas.setPointerCapture(e.pointerId);
@@ -115,19 +121,22 @@ export function createGunsmith({ onOpen, onChange, onWeapon, selected }) {
     const size = bounds.getSize(new T.Vector3()),
       center = bounds.getCenter(new T.Vector3());
     preview.group.position.sub(center);
-    const scale = 1.05 / Math.max(size.x, size.y, size.z, 0.1);
+    const scale = 1.65 / Math.max(size.x, size.y, size.z, 0.1);
     preview.group.scale.setScalar(scale);
     preview.group.position.multiplyScalar(scale);
     orbit.rotation.set(0.08, -1.25, 0);
     zoom = 1;
   }
   function render() {
+    document.getElementById("gunsmith-title").textContent =
+      WEAPONS[weapon].name + " · GUNSMITH";
     document.getElementById("gunsmith-weapon-name").textContent =
       WEAPONS[weapon].name;
     document.getElementById("gunsmith-category").textContent =
       weaponCategory(weapon).toUpperCase();
     tabs.replaceChildren();
     for (const id of WEAPON_IDS) {
+      if (["knife", "grenade", "flash", "axe"].includes(id)) continue;
       if (filter !== "All" && weaponCategory(id) !== filter) continue;
       const b = document.createElement("button");
       b.textContent = WEAPONS[id].name;
@@ -268,8 +277,10 @@ export function createGunsmith({ onOpen, onChange, onWeapon, selected }) {
     requestAnimationFrame(frame);
   }
   function open() {
-    if (dialog.open) return;
-    weapon = selected();
+    if (dialog.open || !canOpen()) return;
+    weapon = ["knife", "grenade", "flash", "axe"].includes(selected())
+      ? "pistol"
+      : selected();
     activeSlot = null;
     document.exitPointerLock();
     onOpen();
@@ -278,6 +289,8 @@ export function createGunsmith({ onOpen, onChange, onWeapon, selected }) {
     updatePreview();
     requestAnimationFrame(frame);
   }
+  document.getElementById("toggle-armory").onclick = () =>
+    dialog.classList.toggle("show-armory");
   function close() {
     dialog.close();
   }

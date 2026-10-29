@@ -30,6 +30,57 @@ export async function loadPistol() {
     }),
   );
 }
+function utilityModel(id) {
+  const root = new T.Group(),
+    steel = new T.MeshStandardMaterial({
+      color: 0x828e96,
+      metalness: 0.85,
+      roughness: 0.23,
+    }),
+    grip = new T.MeshStandardMaterial({ color: 0x25352d, roughness: 0.75 });
+  const add = (geometry, mat, x, y, z) => {
+    const m = new T.Mesh(geometry, mat);
+    m.position.set(x, y, z);
+    root.add(m);
+    return m;
+  };
+  if (id === "axe") {
+    add(new T.BoxGeometry(0.035, 0.035, 0.38), grip, 0, 0.08, -0.12);
+    add(new T.BoxGeometry(0.18, 0.16, 0.025), steel, 0.045, 0.1, -0.3);
+    add(
+      new T.CylinderGeometry(0.024, 0.024, 0.12, 8),
+      grip,
+      0,
+      0.08,
+      0.04,
+    ).rotation.x = Math.PI / 2;
+  } else if (id === "knife") {
+    add(new T.BoxGeometry(0.04, 0.055, 0.13), grip, 0, 0.07, 0.015);
+    add(new T.BoxGeometry(0.12, 0.025, 0.03), steel, 0, 0.09, -0.06);
+    const blade = add(new T.ConeGeometry(0.045, 0.26, 3), steel, 0, 0.1, -0.2);
+    blade.rotation.x = -Math.PI / 2;
+    blade.scale.z = 0.15;
+  } else {
+    add(
+      new T.CylinderGeometry(0.055, 0.05, 0.14, 12),
+      id === "flash" ? steel : grip,
+      0,
+      0.09,
+      -0.04,
+    );
+    add(new T.BoxGeometry(0.025, 0.025, 0.1), steel, 0, 0.175, -0.03);
+    const pin = add(
+      new T.TorusGeometry(0.024, 0.004, 6, 12),
+      steel,
+      0.035,
+      0.17,
+      -0.02,
+    );
+    pin.rotation.y = Math.PI / 2;
+  }
+  root.userData.muzzle = [0, 0.1, -0.3];
+  return root;
+}
 function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
   const variant =
     id === "rpg" && cosmetics.models?.rpg === "bazooka" ? "bazooka" : id;
@@ -45,6 +96,10 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
   normalized.scale.setScalar(scale);
   normalized.rotation.y = Math.PI / 2;
   normalized.position.set(handgun ? -0.255 : -0.077, 0, handgun ? 0.1 : 0.15);
+  const slideBase = new Map();
+  model.traverse((o) => {
+    if (o.isBone) slideBase.set(o, o.position.clone());
+  });
   const mixer = new T.AnimationMixer(model),
     actions = {};
   for (const clip of model.animations)
@@ -63,7 +118,9 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       handgun ? "Glock19" : "AKM_model",
     );
     if (sourceWeapon) sourceWeapon.visible = false;
-    staticModel = templates[variant].clone(true);
+    staticModel = ["knife", "grenade", "flash", "axe"].includes(id)
+      ? utilityModel(id)
+      : templates[variant].clone(true);
     group.add(staticModel);
   }
   const originalArms = model.getObjectByName("ArmModel");
@@ -147,7 +204,12 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         m.transparent = false;
         m.opacity = 1;
-        if (id === "pistol") m.side = T.DoubleSide;
+        if (id === "pistol") {
+          m.side = T.DoubleSide;
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = 1;
+          m.polygonOffsetUnits = 1;
+        }
       }
   });
   const flash = new T.Mesh(
@@ -178,7 +240,9 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       group.remove(attached);
       attached.traverse((o) => o.geometry?.dispose());
     }
-    const result = attachmentModel(id, setup, baseMuzzle);
+    const result = ["knife", "grenade", "flash", "axe"].includes(id)
+      ? { group: new T.Group(), extension: 0 }
+      : attachmentModel(id, setup, baseMuzzle);
     attached = result.group;
     group.add(attached);
     muzzle.position.copy(baseMuzzle);
@@ -317,6 +381,12 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
         current.stop();
         current = null;
         actions.idle?.reset().setEffectiveWeight(1).play();
+      }
+      // Bone translations not keyed by an idle clip must be restored before recoil.
+      for (const name of ["Slide", "Bolt", "Magazine"]) {
+        const bone = model.getObjectByName(name);
+        if (bone && slideBase.has(bone))
+          bone.position.copy(slideBase.get(bone));
       }
       mixer.update(dt);
       shotAge += dt;
@@ -549,7 +619,14 @@ export function createViewmodel(camera) {
           reload.position[2],
       );
       pose.rotation.set(
-        sprint * 0.26 +
+        (["knife", "axe"].includes(selected) && shot >= 0 && shot < 0.45
+          ? Math.sin((shot / 0.45) * Math.PI) * -0.65
+          : selected === "grenade" || selected === "flash"
+            ? shot >= 0 && shot < 0.6
+              ? Math.sin((shot / 0.6) * Math.PI) * -0.8
+              : 0
+            : 0) +
+          sprint * 0.26 +
           kick * 0.035 +
           Math.sin(phase) * 0.004 * moving +
           inspect.rotation[0] +
@@ -560,7 +637,11 @@ export function createViewmodel(camera) {
       root.updateWorldMatrix(true, true);
       rigs[selected].anchor(camera);
       rigs[selected].flash.visible =
-        shot >= 0 && shot < 0.04 && !stats.suppressed;
+        shot >= 0 &&
+        shot < 0.04 &&
+        !stats.suppressed &&
+        !stats.melee &&
+        !stats.throwable;
       return ads;
     },
   };

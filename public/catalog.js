@@ -67,10 +67,17 @@ export const WEAPON_IDS = [
   "sniper",
   "shotgun",
   ...BUNDLE.map((w) => w.id),
+  "knife",
+  "grenade",
+  "flash",
+  "axe",
 ];
 export const weaponCategory = (id) =>
   BUNDLE.find((w) => w.id === id)?.category ||
   { pistol: "Pistol", akm: "Assault", sniper: "Sniper", shotgun: "Shotgun" }[
+    id
+  ] ||
+  { knife: "Melee", axe: "Melee", grenade: "Throwable", flash: "Throwable" }[
     id
   ] ||
   "Assault";

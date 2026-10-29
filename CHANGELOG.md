@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.1.0
+
+- Fixed cumulative pistol slide offsets and top-surface depth flicker while firing.
+- Replaced full-armory combat selection with three distinct random firearms on every spawn, enforced by the server and shown in the inventory HUD.
+- Added automatic empty-magazine reloads, a combat knife, breaching axe, frag grenades and flashbangs with first-person models and attack/throw motion.
+- Applied saved Gunsmith builds to matching spawn weapons; moved editing to the lobby and rebuilt the workbench around the supplied attachment-card layout.
+- Added Freight Terminal, Old Quarter and Ironworks with shared collision/cover geometry, distinct routes, objective sites, map voting and batched environmental detail.
+- Preserved the existing range as a separate Training Range map.
+- Added four-versus-four bot backfill, navigation, reaction delays, varied weapons and Bomb objective behavior; real players replace bots.
+- Added Bomb mode: carrier/drop/pickup, three-second planting, five-second defusing, forty-second fuse, elimination and no respawns until the next round.
+- Added opt-in team voice with microphone controls, push-to-talk, WebRTC signaling, a tested server audio fallback and optional TURN support.
+- Added team quick commands on H then 1–6, with cooldowns and rebindable controls.
+- Removed the click-to-resume overlay after focus or pointer-lock loss.
+- Granted the Bryan account unlimited cosmetic crate credits.
+
 ## 3.0.0
 
 - Added eighteen distinct reload sequences with held magazines, shells, rockets and speedloaders, keeping shoulders anchored.

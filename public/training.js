@@ -25,8 +25,8 @@ export const BOXES = Object.freeze([
   { x: 29, z: -21, w: 3, d: 1.2, h: 1.05 },
   { x: -7, z: -24, w: 20, d: 0.5, h: 3 },
 ]);
-export function collide(p, radius = 0.35) {
-  for (const b of BOXES) {
+export function collide(p, radius = 0.35, boxes = BOXES) {
+  for (const b of boxes) {
     if (p.y >= b.h) continue;
     const minX = b.x - b.w / 2 - radius,
       maxX = b.x + b.w / 2 + radius,
@@ -53,9 +53,9 @@ export function collide(p, radius = 0.35) {
     }
   }
 }
-export function wallHit(origin, direction, maxDistance) {
+export function wallHit(origin, direction, maxDistance, boxes = BOXES) {
   let closest = null;
-  for (const b of BOXES) {
+  for (const b of boxes) {
     let lo = 0,
       hi = maxDistance;
     for (const [axis, min, max] of [

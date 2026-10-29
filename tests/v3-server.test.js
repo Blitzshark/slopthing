@@ -14,7 +14,13 @@ async function until(check, timeout = 4000) {
   }
 }
 async function fixture(t, opts = {}) {
-  const game = createGameServer({ database: ":memory:", ...opts });
+  const game = createGameServer({
+    database: ":memory:",
+    bots: 0,
+    randomLoadouts: false,
+    roundOptions: { map: "training" },
+    ...opts,
+  });
   game.server.listen(0, "127.0.0.1");
   await once(game.server, "listening");
   t.after(() => game.close());
@@ -123,7 +129,7 @@ test("every weapon has a distinct server-validated ultimate and cannot spend an 
     a = await client(port),
     p = game.players.get(a.id);
   assert.deepEqual(Object.keys(ULTIMATES).sort(), Object.keys(WEAPONS).sort());
-  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 18);
+  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 22);
   assert.equal(game.activateUltimate(p), false);
   for (const id of Object.keys(ULTIMATES)) {
     Object.assign(p, {

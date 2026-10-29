@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { reloadPose, RELOAD_TIMES, RELOAD_NAMES } from "../public/reloads.js";
-import { WEAPON_IDS } from "../public/catalog.js";
+import { FIREARMS as WEAPON_IDS } from "../public/loadout.js";
 import { spectatorTargets } from "../public/match-ui.js";
 test("all eighteen weapons have distinct bounded reload choreography and named actions", () => {
   const paths = new Set(),

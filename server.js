@@ -1,3 +1,6 @@
+import { botInput } from "./bots.js";
+import { MAPS, mapInfo } from "./public/maps.js";
+import { randomWeapons, canEquip, FIREARMS } from "./public/loadout.js";
 import { accountStore, hashToken } from "./accounts.js";
 import { createAccountApi, cookieToken } from "./http-api.js";
 import { roundController, MODES } from "./rounds.js";
@@ -79,6 +82,11 @@ const routes = new Map([
     "account-ui.js",
     "match-ui.js",
     "skin-materials.js",
+    "maps.js",
+    "map-world.js",
+    "loadout.js",
+    "comms.js",
+    "voice-capture.js",
   ].map((f) => ["/" + f, ["public/" + f, "text/javascript"]]),
   ["/style.css", ["public/style.css", "text/css"]],
   [
@@ -97,7 +105,12 @@ const routes = new Map([
     ["node_modules/three/build/three.core.js", "text/javascript"],
   ],
 ]);
-export function createGameServer({ database, roundOptions = {} } = {}) {
+export function createGameServer({
+  database,
+  roundOptions = {},
+  bots = 8,
+  randomLoadouts = true,
+} = {}) {
   const players = new Map(),
     bullets = [];
   const accounts = accountStore(
@@ -115,7 +128,9 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     fields = [];
   const api = createAccountApi({ accounts, players, tickets });
   const wallHit = (...args) =>
-    rounds.state.destroyed ? null : baseWallHit(...args);
+    rounds.state.destroyed
+      ? null
+      : baseWallHit(...args, mapInfo(rounds.state.mapId).boxes);
 
   const entities = new Map(
     DUMMIES.map((d) => [
@@ -149,11 +164,23 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
   let time = 0,
     serial = 0;
   const server = createServer(async (req, res) => {
+    if (req.url === "/rtc-config") {
+      let iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+      try {
+        if (process.env.RTC_ICE_SERVERS)
+          iceServers = JSON.parse(process.env.RTC_ICE_SERVERS);
+      } catch {}
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      return res.end(JSON.stringify({ iceServers }));
+    }
     if (await api(req, res)) return;
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
-        JSON.stringify({ ok: true, version: "3.0.0", players: players.size }),
+        JSON.stringify({ ok: true, version: "3.1.0", players: players.size }),
       );
     }
     const entry = routes.get(req.url?.split("?")[0]);
@@ -193,16 +220,21 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     return [...players.values()].filter((p) => !p.inLobby);
   }
   function respawnPlayer(p) {
+    if (p.savedAttachments) p.attachments = p.savedAttachments;
+    p.slots = randomLoadouts ? randomWeapons() : null;
+    const initial = p.slots?.[0] || "pistol",
+      origin = mapInfo(rounds.state.mapId).spawns[p.team || 0];
     const members = activePlayers().filter((a) => a.team === p.team),
       slot = Math.max(0, members.indexOf(p));
     Object.assign(p, spawn(slot), {
-      x: p.team === 0 ? -24 : 24,
-      z: 8 + (slot % 5) * 2,
+      x: origin[0],
+      z: origin[1] + (slot % 3) * 1.5,
       yaw: p.team === 0 ? -Math.PI / 2 : Math.PI / 2,
       health: 100,
-      weapon: "pistol",
+      weapon: initial,
+      mapId: rounds.state.mapId,
       inventory: {},
-      ammo: weaponStats("pistol", p.attachments?.pistol).magazine,
+      ammo: weaponStats(initial, p.attachments?.[initial]).magazine,
       reloadUntil: 0,
       reloadCapacity: null,
       nextFire: time,
@@ -219,7 +251,78 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     p.seq = p.received;
     send(p.ws, { type: "respawn", state: state(p) });
   }
+  function beginReload(p) {
+    const spec = weaponStats(p.weapon, p.attachments?.[p.weapon]);
+    if (
+      p.health <= 0 ||
+      p.inLobby ||
+      rounds.state.phase !== "active" ||
+      p.reloadUntil ||
+      p.ammo >= spec.magazine ||
+      spec.melee ||
+      spec.throwable
+    )
+      return false;
+    p.reloadDuration =
+      spec.reload *
+      (ultimateActive(p, time) && p.ultWeapon === "p320" ? 0.5 : 1);
+    p.reloadUntil = time + p.reloadDuration;
+    p.reloadCapacity = spec.magazine;
+    return true;
+  }
+  let botSerial = 0;
+  function fillBots() {
+    if (!bots) return;
+    const count = rounds.state.mapId === "training" ? 0 : Math.floor(bots / 2);
+    for (const team of [0, 1]) {
+      let members = activePlayers().filter((p) => p.team === team);
+      while (members.length > count && members.some((p) => p.isBot)) {
+        const bot = members.find((p) => p.isBot);
+        players.delete(bot.id);
+        members = members.filter((p) => p !== bot);
+      }
+      while (members.length < count) {
+        const index = ++botSerial,
+          p = {
+            ...spawn(),
+            id: "match-bot-" + index,
+            isBot: true,
+            botIndex: index,
+            ws: { readyState: 3 },
+            inLobby: false,
+            team,
+            username:
+              ["VANGUARD", "SENTINEL", "RANGER", "STRIKER"][index % 4] +
+              " " +
+              index,
+            attachments: sanitizeLoadouts(null),
+            roundKills: 0,
+            roundDeaths: 0,
+            ultimate: 0,
+            nukeUsed: false,
+            seq: 0,
+            received: 0,
+            queue: [],
+            budget: 0,
+            inspectAt: -10,
+            inventory: {},
+          };
+        players.set(p.id, p);
+        respawnPlayer(p);
+        if (rounds.state.phase === "active") {
+          rounds.join(p, time);
+          if (rounds.state.mode === "bomb") {
+            p.health = 0;
+            p.respawnAt = Infinity;
+          }
+        }
+        members.push(p);
+      }
+    }
+  }
   function startRound(mode) {
+    rounds.state.mapId = rounds.nextMap();
+    fillBots();
     rounds.start(time, activePlayers(), mode);
     bullets.length = 0;
     strikes.length = 0;
@@ -232,6 +335,16 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     broadcast({ type: "round", round: rounds.snapshot(time) });
   }
   function finalizeRound() {
+    if (rounds.state.reason === "BOMB DETONATED" && rounds.state.bomb?.site) {
+      const [x, z] = rounds.state.bomb.site;
+      broadcast({ type: "explosion", pos: { x, y: 0.5, z }, radius: 18 });
+      for (const p of activePlayers())
+        if (Math.hypot(p.x - x, p.z - z) < 18) {
+          p.health = 0;
+          p.respawnAt = Infinity;
+        }
+    }
+
     for (const [id, e] of entities) if (e.kind === "decoy") entities.delete(id);
     bullets.length = 0;
     strikes.length = 0;
@@ -258,6 +371,12 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
   }
   function allowedHit(b, target) {
     if (rounds.state.phase !== "active" || target.inLobby) return false;
+    if (
+      target.kind &&
+      target.kind !== "decoy" &&
+      rounds.state.mapId !== "training"
+    )
+      return false;
     if (target.kind === "dummy") return !b.bot;
     if (target.kind === "bot")
       return !b.bot && inCombat(players.get(b.owner) || b.origin);
@@ -476,7 +595,8 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     return true;
   }
   function equip(p, id) {
-    if (!Object.hasOwn(WEAPONS, id) || id === p.weapon) return;
+    if (!Object.hasOwn(WEAPONS, id) || id === p.weapon || !canEquip(p, id))
+      return;
     p.inventory ||= {};
     p.inventory[p.weapon || "pistol"] = {
       ammo: p.ammo,
@@ -510,9 +630,23 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     if (ability?.kind === "heal") spec.interval *= 0.75;
     if (p.chronoUntil > time) spec.interval /= 0.45;
     if (p.health <= 0 || p.reloadUntil || time < p.nextFire || !p.ammo) return;
-    if (ability?.kind !== "overdrive") p.ammo--;
+    if (ability?.kind !== "overdrive" && !spec.melee) p.ammo--;
     p.shotCount = (p.shotCount || 0) + 1;
     p.nextFire = time + spec.interval;
+    if (spec.throwable) {
+      const d = aim(p.yaw, Math.max(-0.1, p.pitch) + 0.28);
+      strikes.push({
+        kind: p.weapon,
+        owner: p.id,
+        team: p.team,
+        pos: { x: p.x, y: p.y + 1.5, z: p.z },
+        velocity: { x: d.x * 16, y: d.y * 16 + 3, z: d.z * 16 },
+        id: ++serial,
+        at: time + 2.3,
+      });
+      broadcast({ type: "throw", owner: p.id, kind: p.weapon });
+      return;
+    }
     const direction = aim(p.yaw, p.pitch);
     if (ability && (ability.kind === "lock" || ability.kind === "coins")) {
       const target = visibleEnemy(p);
@@ -556,7 +690,7 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         distance: 0,
         bot,
         weapon: p.weapon || "pistol",
-        damage: spec.damage * (ability?.damage || 1),
+        damage: spec.damage * (ability?.damage || 1) * (p.isBot ? 0.55 : 1),
         team: p.team ?? null,
         creditOwner: p.owner || p.id,
         effect: ability?.kind,
@@ -631,7 +765,8 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
       origin !== `https://${req.headers.host}`
     )
       return ws.close(1008, "Invalid origin");
-    if (players.size >= 24) return ws.close(1013, "Server full");
+    if ([...players.values()].filter((p) => !p.isBot).length >= 24)
+      return ws.close(1013, "Server full");
     const account = accounts.current(cookieToken(req)),
       profile = account ? accounts.profile(account.id) : null;
     const id = randomUUID(),
@@ -685,6 +820,83 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         return;
       }
       if (!m || typeof m !== "object") return;
+      if (m.type === "voice-join") {
+        p.voice = !!m.enabled;
+        return;
+      }
+      if (
+        m.type === "voice-audio" &&
+        p.voice &&
+        Array.isArray(m.to) &&
+        m.to.length <= 24 &&
+        typeof m.pcm === "string" &&
+        m.pcm.length <= 1800 &&
+        Buffer.from(m.pcm, "base64").length === 1280
+      ) {
+        if (time - (p.voiceWindow || 0) >= 1) {
+          p.voiceWindow = time;
+          p.voiceFrames = 0;
+        }
+        if ((p.voiceFrames = (p.voiceFrames || 0) + 1) <= 35)
+          for (const id of new Set(m.to)) {
+            const target = players.get(id);
+            if (
+              target?.voice &&
+              !target.isBot &&
+              target.team === p.team &&
+              target.inLobby === p.inLobby
+            )
+              send(target.ws, { type: "voice-audio", from: p.id, pcm: m.pcm });
+          }
+        return;
+      }
+      if (
+        m.type === "voice-signal" &&
+        p.voice &&
+        typeof m.to === "string" &&
+        JSON.stringify(m.signal || {}).length < 3000
+      ) {
+        const target = players.get(m.to);
+        if (
+          target?.voice &&
+          !target.isBot &&
+          target.team === p.team &&
+          target.inLobby === p.inLobby
+        )
+          send(target.ws, {
+            type: "voice-signal",
+            from: p.id,
+            signal: m.signal,
+          });
+        return;
+      }
+      if (
+        m.type === "quick" &&
+        time >= (p.nextQuick || 0) &&
+        [
+          "affirmative",
+          "help",
+          "attackA",
+          "attackB",
+          "group",
+          "enemy",
+        ].includes(m.command)
+      ) {
+        p.nextQuick = time + 2;
+        for (const t of players.values())
+          if (t.team === p.team && t.inLobby === p.inLobby)
+            send(t.ws, {
+              type: "quick",
+              from: p.id,
+              username: p.username,
+              command: m.command,
+              pos: { x: p.x, y: p.y + 1, z: p.z },
+            });
+        return;
+      }
+      if (m.type === "map-vote" && MAPS[m.map])
+        rounds.state.mapVotes.set(p.id, m.map);
+
       if (
         m.type === "input" &&
         Number.isSafeInteger(m.seq) &&
@@ -700,28 +912,26 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
           z: Math.max(-1, Math.min(1, m.z)),
         });
       }
-      if (
-        m.type === "reload" &&
-        p.health > 0 &&
-        !p.inLobby &&
-        rounds.state.phase === "active" &&
-        p.ammo < weaponStats(p.weapon, p.attachments?.[p.weapon]).magazine &&
-        !p.reloadUntil
-      ) {
-        const spec = weaponStats(p.weapon, p.attachments?.[p.weapon]);
-        p.reloadDuration =
-          spec.reload *
-          (ultimateActive(p, time) && p.ultWeapon === "p320" ? 0.5 : 1);
-        p.reloadUntil = time + p.reloadDuration;
-        p.reloadCapacity = spec.magazine;
-      }
+      if (m.type === "reload") beginReload(p);
       if (m.type === "join") {
         if (MODES[m.mode]) rounds.state.votes.set(p.id, m.mode);
         if (p.inLobby) {
+          const replacement = activePlayers()
+            .filter((a) => a.isBot)
+            .sort(
+              (a, b) =>
+                activePlayers().filter((t) => t.team === b.team).length -
+                activePlayers().filter((t) => t.team === a.team).length,
+            )[0];
+          if (replacement) {
+            p.team = replacement.team;
+            players.delete(replacement.id);
+          }
           p.inLobby = false;
           const previous = rounds.state.participants.get(p.id);
           p.team =
             previous?.team ??
+            p.team ??
             (activePlayers().filter((a) => a.id !== p.id && a.team === 0)
               .length <=
             activePlayers().filter((a) => a.id !== p.id && a.team === 1).length
@@ -734,7 +944,13 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
           }
           rounds.join(p, time);
           if (rounds.state.phase === "idle") startRound(m.mode || "tdm");
-          else respawnPlayer(p);
+          else {
+            respawnPlayer(p);
+            if (rounds.state.mode === "bomb") {
+              p.health = 0;
+              p.respawnAt = Infinity;
+            }
+          }
         }
       }
       if (m.type === "lobby") {
@@ -786,6 +1002,9 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         });
       }
       if (m.type === "loadout") {
+        p.savedAttachments = sanitizeLoadouts(m.loadouts);
+        if (!p.inLobby && rounds.state.phase === "active" && randomLoadouts)
+          return;
         p.attachments = sanitizeLoadouts(m.loadouts);
         p.ammo = Math.min(
           p.ammo,
@@ -806,6 +1025,7 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     ws.on("close", () => {
       players.delete(id);
       rounds.state.votes.delete(id);
+      rounds.state.mapVotes.delete(id);
     });
     ws.on("error", () => {});
   });
@@ -813,6 +1033,10 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     return {
       id: p.id,
       kind: p.kind || "player",
+      mapId: rounds.state.mapId,
+      slots: p.slots || null,
+      isBot: !!p.isBot,
+      voice: !!p.voice,
       inLobby: !!p.inLobby,
       team: p.team ?? null,
       username:
@@ -886,6 +1110,7 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         p.health <= 0 &&
         !p.inLobby &&
         rounds.state.phase === "active" &&
+        rounds.state.mode !== "bomb" &&
         time >= p.respawnAt
       )
         respawnPlayer(p);
@@ -912,6 +1137,20 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         p.reloadCapacity = null;
         p.reloadUntil = 0;
       }
+      if (
+        !p.inLobby &&
+        p.health > 0 &&
+        rounds.state.phase === "active" &&
+        !p.ammo
+      )
+        beginReload(p);
+      if (
+        p.isBot &&
+        !p.inLobby &&
+        p.health > 0 &&
+        rounds.state.phase === "active"
+      )
+        p.queue.push(botInput(p, activePlayers(), rounds.state, time, wallHit));
       p.budget = Math.min(0.12, p.budget + STEP);
       while (p.queue.length && p.budget >= STEP - 1e-6) {
         const input = p.queue.shift();
@@ -919,9 +1158,12 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         p.budget -= STEP;
         if (p.health > 0 && !p.inLobby && rounds.state.phase === "active") {
           equip(p, input.weapon);
+          input.weapon = p.weapon;
           input.loadout = p.attachments?.[p.weapon];
           input.speedFactor = p.speedFactor;
           input.worldDestroyed = rounds.state.destroyed;
+          input.mapId = rounds.state.mapId;
+          p.interact = !!input.interact;
           p.aim = !!input.aim;
           move(p, input);
           if (
@@ -954,7 +1196,12 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         }
         continue;
       }
-      if (rounds.state.destroyed || rounds.state.phase !== "active") continue;
+      if (
+        rounds.state.mapId !== "training" ||
+        rounds.state.destroyed ||
+        rounds.state.phase !== "active"
+      )
+        continue;
       if (e.burnUntil > time && time >= (e.nextBurn || 0)) {
         e.nextBurn = time + 0.5;
         damageTarget(e, 4, {
@@ -968,9 +1215,7 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
         if (time >= e.respawnAt) {
           e.health = 100;
           if (e.kind === "bot") {
-            const pool = Object.keys(WEAPONS).filter(
-              (id) => id !== (e.weapon || "pistol"),
-            );
+            const pool = FIREARMS.filter((id) => id !== (e.weapon || "pistol"));
             e.weapon = pool[randomInt(pool.length)];
           }
           e.ammo = weaponStats(e.weapon).magazine;
@@ -1076,7 +1321,10 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
       let nearest = obstruction ?? step,
         victim = null,
         head = false;
-      for (const p of [...players.values(), ...entities.values()]) {
+      for (const p of [
+        ...players.values(),
+        ...(rounds.state.mapId === "training" ? [...entities.values()] : []),
+      ]) {
         if (
           !allowedHit(b, p) ||
           p.id === b.owner ||
@@ -1192,10 +1440,79 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
 
     for (let i = strikes.length - 1; i >= 0; i--) {
       const strike = strikes[i];
+      if (strike.velocity) {
+        const v = strike.velocity,
+          next = {
+            x: strike.pos.x + v.x * STEP,
+            y: strike.pos.y + v.y * STEP,
+            z: strike.pos.z + v.z * STEP,
+          },
+          len = Math.hypot(v.x, v.y, v.z) * STEP;
+        if (
+          len &&
+          wallHit(
+            strike.pos,
+            {
+              x: (v.x * STEP) / len,
+              y: (v.y * STEP) / len,
+              z: (v.z * STEP) / len,
+            },
+            len,
+          ) !== null
+        ) {
+          v.x *= -0.5;
+          v.z *= -0.5;
+        } else {
+          strike.pos.x = next.x;
+          strike.pos.z = next.z;
+        }
+        strike.pos.y = Math.max(0.1, next.y);
+        v.y -= 14 * STEP;
+        if (next.y <= 0.1) {
+          v.y = Math.abs(v.y) * 0.28;
+          v.x *= 0.95;
+          v.z *= 0.95;
+        }
+      }
       if (time < strike.at) continue;
       strikes.splice(i, 1);
       const owner = players.get(strike.owner);
       if (!owner || owner.inLobby || rounds.state.phase !== "active") continue;
+      if (strike.kind === "grenade") {
+        explode(
+          {
+            id: strike.id,
+            owner: owner.id,
+            team: owner.team,
+            weapon: "grenade",
+            damage: 100,
+            blast: 7,
+          },
+          strike.pos,
+        );
+        continue;
+      }
+      if (strike.kind === "flash") {
+        for (const target of activePlayers()) {
+          const len =
+            Math.hypot(target.x - strike.pos.x, target.z - strike.pos.z) || 1;
+          if (
+            len < 16 &&
+            wallHit(
+              strike.pos,
+              {
+                x: (target.x - strike.pos.x) / len,
+                y: 0,
+                z: (target.z - strike.pos.z) / len,
+              },
+              len,
+            ) === null
+          )
+            target.blindUntil = time + 3 * (1 - len / 20);
+        }
+        broadcast({ type: "flash", pos: strike.pos });
+        continue;
+      }
       if (strike.kind === "orbital")
         explode(
           {
@@ -1291,6 +1608,7 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
       broadcast({ type: "detonation", owner: nuke.owner });
       endRound(nuke.team, "NUCLEAR STRIKE");
     }
+    if (rounds.state.phase === "active") fillBots();
     const phase = rounds.state.phase;
     rounds.tick(time, STEP, [...players.values()]);
     if (phase === "active" && rounds.state.phase === "intermission")
@@ -1324,7 +1642,13 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
             direction: b.direction,
           })),
         players: [...players.values()].map(state),
-        entities: [...entities.values()].map(state),
+        entities:
+          rounds.state.mapId === "training"
+            ? [...entities.values()].map(state)
+            : [],
+        throwables: strikes
+          .filter((s) => s.velocity)
+          .map((s) => ({ id: s.id, kind: s.kind, pos: s.pos })),
       });
   };
   let clockPrevious = performance.now() / 1000,
@@ -1354,7 +1678,7 @@ export function createGameServer({ database, roundOptions = {} } = {}) {
     activateUltimate,
     close: () =>
       new Promise((resolve) => {
-        for (const p of players.values()) p.ws.terminate();
+        for (const p of players.values()) p.ws.terminate?.();
         server.close(resolve);
       }),
   };

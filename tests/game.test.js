@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import WebSocket from "ws";
 import { createGameServer as makeServer } from "../server.js";
-const createGameServer = () => makeServer({ database: ":memory:" });
+const createGameServer = () =>
+  makeServer({
+    database: ":memory:",
+    bots: 0,
+    randomLoadouts: false,
+    roundOptions: { map: "training" },
+  });
 import {
   move,
   spawn,
@@ -441,8 +447,13 @@ test("new Quaternius long guns preserve both complete uploaded meshes", async ()
 test("uploaded firearm catalog has unique models and only one RPG", async () => {
   const { BUNDLE, WEAPON_IDS } = await import("../public/catalog.js"),
     { readFile } = await import("node:fs/promises");
-  assert.equal(WEAPON_IDS.length, 18);
-  assert.equal(new Set(WEAPON_IDS).size, 18);
+  assert.equal(
+    WEAPON_IDS.filter(
+      (id) => !["knife", "grenade", "flash", "axe"].includes(id),
+    ).length,
+    18,
+  );
+  assert.equal(new Set(WEAPON_IDS).size, WEAPON_IDS.length);
   assert.equal(WEAPON_IDS.filter((id) => id === "rpg").length, 1);
   const hashes = [];
   for (const w of BUNDLE) {

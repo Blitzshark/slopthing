@@ -30,12 +30,15 @@
       <p id="lobby-mode">CHOOSE THE NEXT MODE</p>
       <div class="mode-buttons">
         <button id="mode-tdm" type="button">TEAM DEATHMATCH</button
-        ><button id="mode-secure" type="button">SECURE</button>
+        ><button id="mode-secure" type="button">SECURE</button
+        ><button id="mode-bomb" type="button">BOMB</button>
       </div>
+      <div id="map-vote"></div>
       <button id="join-round" type="button">JOIN ROUND</button
       ><small
-        >Secure: capture and hold the central zone. Both modes end after two
-        minutes or 50 team kills.</small
+        >Three random guns each spawn. Empty slots are filled by bots. Bomb:
+        attackers plant at A/B; defenders defuse. No respawns until the next
+        round.</small
       >
     </section>
     <section id="spectator-panel">
@@ -52,6 +55,16 @@
       ><small id="spectator-help"></small>
     </section>
     <div id="secure-status" hidden></div>
+    <div id="bomb-status" hidden></div>
+    <div id="map-label"></div>
+    <div id="inventory-strip" aria-label="Spawn inventory"></div>
+    <div id="communications">
+      <button id="voice-toggle" type="button">ENABLE VOICE</button
+      ><button id="quick-toggle" type="button">QUICK COMMANDS · H</button
+      ><small id="voice-status"></small>
+      <div id="quick-menu" hidden></div>
+      <div id="radio-feed" aria-live="polite"></div>
+    </div>
     <div id="nuke-warning" hidden></div>
     <div id="blind-overlay" aria-hidden="true"></div>
     <div id="nuke-flash" aria-hidden="true"></div>
@@ -59,6 +72,7 @@
       <h2 id="round-winner"></h2>
       <p id="round-reason"></p>
       <div id="round-scoreboard"></div>
+      <div id="result-map-vote"></div>
     </section>
     <section id="ultimate-hud">
       <div>
@@ -118,7 +132,8 @@
     <dialog id="gunsmith" aria-labelledby="gunsmith-title">
       <header>
         <h1 id="gunsmith-title">GUNSMITH</h1>
-        <button id="close-gunsmith" type="button">CLOSE</button>
+        <button id="toggle-armory" type="button">CHANGE WEAPON</button
+        ><button id="close-gunsmith" type="button">CLOSE</button>
       </header>
       <div class="gunsmith-layout">
         <aside class="weapon-armory">
@@ -157,7 +172,7 @@
       <footer>
         <span id="attachment-status" role="status">Saved on this device</span
         ><button id="browse-skins" type="button">SKINS</button
-        ><button id="equip-build" type="button">EQUIP</button>
+        ><button id="equip-build" type="button">SAVE BUILD</button>
       </footer>
     </dialog>
     <dialog id="account-dialog" aria-labelledby="account-title">

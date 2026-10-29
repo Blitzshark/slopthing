@@ -1,6 +1,6 @@
 # Placeholder
 
-A minimal multiplayer first-person shooter. Open the page, click the scene to capture the mouse, and play on a dim 160 m baseplate with a practice range and a marked bot combat area. Join a team round or watch from the lobby. Accounts are optional; guests can play immediately.
+A minimal multiplayer first-person shooter. Open the page, click the scene to capture the mouse, and play in voted combat arenas or the dim training range. Join a team round or watch from the lobby. Accounts are optional; guests can play immediately.
 
 ## Run
 
@@ -19,11 +19,43 @@ Mount a persistent Railway volume at `/data` and set `DATA_DIR=/data`. The serve
 
 ## Rounds and spectating
 
-The lobby offers **Team Deathmatch** and **Secure**, with automatic balanced teams. Rounds last **120 seconds** or end when either team reaches **50 enemy-player kills**. Secure awards points for holding the central capture zone; those points decide the winner at the time limit. Contested zones do not score. Training kills never count toward match scores. An eight-second results screen leads into the next round; lobby mode selections vote for that next round.
+The lobby offers **Team Deathmatch**, **Secure** and **Bomb**, with balanced teams. Matches backfill to four players per team with bots; joining humans replace bots. Bots navigate cover, wait before firing and use imperfect aim. They receive random weapons and pursue capture/plant/defuse objectives. Rounds last **120 seconds** or end when either team reaches **50 enemy-player kills**. Secure awards points for holding the central capture zone; those points decide the winner at the time limit. Contested zones do not score. Training kills never count toward match scores. An eight-second results screen leads into the next round; lobby mode selections vote for that next round.
 
 Lobby spectators can follow living players on either team, switch targets and toggle first/third person. Every active player has a through-cover team outline while spectating, with the selected player highlighted. Spectators cannot shoot, capture objectives or take damage. Active players see ordinary player models unless a reveal ability is running.
 
 Earn **20 individual enemy-player kills in one round** to unlock a deliberate **Nuke** launch. A five-second warning and the uploaded missile precede the blast, which kills active combatants, removes range structures for the remainder of the round and awards the round to the launcher's team. Lobby spectators remain safe; the next round restores the arena. Eligibility, kills, launch and damage are server-controlled.
+
+## Maps, random inventory and Bomb
+
+Vote for the next map from the lobby or results screen. The first joining player starts on the voted map; later votes take effect at the next round. The arena uses the same boxes for player collision, bot navigation and bullet cover:
+
+- **Freight Terminal:** container lanes, loading yards and a central warehouse.
+- **Old Quarter:** offset buildings, two courtyards, winding alleys and two bomb sites.
+- **Ironworks:** central machinery, flanking service corridors and turbine cover.
+- **Training Range:** the original baseplate, practice dummies and live-fire bot enclosure. It remains available as a training map and does not spawn match-fill bots.
+
+Each spawn rolls **three distinct firearms** from the eighteen-gun armory. Keys 1–3 select those slots; wheel/X/Z cycle the assigned guns and utility equipment. The server rejects gun selections outside the assigned inventory. A combat knife (4), two frag grenades (5), two flashbangs (6) and a breaching axe (7) are also available. Melee uses short-range server hit tests; grenades have gravity, bounce, a 2.3-second fuse, cover checks and authoritative area damage. Flashbangs briefly blind nearby players. Throwables stay finite until the next spawn. Empty firearms automatically reload with their own animation and attachment-adjusted timer.
+
+**Bomb** has no automatic respawns. Blue attacks and Red defends. One attacker carries the bomb; death drops it for another attacker to pick up. At A or B, hold **E** without moving for three seconds to plant. Defenders hold E near the planted bomb for five uninterrupted seconds to defuse. The forty-second fuse continues beyond the initial two-minute round clock. Detonation or eliminating all defenders gives attackers the win; defusing, preventing a plant until time runs out, or eliminating attackers before planting gives defenders the win. Late arrivals spectate until the next round. Death/spectator cameras preserve the existing first/third-person switching and outlines.
+
+## Team communication
+
+Click **Enable Voice** to grant microphone permission, then hold **T** to speak. Voice is opt-in, uses echo cancellation and noise suppression, and connects only to real players in the same team/lobby scope. Turning voice off stops the microphone tracks. Focus loss releases push-to-talk. Use HTTPS outside localhost. The server relays WebRTC session/candidate messages; audio normally travels directly between peers. If a direct connection is unavailable, an AudioWorklet captures 16 kHz mono audio in 40 ms packets and relays it through the game server to permitted teammates. Relay playback has a small jitter buffer, only runs while push-to-talk is held, and avoids duplicate audio when a direct connection is active. A public STUN server is the default. To favor direct connections on restrictive networks, optionally configure `RTC_ICE_SERVERS` with your TURN provider's JSON array, for example:
+
+```json
+[
+  { "urls": "stun:stun.l.google.com:19302" },
+  {
+    "urls": "turn:your-turn-host:3478",
+    "username": "your-user",
+    "credential": "your-credential"
+  }
+]
+```
+
+Press **H**, then **1–6**, to send Affirmative, Need backup, Move to A, Move to B, Regroup or Enemy spotted. Commands appear only to teammates, with a two-second server cooldown. Voice, commands, planting and all equipment keys can be rebound in Settings.
+
+Switching tabs clears held inputs and releases the microphone without opening a resume overlay. Browsers still require a click on the scene to recapture the mouse after pointer lock is lost.
 
 ## Ultimates
 
@@ -60,22 +92,24 @@ Owned finishes include field/desert/ash, woodland/urban camouflage, arctic fract
 
 ## Controls
 
-| Input             | Action                                  |
-| ----------------- | --------------------------------------- |
-| WASD / arrows     | Move                                    |
-| Mouse             | Look                                    |
-| Left mouse        | Fire (hold for automatic weapons)       |
-| Right mouse       | Aim                                     |
-| R                 | Reload                                  |
-| I                 | Weapon-specific inspect                 |
-| Shift / C / Space | Sprint / crouch / jump                  |
-| 1 / 2 / 3 / 4 / 5 | Pistol / AKM / sniper / shotgun / RPG   |
-| Wheel / X / Z     | Cycle the complete armory               |
-| G / N             | Weapon ultimate / earned nuke           |
-| [ / ] / V         | Previous/next spectator target / camera |
-| B                 | Gunsmith and weapon selection           |
-| Tab               | Edit keybinds                           |
-| Escape            | Release mouse                           |
+| Input             | Action                                          |
+| ----------------- | ----------------------------------------------- |
+| WASD / arrows     | Move                                            |
+| Mouse             | Look                                            |
+| Left mouse        | Fire (hold for automatic weapons)               |
+| Right mouse       | Aim                                             |
+| R                 | Reload                                          |
+| I                 | Weapon-specific inspect                         |
+| Shift / C / Space | Sprint / crouch / jump                          |
+| 1 / 2 / 3         | Random gun slots                                |
+| 4 / 5 / 6 / 7     | Knife / frag / flashbang / axe                  |
+| E / T / H         | Plant or defuse / push to talk / quick commands |
+| Wheel / X / Z     | Cycle assigned weapons and utilities            |
+| G / N             | Weapon ultimate / earned nuke                   |
+| [ / ] / V         | Previous/next spectator target / camera         |
+| B                 | Lobby Gunsmith                                  |
+| Tab               | Edit keybinds                                   |
+| Escape            | Release mouse                                   |
 
 The armory contains 18 distinct firearms: the original pistol, AKM, sniper and shotgun, plus M21 EBR, MDR, MK14, MPX, MP5A3, MP5SD, P226, P320, PCR, RPG-26, .38 Revolver, .44 Magnum, SR-1MP and SRS A1. The identical RPG supplied twice is imported once. The sniper has six-power factory scoped aiming, high body/head damage and a 1.15-second shot interval. The shotgun fires eight pellets per shell, with spread and damage falloff over distance. Each weapon keeps its own magazine, cooldown and reload state when switched. Server-authoritative projectiles, damage, fire cadence, reloads and automatic respawns support up to 24 players. Movement uses shared fixed-step simulation, local prediction and server reconciliation. Other players interpolate between server snapshots.
 
@@ -85,7 +119,7 @@ The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammun
 
 ## Gunsmith
 
-Press **B** or click **GUNSMITH** with the mouse released. The full-screen workbench follows the CODM arrangement of an armory, rotatable weapon preview, attachment categories, stats and an Equip action. Choose a weapon, drag to rotate it, scroll to zoom, select a category card, and choose an attachment. Nine categories are available: optic, stock, laser, rear grip, perk, muzzle, barrel, ammunition and underbarrel. Up to five attachments can be fitted across those categories. Changes save per weapon on the device; **Equip** switches the active gun. The panel shows damage, fire rate, accuracy, range, mobility and control, plus capacity/reload/aim-time details.
+From the lobby, press **B** or click **GUNSMITH**. The full-screen workbench follows the CODM arrangement of an armory drawer, rotatable weapon preview framed by attachment cards, a right-hand stat panel and a Save Build action. Choose a weapon, drag to rotate it, scroll to zoom, select a category card, and choose an attachment. Nine categories are available: optic, stock, laser, rear grip, perk, muzzle, barrel, ammunition and underbarrel. Up to five attachments can be fitted across those categories. Changes save per weapon on the device; **Save Build** persists the configuration; spawning with that gun automatically applies it. Builds do not let you select an unassigned combat weapon. The panel shows damage, fire rate, accuracy, range, mobility and control, plus capacity/reload/aim-time details.
 
 Options include red-dot/3×/6× optics, compensators/suppressors, long/light barrels, extended/fast magazines vertical/tactical grips, stock choices, lasers, grip tape and perks. Optics change scoped zoom; recoil control affects camera kick; barrel and grip choices affect pellet spread, range, aim time and movement; magazine choices affect capacity and reload time. Suppressors reduce shot sound and muzzle flash. Attachments do not increase base bullet damage. The server validates loadouts, clamps ammo when capacity decreases, and never grants free rounds when capacity increases—reload to fill the larger magazine. Fire cooldowns and active reload timers survive changes. A reload fills at most the capacity it started with, so changing magazines mid-reload cannot combine a faster reload with a larger free fill. Other players see the equipped attachments.
 
@@ -116,6 +150,8 @@ The **Low Poly Firearms Bundle** contributes fourteen distinct named firearms in
 
 The RPG uses a visible, slower projectile with server-side explosion damage, distance falloff and cover checks. Direct hits deal full impact damage; nearby players/dummies can take splash damage. Bot explosions remain limited to players in the live-fire area.
 
+The **Bryan** account has unlimited crate credits. This entitlement is checked on the server by the account username; other accounts keep the normal earned-credit economy.
+
 ## Checks
 
 ```sh
@@ -125,3 +161,5 @@ npm test
 Tests cover deterministic movement, normalized diagonal speed, jump edges, crouching, directional ray intersections, guest lobby entry, account/session persistence, crate ownership/transactions and exact odds, round scoring/timers, Secure capture, ultimate eligibility, rail penetration, nuke eligibility and spectator protection, input validation, authoritative fire cadence, damage, reload locking and automatic respawn. Additional tests cover dummy hit/reset behavior, bot engagement boundaries and damage, bot defeat/reset, cover collision, imported mesh integrity/material batching, keyboard/mouse validation, binding conflict swaps, AKM automatic fire and separate weapon reload state, sniper damage/cadence, shotgun pellet accounting, attachment validation/stat trade-offs and loadout ammo invariants. Browser checks exercise mouse capture, firing, reload, inspect, dummy knockdown, combat-zone entry/exit binding persistence and real rebound gameplay, two-client character/attachment rendering, pistol slide/hand continuity, saved attachment builds, scoped aiming model forward/muzzle alignment, unique inspect paths, shoulder/wrist continuity, bot gait, deduplicated imports, RPG explosions and WebGL errors.
 
 The uploaded **Missile by Poly by Google** and **Bazooka by CreativeTrio** source files are preserved under `assets/source/nuke/` and `assets/source/creative-bazooka/`. Run `node scripts/import-round-assets.mjs` to regenerate their locally served models and textures (Python/Pillow required only for import).
+
+Version 3.1 checks cover random-inventory enforcement, automatic reloads, utility ammo and damage, bot backfill/replacement and movement, map votes and cover, planting/defusing/fuse rules, team communication isolation and the Bryan credit entitlement. Chromium checks verify the reference-based workbench layout, saved builds, inventory, all three match maps, stable slide travel, quick commands, focus behavior and negotiated remote WebRTC audio tracks.

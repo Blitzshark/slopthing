@@ -1,0 +1,215 @@
+import * as T from "three";
+import { MAPS } from "./maps.js";
+export function createMapWorld(scene) {
+  const root = new T.Group();
+  scene.add(root);
+  const cache = new Map();
+  function label(g, text, x, z, color) {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#162027";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 12;
+    ctx.strokeRect(8, 8, 240, 240);
+    ctx.fillStyle = color;
+    ctx.font = "bold 160px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(text, 128, 184);
+    const m = new T.Mesh(
+      new T.PlaneGeometry(4, 4),
+      new T.MeshStandardMaterial({
+        map: new T.CanvasTexture(c),
+        side: T.DoubleSide,
+      }),
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.025, z);
+    g.add(m);
+  }
+  function surface() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#b1b0a9";
+    ctx.fillRect(0, 0, 256, 256);
+    let seed = 87;
+    for (let i = 0; i < 4000; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const x = seed % 256;
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const y = seed % 256;
+      ctx.fillStyle = i % 2 ? "#aaa9a1" : "#bab9b1";
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.strokeStyle = "#93948e";
+    ctx.lineWidth = 1;
+    for (let y = 0; y < 256; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
+      for (let x = ((y / 32) % 2) * 32; x < 256; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 32);
+        ctx.stroke();
+      }
+    }
+    const t = new T.CanvasTexture(c);
+    t.colorSpace = T.SRGBColorSpace;
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(3, 2);
+    return t;
+  }
+  function build(id) {
+    const info = MAPS[id],
+      g = new T.Group();
+    const material = new T.MeshStandardMaterial({
+        color: info.color,
+        roughness: 0.85,
+        map: surface(),
+      }),
+      trim = new T.MeshStandardMaterial({
+        color: 0x28343b,
+        metalness: 0.6,
+        roughness: 0.5,
+      }),
+      window = new T.MeshStandardMaterial({
+        color: 0x8acbd4,
+        emissive: 0x33505b,
+        emissiveIntensity: 0.5,
+      });
+    const cube = new T.BoxGeometry(1, 1, 1);
+    const box = (w, h, d, x, y, z, mat) => {
+      const m = new T.Mesh(cube, mat);
+      m.scale.set(w, h, d);
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+      return m;
+    };
+    for (const b of info.boxes) {
+      const mat = material.clone();
+      if (b.style === "container")
+        mat.color.setHex((b.x + b.z) % 3 ? 0x647c86 : 0x8b6751);
+      if (b.style === "crate") mat.color.setHex(0x8e7755);
+      box(b.w, b.h, b.d, b.x, b.h / 2, b.z, mat);
+      box(b.w + 0.04, 0.12, b.d + 0.04, b.x, b.h, b.z, trim);
+      if (b.style === "container") {
+        for (let n = -b.d / 2 + 0.35; n < b.d / 2; n += 0.55) {
+          box(0.07, b.h, 0.07, b.x - b.w / 2 - 0.03, b.h / 2, b.z + n, trim);
+          box(0.07, b.h, 0.07, b.x + b.w / 2 + 0.03, b.h / 2, b.z + n, trim);
+        }
+      }
+      if (b.style === "building") {
+        for (let x = -b.w / 2 + 1; x < b.w / 2; x += 2) {
+          box(
+            0.8,
+            0.95,
+            0.035,
+            b.x + x,
+            b.h - 1.8,
+            b.z + b.d / 2 + 0.025,
+            window,
+          );
+          box(
+            0.8,
+            0.95,
+            0.035,
+            b.x + x,
+            b.h - 1.8,
+            b.z - b.d / 2 - 0.025,
+            window,
+          );
+        }
+        for (let z = -b.d / 2 + 1; z < b.d / 2; z += 2)
+          for (const side of [-1, 1]) {
+            box(
+              0.035,
+              1,
+              0.8,
+              b.x + side * (b.w / 2 + 0.04),
+              b.h - 1.8,
+              b.z + z,
+              window,
+            );
+            box(
+              0.15,
+              0.12,
+              1,
+              b.x + side * (b.w / 2 + 0.08),
+              b.h - 2.35,
+              b.z + z,
+              trim,
+            );
+          }
+        box(b.w + 0.08, 0.35, b.d + 0.08, b.x, 0.18, b.z, trim);
+        for (const x of [-1, 1])
+          for (const z of [-1, 1])
+            box(
+              0.17,
+              b.h,
+              0.17,
+              b.x + (x * b.w) / 2,
+              b.h / 2,
+              b.z + (z * b.d) / 2,
+              trim,
+            );
+        for (const side of [-1, 1]) {
+          box(1.1, 2.15, 0.08, b.x, 1.08, b.z + side * (b.d / 2 + 0.05), trim);
+          box(1.6, 0.12, 0.65, b.x, 2.4, b.z + side * (b.d / 2 + 0.2), trim);
+        }
+        box(1.3, 0.8, 1.5, b.x + 1, b.h + 0.4, b.z, trim);
+        box(b.w + 0.6, 0.25, b.d + 0.6, b.x, b.h + 0.12, b.z, trim);
+      }
+      if (b.style === "turbine" || b.style === "machine") {
+        for (let n = 0; n < 3; n++)
+          box(b.w + 0.1, 0.12, b.d + 0.1, b.x, 0.6 + n * 0.6, b.z, trim);
+      }
+    }
+    for (let team = 0; team < 2; team++) {
+      const [x, z] = info.spawns[team];
+      label(g, team ? "R" : "B", x, z, team ? "#e89383" : "#8ccde7");
+    }
+    info.sites.forEach(([x, z], i) => label(g, i ? "B" : "A", x, z, "#e7c970"));
+    // Road markings and service lights make lanes readable without hiding collision geometry.
+    for (let z = -28; z <= 28; z += 7)
+      for (const x of [-33, 33]) {
+        box(0.12, 0.015, 2, x, 0.01, z, trim);
+        box(0.15, 4, 0.15, x, 2, z, trim);
+        const lamp = box(0.8, 0.08, 0.25, x, 4, z, window);
+        lamp.material = window;
+      }
+    // Batch decorative boxes to keep the detailed maps inexpensive to render.
+    const batches = new Map();
+    for (const mesh of [...g.children])
+      if (mesh.geometry === cube) {
+        mesh.updateMatrix();
+        if (!batches.has(mesh.material)) batches.set(mesh.material, []);
+        batches.get(mesh.material).push(mesh.matrix.clone());
+        g.remove(mesh);
+      }
+    for (const [mat, matrices] of batches) {
+      const mesh = new T.InstancedMesh(cube, mat, matrices.length);
+      matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+    cache.set(id, g);
+    root.add(g);
+    return g;
+  }
+  return {
+    root,
+    set(id, destroyed = false) {
+      for (const g of cache.values()) g.visible = false;
+      if (id !== "training") {
+        const g = cache.get(id) || build(id);
+        g.visible = !destroyed;
+      }
+    },
+  };
+}

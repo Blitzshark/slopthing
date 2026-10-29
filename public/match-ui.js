@@ -1,3 +1,4 @@
+import { MAPS } from "./maps.js";
 import { ULTIMATES } from "./ultimates.js";
 export const spectatorTargets = (players, selfId) =>
   players.filter((p) => p.id !== selfId && !p.inLobby && p.health > 0);
@@ -51,13 +52,26 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     send({ type: "lobby" });
     onLobby();
   };
-  for (const mode of ["tdm", "secure"])
+  for (const mode of ["tdm", "secure", "bomb"])
     $("mode-" + mode).onclick = () => {
       preferred = mode;
       send({ type: "vote", mode });
     };
   $("launch-nuke").onclick = () => send({ type: "nuke" });
   $("activate-ultimate").onclick = () => send({ type: "ultimate" });
+  let votedMap = null;
+  for (const container of [$("map-vote"), $("result-map-vote")])
+    for (const [id, map] of Object.entries(MAPS)) {
+      const b = document.createElement("button");
+      b.dataset.map = id;
+      b.title = map.description;
+      b.textContent = map.name;
+      b.onclick = () => {
+        votedMap = id;
+        send({ type: "map-vote", map: id });
+      };
+      container.append(b);
+    }
   function update(round, list, local, now) {
     snapshot = round || snapshot;
     players = list;
@@ -98,7 +112,11 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     $("round-time").textContent =
       `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
     $("round-mode").textContent =
-      snapshot.mode === "secure" ? "SECURE" : "TEAM DEATHMATCH";
+      snapshot.mode === "bomb"
+        ? "BOMB"
+        : snapshot.mode === "secure"
+          ? "SECURE"
+          : "TEAM DEATHMATCH";
     $("blue-score").textContent =
       snapshot.mode === "secure"
         ? snapshot.points?.[0] || 0
@@ -108,12 +126,14 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
         ? snapshot.points?.[1] || 0
         : snapshot.kills?.[1] || 0;
     $("round-condition").textContent =
-      `2 MINUTES · FIRST TO ${snapshot.killLimit || 50} TEAM KILLS`;
+      snapshot.mode === "bomb"
+        ? "ATTACKERS PLANT · DEFENDERS DEFUSE · NO RESPAWNS"
+        : `2 MINUTES · FIRST TO ${snapshot.killLimit || 50} TEAM KILLS`;
     $("lobby-mode").textContent =
       snapshot.phase === "active"
-        ? `CURRENT: ${snapshot.mode === "secure" ? "SECURE" : "TEAM DEATHMATCH"}`
+        ? `CURRENT: ${snapshot.mode === "bomb" ? "BOMB" : snapshot.mode === "secure" ? "SECURE" : "TEAM DEATHMATCH"}`
         : "CHOOSE THE NEXT MODE";
-    for (const mode of ["tdm", "secure"])
+    for (const mode of ["tdm", "secure", "bomb"])
       $("mode-" + mode).classList.toggle("selected", mode === preferred);
     $("spectator-name").textContent = watch
       ? `${watch.username} · ${watch.health} HP · ${watch.roundKills || 0} KILLS`
@@ -124,6 +144,34 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
       `${keyLabel("spectatePrev")} / ${keyLabel("spectateNext")} SWITCH · ${keyLabel("spectateCamera")} CAMERA`;
     const ultimate = ULTIMATES[weapon],
       meter = Math.floor(self.ultimate || 0);
+    $("open-gunsmith").disabled = !self.inLobby && snapshot.phase === "active";
+    $("open-gunsmith").title = self.inLobby
+      ? "Edit saved weapon builds"
+      : "Return to lobby to edit builds";
+    $("map-label").textContent = MAPS[snapshot.mapId]?.name || "";
+    for (const b of document.querySelectorAll("[data-map]")) {
+      b.classList.toggle("selected", b.dataset.map === votedMap);
+      b.textContent =
+        MAPS[b.dataset.map].name +
+        " · " +
+        (snapshot.mapVotes?.[b.dataset.map] || 0);
+    }
+    const bomb = snapshot.bomb;
+    $("bomb-status").hidden =
+      snapshot.mode !== "bomb" || snapshot.phase !== "active";
+    $("bomb-status").textContent = !bomb
+      ? ""
+      : bomb.armed
+        ? `BOMB PLANTED · ${Math.max(0, bomb.remaining - (now - received)).toFixed(1)}s · ${Math.round((bomb.defuseProgress / 5) * 100)}% DEFUSED`
+        : bomb.plantProgress > 0
+          ? `PLANTING · ${Math.round((bomb.plantProgress / 3) * 100)}%`
+          : bomb.carrier === self.id
+            ? `BOMB CARRIER · HOLD ${keyLabel("interact")} AT A OR B TO PLANT`
+            : self.team === 0
+              ? "ATTACK · ESCORT THE BOMB CARRIER"
+              : "DEFEND A / B · HOLD " +
+                keyLabel("interact") +
+                " NEAR PLANTED BOMB TO DEFUSE";
     $("ultimate-name").textContent = ultimate?.name || "ULTIMATE";
     $("ultimate-fill").style.width = meter + "%";
     $("ultimate-key").textContent =

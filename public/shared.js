@@ -1,10 +1,68 @@
 import { RELOAD_TIMES } from "./reloads.js";
 import { BUNDLE } from "./catalog.js";
 import { applyAttachments } from "./attachments.js";
+import { mapInfo } from "./maps.js";
 import { collide } from "./training.js";
 export const STEP = 1 / 60;
 export const SIZE = 80;
 export const WEAPONS = Object.freeze({
+  axe: {
+    name: "BREACHING AXE",
+    caliber: "MELEE",
+    magazine: 1,
+    reserve: 0,
+    damage: 90,
+    interval: 1.1,
+    reload: 0,
+    bulletSpeed: 100,
+    range: 2.8,
+    melee: true,
+    recoil: 0,
+    automatic: false,
+  },
+  knife: {
+    name: "COMBAT KNIFE",
+    caliber: "MELEE",
+    magazine: 1,
+    reserve: 0,
+    damage: 65,
+    interval: 0.65,
+    reload: 0,
+    bulletSpeed: 100,
+    range: 2.4,
+    melee: true,
+    recoil: 0,
+    automatic: false,
+  },
+  grenade: {
+    name: "FRAG GRENADE",
+    caliber: "FRAGMENTATION",
+    magazine: 2,
+    reserve: 0,
+    damage: 100,
+    interval: 1.1,
+    reload: 0,
+    bulletSpeed: 15,
+    range: 45,
+    throwable: true,
+    recoil: 0,
+    blast: 7,
+    automatic: false,
+  },
+  flash: {
+    name: "FLASHBANG",
+    caliber: "FLASH",
+    magazine: 2,
+    reserve: 0,
+    damage: 0,
+    interval: 1.1,
+    reload: 0,
+    bulletSpeed: 15,
+    range: 45,
+    throwable: true,
+    recoil: 0,
+    automatic: false,
+  },
   ...Object.fromEntries(
     BUNDLE.map((w) => [
       w.id,
@@ -95,7 +153,10 @@ export const WEAPONS = Object.freeze({
 });
 export const WEAPON = WEAPONS.pistol;
 export const weaponStats = (id, setup) =>
-  applyAttachments(WEAPONS[Object.hasOwn(WEAPONS, id) ? id : "pistol"], setup);
+  applyAttachments(
+    WEAPONS[Object.hasOwn(WEAPONS, id) ? id : "pistol"],
+    ["knife", "grenade", "flash", "axe"].includes(id) ? null : setup,
+  );
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function spawn(index = 0) {
   const angle = index * 2.39996;
@@ -151,7 +212,8 @@ export function move(p, input, dt = STEP) {
   p.y = Math.max(0, p.y + p.vy * dt);
   if (p.y === 0) p.vy = 0;
   p.grounded = p.y === 0;
-  if (!input.worldDestroyed) collide(p);
+  if (!input.worldDestroyed)
+    collide(p, 0.35, mapInfo(input.mapId || p.mapId).boxes);
   return p;
 }
 export function raySphere(origin, direction, center, radius, maxDistance) {

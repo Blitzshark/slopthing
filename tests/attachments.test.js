@@ -18,7 +18,9 @@ test("attachment slots validate unknown and inherited values", () => {
   assert.equal(sanitizeLoadouts({ sniper: setup }).sniper.magazine, "extended");
 });
 test("attachments provide capacity, handling and range trade-offs without changing damage", () => {
-  for (const id of Object.keys(WEAPONS)) {
+  for (const id of Object.keys(WEAPONS).filter(
+    (id) => !WEAPONS[id].melee && !WEAPONS[id].throwable,
+  )) {
     const base = weaponStats(id),
       s = weaponStats(id, {
         optic: "scope3",

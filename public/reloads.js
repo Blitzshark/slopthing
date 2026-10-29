@@ -1,5 +1,9 @@
 import { weaponCategory, WEAPON_IDS } from "./catalog.js";
 export const RELOAD_TIMES = {
+  axe: 0,
+  knife: 0,
+  grenade: 0,
+  flash: 0,
   pistol: 1.9,
   akm: 2.583,
   sniper: 2.65,
@@ -20,6 +24,10 @@ export const RELOAD_TIMES = {
   srsa1: 2.98,
 };
 export const RELOAD_NAMES = {
+  axe: "Axe ready",
+  knife: "Blade ready",
+  grenade: "Grenade ready",
+  flash: "Flash ready",
   pistol: "Slide-lock magazine change",
   akm: "Rock-and-lock with charging handle",
   sniper: "Bolt-open box magazine",

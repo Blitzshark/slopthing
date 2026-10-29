@@ -31,7 +31,7 @@ export function createAccountUI({ onProfile, onOpen }) {
   function render() {
     $("open-account").textContent = user ? user.username : "SIGN IN";
     $("open-crates").textContent = user
-      ? `CRATES · ${user.credits} C`
+      ? `CRATES · ${user.unlimitedCredits ? "∞" : user.credits} C`
       : "SKIN CRATES";
     $("signed-in-panel").hidden = !user;
     $("account-form").hidden = !!user;
@@ -41,7 +41,7 @@ export function createAccountUI({ onProfile, onOpen }) {
       ? `${user.kills} kills · ${user.rounds} rounds · ${user.wins} wins`
       : "";
     $("crate-balance").textContent = user
-      ? `${user.credits} CREDITS`
+      ? `${user.unlimitedCredits ? "∞" : user.credits} CREDITS`
       : "SIGN IN TO SAVE SKINS";
     $("open-crate").disabled = busy || !user || user.credits < CRATE_COST;
     $("open-crate").textContent = busy

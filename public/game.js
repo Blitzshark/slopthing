@@ -1,6 +1,9 @@
 import { createAccountUI } from "./account-ui.js";
 import { createMatchUI } from "./match-ui.js";
 import { ULTIMATES } from "./ultimates.js";
+import { createMapWorld } from "./map-world.js";
+import { MAPS } from "./maps.js";
+import { createComms } from "./comms.js";
 import { WEAPON_IDS, weaponCategory } from "./catalog.js";
 import { createGunsmith } from "./gunsmith.js";
 import { sanitizeLoadouts } from "./attachments.js";
@@ -97,6 +100,26 @@ baseplate.position.y = -0.3;
 baseplate.receiveShadow = true;
 scene.add(baseplate);
 const range = buildRange(scene);
+const mapWorld = createMapWorld(scene);
+const throwableMeshes = new Map();
+const bombModel = new T.Group(),
+  bombCase = new T.Mesh(
+    new T.BoxGeometry(0.48, 0.18, 0.34),
+    new T.MeshStandardMaterial({
+      color: 0x29372e,
+      metalness: 0.4,
+      roughness: 0.6,
+    }),
+  ),
+  bombLED = new T.Mesh(
+    new T.SphereGeometry(0.025, 8, 6),
+    new T.MeshBasicMaterial({ color: 0xff684b }),
+  );
+bombModel.add(bombCase, bombLED);
+bombLED.position.set(0.15, 0.11, -0.05);
+bombModel.visible = false;
+scene.add(bombModel);
+
 camera.position.set(0, 1.62, 12);
 renderer.render(scene, camera);
 try {
@@ -348,6 +371,8 @@ function connect() {
         pendingAuth = null;
       }
     }
+    comms.message(m);
+    if (m.type === "flash") burst(m.pos, 0xe4f4ff, 5, 0.5);
     if (m.type === "loadout") gunsmith.ack(m.loadouts);
     if (m.type === "profile") accountUI.update(m.user);
     if (m.type === "warp") {
@@ -426,7 +451,7 @@ function connect() {
       yaw = player.yaw;
       pitch = player.pitch;
       reloadEnd = 0;
-      selectedWeapon = "pistol";
+      selectedWeapon = m.state.weapon || "pistol";
       vm.equip(selectedWeapon);
       vm.reset();
       document.body.classList.remove("dead");
@@ -434,6 +459,48 @@ function connect() {
     if (m.type === "state") {
       roundState = m.round || roundState;
       latestPlayers = m.players;
+      comms.update(m.players, m.players.find((p) => p.id === id) || player);
+      mapWorld.set(roundState.mapId || "training", roundState.destroyed);
+      const sky =
+        roundState.mapId === "courtyard"
+          ? 0x71838b
+          : roundState.mapId === "depot"
+            ? 0x60717b
+            : 0x19232f;
+      scene.background.setHex(sky);
+      scene.fog.color.setHex(sky);
+      sun.color.setHex(roundState.mapId === "courtyard" ? 0xffe3b5 : 0xadc5e4);
+      sun.intensity = roundState.mapId === "training" ? 0.65 : 1.2;
+
+      range.group.visible =
+        (roundState.mapId || "training") === "training" &&
+        !roundState.destroyed;
+      if (MAPS[roundState.mapId])
+        baseplate.material.color.setHex(MAPS[roundState.mapId].ground);
+      const thrownIds = new Set();
+      for (const item of m.throwables || []) {
+        thrownIds.add(item.id);
+        let mesh = throwableMeshes.get(item.id);
+        if (!mesh) {
+          mesh = new T.Mesh(
+            new T.SphereGeometry(0.09, 8, 6),
+            new T.MeshStandardMaterial({
+              color: item.kind === "flash" ? 0xc6c9c8 : 0x4a633c,
+            }),
+          );
+          scene.add(mesh);
+          throwableMeshes.set(item.id, mesh);
+        }
+        mesh.position.set(item.pos.x, item.pos.y, item.pos.z);
+      }
+      for (const [key, mesh] of throwableMeshes)
+        if (!thrownIds.has(key)) {
+          scene.remove(mesh);
+          mesh.geometry.dispose();
+          mesh.material.dispose();
+          throwableMeshes.delete(key);
+        }
+
       matchUI.update(roundState, latestPlayers, player, now);
       const activeFields = new Set();
       for (const field of m.fields || []) {
@@ -450,9 +517,13 @@ function connect() {
       }
       for (const key of fieldMeshes.keys())
         if (!activeFields.has(key)) fieldMeshes.delete(key);
-      range.setDestroyed(!!roundState.destroyed);
+      range.setDestroyed(
+        !!roundState.destroyed || roundState.mapId !== "training",
+      );
       baseplate.material.color.setHex(
-        roundState.destroyed ? 0x292c30 : 0x6e7a83,
+        roundState.destroyed
+          ? 0x292c30
+          : MAPS[roundState.mapId]?.ground || 0x6e7a83,
       );
       for (const projectile of m.projectiles || []) {
         const tracer = tracers.get(projectile.id);
@@ -495,9 +566,13 @@ function connect() {
             document.body.classList.add("dead");
             vm.reset();
           }
-          if (state.weapon === selectedWeapon)
+          if (state.weapon === selectedWeapon) {
+            if (state.reload > 0 && reloadEnd <= now) {
+              const duration = state.reloadDuration || spec().reload;
+              vm.reload(now - (duration - state.reload), duration);
+            }
             reloadEnd = state.reload > 0 ? now + state.reload : 0;
-          else
+          } else
             player.ammo =
               state.ammoByWeapon?.[selectedWeapon] ?? spec().magazine;
         } else {
@@ -653,6 +728,8 @@ function sparks(p, color) {
 }
 function requestReload() {
   if (
+    spec().melee ||
+    spec().throwable ||
     !connected ||
     player.health <= 0 ||
     player.ammo >= spec().magazine ||
@@ -687,6 +764,7 @@ function clearInput() {
   fireLatch = false;
   jumpLatch = false;
   aiming = false;
+  if (typeof comms !== "undefined") comms.talk(false);
 }
 window.addEventListener("blur", clearInput);
 document.addEventListener("visibilitychange", () => {
@@ -714,11 +792,9 @@ function updateHints() {
     "sprint",
     "crouch",
     "jump",
-    "pistol",
-    "akm",
-    "sniper",
-    "shotgun",
-    "rpg",
+    "interact",
+    "voice",
+    "quick",
     "nextWeapon",
     "ultimate",
     "nuke",
@@ -728,6 +804,7 @@ function updateHints() {
     .map((a) => `${binds.label(a)} ${a.toUpperCase()}`)
     .join("   ·   ");
   $("open-gunsmith").textContent = `GUNSMITH · ${binds.label("gunsmith")}`;
+  $("quick-toggle").textContent = `QUICK COMMANDS · ${binds.label("quick")}`;
   $("open-keybinds").textContent = `KEYBINDS · ${binds.label("settings")}`;
 }
 const binds = createKeybinds({
@@ -741,7 +818,8 @@ updateHints();
 const gunsmith = createGunsmith({
   selected: () => selectedWeapon,
   onOpen: clearInput,
-  onWeapon: equipWeapon,
+  canOpen: () => player.inLobby || roundState.phase !== "active",
+  onWeapon: () => {},
   onChange: (value, ack) => {
     loadouts = value;
     vm.configure(loadouts);
@@ -751,6 +829,11 @@ const gunsmith = createGunsmith({
 });
 loadouts = gunsmith.get();
 vm.configure(loadouts);
+const comms = createComms({
+  send: transmit,
+  selfId: () => id,
+  keyLabel: (a) => binds.label(a),
+});
 const matchUI = createMatchUI({
   send: transmit,
   onJoin: clearInput,
@@ -781,7 +864,14 @@ $("browse-skins").onclick = () => {
 };
 
 function equipWeapon(id) {
-  if (id === selectedWeapon) return;
+  if (
+    !WEAPONS[id] ||
+    (player.slots &&
+      !player.slots.includes(id) &&
+      !["knife", "grenade", "flash", "axe"].includes(id)) ||
+    id === selectedWeapon
+  )
+    return;
   selectedWeapon = id;
   player.ammo =
     player.ammoByWeapon?.[id] ?? weaponStats(id, loadouts[id]).magazine;
@@ -790,6 +880,24 @@ function equipWeapon(id) {
   vm.equip(id);
 }
 function press(code, down, event) {
+  if (event.target?.matches?.("input,textarea,select")) return;
+  if (down && comms.choose(code)) {
+    event.preventDefault();
+    return;
+  }
+  if (binds.has("voice", code)) {
+    comms.talk(down);
+    event.preventDefault();
+    return;
+  }
+  if (
+    down &&
+    binds.has("quick", code) &&
+    !document.querySelector("dialog[open]")
+  ) {
+    comms.toggleQuick();
+    return;
+  }
   if (gunsmith.isOpen()) {
     if (down && binds.has("gunsmith", code)) {
       event.preventDefault();
@@ -842,9 +950,19 @@ function press(code, down, event) {
       vm.inspect(now);
       transmit({ type: "inspect" });
     }
-    if (binds.has("pistol", code)) equipWeapon("pistol");
-    for (const id of ["akm", "sniper", "shotgun", "rpg"])
-      if (binds.has(id, code)) equipWeapon(id);
+    for (const [action, slot] of [
+      ["pistol", 0],
+      ["akm", 1],
+      ["sniper", 2],
+    ])
+      if (binds.has(action, code))
+        equipWeapon(player.slots?.[slot] || ["pistol", "akm", "sniper"][slot]);
+    if (binds.has("shotgun", code)) equipWeapon("knife");
+    if (binds.has("rpg", code)) equipWeapon("grenade");
+    if (binds.has("flash", code)) equipWeapon("flash");
+    if (binds.has("axe", code)) equipWeapon("axe");
+    if (binds.has("interact", code)) {
+    }
   }
   if (
     down &&
@@ -852,10 +970,13 @@ function press(code, down, event) {
     (binds.has("nextWeapon", code) || binds.has("previousWeapon", code))
   ) {
     const delta = binds.has("nextWeapon", code) ? 1 : -1;
+    const inventory = player.slots
+      ? [...player.slots, "knife", "grenade", "flash", "axe"]
+      : WEAPON_IDS;
     equipWeapon(
-      WEAPON_IDS[
-        (WEAPON_IDS.indexOf(selectedWeapon) + delta + WEAPON_IDS.length) %
-          WEAPON_IDS.length
+      inventory[
+        (inventory.indexOf(selectedWeapon) + delta + inventory.length) %
+          inventory.length
       ],
     );
   }
@@ -916,6 +1037,8 @@ function frame(stamp) {
     sprint: binds.down("sprint", keys) && !aiming && !fireHeld,
     aim: aiming,
     fire: fireHeld || fireLatch,
+    interact: binds.down("interact", keys),
+    mapId: roundState.mapId,
   };
   accumulator = Math.min(0.1, accumulator + dt);
   while (accumulator >= STEP) {
@@ -943,12 +1066,20 @@ function frame(stamp) {
           spec().recoil *
           (aiming ? 0.7 : 1);
         recoilYaw += Math.sin(seq * 2.4) * 0.0025 * spec().recoil;
-        if (player.power?.kind !== "overdrive") player.ammo--;
+        if (player.power?.kind !== "overdrive" && !spec().melee) player.ammo--;
         vm.fire(now);
-        sound(spec().suppressed ? "suppressed" : "shot");
+        sound(
+          spec().melee || spec().throwable
+            ? "click"
+            : spec().suppressed
+              ? "suppressed"
+              : "shot",
+        );
       }
       player.localTrigger = command.fire;
     }
+    input.interact = binds.down("interact", keys);
+    input.mapId = roundState.mapId;
     input.fire = fireHeld;
     input.jump = binds.down("jump", keys);
     fireLatch = false;
@@ -1077,6 +1208,15 @@ function frame(stamp) {
     ? 0
     : Math.min(0.88, (player.blind || 0) * 0.7);
 
+  const currentBomb = roundState.bomb,
+    groundBomb = currentBomb?.armed
+      ? { x: currentBomb.site[0], z: currentBomb.site[1] }
+      : currentBomb?.dropped;
+  bombModel.visible = roundState.phase === "active" && !!groundBomb;
+  if (groundBomb) {
+    bombModel.position.set(groundBomb.x, 0.13, groundBomb.z);
+    bombLED.visible = Math.sin(now * (currentBomb?.armed ? 9 : 3)) > 0;
+  }
   const blend = 1 - Math.exp(-18 * dt);
   for (const other of remotes.values()) {
     const s = other.state;
@@ -1241,14 +1381,26 @@ function frame(stamp) {
     l.upY.value = 1;
     l.upZ.value = 0;
   }
-  $("zone").textContent = inCombat(player) ? "LIVE FIRE · BOT ACTIVE" : "";
-  $("ammo").textContent = shown.ammo;
+  $("zone").textContent =
+    roundState.mapId === "training" && inCombat(player)
+      ? "LIVE FIRE · BOT ACTIVE"
+      : "";
+  $("ammo").textContent = hudSpec.melee ? "—" : shown.ammo;
+  document.querySelector(".reserve").innerHTML = hudSpec.melee
+    ? ""
+    : hudSpec.throwable
+      ? "0"
+      : "9999<span class=plus>+</span>";
   $("hud").hidden = !!player.inLobby && !view.target;
   $("weapon-name").textContent = hudSpec.name;
   if ($("weapon-icon").dataset.weapon !== displayWeapon) {
     $("weapon-icon").dataset.weapon = displayWeapon;
     $("weapon-icon").setAttribute("aria-label", hudSpec.name + " silhouette");
     const icons = {
+      axe: "M25 60l38-38 4-16 25-4 43 25-18 24-42-15-38 36z",
+      knife: "M20 62l18-18 12 10 38-40 80-11-57 55-24-7-28 17-19-12-12 12z",
+      grenade: "M66 23h48l15 16v24H54V39l12-16 6-13h36v10H72v3z",
+      flash: "M67 12h41v7l10 6v34H55V25l12-6z",
       pistol: "M18 12h141v24H94l-5 8H69L57 66H29l15-39H18z",
       akm: "M4 22h25l12-8h59v-4h7v9h56v-5h5v11h10v6h-63l-9 8h-9l8 22-14 5-14-29H65l-3 18H49l4-20H28L4 48z",
       sniper:
@@ -1269,6 +1421,31 @@ function frame(stamp) {
   }
   $("health-value").textContent = Math.ceil(shown.health);
   $("health-fill").style.width = shown.health + "%";
+  const inventory = document.getElementById("inventory-strip"),
+    signature =
+      (player.slots || []).join(":") +
+      ":" +
+      selectedWeapon +
+      ["pistol", "akm", "sniper", "shotgun", "rpg", "flash", "axe"]
+        .map((a) => binds.label(a))
+        .join(":");
+  if (inventory.dataset.signature !== signature) {
+    inventory.dataset.signature = signature;
+    inventory.replaceChildren();
+    for (const [slot, weapon] of [
+      ...(player.slots || []),
+      "knife",
+      "grenade",
+      "flash",
+      "axe",
+    ].entries()) {
+      const button = document.createElement("button");
+      button.className = weapon === selectedWeapon ? "selected" : "";
+      button.textContent = `${binds.label(["pistol", "akm", "sniper", "shotgun", "rpg", "flash", "axe"][slot])} · ${WEAPONS[weapon].name}`;
+      button.onclick = () => equipWeapon(weapon);
+      inventory.append(button);
+    }
+  }
   $("weapon-status").textContent =
     shown.reload > 0 ? "RELOADING" : hudSpec.caliber;
   $("hitmarker").style.opacity = now < hitUntil ? 1 : 0;
@@ -1277,7 +1454,9 @@ function frame(stamp) {
   $("crosshair").style.opacity = 1 - ads * 0.9;
   $("respawn").textContent =
     player.health <= 0
-      ? `RESPAWNING ${Math.max(1, Math.ceil(respawnAt - now))}`
+      ? roundState.mode === "bomb"
+        ? "SPECTATING · NEXT ROUND"
+        : `RESPAWNING ${Math.max(1, Math.ceil(respawnAt - now))}`
       : "";
   sun.position.set(player.x - 30, 55, player.z + 20);
   sun.target.position.set(player.x, 0, player.z);

@@ -1,3 +1,4 @@
+import { FIREARMS } from "./public/loadout.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -28,8 +29,37 @@ export function accountStore(filename) {
  CREATE TABLE IF NOT EXISTS fps_accounts(id TEXT PRIMARY KEY,username TEXT NOT NULL COLLATE NOCASE UNIQUE,salt TEXT NOT NULL,password_hash TEXT NOT NULL,created INTEGER NOT NULL,credits INTEGER NOT NULL DEFAULT 300 CHECK(credits>=0),inventory TEXT NOT NULL DEFAULT '["steel"]',finish TEXT NOT NULL DEFAULT 'steel',models TEXT NOT NULL DEFAULT '{}',kills INTEGER NOT NULL DEFAULT 0,rounds INTEGER NOT NULL DEFAULT 0,wins INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS fps_sessions(hash TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES fps_accounts(id),expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS fps_rewards(account_id TEXT NOT NULL REFERENCES fps_accounts(id),round_id TEXT NOT NULL,PRIMARY KEY(account_id,round_id));`);
-  const byId = (id) =>
-    db.prepare("SELECT * FROM fps_accounts WHERE id=?").get(id) || null;
+  const columns = db
+    .prepare("PRAGMA table_info(fps_accounts)")
+    .all()
+    .map((c) => c.name);
+  for (const column of ["weapon_inventory", "weapon_finishes"])
+    if (!columns.includes(column))
+      db.exec(
+        `ALTER TABLE fps_accounts ADD COLUMN ${column} TEXT NOT NULL DEFAULT '{}'`,
+      );
+  const byId = (id) => {
+    const a =
+      db.prepare("SELECT * FROM fps_accounts WHERE id=?").get(id) || null;
+    if (a && a.weapon_inventory === "{}") {
+      const old = JSON.parse(a.inventory).filter((id) => id !== "steel"),
+        owned = {};
+      for (const id of old) {
+        const weapon = skinById(id)?.weapon || "pistol";
+        (owned[weapon] ??= ["steel"]).push(id);
+      }
+      if (old.length) {
+        a.weapon_inventory = JSON.stringify(owned);
+        a.weapon_finishes = JSON.stringify(
+          a.finish === "steel" ? {} : { pistol: a.finish },
+        );
+        db.prepare(
+          "UPDATE fps_accounts SET weapon_inventory=?,weapon_finishes=? WHERE id=?",
+        ).run(a.weapon_inventory, a.weapon_finishes, id);
+      }
+    }
+    return a;
+  };
   const publicProfile = (a) =>
     a
       ? {
@@ -39,6 +69,8 @@ export function accountStore(filename) {
           unlimitedCredits: a.username.toLowerCase() === "bryan",
           inventory: JSON.parse(a.inventory),
           finish: a.finish,
+          weaponInventory: JSON.parse(a.weapon_inventory),
+          weaponFinishes: JSON.parse(a.weapon_finishes),
           models: JSON.parse(a.models),
           kills: a.kills,
           rounds: a.rounds,
@@ -112,7 +144,8 @@ export function accountStore(filename) {
     if (token)
       db.prepare("DELETE FROM fps_sessions WHERE hash=?").run(hashToken(token));
   }
-  function openCrate(id, draw = () => randomInt(10000)) {
+  function openCrate(id, draw = () => randomInt(10000), weapon = "rpg") {
+    if (!FIREARMS.includes(weapon)) throw Error("Choose a firearm.");
     db.exec("BEGIN IMMEDIATE");
     try {
       const a = byId(id);
@@ -120,22 +153,30 @@ export function accountStore(filename) {
       const unlimited = a.username.toLowerCase() === "bryan";
       if (!unlimited && a.credits < CRATE_COST)
         throw Error("Not enough credits. Complete rounds to earn more.");
-      const item = rollSkin(draw()),
+      const item = rollSkin(draw(), weapon),
         inventory = JSON.parse(a.inventory),
-        duplicate = inventory.includes(item.id),
+        weaponInventory = JSON.parse(a.weapon_inventory),
+        owned = weaponInventory[weapon] || ["steel"],
+        duplicate = owned.includes(item.id),
         refund = duplicate ? duplicateCredits(item.rarity) : 0;
-      if (!duplicate) inventory.push(item.id);
+      if (!duplicate) {
+        owned.push(item.id);
+        if (!inventory.includes(item.id)) inventory.push(item.id);
+      }
+      weaponInventory[weapon] = owned;
       db.prepare(
-        "UPDATE fps_accounts SET credits=credits-?+?,inventory=? WHERE id=?",
+        "UPDATE fps_accounts SET credits=credits-?+?,inventory=?,weapon_inventory=? WHERE id=?",
       ).run(
         unlimited ? 0 : CRATE_COST,
         unlimited ? 0 : refund,
         JSON.stringify(inventory),
+        JSON.stringify(weaponInventory),
         id,
       );
       db.exec("COMMIT");
       return {
         item: item.id,
+        weapon,
         duplicate,
         refund,
         profile: publicProfile(byId(id)),
@@ -145,10 +186,16 @@ export function accountStore(filename) {
       throw e;
     }
   }
-  function equip(id, itemId) {
+  function equip(id, itemId, weapon = "rpg") {
+    if (!FIREARMS.includes(weapon)) throw Error("Choose a firearm.");
     const a = byId(id),
       item = skinById(itemId);
-    if (!a || !item || !JSON.parse(a.inventory).includes(itemId))
+    if (
+      !a ||
+      !item ||
+      !(JSON.parse(a.weapon_inventory)[weapon] || ["steel"]).includes(itemId) ||
+      (item.weapon && item.weapon !== weapon)
+    )
       throw Error("Skin is not owned.");
     if (item.model) {
       const models = JSON.parse(a.models);
@@ -157,11 +204,13 @@ export function accountStore(filename) {
         JSON.stringify(models),
         id,
       );
-    } else
-      db.prepare("UPDATE fps_accounts SET finish=? WHERE id=?").run(
-        item.id,
-        id,
-      );
+    } else {
+      const finishes = JSON.parse(a.weapon_finishes);
+      finishes[weapon] = item.id;
+      db.prepare(
+        "UPDATE fps_accounts SET finish=?,weapon_finishes=? WHERE id=?",
+      ).run(item.id, JSON.stringify(finishes), id);
+    }
     return publicProfile(byId(id));
   }
   function clearModel(id) {

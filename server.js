@@ -32,6 +32,19 @@ import {
 } from "./public/shared.js";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const routes = new Map([
+  ...[
+    "c4",
+    "grenade",
+    "range-grenade",
+    "truck",
+    "gun-case",
+    "gun-case-weapons",
+    "ammo-rifle",
+    "ammo-pistol",
+  ].map((id) => [
+    "/assets/" + id + ".json",
+    ["public/assets/" + id + ".json", "application/json"],
+  ]),
   ...BUNDLE.map((w) => [
     "/assets/" + w.id + ".json",
     ["public/assets/" + w.id + ".json", "application/json"],
@@ -76,6 +89,8 @@ const routes = new Map([
     "attachments.js",
     "gunsmith.js",
     "weapon-parts.js",
+    "weapon-poses.js",
+    "weather.js",
     "catalog.js",
     "rig-motion.js",
     "ultimates.js",
@@ -129,6 +144,14 @@ export function createGameServer({
     strikes = [],
     fields = [];
   const api = createAccountApi({ accounts, players, tickets });
+  const worldFor = (p) =>
+    p?.kind === "dummy" || p?.kind === "bot" || p?.inLobby
+      ? "training"
+      : rounds.state.mapId;
+  const hitWorld = (world, ...args) =>
+    world !== "training" && rounds.state.destroyed
+      ? null
+      : baseWallHit(...args, mapInfo(world).boxes);
   const wallHit = (...args) =>
     rounds.state.destroyed
       ? null
@@ -182,7 +205,7 @@ export function createGameServer({
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
-        JSON.stringify({ ok: true, version: "3.2.0", players: players.size }),
+        JSON.stringify({ ok: true, version: "3.3.0", players: players.size }),
       );
     }
     const entry = routes.get(req.url?.split("?")[0]);
@@ -215,6 +238,22 @@ export function createGameServer({
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
   };
   const broadcast = (data) => {
+    if (
+      [
+        "shot",
+        "impact",
+        "explosion",
+        "arc",
+        "ultimate",
+        "throw",
+        "detonation",
+      ].includes(data.type) &&
+      !data.world
+    )
+      data.world = worldFor(
+        players.get(data.owner || data.id) ||
+          entities.get(data.owner || data.id),
+      );
     for (const p of players.values()) send(p.ws, data);
   };
 
@@ -234,11 +273,17 @@ export function createGameServer({
       yaw: p.team === 0 ? -Math.PI / 2 : Math.PI / 2,
       health: 100,
       weapon: initial,
-      mapId: rounds.state.mapId,
+      mapId: worldFor(p),
+      spectating: !!p.spectating,
       inventory: {},
       ammo: weaponStats(initial, p.attachments?.[initial]).magazine,
       reloadUntil: 0,
       reloadCapacity: null,
+      slideTime: 0,
+      slideCooldown: 0,
+      slideVX: 0,
+      slideVZ: 0,
+      crouchHeld: false,
       nextFire: time,
       trigger: false,
       burnUntil: 0,
@@ -253,12 +298,37 @@ export function createGameServer({
     p.seq = p.received;
     send(p.ws, { type: "respawn", state: state(p) });
   }
+  function enterRange(p) {
+    Object.assign(
+      p,
+      spawn([...players.values()].filter((t) => t.inLobby).indexOf(p)),
+      {
+        inLobby: true,
+        team: null,
+        spectating: false,
+        slots: null,
+        weapon: "pistol",
+        ammo: weaponStats("pistol", p.attachments?.pistol).magazine,
+        health: 100,
+        inventory: {},
+        reloadUntil: 0,
+        ultUntil: 0,
+        ultimate: 0,
+        slideTime: 0,
+        slideCooldown: 0,
+        queue: [],
+        trigger: false,
+      },
+    );
+    p.seq = p.received;
+    send(p.ws, { type: "respawn", state: state(p) });
+  }
   function beginReload(p) {
     const spec = weaponStats(p.weapon, p.attachments?.[p.weapon]);
     if (
       p.health <= 0 ||
-      p.inLobby ||
-      rounds.state.phase !== "active" ||
+      p.spectating ||
+      (!p.inLobby && rounds.state.phase !== "active") ||
       p.reloadUntil ||
       p.ammo >= spec.magazine ||
       spec.melee ||
@@ -329,10 +399,11 @@ export function createGameServer({
     bullets.length = 0;
     strikes.length = 0;
     fields.length = 0;
-    for (const e of entities.values()) {
-      e.health = 100;
-      e.respawnAt = 0;
-    }
+    if (rounds.state.mapId === "training")
+      for (const e of entities.values()) {
+        e.health = 100;
+        e.respawnAt = 0;
+      }
     for (const p of activePlayers()) respawnPlayer(p);
     broadcast({ type: "round", round: rounds.snapshot(time) });
   }
@@ -372,18 +443,17 @@ export function createGameServer({
     if (rounds.finish(time, winner, reason)) finalizeRound();
   }
   function allowedHit(b, target) {
+    const owner = players.get(b.owner) || entities.get(b.owner),
+      world = b.world || worldFor(owner);
+    if (worldFor(target) !== world || target.spectating) return false;
+    if (world === "training") {
+      if (target.kind === "dummy") return !b.bot;
+      if (target.kind === "bot") return !b.bot && inCombat(owner || b.origin);
+      if (b.bot) return !target.kind && inCombat(target);
+      if (target.inLobby || owner?.inLobby) return false;
+    }
     if (rounds.state.phase !== "active" || target.inLobby) return false;
-    if (
-      target.kind &&
-      target.kind !== "decoy" &&
-      rounds.state.mapId !== "training"
-    )
-      return false;
-    if (target.kind === "dummy") return !b.bot;
-    if (target.kind === "bot")
-      return !b.bot && inCombat(players.get(b.owner) || b.origin);
-    if (b.bot)
-      return (!target.kind || target.kind === "decoy") && inCombat(target);
+    if (target.kind && target.kind !== "decoy") return false;
     if (b.owner === target.id) return true;
     return b.team !== target.team;
   }
@@ -437,7 +507,7 @@ export function createGameServer({
           accounts.recordKill(owner.accountId);
         }
       }
-      if (!scored && !target.kind)
+      if (!scored && !target.kind && !target.inLobby)
         target.roundDeaths = (target.roundDeaths || 0) + 1;
     }
     return dealt;
@@ -582,6 +652,8 @@ export function createGameServer({
         };
         entities.set(e.id, e);
       }
+    for (const effect of [...fields, ...strikes])
+      if (effect.owner === p.id && !effect.world) effect.world = worldFor(p);
     broadcast({
       type: "ultimate",
       id: p.id,
@@ -622,7 +694,11 @@ export function createGameServer({
   }
   function fire(p, bot = false) {
     const spec = { ...weaponStats(p.weapon, p.attachments?.[p.weapon]) };
-    if (p.inLobby || rounds.state.phase !== "active") return;
+    if (
+      p.spectating ||
+      (worldFor(p) !== "training" && rounds.state.phase !== "active")
+    )
+      return;
     const powered =
         ultimateActive(p, time) && p.ultWeapon === (p.weapon || "pistol"),
       ability = powered ? ULTIMATES[p.ultWeapon] : null;
@@ -640,6 +716,7 @@ export function createGameServer({
       strikes.push({
         kind: p.weapon,
         owner: p.id,
+        world: worldFor(p),
         team: p.team,
         pos: { x: p.x, y: p.y + 1.5, z: p.z },
         velocity: { x: d.x * 16, y: d.y * 16 + 3, z: d.z * 16 },
@@ -666,7 +743,7 @@ export function createGameServer({
 
     if (p.kind === "decoy") spec.damage = 6;
     if (bot) {
-      const spread = 0.055;
+      const spread = 0.065;
       direction.x += Math.sin(time * 7.3) * spread;
       direction.y += Math.cos(time * 5.1) * spread;
       const length = Math.hypot(direction.x, direction.y, direction.z);
@@ -686,13 +763,14 @@ export function createGameServer({
       }
       const bullet = {
         id: ++serial,
+        world: worldFor(p),
         owner: p.id,
         origin,
         direction: dir,
         distance: 0,
         bot,
         weapon: p.weapon || "pistol",
-        damage: spec.damage * (ability?.damage || 1) * (p.isBot ? 0.55 : 1),
+        damage: spec.damage * (ability?.damage || 1) * (p.isBot ? 0.48 : 1),
         team: p.team ?? null,
         creditOwner: p.owner || p.id,
         effect: ability?.kind,
@@ -730,7 +808,8 @@ export function createGameServer({
         z: (center.z - pos.z) / (distance || 1),
       };
       if (
-        wallHit(
+        hitWorld(
+          b.world || worldFor(players.get(b.owner) || entities.get(b.owner)),
           {
             ...pos,
             x: pos.x + direction.x * 0.04,
@@ -782,6 +861,7 @@ export function createGameServer({
         accountId: profile?.id || null,
         sessionHash: account ? hashToken(cookieToken(req)) : null,
         finish: profile?.finish || "steel",
+        finishes: profile?.weaponFinishes || {},
         models: profile?.models || {},
         roundKills: 0,
         roundDeaths: 0,
@@ -845,7 +925,7 @@ export function createGameServer({
             if (
               target?.voice &&
               !target.isBot &&
-              target.team === p.team &&
+              (p.inLobby || target.team === p.team) &&
               target.inLobby === p.inLobby
             )
               send(target.ws, { type: "voice-audio", from: p.id, pcm: m.pcm });
@@ -862,7 +942,7 @@ export function createGameServer({
         if (
           target?.voice &&
           !target.isBot &&
-          target.team === p.team &&
+          (p.inLobby || target.team === p.team) &&
           target.inLobby === p.inLobby
         )
           send(target.ws, {
@@ -886,7 +966,7 @@ export function createGameServer({
       ) {
         p.nextQuick = time + 2;
         for (const t of players.values())
-          if (t.team === p.team && t.inLobby === p.inLobby)
+          if ((p.inLobby || t.team === p.team) && t.inLobby === p.inLobby)
             send(t.ws, {
               type: "quick",
               from: p.id,
@@ -896,7 +976,7 @@ export function createGameServer({
             });
         return;
       }
-      if (m.type === "map-vote" && MAPS[m.map])
+      if (m.type === "map-vote" && MAPS[m.map] && m.map !== "training")
         rounds.state.mapVotes.set(p.id, m.map);
 
       if (
@@ -930,6 +1010,8 @@ export function createGameServer({
             players.delete(replacement.id);
           }
           p.inLobby = false;
+          p.spectating = false;
+          p.ultimate = 0;
           const previous = rounds.state.participants.get(p.id);
           p.team =
             previous?.team ??
@@ -955,11 +1037,12 @@ export function createGameServer({
           }
         }
       }
-      if (m.type === "lobby") {
-        p.inLobby = true;
+      if (m.type === "lobby") enterRange(p);
+      if (m.type === "spectate" && p.inLobby) {
+        p.spectating = !!m.enabled;
         p.queue = [];
         p.trigger = false;
-        p.ultUntil = 0;
+        send(ws, { type: "respawn", state: state(p) });
       }
       if (m.type === "vote" && MODES[m.mode])
         rounds.state.votes.set(p.id, m.mode);
@@ -972,6 +1055,7 @@ export function createGameServer({
           const a = accounts.profile(p.accountId);
           p.username = a?.username || "Guest";
           p.finish = a?.finish || "steel";
+          p.finishes = a?.weaponFinishes || {};
           p.models = a?.models || {};
           const entry = rounds.state.participants.get(p.id);
           if (entry) entry.accountId = p.accountId;
@@ -1035,7 +1119,8 @@ export function createGameServer({
     return {
       id: p.id,
       kind: p.kind || "player",
-      mapId: rounds.state.mapId,
+      mapId: worldFor(p),
+      spectating: !!p.spectating,
       slots: p.slots || null,
       isBot: !!p.isBot,
       voice: !!p.voice,
@@ -1052,7 +1137,8 @@ export function createGameServer({
       roundDeaths: p.roundDeaths || 0,
       ultimate: p.ultimate || 0,
       nukeReady: !p.inLobby && !p.nukeUsed && p.roundKills >= 20,
-      finish: p.finish || "steel",
+      finish: p.finishes?.[p.weapon] || "steel",
+      finishes: p.finishes || {},
       models: p.models || {},
       power: ultimateActive(p, time)
         ? {
@@ -1080,6 +1166,11 @@ export function createGameServer({
       pitch: p.pitch,
       grounded: p.grounded,
       crouch: p.crouch,
+      slideTime: p.slideTime || 0,
+      slideCooldown: p.slideCooldown || 0,
+      slideVX: p.slideVX || 0,
+      slideVZ: p.slideVZ || 0,
+      crouchHeld: !!p.crouchHeld,
       jumpHeld: p.jumpHeld,
       health: p.health,
       ammo: p.ammo,
@@ -1110,12 +1201,12 @@ export function createGameServer({
     for (const p of players.values()) {
       if (
         p.health <= 0 &&
-        !p.inLobby &&
-        rounds.state.phase === "active" &&
-        rounds.state.mode !== "bomb" &&
+        !p.spectating &&
+        (p.inLobby ||
+          (rounds.state.phase === "active" && rounds.state.mode !== "bomb")) &&
         time >= p.respawnAt
       )
-        respawnPlayer(p);
+        p.inLobby ? enterRange(p) : respawnPlayer(p);
       p.speedFactor =
         (p.slowUntil > time ? 0.4 : 1) *
         (p.chronoUntil > time ? 0.45 : 1) *
@@ -1140,9 +1231,9 @@ export function createGameServer({
         p.reloadUntil = 0;
       }
       if (
-        !p.inLobby &&
+        !p.spectating &&
         p.health > 0 &&
-        rounds.state.phase === "active" &&
+        (p.inLobby || rounds.state.phase === "active") &&
         !p.ammo
       )
         beginReload(p);
@@ -1158,13 +1249,17 @@ export function createGameServer({
         const input = p.queue.shift();
         p.seq = input.seq;
         p.budget -= STEP;
-        if (p.health > 0 && !p.inLobby && rounds.state.phase === "active") {
+        if (
+          p.health > 0 &&
+          !p.spectating &&
+          (p.inLobby || rounds.state.phase === "active")
+        ) {
           equip(p, input.weapon);
           input.weapon = p.weapon;
           input.loadout = p.attachments?.[p.weapon];
           input.speedFactor = p.speedFactor;
-          input.worldDestroyed = rounds.state.destroyed;
-          input.mapId = rounds.state.mapId;
+          input.worldDestroyed = !p.inLobby && rounds.state.destroyed;
+          input.mapId = worldFor(p);
           p.interact = !!input.interact;
           p.aim = !!input.aim;
           move(p, input);
@@ -1198,12 +1293,7 @@ export function createGameServer({
         }
         continue;
       }
-      if (
-        rounds.state.mapId !== "training" ||
-        rounds.state.destroyed ||
-        rounds.state.phase !== "active"
-      )
-        continue;
+
       if (e.burnUntil > time && time >= (e.nextBurn || 0)) {
         e.nextBurn = time + 0.5;
         damageTarget(e, 4, {
@@ -1223,7 +1313,7 @@ export function createGameServer({
           e.ammo = weaponStats(e.weapon).magazine;
           e.reloadUntil = 0;
           e.target = null;
-          e.reactionAt = time + 1.2;
+          e.reactionAt = time + 1.35;
         } else continue;
       }
       if (e.kind !== "bot") continue;
@@ -1233,7 +1323,8 @@ export function createGameServer({
       ].filter(
         (p) =>
           p.health > 0 &&
-          !p.inLobby &&
+          !p.spectating &&
+          worldFor(p) === "training" &&
           !(ultimateActive(p, time) && p.ultWeapon === "mp5sd") &&
           inCombat(p),
       );
@@ -1250,7 +1341,7 @@ export function createGameServer({
       }
       if (e.target !== target.id) {
         e.target = target.id;
-        e.reactionAt = time + 1.2;
+        e.reactionAt = time + 1.35;
       }
       const oldX = e.x;
       e.x += Math.max(
@@ -1285,7 +1376,7 @@ export function createGameServer({
       if (
         time >= e.reactionAt &&
         time >= e.nextFire &&
-        wallHit(origin, aim(e.yaw, e.pitch), distance) === null
+        hitWorld("training", origin, aim(e.yaw, e.pitch), distance) === null
       ) {
         fire(e, true);
         const spec = weaponStats(e.weapon);
@@ -1319,14 +1410,13 @@ export function createGameServer({
         }
       }
 
-      const obstruction = b.pierce ? null : wallHit(start, b.direction, step);
+      const obstruction = b.pierce
+        ? null
+        : hitWorld(b.world || rounds.state.mapId, start, b.direction, step);
       let nearest = obstruction ?? step,
         victim = null,
         head = false;
-      for (const p of [
-        ...players.values(),
-        ...(rounds.state.mapId === "training" ? [...entities.values()] : []),
-      ]) {
+      for (const p of [...players.values(), ...entities.values()]) {
         if (
           !allowedHit(b, p) ||
           p.id === b.owner ||
@@ -1371,7 +1461,7 @@ export function createGameServer({
         const amount = b.bot
           ? WEAPONS[b.weapon].pellets
             ? 3
-            : 12
+            : 10
           : b.damage *
             (head ? 2 : 1) *
             (b.weapon === "shotgun"
@@ -1452,7 +1542,8 @@ export function createGameServer({
           len = Math.hypot(v.x, v.y, v.z) * STEP;
         if (
           len &&
-          wallHit(
+          hitWorld(
+            strike.world || worldFor(players.get(strike.owner)),
             strike.pos,
             {
               x: (v.x * STEP) / len,
@@ -1479,7 +1570,13 @@ export function createGameServer({
       if (time < strike.at) continue;
       strikes.splice(i, 1);
       const owner = players.get(strike.owner);
-      if (!owner || owner.inLobby || rounds.state.phase !== "active") continue;
+      if (
+        !owner ||
+        owner.spectating ||
+        (!owner.inLobby && rounds.state.phase !== "active") ||
+        (strike.world && strike.world !== worldFor(owner))
+      )
+        continue;
       if (strike.kind === "grenade") {
         explode(
           {
@@ -1494,31 +1591,11 @@ export function createGameServer({
         );
         continue;
       }
-      if (strike.kind === "flash") {
-        for (const target of activePlayers()) {
-          const len =
-            Math.hypot(target.x - strike.pos.x, target.z - strike.pos.z) || 1;
-          if (
-            len < 16 &&
-            wallHit(
-              strike.pos,
-              {
-                x: (target.x - strike.pos.x) / len,
-                y: 0,
-                z: (target.z - strike.pos.z) / len,
-              },
-              len,
-            ) === null
-          )
-            target.blindUntil = time + 3 * (1 - len / 20);
-        }
-        broadcast({ type: "flash", pos: strike.pos });
-        continue;
-      }
       if (strike.kind === "orbital")
         explode(
           {
             owner: owner.id,
+            world: strike.world,
             team: owner.team,
             damage: 140,
             blast: 10,
@@ -1533,6 +1610,7 @@ export function createGameServer({
           b = {
             id: ++serial,
             owner: owner.id,
+            world: strike.world,
             team: owner.team,
             origin,
             direction: { x: 0, y: 1, z: 0 },
@@ -1557,6 +1635,7 @@ export function createGameServer({
           explode(
             {
               owner: field.owner,
+              world: field.world,
               team: field.team,
               damage: 90,
               blast: 9,
@@ -1571,7 +1650,12 @@ export function createGameServer({
         if (
           target.health <= 0 ||
           !allowedHit(
-            { owner: field.owner, team: field.team, origin: field.pos },
+            {
+              owner: field.owner,
+              team: field.team,
+              origin: field.pos,
+              world: field.world,
+            },
             target,
           )
         )
@@ -1602,7 +1686,7 @@ export function createGameServer({
     const nuke = rounds.state.nuke;
     if (nuke && time >= nuke.at && rounds.state.phase === "active") {
       rounds.state.destroyed = true;
-      for (const target of [...activePlayers(), ...entities.values()]) {
+      for (const target of activePlayers()) {
         target.health = 0;
         target.respawnAt = Infinity;
         target.reloadUntil = 0;
@@ -1644,13 +1728,15 @@ export function createGameServer({
             direction: b.direction,
           })),
         players: [...players.values()].map(state),
-        entities:
-          rounds.state.mapId === "training"
-            ? [...entities.values()].map(state)
-            : [],
+        entities: [...entities.values()].map(state),
         throwables: strikes
           .filter((s) => s.velocity)
-          .map((s) => ({ id: s.id, kind: s.kind, pos: s.pos })),
+          .map((s) => ({
+            id: s.id,
+            kind: s.kind,
+            world: s.world || worldFor(players.get(s.owner)),
+            pos: s.pos,
+          })),
       });
   };
   let clockPrevious = performance.now() / 1000,

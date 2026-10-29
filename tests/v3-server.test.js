@@ -62,7 +62,7 @@ async function post(port, path, body, cookie) {
   });
   return { response, body: await response.json() };
 }
-test("lobby players cannot move, fire, activate ultimates or forge nuke kills", async (t) => {
+test("training lobby permits practice movement and fire while rejecting unearned abilities and nukes", async (t) => {
   const { game, port } = await fixture(t),
     c = await client(port, false),
     p = game.players.get(c.id),
@@ -71,8 +71,8 @@ test("lobby players cannot move, fire, activate ultimates or forge nuke kills", 
   c.ws.send(JSON.stringify({ type: "nuke", kills: 20 }));
   command(c, { x: 1, fire: true });
   await wait(120);
-  assert.equal(p.x, x);
-  assert.equal(p.ammo, 12);
+  assert.ok(p.x > x);
+  assert.equal(p.ammo, 11);
   assert.ok(!game.rounds.state.nuke);
   assert.equal(p.ultimate, 0);
   assert.equal(game.rounds.state.phase, "idle");
@@ -129,7 +129,7 @@ test("every weapon has a distinct server-validated ultimate and cannot spend an 
     a = await client(port),
     p = game.players.get(a.id);
   assert.deepEqual(Object.keys(ULTIMATES).sort(), Object.keys(WEAPONS).sort());
-  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 22);
+  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 19);
   assert.equal(game.activateUltimate(p), false);
   for (const id of Object.keys(ULTIMATES)) {
     Object.assign(p, {
@@ -250,4 +250,30 @@ test("Overdrive preserves ammunition and Frostbite applies authoritative slowing
   await until(() => enemy.slowUntil > 0);
   await until(() => enemy.speedFactor === 0.4);
   assert.ok(enemy.health < 100);
+});
+
+test("the playable training lobby stays isolated from combat and can enter explicit spectator mode", async (t) => {
+  const { game, port } = await fixture(t, { roundOptions: { map: "depot" } }),
+    range = await client(port, false),
+    match = await client(port),
+    p = game.players.get(range.id),
+    enemy = game.players.get(match.id),
+    dummy = game.entities.get("dummy-1");
+  Object.assign(p, { x: -13, z: -2 });
+  Object.assign(enemy, { x: -13, z: -5 });
+  command(range, { fire: true, yaw: 0, pitch: -0.075 });
+  await until(() => dummy.health < 100);
+  assert.equal(enemy.health, 100);
+  assert.equal(game.rounds.state.kills[0] + game.rounds.state.kills[1], 0);
+  range.ws.send(JSON.stringify({ type: "spectate", enabled: true }));
+  await until(() => p.spectating);
+  const ammo = p.ammo,
+    x = p.x;
+  command(range, { x: 1, fire: true });
+  await wait(70);
+  assert.equal(p.x, x);
+  assert.equal(p.ammo, ammo);
+  range.ws.send(JSON.stringify({ type: "lobby" }));
+  await until(() => !p.spectating && p.health === 100);
+  assert.equal(p.inLobby, true);
 });

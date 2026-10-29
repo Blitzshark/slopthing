@@ -1,6 +1,6 @@
 import { aim } from "./public/shared.js";
 import { mapInfo } from "./public/maps.js";
-function path(map, from, to) {
+export function navigationPath(map, from, to) {
   const boxes = mapInfo(map).boxes,
     step = 2,
     cell = (p) => [
@@ -8,17 +8,39 @@ function path(map, from, to) {
       Math.max(1, Math.min(33, Math.round((p.z + 34) / step))),
     ],
     key = (x, z) => x + z * 35,
-    start = cell(from),
-    end = cell(to),
-    open = [start],
-    seen = new Map([[key(...start), null]]);
-  let found = start;
+    rawStart = cell(from),
+    rawEnd = cell(to);
   const free = (x, z) =>
+    x >= 1 &&
+    z >= 1 &&
+    x <= 33 &&
+    z <= 33 &&
     !boxes.some(
       (b) =>
         Math.abs(x * step - 34 - b.x) < b.w / 2 + 0.5 &&
         Math.abs(z * step - 34 - b.z) < b.d / 2 + 0.5,
     );
+  const nearest = ([x, z]) => {
+    if (free(x, z)) return [x, z];
+    for (let r = 1; r <= 3; r++) {
+      const options = [];
+      for (let dx = -r; dx <= r; dx++)
+        for (let dz = -r; dz <= r; dz++)
+          if (free(x + dx, z + dz)) options.push([x + dx, z + dz]);
+      if (options.length)
+        return options.sort(
+          (a, b) =>
+            Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z),
+        )[0];
+    }
+    return null;
+  };
+  const start = nearest(rawStart),
+    end = nearest(rawEnd);
+  if (!start || !end) return [];
+  const open = [start],
+    seen = new Map([[key(...start), null]]);
+  let found = start;
   while (open.length) {
     const cur = open.shift();
     found = cur;
@@ -68,12 +90,15 @@ export function botInput(p, players, round, time, wallHit) {
   const target = visible[0];
   if (p.target !== target?.id) {
     p.target = target?.id;
-    p.reactAt = time + 0.75 + Math.random() * 0.5;
+    p.reactAt = time + 0.95 + Math.random() * 0.55;
   }
   let goal = target || enemies[0] || { x: 0, z: 0 },
     interact = false;
   const bomb = round.bomb;
-  if (round.mode === "secure" && !target) goal = { x: 0, z: 0 };
+  if (round.mode === "secure" && !target) {
+    const [x, z] = mapInfo(round.mapId).secure;
+    goal = { x, z };
+  }
   if (round.mode === "bomb" && bomb) {
     if (bomb.armed && p.team === 1) {
       goal = { x: bomb.site[0], z: bomb.site[1] };
@@ -95,7 +120,7 @@ export function botInput(p, players, round, time, wallHit) {
     (!target || Math.hypot(p.x - target.x, p.z - target.z) > 15)
   ) {
     if (!p.pathAt || time > p.pathAt) {
-      p.path = path(round.mapId, p, goal);
+      p.path = navigationPath(round.mapId, p, goal);
       p.pathAt = time + 1.5;
     }
     while (
@@ -120,13 +145,13 @@ export function botInput(p, players, round, time, wallHit) {
     Math.cos(desired - p.yaw),
   );
   const yaw = p.yaw + Math.max(-0.075, Math.min(0.075, delta));
-  const error = Math.sin(time * 2.1 + p.botIndex) * 0.04;
+  const error = Math.sin(time * 2.1 + p.botIndex) * 0.055;
   return {
     type: "input",
     seq: ++p.received,
     x: dx * Math.cos(yaw) - dz * Math.sin(yaw),
     z: dz * Math.cos(yaw) + dx * Math.sin(yaw),
-    yaw: yaw + error * 0.05,
+    yaw: yaw + error * 0.38,
     pitch: target
       ? Math.atan2(
           target.y + 1.1 - (p.y + 1.62),
@@ -139,6 +164,6 @@ export function botInput(p, players, round, time, wallHit) {
       !!target &&
       time > p.reactAt &&
       Math.abs(delta) < 0.18 &&
-      Math.sin(time * 2.8 + p.botIndex) > 0.05,
+      Math.sin(time * 2.8 + p.botIndex) > 0.18,
   };
 }

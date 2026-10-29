@@ -1,8 +1,11 @@
-import { SKINS, CRATE_COST, skinById } from "./cosmetics.js";
+import { FIREARMS } from "./loadout.js";
+import { WEAPONS } from "./shared.js";
+import { crateCatalog, SKINS, CRATE_COST, skinById } from "./cosmetics.js";
 export function createAccountUI({ onProfile, onOpen }) {
   let user = null,
     busy = false,
-    mode = "signin";
+    mode = "signin",
+    weapon = "pistol";
   const $ = (id) => document.getElementById(id),
     auth = $("account-dialog"),
     crates = $("crates-dialog"),
@@ -29,6 +32,16 @@ export function createAccountUI({ onProfile, onOpen }) {
     onProfile(user, body.wsTicket);
   }
   function render() {
+    $("factory-rpg").hidden = weapon !== "rpg";
+    $("crate-weapon-caption").textContent =
+      "Unlocks apply only to " + WEAPONS[weapon].name + ".";
+    const oddsList = $("crate-odds");
+    oddsList.replaceChildren();
+    for (const item of crateCatalog(weapon).filter((s) => s.weight)) {
+      const row = document.createElement("div");
+      row.textContent = `${item.name} · ${item.rarity} · ${(item.weight / 100).toFixed(2)}%`;
+      oddsList.append(row);
+    }
     $("open-account").textContent = user ? user.username : "SIGN IN";
     $("open-crates").textContent = user
       ? `CRATES · ${user.unlimitedCredits ? "∞" : user.credits} C`
@@ -50,7 +63,7 @@ export function createAccountUI({ onProfile, onOpen }) {
     $("factory-rpg").disabled = !user || !user.models.rpg;
     const owned = $("skin-inventory");
     owned.replaceChildren();
-    for (const id of user?.inventory || []) {
+    for (const id of user ? user.weaponInventory?.[weapon] || ["steel"] : []) {
       const skin = skinById(id);
       if (!skin) continue;
       const card = document.createElement("article"),
@@ -66,15 +79,17 @@ export function createAccountUI({ onProfile, onOpen }) {
       name.textContent = skin.name;
       rarity.textContent = skin.model
         ? `${skin.rarity.toUpperCase()} · RPG MODEL`
-        : skin.rarity.toUpperCase();
-      const equipped = skin.model ? user.models.rpg === id : user.finish === id;
+        : skin.rarity.toUpperCase() + " · " + WEAPONS[weapon].name;
+      const equipped = skin.model
+        ? user.models.rpg === id
+        : (user.weaponFinishes?.[weapon] || "steel") === id;
       button.textContent = equipped
         ? "EQUIPPED"
         : skin.model
           ? "EQUIP RPG MODEL"
           : "EQUIP CAMO";
       button.disabled = equipped || busy;
-      button.onclick = () => act({ action: "equip", id });
+      button.onclick = () => act({ action: "equip", id, weapon });
       card.append(swatch, name, rarity, button);
       owned.append(card);
     }
@@ -90,12 +105,12 @@ export function createAccountUI({ onProfile, onOpen }) {
     busy = true;
     render();
     try {
-      const body = await request("/api/crates", data);
+      const body = await request("/api/crates", { ...data, weapon });
       accept(body);
       if (body.item) {
         const item = skinById(body.item);
         $("crate-result").textContent =
-          `${item.rarity.toUpperCase()} · ${item.name}${body.duplicate ? ` · DUPLICATE +${body.refund} C` : ""}`;
+          `${WEAPONS[body.weapon || weapon].name} · ${item.rarity.toUpperCase()} · ${item.name}${body.duplicate ? ` · DUPLICATE +${body.refund} C` : ""}`;
         $("crate-result").className = item.rarity.toLowerCase();
       }
     } catch (e) {
@@ -167,7 +182,9 @@ export function createAccountUI({ onProfile, onOpen }) {
       $("account-error").textContent = e.message;
     }
   };
-  function openCrates() {
+  function openCrates(id) {
+    if (FIREARMS.includes(id)) weapon = id;
+    $("skin-weapon").value = weapon;
     onOpen();
     if (auth.open) auth.close();
     crates.showModal();
@@ -177,12 +194,20 @@ export function createAccountUI({ onProfile, onOpen }) {
   $("close-crates").onclick = () => crates.close();
   $("open-crate").onclick = () => act({ action: "open" });
   $("factory-rpg").onclick = () => act({ action: "factory-model" });
-  const odds = $("crate-odds");
-  for (const item of SKINS.filter((s) => s.weight)) {
-    const row = document.createElement("div");
-    row.textContent = `${item.name} · ${item.rarity} · ${(item.weight / 100).toFixed(2)}%`;
-    odds.append(row);
+  const odds = $("crate-odds"),
+    select = $("skin-weapon");
+  for (const id of FIREARMS) {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = WEAPONS[id].name;
+    select.append(option);
   }
+  select.value = weapon;
+  select.onchange = () => {
+    weapon = select.value;
+    $("crate-result").textContent = "";
+    render();
+  };
   request("/api/me")
     .then(accept)
     .catch(() => {

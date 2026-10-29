@@ -9,7 +9,7 @@ export const BUNDLE = [
   ["p226", "P226.fbx", "P226", "Pistol", 0.23, 15, 32, 0.22, false, 1.25],
   ["p320", "P320.fbx", "P320", "Pistol", 0.22, 17, 30, 0.2, false, 1.25],
   ["pcr", "PCR.fbx", "PCR", "Sniper", 1.05, 5, 95, 1.3, false, 6],
-  ["rpg", "RPG_26.fbx", "RPG-26", "Launcher", 0.9, 1, 100, 1.5, false, 1.25],
+  ["rpg", "RPG_26.fbx", "RPG-26", "Launcher", 0.9, 1, 100, 1.5, false, 2.5],
   [
     "rev38",
     "Revolver_38.fbx",
@@ -67,17 +67,12 @@ export const WEAPON_IDS = [
   "sniper",
   "shotgun",
   ...BUNDLE.map((w) => w.id),
-  "knife",
   "grenade",
-  "flash",
-  "axe",
 ];
 export const weaponCategory = (id) =>
   BUNDLE.find((w) => w.id === id)?.category ||
   { pistol: "Pistol", akm: "Assault", sniper: "Sniper", shotgun: "Shotgun" }[
     id
   ] ||
-  { knife: "Melee", axe: "Melee", grenade: "Throwable", flash: "Throwable" }[
-    id
-  ] ||
+  { grenade: "Throwable" }[id] ||
   "Assault";

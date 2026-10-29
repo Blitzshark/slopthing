@@ -70,3 +70,47 @@ test("crate debits and rewards are atomic and owned skins are enforced", async (
     s.close();
   }
 });
+
+test("camo unlocks, duplicates and equipment are independent for every weapon", async () => {
+  const s = accountStore(":memory:");
+  try {
+    const a = await s.register("Bryan", "per-weapon-password");
+    const first = s.openCrate(a.id, () => 9999, "pistol");
+    assert.equal(first.duplicate, false);
+    assert.throws(() => s.equip(a.id, "cosmic", "akm"), /not owned/);
+    s.equip(a.id, "cosmic", "pistol");
+    assert.equal(s.profile(a.id).weaponFinishes.pistol, "cosmic");
+    assert.equal(s.profile(a.id).weaponFinishes.akm, undefined);
+    assert.equal(s.openCrate(a.id, () => 9999, "akm").duplicate, false);
+    assert.equal(s.openCrate(a.id, () => 9999, "pistol").duplicate, true);
+    assert.notEqual(s.openCrate(a.id, () => 9800, "pistol").item, "bazooka");
+    assert.equal(s.openCrate(a.id, () => 9800, "rpg").item, "bazooka");
+    assert.throws(() => s.equip(a.id, "bazooka", "pistol"), /not owned/);
+  } finally {
+    s.close();
+  }
+});
+test("legacy universal camos migrate once to the pistol and model skins stay on the RPG", async () => {
+  const s = accountStore(":memory:");
+  try {
+    const a = await s.register("OldAccount", "legacy-password-123");
+    s.db
+      .prepare(
+        "UPDATE fps_accounts SET inventory=?,finish=?,models=? WHERE id=?",
+      )
+      .run(
+        JSON.stringify(["steel", "cosmic", "bazooka"]),
+        "cosmic",
+        JSON.stringify({ rpg: "bazooka" }),
+        a.id,
+      );
+    const p = s.profile(a.id);
+    assert.deepEqual(p.weaponInventory.pistol, ["steel", "cosmic"]);
+    assert.deepEqual(p.weaponInventory.rpg, ["steel", "bazooka"]);
+    assert.equal(p.weaponInventory.akm, undefined);
+    assert.equal(p.weaponFinishes.pistol, "cosmic");
+    assert.deepEqual(s.profile(a.id).weaponInventory, p.weaponInventory);
+  } finally {
+    s.close();
+  }
+});

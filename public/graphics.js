@@ -67,7 +67,14 @@ export function createGraphics({
     normalTarget = null,
     width = 0,
     height = 0,
-    theme = null;
+    theme = null,
+    weather = {
+      kind: "sunny",
+      daylight: 1,
+      cloudCover: 0.26,
+      fog: 145,
+      rain: 0,
+    };
   const time = { value: 0 },
     strength = { value: 1 },
     materials = new WeakSet();
@@ -79,11 +86,12 @@ export function createGraphics({
       uniforms: {
         time,
         daylight: { value: 0.2 },
+        cloudCover: { value: 0.26 },
         sunDirection: { value: new T.Vector3(-30, 55, 20).normalize() },
       },
       vertexShader: `varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:
-        `${noise}uniform float time,daylight;uniform vec3 sunDirection;varying vec3 direction;void main(){vec3 d=normalize(direction);float horizon=pow(1.-max(0.,d.y),3.);vec3 sky=mix(vec3(.035,.075,.14),vec3(.19,.38,.64),daylight);sky=mix(sky,mix(vec3(.14,.18,.25),vec3(.68,.72,.7),daylight),horizon);float sun=pow(max(0.,dot(d,sunDirection)),350.);sky+=vec3(1.,.78,.42)*sun*daylight*2.;if(d.y>.025){vec2 p=d.xz/max(.08,d.y)*1.8+vec2(time*.008,time*.002);float clouds=cloudField(p)+cloudField(p*1.47+9.)*.3;float cover=smoothstep(.2,.85,clouds)*smoothstep(.025,.2,d.y);vec3 shade=mix(vec3(.18,.23,.31),vec3(.87,.9,.91),daylight);sky=mix(sky,shade,cover*.85);}gl_FragColor=vec4(sky,1.);#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`.replace(
+        `${noise}uniform float time,daylight,cloudCover;uniform vec3 sunDirection;varying vec3 direction;void main(){vec3 d=normalize(direction);float horizon=pow(1.-max(0.,d.y),3.);vec3 sky=mix(vec3(.035,.075,.14),vec3(.19,.38,.64),daylight);sky=mix(sky,mix(vec3(.14,.18,.25),vec3(.68,.72,.7),daylight),horizon);float sun=pow(max(0.,dot(d,sunDirection)),350.);sky+=vec3(1.,.78,.42)*sun*daylight*2.;if(d.y>.025){vec2 p=d.xz/max(.08,d.y)*1.8+vec2(time*.008,time*.002);float clouds=cloudField(p)+cloudField(p*1.47+9.)*.3;float cover=smoothstep(.2,.85,clouds+cloudCover-.35)*smoothstep(.025,.2,d.y);vec3 shade=mix(vec3(.18,.23,.31),vec3(.87,.9,.91),daylight);sky=mix(sky,shade,cover*.85);}gl_FragColor=vec4(sky,1.);#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`.replace(
           ";#include",
           ";\n#include",
         ),
@@ -92,6 +100,27 @@ export function createGraphics({
   sky.frustumCulled = false;
   sky.renderOrder = -100;
   scene.add(sky);
+  const rainGeometry = new T.BufferGeometry(),
+    positions = new Float32Array(900 * 3);
+  let rainSeed = 19;
+  for (let i = 0; i < positions.length; i++) {
+    rainSeed = (rainSeed * 1664525 + 1013904223) >>> 0;
+    positions[i] = (rainSeed / 4294967296 - 0.5) * (i % 3 === 1 ? 24 : 36);
+  }
+  rainGeometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+  const rain = new T.Points(
+    rainGeometry,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { time },
+      vertexShader: `uniform float time;void main(){vec3 p=position;p.y=mod(p.y-time*17.,24.)-3.;p.x+=sin(time*.3+p.z)*.5;vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=clamp(45./max(1.,-mv.z),2.,11.);gl_Position=projectionMatrix*mv;}`,
+      fragmentShader: `void main(){float alpha=(1.-smoothstep(.03,.11,abs(gl_PointCoord.x-.5)))*sin(gl_PointCoord.y*3.14159)*.5;gl_FragColor=vec4(.72,.83,.9,alpha);}`,
+    }),
+  );
+  rain.frustumCulled = false;
+  rain.visible = false;
+  scene.add(rain);
   const normals = new T.MeshNormalMaterial();
   const postScene = new T.Scene(),
     postCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
@@ -155,20 +184,31 @@ export function createGraphics({
     });
   }
   function lighting() {
-    const day = map === "courtyard" ? 1 : map === "depot" ? 0.75 : 0.22;
+    const day =
+      (map === "training"
+        ? 0.8
+        : map === "courtyard"
+          ? 1
+          : map === "depot"
+            ? 0.9
+            : 0.8) * weather.daylight;
     sky.material.uniforms.daylight.value = day;
     post.uniforms.daylight.value = day;
     sun.intensity =
       quality === "high"
         ? map === "training"
-          ? 0.9
+          ? 1.2
           : 1.65
         : map === "training"
-          ? 0.65
+          ? 1.0
           : 1.2;
     hemisphere.intensity = quality === "high" ? 0.9 : 0.75;
     scene.environmentIntensity = quality === "high" ? 0.58 : 0.35;
     renderer.toneMappingExposure = quality === "high" ? 1.05 : 0.95;
+    sky.material.uniforms.cloudCover.value = weather.cloudCover;
+    rain.visible = quality === "high" && !!weather.rain;
+    scene.fog.far = quality === "high" ? weather.fog : 145;
+    if (quality === "high") sun.intensity *= weather.daylight;
     theme = map;
   }
   function apply(value) {
@@ -227,6 +267,14 @@ export function createGraphics({
       apply(value);
       return saveGraphics(storage, quality);
     },
+    setWeather(next) {
+      if (!next) return;
+      const changed = weather.kind !== next.kind;
+      weather = next;
+      if (changed) lighting();
+      if (quality === "high" && weather.kind !== "sunny")
+        scene.fog.color.setHex(weather.kind === "dust" ? 0xa79579 : 0x7e9098);
+    },
     setMap(id) {
       map = id || "training";
       if (theme !== map) lighting();
@@ -234,6 +282,7 @@ export function createGraphics({
     render(now) {
       time.value = now;
       sky.position.copy(camera.position);
+      rain.position.copy(camera.position);
       if (quality === "low") {
         renderer.setRenderTarget(null);
         renderer.render(scene, camera);
@@ -245,6 +294,8 @@ export function createGraphics({
       renderer.render(scene, camera);
       const previousOverride = scene.overrideMaterial,
         update = renderer.shadowMap.autoUpdate;
+      const wasRaining = rain.visible;
+      rain.visible = false;
       sky.visible = false;
       scene.overrideMaterial = normals;
       renderer.shadowMap.autoUpdate = false;
@@ -253,11 +304,15 @@ export function createGraphics({
       scene.overrideMaterial = previousOverride;
       renderer.shadowMap.autoUpdate = update;
       sky.visible = true;
+      rain.visible = wasRaining;
       renderer.setRenderTarget(null);
       renderer.render(postScene, postCamera);
     },
     dispose() {
       release();
+      rainGeometry.dispose();
+      rain.material.dispose();
+      scene.remove(rain);
       sky.geometry.dispose();
       sky.material.dispose();
       normals.dispose();

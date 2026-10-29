@@ -99,11 +99,17 @@ export const SKINS = [
   },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id);
-export function rollSkin(roll) {
+export function crateCatalog(weapon = "rpg") {
+  return SKINS.filter((s) => !s.model || s.weapon === weapon).map((s) => ({
+    ...s,
+    weight: s.weight + (weapon !== "rpg" && s.id === "prism" ? 100 : 0),
+  }));
+}
+export function rollSkin(roll, weapon = "rpg") {
   if (!Number.isInteger(roll) || roll < 0 || roll >= 10000)
     throw Error("Invalid crate roll");
   let cumulative = 0;
-  for (const s of SKINS) {
+  for (const s of crateCatalog(weapon)) {
     cumulative += s.weight;
     if (roll < cumulative) return s;
   }

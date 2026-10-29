@@ -136,7 +136,7 @@ export function createGunsmith({
       weaponCategory(weapon).toUpperCase();
     tabs.replaceChildren();
     for (const id of WEAPON_IDS) {
-      if (["knife", "grenade", "flash", "axe"].includes(id)) continue;
+      if (id === "grenade") continue;
       if (filter !== "All" && weaponCategory(id) !== filter) continue;
       const b = document.createElement("button");
       b.textContent = WEAPONS[id].name;
@@ -187,7 +187,10 @@ export function createGunsmith({
           desc = document.createElement("small");
         b.dataset.option = value;
         b.classList.toggle("selected", loadouts[weapon][activeSlot] === value);
-        name.textContent = item.name;
+        name.textContent =
+          weapon === "rpg" && activeSlot === "optic" && value === "none"
+            ? "Factory 2.5× ballistic sight"
+            : item.name;
         desc.textContent = item.description;
         b.append(name, desc);
         b.onclick = () => {
@@ -278,9 +281,7 @@ export function createGunsmith({
   }
   function open() {
     if (dialog.open || !canOpen()) return;
-    weapon = ["knife", "grenade", "flash", "axe"].includes(selected())
-      ? "pistol"
-      : selected();
+    weapon = selected() === "grenade" ? "pistol" : selected();
     activeSlot = null;
     document.exitPointerLock();
     onOpen();
@@ -320,6 +321,7 @@ export function createGunsmith({
     close,
     isOpen: () => dialog.open,
     get: () => loadouts,
+    selectedWeapon: () => weapon,
     ack(value) {
       loadouts = sanitizeLoadouts(value);
       onChange(loadouts, true);

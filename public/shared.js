@@ -6,34 +6,6 @@ import { collide } from "./training.js";
 export const STEP = 1 / 60;
 export const SIZE = 80;
 export const WEAPONS = Object.freeze({
-  axe: {
-    name: "BREACHING AXE",
-    caliber: "MELEE",
-    magazine: 1,
-    reserve: 0,
-    damage: 90,
-    interval: 1.1,
-    reload: 0,
-    bulletSpeed: 100,
-    range: 2.8,
-    melee: true,
-    recoil: 0,
-    automatic: false,
-  },
-  knife: {
-    name: "COMBAT KNIFE",
-    caliber: "MELEE",
-    magazine: 1,
-    reserve: 0,
-    damage: 65,
-    interval: 0.65,
-    reload: 0,
-    bulletSpeed: 100,
-    range: 2.4,
-    melee: true,
-    recoil: 0,
-    automatic: false,
-  },
   grenade: {
     name: "FRAG GRENADE",
     caliber: "FRAGMENTATION",
@@ -47,20 +19,6 @@ export const WEAPONS = Object.freeze({
     throwable: true,
     recoil: 0,
     blast: 7,
-    automatic: false,
-  },
-  flash: {
-    name: "FLASHBANG",
-    caliber: "FLASH",
-    magazine: 2,
-    reserve: 0,
-    damage: 0,
-    interval: 1.1,
-    reload: 0,
-    bulletSpeed: 15,
-    range: 45,
-    throwable: true,
-    recoil: 0,
     automatic: false,
   },
   ...Object.fromEntries(
@@ -135,7 +93,7 @@ export const WEAPONS = Object.freeze({
     recoil: 1.6,
   }),
   shotgun: Object.freeze({
-    name: "SHOTGUN",
+    name: "MOSSBERG 590A1",
     caliber: "12 GAUGE",
     magazine: 6,
     reserve: 9999,
@@ -155,7 +113,7 @@ export const WEAPON = WEAPONS.pistol;
 export const weaponStats = (id, setup) =>
   applyAttachments(
     WEAPONS[Object.hasOwn(WEAPONS, id) ? id : "pistol"],
-    ["knife", "grenade", "flash", "axe"].includes(id) ? null : setup,
+    id === "grenade" ? null : setup,
   );
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function spawn(index = 0) {
@@ -176,7 +134,23 @@ export function spawn(index = 0) {
 }
 export function move(p, input, dt = STEP) {
   const grounded = p.y <= 0 && p.vy <= 0;
-  p.crouch = !!input.crouch && grounded;
+  p.slideCooldown = Math.max(0, (p.slideCooldown || 0) - dt);
+  if (
+    input.crouch &&
+    !p.crouchHeld &&
+    input.sprint &&
+    grounded &&
+    Math.hypot(p.vx, p.vz) > 5.2 &&
+    !p.slideCooldown
+  ) {
+    const length = Math.hypot(p.vx, p.vz);
+    p.slideTime = 0.76;
+    p.slideCooldown = 1.5;
+    p.slideVX = (p.vx / length) * 9.2;
+    p.slideVZ = (p.vz / length) * 9.2;
+  }
+  p.crouchHeld = !!input.crouch;
+  p.crouch = (!!input.crouch || p.slideTime > 0) && grounded;
   p.yaw = Number.isFinite(input.yaw) ? input.yaw : p.yaw;
   p.pitch = clamp(
     Number.isFinite(input.pitch) ? input.pitch : p.pitch,
@@ -199,10 +173,23 @@ export function move(p, input, dt = STEP) {
   const tx = (x * cos + z * sin) * speed,
     tz = (z * cos - x * sin) * speed;
   const blend = 1 - Math.exp(-(grounded ? (length ? 17 : 13) : 3.8) * dt);
-  p.vx += (tx - p.vx) * blend;
-  p.vz += (tz - p.vz) * blend;
+  if (p.slideTime > 0 && grounded) {
+    const speed = 0.48 + 0.52 * (p.slideTime / 0.76);
+    p.vx = p.slideVX * speed;
+    p.vz = p.slideVZ * speed;
+    p.slideTime = Math.max(0, p.slideTime - dt);
+  } else {
+    p.slideTime = 0;
+    p.vx += (tx - p.vx) * blend;
+    p.vz += (tz - p.vz) * blend;
+  }
   if (input.jump && !p.jumpHeld && grounded) {
     p.vy = 6.2;
+    if (p.slideTime > 0) {
+      p.vx *= 1.05;
+      p.vz *= 1.05;
+      p.slideTime = 0;
+    }
     p.crouch = false;
   }
   p.jumpHeld = !!input.jump;

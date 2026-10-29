@@ -15,7 +15,8 @@ const metal = new T.MeshStandardMaterial({
     metalness: 0.3,
     roughness: 0.1,
     transparent: true,
-    opacity: 0.4,
+    opacity: 0.12,
+    depthWrite: false,
   }),
   dot = new T.MeshBasicMaterial({ color: 0xff4433 });
 function box(g, w, h, d, x, y, z) {
@@ -31,14 +32,21 @@ function tube(g, r, length, x, y, z, material = metal) {
   g.add(m);
   return m;
 }
-export function attachmentModel(id, raw, muzzle) {
+export function attachmentModel(
+  id,
+  raw,
+  muzzle,
+  profile = { sightY: 0.165, sightX: 0 },
+) {
   const setup = sanitizeSetup(raw),
     g = new T.Group();
   g.name = "Attachments";
-  const height = id === "sniper" ? 0.155 : id === "shotgun" ? 0.145 : 0.165;
-  if (setup.optic !== "none") {
+  const height = profile.sightY + (setup.optic === "none" ? 0 : 0.025);
+  const opticSetup =
+    id === "rpg" && setup.optic === "none" ? "scope3" : setup.optic;
+  if (opticSetup !== "none") {
     box(g, 0.055, 0.025, 0.11, 0, height - 0.035, -0.05);
-    if (setup.optic === "reflex") {
+    if (opticSetup === "reflex") {
       box(g, 0.045, 0.008, 0.018, 0, height + 0.029, -0.07);
       box(g, 0.007, 0.06, 0.018, -0.027, height, -0.07);
       box(g, 0.007, 0.06, 0.018, 0.027, height, -0.07);
@@ -49,13 +57,36 @@ export function attachmentModel(id, raw, muzzle) {
       reticle.position.set(0, height, -0.058);
       g.add(reticle);
     } else {
-      const length = setup.optic === "scope6" ? 0.23 : 0.16;
-      tube(g, 0.028, length, 0, height, -0.06);
-      tube(g, 0.031, 0.017, 0, height, -0.06 + length / 2, edge);
-      tube(g, 0.025, 0.002, 0, height, -0.055 + length / 2, glass);
-      tube(g, 0.032, 0.017, 0, height, -0.06 - length / 2, edge);
+      const length = opticSetup === "scope6" ? 0.23 : 0.16;
+      const housing = tube(g, 0.028, length, 0, height, -0.06);
+      housing.geometry.dispose();
+      housing.geometry = new T.CylinderGeometry(
+        0.028,
+        0.028,
+        length,
+        24,
+        1,
+        true,
+      );
+      housing.name = "Open scope housing";
+      for (const z of [-0.06 + length / 2, -0.06 - length / 2]) {
+        const rim = new T.Mesh(new T.TorusGeometry(0.028, 0.0035, 8, 24), edge);
+        rim.position.set(0, height, z);
+        g.add(rim);
+      }
+      const lens = new T.Mesh(new T.CircleGeometry(0.024, 24), glass);
+      lens.position.set(0, height, -0.06 + length / 2 + 0.002);
+      g.add(lens);
     }
   }
+  const optic = new T.Group();
+  optic.name = "Sight assembly";
+  for (const child of [...g.children]) {
+    g.remove(child);
+    optic.add(child);
+  }
+  optic.position.x = profile.sightX;
+  g.add(optic);
   let extension = 0;
   if (setup.barrel === "long") {
     tube(g, 0.012, 0.09, 0, muzzle.y, muzzle.z - 0.035, edge);

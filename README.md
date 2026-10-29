@@ -1,6 +1,6 @@
 # Placeholder
 
-A minimal multiplayer first-person shooter. Open the page, click the scene to capture the mouse, and play in voted combat arenas or the dim training range. Join a team round or watch from the lobby. Accounts are optional; guests can play immediately.
+A minimal multiplayer first-person shooter. Open the page, click the scene to capture the mouse, and play in voted combat arenas or the training range. The playable training range is the lobby: practice, join a match, or explicitly spectate a running match. Accounts are optional; guests can play immediately.
 
 ## Run
 
@@ -21,7 +21,7 @@ Mount a persistent Railway volume at `/data` and set `DATA_DIR=/data`. The serve
 
 The lobby offers **Team Deathmatch**, **Secure** and **Bomb**, with balanced teams. Matches backfill to four players per team with bots; joining humans replace bots. Bots navigate cover, wait before firing and use imperfect aim. They receive random weapons and pursue capture/plant/defuse objectives. Rounds last **120 seconds** or end when either team reaches **50 enemy-player kills**. Secure awards points for holding the central capture zone; those points decide the winner at the time limit. Contested zones do not score. Training kills never count toward match scores. An eight-second results screen leads into the next round; lobby mode selections vote for that next round.
 
-Lobby spectators can follow living players on either team, switch targets and toggle first/third person. Every active player has a through-cover team outline while spectating, with the selected player highlighted. Spectators cannot shoot, capture objectives or take damage. Active players see ordinary player models unless a reveal ability is running.
+Select **Spectate Match** from the training lobby to follow living players on either team, switch targets and toggle first/third person. Every active player has a through-cover team outline while spectating, with the selected player highlighted. Spectators cannot shoot, capture objectives or take damage. Active players see ordinary player models unless a reveal ability is running.
 
 Earn **20 individual enemy-player kills in one round** to unlock a deliberate **Nuke** launch. A five-second warning and the uploaded missile precede the blast, which kills active combatants, removes range structures for the remainder of the round and awards the round to the launcher's team. Lobby spectators remain safe; the next round restores the arena. Eligibility, kills, launch and damage are server-controlled.
 
@@ -32,9 +32,9 @@ Vote for the next map from the lobby or results screen. The first joining player
 - **Freight Terminal:** container lanes, loading yards and a central warehouse.
 - **Old Quarter:** offset buildings, two courtyards, winding alleys and two bomb sites.
 - **Ironworks:** central machinery, flanking service corridors and turbine cover.
-- **Training Range:** the original baseplate, practice dummies and live-fire bot enclosure. It remains available as a training map and does not spawn match-fill bots.
+  The **Training Range** is the lobby, separate from the match maps. Move, fire, reload and use the live-fire enclosure while matches run independently. Lobby practice cannot damage match players or award match kills. The lobby panel offers Join Round and Spectate Match; Escape releases the mouse to use those controls. Training does not appear in match-map voting.
 
-Each spawn rolls **three distinct firearms** from the eighteen-gun armory. Keys 1–3 select those slots; wheel/X/Z cycle the assigned guns and utility equipment. The server rejects gun selections outside the assigned inventory. A combat knife (4), two frag grenades (5), two flashbangs (6) and a breaching axe (7) are also available. Melee uses short-range server hit tests; grenades have gravity, bounce, a 2.3-second fuse, cover checks and authoritative area damage. Flashbangs briefly blind nearby players. Throwables stay finite until the next spawn. Empty firearms automatically reload with their own animation and attachment-adjusted timer.
+Each spawn rolls **three distinct firearms** from the eighteen-gun armory. Keys 1–3 select those slots; wheel/X/Z cycle the assigned guns and utility equipment. The server rejects gun selections outside the assigned inventory. Two frag grenades (4) are also available, using the uploaded CreativeTrio model in first person and in flight. Grenades have gravity, bounce, a 2.3-second fuse, cover checks and authoritative area damage. Flashbangs and all melee weapons are removed from the active catalog. Throwables stay finite until the next spawn. Empty firearms automatically reload with their own animation and attachment-adjusted timer.
 
 **Bomb** has no automatic respawns. Blue attacks and Red defends. One attacker carries the bomb; death drops it for another attacker to pick up. At A or B, hold **E** without moving for three seconds to plant. Defenders hold E near the planted bomb for five uninterrupted seconds to defuse. The forty-second fuse continues beyond the initial two-minute round clock. Detonation or eliminating all defenders gives attackers the win; defusing, preventing a plant until time runs out, or eliminating attackers before planting gives defenders the win. Late arrivals spectate until the next round. Death/spectator cameras preserve the existing first/third-person switching and outlines.
 
@@ -88,7 +88,7 @@ Sign in/create an account from the lobby or released-mouse HUD. The form support
 
 Accounts receive 300 starter credits once. Crates cost 100 earned credits; enemy-player kills award 5, and completing at least 20 active seconds in a round awards 100 (150 for a win). No payment, cash-out or trading features are present. Odds are displayed before opening: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 1%. Server-side cryptographic rolls and atomic transactions determine rewards. Duplicate items return rarity-based credits.
 
-Owned finishes include field/desert/ash, woodland/urban camouflage, arctic fractures, circuit, inferno, prism and cosmic effects. The uploaded **CreativeTrio Bazooka** is a distinct **Epic RPG model skin**, with a 1% individual drop chance. It changes appearance only and never adds a second weapon. Universal finishes and the RPG model selection are independent and persist with the account. Gunsmith's Skins button opens the same inventory.
+Owned finishes include field/desert/ash, woodland/urban camouflage, arctic fractures, circuit, inferno, prism and cosmic effects. The uploaded **CreativeTrio Bazooka** is a distinct **Epic RPG model skin**, with a 1% individual drop chance. It changes appearance only and never adds a second weapon. Camos unlock for **one specific weapon**. Select the weapon before opening a crate or equipping a finish; unlocking Cosmic for the pistol does not grant it to the AKM. Duplicate detection and saved equipped finishes are independent for every gun. The Epic bazooka is only in the RPG crate; other weapons distribute that 1% weight to Prism while keeping the same rarity totals. Gunsmith’s Skins button opens that weapon’s inventory. Older universal camos migrate once to pistol ownership; existing bazooka ownership and the RPG model selection are retained.
 
 ## Graphics settings
 
@@ -105,12 +105,12 @@ Low disables all of those extra effects, renders the scene directly in a single 
 | WASD / arrows     | Move                                            |
 | Mouse             | Look                                            |
 | Left mouse        | Fire (hold for automatic weapons)               |
-| Right mouse       | Aim                                             |
+| Right mouse       | Toggle aim                                      |
 | R                 | Reload                                          |
 | I                 | Weapon-specific inspect                         |
-| Shift / C / Space | Sprint / crouch / jump                          |
+| Shift / C / Space | Sprint / crouch or sprint slide / jump          |
 | 1 / 2 / 3         | Random gun slots                                |
-| 4 / 5 / 6 / 7     | Knife / frag / flashbang / axe                  |
+| 4                 | Frag grenade                                    |
 | E / T / H         | Plant or defuse / push to talk / quick commands |
 | Wheel / X / Z     | Cycle assigned weapons and utilities            |
 | G / N             | Weapon ultimate / earned nuke                   |
@@ -127,7 +127,7 @@ The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammun
 
 ## Gunsmith
 
-From the lobby, press **B** or click **GUNSMITH**. The full-screen workbench follows the CODM arrangement of an armory drawer, rotatable weapon preview framed by attachment cards, a right-hand stat panel and a Save Build action. Choose a weapon, drag to rotate it, scroll to zoom, select a category card, and choose an attachment. Nine categories are available: optic, stock, laser, rear grip, perk, muzzle, barrel, ammunition and underbarrel. Up to five attachments can be fitted across those categories. Changes save per weapon on the device; **Save Build** persists the configuration; spawning with that gun automatically applies it. Builds do not let you select an unassigned combat weapon. The panel shows damage, fire rate, accuracy, range, mobility and control, plus capacity/reload/aim-time details.
+From the training lobby, press **B** or click **GUNSMITH**. Save Build also selects that gun for practice; combat spawns still receive three random weapons. The full-screen workbench follows the CODM arrangement of an armory drawer, rotatable weapon preview framed by attachment cards, a right-hand stat panel and a Save Build action. Choose a weapon, drag to rotate it, scroll to zoom, select a category card, and choose an attachment. Nine categories are available: optic, stock, laser, rear grip, perk, muzzle, barrel, ammunition and underbarrel. Up to five attachments can be fitted across those categories. Changes save per weapon on the device; **Save Build** persists the configuration; spawning with that gun automatically applies it. Builds do not let you select an unassigned combat weapon. The panel shows damage, fire rate, accuracy, range, mobility and control, plus capacity/reload/aim-time details.
 
 Options include red-dot/3×/6× optics, compensators/suppressors, long/light barrels, extended/fast magazines vertical/tactical grips, stock choices, lasers, grip tape and perks. Optics change scoped zoom; recoil control affects camera kick; barrel and grip choices affect pellet spread, range, aim time and movement; magazine choices affect capacity and reload time. Suppressors reduce shot sound and muzzle flash. Attachments do not increase base bullet damage. The server validates loadouts, clamps ammo when capacity decreases, and never grants free rounds when capacity increases—reload to fill the larger magazine. Fire cooldowns and active reload timers survive changes. A reload fills at most the capacity it started with, so changing magazines mid-reload cannot combine a faster reload with a larger free fill. Other players see the equipped attachments.
 
@@ -171,3 +171,13 @@ Tests cover deterministic movement, normalized diagonal speed, jump edges, crouc
 The uploaded **Missile by Poly by Google** and **Bazooka by CreativeTrio** source files are preserved under `assets/source/nuke/` and `assets/source/creative-bazooka/`. Run `node scripts/import-round-assets.mjs` to regenerate their locally served models and textures (Python/Pillow required only for import).
 
 Version 3.1 checks cover random-inventory enforcement, automatic reloads, utility ammo and damage, bot backfill/replacement and movement, map votes and cover, planting/defusing/fuse rules, team communication isolation and the Bryan credit entitlement. Chromium checks verify the reference-based workbench layout, saved builds, inventory, all three match maps, stable slide travel, quick commands, focus behavior and negotiated remote WebRTC audio tracks.
+
+## New supplied FPS equipment
+
+`assets/source/fps-pack/`, `assets/source/c4/` and `assets/source/creative-grenade/` preserve the latest supplied archives. The pack's first-person Glock, AKM and arms rigs are byte-identical to the rigs already active and are reused. Its combat knife remains archived and is never loaded. The C4 in the pack and dedicated C4 upload are also identical; one runtime model serves Bomb mode. Credit for the dedicated C4: **J-Toastie**; dedicated grenade: **CreativeTrio**.
+
+`node scripts/import-fps-pack.mjs` regenerates the C4, grenade, Mossberg, M939 truck, cases and ammunition as local JSON/gzip models and decodes embedded textures (Python/Pillow required for import). Run it after the older long-gun importer to keep the supplied Mossberg as the active shotgun. Imported geometry is batched by material; the shotgun fore-end is separated for pump animation without dropping triangles. Cases and ammunition appear on the training bench and combat-map cover; trucks serve as solid map cover.
+
+Magnified scope housings are open-ended. Weapon-specific sight heights and holds keep long stocks behind the near clipping plane, and FOV uses perspective-correct magnification. The RPG has a factory 2.5× sight with a ballistic reticle and a lower/roll, rocket insertion and latch/shoulder reload sequence. Right-click (or the rebound aim input) toggles aim; another press exits it. Press crouch while sprinting fast enough to slide for up to 0.76 seconds, with a 1.5-second cooldown and no repeated sliding from a held crouch key.
+
+Weather is selected by the server each round and shared with all match players: sunny daytime has a 70–85% chance depending on the map. Other outcomes are overcast skies, rain or light dust in Old Quarter. Rain, cloud density and lighting vary in High graphics; Low disables rain and the expensive atmospheric passes. The training lobby retains its own clear daytime environment.

@@ -422,10 +422,10 @@ test("server applies validated attachments without granting free rounds or reset
   await until(() => p.reloadUntil === 0, 3500);
   assert.equal(p.ammo, 30);
 });
-test("new Quaternius long guns preserve both complete uploaded meshes", async () => {
+test("active long guns preserve the complete supplied Mossberg and Quaternius meshes", async () => {
   const { readFile } = await import("node:fs/promises");
   for (const [id, vertices] of [
-    ["shotgun", 2934],
+    ["shotgun", 6414],
     ["sniper", 4146],
   ]) {
     const asset = JSON.parse(
@@ -434,7 +434,10 @@ test("new Quaternius long guns preserve both complete uploaded meshes", async ()
         "utf8",
       ),
     );
-    assert.equal(asset.object.userData.author, "Quaternius");
+    assert.equal(
+      asset.object.userData.author,
+      id === "shotgun" ? "J-Toastie" : "Quaternius",
+    );
     assert.equal(
       asset.geometries.reduce(
         (n, g) => n + g.data.attributes.position.array.length / 3,

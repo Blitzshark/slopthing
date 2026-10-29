@@ -246,7 +246,7 @@ export function createComms({ send, selfId, keyLabel = () => "T" }) {
           p.id !== selfId() &&
           !p.isBot &&
           p.voice &&
-          p.team === local.team &&
+          (p.inLobby || p.team === local.team) &&
           p.inLobby === local.inLobby,
       );
       eligibleIds = eligible.map((p) => p.id);

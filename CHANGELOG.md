@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.3.0
+
+- Made the training range the playable lobby: practice weapons and fight its range bot independently of live matches, join from the range, or explicitly spectate a match.
+- Scoped camo unlocks, duplicate refunds and equipped finishes to individual weapons, with weapon selection in crates and a one-time migration of older universal camos to the pistol; the Epic bazooka remains RPG-only.
+- Removed flashbangs, combat knives and axes from the active catalog, controls and inventory.
+- Imported the supplied C4 and CreativeTrio grenade, replaced the shotgun with the FPS pack Mossberg 590A1, and added its pump motion, equipment cases, ammunition and truck cover.
+- Reworked long-weapon holds, support-hand positions, sight alignment, open-ended scope housings and magnification; added the RPG factory 2.5× ballistic sight and staged rocket reload.
+- Changed aiming to toggle and added sprint-crouch sliding with shared movement prediction.
+- Added synchronized per-map daytime weather, favoring sunny conditions, with cloud/rain or dust variations and no rain effects in Low graphics.
+- Added more full-height corners, cover and props to all combat maps, reachable objective anchors and navigation around blocked destination cells.
+- Slightly reduced bot damage/accuracy and increased reaction time.
+- Reorganized the combat HUD, four-slot equipment strip, abilities, radio controls and scope overlay.
+
 ## 3.2.0
 
 - Added saved High/Low graphics quality to Settings, with immediate switching and no reload.

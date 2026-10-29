@@ -1,9 +1,6 @@
 import { weaponCategory, WEAPON_IDS } from "./catalog.js";
 export const RELOAD_TIMES = {
-  axe: 0,
-  knife: 0,
   grenade: 0,
-  flash: 0,
   pistol: 1.9,
   akm: 2.583,
   sniper: 2.65,
@@ -24,10 +21,7 @@ export const RELOAD_TIMES = {
   srsa1: 2.98,
 };
 export const RELOAD_NAMES = {
-  axe: "Axe ready",
-  knife: "Blade ready",
   grenade: "Grenade ready",
-  flash: "Flash ready",
   pistol: "Slide-lock magazine change",
   akm: "Rock-and-lock with charging handle",
   sniper: "Bolt-open box magazine",
@@ -75,6 +69,27 @@ export function reloadPose(id, progress) {
     bullpup = id === "mdr" || id === "srsa1",
     slap = id === "mp5" || id === "mp5sd",
     cycle = shellFeed ? Math.sin(u * Math.PI * 12) : 0;
+  if (launcher) {
+    const lower = ease(u / 0.17) * (1 - ease((u - 0.82) / 0.18)),
+      draw = ease((u - 0.18) / 0.22),
+      insert = ease((u - 0.52) / 0.24),
+      latch = Math.sin(ease((u - 0.76) / 0.12) * Math.PI);
+    return {
+      position: [-0.045 * lower, -0.085 * lower, -0.15 * lower],
+      rotation: [-0.22 * lower + 0.035 * latch, -0.25 * lower, 0.32 * lower],
+      hand: [
+        -0.085 * draw * (1 - insert),
+        -0.15 * draw * (1 - insert),
+        0.28 * insert * lower,
+      ],
+      payload: u > 0.22 && u < 0.79,
+      magazine: draw * (1 - insert),
+      bolt: latch,
+      pump: 0,
+      shell: 0,
+      insert,
+    };
+  }
   const hand = revolver
     ? [
         (id === "rev44" ? -0.13 : -0.1) * withdraw,
@@ -84,7 +99,11 @@ export function reloadPose(id, progress) {
     : launcher
       ? [-0.08 * withdraw, -0.05 * withdraw, 0.17 * withdraw]
       : shellFeed
-        ? [-0.045 * inOut, -0.065 * inOut, 0.055 * inOut + cycle * 0.018]
+        ? [
+            -0.035 * inOut,
+            -0.095 * inOut + Math.max(0, cycle) * 0.025,
+            0.29 * inOut + cycle * 0.025,
+          ]
         : [
             (-0.07 - (index % 3) * 0.012) * withdraw,
             -(0.12 + (index % 4) * 0.012) * withdraw,

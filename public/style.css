@@ -1652,3 +1652,253 @@ body.spectating #inventory-strip {
     justify-content: space-between;
   }
 }
+/* Compact combat HUD keeps equipment, abilities and comms in separate lanes. */
+#match-top {
+  top: 14px;
+  padding: 10px 20px;
+  border: 1px solid #71849140;
+  border-radius: 6px;
+  background: #111c25d9;
+  box-shadow: 0 4px 20px #0003;
+}
+#match-top > div small {
+  font-size: 8px;
+  color: #aebdc6;
+  letter-spacing: 0.8px;
+}
+#open-account,
+#open-crates,
+#leave-round,
+#open-keybinds,
+#open-gunsmith {
+  border-radius: 4px;
+  background: #111d27dd;
+  border-color: #637c8955;
+  box-shadow: 0 2px 8px #0002;
+}
+#hud {
+  right: 24px;
+  bottom: 106px;
+  width: 280px;
+  background: linear-gradient(120deg, #101b23e6, #101b23a8);
+  padding: 12px 16px;
+  border: 1px solid #78909b33;
+  border-radius: 6px;
+}
+#hud .ammo {
+  font-variant-numeric: tabular-nums;
+}
+#hud .health-track {
+  height: 4px;
+}
+#inventory-strip {
+  width: min(600px, 92vw);
+  max-width: none;
+  bottom: 34px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#inventory-strip button {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 4px 6px;
+  min-height: 57px;
+  padding: 8px 10px;
+  background: #101d27ed;
+  border: 1px solid #6b82934d;
+  border-radius: 4px;
+  text-align: left;
+  box-shadow: 0 3px 12px #0003;
+}
+#inventory-strip button strong {
+  font-size: 10px;
+  align-self: end;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 600;
+  color: #dce5e9;
+}
+#inventory-strip button small {
+  font-size: 8px;
+  letter-spacing: 0.6px;
+  color: #8fa4b1;
+}
+#inventory-strip button.selected {
+  border-color: #dec779;
+  border-bottom: 2px solid #e4cf84;
+  background: #29352eeb;
+}
+.inventory-key {
+  grid-row: 1/3;
+  font-size: 10px;
+  border-right: 1px solid #78909a44;
+  align-self: center;
+  color: #e4d195;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#ultimate-hud {
+  left: 24px;
+  bottom: 190px;
+  transform: none;
+  width: 230px;
+  background: #111e26d4;
+  padding: 12px;
+  border: 1px solid #78909a33;
+  border-radius: 5px;
+}
+#ultimate-hud small {
+  font-size: 9px;
+  line-height: 1.5;
+}
+#activate-ultimate {
+  display: none;
+}
+#communications {
+  bottom: 103px;
+  left: 24px;
+  width: 230px;
+}
+#communications > button {
+  border-radius: 3px;
+  border-color: #647e8a44;
+}
+#controls {
+  bottom: 10px;
+  text-align: center;
+  font-size: 8px;
+  color: #92a6b2;
+  letter-spacing: 0.7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  left: 12px;
+  right: 12px;
+  max-width: none;
+  width: auto;
+}
+#scope-overlay {
+  --scope-radius: min(35vh, 44vw);
+  background: radial-gradient(
+    circle at center,
+    #0000 calc(var(--scope-radius) - 2px),
+    #05090fff var(--scope-radius)
+  );
+}
+.scope-cross {
+  width: min(70vh, 88vw);
+  height: min(70vh, 88vw);
+  color: #162027;
+}
+.ballistic-reticle {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+#scope-overlay[data-kind="ballistic"] .ballistic-reticle {
+  display: block;
+}
+#scope-overlay[data-kind="ballistic"] .scope-cross:before,
+#scope-overlay[data-kind="ballistic"] .scope-cross:after {
+  display: none;
+}
+body.scoped #inventory-strip,
+body.scoped #ultimate-hud {
+  opacity: 0.65;
+}
+@media (max-width: 800px) {
+  #hud {
+    width: 230px;
+    right: 14px;
+    padding: 10px;
+    bottom: 106px;
+  }
+  #ultimate-hud {
+    left: 14px;
+    width: 205px;
+    bottom: 190px;
+  }
+  #communications {
+    left: 14px;
+    width: 200px;
+  }
+  #inventory-strip button {
+    padding: 7px 6px;
+    grid-template-columns: 18px 1fr;
+    gap: 3px;
+  }
+  #inventory-strip button strong {
+    font-size: 9px;
+  }
+  #match-top {
+    padding: 8px 12px;
+  }
+  #controls {
+    font-size: 7px;
+  }
+}
+@media (max-width: 520px) {
+  #hud {
+    width: 180px;
+  }
+  #ultimate-hud {
+    width: 170px;
+    bottom: 200px;
+  }
+  #communications {
+    width: 165px;
+  }
+  #inventory-strip button strong {
+    font-size: 8px;
+  }
+  #inventory-strip button small {
+    font-size: 7px;
+  }
+  #inventory-strip {
+    gap: 3px;
+  }
+  #match-top {
+    width: 220px;
+  }
+  #map-label {
+    display: none;
+  }
+}
+body.lobby:not(.spectating) #inventory-strip {
+  display: grid;
+}
+body.lobby #ultimate-hud {
+  display: none;
+}
+body.lobby.playing #lobby-panel {
+  opacity: 0;
+  pointer-events: none;
+}
+#spectate-match {
+  width: 100%;
+  margin-bottom: 8px;
+  background: #20333d;
+  font-size: 11px;
+}
+.skin-weapon-select {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin: 16px 0 8px;
+}
+#skin-weapon {
+  flex: 1;
+  background: #17242d;
+  color: #f0dc9c;
+  padding: 12px;
+  border: 1px solid #647d8955;
+}
+#crate-weapon-caption {
+  font-size: 12px;
+  color: #bacbd2;
+}

@@ -1,3 +1,4 @@
+import { worldAsset } from "./viewmodel.js";
 import * as T from "three";
 import { MAPS } from "./maps.js";
 export function createMapWorld(scene) {
@@ -96,6 +97,15 @@ export function createMapWorld(scene) {
       if (b.style === "container")
         mat.color.setHex((b.x + b.z) % 3 ? 0x647c86 : 0x8b6751);
       if (b.style === "crate") mat.color.setHex(0x8e7755);
+      if (b.style === "truck") {
+        const truck = worldAsset("truck");
+        truck.position.set(b.x, 0, b.z);
+        truck.traverse((o) => {
+          if (o.isMesh) o.castShadow = o.receiveShadow = true;
+        });
+        g.add(truck);
+        continue;
+      }
       box(b.w, b.h, b.d, b.x, b.h / 2, b.z, mat);
       box(b.w + 0.04, 0.12, b.d + 0.04, b.x, b.h, b.z, trim);
       if (b.style === "container") {
@@ -170,6 +180,11 @@ export function createMapWorld(scene) {
           box(b.w + 0.1, 0.12, b.d + 0.1, b.x, 0.6 + n * 0.6, b.z, trim);
       }
     }
+    for (const b of info.boxes.filter((b) => b.style === "crate").slice(0, 3)) {
+      const c = worldAsset("gun-case");
+      c.position.set(b.x, b.h + 0.26, b.z);
+      g.add(c);
+    }
     for (let team = 0; team < 2; team++) {
       const [x, z] = info.spawns[team];
       label(g, team ? "R" : "B", x, z, team ? "#e89383" : "#8ccde7");
@@ -212,4 +227,26 @@ export function createMapWorld(scene) {
       }
     },
   };
+}
+
+export function addRangeEquipment(group) {
+  const bench = new T.Mesh(
+    new T.BoxGeometry(4, 1, 1.2),
+    new T.MeshStandardMaterial({ color: 0x334149 }),
+  );
+  bench.position.set(-22, 0.5, 0);
+  bench.castShadow = bench.receiveShadow = true;
+  group.add(bench);
+  for (const [id, x, z, scale] of [
+    ["gun-case-weapons", -23, 0, 0.8],
+    ["range-grenade", -21.5, 0, 1],
+    ["ammo-rifle", -21.15, 0.2, 1],
+    ["ammo-pistol", -21.1, -0.2, 1],
+  ]) {
+    const item = worldAsset(id);
+    item.scale.setScalar(scale);
+    const bounds = new T.Box3().setFromObject(item);
+    item.position.set(x, 1.01 - bounds.min.y, z);
+    group.add(item);
+  }
 }

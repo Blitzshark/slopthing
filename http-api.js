@@ -1,3 +1,4 @@
+import { skinById } from "./public/cosmetics.js";
 import { randomBytes } from "node:crypto";
 import { hashToken } from "./accounts.js";
 const cookieToken = (req) =>
@@ -122,6 +123,7 @@ export function createAccountApi({ accounts, players, tickets }) {
             p.sessionHash = null;
             p.username = "Guest";
             p.finish = "steel";
+            p.finishes = {};
             p.models = {};
           }
         json(res, 200, { user: null, wsTicket: ticket(null, null) });
@@ -134,9 +136,20 @@ export function createAccountApi({ accounts, players, tickets }) {
         return true;
       }
       let result;
-      if (data.action === "open") result = accounts.openCrate(account.id);
+      if (data.action === "open")
+        result = accounts.openCrate(
+          account.id,
+          undefined,
+          data.weapon || "pistol",
+        );
       else if (data.action === "equip")
-        result = { profile: accounts.equip(account.id, data.id) };
+        result = {
+          profile: accounts.equip(
+            account.id,
+            data.id,
+            data.weapon || skinById(data.id)?.weapon || "pistol",
+          ),
+        };
       else if (data.action === "factory-model")
         result = { profile: accounts.clearModel(account.id) };
       else throw Error("Unknown crate action");
@@ -144,6 +157,7 @@ export function createAccountApi({ accounts, players, tickets }) {
         if (p.accountId === account.id) {
           const profile = result.profile;
           p.finish = profile.finish;
+          p.finishes = profile.weaponFinishes;
           p.models = profile.models;
         }
       json(res, 200, { ...result, user: result.profile });

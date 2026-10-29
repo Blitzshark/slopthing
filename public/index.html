@@ -26,7 +26,7 @@
     ><button id="open-crates" type="button">SKIN CRATES</button
     ><button id="leave-round" type="button" hidden>RETURN TO LOBBY</button>
     <section id="lobby-panel">
-      <h1>LOBBY</h1>
+      <h1>TRAINING RANGE</h1>
       <p id="lobby-mode">CHOOSE THE NEXT MODE</p>
       <div class="mode-buttons">
         <button id="mode-tdm" type="button">TEAM DEATHMATCH</button
@@ -34,7 +34,8 @@
         ><button id="mode-bomb" type="button">BOMB</button>
       </div>
       <div id="map-vote"></div>
-      <button id="join-round" type="button">JOIN ROUND</button
+      <button id="spectate-match" type="button">SPECTATE MATCH</button
+      ><button id="join-round" type="button">JOIN ROUND</button
       ><small
         >Three random guns each spawn. Empty slots are filled by bots. Bomb:
         attackers plant at A/B; defenders defuse. No respawns until the next
@@ -127,7 +128,25 @@
     <button id="open-keybinds" type="button">SETTINGS</button>
     <button id="open-gunsmith" type="button">GUNSMITH · B</button>
     <div id="scope-overlay" aria-hidden="true">
-      <div class="scope-cross"></div>
+      <div class="scope-cross">
+        <svg
+          class="ballistic-reticle"
+          viewBox="-100 -100 200 200"
+          aria-hidden="true"
+        >
+          <g fill="none" stroke="currentColor" stroke-width=".65">
+            <path
+              d="M-90 0H-10M10 0H90M0-90V-8M0 8V70M-15 18H15M-23 36H23M-32 54H32"
+            />
+            <circle r="2" />
+          </g>
+          <g fill="currentColor" font-size="6" font-family="monospace">
+            <text x="20" y="20">100</text>
+            <text x="28" y="38">200</text>
+            <text x="37" y="56">300</text>
+          </g>
+        </svg>
+      </div>
     </div>
     <dialog id="gunsmith" aria-labelledby="gunsmith-title">
       <header>
@@ -213,6 +232,11 @@
         <h1 id="crates-title">WEAPON SKINS</h1>
         <button id="close-crates" type="button">CLOSE</button>
       </header>
+      <label class="skin-weapon-select" for="skin-weapon"
+        >WEAPON
+        <select id="skin-weapon"></select
+      ></label>
+      <p id="crate-weapon-caption"></p>
       <div class="crate-toolbar">
         <strong id="crate-balance"></strong
         ><button id="open-crate" type="button">OPEN CRATE · 100 C</button>

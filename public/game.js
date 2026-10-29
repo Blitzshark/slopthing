@@ -1,8 +1,9 @@
+import { aimFov, isMagnified } from "./weapon-poses.js";
 import { createGraphics, createGraphicsUI } from "./graphics.js";
 import { createAccountUI } from "./account-ui.js";
 import { createMatchUI } from "./match-ui.js";
 import { ULTIMATES } from "./ultimates.js";
-import { createMapWorld } from "./map-world.js";
+import { createMapWorld, addRangeEquipment } from "./map-world.js";
 import { MAPS } from "./maps.js";
 import { createComms } from "./comms.js";
 import { WEAPON_IDS, weaponCategory } from "./catalog.js";
@@ -107,20 +108,12 @@ const graphics = createGraphics({ renderer, scene, camera, sun, hemisphere });
 createGraphicsUI(graphics);
 const throwableMeshes = new Map();
 const bombModel = new T.Group(),
-  bombCase = new T.Mesh(
-    new T.BoxGeometry(0.48, 0.18, 0.34),
-    new T.MeshStandardMaterial({
-      color: 0x29372e,
-      metalness: 0.4,
-      roughness: 0.6,
-    }),
-  ),
   bombLED = new T.Mesh(
     new T.SphereGeometry(0.025, 8, 6),
     new T.MeshBasicMaterial({ color: 0xff684b }),
   );
-bombModel.add(bombCase, bombLED);
-bombLED.position.set(0.15, 0.11, -0.05);
+bombModel.add(bombLED);
+bombLED.position.set(0.08, 0.073, -0.06);
 bombModel.visible = false;
 scene.add(bombModel);
 
@@ -128,6 +121,8 @@ camera.position.set(0, 1.62, 12);
 renderer.render(scene, camera);
 try {
   await loadPistol();
+  bombModel.add(worldAsset("c4"));
+  addRangeEquipment(range.group);
 } catch (error) {
   $("connection").textContent = "MODEL UNAVAILABLE · RELOAD PAGE";
   throw error;
@@ -168,6 +163,7 @@ let lastFire = -10,
   ads = 0,
   respawnAt = 0;
 const look = { x: 0, y: 0 };
+let trainingSlots = ["pistol", "akm", "sniper"];
 let selectedWeapon = "pistol",
   recoilPitch = 0,
   recoilYaw = 0;
@@ -375,6 +371,12 @@ function connect() {
         pendingAuth = null;
       }
     }
+    if (
+      m.world &&
+      m.world !==
+        (player.inLobby && !player.spectating ? "training" : roundState.mapId)
+    )
+      return;
     comms.message(m);
     if (m.type === "flash") burst(m.pos, 0xe4f4ff, 5, 0.5);
     if (m.type === "loadout") gunsmith.ack(m.loadouts);
@@ -464,34 +466,48 @@ function connect() {
       roundState = m.round || roundState;
       latestPlayers = m.players;
       comms.update(m.players, m.players.find((p) => p.id === id) || player);
-      mapWorld.set(roundState.mapId || "training", roundState.destroyed);
+      const displayMap =
+        player.inLobby && !player.spectating ? "training" : roundState.mapId;
+      mapWorld.set(
+        displayMap || "training",
+        displayMap !== "training" && roundState.destroyed,
+      );
       const sky =
-        roundState.mapId === "courtyard"
+        displayMap === "courtyard"
           ? 0x71838b
-          : roundState.mapId === "depot"
+          : displayMap === "depot"
             ? 0x60717b
-            : 0x19232f;
+            : displayMap === "foundry"
+              ? 0x6f7f8b
+              : 0x6d818d;
       scene.background.setHex(sky);
       scene.fog.color.setHex(sky);
-      sun.color.setHex(roundState.mapId === "courtyard" ? 0xffe3b5 : 0xadc5e4);
-      graphics.setMap(roundState.mapId);
+      sun.color.setHex(displayMap === "courtyard" ? 0xffe3b5 : 0xadc5e4);
+      graphics.setMap(displayMap);
+      graphics.setWeather(
+        displayMap === "training"
+          ? {
+              kind: "sunny",
+              label: "SUNNY",
+              cloudCover: 0.26,
+              daylight: 1,
+              fog: 145,
+              rain: 0,
+            }
+          : roundState.weather,
+      );
 
-      range.group.visible =
-        (roundState.mapId || "training") === "training" &&
-        !roundState.destroyed;
-      if (MAPS[roundState.mapId])
-        baseplate.material.color.setHex(MAPS[roundState.mapId].ground);
+      range.group.visible = displayMap === "training";
+      if (MAPS[displayMap])
+        baseplate.material.color.setHex(MAPS[displayMap].ground);
       const thrownIds = new Set();
-      for (const item of m.throwables || []) {
+      for (const item of (m.throwables || []).filter(
+        (t) => !t.world || t.world === displayMap,
+      )) {
         thrownIds.add(item.id);
         let mesh = throwableMeshes.get(item.id);
         if (!mesh) {
-          mesh = new T.Mesh(
-            new T.SphereGeometry(0.09, 8, 6),
-            new T.MeshStandardMaterial({
-              color: item.kind === "flash" ? 0xc6c9c8 : 0x4a633c,
-            }),
-          );
+          mesh = worldAsset("grenade");
           scene.add(mesh);
           throwableMeshes.set(item.id, mesh);
         }
@@ -500,14 +516,14 @@ function connect() {
       for (const [key, mesh] of throwableMeshes)
         if (!thrownIds.has(key)) {
           scene.remove(mesh);
-          mesh.geometry.dispose();
-          mesh.material.dispose();
           throwableMeshes.delete(key);
         }
 
       matchUI.update(roundState, latestPlayers, player, now);
       const activeFields = new Set();
-      for (const field of m.fields || []) {
+      for (const field of player.inLobby && !player.spectating
+        ? []
+        : m.fields || []) {
         const key = field.owner + ":" + field.kind;
         activeFields.add(key);
         if (!fieldMeshes.has(key)) {
@@ -522,10 +538,11 @@ function connect() {
       for (const key of fieldMeshes.keys())
         if (!activeFields.has(key)) fieldMeshes.delete(key);
       range.setDestroyed(
-        !!roundState.destroyed || roundState.mapId !== "training",
+        displayMap !== "training" ||
+          (!player.inLobby && !!roundState.destroyed),
       );
       baseplate.material.color.setHex(
-        roundState.destroyed
+        !player.inLobby && roundState.destroyed
           ? 0x292c30
           : MAPS[roundState.mapId]?.ground || 0x6e7a83,
       );
@@ -545,7 +562,16 @@ function connect() {
         }
       }
       const seen = new Set();
-      for (const state of [...m.players, ...(m.entities || [])]) {
+      for (const state of [
+        ...m.players.filter(
+          (p) =>
+            p.id === id ||
+            (displayMap === "training"
+              ? p.inLobby && !p.spectating
+              : !p.inLobby),
+        ),
+        ...(displayMap === "training" ? m.entities || [] : []),
+      ]) {
         if (state.id === id) {
           const previous = new T.Vector3(player.x, player.y, player.z),
             oldHealth = player.health;
@@ -554,8 +580,8 @@ function connect() {
           for (const command of pending)
             if (
               player.health > 0 &&
-              !player.inLobby &&
-              roundState.phase === "active"
+              !player.spectating &&
+              (player.inLobby || roundState.phase === "active")
             )
               move(player, command);
           const diff = previous.sub(
@@ -746,7 +772,11 @@ function requestReload() {
   sound("click");
 }
 async function lock() {
-  if (!locked && !player.inLobby && roundState.phase === "active") {
+  if (
+    !locked &&
+    !player.spectating &&
+    (player.inLobby || roundState.phase === "active")
+  ) {
     initAudio();
     try {
       await canvas.requestPointerLock();
@@ -793,16 +823,9 @@ function updateHints() {
     "reload",
     "inspect",
     "aim",
-    "sprint",
-    "crouch",
-    "jump",
     "interact",
     "voice",
     "quick",
-    "nextWeapon",
-    "ultimate",
-    "nuke",
-    "gunsmith",
     "settings",
   ]
     .map((a) => `${binds.label(a)} ${a.toUpperCase()}`)
@@ -823,7 +846,12 @@ const gunsmith = createGunsmith({
   selected: () => selectedWeapon,
   onOpen: clearInput,
   canOpen: () => player.inLobby || roundState.phase !== "active",
-  onWeapon: () => {},
+  onWeapon: (id) => {
+    if (player.inLobby) {
+      trainingSlots[0] = id;
+      equipWeapon(id);
+    }
+  },
   onChange: (value, ack) => {
     loadouts = value;
     vm.configure(loadouts);
@@ -855,7 +883,12 @@ const accountUI = createAccountUI({
     if (gunsmith.isOpen()) gunsmith.close();
   },
   onProfile: (user, ticket) => {
-    vm.setCosmetics(user?.finish || "steel", user?.models || {}, true);
+    vm.setCosmetics(
+      user?.finish || "steel",
+      user?.models || {},
+      true,
+      user?.weaponFinishes || {},
+    );
     if (ticket) {
       if (connected) transmit({ type: "auth", ticket });
       else pendingAuth = ticket;
@@ -864,15 +897,13 @@ const accountUI = createAccountUI({
 });
 $("browse-skins").onclick = () => {
   gunsmith.close();
-  accountUI.openCrates();
+  accountUI.openCrates(gunsmith.selectedWeapon());
 };
 
 function equipWeapon(id) {
   if (
     !WEAPONS[id] ||
-    (player.slots &&
-      !player.slots.includes(id) &&
-      !["knife", "grenade", "flash", "axe"].includes(id)) ||
+    (player.slots && !player.slots.includes(id) && id !== "grenade") ||
     id === selectedWeapon
   )
     return;
@@ -947,6 +978,8 @@ function press(code, down, event) {
   if (down && first) {
     if (binds.has("ultimate", code)) transmit({ type: "ultimate" });
     if (binds.has("nuke", code)) transmit({ type: "nuke" });
+    if (binds.has("aim", code)) aiming = !aiming;
+    if (binds.has("sprint", code)) aiming = false;
     if (binds.has("jump", code)) jumpLatch = true;
     if (binds.has("fire", code)) fireLatch = true;
     if (binds.has("reload", code)) requestReload();
@@ -960,11 +993,8 @@ function press(code, down, event) {
       ["sniper", 2],
     ])
       if (binds.has(action, code))
-        equipWeapon(player.slots?.[slot] || ["pistol", "akm", "sniper"][slot]);
-    if (binds.has("shotgun", code)) equipWeapon("knife");
+        equipWeapon(player.slots?.[slot] || trainingSlots[slot]);
     if (binds.has("rpg", code)) equipWeapon("grenade");
-    if (binds.has("flash", code)) equipWeapon("flash");
-    if (binds.has("axe", code)) equipWeapon("axe");
     if (binds.has("interact", code)) {
     }
   }
@@ -974,9 +1004,7 @@ function press(code, down, event) {
     (binds.has("nextWeapon", code) || binds.has("previousWeapon", code))
   ) {
     const delta = binds.has("nextWeapon", code) ? 1 : -1;
-    const inventory = player.slots
-      ? [...player.slots, "knife", "grenade", "flash", "axe"]
-      : WEAPON_IDS;
+    const inventory = player.slots ? [...player.slots, "grenade"] : WEAPON_IDS;
     equipWeapon(
       inventory[
         (inventory.indexOf(selectedWeapon) + delta + inventory.length) %
@@ -985,7 +1013,6 @@ function press(code, down, event) {
     );
   }
   fireHeld = binds.down("fire", keys);
-  aiming = binds.down("aim", keys);
 }
 document.addEventListener("mousedown", (e) => {
   initAudio();
@@ -1035,14 +1062,14 @@ function frame(stamp) {
     weapon: selectedWeapon,
     loadout: loadouts[selectedWeapon],
     speedFactor: player.speedFactor || 1,
-    worldDestroyed: !!roundState.destroyed,
+    worldDestroyed: !player.inLobby && !!roundState.destroyed,
     crouch: binds.down("crouch", keys),
     jump: binds.down("jump", keys) || jumpLatch,
     sprint: binds.down("sprint", keys) && !aiming && !fireHeld,
     aim: aiming,
     fire: fireHeld || fireLatch,
     interact: binds.down("interact", keys),
-    mapId: roundState.mapId,
+    mapId: player.inLobby && !player.spectating ? "training" : roundState.mapId,
   };
   accumulator = Math.min(0.1, accumulator + dt);
   while (accumulator >= STEP) {
@@ -1050,7 +1077,11 @@ function frame(stamp) {
       const command = { type: "input", seq: ++seq, ...input };
       transmit(command);
       pending.push(command);
-      if (player.health > 0 && !player.inLobby && roundState.phase === "active")
+      if (
+        player.health > 0 &&
+        !player.spectating &&
+        (player.inLobby || roundState.phase === "active")
+      )
         move(player, command);
       if (
         command.fire &&
@@ -1059,8 +1090,8 @@ function frame(stamp) {
         reloadEnd <= now &&
         player.ammo > 0 &&
         player.health > 0 &&
-        !player.inLobby &&
-        roundState.phase === "active"
+        !player.spectating &&
+        (player.inLobby || roundState.phase === "active")
       ) {
         lastFire = now;
         recoilPitch +=
@@ -1111,7 +1142,7 @@ function frame(stamp) {
   look.y *= Math.exp(-18 * dt);
   camera.fov = T.MathUtils.damp(
     camera.fov,
-    77 + ads * (77 / spec().zoom - 77) + (input.sprint ? 3 : 0),
+    77 + ads * (aimFov(77, spec().zoom) - 77) + (input.sprint ? 3 : 0),
     12,
     dt,
   );
@@ -1125,10 +1156,15 @@ function frame(stamp) {
         ? spec()
         : weaponStats(displayWeapon, shown.attachments?.[displayWeapon]);
   const scoped =
-    !watching && player.health > 0 && ads > 0.8 && spec().zoom >= 3;
+    !watching && player.health > 0 && ads > 0.8 && isMagnified(spec());
   document.body.classList.toggle("scoped", scoped);
+  document.getElementById("scope-overlay").dataset.kind =
+    displayWeapon === "rpg" ? "ballistic" : "precision";
   vm.root.visible =
-    !watching && player.health > 0 && !scoped && roundState.phase === "active";
+    !watching &&
+    player.health > 0 &&
+    !scoped &&
+    (player.inLobby || roundState.phase === "active");
   if (spectatorVM) spectatorVM.root.visible = false;
   if (watching) {
     if (view.target) {
@@ -1162,12 +1198,12 @@ function frame(stamp) {
         );
         camera.position.set(t.x, t.y + (t.crouch ? 1.15 : 1.62), t.z);
         camera.rotation.set(t.pitch, t.yaw, 0);
-        camera.fov = 77 + (77 / hudSpec.zoom - 77) * targetADS;
+        camera.fov = 77 + (aimFov(77, hudSpec.zoom) - 77) * targetADS;
         document.body.classList.toggle(
           "scoped",
-          targetADS > 0.8 && hudSpec.zoom >= 3,
+          targetADS > 0.8 && isMagnified(hudSpec),
         );
-        spectatorVM.root.visible = !(targetADS > 0.8 && hudSpec.zoom >= 3);
+        spectatorVM.root.visible = !(targetADS > 0.8 && isMagnified(hudSpec));
       } else {
         camera.position.set(
           t.x + Math.sin(t.yaw) * 3,
@@ -1185,7 +1221,10 @@ function frame(stamp) {
   }
   camera.updateProjectionMatrix();
   matchUI.render(now, selectedWeapon);
+  const secureOrigin = MAPS[roundState.mapId]?.secure || [0, 0];
+  secureZone.position.set(secureOrigin[0], 0, secureOrigin[1]);
   secureZone.visible =
+    (!player.inLobby || player.spectating) &&
     roundState.mode === "secure" &&
     roundState.phase === "active" &&
     !roundState.destroyed;
@@ -1196,7 +1235,8 @@ function frame(stamp) {
         ? 0xe89580
         : 0xd5bd76,
   );
-  const pendingNuke = roundState.nuke;
+  const pendingNuke =
+    player.inLobby && !player.spectating ? null : roundState.nuke;
   nukeModel.visible = !!pendingNuke;
   if (pendingNuke)
     nukeModel.position.set(
@@ -1216,9 +1256,12 @@ function frame(stamp) {
     groundBomb = currentBomb?.armed
       ? { x: currentBomb.site[0], z: currentBomb.site[1] }
       : currentBomb?.dropped;
-  bombModel.visible = roundState.phase === "active" && !!groundBomb;
+  bombModel.visible =
+    (!player.inLobby || player.spectating) &&
+    roundState.phase === "active" &&
+    !!groundBomb;
   if (groundBomb) {
-    bombModel.position.set(groundBomb.x, 0.13, groundBomb.z);
+    bombModel.position.set(groundBomb.x, 0.072, groundBomb.z);
     bombLED.visible = Math.sin(now * (currentBomb?.armed ? 9 : 3)) > 0;
   }
   const blend = 1 - Math.exp(-18 * dt);
@@ -1228,7 +1271,10 @@ function frame(stamp) {
     let turn = s.yaw - other.group.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     other.group.rotation.y += turn * blend;
-    if (s.inLobby) {
+    if (
+      (player.inLobby && !player.spectating) !== !!s.inLobby ||
+      s.spectating
+    ) {
       other.group.visible = false;
       continue;
     }
@@ -1341,7 +1387,13 @@ function frame(stamp) {
   }
   for (const [key, shield] of shieldMeshes) {
     const p = key === id ? player : remotes.get(key)?.state;
-    if (!p || p.shield <= 0 || p.health <= 0 || p.inLobby) {
+    if (
+      (player.inLobby && !player.spectating) ||
+      !p ||
+      p.shield <= 0 ||
+      p.health <= 0 ||
+      p.inLobby
+    ) {
       scene.remove(shield);
       shield.geometry.dispose();
       shield.material.dispose();
@@ -1351,7 +1403,12 @@ function frame(stamp) {
   for (const p of [player, ...remotes.values()].map(
     (value) => value.state || value,
   )) {
-    if (p.shield > 0 && p.health > 0 && !p.inLobby) {
+    if (
+      (!player.inLobby || player.spectating) &&
+      p.shield > 0 &&
+      p.health > 0 &&
+      !p.inLobby
+    ) {
       let shield = shieldMeshes.get(p.id);
       if (!shield) {
         shield = new T.Mesh(
@@ -1395,16 +1452,13 @@ function frame(stamp) {
     : hudSpec.throwable
       ? "0"
       : "9999<span class=plus>+</span>";
-  $("hud").hidden = !!player.inLobby && !view.target;
+  $("hud").hidden = watching && !view.target;
   $("weapon-name").textContent = hudSpec.name;
   if ($("weapon-icon").dataset.weapon !== displayWeapon) {
     $("weapon-icon").dataset.weapon = displayWeapon;
     $("weapon-icon").setAttribute("aria-label", hudSpec.name + " silhouette");
     const icons = {
-      axe: "M25 60l38-38 4-16 25-4 43 25-18 24-42-15-38 36z",
-      knife: "M20 62l18-18 12 10 38-40 80-11-57 55-24-7-28 17-19-12-12 12z",
       grenade: "M66 23h48l15 16v24H54V39l12-16 6-13h36v10H72v3z",
-      flash: "M67 12h41v7l10 6v34H55V25l12-6z",
       pistol: "M18 12h141v24H94l-5 8H69L57 66H29l15-39H18z",
       akm: "M4 22h25l12-8h59v-4h7v9h56v-5h5v11h10v6h-63l-9 8h-9l8 22-14 5-14-29H65l-3 18H49l4-20H28L4 48z",
       sniper:
@@ -1427,28 +1481,39 @@ function frame(stamp) {
   $("health-fill").style.width = shown.health + "%";
   const inventory = document.getElementById("inventory-strip"),
     signature =
-      (player.slots || []).join(":") +
+      (player.slots || trainingSlots).join(":") +
       ":" +
       selectedWeapon +
-      ["pistol", "akm", "sniper", "shotgun", "rpg", "flash", "axe"]
-        .map((a) => binds.label(a))
-        .join(":");
+      ["pistol", "akm", "sniper", "rpg"].map((a) => binds.label(a)).join(":");
   if (inventory.dataset.signature !== signature) {
     inventory.dataset.signature = signature;
     inventory.replaceChildren();
     for (const [slot, weapon] of [
-      ...(player.slots || []),
-      "knife",
+      ...(player.slots || trainingSlots),
       "grenade",
-      "flash",
-      "axe",
     ].entries()) {
       const button = document.createElement("button");
       button.className = weapon === selectedWeapon ? "selected" : "";
-      button.textContent = `${binds.label(["pistol", "akm", "sniper", "shotgun", "rpg", "flash", "axe"][slot])} · ${WEAPONS[weapon].name}`;
+      const key = document.createElement("span"),
+        name = document.createElement("strong"),
+        rounds = document.createElement("small");
+      key.className = "inventory-key";
+      key.textContent = binds.label(["pistol", "akm", "sniper", "rpg"][slot]);
+      name.textContent = WEAPONS[weapon].name;
+      rounds.className = "inventory-ammo";
+      button.dataset.weapon = weapon;
+      button.append(key, name, rounds);
       button.onclick = () => equipWeapon(weapon);
       inventory.append(button);
     }
+  }
+  for (const b of inventory.children) {
+    const gun = b.dataset.weapon,
+      rounds = b.querySelector("small");
+    rounds.textContent =
+      (gun === selectedWeapon
+        ? player.ammo
+        : (player.ammoByWeapon?.[gun] ?? WEAPONS[gun].magazine)) + " ROUNDS";
   }
   $("weapon-status").textContent =
     shown.reload > 0 ? "RELOADING" : hudSpec.caliber;

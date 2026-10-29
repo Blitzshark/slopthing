@@ -16,6 +16,7 @@ export const DUMMIES = Object.freeze([
 ]);
 // Identical geometry drives rendering, player collision and projectile obstruction.
 export const BOXES = Object.freeze([
+  { x: -22, z: 0, w: 4, d: 1.2, h: 1 },
   { x: 13.7, z: -15.5, w: 0.4, d: 25, h: 2.8 },
   { x: 35.3, z: -15.5, w: 0.4, d: 25, h: 2.8 },
   { x: 24.5, z: -28.3, w: 22, d: 0.4, h: 2.8 },

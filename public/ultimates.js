@@ -1,27 +1,9 @@
 export const ULTIMATES = Object.freeze({
-  axe: {
-    name: "EARTHSPLITTER",
-    description: "Slam the ground and release a close-range shockwave.",
-    duration: 1,
-    kind: "breach",
-  },
-  knife: {
-    name: "PHANTOM STEP",
-    description: "Dash forward and briefly phase out of damage.",
-    duration: 1.2,
-    kind: "blink",
-  },
   grenade: {
     name: "BREACH CHARGE",
     description: "Release a close-range shockwave.",
     duration: 1,
     kind: "breach",
-  },
-  flash: {
-    name: "WHITEOUT",
-    description: "Cloak and disorient nearby enemies.",
-    duration: 8,
-    kind: "cloak",
   },
   pistol: {
     name: "DEADEYE",

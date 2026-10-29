@@ -1,3 +1,4 @@
+import { chooseWeather } from "./public/weather.js";
 import { randomUUID } from "node:crypto";
 import { MAPS, mapInfo } from "./public/maps.js";
 export const MODES = { bomb: "BOMB", tdm: "TEAM DEATHMATCH", secure: "SECURE" };
@@ -8,6 +9,7 @@ export function roundController({
   map = "depot",
 } = {}) {
   const r = {
+    weather: chooseWeather(map),
     mapId: MAPS[map] ? map : "depot",
     mapVotes: new Map(),
     bomb: null,
@@ -37,6 +39,7 @@ export function roundController({
       phase: "active",
       mode: MODES[mode] ? mode : r.mode,
       mapId: nextMap(),
+      weather: chooseWeather(nextMap()),
       bomb: {
         carrier: players.find((p) => p.team === 0)?.id || null,
         dropped: null,
@@ -201,7 +204,13 @@ export function roundController({
     if (r.mode === "secure") {
       const near = players.filter(
           (p) =>
-            !p.inLobby && p.health > 0 && Math.hypot(p.x, p.z) < 7 && p.y < 3,
+            !p.inLobby &&
+            p.health > 0 &&
+            Math.hypot(
+              p.x - mapInfo(r.mapId).secure[0],
+              p.z - mapInfo(r.mapId).secure[1],
+            ) < 7 &&
+            p.y < 3,
         ),
         teams = new Set(near.map((p) => p.team));
       r.contested = teams.size > 1;
@@ -246,6 +255,7 @@ export function roundController({
   function snapshot(time) {
     return {
       mapId: r.mapId,
+      weather: r.weather,
       mapVotes: Object.fromEntries(
         Object.keys(MAPS).map((id) => [
           id,

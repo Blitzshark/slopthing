@@ -13,7 +13,7 @@ const actor = (id, team, x = 0) => ({
   roundDeaths: 0,
 });
 test("rounds last 120 seconds or end when either team reaches 50 kills", () => {
-  const r = roundController(),
+  const r = roundController({ map: "training" }),
     a = actor("a", 0),
     b = actor("b", 1, 20),
     ally = actor("c", 0);
@@ -33,7 +33,7 @@ test("rounds last 120 seconds or end when either team reaches 50 kills", () => {
   assert.equal(a.roundKills, 0);
 });
 test("Secure captures, pauses while contested and awards the point leader at the timer", () => {
-  const r = roundController(),
+  const r = roundController({ map: "training" }),
     a = actor("a", 0),
     b = actor("b", 1, 20);
   r.start(0, [a, b], "secure");
@@ -50,7 +50,7 @@ test("Secure captures, pauses while contested and awards the point leader at the
   assert.equal(r.state.reason, "TIME LIMIT");
 });
 test("lobby players do not capture, score kills or accumulate reward participation", () => {
-  const r = roundController(),
+  const r = roundController({ map: "training" }),
     a = actor("a", 0),
     b = actor("b", 1, 20);
   a.inLobby = true;

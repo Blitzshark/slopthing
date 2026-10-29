@@ -1,3 +1,4 @@
+import { weaponPose } from "./weapon-poses.js";
 import { reloadPose } from "./reloads.js";
 import { finishApplicator } from "./skin-materials.js";
 import { BUNDLE, weaponCategory, WEAPON_IDS } from "./catalog.js";
@@ -20,6 +21,14 @@ export async function loadPistol() {
       "shotgun",
       "bazooka",
       "missile",
+      "c4",
+      "grenade",
+      "range-grenade",
+      "truck",
+      "gun-case",
+      "gun-case-weapons",
+      "ammo-rifle",
+      "ammo-pistol",
       ...BUNDLE.map((w) => w.id),
     ].map(async (id) => {
       const response = await fetch("/assets/" + id + ".json");
@@ -29,57 +38,6 @@ export async function loadPistol() {
       );
     }),
   );
-}
-function utilityModel(id) {
-  const root = new T.Group(),
-    steel = new T.MeshStandardMaterial({
-      color: 0x828e96,
-      metalness: 0.85,
-      roughness: 0.23,
-    }),
-    grip = new T.MeshStandardMaterial({ color: 0x25352d, roughness: 0.75 });
-  const add = (geometry, mat, x, y, z) => {
-    const m = new T.Mesh(geometry, mat);
-    m.position.set(x, y, z);
-    root.add(m);
-    return m;
-  };
-  if (id === "axe") {
-    add(new T.BoxGeometry(0.035, 0.035, 0.38), grip, 0, 0.08, -0.12);
-    add(new T.BoxGeometry(0.18, 0.16, 0.025), steel, 0.045, 0.1, -0.3);
-    add(
-      new T.CylinderGeometry(0.024, 0.024, 0.12, 8),
-      grip,
-      0,
-      0.08,
-      0.04,
-    ).rotation.x = Math.PI / 2;
-  } else if (id === "knife") {
-    add(new T.BoxGeometry(0.04, 0.055, 0.13), grip, 0, 0.07, 0.015);
-    add(new T.BoxGeometry(0.12, 0.025, 0.03), steel, 0, 0.09, -0.06);
-    const blade = add(new T.ConeGeometry(0.045, 0.26, 3), steel, 0, 0.1, -0.2);
-    blade.rotation.x = -Math.PI / 2;
-    blade.scale.z = 0.15;
-  } else {
-    add(
-      new T.CylinderGeometry(0.055, 0.05, 0.14, 12),
-      id === "flash" ? steel : grip,
-      0,
-      0.09,
-      -0.04,
-    );
-    add(new T.BoxGeometry(0.025, 0.025, 0.1), steel, 0, 0.175, -0.03);
-    const pin = add(
-      new T.TorusGeometry(0.024, 0.004, 6, 12),
-      steel,
-      0.035,
-      0.17,
-      -0.02,
-    );
-    pin.rotation.y = Math.PI / 2;
-  }
-  root.userData.muzzle = [0, 0.1, -0.3];
-  return root;
 }
 function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
   const variant =
@@ -118,11 +76,12 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       handgun ? "Glock19" : "AKM_model",
     );
     if (sourceWeapon) sourceWeapon.visible = false;
-    staticModel = ["knife", "grenade", "flash", "axe"].includes(id)
-      ? utilityModel(id)
-      : templates[variant].clone(true);
+    staticModel = templates[variant].clone(true);
+    if (id === "grenade") staticModel.position.set(0, 0.065, 0.02);
     group.add(staticModel);
   }
+  const bounds = staticModel ? new T.Box3().setFromObject(staticModel) : null;
+  const profile = weaponPose(id, bounds?.max.z, bounds?.max.y);
   const originalArms = model.getObjectByName("ArmModel");
   if (originalArms) originalArms.visible = false;
   let sync = () => {},
@@ -161,13 +120,36 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
           lower = arms.getObjectByName("LowerArm" + suffix),
           hand = arms.getObjectByName("Hand" + suffix);
         if (!hand) continue;
-        const wrist = hand.getWorldPosition(new T.Vector3()),
+        const wrist = staticModel
+            ? group.localToWorld(
+                new T.Vector3(...(side === "R" ? profile.right : profile.left)),
+              )
+            : hand.getWorldPosition(new T.Vector3()),
           q = hand.getWorldQuaternion(new T.Quaternion()),
           sign = side === "R" ? 1 : -1;
         const shoulder = camera.localToWorld(
             new T.Vector3(sign * 0.29, -0.46, 0.04),
           ),
           pole = camera.localToWorld(new T.Vector3(sign * 0.46, -0.57, 0.04));
+        if (
+          side === "L" &&
+          id === "shotgun" &&
+          !reloading &&
+          shotAge > 0.18 &&
+          shotAge < 0.65
+        ) {
+          wrist.add(
+            group
+              .localToWorld(
+                new T.Vector3(
+                  0,
+                  0,
+                  Math.sin(((shotAge - 0.18) / 0.47) * Math.PI) * 0.065,
+                ),
+              )
+              .sub(group.localToWorld(new T.Vector3())),
+          );
+        }
         if (side === "L" && reloading) {
           const delta = group
             .localToWorld(new T.Vector3(...reloading.hand))
@@ -177,7 +159,16 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
             payload.position
               .copy(group.worldToLocal(wrist.clone()))
               .add(new T.Vector3(0, 0.025, -0.015));
-            payload.rotation.set(0, 0, id === "akm" ? 0.25 : 0);
+            payload.rotation.set(
+              category === "Launcher" ? -Math.PI / 2 : 0,
+              0,
+              id === "akm" ? 0.25 : 0,
+            );
+            if (category === "Launcher")
+              payload.position.lerp(
+                new T.Vector3(0, 0.12, 0.36),
+                reloading.insert || 0,
+              );
           }
         }
         solveArm(upper, lower, hand, shoulder, wrist, pole, q);
@@ -236,13 +227,15 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     if (key === signature) return;
     signature = key;
     setup = next;
+    profile.aimY = profile.sightY + (setup.optic === "none" ? 0 : 0.025);
     if (attached) {
       group.remove(attached);
       attached.traverse((o) => o.geometry?.dispose());
     }
-    const result = ["knife", "grenade", "flash", "axe"].includes(id)
-      ? { group: new T.Group(), extension: 0 }
-      : attachmentModel(id, setup, baseMuzzle);
+    const result =
+      id === "grenade"
+        ? { group: new T.Group(), extension: 0 }
+        : attachmentModel(id, setup, baseMuzzle, profile);
     attached = result.group;
     group.add(attached);
     muzzle.position.copy(baseMuzzle);
@@ -254,7 +247,7 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       const materials = Array.isArray(mesh.material)
         ? mesh.material
         : [mesh.material];
-      if (materials.some((m) => /scope|sights/i.test(m.name)))
+      if (materials.every((m) => /scope|optic|lens/i.test(m.name)))
         mesh.visible = setup.optic === "none";
     });
   }
@@ -267,7 +260,13 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     if (o.isMesh) weaponMeshes.push(o);
   });
   const finish = finishApplicator(weaponMeshes);
-  finish.apply(variant === "bazooka" ? "steel" : cosmetics.finish || "steel");
+  finish.apply(
+    variant === "bazooka"
+      ? "steel"
+      : cosmetics.finishes
+        ? cosmetics.finishes[id] || "steel"
+        : cosmetics.finish || "steel",
+  );
   const payload = new T.Group();
   payload.name = "Reload payload";
   group.add(payload);
@@ -295,6 +294,20 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     ammoMat,
   );
   payload.add(ammo);
+  if (category === "Launcher") {
+    ammo.geometry.dispose();
+    ammo.geometry = new T.CylinderGeometry(0.024, 0.024, 0.28, 12);
+    const nose = new T.Mesh(new T.ConeGeometry(0.025, 0.085, 12), brassMat);
+    nose.position.y = 0.182;
+    payload.add(nose);
+    const collar = new T.Mesh(
+      new T.CylinderGeometry(0.03, 0.03, 0.025, 12),
+      brassMat,
+    );
+    collar.position.y = -0.13;
+    payload.add(collar);
+  }
+
   if (id === "rev38" || id === "rev44") {
     ammo.visible = false;
     for (let i = 0; i < 6; i++) {
@@ -312,6 +325,11 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
   function setReload(progress) {
     reloading = progress >= 0 && progress < 1 ? reloadPose(id, progress) : null;
     payload.visible = !!reloading?.payload;
+    if (id === "rpg")
+      staticModel?.traverse((o) => {
+        if (o.isMesh && /Rocket_mat/i.test(o.material?.name))
+          o.visible = !reloading || progress > 0.79;
+      });
   }
 
   let current = null,
@@ -342,6 +360,7 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
   return {
     group,
     variant,
+    profile,
     setReload,
     payloadAt(wrist) {
       if (payload.visible)
@@ -517,8 +536,8 @@ export function createViewmodel(camera) {
       shotAt = inspectAt = reloadAt = -10;
       ads = 0;
     },
-    setCosmetics(finishId, models = {}, local = false) {
-      cosmetics = { finish: finishId || "steel", models };
+    setCosmetics(finishId, models = {}, local = false, finishes) {
+      cosmetics = { finish: finishId || "steel", models, finishes };
       if (local) localLook = cosmetics;
       for (const id of Object.keys(rigs)) {
         const variant =
@@ -529,7 +548,7 @@ export function createViewmodel(camera) {
           delete rigs[id];
           ensure(id);
         }
-        rigs[id].finish(cosmetics.finish);
+        rigs[id].finish(finishes ? finishes[id] || "steel" : cosmetics.finish);
       }
     },
     configure(loadouts) {
@@ -596,36 +615,36 @@ export function createViewmodel(camera) {
       const inspect = inspectPose(selected, now - inspectAt),
         reload = reloadPose(selected, (now - reloadAt) / reloadDuration);
       pose.position.set(
-        T.MathUtils.lerp(0.17, 0, ads) -
+        T.MathUtils.lerp(
+          rigs[selected].profile.hip[0],
+          -rigs[selected].profile.sightX,
+          ads,
+        ) -
           swayX * 0.3 +
           inspect.position[0] +
           reload.position[0],
         T.MathUtils.lerp(
-          -0.22,
-          selected === "sniper"
-            ? -0.19
-            : selected === "shotgun"
-              ? -0.13
-              : -0.145,
+          rigs[selected].profile.hip[1],
+          -(rigs[selected].profile.aimY || rigs[selected].profile.sightY),
           ads,
         ) +
           Math.cos(phase * 2) * 0.003 * moving +
           swayY * 0.2 +
           inspect.position[1] +
           reload.position[1],
-        T.MathUtils.lerp(-0.55, -0.4, ads) +
+        T.MathUtils.lerp(
+          rigs[selected].profile.hip[2],
+          rigs[selected].profile.hip[2] + 0.05,
+          ads,
+        ) +
           kick * 0.035 +
           inspect.position[2] +
           reload.position[2],
       );
       pose.rotation.set(
-        (["knife", "axe"].includes(selected) && shot >= 0 && shot < 0.45
-          ? Math.sin((shot / 0.45) * Math.PI) * -0.65
-          : selected === "grenade" || selected === "flash"
-            ? shot >= 0 && shot < 0.6
-              ? Math.sin((shot / 0.6) * Math.PI) * -0.8
-              : 0
-            : 0) +
+        (selected === "grenade" && shot >= 0 && shot < 0.6
+          ? Math.sin((shot / 0.6) * Math.PI) * -0.8
+          : 0) +
           sprint * 0.26 +
           kick * 0.035 +
           Math.sin(phase) * 0.004 * moving +
@@ -870,12 +889,12 @@ export function createPlayer(bot = false) {
                 : null,
             handOffset = reload?.hand || [0, 0, 0];
           const local = new T.Vector3(
-            side === "Right" ? 0.025 : -0.08 + handOffset[0],
-            side === "Right" ? -0.065 : -0.07 + handOffset[1],
-            side === "Right" ? 0.04 : -0.16 + handOffset[2],
+            ...(side === "Right"
+              ? current.profile.right
+              : current.profile.left),
           );
-          local.applyEuler(current.group.rotation).add(current.group.position);
-          const wrist = group.localToWorld(local),
+          if (side === "Left") local.add(new T.Vector3(...handOffset));
+          const wrist = current.group.localToWorld(local),
             shoulder = upper.getWorldPosition(new T.Vector3()),
             pole = group.localToWorld(new T.Vector3(sign * 0.48, 1.03, 0.05));
           const q = current.group

@@ -22,7 +22,8 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
   }
   function isSpectating() {
     return (
-      !!self.inLobby || self.health <= 0 || snapshot.phase === "intermission"
+      !!self.spectating ||
+      (!self.inLobby && (self.health <= 0 || snapshot.phase === "intermission"))
     );
   }
   function selectValid() {
@@ -57,11 +58,15 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
       preferred = mode;
       send({ type: "vote", mode });
     };
+  $("spectate-match").onclick = () =>
+    send({ type: "spectate", enabled: !self.spectating });
   $("launch-nuke").onclick = () => send({ type: "nuke" });
   $("activate-ultimate").onclick = () => send({ type: "ultimate" });
   let votedMap = null;
   for (const container of [$("map-vote"), $("result-map-vote")])
-    for (const [id, map] of Object.entries(MAPS)) {
+    for (const [id, map] of Object.entries(MAPS).filter(
+      ([id]) => id !== "training",
+    )) {
       const b = document.createElement("button");
       b.dataset.map = id;
       b.title = map.description;
@@ -100,6 +105,9 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     document.body.classList.toggle("lobby", !!self.inLobby);
     document.body.classList.toggle("spectating", spectating);
     $("lobby-panel").hidden = !self.inLobby;
+    $("spectate-match").textContent = self.spectating
+      ? "BACK TO TRAINING"
+      : "SPECTATE MATCH";
     $("spectator-panel").hidden = !spectating;
     $("leave-round").hidden = !!self.inLobby;
     const time =
@@ -117,6 +125,8 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
         : snapshot.mode === "secure"
           ? "SECURE"
           : "TEAM DEATHMATCH";
+    $("blue-score").hidden = $("red-score").hidden =
+      !!self.inLobby && !self.spectating;
     $("blue-score").textContent =
       snapshot.mode === "secure"
         ? snapshot.points?.[0] || 0
@@ -148,7 +158,9 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     $("open-gunsmith").title = self.inLobby
       ? "Edit saved weapon builds"
       : "Return to lobby to edit builds";
-    $("map-label").textContent = MAPS[snapshot.mapId]?.name || "";
+    $("map-label").textContent =
+      (MAPS[snapshot.mapId]?.name || "") +
+      (snapshot.weather ? " · " + snapshot.weather.label : "");
     for (const b of document.querySelectorAll("[data-map]")) {
       b.classList.toggle("selected", b.dataset.map === votedMap);
       b.textContent =
@@ -158,7 +170,9 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     }
     const bomb = snapshot.bomb;
     $("bomb-status").hidden =
-      snapshot.mode !== "bomb" || snapshot.phase !== "active";
+      (self.inLobby && !self.spectating) ||
+      snapshot.mode !== "bomb" ||
+      snapshot.phase !== "active";
     $("bomb-status").textContent = !bomb
       ? ""
       : bomb.armed
@@ -190,18 +204,28 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     $("launch-nuke").disabled =
       self.health <= 0 || snapshot.phase !== "active" || !!snapshot.nuke;
     $("launch-nuke").textContent = `${keyLabel("nuke")} · LAUNCH NUKE`;
-    $("nuke-warning").hidden = !snapshot.nuke;
+    $("nuke-warning").hidden =
+      (self.inLobby && !self.spectating) || !snapshot.nuke;
     $("nuke-warning").textContent = snapshot.nuke
       ? `NUCLEAR STRIKE · ${Math.max(0, snapshot.nuke.remaining - (now - received)).toFixed(1)}s`
       : "";
     $("secure-status").hidden =
-      snapshot.mode !== "secure" || snapshot.phase !== "active";
+      (self.inLobby && !self.spectating) ||
+      snapshot.mode !== "secure" ||
+      snapshot.phase !== "active";
     $("secure-status").textContent = snapshot.contested
       ? "SECURE · CONTESTED"
       : snapshot.owner === null
         ? `SECURE · CAPTURING ${Math.round(Math.abs(snapshot.control || 0) * 100)}%`
         : `${snapshot.owner === 0 ? "BLUE" : "RED"} CONTROLS THE ZONE`;
-    const ended = snapshot.phase === "intermission";
+    if (self.inLobby && !self.spectating) {
+      $("round-mode").textContent = "TRAINING RANGE";
+      $("round-time").textContent = "LOBBY";
+      $("round-condition").textContent = "PRACTICE · JOIN WHEN READY";
+      $("map-label").textContent = "TRAINING RANGE · DAYTIME";
+    }
+    const ended =
+      snapshot.phase === "intermission" && (!self.inLobby || self.spectating);
     $("round-result").hidden = !ended;
     if (ended) {
       $("round-winner").textContent =

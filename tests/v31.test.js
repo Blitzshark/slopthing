@@ -72,7 +72,10 @@ test("each spawn receives exactly three distinct firearms and rejects unowned gu
   await until(() => p.seq === 1);
   assert.equal(p.weapon, before);
   input(c, { weapon: "knife" });
-  await until(() => p.weapon === "knife");
+  await wait(40);
+  assert.equal(p.weapon, before);
+  input(c, { weapon: "grenade" });
+  await until(() => p.weapon === "grenade");
 });
 test("empty guns auto reload while utility ammunition remains finite", async (t) => {
   const { game, port } = await fixture(t, { bots: 0 }),
@@ -230,7 +233,7 @@ test("Bryan has unlimited crate credits without affecting other accounts", async
   }
 });
 
-test("melee attacks hit at close range and a thrown grenade has authoritative splash damage", async (t) => {
+test("a thrown grenade retains authoritative splash damage after melee removal", async (t) => {
   const { game, port } = await fixture(t, {
       bots: 0,
       roundOptions: { map: "training" },
@@ -239,11 +242,6 @@ test("melee attacks hit at close range and a thrown grenade has authoritative sp
     b = await client(port),
     p = game.players.get(a.id),
     enemy = game.players.get(b.id);
-  Object.assign(p, { x: -25, z: 20, weapon: "axe", ammo: 1, nextFire: 0 });
-  Object.assign(enemy, { x: -25, z: 18.2 });
-  input(a, { weapon: "axe", fire: true, pitch: -0.12 });
-  await until(() => enemy.health < 100);
-  assert.equal(p.ammo, 1);
   Object.assign(p, {
     x: -25,
     z: 20,

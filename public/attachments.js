@@ -1,11 +1,74 @@
+import { WEAPON_IDS } from "./catalog.js";
 export const SLOTS = {
   optic: "Optic",
+  stock: "Stock",
+  laser: "Laser",
+  rearGrip: "Rear Grip",
+  perk: "Perk",
   muzzle: "Muzzle",
   barrel: "Barrel",
-  magazine: "Magazine",
+  magazine: "Ammunition",
   grip: "Underbarrel",
 };
 export const OPTIONS = {
+  stock: {
+    none: { name: "Default stock", description: "Standard handling" },
+    light: {
+      name: "OWC Skeleton Stock",
+      description: "Faster movement and aim · more recoil",
+      mobility: 1.05,
+      ads: 0.9,
+      recoil: 1.12,
+    },
+    steady: {
+      name: "RTC Steady Stock",
+      description: "Better control · slower movement",
+      recoil: 0.85,
+      mobility: 0.96,
+    },
+  },
+  laser: {
+    none: { name: "No laser", description: "No visible aiming laser" },
+    tactical: {
+      name: "OWC Laser - Tactical",
+      description: "Faster aim · tighter spread",
+      ads: 0.9,
+      spread: 0.85,
+    },
+    hip: {
+      name: "MIP Laser 5mW",
+      description: "Tighter hip-fire spread",
+      spread: 0.7,
+    },
+  },
+  rearGrip: {
+    none: { name: "Default grip", description: "Standard handling" },
+    stippled: {
+      name: "Stippled Grip Tape",
+      description: "Faster aim · less stability",
+      ads: 0.88,
+      recoil: 1.08,
+    },
+    rubber: {
+      name: "Rubberized Grip Tape",
+      description: "Better recoil control · slower aim",
+      recoil: 0.85,
+      ads: 1.06,
+    },
+  },
+  perk: {
+    none: { name: "No perk", description: "Standard handling" },
+    sleight: {
+      name: "Sleight of Hand",
+      description: "Faster reload",
+      reload: 0.9,
+    },
+    recon: {
+      name: "Recon",
+      description: "Improved scoped handling",
+      ads: 0.95,
+    },
+  },
   optic: {
     none: {
       name: "Factory sights",
@@ -110,21 +173,20 @@ export const OPTIONS = {
 };
 export function sanitizeSetup(raw) {
   const result = {};
+  let count = 0;
   for (const slot of Object.keys(SLOTS)) {
     const value = raw?.[slot];
     result[slot] =
       typeof value === "string" && Object.hasOwn(OPTIONS[slot], value)
         ? value
         : "none";
+    if (result[slot] !== "none" && ++count > 5) result[slot] = "none";
   }
   return result;
 }
 export function sanitizeLoadouts(raw) {
   return Object.fromEntries(
-    ["pistol", "akm", "sniper", "shotgun"].map((id) => [
-      id,
-      sanitizeSetup(raw?.[id]),
-    ]),
+    WEAPON_IDS.map((id) => [id, sanitizeSetup(raw?.[id])]),
   );
 }
 export function applyAttachments(base, raw) {
@@ -136,7 +198,7 @@ export function applyAttachments(base, raw) {
       ads: base.ads ?? 0.16,
       mobility: 1,
       zoom: base.zoom ?? 1.25,
-      suppressed: false,
+      suppressed: base.suppressed || false,
     };
   for (const [slot, value] of Object.entries(setup)) {
     const mod = OPTIONS[slot][value];
@@ -151,7 +213,10 @@ export function applyAttachments(base, raw) {
       if (mod[key]) s[key] *= mod[key];
     if (mod.zoom) s.zoom = mod.zoom;
     if (mod.capacity)
-      s.magazine = Math.max(1, Math.round(base.magazine * mod.capacity));
+      s.magazine = Math.max(
+        mod.capacity > 1 ? base.magazine + 1 : 1,
+        Math.round(base.magazine * mod.capacity),
+      );
     if (mod.suppressed) s.suppressed = true;
   }
   return s;

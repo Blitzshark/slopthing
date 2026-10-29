@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sanitizeLoadouts, sanitizeSetup } from "../public/attachments.js";
 import { WEAPONS, weaponStats } from "../public/shared.js";
-test("five attachment slots validate unknown and inherited values", () => {
+test("attachment slots validate unknown and inherited values", () => {
   const setup = sanitizeSetup({
     optic: "constructor",
     muzzle: "suppressor",
@@ -11,7 +11,7 @@ test("five attachment slots validate unknown and inherited values", () => {
     grip: "vertical",
     damage: 9999,
   });
-  assert.equal(Object.keys(setup).length, 5);
+  assert.equal(Object.keys(setup).length, 9);
   assert.equal(setup.optic, "none");
   assert.equal(setup.barrel, "none");
   assert.equal(setup.muzzle, "suppressor");
@@ -38,4 +38,18 @@ test("attachments provide capacity, handling and range trade-offs without changi
   const fast = weaponStats("pistol", { magazine: "fast" });
   assert.ok(fast.magazine < 12 && fast.reload < 1.9);
   assert.equal(weaponStats("sniper").zoom, 6);
+});
+test("nine categories still enforce exactly five equipped attachments", () => {
+  const full = sanitizeSetup({
+    optic: "reflex",
+    stock: "light",
+    laser: "tactical",
+    rearGrip: "stippled",
+    perk: "sleight",
+    muzzle: "suppressor",
+    barrel: "long",
+    magazine: "extended",
+    grip: "vertical",
+  });
+  assert.equal(Object.values(full).filter((v) => v !== "none").length, 5);
 });

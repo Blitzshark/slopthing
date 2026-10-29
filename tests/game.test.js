@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import WebSocket from "ws";
 import { createGameServer } from "../server.js";
-import { move, spawn, STEP, WEAPON, raySphere, aim } from "../public/shared.js";
+import {
+  move,
+  spawn,
+  STEP,
+  WEAPON,
+  WEAPONS,
+  raySphere,
+  aim,
+} from "../public/shared.js";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(check, timeout = 3000) {
   const start = Date.now();
@@ -138,7 +146,7 @@ test("server validates movement, firing cadence, reload, hits and auto-respawn",
   assert.equal(p.ammo, WEAPON.magazine - 3);
   await until(() => target.health === 100);
   assert.equal(target.ammo, WEAPON.magazine);
-  assert.ok(b.events.some((e) => e.type === "respawn"));
+  await until(() => b.events.some((e) => e.type === "respawn"));
   await until(() => p.ammo === WEAPON.magazine);
   assert.equal(p.reloadUntil, 0);
   assert.ok(a.events.filter((e) => e.type === "shot").length === 3);
@@ -217,7 +225,8 @@ test("players can defeat the training bot and it resets for the next fight", asy
   );
   Object.assign(p, { x: 0, z: 12 });
   await until(() => bot.health === 100, 5000);
-  assert.equal(bot.ammo, WEAPON.magazine);
+  assert.equal(bot.ammo, WEAPONS[bot.weapon].magazine);
+  assert.notEqual(bot.weapon, "pistol");
   assert.equal(bot.target, null);
 });
 test("converted pistol preserves the supplied mesh and batches material draws", async () => {
@@ -424,5 +433,111 @@ test("new Quaternius long guns preserve both complete uploaded meshes", async ()
       ),
       vertices,
     );
+  }
+});
+test("uploaded firearm catalog has unique models and only one RPG", async () => {
+  const { BUNDLE, WEAPON_IDS } = await import("../public/catalog.js"),
+    { readFile } = await import("node:fs/promises");
+  assert.equal(WEAPON_IDS.length, 18);
+  assert.equal(new Set(WEAPON_IDS).size, 18);
+  assert.equal(WEAPON_IDS.filter((id) => id === "rpg").length, 1);
+  const hashes = [];
+  for (const w of BUNDLE) {
+    const asset = JSON.parse(
+      await readFile(
+        new URL("../public/assets/" + w.id + ".json", import.meta.url),
+        "utf8",
+      ),
+    );
+    hashes.push(asset.object.userData.sha256);
+    assert.ok(asset.geometries.length);
+    for (const image of asset.images || []) {
+      assert.ok(image.url.startsWith("/assets/textures/"));
+      await readFile(new URL("../public" + image.url, import.meta.url));
+    }
+  }
+  assert.equal(new Set(hashes).size, BUNDLE.length);
+});
+test("RPG direct hits explode, damage nearby opponents and spend one round", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    b = await connect(game.server.address().port),
+    p = game.players.get(a.id),
+    nearby = game.players.get(b.id),
+    dummy = game.entities.get("dummy-1");
+  Object.assign(p, { x: -13, z: -3 });
+  Object.assign(nearby, { x: -11, z: -8 });
+  command(a, { weapon: "rpg", fire: true, pitch: Math.atan2(-0.75, 5) });
+  await until(() => a.events.some((e) => e.type === "explosion"));
+  assert.equal(p.ammo, 0);
+  assert.equal(dummy.health, 0);
+  assert.ok(nearby.health < 100 && nearby.health > 0);
+  assert.equal(
+    a.events.filter((e) => e.type === "shot" && e.weapon === "rpg").length,
+    1,
+  );
+});
+test("bot randomizes its gun on every respawn and advertises firing animation state", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id),
+    bot = game.entities.get("training-bot");
+  let previous = "pistol";
+  for (let i = 0; i < 6; i++) {
+    bot.health = 0;
+    bot.respawnAt = 0;
+    await until(() => bot.health === 100);
+    assert.notEqual(bot.weapon, previous);
+    assert.ok(WEAPONS[bot.weapon]);
+    assert.equal(bot.ammo, WEAPONS[bot.weapon].magazine);
+    previous = bot.weapon;
+  }
+  bot.weapon = "pistol";
+  bot.ammo = 12;
+  Object.assign(p, { x: 24, z: -10 });
+  await until(() => bot.shotCount > 0, 4000);
+  await until(() =>
+    a.events.some(
+      (e) =>
+        e.type === "state" &&
+        e.entities.some((e) => e.id === bot.id && e.shotCount > 0),
+    ),
+  );
+});
+test("imported gun muzzles align to their forward axis and rifle barrels face away from stocks", async () => {
+  const { BUNDLE } = await import("../public/catalog.js"),
+    { readFile } = await import("node:fs/promises");
+  for (const w of BUNDLE) {
+    const j = JSON.parse(
+      await readFile(
+        new URL("../public/assets/" + w.id + ".json", import.meta.url),
+        "utf8",
+      ),
+    );
+    let front = Infinity;
+    for (const g of j.geometries) {
+      const a = g.data.attributes.position.array;
+      for (let i = 2; i < a.length; i += 3) front = Math.min(front, a[i]);
+    }
+    assert.ok(Math.abs(front - j.object.userData.muzzle[2]) < 1e-6);
+    assert.equal(j.object.userData.forward, "-Z");
+    if (["m21", "mk14", "mpx"].includes(w.id)) {
+      const center = (name) => {
+        const m = j.materials.find((m) => m.name.includes(name)),
+          o = j.object.children.find((o) => o.material === m.uuid),
+          a = j.geometries.find((g) => g.uuid === o.geometry).data.attributes
+            .position.array;
+        let z = 0;
+        for (let i = 2; i < a.length; i += 3) z += a[i];
+        return z / (a.length / 3);
+      };
+      assert.ok(center("Barrel") < center("Stock"));
+    }
   }
 });

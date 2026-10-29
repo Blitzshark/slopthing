@@ -1,9 +1,11 @@
-import { sanitizeLoadouts } from "./public/attachments.js";
+import { BUNDLE } from "./public/catalog.js";
+import { readdirSync } from "node:fs";
+import { sanitizeLoadouts, sanitizeSetup } from "./public/attachments.js";
 import { DUMMIES, COMBAT_ZONE, inCombat, wallHit } from "./public/training.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomInt } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import {
   STEP,
@@ -17,6 +19,16 @@ import {
 } from "./public/shared.js";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const routes = new Map([
+  ...BUNDLE.map((w) => [
+    "/assets/" + w.id + ".json",
+    ["public/assets/" + w.id + ".json", "application/json"],
+  ]),
+  ...readdirSync(root + "public/assets/textures")
+    .filter((f) => f.endsWith(".png"))
+    .map((f) => [
+      "/assets/textures/" + f,
+      ["public/assets/textures/" + f, "image/png"],
+    ]),
   ...["akm", "glock", "arms", "human", "sniper", "shotgun"].map((id) => [
     "/assets/" + id + ".json",
     ["public/assets/" + id + ".json", "application/json"],
@@ -40,6 +52,8 @@ const routes = new Map([
     "attachments.js",
     "gunsmith.js",
     "weapon-parts.js",
+    "catalog.js",
+    "rig-motion.js",
   ].map((f) => ["/" + f, ["public/" + f, "text/javascript"]]),
   ["/style.css", ["public/style.css", "text/css"]],
   [
@@ -96,7 +110,7 @@ export function createGameServer() {
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
-        JSON.stringify({ ok: true, version: "2.3.0", players: players.size }),
+        JSON.stringify({ ok: true, version: "2.4.0", players: players.size }),
       );
     }
     const entry = routes.get(req.url?.split("?")[0]);
@@ -107,6 +121,7 @@ export function createGameServer() {
     try {
       const compressed =
         entry[0].startsWith("public/assets/") &&
+        entry[0].endsWith(".json") &&
         !entry[0].endsWith("pistol.json") &&
         /\bgzip\b/.test(req.headers["accept-encoding"] || "");
       const data = await readFile(root + entry[0] + (compressed ? ".gz" : ""));
@@ -155,6 +170,7 @@ export function createGameServer() {
     const spec = weaponStats(p.weapon, p.attachments?.[p.weapon]);
     if (p.health <= 0 || p.reloadUntil || time < p.nextFire || !p.ammo) return;
     p.ammo--;
+    p.shotCount = (p.shotCount || 0) + 1;
     p.nextFire = time + spec.interval;
     const direction = aim(p.yaw, p.pitch);
     if (bot) {
@@ -188,10 +204,65 @@ export function createGameServer() {
         range: spec.range,
         pellet,
         suppressed: spec.suppressed,
+        explosive: !!spec.explosive,
+        blast: spec.blast || 0,
       };
       bullets.push(bullet);
       broadcast({ type: "shot", ...bullet });
     }
+  }
+  function explode(b, pos, direct) {
+    const radius = b.blast || 6;
+    for (const target of [...players.values(), ...entities.values()]) {
+      if (target.health <= 0 || (b.bot && (target.kind || !inCombat(target))))
+        continue;
+      if (target.kind === "bot" && !inCombat(players.get(b.owner) || {}))
+        continue;
+      const center = { x: target.x, y: target.y + 0.9, z: target.z },
+        distance = Math.hypot(
+          center.x - pos.x,
+          center.y - pos.y,
+          center.z - pos.z,
+        );
+      if (distance > radius) continue;
+      const direction = {
+        x: (center.x - pos.x) / (distance || 1),
+        y: (center.y - pos.y) / (distance || 1),
+        z: (center.z - pos.z) / (distance || 1),
+      };
+      if (
+        wallHit(
+          {
+            ...pos,
+            x: pos.x + direction.x * 0.04,
+            y: pos.y + direction.y * 0.04,
+            z: pos.z + direction.z * 0.04,
+          },
+          direction,
+          Math.max(0, distance - 0.1),
+        ) !== null
+      )
+        continue;
+      const damage =
+        (b.bot ? 18 : b.damage) *
+        (target.id === direct ? 1 : 1 - distance / radius) *
+        (target.id === b.owner ? 0.5 : 1);
+      target.health = Math.max(0, Math.round(target.health - damage));
+      if (!target.health) {
+        target.respawnAt = time + (target.kind === "bot" ? 4 : 2);
+        target.reloadUntil = 0;
+      }
+      broadcast({
+        type: "impact",
+        id: b.id,
+        pos,
+        target: target.id,
+        owner: b.owner,
+        head: false,
+        dead: target.health === 0,
+      });
+    }
+    broadcast({ type: "explosion", id: b.id, pos, radius, owner: b.owner });
   }
   wss.on("connection", (ws, req) => {
     const origin = req.headers.origin;
@@ -303,8 +374,12 @@ export function createGameServer() {
       jumpHeld: p.jumpHeld,
       health: p.health,
       ammo: p.ammo,
+      shotCount: p.shotCount || 0,
       weapon: p.weapon || "pistol",
-      attachments: p.attachments || sanitizeLoadouts(null),
+      attachments: {
+        [p.weapon || "pistol"]:
+          p.attachments?.[p.weapon || "pistol"] || sanitizeSetup(null),
+      },
       ammoByWeapon: Object.fromEntries(
         Object.keys(WEAPONS).map((id) => [
           id,
@@ -365,7 +440,13 @@ export function createGameServer() {
       if (e.health <= 0) {
         if (time >= e.respawnAt) {
           e.health = 100;
-          e.ammo = WEAPON.magazine;
+          if (e.kind === "bot") {
+            const pool = Object.keys(WEAPONS).filter(
+              (id) => id !== (e.weapon || "pistol"),
+            );
+            e.weapon = pool[randomInt(pool.length)];
+          }
+          e.ammo = weaponStats(e.weapon).magazine;
           e.reloadUntil = 0;
           e.target = null;
           e.reactionAt = time + 1.2;
@@ -391,7 +472,10 @@ export function createGameServer() {
         e.reactionAt = time + 1.2;
       }
       const oldX = e.x;
-      e.x = 25 + Math.sin(time * 0.65) * 3;
+      e.x += Math.max(
+        -1.8 * STEP,
+        Math.min(1.8 * STEP, 25 + Math.sin(time * 0.65) * 3 - e.x),
+      );
       e.vx = (e.x - oldX) / STEP;
       const dx = target.x - e.x,
         dz = target.z - e.z;
@@ -401,10 +485,11 @@ export function createGameServer() {
         Math.hypot(dx, dz),
       );
       if (e.reloadUntil && time >= e.reloadUntil) {
-        e.ammo = WEAPON.magazine;
+        e.ammo = weaponStats(e.weapon).magazine;
         e.reloadUntil = 0;
       }
-      if (!e.ammo && !e.reloadUntil) e.reloadUntil = time + WEAPON.reload;
+      if (!e.ammo && !e.reloadUntil)
+        e.reloadUntil = time + weaponStats(e.weapon).reload;
       const origin = { x: e.x, y: 1.62, z: e.z },
         distance = Math.hypot(dx, dz);
       if (
@@ -413,7 +498,11 @@ export function createGameServer() {
         wallHit(origin, aim(e.yaw, e.pitch), distance) === null
       ) {
         fire(e, true);
-        e.nextFire = time + 0.95;
+        const spec = weaponStats(e.weapon);
+        if (spec.automatic) {
+          e.burst = (e.burst || 0) + 1;
+          e.nextFire = time + (e.burst % 3 ? 0.18 : 1.4);
+        } else e.nextFire = time + Math.max(0.9, spec.interval * 1.4);
       }
     }
     for (let i = bullets.length - 1; i >= 0; i--) {
@@ -456,12 +545,22 @@ export function createGameServer() {
         y: start.y + b.direction.y * nearest,
         z: start.z + b.direction.z * nearest,
       };
+      if (
+        b.explosive &&
+        (victim || obstruction !== null || pos.y < 0 || b.distance > b.range)
+      ) {
+        explode(b, pos, victim?.id);
+        bullets.splice(i, 1);
+        continue;
+      }
       if (victim) {
         victim.health = Math.max(
           0,
           victim.health -
             (b.bot
-              ? 12
+              ? WEAPONS[b.weapon].pellets
+                ? 3
+                : 12
               : b.damage *
                 (head ? 2 : 1) *
                 (b.weapon === "shotgun"

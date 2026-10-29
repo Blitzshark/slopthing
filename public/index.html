@@ -63,19 +63,43 @@
         <h1 id="gunsmith-title">GUNSMITH</h1>
         <button id="close-gunsmith" type="button">CLOSE</button>
       </header>
-      <p>
-        Build each weapon with up to five attachments. Select a weapon to
-        preview its setup.
-      </p>
-      <nav id="gunsmith-weapons" aria-label="Weapons"></nav>
-      <div id="attachment-count"></div>
-      <div class="gunsmith-columns">
-        <div id="attachment-slots"></div>
-        <div id="attachment-stats"></div>
+      <div class="gunsmith-layout">
+        <aside class="weapon-armory">
+          <select id="weapon-filter" aria-label="Weapon category">
+            <option>All</option>
+            <option>Assault</option>
+            <option>SMG</option>
+            <option>Marksman</option>
+            <option>Sniper</option>
+            <option>Shotgun</option>
+            <option>Pistol</option>
+            <option>Launcher</option>
+          </select>
+          <nav id="gunsmith-weapons" aria-label="Weapons"></nav>
+        </aside>
+        <main class="weapon-workbench">
+          <div class="weapon-heading">
+            <span id="gunsmith-category"></span>
+            <h2 id="gunsmith-weapon-name"></h2>
+            <span>DRAG TO ROTATE · SCROLL TO ZOOM</span>
+          </div>
+          <canvas
+            id="weapon-preview"
+            aria-label="Weapon attachment preview"
+          ></canvas>
+          <div id="attachment-slots"></div>
+          <div id="attachment-options" hidden></div>
+        </main>
+        <aside class="build-stats">
+          <div id="attachment-count"></div>
+          <div id="attachment-stats"></div>
+          <div id="attachment-detail"></div>
+          <button id="reset-attachments" type="button">CLEAR BUILD</button>
+        </aside>
       </div>
       <footer>
         <span id="attachment-status" role="status">Saved on this device</span
-        ><button id="reset-attachments" type="button">RESET WEAPON</button>
+        ><button id="equip-build" type="button">EQUIP</button>
       </footer>
     </dialog>
     <dialog id="keybinds" aria-labelledby="keybinds-title">

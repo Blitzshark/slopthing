@@ -103,5 +103,13 @@ export function attachmentModel(id, raw, muzzle) {
     if (id === "shotgun") box(g, 0.024, 0.035, 0.12, 0.04, 0.045, -0.03);
     else box(g, 0.05, 0.022, 0.065, 0, id === "sniper" ? -0.045 : -0.11, 0.045);
   }
+  if (setup.laser === "tactical" || setup.laser === "hip") {
+    box(g, 0.022, 0.022, 0.055, 0.03, 0.055, -0.12);
+    tube(g, 0.003, 0.004, 0.03, 0.055, -0.15, dot);
+  }
+  if (setup.rearGrip === "stippled" || setup.rearGrip === "rubber") {
+    const tape = box(g, 0.008, 0.045, 0.035, 0.025, -0.045, 0.065);
+    tape.material = edge;
+  }
   return { group: g, extension };
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.4.0
+
+- Fixed pistol slide travel being applied in world units; the slide stays opaque and seated during firing.
+- Added fourteen distinct supplied firearms with embedded textures, including one deduplicated RPG-26, bringing the armory to eighteen guns.
+- Added RPG projectile explosions with direct/splash damage and cover checks.
+- Rebuilt Gunsmith as a full-screen weapon workbench with category filtering, rotatable previews, nine attachment categories, a five-attachment cap, stats and Equip.
+- Added weapon-specific inspect paths and anchored shoulder-to-wrist arm solving.
+- Added visible bot walking, aiming, firing, reload and death motion, plus a different random gun after each defeat.
+- Added wheel/X/Z armory cycling and RPG on 5; all controls remain rebindable.
+- Normalized imported muzzle/grip axes, batched material draws, instantiated weapon rigs lazily and reduced per-snapshot attachment data.
+
 ## 2.3.0
 
 - Replaced the pistol full-arm firing gesture with a short slide cycle and restrained recoil, preserving the idle grip and continuous idle animation.

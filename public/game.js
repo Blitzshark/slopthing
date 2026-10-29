@@ -1,3 +1,4 @@
+import { WEAPON_IDS, weaponCategory } from "./catalog.js";
 import { createGunsmith } from "./gunsmith.js";
 import { sanitizeLoadouts } from "./attachments.js";
 import { createKeybinds } from "./keybinds.js";
@@ -211,6 +212,7 @@ function connect() {
       transmit({ type: "loadout", loadouts });
     }
     if (m.type === "loadout") gunsmith.ack(m.loadouts);
+    if (m.type === "inspect" && m.id !== id) remotes.get(m.id)?.inspect?.(now);
     if (m.type === "respawn") {
       Object.assign(player, m.state);
       pending.length = 0;
@@ -265,7 +267,7 @@ function connect() {
             remotes.set(state.id, other);
           }
           other.state = state;
-          other.group.visible = state.kind === "dummy" || state.health > 0;
+          other.group.visible = true;
         }
       }
       for (const [key, other] of remotes)
@@ -292,8 +294,13 @@ function connect() {
         vm.muzzle.getWorldPosition(start);
       }
       const bullet = new T.Mesh(
-        new T.CapsuleGeometry(0.009, 0.58, 2, 4),
-        new T.MeshBasicMaterial({ color: 0xffe3a4 }),
+        new T.CapsuleGeometry(
+          m.explosive ? 0.045 : 0.009,
+          m.explosive ? 0.45 : 0.58,
+          2,
+          6,
+        ),
+        new T.MeshBasicMaterial({ color: m.explosive ? 0xc08c45 : 0xffe3a4 }),
       );
       bullet.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction);
       bullet.position.copy(start);
@@ -306,6 +313,30 @@ function connect() {
         born: now,
         speed: WEAPONS[m.weapon || "pistol"].bulletSpeed,
       });
+    }
+    if (m.type === "explosion") {
+      removeTracer(m.id);
+      sparks(m.pos, 0xffad5a);
+      const mesh = new T.Mesh(
+        new T.SphereGeometry(1, 16, 10),
+        new T.MeshBasicMaterial({
+          color: 0xf5a35a,
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false,
+        }),
+      );
+      mesh.position.set(m.pos.x, m.pos.y, m.pos.z);
+      scene.add(mesh);
+      particles.push({
+        mesh,
+        v: new T.Vector3(),
+        until: now + 0.4,
+        explosion: true,
+        born: now,
+        radius: m.radius,
+      });
+      sound("shot", m.pos);
     }
     if (m.type === "impact") {
       removeTracer(m.id);
@@ -428,6 +459,8 @@ function updateHints() {
     "akm",
     "sniper",
     "shotgun",
+    "rpg",
+    "nextWeapon",
     "gunsmith",
     "settings",
   ]
@@ -499,8 +532,21 @@ function press(code, down, event) {
       transmit({ type: "inspect" });
     }
     if (binds.has("pistol", code)) equipWeapon("pistol");
-    for (const id of ["akm", "sniper", "shotgun"])
+    for (const id of ["akm", "sniper", "shotgun", "rpg"])
       if (binds.has(id, code)) equipWeapon(id);
+  }
+  if (
+    down &&
+    first &&
+    (binds.has("nextWeapon", code) || binds.has("previousWeapon", code))
+  ) {
+    const delta = binds.has("nextWeapon", code) ? 1 : -1;
+    equipWeapon(
+      WEAPON_IDS[
+        (WEAPON_IDS.indexOf(selectedWeapon) + delta + WEAPON_IDS.length) %
+          WEAPON_IDS.length
+      ],
+    );
   }
   fireHeld = binds.down("fire", keys);
   aiming = binds.down("aim", keys);
@@ -515,6 +561,16 @@ document.addEventListener("mouseup", (e) =>
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("keydown", (e) => press(e.code, true, e));
 document.addEventListener("keyup", (e) => press(e.code, false, e));
+document.addEventListener(
+  "wheel",
+  (e) => {
+    if (!locked) return;
+    const code = e.deltaY > 0 ? "WheelDown" : "WheelUp";
+    press(code, true, e);
+    press(code, false, e);
+  },
+  { passive: false },
+);
 window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -559,9 +615,9 @@ function frame(stamp) {
       ) {
         lastFire = now;
         recoilPitch +=
-          { pistol: 0.006, akm: 0.012, sniper: 0.018, shotgun: 0.022 }[
+          ({ pistol: 0.006, akm: 0.012, sniper: 0.018, shotgun: 0.022 }[
             selectedWeapon
-          ] *
+          ] ?? 0.012) *
           spec().recoil *
           (aiming ? 0.7 : 1);
         recoilYaw += Math.sin(seq * 2.4) * 0.0025 * spec().recoil;
@@ -662,9 +718,17 @@ function frame(stamp) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.mesh.position.addScaledVector(p.v, dt);
-    p.v.y -= 9 * dt;
+    if (p.explosion) {
+      const progress = (now - p.born) / 0.4;
+      p.mesh.scale.setScalar(Math.max(0.1, p.radius * progress));
+      p.mesh.material.opacity = 0.55 * (1 - progress);
+    } else p.v.y -= 9 * dt;
     if (now > p.until) {
       scene.remove(p.mesh);
+      if (p.explosion) {
+        p.mesh.geometry.dispose();
+        p.mesh.material.dispose();
+      }
       particles.splice(i, 1);
     }
   }
@@ -695,7 +759,17 @@ function frame(stamp) {
         "M4 27h34l12-8h28v-6H65V8h49v7H96v6h14l8 5h58v5h-62l-16 9H71L58 53H35l5-17H4z",
       shotgun: "M4 27h41l12-8h52v4h67v8h-61v8H78l-11 7H50L28 58H4V45l27-12H4z",
     };
-    $("weapon-icon").innerHTML = '<path d="' + icons[selectedWeapon] + '"/>';
+    $("weapon-icon").innerHTML =
+      '<path d="' +
+      (icons[selectedWeapon] ||
+        icons[
+          weaponCategory(selectedWeapon) === "Pistol"
+            ? "pistol"
+            : weaponCategory(selectedWeapon) === "Sniper"
+              ? "sniper"
+              : "akm"
+        ]) +
+      '"/>';
   }
   $("health-value").textContent = Math.ceil(player.health);
   $("health-fill").style.width = player.health + "%";

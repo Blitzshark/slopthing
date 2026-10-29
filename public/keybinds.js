@@ -16,6 +16,9 @@ export const ACTIONS = {
   shotgun: "Shotgun",
   settings: "Keybinds",
   gunsmith: "Gunsmith",
+  rpg: "RPG",
+  nextWeapon: "Next weapon",
+  previousWeapon: "Previous weapon",
 };
 export const DEFAULTS = {
   forward: ["KeyW", "ArrowUp"],
@@ -35,11 +38,14 @@ export const DEFAULTS = {
   shotgun: ["Digit4", ""],
   settings: ["Tab", ""],
   gunsmith: ["KeyB", ""],
+  rpg: ["Digit5", ""],
+  nextWeapon: ["KeyX", "WheelDown"],
+  previousWeapon: ["KeyZ", "WheelUp"],
 };
 const STORE = "placeholder.keybinds.v1";
 export const validCode = (c) =>
   typeof c === "string" &&
-  (/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Mouse[0-4]|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Space|Tab|Enter|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|CapsLock|Home|End|PageUp|PageDown|Insert|F[1-4]|F[6-9]|F10)$/.test(
+  (/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Mouse[0-4]|Wheel(Up|Down)|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Space|Tab|Enter|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|CapsLock|Home|End|PageUp|PageDown|Insert|F[1-4]|F[6-9]|F10)$/.test(
     c,
   ) ||
     c === "");
@@ -73,6 +79,8 @@ export function assignBinding(bindings, action, index, code) {
 }
 export function keyLabel(code) {
   if (!code) return "—";
+  if (code.startsWith("Wheel"))
+    return code === "WheelUp" ? "Wheel ↑" : "Wheel ↓";
   const arrows = {
     ArrowUp: "↑",
     ArrowDown: "↓",
@@ -214,6 +222,14 @@ export function createKeybinds({ onOpen, onClose, onChange } = {}) {
       if (dialog.open && capture) captureInput(e, "Mouse" + e.button);
     },
     true,
+  );
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      if (dialog.open && capture)
+        captureInput(e, e.deltaY > 0 ? "WheelDown" : "WheelUp");
+    },
+    { capture: true, passive: false },
   );
   render();
   return {

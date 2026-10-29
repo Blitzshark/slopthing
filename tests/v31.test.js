@@ -75,9 +75,10 @@ test("each spawn receives exactly three distinct firearms and rejects unowned gu
   await wait(40);
   assert.equal(p.weapon, before);
   input(c, { weapon: "grenade" });
-  await until(() => p.weapon === "grenade");
+  await until(() => p.seq === 3);
+  assert.equal(p.weapon, before);
 });
-test("empty guns auto reload while utility ammunition remains finite", async (t) => {
+test("empty active guns auto reload", async (t) => {
   const { game, port } = await fixture(t, { bots: 0 }),
     c = await client(port),
     p = game.players.get(c.id);
@@ -85,10 +86,6 @@ test("empty guns auto reload while utility ammunition remains finite", async (t)
   await until(() => p.reloadUntil > 0);
   p.reloadUntil = 0.001;
   await until(() => p.ammo > 0);
-  Object.assign(p, { weapon: "grenade", ammo: 0, reloadUntil: 0 });
-  await wait(80);
-  assert.equal(p.reloadUntil, 0);
-  assert.equal(p.ammo, 0);
 });
 test("empty match slots fill with bots and human players replace them", async (t) => {
   const { game, port } = await fixture(t),
@@ -231,30 +228,6 @@ test("Bryan has unlimited crate credits without affecting other accounts", async
   } finally {
     store.close();
   }
-});
-
-test("a thrown grenade retains authoritative splash damage after melee removal", async (t) => {
-  const { game, port } = await fixture(t, {
-      bots: 0,
-      roundOptions: { map: "training" },
-    }),
-    a = await client(port),
-    b = await client(port),
-    p = game.players.get(a.id),
-    enemy = game.players.get(b.id);
-  Object.assign(p, {
-    x: -25,
-    z: 20,
-    weapon: "grenade",
-    ammo: 2,
-    nextFire: 0,
-    trigger: false,
-  });
-  Object.assign(enemy, { x: -25, z: -10, health: 100 });
-  input(a, { weapon: "grenade", fire: true });
-  await until(() => p.ammo === 1);
-  await until(() => enemy.health < 100, 3500);
-  assert.ok(a.events.some((e) => e.type === "explosion"));
 });
 
 test("saved lobby builds are applied to rolled guns and carried across respawns", async (t) => {

@@ -1,7 +1,7 @@
 import { weaponPose } from "./weapon-poses.js";
 import { reloadPose } from "./reloads.js";
 import { finishApplicator, skinBodywork } from "./skin-materials.js";
-import { BUNDLE, weaponCategory, WEAPON_IDS } from "./catalog.js";
+import { weaponCategory, WEAPON_IDS } from "./catalog.js";
 import { solveArm, rotateWorld, inspectPose } from "./rig-motion.js";
 import { attachmentModel } from "./weapon-parts.js";
 import { sanitizeSetup } from "./attachments.js";
@@ -19,17 +19,12 @@ export async function loadPistol() {
       "human",
       "sniper",
       "shotgun",
-      "bazooka",
       "missile",
       "c4",
-      "grenade",
-      "range-grenade",
       "truck",
       "gun-case",
-      "gun-case-weapons",
       "ammo-rifle",
       "ammo-pistol",
-      ...BUNDLE.map((w) => w.id),
     ].map(async (id) => {
       const response = await fetch("/assets/" + id + ".json");
       if (!response.ok) throw new Error(id + " model unavailable");

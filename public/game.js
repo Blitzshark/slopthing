@@ -167,7 +167,7 @@ let lastFire = -10,
   ads = 0,
   respawnAt = 0;
 const look = { x: 0, y: 0 };
-let trainingSlots = ["pistol", "akm", "sniper"];
+const trainingSlots = WEAPON_IDS;
 let selectedWeapon = "pistol",
   recoilPitch = 0,
   recoilYaw = 0;
@@ -863,7 +863,6 @@ const gunsmith = createGunsmith({
   canOpen: () => player.inLobby || roundState.phase !== "active",
   onWeapon: (id) => {
     if (player.inLobby) {
-      trainingSlots[0] = id;
       equipWeapon(id);
     }
   },
@@ -917,7 +916,7 @@ const accountUI = createAccountUI({
 function equipWeapon(id) {
   if (
     !WEAPONS[id] ||
-    (player.slots && !player.slots.includes(id) && id !== "grenade") ||
+    (player.slots && !player.slots.includes(id)) ||
     id === selectedWeapon
   )
     return;
@@ -1008,7 +1007,7 @@ function press(code, down, event) {
     ])
       if (binds.has(action, code))
         equipWeapon(player.slots?.[slot] || trainingSlots[slot]);
-    if (binds.has("rpg", code)) equipWeapon("grenade");
+    if (binds.has("shotgun", code) && !player.slots) equipWeapon("shotgun");
     if (binds.has("interact", code)) {
     }
   }
@@ -1018,7 +1017,7 @@ function press(code, down, event) {
     (binds.has("nextWeapon", code) || binds.has("previousWeapon", code))
   ) {
     const delta = binds.has("nextWeapon", code) ? 1 : -1;
-    const inventory = player.slots ? [...player.slots, "grenade"] : WEAPON_IDS;
+    const inventory = player.slots || WEAPON_IDS;
     equipWeapon(
       inventory[
         (inventory.indexOf(selectedWeapon) + delta + inventory.length) %
@@ -1503,21 +1502,22 @@ function frame(stamp) {
       (player.slots || trainingSlots).join(":") +
       ":" +
       selectedWeapon +
-      ["pistol", "akm", "sniper", "rpg"].map((a) => binds.label(a)).join(":");
+      ["pistol", "akm", "sniper", "shotgun"]
+        .map((a) => binds.label(a))
+        .join(":");
   if (inventory.dataset.signature !== signature) {
     inventory.dataset.signature = signature;
     inventory.replaceChildren();
-    for (const [slot, weapon] of [
-      ...(player.slots || trainingSlots),
-      "grenade",
-    ].entries()) {
+    for (const [slot, weapon] of (player.slots || WEAPON_IDS).entries()) {
       const button = document.createElement("button");
       button.className = weapon === selectedWeapon ? "selected" : "";
       const key = document.createElement("span"),
         name = document.createElement("strong"),
         rounds = document.createElement("small");
       key.className = "inventory-key";
-      key.textContent = binds.label(["pistol", "akm", "sniper", "rpg"][slot]);
+      key.textContent = binds.label(
+        ["pistol", "akm", "sniper", "shotgun"][slot],
+      );
       name.textContent = WEAPONS[weapon].name;
       rounds.className = "inventory-ammo";
       button.dataset.weapon = weapon;
@@ -1557,6 +1557,6 @@ function frame(stamp) {
     watching,
   );
   abilityVFX.update(now);
-  graphics.render(now, { scoped: document.body.classList.contains("scoped") });
+  graphics.render(now);
 }
 requestAnimationFrame(frame);

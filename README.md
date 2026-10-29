@@ -35,7 +35,7 @@ Vote for the next map from the lobby or results screen. The first joining player
 - **Ironworks:** central machinery, flanking service corridors and turbine cover.
   The **Training Range** is the lobby, separate from the match maps. Move, fire, reload and use the live-fire enclosure while matches run independently. Lobby practice cannot damage match players or award match kills. The lobby panel offers Join Round and Spectate Match; Escape releases the mouse to use those controls. Training does not appear in match-map voting.
 
-Each spawn rolls **three distinct firearms** from the eighteen-gun armory. Keys 1–3 select those slots; wheel/X/Z cycle the assigned guns and utility equipment. The server rejects gun selections outside the assigned inventory. Two frag grenades (4) are also available, using the uploaded CreativeTrio model in first person and in flight. Grenades have gravity, bounce, a 2.3-second fuse, cover checks and authoritative area damage. Flashbangs and all melee weapons are removed from the active catalog. Throwables stay finite until the next spawn. Empty firearms automatically reload with their own animation and attachment-adjusted timer.
+Each spawn rolls **three distinct firearms** from pistol, AKM, sniper and shotgun. Keys 1–3 select the assigned slots; wheel/X/Z cycle those guns. Training offers all four on 1–4. The server rejects removed weapons and selections outside the assigned inventory. There are no grenades or melee weapons. Empty firearms automatically reload with their attachment-adjusted animation timer.
 
 **Bomb** has no automatic respawns. Blue attacks and Red defends. One attacker carries the bomb; death drops it for another attacker to pick up. At A or B, hold **E** without moving for three seconds to plant. Defenders hold E near the planted bomb for five uninterrupted seconds to defuse. The forty-second fuse continues beyond the initial two-minute round clock. Detonation or eliminating all defenders gives attackers the win; defusing, preventing a plant until time runs out, or eliminating attackers before planting gives defenders the win. Late arrivals spectate until the next round. Death/spectator cameras preserve the existing first/third-person switching and outlines.
 
@@ -62,44 +62,26 @@ Switching tabs clears held inputs and releases the microphone without opening a 
 
 Every weapon has its own G ability. A shared meter charges slowly during active play and faster through damage and enemy kills; it resets each round. Charge can be spent on the currently equipped weapon. Abilities have bounded durations or shot counts and are validated by the server.
 
-| Weapon       | Ultimate                                                     |
-| ------------ | ------------------------------------------------------------ |
-| Pistol       | Deadeye: six guided shots against visible enemies            |
-| AKM          | Inferno: incendiary rounds                                   |
-| Sniper       | Rail Lance: three rounds that pierce cover and players       |
-| Shotgun      | Seismic Breach: shockwave and explosive shells               |
-| M21          | Overwatch: team enemy reveal and empowered shots             |
-| MDR          | Phase Burst: forward blink, refill and brief invulnerability |
-| MK14         | Chain Lightning: shots arc between nearby enemies            |
-| MPX          | Overdrive: faster fire/movement and infinite rounds          |
-| MP5A3        | Echo Squad: two armed decoys                                 |
-| MP5SD        | Blackout: cloak and nearby flash                             |
-| P226         | Aegis: frontal 90-damage shield                              |
-| P320         | Adrenaline: healing, lifesteal and faster handling           |
-| PCR          | Orbital Mark: delayed area strike                            |
-| RPG-26       | Storm Salvo: three homing rockets                            |
-| .38 Revolver | Coinshot: orbiting coins and six guided gold rounds          |
-| .44 Magnum   | Singularity: gravity pull and collapse explosion             |
-| SR-1MP       | Frostbite: slowing rounds                                    |
-| SRS A1       | Chrono Field: slow nearby enemies and empower two shots      |
+| Weapon  | Ultimate                                                   |
+| ------- | ---------------------------------------------------------- |
+| Pistol  | Target Execution: six guided shots against visible enemies |
+| AKM     | Dragon Rounds: incendiary rounds                           |
+| Sniper  | Rail Lance: three rounds that pierce cover and players     |
+| Shotgun | Seismic Breach: shockwave and explosive shells             |
 
 ## Accounts and cosmetic crates
 
-Sign in/create an account from the lobby or released-mouse HUD. The form supports browser password saving; hashed passwords and renewable 90-day HttpOnly sessions are stored on the server. Reloading the page keeps you signed in. Guests have full combat access.
+Open Sign In from the lobby or released-mouse HUD. The account dialog opens on Sign In; Create Account is a separate tab. The form supports browser password saving; hashed passwords and renewable 90-day HttpOnly sessions are stored on the server. Reloading the page keeps you signed in. Guests have full combat access.
 
 Accounts receive 300 starter credits once. Crates cost 100 earned credits; enemy-player kills award 5, and completing at least 20 active seconds in a round awards 100 (150 for a win). No payment, cash-out or trading features are present. Odds are displayed before opening: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 1%. Server-side cryptographic rolls and atomic transactions determine rewards. Duplicate items return rarity-based credits.
 
-Weapon skins include Ranger, Brasswork, Carbon, Viper, Monochrome, Glacier, Ion, Dragonforge, Spectrum and Singularity. These use designed panels, material treatments and cosmetic bodywork instead of repeating camo patterns. Existing ownership IDs carry over to the corresponding skin; rarity odds and weapon-specific unlocks remain unchanged. The uploaded **CreativeTrio Bazooka** is a distinct **Epic RPG model skin**, with a 1% individual drop chance. It changes appearance only and never adds a second weapon. Skins unlock for **one specific weapon**. Select the weapon before opening a crate or equipping a finish; unlocking Singularity for the pistol does not grant it to the AKM. Duplicate detection and saved equipped finishes are independent for every gun. The Epic bazooka is only in the RPG crate; other weapons distribute that 1% weight to Prism while keeping the same rarity totals. Crates reveal their server-selected reward on a skippable spinning reel. Open Gunsmith → Skins to preview any skin and equip owned skins for that weapon. Crate inventory links to Gunsmith instead of equipping directly. Older universal unlocks migrate once to pistol ownership; existing bazooka ownership and the RPG model selection are retained.
+Weapon skins include Ranger, Brasswork, Carbon, Viper, Monochrome, Glacier, Ion, Dragonforge, Spectrum and Singularity. These use designed panels, material treatments and cosmetic bodywork instead of repeating camo patterns. Existing ownership IDs carry over to the corresponding skin; rarity odds and weapon-specific unlocks remain unchanged. Skins unlock for one specific weapon and are equipped in Gunsmith. Only the four active weapons appear in crate selection. Older RPG/bazooka ownership remains archived; it does not enable that weapon. Crates reveal their server-selected reward on a skippable spinning reel. Open Gunsmith → Skins to preview any skin and equip owned skins for that weapon. Crate inventory links to Gunsmith instead of equipping directly. Older universal unlocks migrate once to pistol ownership; existing bazooka ownership and the RPG model selection are retained.
 
 ## Graphics settings
 
 Open **Settings** with Tab, then choose **High** or **Low** under Graphics. The choice applies immediately and persists on the device independently of controls. High is the default.
 
-High adds animated procedural clouds and sun glow, drifting cloud shadows, stronger physical/environment lighting, stable 2048-pixel soft sun shadows, screen-space ambient occlusion, atmospheric haze, restrained HDR highlight bloom and edge smoothing. Reflections trace reflected view rays against the scene depth buffer using a normal prepass. This is **screen-space ray tracing**: off-screen and hidden objects cannot be reflected. The WebGL renderer does not expose hardware RTX ray tracing or full path tracing.
-
-Magnified scopes skip the postprocessing and normals passes in High, keeping the direct scene render and lighting without full-screen reflection ray marching behind the scope mask.
-
-Low disables all of those extra effects, renders the scene directly in a single color pass, disables shadow-map rendering, releases postprocessing and shadow targets, and caps the drawing pixel ratio at 1 (High: 1.5). High uses half-float HDR targets where supported, with a byte-target fallback. HUD elements and settings remain ordinary HTML and stay sharp in both modes. Gameplay, collision and server simulation are identical between settings.
+Both settings use one forward scene pass. The expensive screen-space reflections, normals prepass, ambient-occlusion pass and per-material cloud-shadow shaders have been removed. High keeps lighting, clouds, weather and 1024-pixel sun shadows refreshed at 10 Hz. Low disables shadows and clouds. Base pixel ratio is capped at 1; resolution adjusts between 65% and 100% after sustained slow/fast frames. No off-screen targets are created when aiming. HUD text remains native-resolution HTML.
 
 ## Controls
 
@@ -113,20 +95,20 @@ Low disables all of those extra effects, renders the scene directly in a single 
 | I                 | Weapon-specific inspect                         |
 | Shift / C / Space | Sprint / crouch or sprint slide / jump          |
 | 1 / 2 / 3         | Random gun slots                                |
-| 4                 | Frag grenade                                    |
+| 4                 | Training shotgun                                |
 | E / T / H         | Plant or defuse / push to talk / quick commands |
-| Wheel / X / Z     | Cycle assigned weapons and utilities            |
+| Wheel / X / Z     | Cycle assigned weapons                          |
 | G / N             | Weapon ultimate / earned nuke                   |
 | [ / ] / V         | Previous/next spectator target / camera         |
 | B                 | Lobby Gunsmith                                  |
 | Tab               | Edit keybinds                                   |
 | Escape            | Release mouse                                   |
 
-The armory contains 18 distinct firearms: the original pistol, AKM, sniper and shotgun, plus M21 EBR, MDR, MK14, MPX, MP5A3, MP5SD, P226, P320, PCR, RPG-26, .38 Revolver, .44 Magnum, SR-1MP and SRS A1. The identical RPG supplied twice is imported once. The sniper has six-power factory scoped aiming, high body/head damage and a 1.15-second shot interval. The shotgun fires eight pellets per shell, with spread and damage falloff over distance. Each weapon keeps its own magazine, cooldown and reload state when switched. Server-authoritative projectiles, damage, fire cadence, reloads and automatic respawns support up to 24 players. Movement uses shared fixed-step simulation, local prediction and server reconciliation. Other players interpolate between server snapshots.
+The active armory contains pistol, AKM, sniper and shotgun. The sniper has six-power factory scoped aiming, high body/head damage and a 1.15-second shot interval. The shotgun fires eight pellets per shell, with spread and damage falloff over distance. Each weapon keeps its own magazine, cooldown and reload state when switched. Server-authoritative projectiles, damage, fire cadence, reloads and automatic respawns support up to 24 players. Movement uses shared fixed-step simulation, local prediction and server reconciliation. Other players interpolate between server snapshots.
 
 Press **Tab** or click **KEYBINDS** while the mouse is released to edit controls. Every action has a primary and alternate slot. Select a slot, then press a keyboard key or any of five mouse buttons. Existing conflicts swap automatically; Delete/Backspace clears a slot and Escape cancels capture. Settings save on the device, survive reloads, and can be reset to defaults. Escape remains the browser's mouse-release key. On-screen hints follow the bindings.
 
-The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammunition reference. First-person weapons use authored skeletal idle clips, plus weapon-specific procedural reload, inspect, aim and movement offsets. All eighteen reloads have distinct timing and hand paths: magazine swaps, rock-and-lock magazines, rear-magazine bullpups, speedloaders, individual shotgun shells, bolt cycles and rocket loading. Visible reload props follow the hand while both shoulders stay anchored. The AKM keeps its authored firing clip. The pistol now keeps its idle hand grip during firing and cycles only the slide, with restrained recoil that recovers smoothly; it no longer plays the full-arm shooting gesture. The standalone arms mesh follows the weapon rigs' wrist poses while an arm solver keeps both shoulders anchored to the first-person body. Each of the 18 weapons has its own bounded inspect path; other players see those inspections too. The pistol slide offset is converted through the model transform, keeping travel in centimetres rather than world-scale displacement. Opaque, double-sided weapon surfaces remain intact while firing. Player and bot models use the supplied animated human character, with horizontal root motion removed so visuals stay aligned to server positions.
+The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammunition reference. First-person weapons use authored skeletal idle clips, plus weapon-specific procedural reload, inspect, aim and movement offsets. The four reloads use magazine swaps, the AKM rock-and-lock, sniper bolt/magazine handling and individual shotgun shells. Inspections are restrained side checks with hands kept on the weapon. Reload props follow the hand while shoulders stay anchored. The AKM keeps its authored firing clip. The pistol now keeps its idle hand grip during firing and cycles only the slide, with restrained recoil that recovers smoothly; it no longer plays the full-arm shooting gesture. The standalone arms mesh follows the weapon rigs' wrist poses while an arm solver keeps both shoulders anchored to the first-person body. Each of the 18 weapons has its own bounded inspect path; other players see those inspections too. The pistol slide offset is converted through the model transform, keeping travel in centimetres rather than world-scale displacement. Opaque, double-sided weapon surfaces remain intact while firing. Player and bot models use the supplied animated human character, with horizontal root motion removed so visuals stay aligned to server positions.
 
 ## Gunsmith
 
@@ -181,8 +163,12 @@ Version 3.1 checks cover random-inventory enforcement, automatic reloads, utilit
 
 `node scripts/import-fps-pack.mjs` regenerates the C4, grenade, Mossberg, M939 truck, cases and ammunition as local JSON/gzip models and decodes embedded textures (Python/Pillow required for import). Run it after the older long-gun importer to keep the supplied Mossberg as the active shotgun. Imported geometry is batched by material; the shotgun fore-end is separated for pump animation without dropping triangles. Cases and ammunition appear on the training bench and combat-map cover; trucks serve as solid map cover.
 
-Magnified scope housings are open-ended. Weapon-specific sight heights and holds keep long stocks behind the near clipping plane, and FOV uses perspective-correct magnification. The RPG has a factory 2.5× sight with a ballistic reticle and a lower/roll, rocket insertion and latch/shoulder reload sequence. Right-click (or the rebound aim input) toggles aim; another press exits it. Press crouch while sprinting fast enough to slide for up to 0.76 seconds, with a 1.5-second cooldown and no repeated sliding from a held crouch key.
+Magnified scope housings are open-ended. Weapon-specific sight heights and holds keep long stocks behind the near clipping plane, and FOV uses perspective-correct magnification. Right-click (or the rebound aim input) toggles aim; another press exits it. Press crouch while sprinting fast enough to slide for up to 0.76 seconds, with a 1.5-second cooldown and no repeated sliding from a held crouch key.
 
-Weather is selected by the server each round and shared with all match players: sunny daytime has a 70–85% chance depending on the map. Other outcomes are overcast skies, rain or light dust in Old Quarter. Rain, cloud density and lighting vary in High graphics; Low disables rain and the expensive atmospheric passes. The training lobby retains its own clear daytime environment.
+Weather is selected by the server each round and shared with all match players: sunny daytime has a 70–85% chance depending on the map. Other outcomes are overcast skies, rain or light dust in Old Quarter. Rain, cloud density and lighting vary in High graphics; Low disables rain and clouds. The training lobby retains its own clear daytime environment.
 
-Weapon holds use per-model wrist targets, fixed limb lengths and retained source mesh positions. Reload payloads follow solved wrists. Each firearm has an individual inspect choreography and staged reload profile. All nineteen ultimate kinds are distinct; the grenade launches a staggered cluster fan and Mirror Aegis reflects part of blocked damage. Ultimate visuals use a maximum of twelve simultaneous emitters, shared geometry, reduced particles on Low and explicit cleanup.
+Weapon holds use per-model wrist targets, fixed limb lengths and retained source mesh positions. Reload payloads follow solved wrists. Each firearm has an individual inspect choreography and staged reload profile. The four active firearms retain their respective ultimates. Ultimate visuals use a maximum of twelve simultaneous emitters, shared geometry, reduced particles on Low and explicit cleanup.
+
+## Current weapon scope
+
+Only **Pistol**, **AKM**, **Sniper** and **Mossberg Shotgun** are active. Match spawns receive three distinct random guns from these four. Training offers all four on 1–4. Frags and all other weapons are unavailable, including in bot rolls, Gunsmith and crate selectors; the server rejects attempts to equip them. Old asset files and account inventory remain archived. Inspect uses a restrained side check without moving the support hand off its grip.

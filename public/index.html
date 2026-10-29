@@ -226,6 +226,14 @@
         <h1 id="account-title">SIGN IN</h1>
         <button id="close-account" type="button">CLOSE</button>
       </header>
+      <nav id="auth-tabs" aria-label="Account action">
+        <button id="account-signin" type="button" aria-pressed="true">
+          SIGN IN</button
+        ><button id="account-switch" type="button" aria-pressed="false">
+          CREATE ACCOUNT
+        </button>
+      </nav>
+      <p id="account-help">Sign in with your existing username and password.</p>
       <form id="account-form" action="/api/signin" method="post">
         <label
           >USERNAME<input
@@ -241,13 +249,12 @@
             name="password"
             type="password"
             autocomplete="current-password"
-            minlength="10"
+            minlength="1"
             maxlength="128"
             required /></label
         ><button id="account-submit" type="submit">SIGN IN</button>
       </form>
       <p id="account-error" role="alert"></p>
-      <button id="account-switch" type="button">CREATE AN ACCOUNT</button>
       <div id="signed-in-panel" hidden>
         <h2 id="account-username"></h2>
         <p id="account-summary"></p>
@@ -323,13 +330,12 @@
           </select></label
         >
         <p class="graphics-help">
-          High: screen-space ray-traced reflections, ambient occlusion, soft
-          shadows, moving clouds, cloud shadows, atmospheric haze and highlight
-          bloom. Low disables these effects and lowers render resolution.
+          High: optimized shadows, lighting, clouds and weather. Low: shadows
+          and clouds off.
         </p>
         <p class="graphics-note">
-          Reflections trace visible surfaces on screen. Hardware RTX ray tracing
-          is not supported by this renderer.
+          Resolution adapts to sustained slow frames. Scoping uses the same
+          lightweight render path.
         </p>
         <span id="graphics-status" role="status">Saved automatically</span>
       </section>

@@ -447,17 +447,21 @@ test("active long guns preserve the complete supplied Mossberg and Quaternius me
     );
   }
 });
-test("uploaded firearm catalog has unique models and only one RPG", async () => {
+test("active firearm catalog contains exactly four weapons; archived assets stay intact", async () => {
   const { BUNDLE, WEAPON_IDS } = await import("../public/catalog.js"),
     { readFile } = await import("node:fs/promises");
-  assert.equal(
-    WEAPON_IDS.filter(
-      (id) => !["knife", "grenade", "flash", "axe"].includes(id),
-    ).length,
-    18,
-  );
-  assert.equal(new Set(WEAPON_IDS).size, WEAPON_IDS.length);
-  assert.equal(WEAPON_IDS.filter((id) => id === "rpg").length, 1);
+  assert.deepEqual([...WEAPON_IDS].sort(), [
+    "akm",
+    "pistol",
+    "shotgun",
+    "sniper",
+  ]);
+  assert.deepEqual(Object.keys(WEAPONS).sort(), [
+    "akm",
+    "pistol",
+    "shotgun",
+    "sniper",
+  ]);
   const hashes = [];
   for (const w of BUNDLE) {
     const asset = JSON.parse(
@@ -475,28 +479,7 @@ test("uploaded firearm catalog has unique models and only one RPG", async () => 
   }
   assert.equal(new Set(hashes).size, BUNDLE.length);
 });
-test("RPG direct hits explode, damage nearby opponents and spend one round", async (t) => {
-  const game = createGameServer();
-  game.server.listen(0, "127.0.0.1");
-  await once(game.server, "listening");
-  t.after(() => game.close());
-  const a = await connect(game.server.address().port),
-    b = await connect(game.server.address().port),
-    p = game.players.get(a.id),
-    nearby = game.players.get(b.id),
-    dummy = game.entities.get("dummy-1");
-  Object.assign(p, { x: -13, z: -3 });
-  Object.assign(nearby, { x: -11, z: -8 });
-  command(a, { weapon: "rpg", fire: true, pitch: Math.atan2(-0.75, 5) });
-  await until(() => a.events.some((e) => e.type === "explosion"));
-  assert.equal(p.ammo, 0);
-  assert.equal(dummy.health, 0);
-  assert.ok(nearby.health < 100 && nearby.health > 0);
-  assert.equal(
-    a.events.filter((e) => e.type === "shot" && e.weapon === "rpg").length,
-    1,
-  );
-});
+
 test("bot randomizes its gun on every respawn and advertises firing animation state", async (t) => {
   const game = createGameServer();
   game.server.listen(0, "127.0.0.1");

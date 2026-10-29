@@ -144,7 +144,7 @@ export function accountStore(filename) {
     if (token)
       db.prepare("DELETE FROM fps_sessions WHERE hash=?").run(hashToken(token));
   }
-  function openCrate(id, draw = () => randomInt(10000), weapon = "rpg") {
+  function openCrate(id, draw = () => randomInt(10000), weapon = "pistol") {
     if (!FIREARMS.includes(weapon)) throw Error("Choose a firearm.");
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -186,7 +186,7 @@ export function accountStore(filename) {
       throw e;
     }
   }
-  function equip(id, itemId, weapon = "rpg") {
+  function equip(id, itemId, weapon = "pistol") {
     if (!FIREARMS.includes(weapon)) throw Error("Choose a firearm.");
     const a = byId(id),
       item = skinById(itemId);

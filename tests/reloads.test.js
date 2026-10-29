@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { reloadPose, RELOAD_TIMES, RELOAD_NAMES } from "../public/reloads.js";
 import { FIREARMS as WEAPON_IDS } from "../public/loadout.js";
 import { spectatorTargets } from "../public/match-ui.js";
-test("all eighteen weapons have distinct bounded reload choreography and named actions", () => {
+test("all four weapons have distinct bounded reload choreography and named actions", () => {
   const paths = new Set(),
     names = new Set();
   for (const id of WEAPON_IDS) {
@@ -18,8 +18,8 @@ test("all eighteen weapons have distinct bounded reload choreography and named a
     }
     assert.equal(reloadPose(id, 1).payload, false);
   }
-  assert.equal(paths.size, 18);
-  assert.equal(names.size, 18);
+  assert.equal(paths.size, 4);
+  assert.equal(names.size, 4);
 });
 test("spectator targets include alive players on both teams and exclude lobby/dead/self", () => {
   const players = [
@@ -45,5 +45,5 @@ test("every firearm has a dedicated staged reload profile with unique motion", a
       JSON.stringify([0.18, 0.43, 0.67, 0.9].map((t) => reloadPose(id, t))),
     );
   }
-  assert.equal(signatures.size, WEAPON_IDS.length - 1);
+  assert.equal(signatures.size, WEAPON_IDS.length);
 });

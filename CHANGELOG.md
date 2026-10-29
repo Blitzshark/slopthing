@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.1
+
+- Restricted active weapons to pistol, AKM, sniper and shotgun across player equipment, bot rolls, Gunsmith, crates and server validation. Removed the frag slot and grenade/unused gun model downloads; archived assets and older account inventory remain stored.
+- Replaced the expensive effects renderer with one forward scene pass in both graphics settings. Removed screen-space reflections, normals/occlusion passes and per-material cloud-shadow shaders; capped base pixel ratio at 1, reduced sun shadows to 1024 and refreshed them at 10 Hz. Resolution adapts after sustained slow frames.
+- Added separate Sign In / Create Account tabs, sign-in-first opening, trimmed login usernames and appropriate password autocomplete/validation for each form. Prevented a delayed initial session lookup from overwriting a completed sign-in.
+- Replaced elaborate inspections with restrained side checks, keeping support hands on their grips.
+- Added browser checks for account registration, direct login, logout, reload persistence, active gun restrictions and single-pass scoped rendering.
+
 ## 3.5.0
 
 - Magnified scopes use a sharp forward render, skipping the normals prepass and screen-space ray marching while scoped. High graphics keeps its normal effects outside magnified sights.

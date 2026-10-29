@@ -12,7 +12,8 @@ export function createAccountUI({
   let user = null,
     busy = false,
     mode = "signin",
-    weapon = "pistol";
+    weapon = "pistol",
+    authRevision = 0;
   const $ = (id) => document.getElementById(id),
     auth = $("account-dialog"),
     crates = $("crates-dialog"),
@@ -57,7 +58,9 @@ export function createAccountUI({
       : "SKIN CRATES";
     $("signed-in-panel").hidden = !user;
     $("account-form").hidden = !!user;
-    $("account-switch").hidden = !!user;
+    $("auth-tabs").hidden = !!user;
+    $("account-help").hidden = !!user;
+    if (user) $("account-title").textContent = "ACCOUNT";
     $("account-username").textContent = user?.username || "";
     $("account-summary").textContent = user
       ? `${user.kills} kills · ${user.rounds} rounds · ${user.wins} wins`
@@ -129,25 +132,31 @@ export function createAccountUI({
     $("account-password").autocomplete =
       mode === "signin" ? "current-password" : "new-password";
     form.action = mode === "signin" ? "/api/signin" : "/api/signup";
-    $("account-switch").textContent =
+    $("account-password").minLength = mode === "signin" ? 1 : 10;
+    $("account-signin").setAttribute("aria-pressed", String(mode === "signin"));
+    $("account-switch").setAttribute("aria-pressed", String(mode === "signup"));
+    $("account-help").textContent =
       mode === "signin"
-        ? "CREATE AN ACCOUNT"
-        : "ALREADY HAVE AN ACCOUNT? SIGN IN";
+        ? "Use your existing username and password. Your session stays signed in on this browser."
+        : "Choose a username and a password of at least 10 characters.";
     $("account-error").textContent = "";
   }
   $("open-account").onclick = () => {
     onOpen();
     setMode("signin");
+    if (user) $("account-title").textContent = "ACCOUNT";
     auth.showModal();
+    if (!user) $("account-user").focus();
   };
   $("close-account").onclick = () => auth.close();
-  $("account-switch").onclick = () =>
-    setMode(mode === "signin" ? "signup" : "signin");
+  $("account-switch").onclick = () => setMode("signup");
+  $("account-signin").onclick = () => setMode("signin");
   form.onsubmit = async (e) => {
     e.preventDefault();
+    authRevision++;
     $("account-submit").disabled = true;
     $("account-error").textContent = "";
-    const username = $("account-user").value,
+    const username = $("account-user").value.trim(),
       password = $("account-password").value;
     try {
       const body = await request(
@@ -176,6 +185,7 @@ export function createAccountUI({
   };
   $("account-signout").onclick = async () => {
     try {
+      authRevision++;
       accept(await request("/api/signout", {}));
       auth.close();
     } catch (e) {
@@ -216,7 +226,9 @@ export function createAccountUI({
     render();
   };
   request("/api/me")
-    .then(accept)
+    .then((body) => {
+      if (authRevision === 0) accept(body);
+    })
     .catch(() => {
       $("account-error").textContent = "Account service unavailable";
     });

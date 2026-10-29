@@ -2255,3 +2255,28 @@ body.lobby.playing #lobby-panel {
   line-height: 1.2;
   color: #fff;
 }
+
+#auth-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+#auth-tabs button {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  padding: 12px;
+  background: #273842;
+  color: #d3dfe4;
+  border: 1px solid #5d7280;
+}
+#auth-tabs button[aria-pressed="true"] {
+  background: #c8af67;
+  color: #17252c;
+  border-color: #c8af67;
+}
+#account-help {
+  font-size: 12px;
+  color: #b4c6cf;
+  line-height: 1.6;
+}

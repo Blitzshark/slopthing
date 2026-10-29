@@ -35,12 +35,12 @@ test("hashed accounts, renewable sessions, inventory and model skins survive reo
       a.id,
     );
     const roll = store.openCrate(a.id, () => 9800);
-    assert.equal(roll.item, "bazooka");
-    store.equip(a.id, "bazooka");
+    assert.equal(roll.item, "prism");
+    store.equip(a.id, "prism");
     store.close();
     store = accountStore(file);
     assert.equal(store.current(token).id, a.id);
-    assert.equal(store.profile(a.id).models.rpg, "bazooka");
+    assert.equal(store.profile(a.id).weaponFinishes.pistol, "prism");
     assert.equal(store.profile(a.id).credits, 200);
     store.logout(token);
     assert.equal(store.current(token), null);
@@ -84,7 +84,10 @@ test("camo unlocks, duplicates and equipment are independent for every weapon", 
     assert.equal(s.openCrate(a.id, () => 9999, "akm").duplicate, false);
     assert.equal(s.openCrate(a.id, () => 9999, "pistol").duplicate, true);
     assert.notEqual(s.openCrate(a.id, () => 9800, "pistol").item, "bazooka");
-    assert.equal(s.openCrate(a.id, () => 9800, "rpg").item, "bazooka");
+    assert.throws(
+      () => s.openCrate(a.id, () => 9800, "rpg"),
+      /Choose a firearm/,
+    );
     assert.throws(() => s.equip(a.id, "bazooka", "pistol"), /not owned/);
   } finally {
     s.close();

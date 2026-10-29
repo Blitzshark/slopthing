@@ -1,58 +1,10 @@
 import { RELOAD_TIMES } from "./reloads.js";
-import { BUNDLE } from "./catalog.js";
 import { applyAttachments } from "./attachments.js";
 import { mapInfo } from "./maps.js";
 import { collide } from "./training.js";
 export const STEP = 1 / 60;
 export const SIZE = 80;
 export const WEAPONS = Object.freeze({
-  grenade: {
-    name: "FRAG GRENADE",
-    caliber: "FRAGMENTATION",
-    magazine: 2,
-    reserve: 0,
-    damage: 100,
-    interval: 1.1,
-    reload: 0,
-    bulletSpeed: 15,
-    range: 45,
-    throwable: true,
-    recoil: 0,
-    blast: 7,
-    automatic: false,
-  },
-  ...Object.fromEntries(
-    BUNDLE.map((w) => [
-      w.id,
-      Object.freeze({
-        ...w,
-        caliber:
-          w.category === "Launcher"
-            ? "72.5 MM"
-            : w.id === "rev38"
-              ? ".38 SPECIAL"
-              : w.id === "rev44"
-                ? ".44 MAGNUM"
-                : w.category === "Sniper" || w.category === "Marksman"
-                  ? "7.62 MM"
-                  : w.category === "Assault"
-                    ? "5.56 MM"
-                    : "9 MM",
-        reserve: 9999,
-        reload: RELOAD_TIMES[w.id],
-        bulletSpeed:
-          w.category === "Launcher" ? 28 : w.category === "Sniper" ? 250 : 170,
-        range:
-          w.category === "Launcher" ? 140 : w.category === "Sniper" ? 240 : 180,
-        explosive: w.category === "Launcher",
-        blast: w.category === "Launcher" ? 6 : 0,
-        ads: w.category === "Pistol" ? 0.16 : 0.24,
-        recoil:
-          w.category === "Launcher" ? 2 : w.category === "Pistol" ? 1 : 1.35,
-        suppressed: w.id === "mp5sd",
-      }),
-    ]),
-  ),
   pistol: Object.freeze({
     name: "PISTOL",
     caliber: "9 × 19 MM",

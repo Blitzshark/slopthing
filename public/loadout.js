@@ -1,5 +1,5 @@
 import { WEAPON_IDS } from "./catalog.js";
-export const FIREARMS = WEAPON_IDS.filter((id) => id !== "grenade");
+export const FIREARMS = WEAPON_IDS;
 export function randomWeapons(random = Math.random) {
   const pool = [...FIREARMS];
   for (let i = pool.length - 1; i > 0; i--) {
@@ -9,5 +9,4 @@ export function randomWeapons(random = Math.random) {
   return pool.slice(0, 3);
 }
 export const canEquip = (p, id) =>
-  WEAPON_IDS.includes(id) &&
-  (!p.slots || p.slots.includes(id) || id === "grenade");
+  WEAPON_IDS.includes(id) && (!p.slots || p.slots.includes(id));

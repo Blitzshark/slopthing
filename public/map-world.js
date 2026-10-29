@@ -447,8 +447,7 @@ export function addRangeEquipment(group) {
   bench.castShadow = bench.receiveShadow = true;
   group.add(bench);
   for (const [id, x, z, scale] of [
-    ["gun-case-weapons", -23, 0, 0.8],
-    ["range-grenade", -21.5, 0, 1],
+    ["gun-case", -23, 0, 0.8],
     ["ammo-rifle", -21.15, 0.2, 1],
     ["ammo-pistol", -21.1, -0.2, 1],
   ]) {

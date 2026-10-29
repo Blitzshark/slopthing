@@ -129,8 +129,8 @@ test("every weapon has a distinct server-validated ultimate and cannot spend an 
     a = await client(port),
     p = game.players.get(a.id);
   assert.deepEqual(Object.keys(ULTIMATES).sort(), Object.keys(WEAPONS).sort());
-  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 19);
-  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.kind)).size, 19);
+  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 4);
+  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.kind)).size, 4);
   assert.equal(game.activateUltimate(p), false);
   for (const id of Object.keys(ULTIMATES)) {
     Object.assign(p, {
@@ -151,7 +151,7 @@ test("every weapon has a distinct server-validated ultimate and cannot spend an 
   }
   assert.equal(
     [...game.entities.values()].filter((e) => e.kind === "decoy").length,
-    2,
+    0,
   );
 });
 test("rail ultimate pierces cover while preserving enemy/team eligibility", async (t) => {
@@ -175,7 +175,7 @@ test("rail ultimate pierces cover while preserving enemy/team eligibility", asyn
   await until(() => enemy.health === 0);
   assert.equal(p.ultCharges, 2);
 });
-test("account API links an existing player, blocks unowned skins and equips Epic bazooka cosmetically", async (t) => {
+test("account API links an existing player, blocks unowned skins and equips an owned pistol skin", async (t) => {
   const { game, port } = await fixture(t),
     c = await client(port, false);
   const signup = await post(port, "/api/signup", {
@@ -191,7 +191,7 @@ test("account API links an existing player, blocks unowned skins and equips Epic
   const unowned = await post(
     port,
     "/api/crates",
-    { action: "equip", id: "bazooka" },
+    { action: "equip", id: "prism" },
     cookie,
   );
   assert.equal(unowned.response.status, 400);
@@ -199,11 +199,11 @@ test("account API links an existing player, blocks unowned skins and equips Epic
   const equipped = await post(
     port,
     "/api/crates",
-    { action: "equip", id: "bazooka" },
+    { action: "equip", id: "prism" },
     cookie,
   );
-  assert.equal(equipped.body.user.models.rpg, "bazooka");
-  assert.equal(game.players.get(c.id).models.rpg, "bazooka");
+  assert.equal(equipped.body.user.weaponFinishes.pistol, "prism");
+  assert.equal(game.players.get(c.id).finish, "prism");
   assert.equal(game.players.get(c.id).weapon, "pistol");
   const me = await fetch(`http://127.0.0.1:${port}/api/me`, {
     headers: { Cookie: cookie },
@@ -221,36 +221,6 @@ test("account API links an existing player, blocks unowned skins and equips Epic
     ).user,
     null,
   );
-});
-
-test("Overdrive preserves ammunition and Frostbite applies authoritative slowing", async (t) => {
-  const { game, port } = await fixture(t),
-    a = await client(port),
-    b = await client(port),
-    p = game.players.get(a.id),
-    enemy = game.players.get(b.id);
-  Object.assign(p, { x: 0, z: 10, weapon: "mpx", ammo: 1, ultimate: 100 });
-  Object.assign(enemy, { x: 0, z: 0 });
-  assert.equal(game.activateUltimate(p), true);
-  const magazine = p.ammo;
-  command(a, { weapon: "mpx", fire: true });
-  await until(() => p.shotCount >= 1);
-  assert.equal(p.ammo, magazine);
-  await until(() => enemy.health < 100);
-  Object.assign(p, {
-    weapon: "sr1mp",
-    ammo: 10,
-    ultimate: 100,
-    ultUntil: 0,
-    nextFire: 0,
-    trigger: false,
-  });
-  enemy.health = 100;
-  assert.equal(game.activateUltimate(p), true);
-  command(a, { weapon: "sr1mp", fire: true });
-  await until(() => enemy.slowUntil > 0);
-  await until(() => enemy.speedFactor === 0.4);
-  assert.ok(enemy.health < 100);
 });
 
 test("the playable training lobby stays isolated from combat and can enter explicit spectator mode", async (t) => {
@@ -279,51 +249,22 @@ test("the playable training lobby stays isolated from combat and can enter expli
   assert.equal(p.inLobby, true);
 });
 
-test("Mirror Aegis blocks a frontal bullet and reflects damage back to its shooter", async (t) => {
-  const { game, port } = await fixture(t, { roundOptions: { map: "depot" } }),
-    a = await client(port),
-    b = await client(port);
-  const shooter = game.players.get(a.id),
-    defender = game.players.get(b.id);
-  Object.assign(shooter, {
-    x: -30,
-    z: -30,
-    y: 0,
-    team: 0,
-    health: 100,
-    weapon: "pistol",
-    ammo: 12,
-    yaw: Math.PI,
-  });
-  Object.assign(defender, {
-    x: -30,
-    z: -24,
-    y: 0,
-    team: 1,
-    health: 100,
-    weapon: "p226",
-    ultimate: 100,
-    yaw: 0,
-  });
-  assert.ok(game.activateUltimate(defender));
-  command(a, { weapon: "pistol", fire: true, yaw: Math.PI, pitch: -0.06 });
-  await until(() => defender.shield < 90);
-  assert.equal(defender.health, 100);
-  assert.ok(shooter.health < 100);
-});
-
-test("grenade ultimate creates five staggered physical charges", async (t) => {
+test("removed guns and grenade cannot be equipped or activate an ultimate", async (t) => {
   const { game, port } = await fixture(t),
-    a = await client(port),
-    p = game.players.get(a.id);
-  Object.assign(p, { weapon: "grenade", ultimate: 100, ultUntil: 0 });
-  assert.ok(game.activateUltimate(p));
-  await until(() =>
-    a.events.some((e) => e.type === "state" && e.throwables?.length === 5),
-  );
-  const snapshot = a.events.find(
-    (e) => e.type === "state" && e.throwables?.length === 5,
-  );
-  assert.ok(snapshot.throwables.every((e) => e.kind === "grenade"));
-  assert.equal(new Set(snapshot.throwables.map((e) => e.id)).size, 5);
+    c = await client(port),
+    p = game.players.get(c.id);
+  for (const weapon of ["grenade", "rpg", "rev44", "mpx", "mdr", "p226"]) {
+    command(c, { weapon });
+    await until(() => p.seq === c.seq);
+    assert.equal(p.weapon, "pistol");
+    const before = p.ultimate;
+    assert.equal(game.activateUltimate({ ...p, weapon, ultimate: 100 }), false);
+    assert.equal(p.ultimate, before);
+  }
+  assert.deepEqual(Object.keys(WEAPONS).sort(), [
+    "akm",
+    "pistol",
+    "shotgun",
+    "sniper",
+  ]);
 });

@@ -19,12 +19,12 @@ test("all combat maps retain navigable routes from both spawns to both bomb site
       }
   }
 });
-test("removed equipment cannot be equipped and RPG retains real magnified sight behavior", () => {
-  for (const id of ["knife", "axe", "flash"]) {
+test("removed equipment cannot be equipped and sniper retains real magnified sight behavior", () => {
+  for (const id of ["knife", "axe", "flash", "grenade", "rpg", "mpx"]) {
     assert.equal(WEAPONS[id], undefined);
     assert.equal(canEquip({ slots: ["pistol", "akm", "rpg"] }, id), false);
   }
-  assert.equal(isMagnified(WEAPONS.rpg), true);
+  assert.equal(isMagnified(WEAPONS.sniper), true);
   assert.ok(aimFov(77, 2.5) < 40);
   assert.ok(aimFov(77, 6) < 20);
   for (const rear of [0.577, 0.508, 0.463, 0.108]) {

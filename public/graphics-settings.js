@@ -1,9 +1,9 @@
 export const GRAPHICS_KEY = "placeholder.graphics.v1";
 export const QUALITY = Object.freeze({
   high: Object.freeze({
-    pixelRatio: 1.5,
+    pixelRatio: 1,
     shadows: true,
-    post: true,
+    post: false,
     clouds: true,
   }),
   low: Object.freeze({

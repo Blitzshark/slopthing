@@ -80,3 +80,13 @@ test("arm solver anchors shoulders and clamps unreachable grips without stretchi
     assert.ok(hand.getWorldQuaternion(new T.Quaternion()).angleTo(q) < 1e-6);
   }
 });
+
+test("inspection remains a small side check without moving the support hand off the weapon", () => {
+  for (const id of WEAPON_IDS)
+    for (let t = 0; t <= 2.2; t += 0.025) {
+      const pose = inspectPose(id, t);
+      assert.ok(pose.rotation.every((v) => Math.abs(v) <= 0.121));
+      assert.ok(pose.position.every((v) => Math.abs(v) <= 0.009));
+      assert.deepEqual(pose.hand, [0, 0, 0]);
+    }
+});

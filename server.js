@@ -585,6 +585,7 @@ export function createGameServer({
     const descriptor = ULTIMATES[p.weapon];
     if (
       !descriptor ||
+      !canEquip(p, p.weapon) ||
       p.inLobby ||
       p.health <= 0 ||
       rounds.state.phase !== "active" ||

@@ -4,14 +4,38 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
-import { STEP, WEAPON, spawn, move, aim, raySphere } from "./public/shared.js";
+import {
+  STEP,
+  WEAPON,
+  WEAPONS,
+  spawn,
+  move,
+  aim,
+  raySphere,
+} from "./public/shared.js";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const routes = new Map([
+  ...["akm", "glock", "arms", "human"].map((id) => [
+    "/assets/" + id + ".json",
+    ["public/assets/" + id + ".json", "application/json"],
+  ]),
+  [
+    "/vendor/skeleton.js",
+    [
+      "node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+      "text/javascript",
+    ],
+  ],
   ["/assets/pistol.json", ["public/assets/pistol.json", "application/json"]],
   ["/", ["public/index.html", "text/html"]],
-  ...["game.js", "shared.js", "viewmodel.js", "training.js", "range.js"].map(
-    (f) => ["/" + f, ["public/" + f, "text/javascript"]],
-  ),
+  ...[
+    "game.js",
+    "shared.js",
+    "viewmodel.js",
+    "training.js",
+    "range.js",
+    "keybinds.js",
+  ].map((f) => ["/" + f, ["public/" + f, "text/javascript"]]),
   ["/style.css", ["public/style.css", "text/css"]],
   [
     "/vendor/environment.js",
@@ -67,7 +91,7 @@ export function createGameServer() {
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
-        JSON.stringify({ ok: true, version: "2.1.0", players: players.size }),
+        JSON.stringify({ ok: true, version: "2.2.0", players: players.size }),
       );
     }
     const entry = routes.get(req.url?.split("?")[0]);
@@ -76,7 +100,13 @@ export function createGameServer() {
       return res.end("Not found");
     }
     try {
-      const data = await readFile(root + entry[0]);
+      const compressed =
+        entry[0].startsWith("public/assets/") &&
+        !entry[0].endsWith("pistol.json") &&
+        /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+      const data = await readFile(root + entry[0] + (compressed ? ".gz" : ""));
+      if (compressed) res.setHeader("Content-Encoding", "gzip");
+      res.setHeader("Vary", "Accept-Encoding");
       res.writeHead(200, {
         "Content-Type": entry[1],
         "Cache-Control": "no-cache",
@@ -95,10 +125,30 @@ export function createGameServer() {
   const broadcast = (data) => {
     for (const p of players.values()) send(p.ws, data);
   };
+  function equip(p, id) {
+    if (!WEAPONS[id] || id === p.weapon) return;
+    p.inventory ||= {};
+    p.inventory[p.weapon || "pistol"] = {
+      ammo: p.ammo,
+      reloadUntil: p.reloadUntil,
+      nextFire: p.nextFire,
+    };
+    Object.assign(
+      p,
+      p.inventory[id] || {
+        ammo: WEAPONS[id].magazine,
+        reloadUntil: 0,
+        nextFire: 0,
+      },
+    );
+    p.weapon = id;
+    p.trigger = false;
+  }
   function fire(p, bot = false) {
+    const spec = WEAPONS[p.weapon || "pistol"];
     if (p.health <= 0 || p.reloadUntil || time < p.nextFire || !p.ammo) return;
     p.ammo--;
-    p.nextFire = time + WEAPON.interval;
+    p.nextFire = time + spec.interval;
     const direction = aim(p.yaw, p.pitch);
     if (bot) {
       const spread = 0.055;
@@ -115,6 +165,7 @@ export function createGameServer() {
       direction,
       distance: 0,
       bot,
+      weapon: p.weapon || "pistol",
     };
     bullets.push(bullet);
     broadcast({ type: "shot", ...bullet });
@@ -135,6 +186,8 @@ export function createGameServer() {
         ws,
         health: 100,
         ammo: WEAPON.magazine,
+        weapon: "pistol",
+        inventory: {},
         nextFire: 0,
         reloadUntil: 0,
         respawnAt: 0,
@@ -180,10 +233,10 @@ export function createGameServer() {
       if (
         m.type === "reload" &&
         p.health > 0 &&
-        p.ammo < WEAPON.magazine &&
+        p.ammo < WEAPONS[p.weapon || "pistol"].magazine &&
         !p.reloadUntil
       )
-        p.reloadUntil = time + WEAPON.reload;
+        p.reloadUntil = time + WEAPONS[p.weapon || "pistol"].reload;
       if (m.type === "inspect") {
         p.inspectAt = time;
         broadcast({ type: "inspect", id });
@@ -210,6 +263,15 @@ export function createGameServer() {
       jumpHeld: p.jumpHeld,
       health: p.health,
       ammo: p.ammo,
+      weapon: p.weapon || "pistol",
+      ammoByWeapon: Object.fromEntries(
+        Object.keys(WEAPONS).map((id) => [
+          id,
+          id === (p.weapon || "pistol")
+            ? p.ammo
+            : (p.inventory?.[id]?.ammo ?? WEAPONS[id].magazine),
+        ]),
+      ),
       reload: p.reloadUntil ? Math.max(0, p.reloadUntil - time) : 0,
       seq: p.seq,
     };
@@ -220,6 +282,8 @@ export function createGameServer() {
       if (p.health <= 0 && time >= p.respawnAt) {
         Object.assign(p, spawn(serial++), {
           health: 100,
+          weapon: "pistol",
+          inventory: {},
           ammo: WEAPON.magazine,
           reloadUntil: 0,
           trigger: false,
@@ -229,7 +293,7 @@ export function createGameServer() {
         send(p.ws, { type: "respawn", state: state(p) });
       }
       if (p.reloadUntil && time >= p.reloadUntil) {
-        p.ammo = WEAPON.magazine;
+        p.ammo = WEAPONS[p.weapon || "pistol"].magazine;
         p.reloadUntil = 0;
       }
       p.budget = Math.min(0.12, p.budget + STEP);
@@ -238,8 +302,13 @@ export function createGameServer() {
         p.seq = input.seq;
         p.budget -= STEP;
         if (p.health > 0) {
+          equip(p, input.weapon);
           move(p, input);
-          if (input.fire && !p.trigger) fire(p);
+          if (
+            input.fire &&
+            (!p.trigger || WEAPONS[p.weapon || "pistol"].automatic)
+          )
+            fire(p);
           p.trigger = !!input.fire;
         }
       }
@@ -301,7 +370,7 @@ export function createGameServer() {
     }
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i],
-        step = WEAPON.bulletSpeed * STEP;
+        step = WEAPONS[b.weapon].bulletSpeed * STEP;
       const start = {
         x: b.origin.x + b.direction.x * b.distance,
         y: b.origin.y + b.direction.y * b.distance,
@@ -342,7 +411,8 @@ export function createGameServer() {
       if (victim) {
         victim.health = Math.max(
           0,
-          victim.health - (b.bot ? 12 : WEAPON.damage * (head ? 2 : 1)),
+          victim.health -
+            (b.bot ? 12 : WEAPONS[b.weapon].damage * (head ? 2 : 1)),
         );
         if (!victim.health) {
           victim.respawnAt = time + (victim.kind === "bot" ? 4 : 2);
@@ -361,7 +431,7 @@ export function createGameServer() {
       } else if (
         obstruction !== null ||
         pos.y < 0 ||
-        b.distance > WEAPON.range
+        b.distance > WEAPONS[b.weapon].range
       ) {
         broadcast({
           type: "impact",

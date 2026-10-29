@@ -1,8 +1,9 @@
+import { createKeybinds } from "./keybinds.js";
 import { buildRange, createDummy } from "./range.js";
 import { inCombat } from "./training.js";
 import * as T from "three";
 import { RoomEnvironment } from "/vendor/environment.js";
-import { STEP, WEAPON, spawn, move } from "./shared.js";
+import { STEP, WEAPON, WEAPONS, spawn, move } from "./shared.js";
 import { createViewmodel, createPlayer, loadPistol } from "./viewmodel.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game");
@@ -90,7 +91,7 @@ renderer.render(scene, camera);
 try {
   await loadPistol();
 } catch (error) {
-  $("connection").textContent = "PISTOL MODEL UNAVAILABLE · RELOAD PAGE";
+  $("connection").textContent = "MODEL UNAVAILABLE · RELOAD PAGE";
   throw error;
 }
 const vm = createViewmodel(camera);
@@ -123,6 +124,8 @@ let lastFire = -10,
   ads = 0,
   respawnAt = 0;
 const look = { x: 0, y: 0 };
+let selectedWeapon = "pistol";
+const spec = () => WEAPONS[selectedWeapon];
 let audio;
 function initAudio() {
   audio ??= new AudioContext();
@@ -209,6 +212,8 @@ function connect() {
       yaw = player.yaw;
       pitch = player.pitch;
       reloadEnd = 0;
+      selectedWeapon = "pistol";
+      vm.equip(selectedWeapon);
       vm.reset();
       document.body.classList.remove("dead");
     }
@@ -234,7 +239,11 @@ function connect() {
             document.body.classList.add("dead");
             vm.reset();
           }
-          reloadEnd = state.reload > 0 ? now + state.reload : 0;
+          if (state.weapon === selectedWeapon)
+            reloadEnd = state.reload > 0 ? now + state.reload : 0;
+          else
+            player.ammo =
+              state.ammoByWeapon?.[selectedWeapon] ?? spec().magazine;
         } else {
           seen.add(state.id);
           let other = remotes.get(state.id);
@@ -262,7 +271,10 @@ function connect() {
     if (m.type === "shot") {
       if (m.owner !== id) {
         const other = remotes.get(m.owner);
-        if (other) other.shotAt = now;
+        if (other) {
+          other.shotAt = now;
+          other.fire?.(now);
+        }
         sound("shot", m.origin);
       }
       const origin = new T.Vector3(m.origin.x, m.origin.y, m.origin.z),
@@ -279,7 +291,14 @@ function connect() {
       bullet.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction);
       bullet.position.copy(start);
       scene.add(bullet);
-      tracers.set(m.id, { mesh: bullet, origin, direction, start, born: now });
+      tracers.set(m.id, {
+        mesh: bullet,
+        origin,
+        direction,
+        start,
+        born: now,
+        speed: WEAPONS[m.weapon || "pistol"].bulletSpeed,
+      });
     }
     if (m.type === "impact") {
       removeTracer(m.id);
@@ -305,7 +324,7 @@ function connect() {
 }
 function disposeObject(object) {
   object.traverse((n) => {
-    if (n.geometry) n.geometry.dispose();
+    if (n.isSkinnedMesh) n.skeleton.dispose();
   });
 }
 function removeTracer(key) {
@@ -339,11 +358,11 @@ function requestReload() {
   if (
     !connected ||
     player.health <= 0 ||
-    player.ammo >= WEAPON.magazine ||
+    player.ammo >= spec().magazine ||
     reloadEnd > now
   )
     return;
-  reloadEnd = now + WEAPON.reload;
+  reloadEnd = now + spec().reload;
   vm.reload(now);
   transmit({ type: "reload" });
   sound("click");
@@ -389,38 +408,75 @@ document.addEventListener("mousemove", (e) => {
   look.x += dx;
   look.y += dy;
 });
+function updateHints() {
+  if (typeof binds === "undefined") return;
+  $("controls").textContent = [
+    "reload",
+    "inspect",
+    "aim",
+    "sprint",
+    "crouch",
+    "jump",
+    "pistol",
+    "akm",
+    "settings",
+  ]
+    .map((a) => `${binds.label(a)} ${a.toUpperCase()}`)
+    .join("   ·   ");
+  $("open-keybinds").textContent = `KEYBINDS · ${binds.label("settings")}`;
+}
+const binds = createKeybinds({
+  onOpen: clearInput,
+  onChange: () => {
+    clearInput();
+    updateHints();
+  },
+});
+updateHints();
+function equipWeapon(id) {
+  if (id === selectedWeapon) return;
+  selectedWeapon = id;
+  player.ammo = player.ammoByWeapon?.[id] ?? WEAPONS[id].magazine;
+  reloadEnd = 0;
+  lastFire = -10;
+  vm.equip(id);
+}
+function press(code, down, event) {
+  if (binds.isOpen()) return;
+  if (down && binds.has("settings", code)) {
+    event.preventDefault();
+    binds.open();
+    return;
+  }
+  if (!locked) return;
+  event.preventDefault();
+  const first = !keys.has(code);
+  if (down) keys.add(code);
+  else keys.delete(code);
+  if (down && first) {
+    if (binds.has("jump", code)) jumpLatch = true;
+    if (binds.has("fire", code)) fireLatch = true;
+    if (binds.has("reload", code)) requestReload();
+    if (binds.has("inspect", code) && player.health > 0 && reloadEnd <= now) {
+      vm.inspect(now);
+      transmit({ type: "inspect" });
+    }
+    if (binds.has("pistol", code)) equipWeapon("pistol");
+    if (binds.has("akm", code)) equipWeapon("akm");
+  }
+  fireHeld = binds.down("fire", keys);
+  aiming = binds.down("aim", keys);
+}
 document.addEventListener("mousedown", (e) => {
-  if (!locked) return;
   initAudio();
-  if (e.button === 0) {
-    fireHeld = true;
-    fireLatch = true;
-  }
-  if (e.button === 2) aiming = true;
+  press("Mouse" + e.button, true, e);
 });
-document.addEventListener("mouseup", (e) => {
-  if (e.button === 0) fireHeld = false;
-  if (e.button === 2) aiming = false;
-});
+document.addEventListener("mouseup", (e) =>
+  press("Mouse" + e.button, false, e),
+);
 window.addEventListener("contextmenu", (e) => e.preventDefault());
-document.addEventListener("keydown", (e) => {
-  if (!locked) return;
-  if (
-    ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
-      e.code,
-    )
-  )
-    e.preventDefault();
-  if (!keys.has(e.code) && e.code === "Space") jumpLatch = true;
-  keys.add(e.code);
-  if (e.repeat) return;
-  if (e.code === "KeyR") requestReload();
-  if (e.code === "KeyI" && player.health > 0 && reloadEnd <= now) {
-    vm.inspect(now);
-    transmit({ type: "inspect" });
-  }
-});
-document.addEventListener("keyup", (e) => keys.delete(e.code));
+document.addEventListener("keydown", (e) => press(e.code, true, e));
+document.addEventListener("keyup", (e) => press(e.code, false, e));
 window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -434,18 +490,16 @@ function frame(stamp) {
   last = now;
   if (document.hidden) return;
   const input = {
-    x:
-      (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
-      (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0),
+    x: (binds.down("right", keys) ? 1 : 0) - (binds.down("left", keys) ? 1 : 0),
     z:
-      (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) -
-      (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0),
+      (binds.down("back", keys) ? 1 : 0) -
+      (binds.down("forward", keys) ? 1 : 0),
     yaw,
     pitch,
-    crouch: keys.has("KeyC"),
-    jump: keys.has("Space") || jumpLatch,
-    sprint:
-      (keys.has("ShiftLeft") || keys.has("ShiftRight")) && !aiming && !fireHeld,
+    weapon: selectedWeapon,
+    crouch: binds.down("crouch", keys),
+    jump: binds.down("jump", keys) || jumpLatch,
+    sprint: binds.down("sprint", keys) && !aiming && !fireHeld,
     aim: aiming,
     fire: fireHeld || fireLatch,
   };
@@ -458,8 +512,8 @@ function frame(stamp) {
       if (player.health > 0) move(player, command);
       if (
         command.fire &&
-        !player.localTrigger &&
-        now - lastFire >= WEAPON.interval &&
+        (!player.localTrigger || spec().automatic) &&
+        now - lastFire >= spec().interval &&
         reloadEnd <= now &&
         player.ammo > 0 &&
         player.health > 0
@@ -472,7 +526,7 @@ function frame(stamp) {
       player.localTrigger = command.fire;
     }
     input.fire = fireHeld;
-    input.jump = keys.has("Space");
+    input.jump = binds.down("jump", keys);
     fireLatch = false;
     jumpLatch = false;
     accumulator -= STEP;
@@ -509,6 +563,7 @@ function frame(stamp) {
     let turn = s.yaw - other.group.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     other.group.rotation.y += turn * blend;
+    other.update?.(dt, s, now);
     const speed = Math.hypot(s.vx, s.vz);
     other.phase += speed * dt * 1.8;
     other.group.scale.y = T.MathUtils.damp(
@@ -545,13 +600,13 @@ function frame(stamp) {
   }
   for (const [key, b] of tracers) {
     const age = now - b.born;
-    if (age > WEAPON.range / WEAPON.bulletSpeed) {
+    if (age > WEAPON.range / b.speed) {
       removeTracer(key);
       continue;
     }
     const position = b.origin
       .clone()
-      .addScaledVector(b.direction, age * WEAPON.bulletSpeed);
+      .addScaledVector(b.direction, age * b.speed);
     b.mesh.position.copy(b.start).lerp(position, Math.min(1, age / 0.04));
   }
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -579,9 +634,19 @@ function frame(stamp) {
   }
   $("zone").textContent = inCombat(player) ? "LIVE FIRE · BOT ACTIVE" : "";
   $("ammo").textContent = player.ammo;
+  $("weapon-name").textContent = spec().name;
+  if ($("weapon-icon").dataset.weapon !== selectedWeapon) {
+    $("weapon-icon").dataset.weapon = selectedWeapon;
+    $("weapon-icon").setAttribute("aria-label", spec().name + " silhouette");
+    $("weapon-icon").innerHTML =
+      selectedWeapon === "akm"
+        ? '<path d="M4 22h25l12-8h59v-4h7v9h56v-5h5v11h10v6h-63l-9 8h-9l8 22-14 5-14-29H65l-3 18H49l4-20H28L4 48z"/>'
+        : '<path d="M18 12h141v24H94l-5 8H69L57 66H29l15-39H18z"/>';
+  }
   $("health-value").textContent = player.health;
   $("health-fill").style.width = player.health + "%";
-  $("weapon-status").textContent = reloadEnd > now ? "RELOADING" : "9 × 19 MM";
+  $("weapon-status").textContent =
+    reloadEnd > now ? "RELOADING" : spec().caliber;
   $("hitmarker").style.opacity = now < hitUntil ? 1 : 0;
   damageAmount = Math.max(0, damageAmount - dt * 1.2);
   $("damage").style.opacity = damageAmount;

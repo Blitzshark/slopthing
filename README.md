@@ -15,22 +15,26 @@ Open `http://localhost:3000`. Open a second browser window to join the same serv
 
 ## Controls
 
-| Input         | Action                |
-| ------------- | --------------------- |
-| WASD / arrows | Move                  |
-| Mouse         | Look                  |
-| Left mouse    | Fire (semi-automatic) |
-| Right mouse   | Aim                   |
-| R             | Reload                |
-| I             | Inspect               |
-| Shift         | Sprint                |
-| C             | Crouch                |
-| Space         | Jump                  |
-| Escape        | Release mouse         |
+| Input         | Action              |
+| ------------- | ------------------- |
+| WASD / arrows | Move                |
+| Mouse         | Look                |
+| Left mouse    | Fire (hold for AKM) |
+| Right mouse   | Aim                 |
+| R             | Reload              |
+| I             | Inspect             |
+| Shift         | Sprint              |
+| C             | Crouch              |
+| Space         | Jump                |
+| 1 / 2         | Pistol / AKM        |
+| Tab           | Edit keybinds       |
+| Escape        | Release mouse       |
 
-The sole weapon is a twelve-round pistol using the supplied Quaternius FBX model, with a replenishing reserve. Server-authoritative projectiles, damage, fire cadence, reloads and automatic respawns support up to 24 players. Movement uses shared fixed-step simulation, local prediction and server reconciliation. Other players interpolate between server snapshots.
+The two weapons are a twelve-round semi-automatic pistol and a thirty-round automatic AKM, using the supplied J-Toastie rigs. Each keeps its own magazine, fire cooldown and reload state when switched. Server-authoritative projectiles, damage, fire cadence, reloads and automatic respawns support up to 24 players. Movement uses shared fixed-step simulation, local prediction and server reconciliation. Other players interpolate between server snapshots.
 
-The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammunition reference. The viewmodel uses the supplied pistol geometry, a moving slide and magazine, smooth off-white gloves with curved fingers and seams, and connected forearms that follow the reload. Inspect, aiming, recoil and movement have separate motions.
+Press **Tab** or click **KEYBINDS** while the mouse is released to edit controls. Every action has a primary and alternate slot. Select a slot, then press a keyboard key or any of five mouse buttons. Existing conflicts swap automatically; Delete/Backspace clears a slot and Escape cancels capture. Settings save on the device, survive reloads, and can be reset to defaults. Escape remains the browser's mouse-release key. On-screen hints follow the bindings.
+
+The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammunition reference. First-person weapons use authored skeletal idle, shooting and reload clips, plus procedural inspect/aim/movement offsets. The standalone arms mesh follows the weapon rigs' bone poses. Player and bot models use the supplied animated human character, with horizontal root motion removed so visuals stay aligned to server positions.
 
 ## Training range
 
@@ -38,13 +42,20 @@ Three practice dummies stand to the left of spawn. Shots deal server-authoritati
 
 Enter the marked **LIVE FIRE** gate to the right of the practice range to fight the pistol bot. It acquires living players inside the area, waits 1.2 seconds before engaging, strafes, fires with imperfect aim, and reloads. Cover blocks both bullets and movement. The bot cannot damage players outside the combat area, and it stops firing when nobody remains inside. Defeated bots reset after four seconds. All dummies and the bot are shared across clients.
 
-## Supplied asset
+## Supplied assets
 
-`assets/source/Quaternius-Pistol_5.fbx` is the original model from the user's **Pistol by Quaternius** ZIP. Credit: Quaternius. The archive contained one static FBX and no additional texture or animation files.
+Credit: **J-Toastie** for the four new uploaded FBX files, preserved under `assets/source/j-toastie/`:
 
-`scripts/import-pistol.mjs` converts its complete 2,904-vertex mesh into `public/assets/pistol.json`, orients/scales it for first-person use, corrects the FBX's transparent materials, groups draws by material, and separates slide and lower magazine geometry for procedural animation. Run `node scripts/import-pistol.mjs` to rebuild the browser asset. No runtime FBX library or external asset host is needed.
+| File              | Use                                              |
+| ----------------- | ------------------------------------------------ |
+| FpsAKM.fbx        | AKM model and idle/fire/reload animations        |
+| FpsGlock.fbx      | Pistol model and authored weapon animation clips |
+| RiggedFpsArms.fbx | First-person arms, driven by weapon bone poses   |
+| HumanTemplate.fbx | Shared animated player and bot model             |
 
-The earlier `assets/source/model_file.binz` upload remains preserved as source material and is not loaded.
+The archives contain FBX models with materials and animation data, without separate texture files. `node scripts/import-rigs.mjs` regenerates the browser JSON assets and gzip copies. The server negotiates gzip when supported; all models are served locally. The compressed assets total approximately 1.6 MB.
+
+The earlier Quaternius pistol and importer remain preserved as source material; the active pistol now uses the uploaded animated J-Toastie rig. The older `.binz` upload remains archived and is not loaded.
 
 ## Checks
 
@@ -52,4 +63,4 @@ The earlier `assets/source/model_file.binz` upload remains preserved as source m
 npm test
 ```
 
-Tests cover deterministic movement, normalized diagonal speed, jump edges, crouching, directional ray intersections, direct anonymous entry, removed account routes, input validation, authoritative fire cadence, damage, reload locking and automatic respawn. Additional tests cover dummy hit/reset behavior, bot engagement boundaries and damage, bot defeat/reset, cover collision, and imported mesh integrity/material batching. Browser checks exercise mouse capture, firing, reload, inspect, dummy knockdown, combat-zone entry/exit and WebGL errors.
+Tests cover deterministic movement, normalized diagonal speed, jump edges, crouching, directional ray intersections, direct anonymous entry, removed account routes, input validation, authoritative fire cadence, damage, reload locking and automatic respawn. Additional tests cover dummy hit/reset behavior, bot engagement boundaries and damage, bot defeat/reset, cover collision, imported mesh integrity/material batching, keyboard/mouse validation, binding conflict swaps, AKM automatic fire and separate weapon reload state. Browser checks exercise mouse capture, firing, reload, inspect, dummy knockdown, combat-zone entry/exit binding persistence and real rebound gameplay, two-client character rendering, and WebGL errors.

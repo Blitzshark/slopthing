@@ -1,15 +1,33 @@
 import { collide } from "./training.js";
 export const STEP = 1 / 60;
 export const SIZE = 80;
-export const WEAPON = Object.freeze({
-  magazine: 12,
-  reserve: 9999,
-  damage: 40,
-  interval: 0.25,
-  reload: 1.9,
-  bulletSpeed: 150,
-  range: 180,
+export const WEAPONS = Object.freeze({
+  pistol: Object.freeze({
+    name: "PISTOL",
+    caliber: "9 × 19 MM",
+    magazine: 12,
+    reserve: 9999,
+    damage: 40,
+    interval: 0.25,
+    reload: 1.9,
+    bulletSpeed: 150,
+    range: 180,
+    automatic: false,
+  }),
+  akm: Object.freeze({
+    name: "AKM",
+    caliber: "7.62 × 39 MM",
+    magazine: 30,
+    reserve: 9999,
+    damage: 22,
+    interval: 0.105,
+    reload: 2.583,
+    bulletSpeed: 170,
+    range: 180,
+    automatic: true,
+  }),
 });
+export const WEAPON = WEAPONS.pistol;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function spawn(index = 0) {
   const angle = index * 2.39996;

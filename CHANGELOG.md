@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0
+
+- Added saved primary and alternate keybinds for every action, including fire, aim and weapon slots; keyboard and five mouse buttons are supported.
+- Added conflict swapping, clear/cancel capture, reset defaults and matching control hints.
+- Imported all four supplied J-Toastie FBX assets and preserved their skeletons and animation clips.
+- Added the animated AKM as a thirty-round automatic weapon on slot 2, with independent ammo and reload state.
+- Replaced the first-person pistol and arms with the supplied animated weapon rig and standalone arm mesh.
+- Replaced player and bot bodies with the uploaded animated character.
+- Added compressed local model delivery and updated weapon HUD silhouettes.
+
 ## 2.1.0
 
 - Imported the supplied Quaternius pistol FBX for first-person, player and bot models.

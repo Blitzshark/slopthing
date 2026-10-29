@@ -45,13 +45,35 @@
         </div>
       </div>
       <div class="weapon-caption">
-        <span>PISTOL</span><span id="weapon-status">9 × 19 MM</span>
+        <span id="weapon-name">PISTOL</span
+        ><span id="weapon-status">9 × 19 MM</span>
       </div>
     </div>
     <div id="controls">
       R RELOAD &nbsp;&nbsp; I INSPECT &nbsp;&nbsp; RMB AIM &nbsp;&nbsp; SHIFT
       SPRINT &nbsp;&nbsp; C CROUCH &nbsp;&nbsp; SPACE JUMP
     </div>
+    <button id="open-keybinds" type="button">KEYBINDS</button>
+    <dialog id="keybinds" aria-labelledby="keybinds-title">
+      <header>
+        <h1 id="keybinds-title">KEYBINDS</h1>
+        <button id="close-keybinds" type="button" aria-label="Close keybinds">
+          CLOSE
+        </button>
+      </header>
+      <p>
+        Choose a binding, then press a key or mouse button. Conflicts swap
+        automatically.
+      </p>
+      <div class="binding-head">
+        <span>ACTION</span><span>PRIMARY</span><span>ALTERNATE</span>
+      </div>
+      <div id="binding-list"></div>
+      <footer>
+        <span id="binding-message" role="status">Saved on this device</span
+        ><button id="reset-keybinds" type="button">RESET DEFAULTS</button>
+      </footer>
+    </dialog>
     <div id="respawn" role="status"></div>
     <script type="module" src="/game.js"></script>
   </body>

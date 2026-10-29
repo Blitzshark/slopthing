@@ -244,3 +244,71 @@ test("converted pistol preserves the supplied mesh and batches material draws", 
     asset.materials.every((m) => m.opacity === undefined || m.opacity === 1),
   );
 });
+test("AKM fires automatically, preserves separate magazines and reloads safely across switches", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id);
+  command(a, { weapon: "akm", fire: true });
+  await until(() => p.ammo === 29);
+  assert.equal(p.weapon, "akm");
+  // New commands while the trigger stays held must keep the automatic rifle firing.
+  for (let i = 0; i < 4; i++) {
+    await wait(120);
+    command(a, { weapon: "akm", fire: true });
+  }
+  await wait(80);
+  const left = p.ammo;
+  assert.ok(left <= 26 && left >= 24);
+  command(a, { weapon: "pistol", fire: false });
+  await until(() => p.weapon === "pistol");
+  assert.equal(p.ammo, 12);
+  command(a, { weapon: "akm", fire: false });
+  await until(() => p.weapon === "akm");
+  assert.equal(p.ammo, left);
+  a.ws.send(JSON.stringify({ type: "reload" }));
+  await until(() => p.reloadUntil > 0);
+  command(a, { weapon: "pistol", fire: false });
+  await until(() => p.weapon === "pistol");
+  await wait(2700);
+  command(a, { weapon: "akm", fire: false });
+  await until(() => p.ammo === 30);
+  assert.equal(p.reloadUntil, 0);
+  command(a, { weapon: "invalid", fire: false });
+  await wait(30);
+  assert.equal(p.weapon, "akm");
+  assert.ok(
+    a.events.filter((e) => e.type === "shot").every((e) => e.weapon === "akm"),
+  );
+});
+test("all four supplied rigs retain skeletons, mesh data and authored animations", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { ObjectLoader } = await import("three");
+  for (const [id, clips] of [
+    ["akm", 3],
+    ["glock", 5],
+    ["arms", 0],
+    ["human", 1],
+  ]) {
+    const raw = JSON.parse(
+      await readFile(
+        new URL("../public/assets/" + id + ".json", import.meta.url),
+        "utf8",
+      ),
+    );
+    const rig = new ObjectLoader().parse(raw);
+    assert.equal(rig.userData.author, "J-Toastie");
+    assert.equal(rig.animations.length, clips);
+    let skins = 0;
+    rig.traverse((o) => {
+      if (o.isSkinnedMesh) {
+        skins++;
+        assert.ok(o.geometry.attributes.skinWeight);
+        assert.ok(o.skeleton.bones.length > 10);
+      }
+    });
+    assert.ok(skins > 0);
+  }
+});

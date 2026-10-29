@@ -312,3 +312,117 @@ test("all four supplied rigs retain skeletons, mesh data and authored animations
     assert.ok(skins > 0);
   }
 });
+test("shotgun emits eight damaging pellets for one shell", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id),
+    dummy = game.entities.get("dummy-1");
+  Object.assign(p, { x: -13, z: -3 });
+  command(a, { weapon: "shotgun", fire: true, pitch: Math.atan2(-0.75, 5) });
+  await until(() => dummy.health < 100);
+  await wait(120);
+  assert.equal(a.events.filter((e) => e.type === "shot").length, 8);
+  assert.equal(p.ammo, 5);
+  assert.equal(dummy.health, 4);
+});
+test("sniper deals high body damage and enforces bolt-action cadence", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id),
+    dummy = game.entities.get("dummy-2");
+  Object.assign(p, { x: -7, z: -4 });
+  command(a, { weapon: "sniper", fire: true });
+  await until(() => dummy.health === 10);
+  assert.equal(p.ammo, 4);
+  command(a, { weapon: "sniper", fire: false });
+  command(a, { weapon: "sniper", fire: true });
+  await wait(150);
+  assert.equal(p.ammo, 4);
+  await wait(1100);
+  command(a, { weapon: "sniper", fire: false });
+  command(a, { weapon: "sniper", fire: true });
+  await until(() => dummy.health === 0);
+});
+test("server applies validated attachments without granting free rounds or resetting fire timers", async (t) => {
+  const game = createGameServer();
+  game.server.listen(0, "127.0.0.1");
+  await once(game.server, "listening");
+  t.after(() => game.close());
+  const a = await connect(game.server.address().port),
+    p = game.players.get(a.id);
+  command(a, { weapon: "akm", fire: true });
+  await until(() => p.ammo === 29);
+  const cooldown = p.nextFire;
+  a.ws.send(
+    JSON.stringify({
+      type: "loadout",
+      loadouts: {
+        akm: {
+          magazine: "extended",
+          muzzle: "suppressor",
+          barrel: "long",
+          optic: "constructor",
+        },
+      },
+    }),
+  );
+  await until(() => p.attachments.akm.magazine === "extended");
+  assert.equal(p.ammo, 29);
+  assert.equal(p.nextFire, cooldown);
+  assert.equal(p.attachments.akm.optic, "none");
+  a.ws.send(JSON.stringify({ type: "reload" }));
+  await until(() => p.reloadUntil > 0);
+  await until(() => p.ammo === 42, 4000);
+  a.ws.send(
+    JSON.stringify({
+      type: "loadout",
+      loadouts: { akm: { magazine: "fast" } },
+    }),
+  );
+  await until(() => p.ammo === 26);
+  a.ws.send(JSON.stringify({ type: "loadout", loadouts: {} }));
+  await wait(50);
+  assert.equal(p.ammo, 26);
+  command(a, { weapon: "constructor" });
+  await wait(30);
+  assert.equal(p.weapon, "akm");
+  assert.ok(a.events.some((e) => e.type === "loadout"));
+  a.ws.send(JSON.stringify({ type: "reload" }));
+  await until(() => p.reloadUntil > 0);
+  a.ws.send(
+    JSON.stringify({
+      type: "loadout",
+      loadouts: { akm: { magazine: "extended" } },
+    }),
+  );
+  await until(() => p.reloadUntil === 0, 3500);
+  assert.equal(p.ammo, 30);
+});
+test("new Quaternius long guns preserve both complete uploaded meshes", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const [id, vertices] of [
+    ["shotgun", 2934],
+    ["sniper", 4146],
+  ]) {
+    const asset = JSON.parse(
+      await readFile(
+        new URL("../public/assets/" + id + ".json", import.meta.url),
+        "utf8",
+      ),
+    );
+    assert.equal(asset.object.userData.author, "Quaternius");
+    assert.equal(
+      asset.geometries.reduce(
+        (n, g) => n + g.data.attributes.position.array.length / 3,
+        0,
+      ),
+      vertices,
+    );
+  }
+});

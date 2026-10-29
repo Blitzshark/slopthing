@@ -37,3 +37,12 @@ test("saved bindings validate unknown data and deduplicate safely", () => {
   assert.equal(unbound.fire[0], "");
   assert.deepEqual(sanitizeBindings(null), DEFAULTS);
 });
+test("new weapon defaults do not replace existing saved custom bindings", () => {
+  const old = { ...DEFAULTS, settings: ["Digit3", ""], gunsmith: ["KeyB", ""] };
+  delete old.sniper;
+  delete old.shotgun;
+  const migrated = sanitizeBindings(old);
+  assert.equal(migrated.settings[0], "Digit3");
+  assert.equal(migrated.sniper[0], "");
+  assert.equal(migrated.shotgun[0], "Digit4");
+});

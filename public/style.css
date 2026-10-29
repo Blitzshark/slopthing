@@ -315,3 +315,176 @@ body.playing #open-keybinds {
   font-size: 10px;
   white-space: nowrap;
 }
+
+#open-gunsmith {
+  position: fixed;
+  right: 24px;
+  top: 56px;
+  font-size: 10px;
+  letter-spacing: 1.3px;
+  background: #18222bc9;
+}
+body.playing #open-gunsmith {
+  pointer-events: none;
+  opacity: 0.6;
+}
+#gunsmith {
+  width: min(780px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  background: #151e25;
+  color: #e4e8eb;
+  border: 1px solid #48545f;
+  padding: 24px;
+  box-shadow: 0 18px 90px #0009;
+}
+#gunsmith::backdrop {
+  background: #060b11aa;
+}
+#gunsmith header,
+#gunsmith footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+#gunsmith h1 {
+  font-size: 18px;
+  letter-spacing: 3px;
+  margin: 0;
+}
+#gunsmith p {
+  font-size: 12px;
+  color: #9cabb6;
+  line-height: 1.7;
+}
+#gunsmith-weapons {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0;
+}
+#gunsmith-weapons button {
+  flex: 1;
+  font-size: 11px;
+}
+#gunsmith-weapons .selected {
+  color: #ebcb90;
+  border-color: #c29c58;
+  background: #433b2d;
+}
+#attachment-count {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #b7a27d;
+  margin: 18px 0;
+}
+.gunsmith-columns {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 32px;
+}
+#attachment-slots label {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 8px;
+  margin: 0 0 18px;
+  font-size: 12px;
+  align-items: center;
+}
+#attachment-slots small {
+  grid-column: 1/-1;
+  color: #8b9ca9;
+  font-size: 10px;
+}
+select {
+  background: #283640;
+  color: #e1e8ed;
+  border: 1px solid #52616c;
+  padding: 9px;
+  font: inherit;
+}
+#attachment-stats > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+#attachment-stats strong {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 400;
+}
+#attachment-stats i {
+  display: block;
+  height: 4px;
+  background: #29353e;
+  grid-column: 1/-1;
+}
+#gunsmith footer {
+  margin-top: 20px;
+  font-size: 10px;
+  color: #a9b4bd;
+}
+#reset-attachments,
+#close-gunsmith {
+  font-size: 10px;
+}
+#scope-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle closest-side, #0000 96%, #000e 99%);
+  z-index: 2;
+}
+.scope-cross {
+  position: absolute;
+  width: 70vh;
+  height: 70vh;
+  max-width: 90vw;
+  max-height: 90vw;
+  border: 1px solid #0008;
+  border-radius: 50%;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.scope-cross:before,
+.scope-cross:after {
+  content: "";
+  position: absolute;
+  background: #101216;
+}
+.scope-cross:before {
+  width: 100%;
+  height: 1px;
+  top: 50%;
+}
+.scope-cross:after {
+  width: 1px;
+  height: 100%;
+  left: 50%;
+}
+body.scoped #scope-overlay {
+  display: block;
+}
+body.scoped #crosshair {
+  display: none;
+}
+#hud,
+#controls,
+#zone,
+#hitmarker,
+#connection {
+  z-index: 3;
+}
+@media (max-width: 600px) {
+  .gunsmith-columns {
+    grid-template-columns: 1fr;
+  }
+  #gunsmith-weapons {
+    flex-wrap: wrap;
+  }
+}

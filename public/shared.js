@@ -1,3 +1,4 @@
+import { applyAttachments } from "./attachments.js";
 import { collide } from "./training.js";
 export const STEP = 1 / 60;
 export const SIZE = 80;
@@ -26,8 +27,41 @@ export const WEAPONS = Object.freeze({
     range: 180,
     automatic: true,
   }),
+  sniper: Object.freeze({
+    name: "SNIPER",
+    caliber: ".308 WIN",
+    magazine: 5,
+    reserve: 9999,
+    damage: 90,
+    interval: 1.15,
+    reload: 2.65,
+    bulletSpeed: 250,
+    range: 240,
+    automatic: false,
+    zoom: 6,
+    ads: 0.28,
+    recoil: 1.6,
+  }),
+  shotgun: Object.freeze({
+    name: "SHOTGUN",
+    caliber: "12 GAUGE",
+    magazine: 6,
+    reserve: 9999,
+    damage: 12,
+    pellets: 8,
+    spread: 0.055,
+    interval: 0.85,
+    reload: 2.8,
+    bulletSpeed: 130,
+    range: 70,
+    automatic: false,
+    ads: 0.2,
+    recoil: 1.5,
+  }),
 });
 export const WEAPON = WEAPONS.pistol;
+export const weaponStats = (id, setup) =>
+  applyAttachments(WEAPONS[Object.hasOwn(WEAPONS, id) ? id : "pistol"], setup);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function spawn(index = 0) {
   const angle = index * 2.39996;
@@ -61,7 +95,9 @@ export function move(p, input, dt = STEP) {
     x /= length;
     z /= length;
   }
-  const speed = p.crouch ? 2.5 : input.sprint && z < 0 ? 8 : 5;
+  const speed =
+    (p.crouch ? 2.5 : input.sprint && z < 0 ? 8 : 5) *
+    weaponStats(input.weapon, input.loadout).mobility;
   const sin = Math.sin(p.yaw),
     cos = Math.cos(p.yaw);
   const tx = (x * cos + z * sin) * speed,

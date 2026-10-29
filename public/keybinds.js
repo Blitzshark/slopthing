@@ -12,7 +12,10 @@ export const ACTIONS = {
   inspect: "Inspect",
   pistol: "Pistol",
   akm: "AKM",
+  sniper: "Sniper",
+  shotgun: "Shotgun",
   settings: "Keybinds",
+  gunsmith: "Gunsmith",
 };
 export const DEFAULTS = {
   forward: ["KeyW", "ArrowUp"],
@@ -28,7 +31,10 @@ export const DEFAULTS = {
   inspect: ["KeyI", ""],
   pistol: ["Digit1", ""],
   akm: ["Digit2", ""],
+  sniper: ["Digit3", ""],
+  shotgun: ["Digit4", ""],
   settings: ["Tab", ""],
+  gunsmith: ["KeyB", ""],
 };
 const STORE = "placeholder.keybinds.v1";
 export const validCode = (c) =>
@@ -40,7 +46,10 @@ export const validCode = (c) =>
 export function sanitizeBindings(raw) {
   const result = {},
     used = new Set();
-  for (const a of Object.keys(ACTIONS)) {
+  const actions = Object.keys(ACTIONS).sort(
+    (a, b) => Number(Array.isArray(raw?.[b])) - Number(Array.isArray(raw?.[a])),
+  );
+  for (const a of actions) {
     const row = Array.isArray(raw?.[a]) ? raw[a] : DEFAULTS[a];
     result[a] = [0, 1].map((i) => {
       const code = validCode(row[i]) ? row[i] : DEFAULTS[a][i];

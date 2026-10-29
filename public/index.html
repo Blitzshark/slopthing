@@ -54,6 +54,30 @@
       SPRINT &nbsp;&nbsp; C CROUCH &nbsp;&nbsp; SPACE JUMP
     </div>
     <button id="open-keybinds" type="button">KEYBINDS</button>
+    <button id="open-gunsmith" type="button">GUNSMITH · B</button>
+    <div id="scope-overlay" aria-hidden="true">
+      <div class="scope-cross"></div>
+    </div>
+    <dialog id="gunsmith" aria-labelledby="gunsmith-title">
+      <header>
+        <h1 id="gunsmith-title">GUNSMITH</h1>
+        <button id="close-gunsmith" type="button">CLOSE</button>
+      </header>
+      <p>
+        Build each weapon with up to five attachments. Select a weapon to
+        preview its setup.
+      </p>
+      <nav id="gunsmith-weapons" aria-label="Weapons"></nav>
+      <div id="attachment-count"></div>
+      <div class="gunsmith-columns">
+        <div id="attachment-slots"></div>
+        <div id="attachment-stats"></div>
+      </div>
+      <footer>
+        <span id="attachment-status" role="status">Saved on this device</span
+        ><button id="reset-attachments" type="button">RESET WEAPON</button>
+      </footer>
+    </dialog>
     <dialog id="keybinds" aria-labelledby="keybinds-title">
       <header>
         <h1 id="keybinds-title">KEYBINDS</h1>

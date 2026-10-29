@@ -1,10 +1,12 @@
+import { attachmentModel } from "./weapon-parts.js";
+import { sanitizeSetup } from "./attachments.js";
 import * as T from "three";
 import { clone } from "/vendor/skeleton.js";
-import { WEAPONS } from "./shared.js";
+import { WEAPONS, weaponStats } from "./shared.js";
 const templates = {};
 export async function loadPistol() {
   await Promise.all(
-    ["akm", "glock", "arms", "human"].map(async (id) => {
+    ["akm", "glock", "arms", "human", "sniper", "shotgun"].map(async (id) => {
       const response = await fetch("/assets/" + id + ".json");
       if (!response.ok) throw new Error(id + " model unavailable");
       templates[id] = new T.ObjectLoader().parse(await response.json());
@@ -12,6 +14,7 @@ export async function loadPistol() {
   );
 }
 function rig(id, withArms = true) {
+  const longGun = id === "sniper" || id === "shotgun";
   const model = clone(templates[id === "pistol" ? "glock" : "akm"]);
   const group = new T.Group(),
     normalized = new T.Group();
@@ -37,6 +40,12 @@ function rig(id, withArms = true) {
       o.castShadow = false;
     }
   });
+  let staticModel = null;
+  if (longGun) {
+    model.getObjectByName("AKM_model").visible = false;
+    staticModel = templates[id].clone(true);
+    group.add(staticModel);
+  }
   const originalArms = model.getObjectByName("ArmModel");
   if (originalArms) originalArms.visible = false;
   let sync = () => {};
@@ -71,7 +80,13 @@ function rig(id, withArms = true) {
   muzzle.position.set(
     0,
     id === "pistol" ? 0.11 : 0.095,
-    id === "pistol" ? -0.29 : -0.35,
+    id === "pistol"
+      ? -0.29
+      : id === "sniper"
+        ? -0.635
+        : id === "shotgun"
+          ? -0.503
+          : -0.35,
   );
   group.add(muzzle);
   const flash = new T.Mesh(
@@ -87,9 +102,43 @@ function rig(id, withArms = true) {
   flash.position.z = -0.055;
   flash.visible = false;
   muzzle.add(flash);
+  const baseMuzzle = muzzle.position.clone();
+  let attached = null,
+    signature = "",
+    setup = sanitizeSetup(null),
+    shotAge = 10;
+  function configure(raw) {
+    const next = sanitizeSetup(raw),
+      key = JSON.stringify(next);
+    if (key === signature) return;
+    signature = key;
+    setup = next;
+    if (attached) {
+      group.remove(attached);
+      attached.traverse((o) => o.geometry?.dispose());
+    }
+    const result = attachmentModel(id, setup, baseMuzzle);
+    attached = result.group;
+    group.add(attached);
+    muzzle.position.copy(baseMuzzle);
+    muzzle.position.z -= result.extension;
+    const scope = staticModel?.getObjectByName("scope");
+    if (scope) scope.visible = setup.optic === "none";
+  }
+  configure(null);
   let current = null,
     remaining = 0;
   function play(name, duration) {
+    if (name === "shoot") {
+      shotAge = 0;
+      if (id === "pistol" || longGun) {
+        current?.stop();
+        current = null;
+        remaining = 0;
+        actions.idle?.setEffectiveWeight(1).play();
+        return true;
+      }
+    }
     const action = actions[name];
     if (!action) return false;
     if (current) current.stop();
@@ -104,11 +153,13 @@ function rig(id, withArms = true) {
   }
   return {
     group,
+    configure,
     model,
     muzzle,
     flash,
     play,
     reset() {
+      shotAge = 10;
       current?.stop();
       current = null;
       remaining = 0;
@@ -122,6 +173,33 @@ function rig(id, withArms = true) {
         actions.idle?.reset().setEffectiveWeight(1).play();
       }
       mixer.update(dt);
+      shotAge += dt;
+      if (id === "pistol" && shotAge < 0.15) {
+        const slide = model.getObjectByName("Slide");
+        if (slide) {
+          model.updateMatrixWorld(true);
+          const q = slide.parent
+              .getWorldQuaternion(new T.Quaternion())
+              .invert(),
+            scale = slide.parent.getWorldScale(new T.Vector3());
+          const cycle =
+            shotAge < 0.025
+              ? shotAge / 0.025
+              : Math.max(0, 1 - (shotAge - 0.025) / 0.125);
+          const delta = new T.Vector3(-35 * cycle, 0, 0)
+            .applyQuaternion(q)
+            .divide(scale);
+          slide.position.add(delta);
+        }
+      }
+      if (staticModel) {
+        const pump = staticModel.getObjectByName("pump");
+        if (pump)
+          pump.position.z =
+            shotAge > 0.18 && shotAge < 0.65
+              ? Math.sin(((shotAge - 0.18) / 0.47) * Math.PI) * 0.065
+              : 0;
+      }
       sync();
     },
   };
@@ -131,7 +209,9 @@ export function createViewmodel(camera) {
   camera.add(root);
   const pose = new T.Group();
   root.add(pose);
-  const rigs = { pistol: rig("pistol"), akm: rig("akm") };
+  const rigs = Object.fromEntries(
+    Object.keys(WEAPONS).map((id) => [id, rig(id)]),
+  );
   for (const r of Object.values(rigs)) pose.add(r.group);
   let selected = "pistol",
     ads = 0,
@@ -141,7 +221,8 @@ export function createViewmodel(camera) {
     inspectAt = -10,
     reloadAt = -10,
     swayX = 0,
-    swayY = 0;
+    swayY = 0,
+    previousUpdate = 0;
   const rim = new T.PointLight(0xb4ceec, 0.65, 1.5);
   rim.position.set(-0.4, 0.25, 0.05);
   root.add(rim);
@@ -160,15 +241,18 @@ export function createViewmodel(camera) {
       shotAt = inspectAt = reloadAt = -10;
       ads = 0;
     },
+    configure(loadouts) {
+      for (const [id, r] of Object.entries(rigs)) r.configure(loadouts?.[id]);
+    },
     fire(t) {
       shotAt = t;
       inspectAt = -10;
       rigs[selected].play("shoot", Math.min(WEAPONS[selected].interval, 0.3));
     },
-    reload(t) {
+    reload(t, duration = WEAPONS[selected].reload) {
       reloadAt = t;
       inspectAt = -10;
-      rigs[selected].play("reload", WEAPONS[selected].reload);
+      rigs[selected].play("reload", duration);
     },
     inspect(t) {
       if (t - reloadAt >= WEAPONS[selected].reload) inspectAt = t;
@@ -178,14 +262,19 @@ export function createViewmodel(camera) {
       shotAt = inspectAt = reloadAt = -10;
     },
     update(dt, now, state, input, look) {
+      const animationDelta = previousUpdate
+        ? Math.min(0.2, Math.max(0, now - previousUpdate))
+        : dt;
+      previousUpdate = now;
       for (const [id, r] of Object.entries(rigs)) {
         r.group.visible = id === selected;
-        if (id === selected) r.update(dt);
+        if (id === selected) r.update(animationDelta);
       }
       const speed = Math.hypot(state.vx, state.vz),
         moving = state.grounded ? Math.min(1, speed / 5) : 0;
       phase += speed * dt * 1.8;
-      ads = T.MathUtils.damp(ads, input.aim ? 1 : 0, 14, dt);
+      const stats = weaponStats(selected, input.loadout);
+      ads = T.MathUtils.damp(ads, input.aim ? 1 : 0, 2.8 / stats.ads, dt);
       sprint = T.MathUtils.damp(
         sprint,
         input.sprint && speed > 5 && !input.aim ? 1 : 0,
@@ -205,12 +294,23 @@ export function createViewmodel(camera) {
         dt,
       );
       const shot = now - shotAt,
-        kick = shot >= 0 && shot < 0.25 ? Math.exp(-shot * 20) : 0;
+        kick =
+          shot >= 0 && shot < 0.25
+            ? (1 - Math.exp(-shot * 180)) * Math.exp(-shot * 22) * stats.recoil
+            : 0;
       const it = now - inspectAt,
         inspect = it >= 0 && it < 3.2 ? Math.sin((it / 3.2) * Math.PI) ** 2 : 0;
       pose.position.set(
         T.MathUtils.lerp(0.17, 0, ads) - swayX * 0.3 - inspect * 0.09,
-        T.MathUtils.lerp(-0.22, -0.145, ads) +
+        T.MathUtils.lerp(
+          -0.22,
+          selected === "sniper"
+            ? -0.19
+            : selected === "shotgun"
+              ? -0.13
+              : -0.145,
+          ads,
+        ) +
           Math.cos(phase * 2) * 0.003 * moving +
           swayY * 0.2 +
           inspect * 0.025,
@@ -224,7 +324,8 @@ export function createViewmodel(camera) {
         swayX - inspect * 0.85,
         -swayX * 0.4 - inspect * 0.15,
       );
-      rigs[selected].flash.visible = shot >= 0 && shot < 0.04;
+      rigs[selected].flash.visible =
+        shot >= 0 && shot < 0.04 && !stats.suppressed;
       return ads;
     },
   };
@@ -252,7 +353,9 @@ export function createPlayer(bot = false) {
   });
   const mixer = new T.AnimationMixer(model);
   if (model.animations[0]) mixer.clipAction(model.animations[0]).play();
-  const weapons = { pistol: rig("pistol", false), akm: rig("akm", false) };
+  const weapons = Object.fromEntries(
+    Object.keys(WEAPONS).map((id) => [id, rig(id, false)]),
+  );
   for (const r of Object.values(weapons)) {
     r.group.position.set(0.08, 1.2, -0.3);
     r.group.scale.setScalar(0.82);
@@ -272,9 +375,12 @@ export function createPlayer(bot = false) {
       for (const [id, r] of Object.entries(weapons)) {
         r.group.visible = id === selected;
         if (id === selected) {
+          r.configure(s.attachments?.[id]);
           r.update(dt);
           r.group.rotation.x = s.pitch;
-          r.flash.visible = now - shotAt < 0.05;
+          r.flash.visible =
+            now - shotAt < 0.05 &&
+            !weaponStats(id, s.attachments?.[id]).suppressed;
         }
       }
     },

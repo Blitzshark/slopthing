@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0
+
+- Replaced the pistol full-arm firing gesture with a short slide cycle and restrained recoil, preserving the idle grip and continuous idle animation.
+- Imported the supplied Quaternius sniper and shotgun models, with weapon slots 3 and 4.
+- Added high-damage scoped sniper fire and eight-pellet shotgun fire with range falloff and pump motion.
+- Added Gunsmith on B: five attachment slots per weapon, live model changes, stat trade-offs, saved builds and reset.
+- Added optics, suppressors/compensators, barrels, magazines and grips with gameplay effects.
+- Validated loadouts on the server and preserved ammo, fire cooldown and reload invariants during attachment changes.
+- Preserved existing custom keybinds when new actions are added.
+
 ## 2.2.0
 
 - Added saved primary and alternate keybinds for every action, including fire, aim and weapon slots; keyboard and five mouse buttons are supported.

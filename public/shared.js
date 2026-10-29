@@ -1,3 +1,4 @@
+import { RELOAD_TIMES } from "./reloads.js";
 import { BUNDLE } from "./catalog.js";
 import { applyAttachments } from "./attachments.js";
 import { collide } from "./training.js";
@@ -22,14 +23,7 @@ export const WEAPONS = Object.freeze({
                     ? "5.56 MM"
                     : "9 MM",
         reserve: 9999,
-        reload:
-          w.category === "Launcher"
-            ? 3.4
-            : w.category === "Sniper"
-              ? 3
-              : w.category === "Pistol"
-                ? 2
-                : 2.5,
+        reload: RELOAD_TIMES[w.id],
         bulletSpeed:
           w.category === "Launcher" ? 28 : w.category === "Sniper" ? 250 : 170,
         range:
@@ -137,7 +131,8 @@ export function move(p, input, dt = STEP) {
   }
   const speed =
     (p.crouch ? 2.5 : input.sprint && z < 0 ? 8 : 5) *
-    weaponStats(input.weapon, input.loadout).mobility;
+    weaponStats(input.weapon, input.loadout).mobility *
+    (input.speedFactor ?? 1);
   const sin = Math.sin(p.yaw),
     cos = Math.cos(p.yaw);
   const tx = (x * cos + z * sin) * speed,
@@ -156,7 +151,7 @@ export function move(p, input, dt = STEP) {
   p.y = Math.max(0, p.y + p.vy * dt);
   if (p.y === 0) p.vy = 0;
   p.grounded = p.y === 0;
-  collide(p);
+  if (!input.worldDestroyed) collide(p);
   return p;
 }
 export function raySphere(origin, direction, center, radius, maxDistance) {

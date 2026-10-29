@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import WebSocket from "ws";
-import { createGameServer } from "../server.js";
+import { createGameServer as makeServer } from "../server.js";
+const createGameServer = () => makeServer({ database: ":memory:" });
 import {
   move,
   spawn,
@@ -25,6 +26,8 @@ async function connect(port) {
     events = [];
   ws.on("message", (b) => events.push(JSON.parse(b)));
   await until(() => events.some((e) => e.type === "welcome"));
+  ws.send(JSON.stringify({ type: "join", mode: "tdm" }));
+  await until(() => events.some((e) => e.type === "respawn"));
   return {
     ws,
     events,
@@ -88,7 +91,7 @@ test("aim and ray tests agree for an upward shot; cover-free ray misses away fro
     null,
   );
 });
-test("fresh server serves only the new game and auto-joins without an account", async (t) => {
+test("fresh server supports an anonymous lobby and joining without an account", async (t) => {
   const game = createGameServer();
   game.server.listen(0, "127.0.0.1");
   await once(game.server, "listening");

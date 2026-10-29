@@ -45,6 +45,9 @@ function sign(scene, text, x, y, z, width = 5) {
   scene.add(m);
 }
 export function buildRange(scene) {
+  const world = new T.Group();
+  scene.add(world);
+  scene = world;
   for (const b of BOXES) {
     box(scene, b.w, b.h, b.d, concrete, b.x, b.h / 2, b.z);
     box(scene, b.w, 0.055, b.d + 0.015, metal, b.x, b.h + 0.027, b.z);
@@ -97,6 +100,12 @@ export function buildRange(scene) {
     light.target.position.set(x, 0, z);
     scene.add(light, light.target);
   }
+  return {
+    group: world,
+    setDestroyed(value) {
+      world.visible = !value;
+    },
+  };
 }
 export function createDummy() {
   const group = new T.Group(),

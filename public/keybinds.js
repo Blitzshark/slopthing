@@ -19,6 +19,11 @@ export const ACTIONS = {
   rpg: "RPG",
   nextWeapon: "Next weapon",
   previousWeapon: "Previous weapon",
+  ultimate: "Ultimate",
+  nuke: "Launch nuke",
+  spectatePrev: "Previous spectator target",
+  spectateNext: "Next spectator target",
+  spectateCamera: "Spectator camera",
 };
 export const DEFAULTS = {
   forward: ["KeyW", "ArrowUp"],
@@ -41,6 +46,11 @@ export const DEFAULTS = {
   rpg: ["Digit5", ""],
   nextWeapon: ["KeyX", "WheelDown"],
   previousWeapon: ["KeyZ", "WheelUp"],
+  ultimate: ["KeyG", ""],
+  nuke: ["KeyN", ""],
+  spectatePrev: ["BracketLeft", ""],
+  spectateNext: ["BracketRight", ""],
+  spectateCamera: ["KeyV", ""],
 };
 const STORE = "placeholder.keybinds.v1";
 export const validCode = (c) =>

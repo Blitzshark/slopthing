@@ -1,6 +1,6 @@
 # Placeholder
 
-A minimal multiplayer first-person shooter. Open the page, click the scene to capture the mouse, and play on a dim 160 m baseplate with a practice range and a marked bot combat area. No loading screen, accounts, friends, modes, crates or progression.
+A minimal multiplayer first-person shooter. Open the page, click the scene to capture the mouse, and play on a dim 160 m baseplate with a practice range and a marked bot combat area. Join a team round or watch from the lobby. Accounts are optional; guests can play immediately.
 
 ## Run
 
@@ -11,30 +11,77 @@ npm ci
 npm start
 ```
 
-Open `http://localhost:3000`. Open a second browser window to join the same server. `PORT` selects the HTTP/WebSocket port; Railway's existing `npm start` and `/health` configuration works unchanged. Run one replica for a shared match; this version uses only in-memory state and needs no database or volume.
+Open `http://localhost:3000`. Open a second browser window to join the same server. `PORT` selects the HTTP/WebSocket port; Railway's existing `npm start` and `/health` configuration works unchanged. Run one replica for a shared match. Accounts, earned credits and cosmetic inventory persist in SQLite; match simulation stays in memory.
+
+## Railway account storage
+
+Mount a persistent Railway volume at `/data` and set `DATA_DIR=/data`. The server also accepts `RAILWAY_VOLUME_MOUNT_PATH`; local development defaults to `./data/arena.sqlite`. Without a persistent volume, Railway can discard accounts, sessions and inventory on redeployment. Keep the existing `npm start` command and `/health` endpoint. Use HTTPS for secure session cookies and the browser password manager.
+
+## Rounds and spectating
+
+The lobby offers **Team Deathmatch** and **Secure**, with automatic balanced teams. Rounds last **120 seconds** or end when either team reaches **50 enemy-player kills**. Secure awards points for holding the central capture zone; those points decide the winner at the time limit. Contested zones do not score. Training kills never count toward match scores. An eight-second results screen leads into the next round; lobby mode selections vote for that next round.
+
+Lobby spectators can follow living players on either team, switch targets and toggle first/third person. Every active player has a through-cover team outline while spectating, with the selected player highlighted. Spectators cannot shoot, capture objectives or take damage. Active players see ordinary player models unless a reveal ability is running.
+
+Earn **20 individual enemy-player kills in one round** to unlock a deliberate **Nuke** launch. A five-second warning and the uploaded missile precede the blast, which kills active combatants, removes range structures for the remainder of the round and awards the round to the launcher's team. Lobby spectators remain safe; the next round restores the arena. Eligibility, kills, launch and damage are server-controlled.
+
+## Ultimates
+
+Every weapon has its own G ability. A shared meter charges slowly during active play and faster through damage and enemy kills; it resets each round. Charge can be spent on the currently equipped weapon. Abilities have bounded durations or shot counts and are validated by the server.
+
+| Weapon       | Ultimate                                                     |
+| ------------ | ------------------------------------------------------------ |
+| Pistol       | Deadeye: six guided shots against visible enemies            |
+| AKM          | Inferno: incendiary rounds                                   |
+| Sniper       | Rail Lance: three rounds that pierce cover and players       |
+| Shotgun      | Seismic Breach: shockwave and explosive shells               |
+| M21          | Overwatch: team enemy reveal and empowered shots             |
+| MDR          | Phase Burst: forward blink, refill and brief invulnerability |
+| MK14         | Chain Lightning: shots arc between nearby enemies            |
+| MPX          | Overdrive: faster fire/movement and infinite rounds          |
+| MP5A3        | Echo Squad: two armed decoys                                 |
+| MP5SD        | Blackout: cloak and nearby flash                             |
+| P226         | Aegis: frontal 90-damage shield                              |
+| P320         | Adrenaline: healing, lifesteal and faster handling           |
+| PCR          | Orbital Mark: delayed area strike                            |
+| RPG-26       | Storm Salvo: three homing rockets                            |
+| .38 Revolver | Coinshot: orbiting coins and six guided gold rounds          |
+| .44 Magnum   | Singularity: gravity pull and collapse explosion             |
+| SR-1MP       | Frostbite: slowing rounds                                    |
+| SRS A1       | Chrono Field: slow nearby enemies and empower two shots      |
+
+## Accounts and cosmetic crates
+
+Sign in/create an account from the lobby or released-mouse HUD. The form supports browser password saving; hashed passwords and renewable 90-day HttpOnly sessions are stored on the server. Reloading the page keeps you signed in. Guests have full combat access.
+
+Accounts receive 300 starter credits once. Crates cost 100 earned credits; enemy-player kills award 5, and completing at least 20 active seconds in a round awards 100 (150 for a win). No payment, cash-out or trading features are present. Odds are displayed before opening: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 1%. Server-side cryptographic rolls and atomic transactions determine rewards. Duplicate items return rarity-based credits.
+
+Owned finishes include field/desert/ash, woodland/urban camouflage, arctic fractures, circuit, inferno, prism and cosmic effects. The uploaded **CreativeTrio Bazooka** is a distinct **Epic RPG model skin**, with a 1% individual drop chance. It changes appearance only and never adds a second weapon. Universal finishes and the RPG model selection are independent and persist with the account. Gunsmith's Skins button opens the same inventory.
 
 ## Controls
 
-| Input             | Action                                |
-| ----------------- | ------------------------------------- |
-| WASD / arrows     | Move                                  |
-| Mouse             | Look                                  |
-| Left mouse        | Fire (hold for automatic weapons)     |
-| Right mouse       | Aim                                   |
-| R                 | Reload                                |
-| I                 | Weapon-specific inspect               |
-| Shift / C / Space | Sprint / crouch / jump                |
-| 1 / 2 / 3 / 4 / 5 | Pistol / AKM / sniper / shotgun / RPG |
-| Wheel / X / Z     | Cycle the complete armory             |
-| B                 | Gunsmith and weapon selection         |
-| Tab               | Edit keybinds                         |
-| Escape            | Release mouse                         |
+| Input             | Action                                  |
+| ----------------- | --------------------------------------- |
+| WASD / arrows     | Move                                    |
+| Mouse             | Look                                    |
+| Left mouse        | Fire (hold for automatic weapons)       |
+| Right mouse       | Aim                                     |
+| R                 | Reload                                  |
+| I                 | Weapon-specific inspect                 |
+| Shift / C / Space | Sprint / crouch / jump                  |
+| 1 / 2 / 3 / 4 / 5 | Pistol / AKM / sniper / shotgun / RPG   |
+| Wheel / X / Z     | Cycle the complete armory               |
+| G / N             | Weapon ultimate / earned nuke           |
+| [ / ] / V         | Previous/next spectator target / camera |
+| B                 | Gunsmith and weapon selection           |
+| Tab               | Edit keybinds                           |
+| Escape            | Release mouse                           |
 
 The armory contains 18 distinct firearms: the original pistol, AKM, sniper and shotgun, plus M21 EBR, MDR, MK14, MPX, MP5A3, MP5SD, P226, P320, PCR, RPG-26, .38 Revolver, .44 Magnum, SR-1MP and SRS A1. The identical RPG supplied twice is imported once. The sniper has six-power factory scoped aiming, high body/head damage and a 1.15-second shot interval. The shotgun fires eight pellets per shell, with spread and damage falloff over distance. Each weapon keeps its own magazine, cooldown and reload state when switched. Server-authoritative projectiles, damage, fire cadence, reloads and automatic respawns support up to 24 players. Movement uses shared fixed-step simulation, local prediction and server reconciliation. Other players interpolate between server snapshots.
 
 Press **Tab** or click **KEYBINDS** while the mouse is released to edit controls. Every action has a primary and alternate slot. Select a slot, then press a keyboard key or any of five mouse buttons. Existing conflicts swap automatically; Delete/Backspace clears a slot and Escape cancels capture. Settings save on the device, survive reloads, and can be reset to defaults. Escape remains the browser's mouse-release key. On-screen hints follow the bindings.
 
-The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammunition reference. First-person weapons use authored skeletal idle and reload clips, plus procedural inspect/aim/movement offsets. The AKM keeps its authored firing clip. The pistol now keeps its idle hand grip during firing and cycles only the slide, with restrained recoil that recovers smoothly; it no longer plays the full-arm shooting gesture. The standalone arms mesh follows the weapon rigs' wrist poses while an arm solver keeps both shoulders anchored to the first-person body. Each of the 18 weapons has its own bounded inspect path; other players see those inspections too. The pistol slide offset is converted through the model transform, keeping travel in centimetres rather than world-scale displacement. Opaque, double-sided weapon surfaces remain intact while firing. Player and bot models use the supplied animated human character, with horizontal root motion removed so visuals stay aligned to server positions.
+The fixed HUD follows the supplied white health-bar, weapon-silhouette and ammunition reference. First-person weapons use authored skeletal idle clips, plus weapon-specific procedural reload, inspect, aim and movement offsets. All eighteen reloads have distinct timing and hand paths: magazine swaps, rock-and-lock magazines, rear-magazine bullpups, speedloaders, individual shotgun shells, bolt cycles and rocket loading. Visible reload props follow the hand while both shoulders stay anchored. The AKM keeps its authored firing clip. The pistol now keeps its idle hand grip during firing and cycles only the slide, with restrained recoil that recovers smoothly; it no longer plays the full-arm shooting gesture. The standalone arms mesh follows the weapon rigs' wrist poses while an arm solver keeps both shoulders anchored to the first-person body. Each of the 18 weapons has its own bounded inspect path; other players see those inspections too. The pistol slide offset is converted through the model transform, keeping travel in centimetres rather than world-scale displacement. Opaque, double-sided weapon surfaces remain intact while firing. Player and bot models use the supplied animated human character, with horizontal root motion removed so visuals stay aligned to server positions.
 
 ## Gunsmith
 
@@ -75,4 +122,6 @@ The RPG uses a visible, slower projectile with server-side explosion damage, dis
 npm test
 ```
 
-Tests cover deterministic movement, normalized diagonal speed, jump edges, crouching, directional ray intersections, direct anonymous entry, removed account routes, input validation, authoritative fire cadence, damage, reload locking and automatic respawn. Additional tests cover dummy hit/reset behavior, bot engagement boundaries and damage, bot defeat/reset, cover collision, imported mesh integrity/material batching, keyboard/mouse validation, binding conflict swaps, AKM automatic fire and separate weapon reload state, sniper damage/cadence, shotgun pellet accounting, attachment validation/stat trade-offs and loadout ammo invariants. Browser checks exercise mouse capture, firing, reload, inspect, dummy knockdown, combat-zone entry/exit binding persistence and real rebound gameplay, two-client character/attachment rendering, pistol slide/hand continuity, saved attachment builds, scoped aiming model forward/muzzle alignment, unique inspect paths, shoulder/wrist continuity, bot gait, deduplicated imports, RPG explosions and WebGL errors.
+Tests cover deterministic movement, normalized diagonal speed, jump edges, crouching, directional ray intersections, guest lobby entry, account/session persistence, crate ownership/transactions and exact odds, round scoring/timers, Secure capture, ultimate eligibility, rail penetration, nuke eligibility and spectator protection, input validation, authoritative fire cadence, damage, reload locking and automatic respawn. Additional tests cover dummy hit/reset behavior, bot engagement boundaries and damage, bot defeat/reset, cover collision, imported mesh integrity/material batching, keyboard/mouse validation, binding conflict swaps, AKM automatic fire and separate weapon reload state, sniper damage/cadence, shotgun pellet accounting, attachment validation/stat trade-offs and loadout ammo invariants. Browser checks exercise mouse capture, firing, reload, inspect, dummy knockdown, combat-zone entry/exit binding persistence and real rebound gameplay, two-client character/attachment rendering, pistol slide/hand continuity, saved attachment builds, scoped aiming model forward/muzzle alignment, unique inspect paths, shoulder/wrist continuity, bot gait, deduplicated imports, RPG explosions and WebGL errors.
+
+The uploaded **Missile by Poly by Google** and **Bazooka by CreativeTrio** source files are preserved under `assets/source/nuke/` and `assets/source/creative-bazooka/`. Run `node scripts/import-round-assets.mjs` to regenerate their locally served models and textures (Python/Pillow required only for import).

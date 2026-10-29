@@ -1,0 +1,193 @@
+import { ULTIMATES } from "./ultimates.js";
+export const spectatorTargets = (players, selfId) =>
+  players.filter((p) => p.id !== selfId && !p.inLobby && p.health > 0);
+export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
+  const $ = (id) => document.getElementById(id);
+  let snapshot = {
+      phase: "idle",
+      mode: "tdm",
+      kills: [0, 0],
+      points: [0, 0],
+      remaining: 120,
+    },
+    players = [],
+    self = {},
+    received = 0,
+    target = null,
+    cameraMode = "third",
+    preferred = "tdm";
+  function targets() {
+    return spectatorTargets(players, self.id);
+  }
+  function isSpectating() {
+    return (
+      !!self.inLobby || self.health <= 0 || snapshot.phase === "intermission"
+    );
+  }
+  function selectValid() {
+    const list = targets();
+    if (!list.some((p) => p.id === target)) target = list[0]?.id || null;
+    return list;
+  }
+  function cycle(delta) {
+    const list = selectValid();
+    if (list.length)
+      target =
+        list[
+          (list.findIndex((p) => p.id === target) + delta + list.length) %
+            list.length
+        ].id;
+  }
+  $("spectate-prev").onclick = () => cycle(-1);
+  $("spectate-next").onclick = () => cycle(1);
+  $("spectate-camera").onclick = () =>
+    (cameraMode = cameraMode === "first" ? "third" : "first");
+  $("spectate-player").onchange = (e) => (target = e.target.value);
+  $("join-round").onclick = () => {
+    send({ type: "join", mode: preferred });
+    onJoin();
+  };
+  $("leave-round").onclick = () => {
+    send({ type: "lobby" });
+    onLobby();
+  };
+  for (const mode of ["tdm", "secure"])
+    $("mode-" + mode).onclick = () => {
+      preferred = mode;
+      send({ type: "vote", mode });
+    };
+  $("launch-nuke").onclick = () => send({ type: "nuke" });
+  $("activate-ultimate").onclick = () => send({ type: "ultimate" });
+  function update(round, list, local, now) {
+    snapshot = round || snapshot;
+    players = list;
+    self = local;
+    received = now;
+    const choices = selectValid(),
+      select = $("spectate-player");
+    const signature = choices
+      .map((p) => p.id + ":" + p.username + ":" + p.team)
+      .join("|");
+    if (select.dataset.signature !== signature) {
+      select.dataset.signature = signature;
+      select.replaceChildren();
+      for (const p of choices) {
+        const option = document.createElement("option");
+        option.value = p.id;
+        option.textContent = `${p.team === 0 ? "BLUE" : "RED"} · ${p.username}`;
+        select.append(option);
+      }
+    }
+    select.value = target || "";
+  }
+  function render(now, weapon) {
+    const spectating = isSpectating(),
+      watch = targets().find((p) => p.id === target);
+    document.body.classList.toggle("lobby", !!self.inLobby);
+    document.body.classList.toggle("spectating", spectating);
+    $("lobby-panel").hidden = !self.inLobby;
+    $("spectator-panel").hidden = !spectating;
+    $("leave-round").hidden = !!self.inLobby;
+    const time =
+      snapshot.phase === "active"
+        ? Math.max(0, snapshot.remaining - (now - received))
+        : snapshot.phase === "idle"
+          ? snapshot.duration || 120
+          : 0;
+    const seconds = Math.ceil(time);
+    $("round-time").textContent =
+      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    $("round-mode").textContent =
+      snapshot.mode === "secure" ? "SECURE" : "TEAM DEATHMATCH";
+    $("blue-score").textContent =
+      snapshot.mode === "secure"
+        ? snapshot.points?.[0] || 0
+        : snapshot.kills?.[0] || 0;
+    $("red-score").textContent =
+      snapshot.mode === "secure"
+        ? snapshot.points?.[1] || 0
+        : snapshot.kills?.[1] || 0;
+    $("round-condition").textContent =
+      `2 MINUTES · FIRST TO ${snapshot.killLimit || 50} TEAM KILLS`;
+    $("lobby-mode").textContent =
+      snapshot.phase === "active"
+        ? `CURRENT: ${snapshot.mode === "secure" ? "SECURE" : "TEAM DEATHMATCH"}`
+        : "CHOOSE THE NEXT MODE";
+    for (const mode of ["tdm", "secure"])
+      $("mode-" + mode).classList.toggle("selected", mode === preferred);
+    $("spectator-name").textContent = watch
+      ? `${watch.username} · ${watch.health} HP · ${watch.roundKills || 0} KILLS`
+      : "WAITING FOR PLAYERS";
+    $("spectate-camera").textContent =
+      cameraMode === "first" ? "FIRST PERSON" : "THIRD PERSON";
+    $("spectator-help").textContent =
+      `${keyLabel("spectatePrev")} / ${keyLabel("spectateNext")} SWITCH · ${keyLabel("spectateCamera")} CAMERA`;
+    const ultimate = ULTIMATES[weapon],
+      meter = Math.floor(self.ultimate || 0);
+    $("ultimate-name").textContent = ultimate?.name || "ULTIMATE";
+    $("ultimate-fill").style.width = meter + "%";
+    $("ultimate-key").textContent =
+      `${keyLabel("ultimate")} · ${self.power ? "ACTIVE" : meter >= 100 ? "READY" : meter + "%"}`;
+    $("ultimate-description").textContent = ultimate?.description || "";
+    $("activate-ultimate").disabled =
+      !!self.inLobby ||
+      self.health <= 0 ||
+      snapshot.phase !== "active" ||
+      meter < 100 ||
+      !!self.power;
+    $("ultimate-state").textContent = self.power
+      ? `${ULTIMATES[self.power.weapon]?.name} · ${self.power.charges ? self.power.charges + " SHOTS · " : ""}${self.power.remaining.toFixed(1)}s`
+      : "";
+    $("launch-nuke").hidden = !self.nukeReady;
+    $("launch-nuke").disabled =
+      self.health <= 0 || snapshot.phase !== "active" || !!snapshot.nuke;
+    $("launch-nuke").textContent = `${keyLabel("nuke")} · LAUNCH NUKE`;
+    $("nuke-warning").hidden = !snapshot.nuke;
+    $("nuke-warning").textContent = snapshot.nuke
+      ? `NUCLEAR STRIKE · ${Math.max(0, snapshot.nuke.remaining - (now - received)).toFixed(1)}s`
+      : "";
+    $("secure-status").hidden =
+      snapshot.mode !== "secure" || snapshot.phase !== "active";
+    $("secure-status").textContent = snapshot.contested
+      ? "SECURE · CONTESTED"
+      : snapshot.owner === null
+        ? `SECURE · CAPTURING ${Math.round(Math.abs(snapshot.control || 0) * 100)}%`
+        : `${snapshot.owner === 0 ? "BLUE" : "RED"} CONTROLS THE ZONE`;
+    const ended = snapshot.phase === "intermission";
+    $("round-result").hidden = !ended;
+    if (ended) {
+      $("round-winner").textContent =
+        snapshot.winner === null
+          ? "DRAW"
+          : `${snapshot.winner === 0 ? "BLUE" : "RED"} WINS`;
+      $("round-reason").textContent =
+        `${snapshot.reason} · NEXT ROUND ${Math.max(0, Math.ceil(snapshot.intermission - (now - received)))}s`;
+      const table = $("round-scoreboard");
+      table.replaceChildren();
+      for (const p of [...players]
+        .filter((p) => !p.inLobby)
+        .sort((a, b) => (b.roundKills || 0) - (a.roundKills || 0))) {
+        const row = document.createElement("div");
+        row.textContent = `${p.team === 0 ? "BLUE" : "RED"} · ${p.username}    ${p.roundKills || 0} K / ${p.roundDeaths || 0} D`;
+        table.append(row);
+      }
+    }
+  }
+  return {
+    update,
+    render,
+    isSpectating,
+    cycle,
+    toggleCamera() {
+      cameraMode = cameraMode === "first" ? "third" : "first";
+    },
+    view() {
+      const list = selectValid();
+      return {
+        target: list.find((p) => p.id === target) || null,
+        mode: cameraMode,
+      };
+    },
+    round: () => snapshot,
+  };
+}

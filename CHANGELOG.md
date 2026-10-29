@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0
+
+- Added eighteen distinct reload sequences with held magazines, shells, rockets and speedloaders, keeping shoulders anchored.
+- Added a unique server-validated ultimate for every weapon, a shared charge meter and rebindable G activation.
+- Added two-minute Team Deathmatch and Secure rounds, balanced teams, a 50-team-kill limit, mode voting and results.
+- Added lobby spectating across both teams, through-cover outlines, target switching and first/third-person cameras.
+- Added a deliberate 20-kill nuke, uploaded missile, warning countdown, arena destruction and next-round restoration.
+- Added optional accounts with password-manager fields, hashed passwords and persistent renewable sessions.
+- Added earned-credit cosmetic crates, published odds, duplicate refunds, persistent inventory and equip controls.
+- Imported the supplied CreativeTrio Bazooka as an Epic RPG skin, alongside procedural camouflages and emissive finishes.
+- Kept guest combat access and the existing Gunsmith, keybinds and practice range.
+
 ## 2.4.0
 
 - Fixed pistol slide travel being applied in world units; the slide stays opaque and seated during firing.

@@ -11,8 +11,65 @@
       { "imports": { "three": "/vendor/three.js" } }
     </script>
   </head>
-  <body>
+  <body class="lobby">
     <canvas id="game" aria-label="First person shooter"></canvas>
+    <div id="match-top">
+      <span id="blue-score">0</span>
+      <div>
+        <strong id="round-mode">TEAM DEATHMATCH</strong
+        ><b id="round-time">2:00</b
+        ><small id="round-condition">2 MINUTES · FIRST TO 50 TEAM KILLS</small>
+      </div>
+      <span id="red-score">0</span>
+    </div>
+    <button id="open-account" type="button">SIGN IN</button
+    ><button id="open-crates" type="button">SKIN CRATES</button
+    ><button id="leave-round" type="button" hidden>RETURN TO LOBBY</button>
+    <section id="lobby-panel">
+      <h1>LOBBY</h1>
+      <p id="lobby-mode">CHOOSE THE NEXT MODE</p>
+      <div class="mode-buttons">
+        <button id="mode-tdm" type="button">TEAM DEATHMATCH</button
+        ><button id="mode-secure" type="button">SECURE</button>
+      </div>
+      <button id="join-round" type="button">JOIN ROUND</button
+      ><small
+        >Secure: capture and hold the central zone. Both modes end after two
+        minutes or 50 team kills.</small
+      >
+    </section>
+    <section id="spectator-panel">
+      <strong id="spectator-name">WAITING FOR PLAYERS</strong>
+      <div>
+        <button id="spectate-prev" type="button" aria-label="Previous player">
+          ‹</button
+        ><select id="spectate-player" aria-label="Spectate player"></select
+        ><button id="spectate-next" type="button" aria-label="Next player">
+          ›
+        </button>
+      </div>
+      <button id="spectate-camera" type="button">THIRD PERSON</button
+      ><small id="spectator-help"></small>
+    </section>
+    <div id="secure-status" hidden></div>
+    <div id="nuke-warning" hidden></div>
+    <div id="blind-overlay" aria-hidden="true"></div>
+    <div id="nuke-flash" aria-hidden="true"></div>
+    <section id="round-result" hidden>
+      <h2 id="round-winner"></h2>
+      <p id="round-reason"></p>
+      <div id="round-scoreboard"></div>
+    </section>
+    <section id="ultimate-hud">
+      <div>
+        <strong id="ultimate-name">ULTIMATE</strong
+        ><span id="ultimate-key">G · 0%</span>
+      </div>
+      <div class="ultimate-track"><i id="ultimate-fill"></i></div>
+      <small id="ultimate-description"></small><span id="ultimate-state"></span
+      ><button id="activate-ultimate" type="button" disabled>ACTIVATE</button
+      ><button id="launch-nuke" type="button" hidden>N · LAUNCH NUKE</button>
+    </section>
     <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="hitmarker" aria-hidden="true">×</div>
     <div id="prompt">
@@ -99,8 +156,71 @@
       </div>
       <footer>
         <span id="attachment-status" role="status">Saved on this device</span
+        ><button id="browse-skins" type="button">SKINS</button
         ><button id="equip-build" type="button">EQUIP</button>
       </footer>
+    </dialog>
+    <dialog id="account-dialog" aria-labelledby="account-title">
+      <header>
+        <h1 id="account-title">SIGN IN</h1>
+        <button id="close-account" type="button">CLOSE</button>
+      </header>
+      <form id="account-form" action="/api/signin" method="post">
+        <label
+          >USERNAME<input
+            id="account-user"
+            name="username"
+            autocomplete="username"
+            minlength="3"
+            maxlength="20"
+            required /></label
+        ><label
+          >PASSWORD<input
+            id="account-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            minlength="10"
+            maxlength="128"
+            required /></label
+        ><button id="account-submit" type="submit">SIGN IN</button>
+      </form>
+      <p id="account-error" role="alert"></p>
+      <button id="account-switch" type="button">CREATE AN ACCOUNT</button>
+      <div id="signed-in-panel" hidden>
+        <h2 id="account-username"></h2>
+        <p id="account-summary"></p>
+        <button id="account-signout" type="button">SIGN OUT</button>
+      </div>
+    </dialog>
+    <dialog id="crates-dialog" aria-labelledby="crates-title">
+      <header>
+        <h1 id="crates-title">WEAPON SKINS</h1>
+        <button id="close-crates" type="button">CLOSE</button>
+      </header>
+      <div class="crate-toolbar">
+        <strong id="crate-balance"></strong
+        ><button id="open-crate" type="button">OPEN CRATE · 100 C</button>
+      </div>
+      <p>
+        Earn credits from enemy kills and completed rounds. Each crate contains
+        one cosmetic skin.
+      </p>
+      <p class="crate-tiers">
+        COMMON 60% · UNCOMMON 25% · RARE 10% · EPIC 4% · LEGENDARY 1%
+      </p>
+      <details>
+        <summary>ALL DROP ODDS AND DUPLICATES</summary>
+        <div id="crate-odds"></div>
+        <p>
+          Duplicate returns: Common 15 C, Uncommon 25 C, Rare 40 C, Epic 75 C,
+          Legendary 100 C.
+        </p>
+      </details>
+      <div id="crate-result" role="status"></div>
+      <button id="factory-rpg" type="button">USE FACTORY RPG MODEL</button>
+      <h2>OWNED SKINS</h2>
+      <div id="skin-inventory"></div>
     </dialog>
     <dialog id="keybinds" aria-labelledby="keybinds-title">
       <header>

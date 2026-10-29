@@ -124,7 +124,7 @@
       R RELOAD &nbsp;&nbsp; I INSPECT &nbsp;&nbsp; RMB AIM &nbsp;&nbsp; SHIFT
       SPRINT &nbsp;&nbsp; C CROUCH &nbsp;&nbsp; SPACE JUMP
     </div>
-    <button id="open-keybinds" type="button">KEYBINDS</button>
+    <button id="open-keybinds" type="button">SETTINGS</button>
     <button id="open-gunsmith" type="button">GUNSMITH · B</button>
     <div id="scope-overlay" aria-hidden="true">
       <div class="scope-cross"></div>
@@ -239,8 +239,8 @@
     </dialog>
     <dialog id="keybinds" aria-labelledby="keybinds-title">
       <header>
-        <h1 id="keybinds-title">KEYBINDS</h1>
-        <button id="close-keybinds" type="button" aria-label="Close keybinds">
+        <h1 id="keybinds-title">SETTINGS</h1>
+        <button id="close-keybinds" type="button" aria-label="Close settings">
           CLOSE
         </button>
       </header>
@@ -248,6 +248,30 @@
         Choose a binding, then press a key or mouse button. Conflicts swap
         automatically.
       </p>
+      <section id="graphics-settings" aria-labelledby="graphics-title">
+        <div>
+          <h2 id="graphics-title">GRAPHICS</h2>
+          <p>Changes apply immediately and save on this device.</p>
+        </div>
+        <label for="graphics-quality"
+          >QUALITY
+          <select id="graphics-quality">
+            <option value="high">HIGH</option>
+            <option value="low">LOW</option>
+          </select></label
+        >
+        <p class="graphics-help">
+          High: screen-space ray-traced reflections, ambient occlusion, soft
+          shadows, moving clouds, cloud shadows, atmospheric haze and highlight
+          bloom. Low disables these effects and lowers render resolution.
+        </p>
+        <p class="graphics-note">
+          Reflections trace visible surfaces on screen. Hardware RTX ray tracing
+          is not supported by this renderer.
+        </p>
+        <span id="graphics-status" role="status">Saved automatically</span>
+      </section>
+      <h2 class="settings-controls-title">CONTROLS</h2>
       <div class="binding-head">
         <span>ACTION</span><span>PRIMARY</span><span>ALTERNATE</span>
       </div>

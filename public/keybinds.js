@@ -14,7 +14,7 @@ export const ACTIONS = {
   akm: "Weapon slot 2",
   sniper: "Weapon slot 3",
   shotgun: "Melee",
-  settings: "Keybinds",
+  settings: "Settings",
   gunsmith: "Gunsmith",
   rpg: "Frag grenade",
   axe: "Breaching axe",

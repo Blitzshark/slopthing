@@ -66,6 +66,8 @@ const routes = new Map([
   ["/", ["public/index.html", "text/html"]],
   ...[
     "game.js",
+    "graphics.js",
+    "graphics-settings.js",
     "shared.js",
     "viewmodel.js",
     "training.js",
@@ -180,7 +182,7 @@ export function createGameServer({
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
-        JSON.stringify({ ok: true, version: "3.1.0", players: players.size }),
+        JSON.stringify({ ok: true, version: "3.2.0", players: players.size }),
       );
     }
     const entry = routes.get(req.url?.split("?")[0]);

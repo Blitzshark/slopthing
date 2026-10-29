@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.0
+
+- Added saved High/Low graphics quality to Settings, with immediate switching and no reload.
+- Added screen-space ray-traced reflections using camera depth and normal buffers, depth-based ambient occlusion, HDR highlight bloom, edge smoothing and atmospheric haze.
+- Added a procedural sky with animated layered clouds, sun glow and drifting cloud shadows on physical materials.
+- Improved sun/hemisphere/environment lighting and stabilized soft shadows across the combat arena.
+- Low bypasses the extra rendering passes, disables shadows/clouds/cloud shadows and releases their render targets, with a lower pixel-ratio cap.
+- Kept HUD text outside the postprocessing pipeline.
+
 ## 3.1.0
 
 - Fixed cumulative pistol slide offsets and top-surface depth flicker while firing.

@@ -90,6 +90,14 @@ Accounts receive 300 starter credits once. Crates cost 100 earned credits; enemy
 
 Owned finishes include field/desert/ash, woodland/urban camouflage, arctic fractures, circuit, inferno, prism and cosmic effects. The uploaded **CreativeTrio Bazooka** is a distinct **Epic RPG model skin**, with a 1% individual drop chance. It changes appearance only and never adds a second weapon. Universal finishes and the RPG model selection are independent and persist with the account. Gunsmith's Skins button opens the same inventory.
 
+## Graphics settings
+
+Open **Settings** with Tab, then choose **High** or **Low** under Graphics. The choice applies immediately and persists on the device independently of controls. High is the default.
+
+High adds animated procedural clouds and sun glow, drifting cloud shadows, stronger physical/environment lighting, stable 2048-pixel soft sun shadows, screen-space ambient occlusion, atmospheric haze, restrained HDR highlight bloom and edge smoothing. Reflections trace reflected view rays against the scene depth buffer using a normal prepass. This is **screen-space ray tracing**: off-screen and hidden objects cannot be reflected. The WebGL renderer does not expose hardware RTX ray tracing or full path tracing.
+
+Low disables all of those extra effects, renders the scene directly in a single color pass, disables shadow-map rendering, releases postprocessing and shadow targets, and caps the drawing pixel ratio at 1 (High: 1.5). High uses half-float HDR targets where supported, with a byte-target fallback. HUD elements and settings remain ordinary HTML and stay sharp in both modes. Gameplay, collision and server simulation are identical between settings.
+
 ## Controls
 
 | Input             | Action                                          |

@@ -1,3 +1,4 @@
+import { createGraphics, createGraphicsUI } from "./graphics.js";
 import { createAccountUI } from "./account-ui.js";
 import { createMatchUI } from "./match-ui.js";
 import { ULTIMATES } from "./ultimates.js";
@@ -50,17 +51,18 @@ scene.environment = environment.texture;
 scene.environmentIntensity = 0.38;
 room.dispose();
 pmrem.dispose();
-scene.add(new T.HemisphereLight(0x8aa8c5, 0x24282c, 0.65));
+const hemisphere = new T.HemisphereLight(0x8aa8c5, 0x24282c, 0.65);
+scene.add(hemisphere);
 const sun = new T.DirectionalLight(0xadc5e4, 0.65);
 sun.position.set(-30, 55, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {
-  left: -36,
-  right: 36,
-  top: 36,
-  bottom: -36,
-  far: 120,
+  left: -58,
+  right: 58,
+  top: 58,
+  bottom: -58,
+  far: 140,
 });
 sun.shadow.bias = -0.0002;
 sun.shadow.normalBias = 0.025;
@@ -101,6 +103,8 @@ baseplate.receiveShadow = true;
 scene.add(baseplate);
 const range = buildRange(scene);
 const mapWorld = createMapWorld(scene);
+const graphics = createGraphics({ renderer, scene, camera, sun, hemisphere });
+createGraphicsUI(graphics);
 const throwableMeshes = new Map();
 const bombModel = new T.Group(),
   bombCase = new T.Mesh(
@@ -470,7 +474,7 @@ function connect() {
       scene.background.setHex(sky);
       scene.fog.color.setHex(sky);
       sun.color.setHex(roundState.mapId === "courtyard" ? 0xffe3b5 : 0xadc5e4);
-      sun.intensity = roundState.mapId === "training" ? 0.65 : 1.2;
+      graphics.setMap(roundState.mapId);
 
       range.group.visible =
         (roundState.mapId || "training") === "training" &&
@@ -805,7 +809,7 @@ function updateHints() {
     .join("   ·   ");
   $("open-gunsmith").textContent = `GUNSMITH · ${binds.label("gunsmith")}`;
   $("quick-toggle").textContent = `QUICK COMMANDS · ${binds.label("quick")}`;
-  $("open-keybinds").textContent = `KEYBINDS · ${binds.label("settings")}`;
+  $("open-keybinds").textContent = `SETTINGS · ${binds.label("settings")}`;
 }
 const binds = createKeybinds({
   onOpen: clearInput,
@@ -1458,9 +1462,9 @@ function frame(stamp) {
         ? "SPECTATING · NEXT ROUND"
         : `RESPAWNING ${Math.max(1, Math.ceil(respawnAt - now))}`
       : "";
-  sun.position.set(player.x - 30, 55, player.z + 20);
-  sun.target.position.set(player.x, 0, player.z);
+  sun.position.set(-30, 55, 20);
+  sun.target.position.set(0, 0, 0);
   sun.target.updateMatrixWorld();
-  renderer.render(scene, camera);
+  graphics.render(now);
 }
 requestAnimationFrame(frame);

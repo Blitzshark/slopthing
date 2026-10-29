@@ -28,7 +28,7 @@ export const BOXES = Object.freeze([
 ]);
 export function collide(p, radius = 0.35, boxes = BOXES) {
   for (const b of boxes) {
-    if (p.y >= b.h) continue;
+    if (p.y >= b.h || p.y + (p.crouch ? 1.2 : 1.7) < (b.base || 0)) continue;
     const minX = b.x - b.w / 2 - radius,
       maxX = b.x + b.w / 2 + radius,
       minZ = b.z - b.d / 2 - radius,
@@ -61,7 +61,7 @@ export function wallHit(origin, direction, maxDistance, boxes = BOXES) {
       hi = maxDistance;
     for (const [axis, min, max] of [
       ["x", b.x - b.w / 2, b.x + b.w / 2],
-      ["y", 0, b.h],
+      ["y", b.base || 0, b.h],
       ["z", b.z - b.d / 2, b.z + b.d / 2],
     ]) {
       if (Math.abs(direction[axis]) < 1e-8) {

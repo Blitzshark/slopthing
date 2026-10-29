@@ -29,7 +29,7 @@ test("removed equipment cannot be equipped and RPG retains real magnified sight 
   assert.ok(aimFov(77, 6) < 20);
   for (const rear of [0.577, 0.508, 0.463, 0.108]) {
     const profile = weaponPose("rpg", rear);
-    assert.ok(profile.hip[2] + 0.05 + rear <= -0.125);
+    assert.ok(profile.adsZ + rear <= -0.075);
   }
 });
 
@@ -69,4 +69,30 @@ test("map weather favors sunny daytime and is included in authoritative round sn
   const r = roundController({ map: "foundry" });
   r.start(0, [], "tdm");
   assert.deepEqual(r.snapshot(1).weather, r.state.weather);
+});
+
+test("warehouse and raised arcade provide real walkable interiors with height-aware cover", async () => {
+  const { wallHit, collide } = await import("../public/training.js");
+  assert.equal(
+    wallHit(
+      { x: 0, y: 1.6, z: -7 },
+      { x: 0, y: 0, z: 1 },
+      14,
+      MAPS.depot.boxes,
+    ),
+    null,
+  );
+  const roof = MAPS.courtyard.boxes.find((b) => b.base === 2.9),
+    p = { x: 7, y: 0, z: 10, vx: 0, vz: 0, crouch: false };
+  collide(p, 0.35, [roof]);
+  assert.equal(p.x, 7);
+  assert.equal(p.z, 10);
+  assert.equal(
+    wallHit({ x: 7, y: 1.6, z: 2 }, { x: 0, y: 0, z: 1 }, 16, [roof]),
+    null,
+  );
+  assert.notEqual(
+    wallHit({ x: 7, y: 4, z: 2 }, { x: 0, y: 0, z: 1 }, 16, [roof]),
+    null,
+  );
 });

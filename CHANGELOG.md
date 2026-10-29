@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.4.0
+
+- Fixed stretched first-person arms with consistent hand scale, fixed limb lengths and closer weapon holds.
+- Fixed training NPCs being hidden by match/lobby filtering.
+- Moved skin preview and equipment into Gunsmith; added a skippable crate reel that reveals the server-selected weapon-specific reward.
+- Added walk-through warehouse and arcade interiors, factory cross-lane passages, objective signs, minimap callouts and map vote previews.
+- Clarified next-match voting and current-match joining.
+
 ## 3.3.0
 
 - Made the training range the playable lobby: practice weapons and fight its range bot independently of live matches, join from the range, or explicitly spectate a match.

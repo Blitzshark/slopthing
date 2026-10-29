@@ -79,6 +79,9 @@ const routes = new Map([
   ["/", ["public/index.html", "text/html"]],
   ...[
     "game.js",
+    "radar.js",
+    "crate-reel.js",
+    "skin-card.js",
     "graphics.js",
     "graphics-settings.js",
     "shared.js",

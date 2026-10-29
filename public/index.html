@@ -13,6 +13,15 @@
   </head>
   <body class="lobby">
     <canvas id="game" aria-label="First person shooter"></canvas>
+    <aside id="radar-panel">
+      <canvas
+        id="radar"
+        width="180"
+        height="180"
+        aria-label="Tactical minimap"
+      ></canvas
+      ><span id="radar-label"></span><small>YOU · TEAM · A / B</small>
+    </aside>
     <div id="match-top">
       <span id="blue-score">0</span>
       <div>
@@ -27,6 +36,10 @@
     ><button id="leave-round" type="button" hidden>RETURN TO LOBBY</button>
     <section id="lobby-panel">
       <h1>TRAINING RANGE</h1>
+      <p class="range-help">
+        Click the range to practice. Escape releases the mouse for menus.
+      </p>
+      <h2 class="vote-heading">NEXT MATCH VOTE</h2>
       <p id="lobby-mode">CHOOSE THE NEXT MODE</p>
       <div class="mode-buttons">
         <button id="mode-tdm" type="button">TEAM DEATHMATCH</button
@@ -35,12 +48,8 @@
       </div>
       <div id="map-vote"></div>
       <button id="spectate-match" type="button">SPECTATE MATCH</button
-      ><button id="join-round" type="button">JOIN ROUND</button
-      ><small
-        >Three random guns each spawn. Empty slots are filled by bots. Bomb:
-        attackers plant at A/B; defenders defuse. No respawns until the next
-        round.</small
-      >
+      ><button id="join-round" type="button">JOIN ROUND</button>
+      <small id="mode-help"></small>
     </section>
     <section id="spectator-panel">
       <strong id="spectator-name">WAITING FOR PLAYERS</strong>
@@ -181,6 +190,21 @@
           <div id="attachment-slots"></div>
           <div id="attachment-options" hidden></div>
         </main>
+        <section id="gunsmith-skins-panel" hidden aria-label="Weapon skins">
+          <header>
+            <h2 id="gunsmith-skin-heading">SKINS</h2>
+            <button id="close-skin-panel" type="button">ATTACHMENTS</button>
+          </header>
+          <p>
+            Preview a skin, then equip it on this weapon. Crates unlock more
+            skins.
+          </p>
+          <div id="gunsmith-skin-list"></div>
+          <footer>
+            <button id="gunsmith-open-crates" type="button">OPEN CRATES</button
+            ><button id="equip-skin" type="button">EQUIP SKIN</button>
+          </footer>
+        </section>
         <aside class="build-stats">
           <div id="attachment-count"></div>
           <div id="attachment-stats"></div>
@@ -243,7 +267,7 @@
       </div>
       <p>
         Earn credits from enemy kills and completed rounds. Each crate contains
-        one cosmetic skin.
+        one weapon skin. Equip owned skins in Gunsmith.
       </p>
       <p class="crate-tiers">
         COMMON 60% · UNCOMMON 25% · RARE 10% · EPIC 4% · LEGENDARY 1%
@@ -256,8 +280,19 @@
           Legendary 100 C.
         </p>
       </details>
+      <section
+        id="crate-reel-window"
+        hidden
+        aria-label="Crate opening animation"
+      >
+        <div id="crate-reel-track"></div>
+        <i class="reel-pointer"></i>
+      </section>
+      <button id="skip-crate-reel" type="button" hidden>SKIP ANIMATION</button>
       <div id="crate-result" role="status"></div>
-      <button id="factory-rpg" type="button">USE FACTORY RPG MODEL</button>
+      <button id="manage-reward-skin" type="button">
+        EQUIP SKINS IN GUNSMITH
+      </button>
       <h2>OWNED SKINS</h2>
       <div id="skin-inventory"></div>
     </dialog>

@@ -27,7 +27,7 @@ Earn **20 individual enemy-player kills in one round** to unlock a deliberate **
 
 ## Maps, random inventory and Bomb
 
-Vote for the next map from the lobby or results screen. The first joining player starts on the voted map; later votes take effect at the next round. The arena uses the same boxes for player collision, bot navigation and bullet cover:
+Vote for the next map from the lobby or results screen. The first joining player starts on the voted map; later votes take effect at the next round. A minimap shows teammates, objective sites and nearby callouts. Vote cards preview each layout. Walk-through warehouse doors, a covered arcade and factory cross-lane passages provide connected interior routes. The arena uses the same boxes for player collision, bot navigation and bullet cover:
 
 - **Freight Terminal:** container lanes, loading yards and a central warehouse.
 - **Old Quarter:** offset buildings, two courtyards, winding alleys and two bomb sites.
@@ -88,7 +88,7 @@ Sign in/create an account from the lobby or released-mouse HUD. The form support
 
 Accounts receive 300 starter credits once. Crates cost 100 earned credits; enemy-player kills award 5, and completing at least 20 active seconds in a round awards 100 (150 for a win). No payment, cash-out or trading features are present. Odds are displayed before opening: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 1%. Server-side cryptographic rolls and atomic transactions determine rewards. Duplicate items return rarity-based credits.
 
-Owned finishes include field/desert/ash, woodland/urban camouflage, arctic fractures, circuit, inferno, prism and cosmic effects. The uploaded **CreativeTrio Bazooka** is a distinct **Epic RPG model skin**, with a 1% individual drop chance. It changes appearance only and never adds a second weapon. Camos unlock for **one specific weapon**. Select the weapon before opening a crate or equipping a finish; unlocking Cosmic for the pistol does not grant it to the AKM. Duplicate detection and saved equipped finishes are independent for every gun. The Epic bazooka is only in the RPG crate; other weapons distribute that 1% weight to Prism while keeping the same rarity totals. Gunsmith’s Skins button opens that weapon’s inventory. Older universal camos migrate once to pistol ownership; existing bazooka ownership and the RPG model selection are retained.
+Owned finishes include field/desert/ash, woodland/urban camouflage, arctic fractures, circuit, inferno, prism and cosmic effects. The uploaded **CreativeTrio Bazooka** is a distinct **Epic RPG model skin**, with a 1% individual drop chance. It changes appearance only and never adds a second weapon. Skins unlock for **one specific weapon**. Select the weapon before opening a crate or equipping a finish; unlocking Cosmic for the pistol does not grant it to the AKM. Duplicate detection and saved equipped finishes are independent for every gun. The Epic bazooka is only in the RPG crate; other weapons distribute that 1% weight to Prism while keeping the same rarity totals. Crates reveal their server-selected reward on a skippable spinning reel. Open Gunsmith → Skins to preview any skin and equip owned skins for that weapon. Crate inventory links to Gunsmith instead of equipping directly. Older universal camos migrate once to pistol ownership; existing bazooka ownership and the RPG model selection are retained.
 
 ## Graphics settings
 

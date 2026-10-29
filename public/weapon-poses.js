@@ -5,10 +5,13 @@ export function weaponPose(id, maxRear = 0.25, top = 0.243) {
     launcher = category === "Launcher";
   return {
     hip: [
-      launcher ? 0.24 : pistol ? 0.15 : 0.18,
+      launcher ? 0.22 : pistol ? 0.15 : 0.14,
       launcher ? -0.27 : pistol ? -0.22 : -0.245,
-      Math.min(launcher ? -0.78 : -0.55, -maxRear - 0.18),
+      id === "shotgun"
+        ? -0.32
+        : Math.min(launcher ? -0.54 : pistol ? -0.48 : -0.4, -maxRear + 0.04),
     ],
+    adsZ: Math.min(-0.42, -maxRear - 0.08),
     sightY: launcher
       ? top + 0.052
       : id === "shotgun"
@@ -31,12 +34,12 @@ export function weaponPose(id, maxRear = 0.25, top = 0.243) {
       id === "grenade"
         ? [-0.2, -0.3, 0.1]
         : id === "shotgun"
-          ? [0, 0.095, -0.3]
+          ? [-0.015, 0.08, -0.18]
           : launcher
             ? [-0.04, 0.065, 0.17]
             : pistol
               ? [-0.025, -0.02, 0.065]
-              : [0, 0.045, id === "shotgun" ? -0.23 : -0.16],
+              : [-0.015, 0.035, id === "srsa1" ? -0.03 : -0.06],
     right:
       id === "grenade"
         ? [0.012, 0.025, 0.035]

@@ -89,6 +89,7 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
   if (withArms) {
     const arms = clone(templates.arms);
     normalized.add(arms);
+    arms.scale.setScalar(0.00055 / scale);
     const pairs = [];
     arms.traverse((b) => {
       if (b.isBone) {
@@ -112,7 +113,7 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       arms.updateMatrixWorld(true);
     };
     sync();
-    anchor = (camera) => {
+    anchor = (camera, aim = 0) => {
       group.updateWorldMatrix(true, true);
       for (const side of ["R", "L"]) {
         const suffix = side === "R" ? "R001" : "L",
@@ -124,13 +125,25 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
             ? group.localToWorld(
                 new T.Vector3(...(side === "R" ? profile.right : profile.left)),
               )
-            : hand.getWorldPosition(new T.Vector3()),
+            : (model.getObjectByName("Hand" + suffix) || hand).getWorldPosition(
+                new T.Vector3(),
+              ),
           q = hand.getWorldQuaternion(new T.Quaternion()),
           sign = side === "R" ? 1 : -1;
+        if (staticModel && side === "L") {
+          const offset = new T.Vector3(
+            0,
+            id === "srsa1" ? -aim * 0.035 : 0,
+            aim * (id === "shotgun" ? 0.08 : id === "srsa1" ? 0.07 : 0.05),
+          );
+          wrist.add(
+            group.localToWorld(offset).sub(group.localToWorld(new T.Vector3())),
+          );
+        }
         const shoulder = camera.localToWorld(
-            new T.Vector3(sign * 0.29, -0.46, 0.04),
+            new T.Vector3(sign * 0.2, -0.35, -0.1),
           ),
-          pole = camera.localToWorld(new T.Vector3(sign * 0.46, -0.57, 0.04));
+          pole = camera.localToWorld(new T.Vector3(sign * 0.43, -0.5, -0.03));
         if (
           side === "L" &&
           id === "shotgun" &&
@@ -634,7 +647,10 @@ export function createViewmodel(camera) {
           reload.position[1],
         T.MathUtils.lerp(
           rigs[selected].profile.hip[2],
-          rigs[selected].profile.hip[2] + 0.05,
+          Math.min(
+            rigs[selected].profile.hip[2] + 0.02,
+            rigs[selected].profile.adsZ,
+          ),
           ads,
         ) +
           kick * 0.035 +
@@ -654,7 +670,7 @@ export function createViewmodel(camera) {
         -swayX * 0.4 + inspect.rotation[2] + reload.rotation[2],
       );
       root.updateWorldMatrix(true, true);
-      rigs[selected].anchor(camera);
+      rigs[selected].anchor(camera, ads);
       rigs[selected].flash.visible =
         shot >= 0 &&
         shot < 0.04 &&
@@ -783,7 +799,7 @@ export function createPlayer(bot = false) {
       const enemy =
         presentation.viewerTeam !== null && s.team !== presentation.viewerTeam;
       material.color.setHex(
-        bot ? 0x987263 : s.team === 1 ? 0x9b685e : 0x6c91ad,
+        bot ? 0xbe725e : s.team === 1 ? 0x9b685e : 0x6c91ad,
       );
       outlineMaterial.color.setHex(
         presentation.selected ? 0xffedb5 : s.team === 1 ? 0xf08678 : 0x7bc8ef,
@@ -917,8 +933,8 @@ export function createPlayer(bot = false) {
     },
   };
 }
-export function createWeaponPreview(id, setup) {
-  const r = rig(id, false, localLook);
+export function createWeaponPreview(id, setup, look = localLook) {
+  const r = rig(id, false, look);
   r.configure(setup);
   r.update(0.01);
   return { group: r.group, dispose: () => r.dispose() };

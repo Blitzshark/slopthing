@@ -1,3 +1,5 @@
+import { SKINS, skinById } from "./cosmetics.js";
+import { skinCard } from "./skin-card.js";
 import * as T from "three";
 import { RoomEnvironment } from "/vendor/environment.js";
 import { createWeaponPreview } from "./viewmodel.js";
@@ -11,6 +13,9 @@ export function createGunsmith({
   onWeapon,
   selected,
   canOpen = () => true,
+  getProfile = () => null,
+  onEquipSkin,
+  onOpenCrates,
 }) {
   let saved;
   try {
@@ -26,7 +31,10 @@ export function createGunsmith({
     camera,
     orbit,
     zoom = 1,
-    drag = null;
+    drag = null,
+    skinsOpen = false,
+    selectedSkin = null,
+    skinBusy = false;
   const dialog = document.getElementById("gunsmith"),
     tabs = document.getElementById("gunsmith-weapons"),
     slots = document.getElementById("attachment-slots"),
@@ -98,7 +106,18 @@ export function createGunsmith({
       orbit.remove(preview.group);
       preview.dispose();
     }
-    preview = createWeaponPreview(weapon, loadouts[weapon]);
+    const skin = skinsOpen && selectedSkin ? skinById(selectedSkin) : null;
+    preview = createWeaponPreview(
+      weapon,
+      loadouts[weapon],
+      skin
+        ? {
+            finish: skin.model ? "steel" : skin.id,
+            finishes: { [weapon]: skin.model ? "steel" : skin.id },
+            models: skin.model ? { rpg: skin.id } : {},
+          }
+        : undefined,
+    );
     orbit.add(preview.group);
     preview.group.updateMatrixWorld(true);
     const bounds = new T.Box3();
@@ -144,12 +163,14 @@ export function createGunsmith({
       b.classList.toggle("selected", id === weapon);
       b.onclick = () => {
         weapon = id;
+        selectedSkin = null;
         activeSlot = null;
         render();
         updatePreview();
       };
       tabs.append(b);
     }
+    renderSkins();
     const count = Object.values(loadouts[weapon]).filter(
       (v) => v !== "none",
     ).length;
@@ -266,6 +287,92 @@ export function createGunsmith({
     document.getElementById("attachment-detail").textContent =
       `${s.magazine} ROUNDS · ${s.reload.toFixed(2)}s RELOAD · ${Math.round(s.ads * 1000)}ms ADS`;
   }
+  function renderSkins() {
+    const panel = document.getElementById("gunsmith-skins-panel"),
+      list = document.getElementById("gunsmith-skin-list"),
+      profile = getProfile();
+    panel.hidden = !skinsOpen;
+    dialog.classList.toggle("skins-open", skinsOpen);
+    document
+      .getElementById("browse-skins")
+      .classList.toggle("selected", skinsOpen);
+    if (!skinsOpen) return;
+    const equipped =
+      weapon === "rpg" && profile?.models.rpg
+        ? profile.models.rpg
+        : profile?.weaponFinishes?.[weapon] || "steel";
+    selectedSkin ??= equipped;
+    document.getElementById("gunsmith-skin-heading").textContent =
+      WEAPONS[weapon].name + " · SKINS";
+    list.replaceChildren();
+    for (const skin of SKINS.filter((s) => !s.weapon || s.weapon === weapon)) {
+      const card = skinCard(weapon, skin),
+        owned =
+          skin.id === "steel" ||
+          profile?.weaponInventory?.[weapon]?.includes(skin.id),
+        button = document.createElement("button");
+      card.classList.toggle("selected", skin.id === selectedSkin);
+      button.textContent =
+        skin.id === equipped
+          ? "EQUIPPED"
+          : owned
+            ? "PREVIEW"
+            : "LOCKED · PREVIEW";
+      button.onclick = () => {
+        selectedSkin = skin.id;
+        renderSkins();
+        updatePreview();
+      };
+      card.append(button);
+      list.append(card);
+    }
+    const owned =
+        selectedSkin === "steel" ||
+        profile?.weaponInventory?.[weapon]?.includes(selectedSkin),
+      button = document.getElementById("equip-skin");
+    button.disabled =
+      skinBusy || !owned || !profile || selectedSkin === equipped;
+    button.textContent = skinBusy
+      ? "SAVING…"
+      : selectedSkin === equipped
+        ? "EQUIPPED"
+        : !profile
+          ? "SIGN IN TO SAVE"
+          : owned
+            ? "EQUIP SKIN"
+            : "UNLOCK IN CRATES";
+  }
+  document.getElementById("browse-skins").onclick = () => {
+    skinsOpen = !skinsOpen;
+    selectedSkin = null;
+    renderSkins();
+    updatePreview();
+  };
+  document.getElementById("close-skin-panel").onclick = () => {
+    skinsOpen = false;
+    selectedSkin = null;
+    renderSkins();
+    updatePreview();
+  };
+  document.getElementById("gunsmith-open-crates").onclick = () => {
+    close();
+    onOpenCrates(weapon);
+  };
+  document.getElementById("equip-skin").onclick = async () => {
+    if (skinBusy) return;
+    skinBusy = true;
+    renderSkins();
+    try {
+      await onEquipSkin(weapon, selectedSkin);
+      status.textContent = "Skin equipped on " + WEAPONS[weapon].name;
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      skinBusy = false;
+      renderSkins();
+      updatePreview();
+    }
+  };
   function frame() {
     if (!dialog.open) return;
     const rect = canvas.getBoundingClientRect();
@@ -318,6 +425,21 @@ export function createGunsmith({
   };
   return {
     open,
+    openSkins(id, skin) {
+      if (!canOpen()) return;
+      open();
+      if (WEAPONS[id] && id !== "grenade") weapon = id;
+      skinsOpen = true;
+      selectedSkin = skin || null;
+      render();
+      updatePreview();
+    },
+    refreshSkins() {
+      if (dialog.open) {
+        renderSkins();
+        if (skinsOpen) updatePreview();
+      }
+    },
     close,
     isOpen: () => dialog.open,
     get: () => loadouts,

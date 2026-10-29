@@ -1,7 +1,14 @@
+import { createCrateReel } from "./crate-reel.js";
+import { skinCard } from "./skin-card.js";
 import { FIREARMS } from "./loadout.js";
 import { WEAPONS } from "./shared.js";
 import { crateCatalog, SKINS, CRATE_COST, skinById } from "./cosmetics.js";
-export function createAccountUI({ onProfile, onOpen }) {
+export function createAccountUI({
+  onProfile,
+  onOpen,
+  onManageSkins,
+  onReelTick,
+}) {
   let user = null,
     busy = false,
     mode = "signin",
@@ -10,6 +17,7 @@ export function createAccountUI({ onProfile, onOpen }) {
     auth = $("account-dialog"),
     crates = $("crates-dialog"),
     form = $("account-form");
+  const reel = createCrateReel({ onTick: onReelTick });
   async function request(path, data) {
     const response = await fetch(path, {
       method: data ? "POST" : "GET",
@@ -32,7 +40,8 @@ export function createAccountUI({ onProfile, onOpen }) {
     onProfile(user, body.wsTicket);
   }
   function render() {
-    $("factory-rpg").hidden = weapon !== "rpg";
+    $("skin-weapon").disabled = busy;
+    $("close-crates").disabled = false;
     $("crate-weapon-caption").textContent =
       "Unlocks apply only to " + WEAPONS[weapon].name + ".";
     const oddsList = $("crate-odds");
@@ -60,37 +69,27 @@ export function createAccountUI({ onProfile, onOpen }) {
     $("open-crate").textContent = busy
       ? "OPENING…"
       : `OPEN CRATE · ${CRATE_COST} C`;
-    $("factory-rpg").disabled = !user || !user.models.rpg;
+
     const owned = $("skin-inventory");
     owned.replaceChildren();
     for (const id of user ? user.weaponInventory?.[weapon] || ["steel"] : []) {
       const skin = skinById(id);
       if (!skin) continue;
-      const card = document.createElement("article"),
-        swatch = document.createElement("div"),
-        name = document.createElement("strong"),
-        rarity = document.createElement("small"),
+      const card = skinCard(weapon, skin),
         button = document.createElement("button");
-      card.className = "skin-card " + skin.rarity.toLowerCase();
-      swatch.className = "skin-swatch";
-      swatch.style.backgroundColor =
-        "#" + skin.color.toString(16).padStart(6, "0");
-      swatch.dataset.pattern = skin.pattern || "model";
-      name.textContent = skin.name;
-      rarity.textContent = skin.model
-        ? `${skin.rarity.toUpperCase()} · RPG MODEL`
-        : skin.rarity.toUpperCase() + " · " + WEAPONS[weapon].name;
-      const equipped = skin.model
-        ? user.models.rpg === id
-        : (user.weaponFinishes?.[weapon] || "steel") === id;
+      const equipped =
+        (weapon === "rpg" && user.models.rpg
+          ? user.models.rpg
+          : user.weaponFinishes?.[weapon] || "steel") === id;
       button.textContent = equipped
-        ? "EQUIPPED"
-        : skin.model
-          ? "EQUIP RPG MODEL"
-          : "EQUIP CAMO";
-      button.disabled = equipped || busy;
-      button.onclick = () => act({ action: "equip", id, weapon });
-      card.append(swatch, name, rarity, button);
+        ? "EQUIPPED · GUNSMITH"
+        : "VIEW IN GUNSMITH";
+      button.disabled = busy;
+      button.onclick = () => {
+        crates.close();
+        onManageSkins(weapon, id);
+      };
+      card.append(button);
       owned.append(card);
     }
     if (!user) {
@@ -106,6 +105,7 @@ export function createAccountUI({ onProfile, onOpen }) {
     render();
     try {
       const body = await request("/api/crates", { ...data, weapon });
+      if (body.item) await reel.spin(body.weapon || weapon, body);
       accept(body);
       if (body.item) {
         const item = skinById(body.item);
@@ -191,9 +191,16 @@ export function createAccountUI({ onProfile, onOpen }) {
     render();
   }
   $("open-crates").onclick = openCrates;
-  $("close-crates").onclick = () => crates.close();
+  $("close-crates").onclick = () => {
+    reel.skip();
+    crates.close();
+  };
+  crates.addEventListener("cancel", () => reel.skip());
   $("open-crate").onclick = () => act({ action: "open" });
-  $("factory-rpg").onclick = () => act({ action: "factory-model" });
+  $("manage-reward-skin").onclick = () => {
+    crates.close();
+    onManageSkins(weapon);
+  };
   const odds = $("crate-odds"),
     select = $("skin-weapon");
   for (const id of FIREARMS) {
@@ -216,6 +223,15 @@ export function createAccountUI({ onProfile, onOpen }) {
   render();
   return {
     profile: () => user,
+    async equipSkin(weapon, id) {
+      const body = await request("/api/crates", {
+        action: "equip",
+        weapon,
+        id,
+      });
+      accept(body);
+      return user;
+    },
     openCrates,
     update(body) {
       accept({ user: body });

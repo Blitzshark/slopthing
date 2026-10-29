@@ -1,3 +1,4 @@
+import { drawMap } from "./radar.js";
 import { MAPS } from "./maps.js";
 import { ULTIMATES } from "./ultimates.js";
 export const spectatorTargets = (players, selfId) =>
@@ -70,7 +71,13 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
       const b = document.createElement("button");
       b.dataset.map = id;
       b.title = map.description;
-      b.textContent = map.name;
+      const preview = document.createElement("canvas"),
+        name = document.createElement("span");
+      preview.width = 100;
+      preview.height = 62;
+      drawMap(preview.getContext("2d"), id, 100, 62);
+      name.textContent = map.name;
+      b.append(preview, name);
       b.onclick = () => {
         votedMap = id;
         send({ type: "map-vote", map: id });
@@ -145,6 +152,17 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
         : "CHOOSE THE NEXT MODE";
     for (const mode of ["tdm", "secure", "bomb"])
       $("mode-" + mode).classList.toggle("selected", mode === preferred);
+    const names = { tdm: "TEAM DEATHMATCH", secure: "SECURE", bomb: "BOMB" };
+    $("join-round").textContent =
+      snapshot.phase === "active"
+        ? "JOIN " + names[snapshot.mode]
+        : "START " + names[preferred];
+    $("mode-help").textContent = {
+      tdm: "Next mode vote: Team Deathmatch. Two minutes or 50 team kills. Respawn with three random guns.",
+      secure:
+        "Next mode vote: Secure. Hold the marked zone for points. Contested zones stop scoring.",
+      bomb: "Next mode vote: Bomb. Attackers hold E at A/B to plant; defenders hold E to defuse. One life per round.",
+    }[preferred];
     $("spectator-name").textContent = watch
       ? `${watch.username} · ${watch.health} HP · ${watch.roundKills || 0} KILLS`
       : "WAITING FOR PLAYERS";
@@ -163,7 +181,7 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
       (snapshot.weather ? " · " + snapshot.weather.label : "");
     for (const b of document.querySelectorAll("[data-map]")) {
       b.classList.toggle("selected", b.dataset.map === votedMap);
-      b.textContent =
+      b.querySelector("span").textContent =
         MAPS[b.dataset.map].name +
         " · " +
         (snapshot.mapVotes?.[b.dataset.map] || 0);

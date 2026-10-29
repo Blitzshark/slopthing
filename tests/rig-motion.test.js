@@ -21,7 +21,7 @@ test("all weapons have distinct bounded inspect paths that return to rest", () =
   }
   assert.equal(signatures.size, WEAPON_IDS.length);
 });
-test("arm solver anchors the shoulder and reaches a moving wrist without detaching", () => {
+test("arm solver anchors shoulders and clamps unreachable grips without stretching limbs", () => {
   const root = new T.Group(),
     upper = new T.Bone(),
     lower = new T.Bone(),
@@ -49,7 +49,30 @@ test("arm solver anchors the shoulder and reaches a moving wrist without detachi
     assert.ok(
       upper.getWorldPosition(new T.Vector3()).distanceTo(shoulder) < 1e-6,
     );
-    assert.ok(hand.getWorldPosition(new T.Vector3()).distanceTo(wrist) < 1e-6);
+    const actual = hand.getWorldPosition(new T.Vector3()),
+      delta = wrist.clone().sub(shoulder),
+      clamped = shoulder
+        .clone()
+        .add(
+          delta
+            .normalize()
+            .multiplyScalar(
+              Math.max(0.045, Math.min(0.555, wrist.distanceTo(shoulder))),
+            ),
+        );
+    assert.ok(actual.distanceTo(clamped) < 1e-6);
+    assert.ok(
+      Math.abs(
+        upper
+          .getWorldPosition(new T.Vector3())
+          .distanceTo(lower.getWorldPosition(new T.Vector3())) - 0.26,
+      ) < 1e-6,
+    );
+    assert.ok(
+      Math.abs(
+        lower.getWorldPosition(new T.Vector3()).distanceTo(actual) - 0.3,
+      ) < 1e-6,
+    );
     assert.ok(hand.getWorldQuaternion(new T.Quaternion()).angleTo(q) < 1e-6);
   }
 });

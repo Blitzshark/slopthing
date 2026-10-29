@@ -19,22 +19,30 @@ export function solveArm(
   wrist,
   pole,
   handQuaternion,
-  l1 = 0.27,
+  l1 = 0.26,
   l2 = 0.3,
 ) {
   if (!upper || !lower || !hand) return;
-  const reach = shoulder.distanceTo(wrist);
-  if (reach > l1 + l2 - 0.005) {
-    const factor = (reach + 0.01) / (l1 + l2);
-    l1 *= factor;
-    l2 *= factor;
-  }
+  // A target can move out of reach during reloads/inspection; never resize a limb.
+  const requested = wrist.clone(),
+    reach = shoulder.distanceTo(requested),
+    maximum = l1 + l2 - 0.005,
+    minimum = Math.abs(l1 - l2) + 0.005;
+  requested.sub(shoulder);
+  if (requested.lengthSq() < 1e-10) requested.set(0, -1, 0);
+  wrist = shoulder
+    .clone()
+    .add(
+      requested
+        .normalize()
+        .multiplyScalar(Math.max(minimum, Math.min(maximum, reach))),
+    );
   const direction = wrist.clone().sub(shoulder).normalize(),
     projection = pole.clone().sub(shoulder);
   projection.addScaledVector(direction, -projection.dot(direction));
   if (projection.lengthSq() < 1e-6) projection.set(0, -1, 0);
   projection.normalize();
-  const distance = Math.max(0.01, reach),
+  const distance = Math.max(0.01, shoulder.distanceTo(wrist)),
     along = (l1 * l1 - l2 * l2 + distance * distance) / (2 * distance),
     height = Math.sqrt(Math.max(0, l1 * l1 - along * along)),
     elbow = shoulder

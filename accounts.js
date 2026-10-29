@@ -207,9 +207,11 @@ export function accountStore(filename) {
     } else {
       const finishes = JSON.parse(a.weapon_finishes);
       finishes[weapon] = item.id;
+      const models = JSON.parse(a.models);
+      if (weapon === "rpg") delete models.rpg;
       db.prepare(
-        "UPDATE fps_accounts SET finish=?,weapon_finishes=? WHERE id=?",
-      ).run(item.id, JSON.stringify(finishes), id);
+        "UPDATE fps_accounts SET finish=?,weapon_finishes=?,models=? WHERE id=?",
+      ).run(item.id, JSON.stringify(finishes), JSON.stringify(models), id);
     }
     return publicProfile(byId(id));
   }

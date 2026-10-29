@@ -1,5 +1,6 @@
 import { aimFov, isMagnified } from "./weapon-poses.js";
 import { createGraphics, createGraphicsUI } from "./graphics.js";
+import { createRadar } from "./radar.js";
 import { createAccountUI } from "./account-ui.js";
 import { createMatchUI } from "./match-ui.js";
 import { ULTIMATES } from "./ultimates.js";
@@ -106,6 +107,7 @@ const range = buildRange(scene);
 const mapWorld = createMapWorld(scene);
 const graphics = createGraphics({ renderer, scene, camera, sun, hemisphere });
 createGraphicsUI(graphics);
+const radar = createRadar();
 const throwableMeshes = new Map();
 const bombModel = new T.Group(),
   bombLED = new T.Mesh(
@@ -613,6 +615,7 @@ function connect() {
               state.kind === "dummy"
                 ? createDummy()
                 : createPlayer(state.kind === "bot");
+            model.group.userData.actorId = state.id;
             scene.add(model.group);
             other = { ...model, state, phase: 0, shotAt: -10 };
             other.group.position.set(state.x, state.y, state.z);
@@ -845,6 +848,9 @@ updateHints();
 const gunsmith = createGunsmith({
   selected: () => selectedWeapon,
   onOpen: clearInput,
+  getProfile: () => accountUI.profile(),
+  onEquipSkin: (weapon, id) => accountUI.equipSkin(weapon, id),
+  onOpenCrates: (weapon) => accountUI.openCrates(weapon),
   canOpen: () => player.inLobby || roundState.phase !== "active",
   onWeapon: (id) => {
     if (player.inLobby) {
@@ -877,6 +883,8 @@ const matchUI = createMatchUI({
 });
 matchUI.update(roundState, [], player, now);
 const accountUI = createAccountUI({
+  onManageSkins: (weapon, id) => gunsmith.openSkins(weapon, id),
+  onReelTick: () => sound("click"),
   onOpen: () => {
     document.exitPointerLock();
     clearInput();
@@ -889,16 +897,13 @@ const accountUI = createAccountUI({
       true,
       user?.weaponFinishes || {},
     );
+    queueMicrotask(() => gunsmith.refreshSkins());
     if (ticket) {
       if (connected) transmit({ type: "auth", ticket });
       else pendingAuth = ticket;
     }
   },
 });
-$("browse-skins").onclick = () => {
-  gunsmith.close();
-  accountUI.openCrates(gunsmith.selectedWeapon());
-};
 
 function equipWeapon(id) {
   if (
@@ -1272,7 +1277,10 @@ function frame(stamp) {
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     other.group.rotation.y += turn * blend;
     if (
-      (player.inLobby && !player.spectating) !== !!s.inLobby ||
+      s.mapId !==
+        (player.inLobby && !player.spectating
+          ? "training"
+          : roundState.mapId) ||
       s.spectating
     ) {
       other.group.visible = false;
@@ -1443,7 +1451,9 @@ function frame(stamp) {
     l.upZ.value = 0;
   }
   $("zone").textContent =
-    roundState.mapId === "training" && inCombat(player)
+    ((player.inLobby && !player.spectating) ||
+      roundState.mapId === "training") &&
+    inCombat(player)
       ? "LIVE FIRE · BOT ACTIVE"
       : "";
   $("ammo").textContent = hudSpec.melee ? "—" : shown.ammo;
@@ -1530,6 +1540,13 @@ function frame(stamp) {
   sun.position.set(-30, 55, 20);
   sun.target.position.set(0, 0, 0);
   sun.target.updateMatrixWorld();
+  radar.update(
+    now,
+    player.inLobby && !player.spectating ? "training" : roundState.mapId,
+    [...latestPlayers, ...[...remotes.values()].map((r) => r.state)],
+    shown,
+    watching,
+  );
   graphics.render(now);
 }
 requestAnimationFrame(frame);

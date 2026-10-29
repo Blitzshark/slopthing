@@ -1,7 +1,7 @@
 import { aim } from "./public/shared.js";
 import { mapInfo } from "./public/maps.js";
 export function navigationPath(map, from, to) {
-  const boxes = mapInfo(map).boxes,
+  const boxes = mapInfo(map).boxes.filter((b) => (b.base || 0) < 1.8),
     step = 2,
     cell = (p) => [
       Math.max(1, Math.min(33, Math.round((p.x + 34) / step))),

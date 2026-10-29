@@ -30,6 +30,30 @@ export function createMapWorld(scene) {
     m.position.set(x, 0.025, z);
     g.add(m);
   }
+  function sign(group, text, x, y, z, width = 5, turn = 0) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 128;
+    const c = canvas.getContext("2d");
+    c.fillStyle = "#1b303b";
+    c.fillRect(0, 0, 512, 128);
+    c.fillStyle = "#d5be7d";
+    c.fillRect(0, 116, 512, 12);
+    c.font = "bold 42px Arial";
+    c.textAlign = "center";
+    c.fillStyle = "#eef0e9";
+    c.fillText(text, 256, 80, 490);
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(width, width / 4),
+      new T.MeshStandardMaterial({
+        map: new T.CanvasTexture(canvas),
+        side: T.DoubleSide,
+      }),
+    );
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = turn;
+    group.add(mesh);
+  }
   function surface() {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
@@ -106,7 +130,15 @@ export function createMapWorld(scene) {
         g.add(truck);
         continue;
       }
-      box(b.w, b.h, b.d, b.x, b.h / 2, b.z, mat);
+      box(
+        b.w,
+        b.h - (b.base || 0),
+        b.d,
+        b.x,
+        (b.h + (b.base || 0)) / 2,
+        b.z,
+        mat,
+      );
       box(b.w + 0.04, 0.12, b.d + 0.04, b.x, b.h, b.z, trim);
       if (b.style === "container") {
         for (let n = -b.d / 2 + 0.35; n < b.d / 2; n += 0.55) {
@@ -136,27 +168,28 @@ export function createMapWorld(scene) {
           );
         }
         for (let z = -b.d / 2 + 1; z < b.d / 2; z += 2)
-          for (const side of [-1, 1]) {
-            box(
-              0.035,
-              1,
-              0.8,
-              b.x + side * (b.w / 2 + 0.04),
-              b.h - 1.8,
-              b.z + z,
-              window,
-            );
-            box(
-              0.15,
-              0.12,
-              1,
-              b.x + side * (b.w / 2 + 0.08),
-              b.h - 2.35,
-              b.z + z,
-              trim,
-            );
-          }
-        box(b.w + 0.08, 0.35, b.d + 0.08, b.x, 0.18, b.z, trim);
+          if (!b.base)
+            for (const side of [-1, 1]) {
+              box(
+                0.035,
+                1,
+                0.8,
+                b.x + side * (b.w / 2 + 0.04),
+                b.h - 1.8,
+                b.z + z,
+                window,
+              );
+              box(
+                0.15,
+                0.12,
+                1,
+                b.x + side * (b.w / 2 + 0.08),
+                b.h - 2.35,
+                b.z + z,
+                trim,
+              );
+            }
+        if (!b.base) box(b.w + 0.08, 0.35, b.d + 0.08, b.x, 0.18, b.z, trim);
         for (const x of [-1, 1])
           for (const z of [-1, 1])
             box(
@@ -168,10 +201,19 @@ export function createMapWorld(scene) {
               b.z + (z * b.d) / 2,
               trim,
             );
-        for (const side of [-1, 1]) {
-          box(1.1, 2.15, 0.08, b.x, 1.08, b.z + side * (b.d / 2 + 0.05), trim);
-          box(1.6, 0.12, 0.65, b.x, 2.4, b.z + side * (b.d / 2 + 0.2), trim);
-        }
+        if (!b.base)
+          for (const side of [-1, 1]) {
+            box(
+              1.1,
+              2.15,
+              0.08,
+              b.x,
+              1.08,
+              b.z + side * (b.d / 2 + 0.05),
+              trim,
+            );
+            box(1.6, 0.12, 0.65, b.x, 2.4, b.z + side * (b.d / 2 + 0.2), trim);
+          }
         box(1.3, 0.8, 1.5, b.x + 1, b.h + 0.4, b.z, trim);
         box(b.w + 0.6, 0.25, b.d + 0.6, b.x, b.h + 0.12, b.z, trim);
       }
@@ -198,6 +240,23 @@ export function createMapWorld(scene) {
         const lamp = box(0.8, 0.08, 0.25, x, 4, z, window);
         lamp.material = window;
       }
+    if (id === "depot") {
+      sign(g, "A  ←  WAREHOUSE  →  B", 0, 3.8, 4.81, 8);
+      sign(g, "B  ←  WAREHOUSE  →  A", 0, 3.8, -4.81, 8, Math.PI);
+      for (const z of [-2, 2]) box(12, 0.15, 0.15, 0, 4.65, z, trim);
+    }
+    if (id === "courtyard") sign(g, "COVERED ARCADE", 7, 3.6, 16.03, 7);
+    if (id === "foundry") {
+      sign(g, "TURBINE HALL", 0, 3.7, -21.4, 7);
+      for (const x of [-13, 13])
+        for (const z of [-6.2, 6.2]) {
+          box(0.3, 0.3, 4.6, x, 3.35, z, window);
+        }
+    }
+    for (let i = 0; i < 2; i++) {
+      const [x, z] = info.sites[i];
+      sign(g, (i ? "B" : "A") + " · BOMB SITE", x, 2.1, z - 4, 4);
+    }
     // Batch decorative boxes to keep the detailed maps inexpensive to render.
     const batches = new Map();
     for (const mesh of [...g.children])

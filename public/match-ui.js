@@ -135,17 +135,23 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     $("blue-score").hidden = $("red-score").hidden =
       !!self.inLobby && !self.spectating;
     $("blue-score").textContent =
-      snapshot.mode === "secure"
-        ? snapshot.points?.[0] || 0
-        : snapshot.kills?.[0] || 0;
+      snapshot.mode === "bomb"
+        ? snapshot.matchWins?.[0] || 0
+        : snapshot.mode === "secure"
+          ? snapshot.points?.[0] || 0
+          : snapshot.kills?.[0] || 0;
     $("red-score").textContent =
-      snapshot.mode === "secure"
-        ? snapshot.points?.[1] || 0
-        : snapshot.kills?.[1] || 0;
+      snapshot.mode === "bomb"
+        ? snapshot.matchWins?.[1] || 0
+        : snapshot.mode === "secure"
+          ? snapshot.points?.[1] || 0
+          : snapshot.kills?.[1] || 0;
     $("round-condition").textContent =
       snapshot.mode === "bomb"
-        ? "ATTACKERS PLANT · DEFENDERS DEFUSE · NO RESPAWNS"
-        : `2 MINUTES · FIRST TO ${snapshot.killLimit || 50} TEAM KILLS`;
+        ? `ROUND ${snapshot.matchRound || 1} · FIRST TO ${snapshot.roundTarget || 4} ROUNDS · ONE LIFE`
+        : snapshot.mode === "secure"
+          ? `HOLD THE ZONE · FIRST TO ${snapshot.scoreTarget || 150} POINTS`
+          : `2 MINUTES · FIRST TO ${snapshot.killLimit || 50} TEAM KILLS`;
     $("lobby-mode").textContent =
       snapshot.phase === "active"
         ? `CURRENT: ${snapshot.mode === "bomb" ? "BOMB" : snapshot.mode === "secure" ? "SECURE" : "TEAM DEATHMATCH"}`
@@ -160,8 +166,8 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     $("mode-help").textContent = {
       tdm: "Next mode vote: Team Deathmatch. Two minutes or 50 team kills. Respawn with three random guns.",
       secure:
-        "Next mode vote: Secure. Hold the marked zone for points. Contested zones stop scoring.",
-      bomb: "Next mode vote: Bomb. Attackers hold E at A/B to plant; defenders hold E to defuse. One life per round.",
+        "Next mode vote: Secure. Hold the marked zone. First to 150 points or highest score at time limit.",
+      bomb: "Next mode vote: Bomb. Attackers hold E at A/B to plant; defenders hold E to defuse. One life per round. First team to four round wins.",
     }[preferred];
     $("spectator-name").textContent = watch
       ? `${watch.username} · ${watch.health} HP · ${watch.roundKills || 0} KILLS`
@@ -244,15 +250,30 @@ export function createMatchUI({ send, onJoin, onLobby, keyLabel }) {
     }
     const ended =
       snapshot.phase === "intermission" && (!self.inLobby || self.spectating);
-    $("round-result").hidden = !ended;
+    const countdown = Math.max(
+      0,
+      Math.ceil((snapshot.intermission || 0) - (now - received)),
+    );
+    const ready = ended && countdown <= 3 && countdown > 0;
+    $("round-ready").hidden = !ready;
+    $("round-ready").querySelector("b").textContent = countdown;
+    $("round-result").hidden = !ended || ready;
     if (ended) {
       $("round-winner").textContent =
         snapshot.winner === null
           ? "DRAW"
-          : `${snapshot.winner === 0 ? "BLUE" : "RED"} WINS`;
+          : `${snapshot.winner === 0 ? "BLUE" : "RED"} ${snapshot.matchOver ? "VICTORY" : "ROUND WON"}`;
       $("round-reason").textContent =
-        `${snapshot.reason} · NEXT ROUND ${Math.max(0, Math.ceil(snapshot.intermission - (now - received)))}s`;
+        `${snapshot.reason} · ${snapshot.matchOver ? "NEXT MATCH" : "NEXT ROUND"} IN ${Math.max(0, Math.ceil(snapshot.intermission - (now - received)))}s`;
       const table = $("round-scoreboard");
+      const tableSignature = players
+        .filter((p) => !p.inLobby)
+        .map((p) =>
+          [p.id, p.username, p.team, p.roundKills, p.roundDeaths].join(":"),
+        )
+        .join("|");
+      if (table.dataset.signature === tableSignature) return;
+      table.dataset.signature = tableSignature;
       table.replaceChildren();
       for (const p of [...players]
         .filter((p) => !p.inLobby)

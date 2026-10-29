@@ -61,3 +61,44 @@ test("lobby players do not capture, score kills or accumulate reward participati
   assert.ok(!r.state.participants.has("a"));
   assert.ok(r.state.participants.get("b").seconds > 0);
 });
+
+test("Bomb persists round wins and map until four wins; next-mode votes include Bomb", () => {
+  const r = roundController({ map: "desert" });
+  const players = [
+    { id: "a", team: 0 },
+    { id: "b", team: 1 },
+  ];
+  r.start(0, players, "bomb");
+  for (let i = 0; i < 4; i++) {
+    r.state.mapVotes.set("a", "depot");
+    r.state.votes.set("a", "tdm");
+    assert.equal(r.state.mapId, "desert");
+    r.finish(i * 20 + 10, 1, "BOMB DEFUSED");
+    assert.equal(r.snapshot(10).matchWins[1], i + 1);
+    assert.equal(r.state.matchOver, i === 3);
+    if (i < 3) {
+      assert.equal(r.nextMode(), "bomb");
+      r.start(i * 20 + 15, players, r.nextMode());
+    }
+  }
+  assert.equal(r.nextMode(), "tdm");
+  r.start(100, players, r.nextMode());
+  assert.equal(r.state.mapId, "depot");
+  assert.deepEqual(r.state.matchWins, [0, 0]);
+  r.state.votes.set("a", "bomb");
+  assert.equal(r.nextMode(), "bomb");
+});
+
+test("Secure score limit is objective-based and ignores the TDM kill limit", () => {
+  const r = roundController({ map: "training", duration: 600 });
+  const a = actor("a", 0),
+    b = actor("b", 1, 20);
+  r.start(0, [a, b], "secure");
+  r.state.kills[0] = 50;
+  r.tick(1, 0.1, [a, b]);
+  assert.equal(r.state.phase, "active");
+  r.state.points[1] = 150;
+  r.tick(2, 0.1, [a, b]);
+  assert.equal(r.state.reason, "SCORE LIMIT");
+  assert.equal(r.state.winner, 1);
+});

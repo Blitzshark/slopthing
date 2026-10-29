@@ -2229,3 +2229,29 @@ body.lobby.playing #lobby-panel {
   max-height: calc(100vh - 280px);
   overflow-y: auto;
 }
+
+#round-ready {
+  position: fixed;
+  z-index: 12;
+  left: 50%;
+  top: 35%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 20px #000;
+}
+#round-ready[hidden] {
+  display: none;
+}
+#round-ready span {
+  display: block;
+  letter-spacing: 5px;
+  font-size: 14px;
+  color: #e4d5af;
+}
+#round-ready b {
+  font-size: 110px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+}

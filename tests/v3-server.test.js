@@ -130,6 +130,7 @@ test("every weapon has a distinct server-validated ultimate and cannot spend an 
     p = game.players.get(a.id);
   assert.deepEqual(Object.keys(ULTIMATES).sort(), Object.keys(WEAPONS).sort());
   assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 19);
+  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.kind)).size, 19);
   assert.equal(game.activateUltimate(p), false);
   for (const id of Object.keys(ULTIMATES)) {
     Object.assign(p, {
@@ -276,4 +277,53 @@ test("the playable training lobby stays isolated from combat and can enter expli
   range.ws.send(JSON.stringify({ type: "lobby" }));
   await until(() => !p.spectating && p.health === 100);
   assert.equal(p.inLobby, true);
+});
+
+test("Mirror Aegis blocks a frontal bullet and reflects damage back to its shooter", async (t) => {
+  const { game, port } = await fixture(t, { roundOptions: { map: "depot" } }),
+    a = await client(port),
+    b = await client(port);
+  const shooter = game.players.get(a.id),
+    defender = game.players.get(b.id);
+  Object.assign(shooter, {
+    x: -30,
+    z: -30,
+    y: 0,
+    team: 0,
+    health: 100,
+    weapon: "pistol",
+    ammo: 12,
+    yaw: Math.PI,
+  });
+  Object.assign(defender, {
+    x: -30,
+    z: -24,
+    y: 0,
+    team: 1,
+    health: 100,
+    weapon: "p226",
+    ultimate: 100,
+    yaw: 0,
+  });
+  assert.ok(game.activateUltimate(defender));
+  command(a, { weapon: "pistol", fire: true, yaw: Math.PI, pitch: -0.06 });
+  await until(() => defender.shield < 90);
+  assert.equal(defender.health, 100);
+  assert.ok(shooter.health < 100);
+});
+
+test("grenade ultimate creates five staggered physical charges", async (t) => {
+  const { game, port } = await fixture(t),
+    a = await client(port),
+    p = game.players.get(a.id);
+  Object.assign(p, { weapon: "grenade", ultimate: 100, ultUntil: 0 });
+  assert.ok(game.activateUltimate(p));
+  await until(() =>
+    a.events.some((e) => e.type === "state" && e.throwables?.length === 5),
+  );
+  const snapshot = a.events.find(
+    (e) => e.type === "state" && e.throwables?.length === 5,
+  );
+  assert.ok(snapshot.throwables.every((e) => e.kind === "grenade"));
+  assert.equal(new Set(snapshot.throwables.map((e) => e.id)).size, 5);
 });

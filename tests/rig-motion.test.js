@@ -13,10 +13,14 @@ test("all weapons have distinct bounded inspect paths that return to rest", () =
     assert.deepEqual(inspectPose(id, -1), {
       position: [0, 0, 0],
       rotation: [0, 0, 0],
+      hand: [0, 0, 0],
+      check: 0,
     });
     assert.deepEqual(inspectPose(id, 20), {
       position: [0, 0, 0],
       rotation: [0, 0, 0],
+      hand: [0, 0, 0],
+      check: 0,
     });
   }
   assert.equal(signatures.size, WEAPON_IDS.length);

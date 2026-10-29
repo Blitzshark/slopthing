@@ -279,11 +279,13 @@ export function createGraphics({
       map = id || "training";
       if (theme !== map) lighting();
     },
-    render(now) {
+    render(now, { scoped = false } = {}) {
       time.value = now;
       sky.position.copy(camera.position);
       rain.position.copy(camera.position);
-      if (quality === "low") {
+      // Magnified sights use the sharp forward pass; do not march full-screen
+      // reflection rays or render a second skinned scene behind a scope mask.
+      if (quality === "low" || scoped) {
         renderer.setRenderTarget(null);
         renderer.render(scene, camera);
         return;

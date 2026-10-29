@@ -31,15 +31,27 @@ export function roundController({
     nuke: null,
     participants: new Map(),
     votes: new Map(),
+    matchWins: [0, 0],
+    matchRound: 0,
+    matchOver: false,
   };
   function start(time, players, mode) {
+    const continuing =
+      r.number > 0 && r.mode === "bomb" && mode === "bomb" && !r.matchOver;
+    const selectedMap = continuing ? r.mapId : nextMap();
+    if (!continuing) {
+      r.matchWins = [0, 0];
+      r.matchRound = 0;
+    }
+    r.matchRound++;
+    r.matchOver = false;
     Object.assign(r, {
       id: randomUUID(),
       number: r.number + 1,
       phase: "active",
       mode: MODES[mode] ? mode : r.mode,
-      mapId: nextMap(),
-      weather: chooseWeather(nextMap()),
+      mapId: selectedMap,
+      weather: chooseWeather(selectedMap),
       bomb: {
         carrier: players.find((p) => p.team === 0)?.id || null,
         dropped: null,
@@ -64,8 +76,10 @@ export function roundController({
       nuke: null,
       participants: new Map(),
     });
-    r.mapVotes.clear();
-    r.votes.clear();
+    if (!continuing) {
+      r.mapVotes.clear();
+      r.votes.clear();
+    }
     for (const p of players) {
       p.roundKills = 0;
       p.roundDeaths = 0;
@@ -93,6 +107,8 @@ export function roundController({
   }
   function finish(time, winner, reason) {
     if (r.phase !== "active") return false;
+    if (r.mode === "bomb" && winner !== null) r.matchWins[winner]++;
+    r.matchOver = r.mode !== "bomb" || r.matchWins.some((n) => n >= 4);
     r.phase = "intermission";
     r.winner = winner;
     r.reason = reason;
@@ -226,7 +242,9 @@ export function roundController({
       }
       if (r.owner !== null && !r.contested) r.points[r.owner] += dt;
     }
-    if (r.kills.some((k) => k >= killLimit))
+    if (r.mode === "secure" && r.points.some((n) => n >= 150))
+      return finish(time, r.points[0] >= 150 ? 0 : 1, "SCORE LIMIT");
+    if (r.mode === "tdm" && r.kills.some((k) => k >= killLimit))
       return finish(time, r.kills[0] >= killLimit ? 0 : 1, "KILL LIMIT");
     if (time >= r.endsAt) {
       const scores = r.mode === "secure" ? r.points.map(Math.floor) : r.kills;
@@ -238,13 +256,15 @@ export function roundController({
     }
   }
   function nextMode() {
-    const totals = { tdm: 0, secure: 0 };
+    if (r.mode === "bomb" && !r.matchOver && r.number > 0) return "bomb";
+    const totals = Object.fromEntries(
+      Object.keys(MODES).map((mode) => [mode, 0]),
+    );
     for (const m of r.votes.values()) if (MODES[m]) totals[m]++;
-    return totals.secure > totals.tdm
-      ? "secure"
-      : totals.tdm > totals.secure
-        ? "tdm"
-        : r.mode;
+    return Object.keys(MODES).sort(
+      (a, b) =>
+        totals[b] - totals[a] || (a === r.mode ? -1 : b === r.mode ? 1 : 0),
+    )[0];
   }
   function nextMap() {
     const counts = new Map();
@@ -289,6 +309,11 @@ export function roundController({
         ? { ...r.nuke, remaining: Math.max(0, r.nuke.at - time) }
         : null,
       killLimit,
+      scoreTarget: 150,
+      matchWins: [...r.matchWins],
+      matchRound: r.matchRound,
+      matchOver: r.matchOver,
+      roundTarget: 4,
       duration,
     };
   }

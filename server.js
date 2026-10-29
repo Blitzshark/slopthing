@@ -97,6 +97,7 @@ const routes = new Map([
     "catalog.js",
     "rig-motion.js",
     "ultimates.js",
+    "ability-vfx.js",
     "reloads.js",
     "cosmetics.js",
     "account-ui.js",
@@ -143,7 +144,7 @@ export function createGameServer({
         ),
     ),
     tickets = new Map(),
-    rounds = roundController(roundOptions),
+    rounds = roundController({ map: "desert", ...roundOptions }),
     strikes = [],
     fields = [];
   const api = createAccountApi({ accounts, players, tickets });
@@ -396,7 +397,12 @@ export function createGameServer({
     }
   }
   function startRound(mode) {
-    rounds.state.mapId = rounds.nextMap();
+    if (!(
+      rounds.state.mode === "bomb" &&
+      rounds.state.number > 0 &&
+      !rounds.state.matchOver
+    ))
+      rounds.state.mapId = rounds.nextMap();
     fillBots();
     rounds.start(time, activePlayers(), mode);
     bullets.length = 0;
@@ -472,6 +478,27 @@ export function createGameServer({
         const blocked = Math.min(target.shield, amount);
         target.shield -= blocked;
         amount -= blocked;
+        if (
+          !b.reflected &&
+          owner &&
+          owner.id !== target.id &&
+          target.ultWeapon === "p226"
+        ) {
+          damageTarget(owner, blocked * 0.35, {
+            owner: target.id,
+            team: target.team,
+            world: worldFor(target),
+            origin: target,
+            direction: { x: -dir.x, y: -dir.y, z: -dir.z },
+            weapon: "p226",
+            reflected: true,
+          });
+          broadcast({
+            type: "arc",
+            from: { x: target.x, y: target.y + 1.2, z: target.z },
+            to: { x: owner.x, y: owner.y + 1.2, z: owner.z },
+          });
+        }
       }
     }
     const before = target.health;
@@ -570,6 +597,7 @@ export function createGameServer({
     p.ultUntil = time + descriptor.duration;
     p.ultCharges = descriptor.charges || 0;
     const pos = { x: p.x, y: p.y + 1, z: p.z };
+    const targetPos = groundAim(p, descriptor.kind === "gravity" ? 35 : 70);
     if (descriptor.kind === "blink") {
       const d = aim(p.yaw, 0);
       let last = { ...p };
@@ -590,6 +618,21 @@ export function createGameServer({
         { owner: p.id, team: p.team, damage: 50, blast: 10, noSelf: true },
         pos,
       );
+    if (descriptor.kind === "cluster") {
+      for (let i = -2; i <= 2; i++) {
+        const d = aim(p.yaw + i * 0.18, 0.4);
+        strikes.push({
+          kind: "grenade",
+          owner: p.id,
+          team: p.team,
+          world: worldFor(p),
+          pos: { ...pos },
+          velocity: { x: d.x * 12, y: 6 + Math.abs(i), z: d.z * 12 },
+          id: ++serial,
+          at: time + 1.4 + Math.abs(i) * 0.25,
+        });
+      }
+    }
     if (descriptor.kind === "shield") p.shield = 90;
     if (descriptor.kind === "overdrive")
       p.ammo = weaponStats(p.weapon, p.attachments?.[p.weapon]).magazine;
@@ -598,7 +641,7 @@ export function createGameServer({
       strikes.push({
         owner: p.id,
         team: p.team,
-        pos: groundAim(p),
+        pos: targetPos,
         at: time + 1.5,
         kind: "orbital",
       });
@@ -615,7 +658,7 @@ export function createGameServer({
       fields.push({
         owner: p.id,
         team: p.team,
-        pos: groundAim(p, 35),
+        pos: targetPos,
         until: time + 6,
         kind: "gravity",
       });
@@ -659,13 +702,14 @@ export function createGameServer({
       if (effect.owner === p.id && !effect.world) effect.world = worldFor(p);
     broadcast({
       type: "ultimate",
+      world: worldFor(p),
       id: p.id,
       weapon: p.weapon,
       kind: descriptor.kind,
       pos,
       target:
         descriptor.kind === "orbital" || descriptor.kind === "gravity"
-          ? groundAim(p)
+          ? targetPos
           : null,
       duration: descriptor.duration,
     });

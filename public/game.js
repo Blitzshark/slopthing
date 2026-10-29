@@ -1,5 +1,6 @@
 import { aimFov, isMagnified } from "./weapon-poses.js";
 import { createGraphics, createGraphicsUI } from "./graphics.js";
+import { createAbilityVFX } from "./ability-vfx.js";
 import { createRadar } from "./radar.js";
 import { createAccountUI } from "./account-ui.js";
 import { createMatchUI } from "./match-ui.js";
@@ -108,6 +109,7 @@ const mapWorld = createMapWorld(scene);
 const graphics = createGraphics({ renderer, scene, camera, sun, hemisphere });
 createGraphicsUI(graphics);
 const radar = createRadar();
+const abilityVFX = createAbilityVFX(scene);
 const throwableMeshes = new Map();
 const bombModel = new T.Group(),
   bombLED = new T.Mesh(
@@ -405,6 +407,13 @@ function connect() {
     }
     if (m.type === "arc") arc(m.from, m.to);
     if (m.type === "ultimate") {
+      if (
+        m.world &&
+        m.world !==
+          (player.inLobby && !player.spectating ? "training" : roundState.mapId)
+      )
+        return;
+      abilityVFX.spawn(m, now, graphics.quality === "low");
       const colors = {
         burn: 0xff9d55,
         pierce: 0x85e7ff,
@@ -1547,6 +1556,7 @@ function frame(stamp) {
     shown,
     watching,
   );
-  graphics.render(now);
+  abilityVFX.update(now);
+  graphics.render(now, { scoped: document.body.classList.contains("scoped") });
 }
 requestAnimationFrame(frame);

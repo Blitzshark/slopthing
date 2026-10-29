@@ -34,3 +34,16 @@ test("spectator targets include alive players on both teams and exclude lobby/de
     ["ally", "enemy"],
   );
 });
+
+test("every firearm has a dedicated staged reload profile with unique motion", async () => {
+  const { RELOAD_STYLES } = await import("../public/reloads.js");
+  const { WEAPON_IDS } = await import("../public/catalog.js");
+  const signatures = new Set();
+  for (const id of WEAPON_IDS.filter((id) => id !== "grenade")) {
+    assert.ok(RELOAD_STYLES[id], id);
+    signatures.add(
+      JSON.stringify([0.18, 0.43, 0.67, 0.9].map((t) => reloadPose(id, t))),
+    );
+  }
+  assert.equal(signatures.size, WEAPON_IDS.length - 1);
+});

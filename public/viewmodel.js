@@ -1,6 +1,6 @@
 import { weaponPose } from "./weapon-poses.js";
 import { reloadPose } from "./reloads.js";
-import { finishApplicator } from "./skin-materials.js";
+import { finishApplicator, skinBodywork } from "./skin-materials.js";
 import { BUNDLE, weaponCategory, WEAPON_IDS } from "./catalog.js";
 import { solveArm, rotateWorld, inspectPose } from "./rig-motion.js";
 import { attachmentModel } from "./weapon-parts.js";
@@ -55,6 +55,7 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
   normalized.rotation.y = Math.PI / 2;
   normalized.position.set(handgun ? -0.255 : -0.077, 0, handgun ? 0.1 : 0.15);
   const slideBase = new Map();
+  const meshRest = new Map();
   model.traverse((o) => {
     if (o.isBone) slideBase.set(o, o.position.clone());
   });
@@ -80,6 +81,9 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     if (id === "grenade") staticModel.position.set(0, 0.065, 0.02);
     group.add(staticModel);
   }
+  staticModel?.traverse((o) => {
+    if (o.isMesh) meshRest.set(o, o.position.clone());
+  });
   const bounds = staticModel ? new T.Box3().setFromObject(staticModel) : null;
   const profile = weaponPose(id, bounds?.max.z, bounds?.max.y);
   const originalArms = model.getObjectByName("ArmModel");
@@ -113,21 +117,37 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       arms.updateMatrixWorld(true);
     };
     sync();
+    arms.traverse((o) => {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        o.castShadow = false;
+      }
+    });
+    const joints = Object.fromEntries(
+      ["R", "L"].map((side) => {
+        const suffix = side === "R" ? "R001" : "L";
+        return [
+          side,
+          {
+            upper: arms.getObjectByName("UpperArm" + suffix),
+            lower: arms.getObjectByName("LowerArm" + suffix),
+            hand: arms.getObjectByName("Hand" + suffix),
+            source: model.getObjectByName("Hand" + suffix),
+          },
+        ];
+      }),
+    );
     anchor = (camera, aim = 0) => {
       group.updateWorldMatrix(true, true);
       for (const side of ["R", "L"]) {
         const suffix = side === "R" ? "R001" : "L",
-          upper = arms.getObjectByName("UpperArm" + suffix),
-          lower = arms.getObjectByName("LowerArm" + suffix),
-          hand = arms.getObjectByName("Hand" + suffix);
+          { upper, lower, hand, source } = joints[side];
         if (!hand) continue;
         const wrist = staticModel
             ? group.localToWorld(
                 new T.Vector3(...(side === "R" ? profile.right : profile.left)),
               )
-            : (model.getObjectByName("Hand" + suffix) || hand).getWorldPosition(
-                new T.Vector3(),
-              ),
+            : (source || hand).getWorldPosition(new T.Vector3()),
           q = hand.getWorldQuaternion(new T.Quaternion()),
           sign = side === "R" ? 1 : -1;
         if (staticModel && side === "L") {
@@ -163,6 +183,27 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
               .sub(group.localToWorld(new T.Vector3())),
           );
         }
+        if (staticModel) {
+          const correction =
+            side === "R" ? profile.rightRotation : profile.leftRotation;
+          if (correction)
+            q.premultiply(
+              group
+                .getWorldQuaternion(new T.Quaternion())
+                .multiply(
+                  new T.Quaternion().setFromEuler(new T.Euler(...correction)),
+                )
+                .multiply(
+                  group.getWorldQuaternion(new T.Quaternion()).invert(),
+                ),
+            );
+        }
+        if (side === "L" && inspection)
+          wrist.add(
+            group
+              .localToWorld(new T.Vector3(...inspection.hand))
+              .sub(group.localToWorld(new T.Vector3())),
+          );
         if (side === "L" && reloading) {
           const delta = group
             .localToWorld(new T.Vector3(...reloading.hand))
@@ -185,6 +226,11 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
           }
         }
         solveArm(upper, lower, hand, shoulder, wrist, pole, q);
+        // Held ammunition follows the solved wrist, not an unreachable IK target.
+        if (side === "L" && payload.visible && category !== "Launcher")
+          payload.position
+            .copy(group.worldToLocal(hand.getWorldPosition(new T.Vector3())))
+            .add(new T.Vector3(0, 0.025, -0.015));
       }
     };
   }
@@ -273,12 +319,18 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     if (o.isMesh) weaponMeshes.push(o);
   });
   const finish = finishApplicator(weaponMeshes);
+  const bodywork = skinBodywork(group, id, bounds);
   finish.apply(
     variant === "bazooka"
       ? "steel"
       : cosmetics.finishes
         ? cosmetics.finishes[id] || "steel"
         : cosmetics.finish || "steel",
+  );
+  bodywork.apply(
+    variant === "bazooka"
+      ? "steel"
+      : cosmetics.finishes?.[id] || cosmetics.finish || "steel",
   );
   const payload = new T.Group();
   payload.name = "Reload payload";
@@ -334,7 +386,8 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     }
   }
   payload.visible = false;
-  let reloading = null;
+  let reloading = null,
+    inspection = null;
   function setReload(progress) {
     reloading = progress >= 0 && progress < 1 ? reloadPose(id, progress) : null;
     payload.visible = !!reloading?.payload;
@@ -375,6 +428,9 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     variant,
     profile,
     setReload,
+    setInspect(pose) {
+      inspection = pose;
+    },
     payloadAt(wrist) {
       if (payload.visible)
         payload.position
@@ -383,9 +439,11 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
     },
     finish(id) {
       finish.apply(variant === "bazooka" ? "steel" : id);
+      bodywork.apply(variant === "bazooka" ? "steel" : id);
     },
     dispose() {
       finish.dispose();
+      bodywork.dispose();
       attached?.traverse((o) => o.geometry?.dispose());
       payload.traverse((o) => o.geometry?.dispose());
       ammoMat.dispose();
@@ -422,6 +480,22 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
       }
       mixer.update(dt);
       shotAge += dt;
+      if (inspection?.check && !reloading) {
+        const bolt = model.getObjectByName(id === "pistol" ? "Slide" : "Bolt");
+        if (bolt) {
+          model.updateWorldMatrix(true, true);
+          const shift = group
+            .localToWorld(new T.Vector3(0, 0, inspection.check))
+            .sub(group.localToWorld(new T.Vector3()));
+          bolt.position.add(
+            shift
+              .applyQuaternion(
+                bolt.parent.getWorldQuaternion(new T.Quaternion()).invert(),
+              )
+              .divide(bolt.parent.getWorldScale(new T.Vector3())),
+          );
+        }
+      }
       if (id === "pistol" && shotAge < 0.15) {
         const slide = model.getObjectByName("Slide");
         if (slide) {
@@ -484,7 +558,9 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
             .map((m) => m.name)
             .join(" ");
           if (/magazine|magazines/i.test(name))
-            mesh.position.y = -reloading.magazine * 0.1;
+            mesh.position
+              .copy(meshRest.get(mesh))
+              .add(new T.Vector3(0, -reloading.magazine * 0.1, 0));
         });
       } else
         staticModel?.traverse((mesh) => {
@@ -496,7 +572,7 @@ function rig(id, withArms = true, cosmetics = { finish: "steel", models: {} }) {
                 .join(" "),
             )
           )
-            mesh.position.y = 0;
+            mesh.position.copy(meshRest.get(mesh));
         });
       sync();
     },
@@ -593,6 +669,7 @@ export function createViewmodel(camera) {
       for (const [id, r] of Object.entries(rigs)) {
         r.group.visible = id === selected;
         if (id === selected) {
+          r.setInspect(inspectPose(id, now - inspectAt));
           r.setReload((now - reloadAt) / reloadDuration);
           r.update(animationDelta);
         }

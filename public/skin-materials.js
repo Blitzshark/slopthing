@@ -46,50 +46,45 @@ function pattern(skin) {
       c.fillStyle = color(1.6);
       c.fillRect(x - 2, y - 2, 5, 5);
     }
-  } else
-    for (let i = 0; i < 160; i++) {
-      c.fillStyle = color([0.35, 0.65, 1.2][i % 3]);
-      const x = rand() * 256,
-        y = rand() * 256;
-      if (skin.pattern === "digital") {
-        const step = 8;
-        c.fillRect(
-          Math.floor(x / step) * step,
-          Math.floor(y / step) * step,
-          (1 + Math.floor(rand() * 5)) * step,
-          (1 + Math.floor(rand() * 3)) * step,
-        );
-      } else if (skin.pattern === "fracture") {
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + rand() * 55, y + rand() * 25);
-        c.lineTo(x - rand() * 35, y + rand() * 50);
-        c.fill();
-      } else if (skin.pattern === "tiger") {
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + rand() * 90 + 25, y + 12);
-        c.lineTo(x + 30, y + 25);
-        c.lineTo(x - 20, y + 5);
-        c.fill();
-      } else {
-        c.beginPath();
-        c.ellipse(
-          x,
-          y,
-          rand() * 35 + 8,
-          rand() * 18 + 6,
-          rand() * Math.PI,
-          0,
-          Math.PI * 2,
-        );
-        c.fill();
-      }
+  } else {
+    // Designed receiver panels, pinstripes and serial markings, not repeating camouflage.
+    c.fillStyle = "#111820";
+    c.fillRect(0, 164, 256, 92);
+    c.fillStyle = color(0.55);
+    c.fillRect(0, 0, 256, 32);
+    c.fillStyle = color(1.4);
+    c.fillRect(0, 38, 256, 5);
+    c.fillRect(0, 148, 256, 3);
+    c.strokeStyle = color(1.5);
+    c.lineWidth = 3;
+    for (let i = 0; i < 5; i++) {
+      c.beginPath();
+      c.moveTo(30 + i * 20, 62);
+      c.lineTo(46 + i * 20, 86);
+      c.lineTo(30 + i * 20, 110);
+      c.stroke();
     }
+    c.fillStyle = "#e8e0c8";
+    c.font = "bold 13px monospace";
+    c.fillText(skin.name, 12, 192);
+    c.font = "10px monospace";
+    c.fillText("MK-" + skin.id.length + " / 042", 12, 212);
+    if (skin.pattern === "dragon") {
+      c.fillStyle = "#fbb34f";
+      c.beginPath();
+      c.moveTo(160, 50);
+      c.lineTo(230, 75);
+      c.lineTo(185, 90);
+      c.lineTo(220, 130);
+      c.lineTo(145, 105);
+      c.closePath();
+      c.fill();
+    }
+  }
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
-  texture.repeat.set(2, 2);
+  texture.repeat.set(1, 1);
   cache.set(skin.id, texture);
   return texture;
 }
@@ -102,7 +97,7 @@ export function finishApplicator(meshes) {
       materials = original.map((m) => m.clone());
     mesh.material = Array.isArray(mesh.material) ? materials : materials[0];
     for (let i = 0; i < materials.length; i++)
-      records.push({ material: materials[i], source: original[i] });
+      records.push({ material: materials[i], source: original[i], index: i });
   }
   let current = null;
   return {
@@ -110,7 +105,7 @@ export function finishApplicator(meshes) {
       if (current === id) return;
       current = id;
       const skin = skinById(id) || skinById("steel");
-      for (const { material: m, source: s } of records) {
+      for (const { material: m, source: s, index } of records) {
         m.map = s.map;
         m.color.copy(s.color);
         m.emissive.copy(s.emissive || new T.Color(0));
@@ -122,11 +117,18 @@ export function finishApplicator(meshes) {
           !skin.model &&
           !/glove|shirt|skin|casing|glass|bullet/i.test(s.name)
         ) {
-          m.map = pattern(skin);
-          m.color.set(0xffffff);
+          // Keep separate grips, fasteners and sights dark, with artwork on receiver panels.
+          const panel = index % 3 === 0;
+          m.map = panel ? pattern(skin) : s.map;
+          m.color.set(
+            panel ? 0xffffff : index % 3 === 1 ? 0x202731 : skin.color,
+          );
           m.roughness = skin.rarity === "Legendary" ? 0.28 : 0.5;
           m.metalness = 0.6;
-          if (skin.pattern === "cosmic" || skin.pattern === "circuit") {
+          if (
+            index % 3 === 0 &&
+            (skin.pattern === "cosmic" || skin.pattern === "circuit")
+          ) {
             m.emissive.setHex(skin.color);
             m.emissiveIntensity = skin.pattern === "cosmic" ? 0.25 : 0.15;
           }
@@ -136,6 +138,82 @@ export function finishApplicator(meshes) {
     },
     dispose() {
       for (const r of records) r.material.dispose();
+    },
+  };
+}
+
+// Cosmetic bodywork changes the silhouette without changing stats or adding weapons.
+export function skinBodywork(parent, weapon, bounds) {
+  const root = new T.Group();
+  root.name = "Blueprint bodywork";
+  parent.add(root);
+  let current;
+  const geometry = new T.BoxGeometry(1, 1, 1);
+  const metal = new T.MeshStandardMaterial({ metalness: 0.8, roughness: 0.3 });
+  const light = new T.MeshStandardMaterial({
+    emissiveIntensity: 0.8,
+    metalness: 0.3,
+    roughness: 0.25,
+  });
+  const handgun = [
+    "pistol",
+    "p226",
+    "p320",
+    "sr1mp",
+    "rev38",
+    "rev44",
+  ].includes(weapon);
+  return {
+    apply(id) {
+      if (current === id) return;
+      current = id;
+      root.clear();
+      const skin = skinById(id);
+      if (!skin || skin.id === "steel" || skin.model || weapon === "grenade")
+        return;
+      metal.color.setHex(skin.color);
+      light.color.setHex(skin.color);
+      light.emissive.setHex(skin.color);
+      const w = bounds
+        ? Math.max(0.045, Math.min(0.12, bounds.max.x - bounds.min.x))
+        : 0.06;
+      const y = handgun ? 0.09 : 0.075,
+        length = handgun ? 0.13 : 0.24;
+      for (const side of [-1, 1]) {
+        const panel = new T.Mesh(geometry, metal);
+        panel.position.set(side * (w / 2 + 0.004), y, -0.02);
+        panel.scale.set(0.008, 0.025, length);
+        root.add(panel);
+        if (["Rare", "Epic", "Legendary"].includes(skin.rarity))
+          for (let i = 0; i < 3; i++) {
+            const vent = new T.Mesh(geometry, light);
+            vent.scale.set(0.009, 0.009, 0.024);
+            vent.position.set(
+              side * (w / 2 + 0.009),
+              y + 0.018,
+              -0.09 + i * 0.04,
+            );
+            root.add(vent);
+          }
+        if (["Epic", "Legendary"].includes(skin.rarity))
+          for (let i = 0; i < 3; i++) {
+            const fin = new T.Mesh(geometry, metal);
+            fin.scale.set(0.012, 0.035, 0.025);
+            fin.position.set(
+              side * (w / 2 + 0.012),
+              y - 0.025,
+              -0.09 + i * 0.045,
+            );
+            fin.rotation.z = side * 0.35;
+            root.add(fin);
+          }
+      }
+    },
+    dispose() {
+      parent.remove(root);
+      geometry.dispose();
+      metal.dispose();
+      light.dispose();
     },
   };
 }

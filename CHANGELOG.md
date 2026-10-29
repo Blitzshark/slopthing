@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.5.0
+
+- Magnified scopes use a sharp forward render, skipping the normals prepass and screen-space ray marching while scoped. High graphics keeps its normal effects outside magnified sights.
+- Added Dustline as the default match map: an original desert two-site arena with long doors, mid doors, short, covered B tunnels, site cover, stone portals, shutters, paving and a town skyline.
+- Bomb now plays a persistent first-to-four series on one map; votes select the next match after the series. Fixed Bomb mode votes, added a final three-second get-ready countdown and made Secure end at 150 objective points rather than the TDM kill limit.
+- Replaced repeating camouflage artwork with named weapon skins, designed receiver panels, dark grip/sight materials and rarity-based cosmetic bodywork. Existing unlocks carry over; equip remains in Gunsmith.
+- Added individual inspect choreography and reload timing/hand paths for all firearms, press/bolt checks, corrected per-weapon wrists and trigger-hand positions, retained source mesh offsets and attached reload props to solved wrists.
+- Gave every weapon a distinct ultimate kind, including the grenade cluster fan and reflective pistol shield. Added bounded layered effect emitters, sparks, flares, energy rings and distinct effect motifs, with reduced particles on Low.
+- Kept ultimate effects in their originating map and aligned gravity/orbital target visuals with the actual server targets.
+
 ## 3.4.1
 
 - Rebuilt bot navigation with one-meter routes, player clearance on every segment, safe starting connections and immediate replanning for blocked routes or changed goals.

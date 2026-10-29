@@ -199,4 +199,91 @@ export const MAPS = {
     ],
   },
 };
+// An original compact desert arena: long, short/catwalk, mid doors and B tunnels.
+MAPS.desert = {
+  name: "DUSTLINE",
+  description:
+    "Desert double-site arena · long, mid, short and covered tunnels",
+  color: 0xc8af87,
+  ground: 0xbfa987,
+  secure: [0, 0],
+  spawns: [
+    [0, 29],
+    [0, -29],
+  ],
+  sites: [
+    [26, -23],
+    [-25, -22],
+  ],
+  callouts: [
+    { name: "ATTACK SPAWN", x: 0, z: 29 },
+    { name: "DEFENSE SPAWN", x: 0, z: -29 },
+    { name: "LONG DOORS", x: 25, z: 16 },
+    { name: "LONG A", x: 29, z: 0 },
+    { name: "A SITE", x: 26, z: -23 },
+    { name: "SHORT", x: 13, z: -9 },
+    { name: "TOP MID", x: 0, z: 12 },
+    { name: "MID DOORS", x: 0, z: -5 },
+    { name: "UPPER TUNNELS", x: -26, z: 11 },
+    { name: "LOWER TUNNELS", x: -16, z: -4 },
+    { name: "B SITE", x: -25, z: -22 },
+    { name: "B DOORS", x: -13, z: -22 },
+  ],
+  boxes: [
+    ...boundary,
+    // Building islands carve routes instead of scattering cover across an empty plate.
+    b(-14, 23, 12, 12, 7, "building"),
+    b(14, 25, 12, 8, 6, "building"),
+    b(-14, 11, 11, 8, 6.5, "building"),
+    b(14, 12, 12, 10, 7, "building"),
+    b(-13, -5, 8, 12, 7, "building"),
+    b(13, -10, 10, 9, 7, "building"),
+    b(-13, -27, 9, 5, 6, "building"),
+    b(13, -28, 10, 6, 7, "building"),
+    // Stone portal piers are real cover, not decoration players can walk through.
+    b(-1.75, -6, 0.4, 0.55, 2.8, "wall"),
+    b(1.75, -6, 0.4, 0.55, 2.8, "wall"),
+    b(-28.7, 18, 0.4, 0.55, 2.8, "wall"),
+    b(-21.3, 18, 0.4, 0.55, 2.8, "wall"),
+    b(23.3, 19, 0.4, 0.55, 2.8, "wall"),
+    b(28.7, 19, 0.4, 0.55, 2.8, "wall"),
+    // Long doors: offset leaves prevent a single uninterrupted spawn-to-site angle.
+    b(24, 18, 1, 5, 4.5, "door"),
+    b(29, 14, 1, 5, 4.5, "door"),
+    b(24, 22, 8, 1, 6, "wall"),
+    b(32, 10, 6, 1, 5, "wall"),
+    b(20, 1, 1, 12, 5, "wall"),
+    b(27, -11, 13, 1, 3.8, "wall"),
+    // Short route bends around the northeast building into A.
+    b(8, 0, 1, 8, 4.5, "wall"),
+    b(16, -19, 8, 1, 3.2, "wall"),
+    // Mid doors with a player-width opening and cover on both approaches.
+    b(-4, -7, 5, 1, 5, "door"),
+    b(4, -5, 5, 1, 5, "door"),
+    b(-5, 1, 2, 2, 1.4, "crate"),
+    b(4, 17, 2, 3, 1.5, "crate"),
+    // Tunnel bends and overhead roof share height-aware server collision.
+    b(-31, 8, 1, 17, 5, "wall"),
+    b(-21, 0, 1, 9, 5, "wall"),
+    b(-27, -7, 9, 1, 5, "wall"),
+    { ...b(-26, 8, 10, 20, 5.3, "roof"), base: 4.4 },
+    { ...b(-23, -3, 14, 8, 5.3, "roof"), base: 4.4 },
+    b(-20, -15, 1, 8, 4, "wall"),
+    b(-10, -19, 1, 7, 4, "wall"),
+    // Bombsite boxes, approach cover and visually readable plant pockets.
+    b(28, -26, 4, 3, 2.8, "crate"),
+    b(22, -21, 3, 3, 1.4, "crate"),
+    b(31, -18, 3, 3, 1.8, "crate"),
+    b(23, -31, 3, 2, 1.2, "crate"),
+    b(-29, -26, 4, 3, 2.8, "crate"),
+    b(-22, -19, 3, 3, 1.5, "crate"),
+    b(-30, -16, 3, 3, 1.4, "crate"),
+    b(-25, -31, 4, 2, 1.4, "crate"),
+    b(-5, -26, 2, 3, 1.6, "crate"),
+    b(5, -24, 2, 3, 1.3, "crate"),
+    b(-28, 22, 3, 3, 1.5, "crate"),
+    b(30, 28, 3, 3, 1.2, "crate"),
+  ],
+};
+
 export const mapInfo = (id) => MAPS[id] || MAPS.training;

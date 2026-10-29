@@ -54,7 +54,7 @@ export function createMapWorld(scene) {
     mesh.rotation.y = turn;
     group.add(mesh);
   }
-  function surface() {
+  function surface(desert = false) {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
     const ctx = c.getContext("2d");
@@ -83,6 +83,21 @@ export function createMapWorld(scene) {
         ctx.stroke();
       }
     }
+    if (desert) {
+      ctx.fillStyle = "#c5b28eaa";
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = "#65543e44";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 10; i++) {
+        const x = (i * 37) % 256,
+          y = (i * 73) % 256;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 5, y + 18);
+        ctx.lineTo(x - 3, y + 27);
+        ctx.stroke();
+      }
+    }
     const t = new T.CanvasTexture(c);
     t.colorSpace = T.SRGBColorSpace;
     t.wrapS = t.wrapT = T.RepeatWrapping;
@@ -95,7 +110,7 @@ export function createMapWorld(scene) {
     const material = new T.MeshStandardMaterial({
         color: info.color,
         roughness: 0.85,
-        map: surface(),
+        map: surface(id === "desert"),
       }),
       trim = new T.MeshStandardMaterial({
         color: 0x28343b,
@@ -116,8 +131,12 @@ export function createMapWorld(scene) {
       g.add(m);
       return m;
     };
+    const surfaces = new Map();
     for (const b of info.boxes) {
-      const mat = material.clone();
+      const styleKey =
+        (b.style || "wall") + (b.style === "container" ? (b.x + b.z) % 3 : "");
+      if (!surfaces.has(styleKey)) surfaces.set(styleKey, material.clone());
+      const mat = surfaces.get(styleKey);
       if (b.style === "container")
         mat.color.setHex((b.x + b.z) % 3 ? 0x647c86 : 0x8b6751);
       if (b.style === "crate") mat.color.setHex(0x8e7755);
@@ -240,6 +259,137 @@ export function createMapWorld(scene) {
         const lamp = box(0.8, 0.08, 0.25, x, 4, z, window);
         lamp.material = window;
       }
+    if (id === "desert") {
+      trim.color.setHex(0x6c5844);
+      window.color.setHex(0x49595a);
+      window.emissiveIntensity = 0.05;
+      const paving = new T.MeshStandardMaterial({
+        color: 0xa99b80,
+        roughness: 1,
+        map: surface(false),
+      });
+      for (const [x, z, w, d] of [
+        [0, 0, 8, 58],
+        [28, 0, 7, 44],
+        [-26, 7, 8, 28],
+        [13, -20, 15, 8],
+      ])
+        box(w, 0.016, d, x, 0.006, z, paving);
+      const archMaterial = new T.MeshStandardMaterial({
+        color: 0xddd0ac,
+        roughness: 0.95,
+      });
+      function arch(x, z, width, turn = 0) {
+        const shape = new T.Shape();
+        const r = width / 2;
+        shape.moveTo(-r - 0.4, 2.8);
+        shape.lineTo(-r - 0.4, r + 3.2);
+        shape.lineTo(r + 0.4, r + 3.2);
+        shape.lineTo(r + 0.4, 2.8);
+        shape.lineTo(r, 2.8);
+        shape.absarc(0, 2.8, r, 0, Math.PI, false);
+        shape.lineTo(-r - 0.4, 2.8);
+        const mesh = new T.Mesh(
+          new T.ExtrudeGeometry(shape, {
+            depth: 0.55,
+            bevelEnabled: false,
+            curveSegments: 16,
+          }),
+          archMaterial,
+        );
+        mesh.position.set(x, 0, z);
+        mesh.rotation.y = turn;
+        mesh.castShadow = mesh.receiveShadow = true;
+        g.add(mesh);
+      }
+      arch(0, -6, 3.1);
+      arch(-25, 18, 7);
+      arch(26, 19, 5);
+      // Distant roofline details stay outside the arena collision boundary.
+      for (const [x, z] of [
+        [-41, -18],
+        [42, 20],
+        [-39, 28],
+      ]) {
+        const dome = new T.Mesh(
+          new T.SphereGeometry(3, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+          archMaterial,
+        );
+        dome.position.set(x, 7, z);
+        g.add(dome);
+        box(7, 7, 7, x, 3.5, z, material);
+      }
+      const timber = new T.MeshStandardMaterial({
+        color: 0x67503a,
+        roughness: 0.9,
+      });
+      const terracotta = new T.MeshStandardMaterial({
+        color: 0x976c49,
+        roughness: 1,
+      });
+      for (const b of info.boxes.filter((b) => b.style === "door")) {
+        for (let z = -b.d / 2 + 0.25; z < b.d / 2; z += 0.4)
+          box(b.w + 0.035, 3.8, 0.12, b.x, 1.9, b.z + z, timber);
+        for (const y of [0.6, 2.8])
+          box(b.w + 0.08, 0.12, b.d, b.x, y, b.z, trim);
+      }
+      for (const b of info.boxes.filter((b) => b.style === "building")) {
+        box(b.w + 0.25, 0.25, b.d + 0.25, b.x, b.h - 0.3, b.z, terracotta);
+        for (let x = -b.w / 2 + 1.4; x < b.w / 2; x += 2.5)
+          for (const side of [-1, 1]) {
+            box(
+              1.05,
+              1.6,
+              0.12,
+              b.x + x,
+              b.h - 2,
+              b.z + side * (b.d / 2 + 0.09),
+              timber,
+            );
+            for (let y = 0; y < 4; y++)
+              box(
+                1.1,
+                0.07,
+                0.16,
+                b.x + x,
+                b.h - 2.6 + y * 0.35,
+                b.z + side * (b.d / 2 + 0.12),
+                trim,
+              );
+          }
+        // Roof water tanks, clay coping and drainpipes establish a desert town silhouette.
+        box(
+          0.12,
+          b.h,
+          0.12,
+          b.x - b.w / 2 - 0.1,
+          b.h / 2,
+          b.z + b.d / 2 - 0.2,
+          trim,
+        );
+        const tank = new T.Mesh(
+          new T.CylinderGeometry(0.65, 0.65, 1.3, 12),
+          timber,
+        );
+        tank.position.set(b.x + 1, b.h + 0.8, b.z);
+        tank.castShadow = true;
+        g.add(tank);
+      }
+      sign(g, "A  →  LONG", 23, 3.3, 21.43, 6);
+      sign(g, "←  B  TUNNELS", -14, 3.1, 27.56, 7);
+      sign(g, "MID  ·  SHORT  →", 4, 3.2, 16.93, 6);
+      for (const x of [-33, 33]) {
+        const wire = new T.Line(
+          new T.BufferGeometry().setFromPoints([
+            new T.Vector3(x, 6, -30),
+            new T.Vector3(x, 5, 0),
+            new T.Vector3(x, 6, 30),
+          ]),
+          new T.LineBasicMaterial({ color: 0x34312c }),
+        );
+        g.add(wire);
+      }
+    }
     if (id === "depot") {
       sign(g, "A  ←  WAREHOUSE  →  B", 0, 3.8, 4.81, 8);
       sign(g, "B  ←  WAREHOUSE  →  A", 0, 3.8, -4.81, 8, Math.PI);

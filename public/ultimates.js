@@ -1,12 +1,13 @@
 export const ULTIMATES = Object.freeze({
   grenade: {
-    name: "BREACH CHARGE",
-    description: "Release a close-range shockwave.",
-    duration: 1,
-    kind: "breach",
+    name: "CLUSTER DISRUPTOR",
+    description:
+      "Launch five staggered fragmentation charges in a forward fan.",
+    duration: 3,
+    kind: "cluster",
   },
   pistol: {
-    name: "DEADEYE",
+    name: "TARGET EXECUTION",
     description: "Six guided critical shots against visible enemies.",
     duration: 6,
     charges: 6,
@@ -14,7 +15,7 @@ export const ULTIMATES = Object.freeze({
     damage: 1.5,
   },
   akm: {
-    name: "INFERNO",
+    name: "DRAGON ROUNDS",
     description: "Incendiary rounds burn enemies for eight seconds.",
     duration: 8,
     kind: "burn",
@@ -35,7 +36,7 @@ export const ULTIMATES = Object.freeze({
     kind: "breach",
   },
   m21: {
-    name: "OVERWATCH",
+    name: "PULSE OVERWATCH",
     description: "Reveal enemies to your team and fire five boosted rounds.",
     duration: 10,
     charges: 5,
@@ -43,7 +44,7 @@ export const ULTIMATES = Object.freeze({
     damage: 1.35,
   },
   mdr: {
-    name: "PHASE BURST",
+    name: "PHASE STEP",
     description:
       "Blink forward through open space, reload and briefly phase out of damage.",
     duration: 1.2,
@@ -70,25 +71,26 @@ export const ULTIMATES = Object.freeze({
     kind: "decoys",
   },
   mp5sd: {
-    name: "BLACKOUT",
+    name: "SPECTRAL VEIL",
     description: "Cloak for eight seconds and briefly blind nearby enemies.",
     duration: 8,
     kind: "cloak",
   },
   p226: {
-    name: "AEGIS",
-    description: "A frontal energy shield absorbs 90 damage for eight seconds.",
+    name: "MIRROR AEGIS",
+    description:
+      "A frontal shield absorbs 90 damage and reflects 35% back at the shooter.",
     duration: 8,
     kind: "shield",
   },
   p320: {
-    name: "ADRENALINE",
+    name: "VAMPIRIC SURGE",
     description: "Recover health and gain lifesteal and accelerated handling.",
     duration: 8,
     kind: "heal",
   },
   pcr: {
-    name: "ORBITAL MARK",
+    name: "SOLAR DESIGNATOR",
     description: "Mark the ground ahead for a delayed orbital strike.",
     duration: 2,
     kind: "orbital",
@@ -115,14 +117,14 @@ export const ULTIMATES = Object.freeze({
     kind: "gravity",
   },
   sr1mp: {
-    name: "FROSTBITE",
+    name: "CRYO LOCK",
     description: "Frost rounds slow enemies and deal increased damage.",
     duration: 8,
     kind: "frost",
     damage: 1.2,
   },
   srsa1: {
-    name: "CHRONO FIELD",
+    name: "STASIS DOME",
     description: "Slow nearby enemies for six seconds and empower two shots.",
     duration: 6,
     charges: 2,

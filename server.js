@@ -22,6 +22,15 @@ const files = new Map([
     "/" + id,
     ["public/" + id, id.endsWith(".css") ? "text/css" : "text/javascript"],
   ]),
+  ["/models/dragon.json", ["public/models/dragon.json", "application/json"]],
+  [
+    "/models/dragon-detail.jpg",
+    ["public/models/dragon-detail.jpg", "image/jpeg"],
+  ],
+  [
+    "/models/dragon-color.jpg",
+    ["public/models/dragon-color.jpg", "image/jpeg"],
+  ],
   ["/models/wizard.json", ["public/models/wizard.json", "application/json"]],
   [
     "/models/wizard-texture-0.png",
@@ -60,7 +69,7 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.1.0",
+          version: "4.2.0",
           game: "Wizard Riot",
           duels: rooms.size,
           players: [...clients.values()].filter((s) => s.player?.joined).length,
@@ -74,7 +83,7 @@ export function createGameServer({
     }
     try {
       const gzip =
-        path === "/models/wizard.json" &&
+        ["/models/wizard.json", "/models/dragon.json"].includes(path) &&
         /\bgzip\b/.test(req.headers["accept-encoding"] || "");
       const bytes = await readFile(root + entry[0] + (gzip ? ".gz" : ""));
       res.writeHead(200, {

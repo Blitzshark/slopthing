@@ -108,9 +108,7 @@ export class Arena {
     }
     if (!bots.length) {
       const bot = this.add(
-        ["Mossbeard", "Emberwick", "Wobblewand", "Professor Bonk"][
-          Math.floor(this.random() * 4)
-        ],
+        ["Alden", "Rowan", "Soren", "Veyra"][Math.floor(this.random() * 4)],
         true,
       );
       bot.side = humans[0].side ? 0 : 1;

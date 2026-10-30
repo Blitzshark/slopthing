@@ -9,7 +9,7 @@ export const COLORS = [0x79c8ff, 0xffb779];
 export const MAPS = Object.freeze({
   sky: {
     name: "Astral Ruins",
-    subtitle: "A DUEL ABOVE THE CLOUDS",
+    subtitle: "FLOATING RUINS",
     sky: 0x111c3d,
     horizon: 0x667a9a,
     fog: 0x506681,
@@ -18,7 +18,7 @@ export const MAPS = Object.freeze({
   },
   volcano: {
     name: "Ember Caldera",
-    subtitle: "MIND THE LAVA. AND THE DRAGON.",
+    subtitle: "VOLCANIC CRATER",
     sky: 0x2b1029,
     horizon: 0xb45b46,
     fog: 0x713d49,
@@ -27,7 +27,7 @@ export const MAPS = Object.freeze({
   },
   forest: {
     name: "Moonlit Glade",
-    subtitle: "THE TREES ARE KEEPING SCORE",
+    subtitle: "FOREST LAKE",
     sky: 0x101d33,
     horizon: 0x3d7774,
     fog: 0x315c64,

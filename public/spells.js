@@ -14,7 +14,7 @@ export const SPELLS = Object.freeze({
     color: 0xff985b,
     cost: 12,
     cooldown: 0.85,
-    description: "An explosive spell. Shields can return it to sender.",
+    description: "Launch a fireball. Can be reflected by shields.",
     glyph: "M1-18Q13-3 9 1Q18-6 15 7Q11 21-4 16Q-20 10-12-3Q-8 4-4-1Q2-8 1-18Z",
   },
   shield: {
@@ -32,7 +32,7 @@ export const SPELLS = Object.freeze({
     color: 0xc3a0ff,
     cost: 28,
     cooldown: 10,
-    description: "Three decoys. Let someone else take the fireball.",
+    description: "Summon three decoys that absorb incoming spells.",
     glyph: "M-19 0Q0-22 19 0Q0 22-19 0ZM0-7A7 7 0 1 0 0 7A7 7 0 1 0 0-7",
   },
   dragon: {
@@ -41,7 +41,7 @@ export const SPELLS = Object.freeze({
     color: 0xffd579,
     cost: 60,
     cooldown: 18,
-    description: "A flying companion with twelve seconds of bad intentions.",
+    description: "Summon a dragon that attacks for twelve seconds.",
     glyph:
       "M-16 14-5 6-7-3 1-15 5-5 16-8 12 3 3 8 1 17M-7-3-17-10-14 3M4 1 11 0",
   },

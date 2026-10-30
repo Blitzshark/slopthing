@@ -76,9 +76,38 @@ export function createShot(spell, dragon = false) {
       root.add(s);
       orbit.push(s);
     }
+  const tailGeometry = new T.BufferGeometry();
+  const tailPositions = new Float32Array(18 * 3);
+  tailGeometry.setAttribute(
+    "position",
+    new T.BufferAttribute(tailPositions, 3),
+  );
+  const tail = new T.Line(
+    tailGeometry,
+    new T.LineBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.75,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  tail.frustumCulled = false;
+  root.add(tail);
+  const history = [];
   return {
     root,
     update(t) {
+      history.unshift(root.position.clone());
+      if (history.length > 18) history.pop();
+      for (let i = 0; i < 18; i++) {
+        const p = history[Math.min(i, history.length - 1)];
+        tailPositions[i * 3] = p.x - root.position.x;
+        tailPositions[i * 3 + 1] = p.y - root.position.y;
+        tailPositions[i * 3 + 2] = p.z - root.position.z;
+      }
+      tailGeometry.attributes.position.needsUpdate = true;
+
       core.rotation.set(t * 3, t * 4, 0);
       for (let i = 0; i < orbit.length; i++) {
         const a = t * 7 + i * 2.1;
@@ -88,6 +117,8 @@ export function createShot(spell, dragon = false) {
     },
     dispose() {
       aura.material.dispose();
+      tailGeometry.dispose();
+      tail.material.dispose();
     },
   };
 }
@@ -142,6 +173,8 @@ export function createEffects(scene) {
   function remove(e) {
     scene.remove(e.root);
     for (const m of e.owned) m.dispose();
+    e.glyphGeometry?.dispose();
+    for (const shell of e.shells || []) shell.geometry.dispose();
   }
   function event(e) {
     const spell = e.type === "reflect" ? "shield" : e.spell || "illusion",
@@ -157,6 +190,67 @@ export function createEffects(scene) {
       rings = [],
       shards = [];
     let life = 1.1;
+    const shells = [];
+    const shellMaterial = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      blending: T.AdditiveBlending,
+      uniforms: {
+        tint: { value: new T.Color(tint) },
+        fade: { value: 1 },
+        time: timeUniform,
+      },
+      vertexShader:
+        "varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*p;}",
+      fragmentShader:
+        "varying vec3 n,v;uniform vec3 tint;uniform float fade,time;void main(){float rim=pow(1.-abs(dot(normalize(n),normalize(v))),2.5);float bands=.7+.3*sin(n.y*35.-time*10.);gl_FragColor=vec4(tint,rim*fade*bands*.8);}",
+    });
+    owned.push(shellMaterial);
+    if (e.type === "impact" || spell === "dragon" || spell === "shield") {
+      const shell = new T.Mesh(new T.SphereGeometry(1, 24, 16), shellMaterial);
+      root.add(shell);
+      shells.push(shell);
+    }
+    // Distinct angular sigils accompany each cast, without covering the target.
+    const glyphGeometry = new T.BufferGeometry(),
+      glyphPoints = [];
+    const sides =
+      spell === "freeze"
+        ? 6
+        : spell === "shield"
+          ? 3
+          : spell === "dragon"
+            ? 9
+            : spell === "illusion"
+              ? 8
+              : 5;
+    for (let i = 0; i < sides; i++) {
+      const a = (i * Math.PI * 2) / sides,
+        b = ((i + 2) * Math.PI * 2) / sides;
+      glyphPoints.push(
+        Math.cos(a),
+        Math.sin(a),
+        0,
+        Math.cos(b),
+        Math.sin(b),
+        0,
+      );
+    }
+    glyphGeometry.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(glyphPoints, 3),
+    );
+    const glyphMaterial = material(tint).clone(),
+      glyph = new T.LineSegments(glyphGeometry, glyphMaterial);
+    glyph.scale.setScalar(spell === "dragon" ? 1.5 : 0.55);
+    if (spell === "dragon" || spell === "illusion") {
+      glyph.rotation.x = -Math.PI / 2;
+      glyph.position.y = 0.04;
+    }
+    root.add(glyph);
+    owned.push(glyphMaterial);
+
     const flare = sprite(tint, e.type === "impact" ? 4 : 2);
     root.add(flare);
     owned.push(flare.material);
@@ -227,7 +321,20 @@ export function createEffects(scene) {
       spawn(e.x, 2, e.z, 0xffdf9c, low ? 20 : 65, 2.6);
       life = 2.2;
     }
-    add({ root, owned, rings, shards, flare, spell, age: 0, life });
+    add({
+      root,
+      owned,
+      rings,
+      shards,
+      flare,
+      spell,
+      shells,
+      shellMaterial,
+      glyph,
+      glyphGeometry,
+      age: 0,
+      life,
+    });
   }
   return {
     setLow(v) {
@@ -282,6 +389,13 @@ export function createEffects(scene) {
           effects.splice(i, 1);
           continue;
         }
+        e.shellMaterial.uniforms.fade.value = (1 - u) * (1 - u);
+        e.shells.forEach((m) =>
+          m.scale.setScalar(0.2 + u * (e.spell === "fireball" ? 4.5 : 2.6)),
+        );
+        e.glyph.material.opacity = (1 - u) * 0.9;
+        e.glyph.rotation.z += dt * 0.35;
+        e.glyph.scale.multiplyScalar(1 + dt * 0.2);
         e.flare.material.opacity = (1 - u) * 0.75;
         e.rings.forEach((m, j) => {
           m.material.opacity = (1 - u) * 0.85;

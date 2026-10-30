@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.2.0 — Dragon & Environments
+
+- Imported the supplied Black Dragon by 3DHaupt with textured skin, independently cloned skeletons and the original flight animation. Indexed geometry reduces the compressed model to 2.2 MB.
+- Expanded all three surroundings with ruined arches, drifting cloud layers, basalt formations, a volcanic crater, ancient forest canopies and animated lake water.
+- Added projectile ribbons, spell-specific geometric sigils and Fresnel shockwave shells to the existing particle, frost and reflection effects. Effects remain bounded and support Low graphics.
+- Replaced joke copy with short interface labels and spell descriptions.
+
 ## 4.1.0 — Platform Duels
 
 - Replaced free movement/free-for-all with isolated 1v1 duels on two anchored platforms, bot backfill, human replacement, invite codes and first-to-three round scoring.

@@ -266,6 +266,7 @@ export function buildArena(scene) {
       );
       moon.material.fog = false;
     }
+    decorateEnvironment(group, id, info);
     const points = [],
       colors = [];
     for (let i = 0; i < 150; i++) {
@@ -307,6 +308,8 @@ export function buildArena(scene) {
     update(time) {
       if (!active) this.setMap(current);
       active.userData.motes.rotation.y = time * 0.015;
+      for (const o of active.userData.animated || [])
+        o.material.uniforms.time.value = time;
       if (active.userData.lava)
         active.userData.lava.material.uniforms.time.value = time;
     },
@@ -504,95 +507,50 @@ export function createWizard(color, ghost = false) {
     },
   };
 }
+let dragonTemplate;
+export async function loadDragon() {
+  const response = await fetch("/models/dragon.json");
+  if (!response.ok) throw Error("Dragon model unavailable");
+  dragonTemplate = await new T.ObjectLoader().parseAsync(await response.json());
+  dragonTemplate.traverse((o) => {
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+}
 export function createDragon(color) {
-  const root = new T.Group();
-  mesh(root, sphere, 0x75877c, [0.35, 0.27, 0.7]);
-  mesh(root, sphere, 0xd0bc8c, [0.22, 0.2, 0.45], [0, -0.13, -0.05]);
-  mesh(root, sphere, color, [0.27, 0.24, 0.32], [0, 0.14, -0.67]);
-  mesh(root, box, color, [0.25, 0.12, 0.34], [0, 0.07, -0.93]);
-  for (const side of [-1, 1]) {
-    mesh(
-      root,
-      sphere,
-      0xffdf8a,
-      [0.045, 0.04, 0.045],
-      [side * 0.24, 0.23, -0.81],
-      true,
-    );
-    const h = mesh(
-      root,
-      cone,
-      0xdccba5,
-      [0.055, 0.27, 0.055],
-      [side * 0.17, 0.4, -0.52],
-    );
-    h.rotation.z = side * 0.3;
-    const foot = mesh(
-      root,
-      cone,
-      0x56685e,
-      [0.08, 0.28, 0.08],
-      [side * 0.22, -0.3, 0.25],
-    );
-    foot.rotation.x = 0.5;
-  }
-  const tail = mesh(root, cone, color, [0.22, 1.4, 0.2], [0, 0, 1]);
-  tail.rotation.x = Math.PI / 2;
-  const wings = [];
-  for (const side of [-1, 1]) {
-    const w = new T.Group();
-    w.position.set(side * 0.2, 0.12, 0.04);
-    root.add(w);
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute(
-      "position",
-      new T.Float32BufferAttribute(
-        [
-          0,
-          0,
-          -0.35,
-          side * 1.65,
-          0.1,
-          -0.6,
-          side * 1.3,
-          0,
-          0.6,
-          0,
-          0,
-          -0.35,
-          side * 1.3,
-          0,
-          0.6,
-          0,
-          0,
-          0.45,
-        ],
-        3,
-      ),
-    );
-    geometry.computeVertexNormals();
-    const wing = new T.Mesh(
-      geometry,
-      new T.MeshStandardMaterial({ color, roughness: 0.8, side: T.DoubleSide }),
-    );
-    w.add(wing);
-    wings.push(w);
-  }
+  const root = new T.Group(),
+    body = new T.Group(),
+    model = cloneSkeleton(dragonTemplate);
+  body.add(model);
+  // Source is Z-up converted by the FBX loader; the wrapper retains that transform.
+  body.scale.setScalar(0.48);
+  body.position.y = -1.1;
+  root.add(body);
+  const mixer = new T.AnimationMixer(body);
+  const clip = dragonTemplate.animations[0];
+  if (clip) mixer.clipAction(clip).play();
+  let previous;
   return {
     root,
     update(time) {
-      wings.forEach(
-        (w, i) =>
-          (w.rotation.z = (i ? 1 : -1) * (0.2 + Math.sin(time * 8) * 0.6)),
+      mixer.update(
+        previous === undefined
+          ? 0
+          : Math.min(0.1, Math.max(0, time - previous)),
       );
-      root.rotation.z = Math.sin(time * 4) * 0.06;
+      previous = time;
+      body.position.y = -1.1 + Math.sin(time * 1.8) * 0.12;
+      root.rotation.z = Math.sin(time * 1.3) * 0.035;
     },
     dispose() {
-      for (const wing of wings)
-        for (const mesh of wing.children) {
-          mesh.geometry.dispose();
-          mesh.material.dispose();
-        }
+      mixer.stopAllAction();
+      mixer.uncacheRoot(body);
+      body.traverse((o) => {
+        if (o.isSkinnedMesh) o.skeleton.dispose();
+      });
     },
   };
 }
@@ -707,4 +665,164 @@ export function createSky(scene) {
     sky.material.uniforms.horizon.value.setHex(MAPS[id].horizon);
   };
   return sky;
+}
+
+function decorateEnvironment(group, id, info) {
+  group.userData.animated = [];
+  // All scenery stays outside the two platforms and their casting corridor.
+  const stone = new T.MeshStandardMaterial({
+    color: info.stone,
+    roughness: 0.92,
+    map: floorTexture(),
+  });
+  const instances = [];
+  function block(x, y, z, sx, sy, sz, ry = 0) {
+    const m = new T.Object3D();
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.y = ry;
+    m.updateMatrix();
+    instances.push(m.matrix.clone());
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8,
+      r = 27 + (i % 3) * 5,
+      x = Math.sin(a) * r,
+      z = Math.cos(a) * r;
+    if (id === "sky") {
+      // Each arch is built from individual weathered voussoirs.
+      for (let side of [-1, 1])
+        for (let j = 0; j < 6; j++)
+          block(x + side * 2.5, -4 + j * 1.1, z, 1.1, 1, 1.6, a * 0.3);
+      for (let j = 0; j < 9; j++) {
+        const t = (j * Math.PI) / 8;
+        block(
+          x + Math.cos(t) * 2.5,
+          1.5 + Math.sin(t) * 2.5,
+          z,
+          0.95,
+          1.1,
+          1.7,
+          -t,
+        );
+      }
+      for (let j = 0; j < 5; j++)
+        block(
+          x + Math.sin(j * 9 + i) * 4,
+          -5 + j * 0.3,
+          z + Math.cos(j * 4) * 3,
+          1.3,
+          0.6,
+          1.1,
+          j,
+        );
+    } else if (id === "volcano") {
+      for (let j = 0; j < 7; j++)
+        block(
+          x + Math.cos(j) * 2,
+          -6 + j * 0.85,
+          z + Math.sin(j) * 2,
+          1.6,
+          5 + (j % 3),
+          1.4,
+          j * 0.3,
+        );
+    } else {
+      for (let j = 0; j < 4; j++)
+        block(
+          x + Math.sin(j) * 2,
+          -5 + j * 0.35,
+          z + Math.cos(j) * 2,
+          2.2,
+          0.6,
+          1.8,
+          j,
+        );
+      const trunk = mesh(
+        group,
+        cylinder,
+        0x493e42,
+        [0.65, 17, 0.65],
+        [x, 2, z],
+      );
+      trunk.rotation.z = Math.sin(i) * 0.13;
+      for (let j = 0; j < 3; j++)
+        mesh(
+          group,
+          sphere,
+          j % 2 ? 0x284e47 : 0x42695b,
+          [5, 3, 4],
+          [x + Math.sin(j * 3) * 3, 10 + j * 2, z + Math.cos(j * 3) * 2],
+        );
+      const root = mesh(group, cone, 0x454546, [2.3, 8, 1.2], [x, -3, z]);
+      root.rotation.z = 0.5;
+    }
+  }
+  const masonry = new T.InstancedMesh(box, stone, instances.length);
+  instances.forEach((m, i) => masonry.setMatrixAt(i, m));
+  masonry.receiveShadow = true;
+  group.add(masonry);
+  // Layered drifting cloud sheets, ash and lake mist use world-space noise.
+  const atmosphere = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    uniforms: {
+      time: { value: 0 },
+      tint: {
+        value: new T.Color(
+          id === "volcano" ? 0x775657 : id === "forest" ? 0x8cb7ab : 0xb9cbdf,
+        ),
+      },
+      density: { value: id === "sky" ? 0.48 : 0.23 },
+    },
+    vertexShader:
+      "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec2 v;uniform float time,density;uniform vec3 tint;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+      void main(){vec2 p=v*10.+vec2(time*.015,time*.008);float n=noise(p)*.6+noise(p*2.)*.3+noise(p*4.)*.1;float edge=smoothstep(.5,.25,length(v-.5));gl_FragColor=vec4(tint,smoothstep(.28,.8,n)*edge*density);}`,
+  });
+  for (let i = 0; i < 5; i++) {
+    const cloud = new T.Mesh(new T.PlaneGeometry(130, 130), atmosphere);
+    cloud.rotation.x = -Math.PI / 2;
+    cloud.rotation.z = i * 1.1;
+    cloud.position.set(0, -6 - i * 2, 0);
+    group.add(cloud);
+  }
+  group.userData.animated.push({ material: atmosphere });
+  if (id === "forest") {
+    const water = new T.Mesh(
+      new T.PlaneGeometry(180, 180),
+      new T.ShaderMaterial({
+        uniforms: { time: { value: 0 } },
+        vertexShader:
+          "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader:
+          "varying vec2 v;uniform float time;void main(){float r=sin(v.x*290.+sin(v.y*110.+time)*2.+time)*sin(v.y*230.-time*.6);gl_FragColor=vec4(mix(vec3(.035,.13,.16),vec3(.25,.43,.44),pow(max(0.,r),12.)),1.);}",
+      }),
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = -7.7;
+    group.add(water);
+    group.userData.animated.push(water);
+  }
+  if (id === "volcano") {
+    const crater = mesh(
+      group,
+      new T.TorusGeometry(20, 5, 8, 48),
+      0x382d37,
+      [1, 1, 0.65],
+      [0, -9, -46],
+    );
+    crater.rotation.x = Math.PI / 2;
+    const glow = mesh(
+      group,
+      cylinder,
+      0xff7733,
+      [16, 0.1, 13],
+      [0, -7, -46],
+      true,
+    );
+  }
 }

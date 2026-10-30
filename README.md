@@ -72,3 +72,9 @@ npm test
 Tests cover platform anchoring, gesture recognition and rejection, spell costs/cooldowns, cross-gap projectile hits, freezes, reflection, decoys, dragon lifetimes, first-to-three scoring, map rotation, bot replacement, friend codes, isolated snapshots, malformed network messages, actual supplied mesh/skeleton integrity and model scale.
 
 Browser checks exercise all five spells with mouse-drawn patterns, the supplied wizard, all three surroundings, reflected shields, real-player replacement, gesture-only casting, actual touch-event drawing on a phone viewport, shader errors and effect budgets/cleanup.
+
+## Dragon and scenery update (4.2)
+
+The supplied Black Dragon by 3DHaupt replaces the procedural creature. The original FBX, texture atlases and author readme are retained under `assets/source/dragon`. `node scripts/import-dragon.mjs` rebuilds its indexed geometry, flight-only animation and compressed runtime asset; this import step also needs ImageMagick's `convert` to resize the detail atlas. The game server itself needs only Node and the npm dependencies.
+
+Expanded surroundings include masonry arches, cloud layers, basalt formations, a crater, tree canopies and animated lake water. Spell effects add continuous projectile ribbons, geometric sigils and expanding Fresnel shells. No extra postprocessing render passes are required.

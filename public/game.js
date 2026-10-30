@@ -6,6 +6,7 @@ import {
   buildArena,
   createSky,
   loadWizard,
+  loadDragon,
   createWizard,
   createDragon,
   createHands,
@@ -230,11 +231,7 @@ function select(slot) {
 }
 function cast(points) {
   if (!canDraw()) {
-    toast(
-      me.freeze > 0
-        ? "Frozen. Your rune hand needs a moment."
-        : "The next round is about to begin.",
-    );
+    toast(me.freeze > 0 ? "Frozen." : "The next round is about to begin.");
     return;
   }
   const spell = me.spells[selected],
@@ -251,7 +248,7 @@ function cast(points) {
     return;
   }
   if (me.mana < s.cost) {
-    toast("Arcane energy is recovering.");
+    toast("Not enough mana.");
     return;
   }
   localCooldowns[spell] = now + s.cooldown;
@@ -433,7 +430,7 @@ function connect() {
     $("play").disabled = true;
     $("online").textContent = "RECONNECTING";
     cancelDrawing();
-    if (started) toast("Connection lost. Finding your platforms…");
+    if (started) toast("Reconnecting…");
     setTimeout(connect, 1200);
   };
   ws.onerror = () => {};
@@ -687,7 +684,7 @@ function frame(stamp) {
     sync(dragons, dragonStates, (d) => createDragon(d.color), dt);
     for (const d of dragons.values()) {
       d.update(now);
-      d.root.rotation.y += Math.sin(now * 0.9) * 0.2;
+      d.root.rotation.y = (d.state.yaw || 0) + Math.sin(now * 0.9) * 0.08;
       const age = viewTime - d.state.born;
       d.root.scale.setScalar(Math.min(1.5, Math.max(0.01, age * 1.8)));
     }
@@ -749,7 +746,7 @@ function frame(stamp) {
 }
 $("play").disabled = true;
 requestAnimationFrame(frame);
-loadWizard()
+Promise.all([loadWizard(), loadDragon()])
   .then(() => {
     loaded = true;
     preview = PLATFORMS.map((p, i) => ({

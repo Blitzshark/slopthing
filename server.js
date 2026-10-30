@@ -102,6 +102,7 @@ const routes = new Map([
     "cosmetics.js",
     "account-ui.js",
     "match-ui.js",
+    "main-menu.js",
     "skin-materials.js",
     "maps.js",
     "map-world.js",

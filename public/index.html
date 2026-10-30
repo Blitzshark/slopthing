@@ -11,8 +11,59 @@
       { "imports": { "three": "/vendor/three.js" } }
     </script>
   </head>
-  <body class="lobby">
+  <body class="lobby menu-open" data-menu-tab="home">
     <canvas id="game" aria-label="First person shooter"></canvas>
+    <section id="main-menu" aria-label="Main menu">
+      <header class="menu-navigation">
+        <button id="menu-brand" type="button" aria-label="Main menu">
+          PLACEHOLDER<span>//</span>
+        </button>
+        <nav aria-label="Main navigation">
+          <button id="menu-play" type="button">PLAY</button>
+          <button id="menu-inventory" type="button">INVENTORY</button>
+          <button id="menu-store" type="button">SKIN CRATES</button>
+          <button id="menu-settings" type="button" aria-label="Settings">
+            SETTINGS
+          </button>
+        </nav>
+        <button id="menu-account" type="button">SIGN IN</button>
+      </header>
+      <section id="menu-home">
+        <p class="menu-eyebrow">MULTIPLAYER · RANDOM LOADOUTS</p>
+        <h1>READY FOR<br />THE NEXT ROUND.</h1>
+        <p class="menu-intro">
+          Three weapons. A fresh loadout every spawn.<br />Choose your mode and
+          join the server.
+        </p>
+        <button id="menu-find-match" class="menu-primary" type="button">
+          PLAY <span aria-hidden="true">&gt;</span>
+        </button>
+        <div class="menu-secondary">
+          <button id="menu-practice" type="button">PRACTICE RANGE</button
+          ><button id="menu-watch" type="button">WATCH MATCH</button>
+        </div>
+      </section>
+      <aside class="menu-profile">
+        <div class="menu-avatar" aria-hidden="true">P</div>
+        <p id="menu-session-label">PLAY WITHOUT AN ACCOUNT</p>
+        <h2 id="menu-player-name">GUEST</h2>
+        <hr />
+        <span class="menu-status-dot"></span
+        ><strong id="menu-server-status">CONNECTING…</strong>
+        <p id="menu-online-count">1 PLAYER ONLINE</p>
+        <small id="menu-online-names">Bots fill empty match slots.</small>
+      </aside>
+      <div class="menu-showcase-caption">
+        <span>YOUR LOADOUT</span
+        ><strong id="menu-showcase-weapon">PISTOL</strong
+        ><small>Change your weapon and skin in Inventory</small>
+      </div>
+      <footer class="menu-footer">
+        <span>PLACEHOLDER <b>3.6</b></span
+        ><span>TEAM DEATHMATCH / SECURE / BOMB</span>
+      </footer>
+    </section>
+    <button id="return-main-menu" type="button" hidden>MAIN MENU</button>
     <aside id="radar-panel">
       <canvas
         id="radar"
@@ -35,9 +86,10 @@
     ><button id="open-crates" type="button">SKIN CRATES</button
     ><button id="leave-round" type="button" hidden>RETURN TO LOBBY</button>
     <section id="lobby-panel">
-      <h1>TRAINING RANGE</h1>
+      <h1>PLAY</h1>
       <p class="range-help">
-        Click the range to practice. Escape releases the mouse for menus.
+        Select a mode and map for the next match. Join the current match at any
+        time.
       </p>
       <h2 class="vote-heading">NEXT MATCH VOTE</h2>
       <p id="lobby-mode">CHOOSE THE NEXT MODE</p>

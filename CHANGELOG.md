@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.0
+
+- Added a CS2-inspired main menu with a 3D character showcase, warm environment, top navigation, account/server panel and separate Play setup.
+- Connected Inventory, Skin Crates, Settings and Sign In to their existing screens.
+- Moved practice behind an explicit Practice Range action and added a Main Menu return button. Match joining and returning to the menu preserve the training lobby and existing mode/map voting.
+- Kept focus loss from reopening the menu and limited the showcase to 30 frames per second with the existing single-pass renderer. Added responsive phone layouts.
+
 ## 3.5.2
 
 - Moved the viewmodel fill light onto the camera so hiding a gun for scoped aiming no longer changes the scene light count or triggers first-scope lighting shader variants. Spectator viewmodels no longer introduce their own lights.

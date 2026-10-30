@@ -1,6 +1,7 @@
 import { aimFov, isMagnified } from "./weapon-poses.js";
 import { createGraphics, createGraphicsUI } from "./graphics.js";
 import { createAbilityVFX } from "./ability-vfx.js";
+import { createMainMenu } from "./main-menu.js";
 import { createRadar } from "./radar.js";
 import { createAccountUI } from "./account-ui.js";
 import { createMatchUI } from "./match-ui.js";
@@ -791,6 +792,7 @@ function requestReload() {
 async function lock() {
   if (
     !locked &&
+    !document.body.classList.contains("menu-open") &&
     !player.spectating &&
     (player.inLobby || roundState.phase === "active")
   ) {
@@ -887,10 +889,16 @@ const comms = createComms({
 });
 const matchUI = createMatchUI({
   send: transmit,
-  onJoin: clearInput,
+  onJoin: () => {
+    mainMenu.hide();
+    document.body.classList.remove("menu-open");
+    clearInput();
+    lock();
+  },
   onLobby: () => {
     document.exitPointerLock();
     clearInput();
+    mainMenu.show();
   },
   keyLabel: (a) => binds.label(a),
 });
@@ -915,6 +923,23 @@ const accountUI = createAccountUI({
       if (connected) transmit({ type: "auth", ticket });
       else pendingAuth = ticket;
     }
+  },
+});
+
+const mainMenu = createMainMenu({
+  renderer,
+  environment: environment.texture,
+  profile: () => accountUI.profile(),
+  selected: () => selectedWeapon,
+  connected: () => connected,
+  onPractice: () => {
+    clearInput();
+    document.body.classList.remove("menu-open");
+    lock();
+  },
+  onOpen: () => {
+    document.exitPointerLock();
+    clearInput();
   },
 });
 
@@ -1564,6 +1589,8 @@ function frame(stamp) {
     watching,
   );
   abilityVFX.update(now);
-  graphics.render(now);
+  mainMenu.update(player, latestPlayers);
+  if (mainMenu.isOpen()) mainMenu.render(now);
+  else graphics.render(now);
 }
 requestAnimationFrame(frame);

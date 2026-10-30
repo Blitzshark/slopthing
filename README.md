@@ -1,6 +1,6 @@
 # Placeholder
 
-A minimal multiplayer first-person shooter. Open the page, click the scene to capture the mouse, and play in voted combat arenas or the training range. The playable training range is the lobby: practice, join a match, or explicitly spectate a running match. Accounts are optional; guests can play immediately.
+A multiplayer first-person shooter with a CS2-inspired main menu and a live 3D character showcase. Use Play to choose a mode/map and join a match; Inventory opens Gunsmith, Skin Crates opens cosmetic unlocks, and Settings opens controls/graphics. Practice Range enters the playable training lobby. Accounts remain optional. The menu returns only through explicit controls or leaving a match, and never because the browser loses focus.
 
 ## Run
 

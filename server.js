@@ -6,7 +6,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { Arena } from "./simulation.js";
 import { SPELLS } from "./public/spells.js";
 import { MAPS } from "./public/world.js";
-import { recognizeRune } from "./public/gestures.js";
+import { identifyRune } from "./public/gestures.js";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const files = new Map([
   ["/", ["public/index.html", "text/html"]],
@@ -17,6 +17,8 @@ const files = new Map([
     "spells.js",
     "gestures.js",
     "vfx.js",
+    "spell-visuals.js",
+    "landscapes.js",
     "style.css",
   ].map((id) => [
     "/" + id,
@@ -31,6 +33,10 @@ const files = new Map([
     "/models/dragon-color.jpg",
     ["public/models/dragon-color.jpg", "image/jpeg"],
   ],
+  ...["pistol", "shotgun", "rocket"].map((id) => [
+    "/models/guns/" + id + ".json",
+    ["public/models/guns/" + id + ".json", "application/json"],
+  ]),
   ["/models/wizard.json", ["public/models/wizard.json", "application/json"]],
   [
     "/models/wizard-texture-0.png",
@@ -69,7 +75,7 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.2.0",
+          version: "4.3.0",
           game: "Wizard Riot",
           duels: rooms.size,
           players: [...clients.values()].filter((s) => s.player?.joined).length,
@@ -83,7 +89,9 @@ export function createGameServer({
     }
     try {
       const gzip =
-        ["/models/wizard.json", "/models/dragon.json"].includes(path) &&
+        (path === "/models/wizard.json" ||
+          path === "/models/dragon.json" ||
+          /^\/models\/guns\/(pistol|shotgun|rocket)\.json$/.test(path)) &&
         /\bgzip\b/.test(req.headers["accept-encoding"] || "");
       const bytes = await readFile(root + entry[0] + (gzip ? ".gz" : ""));
       res.writeHead(200, {
@@ -208,23 +216,21 @@ export function createGameServer({
         a = session.arena;
       if (!p?.joined) return;
       if (
-        m.type === "select" &&
-        Number.isInteger(m.slot) &&
-        m.slot >= 0 &&
-        m.slot < 3
+        m.type === "preferences" &&
+        typeof m.runeColor === "string" &&
+        /^#[0-9a-fA-F]{6}$/.test(m.runeColor)
       )
-        p.selected = m.slot;
+        p.runeColor = m.runeColor;
       if (
         m.type === "drawing" &&
-        Number.isInteger(m.slot) &&
-        m.slot >= 0 &&
-        m.slot < 3 &&
         a.phase === "active" &&
-        p.freeze <= 0
+        p.freeze <= 0 &&
+        p.silencedUntil <= a.time
       ) {
         if (
           !Array.isArray(m.stroke) ||
-          m.stroke.length > 40 ||
+          m.stroke.length < 2 ||
+          m.stroke.length > 64 ||
           !m.stroke.every(
             (v) =>
               Array.isArray(v) &&
@@ -234,7 +240,7 @@ export function createGameServer({
         )
           return;
         p.drawing = {
-          spell: p.spells[m.slot],
+          spell: null,
           start: p.drawing?.start || a.time,
           updated: a.time,
           duration: 2,
@@ -243,25 +249,48 @@ export function createGameServer({
       }
       if (m.type === "cancel-drawing") p.drawing = null;
       if (m.type === "cast") {
-        if (!Number.isInteger(m.slot) || m.slot < 0 || m.slot > 2) return;
-        const spell = p.spells[m.slot],
-          gesture = recognizeRune(spell, m.stroke),
-          ok = gesture.ok && a.cast(p, m.slot, m.stroke);
+        if (
+          !Array.isArray(m.stroke) ||
+          m.stroke.length < 6 ||
+          m.stroke.length > 192
+        ) {
+          send(ws, {
+            type: "cast-result",
+            ok: false,
+            reason: "Draw a complete rune.",
+          });
+          return;
+        }
+        const stamp = performance.now();
+        if (stamp - (session.runeAt || -1000) < 120) {
+          send(ws, {
+            type: "cast-result",
+            ok: false,
+            reason: "Wait a moment before drawing again.",
+          });
+          return;
+        }
+        session.runeAt = stamp;
+        const gesture = identifyRune(m.stroke, p.spells),
+          spell = gesture.id;
+        const ok = gesture.ok && a.cast(p, m.stroke, undefined, gesture);
         p.drawing = null;
         send(ws, {
           type: "cast-result",
           ok,
-          spell,
+          spell: spell || null,
           cooldown: Math.max(0, (p.cooldowns[spell] || 0) - a.time),
           reason: !gesture.ok
             ? gesture.reason
             : a.phase !== "active"
-              ? "Your duel starts in a moment."
+              ? "Round not active."
               : p.freeze > 0
-                ? "The ice will thaw in a moment."
-                : p.mana < SPELLS[spell].cost
-                  ? "Arcane energy is recovering."
-                  : "Spell is recovering.",
+                ? "Frozen."
+                : p.silencedUntil > a.time
+                  ? "Silenced."
+                  : p.mana < SPELLS[spell].cost
+                    ? "Not enough mana."
+                    : "Spell is recovering.",
         });
       }
       // This mode deliberately does not accept movement or client-authored positions.

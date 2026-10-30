@@ -1,7 +1,7 @@
 export const STEP = 1 / 60;
 export const PLATFORMS = Object.freeze([
-  { x: 0, z: 7, r: 4.3 },
-  { x: 0, z: -7, r: 4.3 },
+  { x: 0, z: 19, r: 4.3 },
+  { x: 0, z: -19, r: 4.3 },
 ]);
 export const ISLANDS = PLATFORMS;
 export const COVERS = [];
@@ -24,6 +24,24 @@ export const MAPS = Object.freeze({
     fog: 0x713d49,
     stone: 0x443d50,
     accent: 0xffa36b,
+  },
+  aurora: {
+    name: "Frostveil",
+    subtitle: "GLACIER SANCTUARY",
+    sky: 0x081a36,
+    horizon: 0x386b91,
+    fog: 0x3d6381,
+    stone: 0x7898b2,
+    accent: 0x9affdf,
+  },
+  desert: {
+    name: "Sunken Kingdom",
+    subtitle: "ECLIPSE TEMPLES",
+    sky: 0x51445e,
+    horizon: 0xd6a07e,
+    fog: 0xb28c7b,
+    stone: 0xb79777,
+    accent: 0xffda8c,
   },
   forest: {
     name: "Moonlit Glade",

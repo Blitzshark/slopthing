@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.3.0 — Rune Arsenal
+
+- Removed spell preselection. Mouse/touch drawings identify the spell automatically, with server-side recognition, ambiguous/unavailable shape rejection and request throttling.
+- Added 20 spells (25 total), graded incantations and a full spellbook. Each round rolls five spells including a reactive shield and affordable attack.
+- Added distinct damage/status/counter mechanics, delayed attacks, healing, summons, poison, phase, mana absorption, gravity capture and a one-use Phoenix revival.
+- Reused the supplied pistol, shotgun and bazooka as gun spells with visible travelling bullets, bursts and rockets.
+- Added first/third-person cameras, persistent drawing color, opponent rune color synchronization and optional skippable cinematic shots for three major spells.
+- Separated platforms to 38 metres for reaction time. Added Frostveil and Sunken Kingdom plus ridges, waterfalls, auroras, dunes, eclipse temples and expanded existing surroundings.
+- Added projectile silhouettes/trails, persistent spell fields and new bounded spell effects.
+- Expanded combat, gesture, multiplayer, model and browser validation.
+
 ## 4.2.0 — Dragon & Environments
 
 - Imported the supplied Black Dragon by 3DHaupt with textured skin, independently cloned skeletons and the original flight animation. Indexed geometry reduces the compressed model to 2.2 MB.

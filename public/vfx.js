@@ -54,19 +54,41 @@ const fireMaterial = new T.ShaderMaterial({
 });
 export function createShot(spell, dragon = false) {
   const root = new T.Group(),
-    freeze = spell === "freeze",
+    freeze = ["freeze", "icelance"].includes(spell),
+    fiery = ["fireball", "rocket"].includes(spell),
+    gun = ["pistol", "shotgun"].includes(spell),
     color = SPELLS[spell].color,
     core = new T.Mesh(
       freeze ? shardGeo : coreGeo,
-      freeze ? material(0xc7f5ff) : fireMaterial,
+      freeze ? material(0xc7f5ff) : fiery ? fireMaterial : material(color),
     );
   core.scale.set(
     freeze ? 0.12 : 0.2,
     freeze ? 0.38 : 0.21,
     freeze ? 0.12 : 0.21,
   );
+  if (gun) core.scale.set(0.035, 0.035, 0.28);
+  if (spell === "rocket") core.scale.set(0.22, 0.22, 0.6);
+  if (spell === "icelance") core.scale.set(0.12, 0.7, 0.12);
+  if (spell === "golem") core.scale.setScalar(0.35);
   root.add(core);
-  const aura = sprite(color, freeze ? 1.1 : dragon ? 1.8 : 1.6);
+  if (["chain", "vines", "silence"].includes(spell))
+    for (let i = 0; i < 4; i++) {
+      const link = new T.Mesh(ringGeo, material(color));
+      link.position.z = i * 0.18;
+      link.scale.setScalar(spell === "chain" ? 0.16 : 0.28);
+      link.rotation.y = ((i % 2) * Math.PI) / 2;
+      root.add(link);
+    }
+  if (spell === "poison")
+    for (let i = 0; i < 4; i++) {
+      const bubble = new T.Mesh(coreGeo, material(color));
+      bubble.scale.setScalar(0.1);
+      bubble.position.set(Math.sin(i) * 0.2, Math.cos(i) * 0.2, 0);
+      root.add(bubble);
+    }
+
+  const aura = sprite(color, gun ? 0.45 : freeze ? 1.1 : dragon ? 1.8 : 1.6);
   root.add(aura);
   const orbit = [];
   if (freeze)
@@ -108,7 +130,7 @@ export function createShot(spell, dragon = false) {
       }
       tailGeometry.attributes.position.needsUpdate = true;
 
-      core.rotation.set(t * 3, t * 4, 0);
+      if (!gun && spell !== "rocket") core.rotation.set(t * 3, t * 4, 0);
       for (let i = 0; i < orbit.length; i++) {
         const a = t * 7 + i * 2.1;
         orbit[i].position.set(Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0);
@@ -183,9 +205,11 @@ export function createEffects(scene) {
       spawn(e.x, e.y + 1, e.z, 0xd5b5ff, low ? 20 : 80, 4);
       return;
     }
-    if (!["cast", "impact", "reflect"].includes(e.type)) return;
+    if (!["cast", "impact", "reflect", "muzzle", "revive"].includes(e.type))
+      return;
     const root = new T.Group();
     root.position.set(e.x, e.y, e.z);
+    root.scale.setScalar(e.scale || 1);
     const owned = [],
       rings = [],
       shards = [];
@@ -321,6 +345,46 @@ export function createEffects(scene) {
       spawn(e.x, 2, e.z, 0xffdf9c, low ? 20 : 65, 2.6);
       life = 2.2;
     }
+    if (
+      !["fireball", "freeze", "shield", "illusion", "dragon"].includes(spell)
+    ) {
+      const strength = SPELLS[spell]?.tier || 1;
+      spawn(
+        e.x,
+        e.y,
+        e.z,
+        tint,
+        low ? 10 : 20 + strength * 6,
+        spell === "meteor" ? 7 : 2,
+      );
+      if (["icelance", "vines", "poison"].includes(spell))
+        for (let i = 0; i < 8; i++) {
+          const s = new T.Mesh(shardGeo, material(tint).clone());
+          owned.push(s.material);
+          s.position.set(
+            Math.sin(i * 2.4) * 0.7,
+            -0.6,
+            Math.cos(i * 2.4) * 0.7,
+          );
+          s.scale.set(0.08, 0.5, 0.08);
+          root.add(s);
+          shards.push(s);
+        }
+      for (let i = 0; i < Math.min(4, strength); i++)
+        addRing(
+          0.3 + i * 0.2,
+          spell === "lifesteal" ? 0 : Math.PI / 2,
+          i * 0.15,
+        );
+      if (["meteor", "blackhole", "phoenix"].includes(spell)) {
+        flare.scale.setScalar(9);
+        life = 1.8;
+      }
+      if (e.type === "muzzle") {
+        flare.scale.setScalar(2);
+        life = 0.18;
+      }
+    }
     add({
       root,
       owned,
@@ -346,12 +410,9 @@ export function createEffects(scene) {
     event,
     trail(b, dt) {
       if (Math.random() < (low ? 0.2 : 0.65)) {
-        const tint =
-          b.spell === "freeze"
-            ? 0x9beaff
-            : Math.random() > 0.6
-              ? 0xffdf9c
-              : 0xff864b;
+        const tint = ["freeze", "icelance"].includes(b.spell)
+          ? 0x9beaff
+          : SPELLS[b.spell]?.color || 0xff864b;
         spawn(b.x, b.y, b.z, tint, 1, 0.55);
       }
     },

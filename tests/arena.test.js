@@ -20,18 +20,18 @@ test("duels anchor two players and only complete drawn runes spend energy and st
   const { a, p, q } = duel();
   assert.notEqual(p.side, q.side);
   assert.equal(a.cast(p, 0), false);
-  assert.equal(a.cast(p, 0, sampleRune("shield")), false);
+  assert.equal(a.cast(p, 0, sampleRune("dragon")), false);
   assert.equal(p.mana, 100);
   assert.ok(a.cast(p, 0, sampleRune("fireball")));
   assert.equal(p.mana, 88);
   assert.equal(a.cast(p, 0, sampleRune("fireball")), false);
-  assert.equal(a.cast(p, 3, sampleRune("fireball")), false);
+  assert.equal(a.cast(p, 3, sampleRune("meteor")), false);
 });
 test("projectiles cross the gap, freeze interrupts drawing, and a shield returns spells", () => {
   const { a, p, q } = duel();
   assert.ok(a.cast(p, 1, sampleRune("freeze")));
   q.drawing = { spell: "shield", start: a.time, updated: a.time, duration: 2 };
-  ticks(a, 85);
+  ticks(a, 150);
   assert.ok(q.freeze > 0);
   assert.equal(q.drawing, null);
   ticks(a, 150);
@@ -39,9 +39,9 @@ test("projectiles cross the gap, freeze interrupts drawing, and a shield returns
   p.cooldowns = {};
   assert.ok(a.cast(q, 0, sampleRune("shield")));
   assert.ok(a.cast(p, 0, sampleRune("fireball")));
-  ticks(a, 95);
+  ticks(a, 190);
   assert.ok(a.events.some((e) => e.type === "reflect" && e.owner === q.id));
-  ticks(a, 110);
+  ticks(a, 195);
   assert.ok(p.health < 100);
   assert.equal(q.health, 90);
 });

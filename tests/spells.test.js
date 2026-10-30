@@ -1,20 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SPELLS, SPELL_IDS, randomSpells } from "../public/spells.js";
-test("only the requested five spells exist and every spawn has three distinct, changed spells", () => {
-  assert.deepEqual([...SPELL_IDS].sort(), [
-    "dragon",
-    "fireball",
-    "freeze",
-    "illusion",
-    "shield",
-  ]);
+test("25 spells roll five distinct spells with affordable offense and guaranteed reactive defense", () => {
+  assert.equal(SPELL_IDS.length, 25);
   let previous = [];
   for (let i = 0; i < 250; i++) {
     const next = randomSpells(previous);
-    assert.equal(next.length, 3);
-    assert.equal(new Set(next).size, 3);
+    assert.equal(next.length, 5);
+    assert.equal(new Set(next).size, 5);
     assert.ok(next.every((id) => SPELLS[id]));
+    assert.ok(next.includes("shield"));
+    assert.ok(next.includes("fireball") || next.includes("spark"));
     if (previous.length)
       assert.notEqual([...next].sort().join(), [...previous].sort().join());
     previous = next;

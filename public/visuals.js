@@ -2,6 +2,7 @@ import * as T from "three";
 import { PLATFORMS, MAPS } from "./world.js";
 import { clone as cloneSkeleton } from "/vendor/skeleton.js";
 import { RUNES, resample } from "./gestures.js";
+import { addLandmarks } from "./landscapes.js";
 import { SPELLS } from "./spells.js";
 const sphere = new T.SphereGeometry(1, 12, 8),
   cone = new T.ConeGeometry(1, 1, 10),
@@ -152,7 +153,7 @@ export function buildArena(scene) {
     if (id === "sky") {
       for (let i = 0; i < 12; i++) {
         const a = (i * Math.PI) / 6,
-          r = 23 + (i % 3) * 3;
+          r = 40 + (i % 3) * 3;
         const rock = mesh(
           group,
           octa,
@@ -205,7 +206,7 @@ export function buildArena(scene) {
       group.userData.lava = lava;
       for (let i = 0; i < 14; i++) {
         const a = i * 2.39996,
-          r = 23 + (i % 4) * 4;
+          r = 40 + (i % 4) * 4;
         const peak = mesh(
           group,
           cone,
@@ -223,11 +224,11 @@ export function buildArena(scene) {
             true,
           );
       }
-    } else {
+    } else if (id === "forest") {
       const water = mesh(group, cylinder, 0x244e58, [90, 0.2, 90], [0, -8, 0]);
       for (let i = 0; i < 28; i++) {
         const a = i * 2.39996,
-          r = 19 + (i % 5) * 3,
+          r = 32 + (i % 5) * 3,
           x = Math.sin(a) * r,
           z = Math.cos(a) * r;
         mesh(group, cylinder, 0x39474a, [0.5, 9, 0.5], [x, -3, z]);
@@ -267,6 +268,7 @@ export function buildArena(scene) {
       moon.material.fog = false;
     }
     decorateEnvironment(group, id, info);
+    addLandmarks(group, id, info);
     const points = [],
       colors = [];
     for (let i = 0; i < 150; i++) {
@@ -448,9 +450,11 @@ export function createWizard(color, ghost = false) {
       ward.visible = p.shield > 0;
       ward.material.uniforms.time.value = time;
       ice.visible = p.freeze > 0;
+      body.visible = !(p.phased > 0 && Math.sin(time * 18) > 0);
+      ward.visible = p.shield > 0 || p.prism > 0;
       rune.visible = drawing;
       if (drawing) {
-        const spell = p.drawing.spell,
+        const spell = p.drawing.spell || "fireball",
           progress = p.bot
             ? Math.min(1, (time - p.drawing.start) / p.drawing.duration)
             : 1,
@@ -493,7 +497,7 @@ export function createWizard(color, ghost = false) {
           );
           drawContext.stroke();
           texture.needsUpdate = true;
-          runeMaterial.color.setHex(SPELLS[spell].color);
+          runeMaterial.color.set(p.runeColor || "#ffd98c");
         }
       }
     },
@@ -686,7 +690,7 @@ function decorateEnvironment(group, id, info) {
   }
   for (let i = 0; i < 16; i++) {
     const a = (i * Math.PI) / 8,
-      r = 27 + (i % 3) * 5,
+      r = 42 + (i % 3) * 5,
       x = Math.sin(a) * r,
       z = Math.cos(a) * r;
     if (id === "sky") {
@@ -727,7 +731,7 @@ function decorateEnvironment(group, id, info) {
           1.4,
           j * 0.3,
         );
-    } else {
+    } else if (id === "forest") {
       for (let j = 0; j < 4; j++)
         block(
           x + Math.sin(j) * 2,

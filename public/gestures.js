@@ -1,4 +1,4 @@
-import { SPELL_IDS } from "./spells.js";
+import { SPELL_IDS, SPELLS } from "./spells.js";
 const circle = Array.from({ length: 49 }, (_, i) => [
   Math.sin((i / 48) * Math.PI * 2) * 0.5,
   -Math.cos((i / 48) * Math.PI * 2) * 0.5,
@@ -56,8 +56,334 @@ export const RUNES = Object.freeze({
     ],
     closed: false,
   },
+  spark: {
+    name: "Arc",
+    hint: "Draw the arc in one stroke",
+    points: [
+      [-0.5, 0.3],
+      [-0.45, -0.15],
+      [-0.2, -0.45],
+      [0.2, -0.45],
+      [0.45, -0.15],
+      [0.5, 0.3],
+    ],
+    closed: false,
+  },
+  icelance: {
+    name: "Spear",
+    hint: "Draw the spear in one stroke",
+    points: [
+      [-0.45, 0.5],
+      [0.15, -0.1],
+      [-0.15, -0.1],
+      [0.4, -0.5],
+      [0.4, 0.05],
+      [0.15, -0.1],
+    ],
+    closed: false,
+  },
+  lightning: {
+    name: "Bolt",
+    hint: "Draw the bolt in one stroke",
+    points: [
+      [0.1, -0.5],
+      [-0.4, 0.05],
+      [0.05, 0.05],
+      [-0.1, 0.5],
+      [0.45, -0.1],
+      [0.05, -0.1],
+      [0.1, -0.5],
+    ],
+    closed: true,
+  },
+  vines: {
+    name: "Branch",
+    hint: "Draw the branch in one stroke",
+    points: [
+      [-0.4, -0.4],
+      [0, -0.1],
+      [0.4, -0.4],
+      [0, -0.1],
+      [0, 0.2],
+      [-0.4, 0],
+      [0, 0.2],
+      [0, 0.5],
+    ],
+    closed: false,
+  },
+  heal: {
+    name: "Cross",
+    hint: "Draw the cross in one stroke",
+    points: [
+      [-0.15, -0.5],
+      [0.15, -0.5],
+      [0.15, -0.15],
+      [0.5, -0.15],
+      [0.5, 0.15],
+      [0.15, 0.15],
+      [0.15, 0.5],
+      [-0.15, 0.5],
+      [-0.15, 0.15],
+      [-0.5, 0.15],
+      [-0.5, -0.15],
+      [-0.15, -0.15],
+      [-0.15, -0.5],
+    ],
+    closed: true,
+  },
+  prism: {
+    name: "Split diamond",
+    hint: "Draw the split diamond in one stroke",
+    points: [
+      [0, -0.5],
+      [0.5, 0],
+      [0, 0.5],
+      [-0.5, 0],
+      [0, -0.5],
+      [0, 0.5],
+      [-0.5, 0],
+      [0.5, 0],
+    ],
+    closed: false,
+  },
+  blink: {
+    name: "Portal",
+    hint: "Draw the portal in one stroke",
+    points: [
+      [-0.5, 0.5],
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.25, 0.5],
+      [-0.25, -0.25],
+      [0.25, -0.25],
+      [0.25, 0.25],
+    ],
+    closed: false,
+  },
+  silence: {
+    name: "Sealed hourglass",
+    hint: "Draw the sealed hourglass in one stroke",
+    points: [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [-0.5, 0.5],
+      [0.5, 0.5],
+      [-0.5, -0.5],
+    ],
+    closed: true,
+  },
+  poison: {
+    name: "Teardrop",
+    hint: "Draw the teardrop in one stroke",
+    points: [
+      [0, -0.5],
+      [0.15, -0.15],
+      [0.45, 0.15],
+      [0.4, 0.4],
+      [0, 0.5],
+      [-0.4, 0.4],
+      [-0.45, 0.15],
+      [-0.15, -0.15],
+      [0, -0.5],
+    ],
+    closed: true,
+  },
+  lifesteal: {
+    name: "Heart",
+    hint: "Draw the heart in one stroke",
+    points: [
+      [0, 0.5],
+      [-0.5, 0],
+      [-0.45, -0.35],
+      [-0.2, -0.5],
+      [0, -0.2],
+      [0.2, -0.5],
+      [0.45, -0.35],
+      [0.5, 0],
+      [0, 0.5],
+      [0, -0.2],
+    ],
+    closed: false,
+  },
+  phoenix: {
+    name: "Phoenix sigil",
+    hint: "Draw the phoenix sigil in one stroke",
+    points: [
+      [0, 0.5],
+      [-0.2, 0.15],
+      [-0.5, -0.1],
+      [-0.45, -0.5],
+      [-0.15, -0.1],
+      [0, -0.4],
+      [0.15, -0.1],
+      [0.45, -0.5],
+      [0.5, -0.1],
+      [0.2, 0.15],
+      [0, 0.5],
+      [0, -0.4],
+      [0.15, -0.1],
+      [-0.15, -0.1],
+      [0, 0.5],
+    ],
+    closed: true,
+  },
+  golem: {
+    name: "Citadel",
+    hint: "Draw the citadel in one stroke",
+    points: [
+      [-0.5, 0.5],
+      [-0.5, -0.35],
+      [-0.3, -0.35],
+      [-0.3, -0.1],
+      [-0.1, -0.1],
+      [-0.1, -0.5],
+      [0.1, -0.5],
+      [0.1, -0.1],
+      [0.3, -0.1],
+      [0.3, -0.35],
+      [0.5, -0.35],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ],
+    closed: true,
+  },
+  pistol: {
+    name: "Pistol",
+    hint: "Draw the pistol in one stroke",
+    points: [
+      [-0.5, -0.25],
+      [0.5, -0.25],
+      [0.5, 0],
+      [-0.05, 0],
+      [0.05, 0.5],
+      [-0.3, 0.5],
+      [-0.4, 0],
+      [-0.5, 0],
+      [-0.5, -0.25],
+    ],
+    closed: true,
+  },
+  shotgun: {
+    name: "Twin barrel",
+    hint: "Draw the twin barrel in one stroke",
+    points: [
+      [-0.5, 0.45],
+      [-0.5, -0.5],
+      [-0.1, -0.5],
+      [-0.1, 0.1],
+      [0.1, 0.1],
+      [0.1, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.45],
+      [-0.5, 0.45],
+    ],
+    closed: true,
+  },
+  rocket: {
+    name: "Rocket seal",
+    hint: "Draw the rocket seal in one stroke",
+    points: [
+      [0, -0.5],
+      [0.22, -0.15],
+      [0.22, 0.15],
+      [0.5, 0.5],
+      [0.16, 0.35],
+      [0, 0.5],
+      [-0.16, 0.35],
+      [-0.5, 0.5],
+      [-0.22, 0.15],
+      [-0.22, -0.15],
+      [0, -0.5],
+      [0, 0.5],
+    ],
+    closed: false,
+  },
+  meteor: {
+    name: "Comet seal",
+    hint: "Draw the star, then curl its tail inward",
+    points: [
+      [-0.5, -0.5],
+      [-0.12, -0.2],
+      [0.15, -0.4],
+      [0.18, -0.1],
+      [0.5, 0.05],
+      [0.2, 0.2],
+      [0.15, 0.5],
+      [-0.1, 0.25],
+      [-0.4, 0.3],
+      [-0.28, 0],
+      [-0.12, -0.2],
+      [0.18, -0.1],
+      [0.2, 0.2],
+      [-0.1, 0.25],
+      [-0.15, 0.05],
+      [0.05, 0],
+      [0.08, 0.13],
+    ],
+    closed: false,
+  },
+  tornado: {
+    name: "Spiral",
+    hint: "Draw two inward turns",
+    points: Array.from({ length: 81 }, (_, i) => {
+      const t = (i / 80) * Math.PI * 4,
+        r = 0.5 * (1 - i / 100);
+      return [Math.cos(t) * r, Math.sin(t) * r];
+    }),
+    closed: false,
+  },
+  blackhole: {
+    name: "Singularity seal",
+    hint: "Draw four inward turns, then a crossing star",
+    points: [
+      ...Array.from({ length: 121 }, (_, i) => {
+        const t = (i / 120) * Math.PI * 8,
+          r = 0.5 * (1 - i / 135);
+        return [Math.cos(t) * r, Math.sin(t) * r];
+      }),
+      [0, -0.25],
+      [0.2, 0.2],
+      [-0.25, -0.05],
+      [0.25, -0.05],
+      [-0.2, 0.2],
+      [0, -0.25],
+    ],
+    closed: false,
+  },
+  chain: {
+    name: "Three links",
+    hint: "Draw three linked loops from left to right",
+    points: Array.from({ length: 91 }, (_, i) => {
+      const t = i / 90;
+      return [
+        -0.5 + t + Math.sin(t * Math.PI * 6) * 0.16,
+        Math.sin(t * Math.PI * 6 + Math.PI / 2) * 0.25,
+      ];
+    }),
+    closed: false,
+  },
+  storm: {
+    name: "Storm seal",
+    hint: "Trace three cloud lobes, then the lightning tail",
+    points: [
+      ...Array.from({ length: 61 }, (_, i) => {
+        const t = i / 60;
+        return [-0.5 + t, -0.15 - Math.abs(Math.sin(t * Math.PI * 3)) * 0.3];
+      }),
+      [0.5, 0.05],
+      [0.05, 0.05],
+      [-0.1, 0.3],
+      [0.18, 0.3],
+      [-0.12, 0.55],
+      [0, 0.15],
+      [-0.5, 0.05],
+      [-0.5, -0.15],
+    ],
+    closed: false,
+  },
 });
-export function resample(points, count = 32) {
+export function resample(points, count = 64) {
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(
@@ -105,7 +431,7 @@ export function recognizeRune(id, points) {
     !RUNES[id] ||
     !Array.isArray(points) ||
     points.length < 6 ||
-    points.length > 96 ||
+    points.length > 192 ||
     !points.every(
       (p) =>
         Array.isArray(p) &&
@@ -126,7 +452,7 @@ export function recognizeRune(id, points) {
       Math.max(...xs) - Math.min(...xs),
       Math.max(...ys) - Math.min(...ys),
     );
-  if (span < 0.065 || length < 0.18 || length / span > 13)
+  if (span < 0.065 || length < 0.18 || length / span > 28)
     return { ok: false, score: 0, reason: "Make your rune a little larger." };
   if (
     RUNES[id].closed &&
@@ -139,7 +465,7 @@ export function recognizeRune(id, points) {
     return {
       ok: false,
       score: 0,
-      reason: "Close the shape to seal the spell.",
+      reason: "Close the rune.",
     };
   const input = normalize(resample(points)),
     template = samples[id];
@@ -151,23 +477,24 @@ export function recognizeRune(id, points) {
         s = Math.sin(a),
         rotated = input.map(([x, y]) => [x * c - y * s, x * s + y * c]);
       if (reverse) rotated.reverse();
-      for (let offset = 0; offset < (RUNES[id].closed ? 32 : 1); offset++) {
+      for (let offset = 0; offset < (RUNES[id].closed ? 64 : 1); offset++) {
         let sum = 0;
-        for (let i = 0; i < 32; i++) {
-          const p = rotated[(i + offset) % 32];
+        for (let i = 0; i < 64; i++) {
+          const p = rotated[(i + offset) % 64];
           sum += Math.hypot(p[0] - template[i][0], p[1] - template[i][1]);
         }
-        best = Math.min(best, sum / 32);
+        best = Math.min(best, sum / 64);
       }
     }
   const score = Math.max(0, 1 - best / 0.5);
   return {
     ok: best < 0.145,
+    distance: best,
     score,
     reason:
       best < 0.145
         ? "Rune sealed."
-        : `Try the ${RUNES[id].name.toLowerCase()} shown on your spell card.`,
+        : "Rune not recognized. Check the spellbook.",
   };
 }
 export function runePath(id) {
@@ -176,7 +503,24 @@ export function runePath(id) {
     .join(" ");
 }
 export const sampleRune = (id) =>
-  resample(RUNES[id].points, 48).map(([x, y]) => [
+  resample(RUNES[id].points, 96).map(([x, y]) => [
     x * 0.3 + 0.5,
     y * 0.3 + 0.5,
   ]);
+
+export function identifyRune(points, allowed = SPELL_IDS) {
+  const candidates = SPELL_IDS.filter((id) => RUNES[id])
+    .map((id) => ({ id, ...recognizeRune(id, points) }))
+    .filter((r) => r.ok)
+    .sort((a, b) => a.distance - b.distance);
+  if (!candidates.length)
+    return { ok: false, reason: "Rune not recognized. Check the spellbook." };
+  if (candidates[1] && candidates[1].distance - candidates[0].distance < 0.012)
+    return {
+      ok: false,
+      reason: "Rune unclear. Trace the pattern more closely.",
+    };
+  if (!allowed.includes(candidates[0].id))
+    return { ok: false, reason: "That spell is not available this round." };
+  return candidates[0];
+}

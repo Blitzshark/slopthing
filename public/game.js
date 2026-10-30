@@ -1,7 +1,7 @@
 import * as T from "three";
 import { SPELLS, SPELL_IDS, hex } from "./spells.js";
 import { PLATFORMS, MAPS } from "./world.js";
-import { RUNES, resample, recognizeRune, runePath } from "./gestures.js";
+import { RUNES, resample, identifyRune, runePath } from "./gestures.js";
 import {
   buildArena,
   createSky,
@@ -13,6 +13,7 @@ import {
   createEffects,
   createShot,
 } from "./visuals.js";
+import { loadGuns, createGun, createField } from "./spell-visuals.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game");
 const renderer = new T.WebGLRenderer({
@@ -28,7 +29,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 const scene = new T.Scene();
-scene.fog = new T.Fog(MAPS.sky.fog, 30, 100);
+scene.fog = new T.Fog(MAPS.sky.fog, 65, 155);
 const camera = new T.PerspectiveCamera(
   56,
   innerWidth / innerHeight,
@@ -61,7 +62,7 @@ let ws,
   connected = false,
   loaded = false,
   started = false,
-  selected = 0,
+  selected = -1,
   now = 0,
   last = performance.now() / 1000,
   castAt = -10,
@@ -91,7 +92,13 @@ let ws,
   pointerId = null,
   stroke = [],
   lastNetworkStroke = 0,
-  preview = [];
+  preview = [],
+  viewMode = "first",
+  runeColor = "#ffd98c",
+  cinemaEnabled = true,
+  cinema = null,
+  activeSpell = "shield",
+  fieldStates = [];
 let me = {
     side: 0,
     health: 100,
@@ -110,11 +117,18 @@ let me = {
 const wizards = new Map(),
   shots = new Map(),
   echoes = new Map(),
-  dragons = new Map();
+  dragons = new Map(),
+  fields = new Map(),
+  guns = new Map();
 try {
   $("name").value = localStorage.getItem("wizardriot.name") || "Wanderer";
   low = localStorage.getItem("wizardriot.low") === "1";
   muted = localStorage.getItem("wizardriot.muted") === "1";
+  viewMode =
+    localStorage.getItem("wizardriot.view") === "third" ? "third" : "first";
+  const savedColor = localStorage.getItem("wizardriot.runeColor");
+  if (/^#[0-9a-fA-F]{6}$/.test(savedColor || "")) runeColor = savedColor;
+  cinemaEnabled = localStorage.getItem("wizardriot.cinema") !== "0";
 } catch {}
 $("room").value = new URLSearchParams(location.search).get("room") || "";
 function settings() {
@@ -123,9 +137,16 @@ function settings() {
   fx.setLow(low);
   $("quality").textContent = "EFFECTS " + (low ? "LOW" : "HIGH");
   $("audio").textContent = muted ? "SOUND OFF" : "SOUND ON";
+  $("view").textContent =
+    viewMode === "first" ? "FIRST PERSON · V" : "THIRD PERSON · V";
+  $("rune-color").value = runeColor;
+  $("cinematics").checked = cinemaEnabled;
   try {
     localStorage.setItem("wizardriot.low", low ? "1" : "0");
     localStorage.setItem("wizardriot.muted", muted ? "1" : "0");
+    localStorage.setItem("wizardriot.view", viewMode);
+    localStorage.setItem("wizardriot.runeColor", runeColor);
+    localStorage.setItem("wizardriot.cinema", cinemaEnabled ? "1" : "0");
   } catch {}
 }
 settings();
@@ -148,9 +169,9 @@ function glyph(id) {
   return `<svg class="spell-glyph" viewBox="-23 -23 46 46" aria-hidden="true"><path d="${SPELLS[id].glyph}"/></svg>`;
 }
 function runeSvg(id) {
-  return `<svg viewBox="-.7 -.7 1.4 1.4" aria-hidden="true"><path d="${runePath(id)}" fill="none" stroke="currentColor" stroke-width=".025" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="-.7 -.7 1.4 1.4" aria-hidden="true"><path d="${runePath(id)}" fill="none" stroke="currentColor" pathLength="1" stroke-width=".025" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${RUNES[id].points[0][0]}" cy="${RUNES[id].points[0][1]}" r=".025" fill="currentColor"/></svg>`;
 }
-for (const spell of SPELL_IDS) {
+for (const spell of ["freeze", "fireball", "shield", "illusion", "dragon"]) {
   const e = document.createElement("span");
   e.title = SPELLS[spell].name;
   e.style.color = hex(SPELLS[spell].color);
@@ -219,14 +240,16 @@ function canDraw() {
     phase === "active" &&
     me.health > 0 &&
     me.freeze <= 0 &&
-    !!SPELLS[me.spells[selected]]
+    !me.silenced &&
+    me.spells.length > 0
   );
 }
 function select(slot) {
   if (slot < 0 || slot >= me.spells.length) return;
   cancelDrawing();
   selected = slot;
-  send({ type: "select", slot });
+  // Cards only toggle a reference guide. Recognition never uses this index.
+  if (selected === slot) $("rune-guide").hidden = false;
   cardSignature = "";
 }
 function cast(points) {
@@ -234,9 +257,9 @@ function cast(points) {
     toast(me.freeze > 0 ? "Frozen." : "The next round is about to begin.");
     return;
   }
-  const spell = me.spells[selected],
-    s = SPELLS[spell],
-    result = recognizeRune(spell, points);
+  const result = identifyRune(points, me.spells);
+  const spell = result.id,
+    s = SPELLS[spell];
   if (!result.ok) {
     toast(result.reason);
     $("rune-guide").classList.add("miss");
@@ -253,10 +276,14 @@ function cast(points) {
   }
   localCooldowns[spell] = now + s.cooldown;
   castAt = now;
+  activeSpell = spell;
   sound(spell);
-  send({ type: "cast", slot: selected, stroke: points });
+  send({ type: "cast", stroke: points });
   $("gesture-quality").textContent =
-    "RUNE SEALED · " + Math.round(result.score * 100) + "%";
+    SPELLS[spell].name.toUpperCase() +
+    " · " +
+    Math.round(result.score * 100) +
+    "%";
   setTimeout(() => ($("gesture-quality").textContent = ""), 1500);
 }
 function playState() {
@@ -268,7 +295,6 @@ function playState() {
     "selected-help",
     "duel-info",
     "opponent",
-    "rune-guide",
     "look",
     "invite",
   ])
@@ -307,14 +333,34 @@ $("invite").onclick = async () => {
 };
 function handleEvents(list) {
   for (const e of list || []) {
-    fx.event(e);
+    const localCast =
+      e.owner === id &&
+      viewMode === "first" &&
+      ["cast", "muzzle"].includes(e.type);
+    fx.event(
+      localCast
+        ? { ...e, y: 1, z: e.z - (me.side ? -1 : 1) * 1.35, scale: 0.38 }
+        : e,
+    );
     if (e.type === "cast" && e.owner !== id) sound(e.spell);
+    if (
+      e.type === "cast" &&
+      e.owner === id &&
+      SPELLS[e.spell].cinematic &&
+      cinemaEnabled
+    ) {
+      cinema = { spell: e.spell, start: now, until: now + 2.4 };
+      $("cinema-name").textContent = SPELLS[e.spell].name.toUpperCase();
+    }
+    if (e.type === "round") {
+      cinema = null;
+      localCooldowns = {};
+    }
+
     if (e.type === "impact" || e.type === "reflect")
       sound(e.spell || "shield", true);
     if (e.type === "reflect")
-      toast(
-        e.owner === id ? "Return to sender." : "Your spell is coming back!",
-      );
+      toast(e.owner === id ? "Spell reflected." : "Incoming reflection.");
     if (e.type === "hit" && e.target === id) hitFlash = 0.6;
     if (e.type === "death") {
       const line = document.createElement("div");
@@ -371,10 +417,11 @@ function connect() {
       started = true;
       joining = false;
       playState();
+      send({ type: "preferences", runeColor });
       history.replaceState(null, "", "?room=" + roomCode);
     }
-    if (data.type === "cast-result" && !data.ok && data.spell) {
-      localCooldowns[data.spell] = now + data.cooldown;
+    if (data.type === "cast-result" && !data.ok) {
+      if (data.spell) localCooldowns[data.spell] = now + data.cooldown;
       toast(data.reason);
     }
     if (data.type === "state") {
@@ -384,6 +431,7 @@ function connect() {
       shotStates = data.shots;
       echoStates = data.illusions;
       dragonStates = data.dragons;
+      fieldStates = data.fields || [];
       phase = data.phase;
       wins = data.wins;
       round = data.round;
@@ -394,11 +442,15 @@ function connect() {
       const self = players.find((p) => p.id === id);
       if (self) {
         if (me.spells.join() !== self.spells.join()) {
-          selected = 0;
+          selected = -1;
+          $("rune-guide").hidden = true;
           localCooldowns = {};
           cardSignature = "";
         }
-        if (drawing && (self.freeze > 0 || data.phase !== "active"))
+        if (
+          drawing &&
+          (self.freeze > 0 || self.silenced > 0 || data.phase !== "active")
+        )
           cancelDrawing();
         me = self;
       }
@@ -417,7 +469,9 @@ function connect() {
         enemy?.freeze > 0
           ? "FROZEN"
           : enemy?.drawing
-            ? "DRAWING " + RUNES[enemy.drawing.spell].name.toUpperCase()
+            ? enemy.drawing.spell
+              ? "DRAWING " + RUNES[enemy.drawing.spell].name.toUpperCase()
+              : "DRAWING"
             : "READY TO CAST";
       $("winner").textContent = data.winner || "A draw";
       handleEvents(data.events);
@@ -448,19 +502,23 @@ function cancelDrawing() {
   document.body.classList.remove("drawing");
 }
 let lastPoint = null,
-  lastLook = null;
+  lastLook = null,
+  lookDrag = false;
 canvas.addEventListener("pointerdown", (e) => {
-  if (!started || !e.isPrimary || e.button !== 0) return;
+  if (!started || !e.isPrimary || ![0, 2].includes(e.button)) return;
   e.preventDefault();
   canvas.setPointerCapture(e.pointerId);
   pointerId = e.pointerId;
   lastLook = [e.clientX, e.clientY];
-  if (lookMode) return;
+  lookDrag = e.button === 2;
+  if (lookMode || lookDrag) return;
   if (!canDraw()) {
     toast(
       me.freeze > 0
-        ? "Your hand is frozen. The ice will thaw."
-        : "Get ready for the next round.",
+        ? "Frozen."
+        : me.silenced > 0
+          ? "Silenced."
+          : "Round not active.",
     );
     pointerId = null;
     return;
@@ -473,7 +531,7 @@ canvas.addEventListener("pointerdown", (e) => {
   $("rune-label").hidden = false;
   document.body.classList.add("drawing");
   ctx.clearRect(0, 0, rune.width, rune.height);
-  ctx.strokeStyle = hex(SPELLS[me.spells[selected]].color);
+  ctx.strokeStyle = runeColor;
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -488,7 +546,7 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (e.pointerId !== pointerId) return;
   e.preventDefault();
-  if (lookMode) {
+  if (lookMode || lookDrag) {
     lookYaw = Math.max(
       -Math.PI,
       Math.min(Math.PI, lookYaw - (e.clientX - lastLook[0]) * 0.004),
@@ -511,12 +569,11 @@ canvas.addEventListener("pointermove", (e) => {
     next[0] / Math.min(innerWidth, innerHeight),
     next[1] / Math.min(innerWidth, innerHeight),
   ]);
-  if (stroke.length > 90) stroke = resample(stroke, 60);
+  if (stroke.length > 180) stroke = resample(stroke, 128);
   if (now - lastNetworkStroke > 0.09) {
     send({
       type: "drawing",
-      slot: selected,
-      stroke: resample(stroke, Math.min(32, Math.max(2, stroke.length))),
+      stroke: resample(stroke, Math.min(64, Math.max(2, stroke.length))),
     });
     lastNetworkStroke = now;
   }
@@ -524,12 +581,13 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("pointerup", (e) => {
   if (e.pointerId !== pointerId) return;
   if (drawing) {
-    const points = stroke.length >= 6 ? resample(stroke, 48) : stroke;
+    const points = stroke.length >= 6 ? resample(stroke, 96) : stroke;
     cancelDrawing();
     cast(points);
   }
   pointerId = null;
   lastLook = null;
+  lookDrag = false;
   try {
     canvas.releasePointerCapture(e.pointerId);
   } catch {}
@@ -543,9 +601,15 @@ window.addEventListener("contextmenu", (e) => {
   if (started) e.preventDefault();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input")) return;
-  if (["Digit1", "Digit2", "Digit3"].includes(e.code) && started)
+  if (e.target.matches("input") || document.querySelector("dialog[open]"))
+    return;
+  if (
+    ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code) &&
+    started
+  )
     select(Number(e.code.at(-1)) - 1);
+  if (e.code === "KeyV") $("view").click();
+  if (e.code === "KeyB") $("book").click();
   if (e.code === "Escape") {
     cancelDrawing();
     if (lookMode) $("look").click();
@@ -556,7 +620,7 @@ window.addEventListener(
   (e) => {
     if (!started) return;
     e.preventDefault();
-    select((selected + (e.deltaY > 0 ? 1 : 2)) % 3);
+    // Wheel does not select or change the spell being drawn.
   },
   { passive: false },
 );
@@ -576,11 +640,14 @@ function cards() {
     const s = SPELLS[spell],
       button = document.createElement("button");
     button.type = "button";
-    button.className = "spell-card" + (i === selected ? " selected" : "");
+    button.className = "spell-card";
     button.dataset.spell = spell;
     button.style.setProperty("--spell", hex(s.color));
-    button.innerHTML = `<span class="spell-key">${i + 1}</span>${runeSvg(spell)}<strong>${s.name}</strong><small>DRAW ${RUNES[spell].name.toUpperCase()} · ${s.cost}</small><span class="cooldown-mask"></span><span class="cooldown-number"></span>`;
-    button.onclick = () => select(i);
+    button.innerHTML = `<span class="spell-key">${"◆".repeat(s.tier)}</span>${runeSvg(spell)}<strong>${s.name}</strong><small>DRAW ${RUNES[spell].name.toUpperCase()} · ${s.cost}</small><span class="cooldown-mask"></span><span class="cooldown-number"></span>`;
+    button.onclick = () => {
+      select(i);
+      $("rune-guide").hidden = false;
+    };
     $("spells").append(button);
   });
   const spell = me.spells[selected];
@@ -588,7 +655,10 @@ function cards() {
     $("selected-help").textContent = RUNES[spell].hint;
     $("guide-shape").innerHTML = runeSvg(spell);
     $("guide-name").textContent = "DRAW " + RUNES[spell].name.toUpperCase();
-    $("rune-guide").style.color = hex(SPELLS[spell].color);
+    $("rune-guide").style.color = runeColor;
+  } else {
+    $("selected-help").textContent = "DRAW ANY AVAILABLE RUNE · B SPELLBOOK";
+    $("rune-guide").hidden = true;
   }
 }
 function sync(map, states, create, dt) {
@@ -642,25 +712,55 @@ function frame(stamp) {
     budgetAt = now;
     budgetFrames = budgetTime = 0;
   }
+  const cinematic = cinema && cinema.until > now && started;
+  $("cinema").hidden = !cinematic;
   if (started) {
-    const p = PLATFORMS[me.side || 0];
-    camera.position.set(p.x, 1.7, p.z);
-    camera.rotation.set(lookPitch, (me.side ? Math.PI : 0) + lookYaw, 0);
-    hands.root.visible = me.health > 0 && phase === "active" && !lookMode;
-    hands.update(now, me.spells[selected], now - castAt, 0);
+    const p = PLATFORMS[me.side || 0],
+      sign = me.side ? -1 : 1;
+    const goal = new T.Vector3(p.x, 1.7, p.z);
+    if (viewMode === "third") goal.set(p.x + 1.6, 3.8, p.z + sign * 5.8);
+    if (cinematic) {
+      if (cinema.spell === "blackhole") goal.set(11, 6, p.z * 0.25);
+      else if (cinema.spell === "phoenix")
+        goal.set(p.x + 5, 3.5, p.z + sign * 5);
+      else goal.set(8, 6, p.z - sign * 3);
+    }
+    camera.position.lerp(goal, 1 - Math.exp(-dt * 9));
+    if (cinematic) {
+      const target =
+        cinema.spell === "phoenix"
+          ? new T.Vector3(p.x, 1.5, p.z)
+          : new T.Vector3(0, cinema.spell === "meteor" ? 5 : 2, -p.z * 0.5);
+      camera.lookAt(target);
+    } else if (viewMode === "first")
+      camera.rotation.set(lookPitch, (me.side ? Math.PI : 0) + lookYaw, 0);
+    else {
+      camera.lookAt(p.x, 1.6, p.z - sign * 12);
+      camera.rotation.y += lookYaw;
+      camera.rotation.x += lookPitch;
+    }
+    hands.root.visible =
+      viewMode === "first" &&
+      !cinematic &&
+      me.health > 0 &&
+      phase === "active" &&
+      !lookMode;
+    hands.update(now, activeSpell, now - castAt, 0);
   } else {
-    camera.position.set(17, 10, 19);
+    camera.position.set(29, 14, 38);
     camera.lookAt(0, 0, 0);
     hands.root.visible = false;
   }
   sky.position.copy(camera.position);
   world.update(now);
+  camera.updateMatrixWorld(true);
   if (loaded) {
     const display = started ? players : preview;
     sync(wizards, display, (p) => createWizard(p.color), dt);
     for (const [key, w] of wizards) {
       w.update(w.state, viewTime);
-      if (started && key === id) w.root.visible = false;
+      if (started && key === id && viewMode === "first" && !cinematic)
+        w.root.visible = false;
     }
     sync(shots, shotStates, (b) => createShot(b.spell, b.dragon), dt);
     for (const b of shots.values()) {
@@ -681,6 +781,48 @@ function frame(stamp) {
         { ...e.state, health: 100, shield: 0, freeze: 0, castAt: -10 },
         viewTime,
       );
+    sync(fields, fieldStates, (f) => createField(f), dt);
+    for (const f of fields.values()) f.update(f.state, viewTime);
+    const gunStates = players
+      .filter(
+        (p) =>
+          ["pistol", "shotgun", "rocket"].includes(p.castSpell) &&
+          viewTime - p.castAt < 2 &&
+          p.health > 0,
+      )
+      .map((p) => ({ ...p, gun: p.castSpell }));
+    for (const p of gunStates) {
+      let gun = guns.get(p.id);
+      if (!gun || gun.spell !== p.gun) {
+        if (gun) {
+          scene.remove(gun.root);
+          gun.dispose();
+        }
+        gun = createGun(p.gun);
+        gun.spell = p.gun;
+        guns.set(p.id, gun);
+        scene.add(gun.root);
+      }
+      const first = p.id === id && viewMode === "first" && !cinematic;
+      if (first) {
+        gun.root.position
+          .set(0.3, -0.3, -0.75)
+          .applyMatrix4(camera.matrixWorld);
+        gun.root.quaternion.copy(camera.quaternion);
+        gun.root.scale.setScalar(p.gun === "pistol" ? 0.45 : 0.75);
+      } else {
+        gun.root.position.set(p.x + 0.3, 1.45, p.z - Math.cos(p.yaw) * 0.65);
+        gun.root.rotation.set(0, p.yaw, 0);
+        gun.root.scale.setScalar(p.gun === "pistol" ? 0.65 : 1.25);
+      }
+      gun.update(viewTime - p.castAt);
+    }
+    for (const [key, g] of guns)
+      if (!gunStates.some((p) => p.id === key)) {
+        scene.remove(g.root);
+        g.dispose();
+        guns.delete(key);
+      }
     sync(dragons, dragonStates, (d) => createDragon(d.color), dt);
     for (const d of dragons.values()) {
       d.update(now);
@@ -717,6 +859,25 @@ function frame(stamp) {
   $("ward-status").textContent =
     "WARD " + Math.max(0, me.shield - elapsed).toFixed(1) + "s";
   $("freeze-status").hidden = me.freeze <= 0;
+  $("effect-status").textContent = [
+    me.silenced > 0 ? "SILENCED" : "",
+    me.poison > 0 ? "POISONED" : "",
+    me.phased > 0 ? "PHASED" : "",
+    me.phoenix > 0 ? "PHOENIX READY" : "",
+    me.prism > 0 ? "PRISM" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const danger = fieldStates.filter(
+    (f) =>
+      f.target === id &&
+      f.owner !== id &&
+      ["meteor", "lightning", "storm"].includes(f.spell),
+  );
+  $("danger").hidden = !danger.length;
+  if (danger.length)
+    $("danger").textContent =
+      SPELLS[danger[0].spell].name.toUpperCase() + " · SHIELD OR PHASE";
   $("freeze-status").textContent =
     "FROZEN " + Math.max(0, me.freeze - elapsed).toFixed(1) + "s";
   $("you-score").textContent = wins[me.side || 0];
@@ -746,7 +907,7 @@ function frame(stamp) {
 }
 $("play").disabled = true;
 requestAnimationFrame(frame);
-Promise.all([loadWizard(), loadDragon()])
+Promise.all([loadWizard(), loadDragon(), loadGuns()])
   .then(() => {
     loaded = true;
     preview = PLATFORMS.map((p, i) => ({
@@ -768,3 +929,47 @@ Promise.all([loadWizard(), loadDragon()])
     console.error(error);
     toast("Wizard model unavailable. Please reload.");
   });
+
+$("view").onclick = () => {
+  viewMode = viewMode === "first" ? "third" : "first";
+  settings();
+};
+$("rune-color").oninput = (e) => {
+  runeColor = e.target.value;
+  settings();
+  send({ type: "preferences", runeColor });
+};
+$("cinematics").onchange = (e) => {
+  cinemaEnabled = e.target.checked;
+  if (!cinemaEnabled) cinema = null;
+  settings();
+};
+$("skip-cinema").onclick = () => (cinema = null);
+$("options").onclick = () => {
+  cancelDrawing();
+  $("settings-panel").showModal();
+};
+$("close-settings").onclick = () => $("settings-panel").close();
+$("book").onclick = () => {
+  cancelDrawing();
+  buildBook();
+  $("spellbook").showModal();
+};
+$("close-book").onclick = () => $("spellbook").close();
+function buildBook() {
+  $("book-grid").replaceChildren();
+  for (const id of SPELL_IDS) {
+    const s = SPELLS[id],
+      available = me.spells.includes(id),
+      card = document.createElement("article");
+    card.style.setProperty("--spell", hex(s.color));
+    card.className = "book-spell" + (available ? " available" : "");
+    card.innerHTML = `<div class="book-label"><span>${"◆".repeat(s.tier)}</span><small>${available ? "THIS ROUND" : "IN SPELL POOL"}</small></div>${runeSvg(id)}<h3>${s.name}</h3><p>${s.description}</p><small>${s.cost} MANA · ${s.cooldown}s RECOVERY</small><p class="rune-instruction">${RUNES[id].hint}</p><button type="button" ${available ? "" : "disabled"}>SHOW GUIDE</button>`;
+    card.querySelector("button").onclick = () => {
+      select(me.spells.indexOf(id));
+      $("rune-guide").hidden = false;
+      $("spellbook").close();
+    };
+    $("book-grid").append(card);
+  }
+}

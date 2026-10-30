@@ -6,7 +6,7 @@ import { createGameServer } from "../server.js";
 import { sampleRune } from "../public/gestures.js";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn) {
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 650; i++) {
     if (fn()) return;
     await wait(10);
   }
@@ -93,10 +93,8 @@ test("raw clicks, wrong patterns and movement spoofing fail; valid drawn spell s
   await wait(100);
   assert.equal(p.mana, 100);
   assert.equal(p.x, 0);
-  assert.equal(p.z, 7);
-  a.ws.send(
-    JSON.stringify({ type: "cast", slot: 0, stroke: sampleRune("fireball") }),
-  );
+  assert.equal(p.z, 19);
+  a.ws.send(JSON.stringify({ type: "cast", stroke: sampleRune("fireball") }));
   await until(() =>
     b.events.some((e) =>
       e.events?.some((e) => e.type === "cast" && e.owner === a.id),
@@ -122,4 +120,65 @@ test("oversized socket messages are rejected without taking down other duels", a
   const [code] = await closed;
   assert.equal(code, 1009);
   assert.equal((await fetch(base + "/health")).status, 200);
+});
+
+test("automatic drawing ignores a supplied slot; drawing color and slot-free strokes synchronize", async (t) => {
+  const { g, connect } = await fixture(t),
+    a = await connect(),
+    room = g.arena,
+    b = await connect({ room: room.code });
+  room.phase = "active";
+  room.readyAt = 0;
+  const p = room.players.get(a.id);
+  p.spells = ["shield", "fireball", "heal", "pistol", "meteor"];
+  p.selected = 0;
+  a.ws.send(JSON.stringify({ type: "preferences", runeColor: "#5fffd3" }));
+  a.ws.send(
+    JSON.stringify({
+      type: "drawing",
+      stroke: sampleRune("pistol").slice(0, 40),
+    }),
+  );
+  await until(() => p.drawing?.points?.length === 40);
+  assert.equal(p.runeColor, "#5fffd3");
+  a.ws.send(
+    JSON.stringify({ type: "cast", slot: 0, stroke: sampleRune("pistol") }),
+  );
+  await until(() => p.castSpell === "pistol");
+  assert.ok(p.cooldowns.pistol > room.time);
+  assert.equal(p.shield, 0);
+  await until(() =>
+    b.events.some((e) =>
+      e.players?.some(
+        (q) =>
+          q.id === p.id &&
+          q.runeColor === "#5fffd3" &&
+          q.castSpell === "pistol",
+      ),
+    ),
+  );
+  a.ws.send(
+    JSON.stringify({ type: "preferences", runeColor: { toString: 0 } }),
+  );
+  a.ws.send(
+    JSON.stringify({ type: "preferences", runeColor: "red;position:fixed" }),
+  );
+  await wait(50);
+  assert.equal(p.runeColor, "#5fffd3");
+  room.startRound();
+  assert.equal(p.runeColor, "#5fffd3");
+});
+test("gun summons serve the previously supplied models through the compressed asset routes", async (t) => {
+  const { base } = await fixture(t);
+  for (const id of ["pistol", "shotgun", "rocket"]) {
+    const r = await fetch(base + "/models/guns/" + id + ".json", {
+      headers: { "Accept-Encoding": "gzip" },
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-encoding"), "gzip");
+    const j = await r.json();
+    assert.ok(j.geometries.length);
+    assert.ok(j.object.userData.source);
+    assert.ok(j.object.userData.sha256);
+  }
 });

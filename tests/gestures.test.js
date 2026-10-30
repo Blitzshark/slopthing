@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SPELL_IDS } from "../public/spells.js";
-import { recognizeRune, sampleRune } from "../public/gestures.js";
-test("five different runes accept mouse/touch scale, modest rotation and drawing direction", () => {
+import { recognizeRune, sampleRune, identifyRune } from "../public/gestures.js";
+test("25 different runes accept mouse/touch scale, modest rotation and drawing direction", () => {
   for (const id of SPELL_IDS) {
     const points = sampleRune(id);
     assert.ok(recognizeRune(id, points).ok, id);
@@ -18,19 +18,22 @@ test("five different runes accept mouse/touch scale, modest rotation and drawing
   }
 });
 test("other spell patterns, taps, unfinished shapes, random scribbles and malicious points are rejected", () => {
-  for (const id of SPELL_IDS)
-    for (const other of SPELL_IDS)
-      if (id !== other)
-        assert.equal(
-          recognizeRune(id, sampleRune(other)).ok,
-          false,
-          id + " vs " + other,
-        );
+  for (const id of SPELL_IDS) {
+    assert.equal(identifyRune(sampleRune(id)).id, id);
+    assert.equal(
+      identifyRune(
+        sampleRune(id),
+        SPELL_IDS.filter((other) => other !== id),
+      ).ok,
+      false,
+      id + " unavailable rune must never become an available weaker spell",
+    );
+  }
   for (const points of [
     [],
     [[0, 0]],
     Array(50).fill([0.5, 0.5]),
-    Array(100).fill([0.2, 0.4]),
+    Array(200).fill([0.2, 0.4]),
     [[Infinity, 1]],
     { toString: 0 },
   ])

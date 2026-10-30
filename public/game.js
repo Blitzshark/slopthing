@@ -46,6 +46,11 @@ const camera = new T.PerspectiveCamera(
   260,
 );
 scene.add(camera);
+// Keep the light count unchanged when a scoped view hides a viewmodel.
+const weaponFill = new T.PointLight(0xb4ceec, 0.65, 1.5);
+weaponFill.name = "Persistent weapon fill";
+weaponFill.position.set(-0.4, 0.25, 0.05);
+camera.add(weaponFill);
 camera.rotation.order = "YXZ";
 const pmrem = new T.PMREMGenerator(renderer),
   room = new RoomEnvironment();
@@ -1008,6 +1013,7 @@ function press(code, down, event) {
       if (binds.has(action, code))
         equipWeapon(player.slots?.[slot] || trainingSlots[slot]);
     if (binds.has("shotgun", code) && !player.slots) equipWeapon("shotgun");
+    if (binds.has("rpg", code) && !player.slots) equipWeapon("rpg");
     if (binds.has("interact", code)) {
     }
   }
@@ -1476,7 +1482,7 @@ function frame(stamp) {
     $("weapon-icon").dataset.weapon = displayWeapon;
     $("weapon-icon").setAttribute("aria-label", hudSpec.name + " silhouette");
     const icons = {
-      grenade: "M66 23h48l15 16v24H54V39l12-16 6-13h36v10H72v3z",
+      rpg: "M8 26h155v17H82l-8 18H61l4-18H8zM29 15h15v11H29z",
       pistol: "M18 12h141v24H94l-5 8H69L57 66H29l15-39H18z",
       akm: "M4 22h25l12-8h59v-4h7v9h56v-5h5v11h10v6h-63l-9 8h-9l8 22-14 5-14-29H65l-3 18H49l4-20H28L4 48z",
       sniper:
@@ -1502,12 +1508,13 @@ function frame(stamp) {
       (player.slots || trainingSlots).join(":") +
       ":" +
       selectedWeapon +
-      ["pistol", "akm", "sniper", "shotgun"]
+      ["pistol", "akm", "sniper", "shotgun", "rpg"]
         .map((a) => binds.label(a))
         .join(":");
   if (inventory.dataset.signature !== signature) {
     inventory.dataset.signature = signature;
     inventory.replaceChildren();
+    inventory.style.setProperty("--slots", (player.slots || WEAPON_IDS).length);
     for (const [slot, weapon] of (player.slots || WEAPON_IDS).entries()) {
       const button = document.createElement("button");
       button.className = weapon === selectedWeapon ? "selected" : "";
@@ -1516,7 +1523,7 @@ function frame(stamp) {
         rounds = document.createElement("small");
       key.className = "inventory-key";
       key.textContent = binds.label(
-        ["pistol", "akm", "sniper", "shotgun"][slot],
+        ["pistol", "akm", "sniper", "shotgun", "rpg"][slot],
       );
       name.textContent = WEAPONS[weapon].name;
       rounds.className = "inventory-ammo";

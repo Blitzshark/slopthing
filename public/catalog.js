@@ -61,7 +61,13 @@ export const BUNDLE = [
     zoom,
   }),
 );
-export const WEAPON_IDS = Object.freeze(["pistol", "akm", "sniper", "shotgun"]);
+export const WEAPON_IDS = Object.freeze([
+  "pistol",
+  "akm",
+  "sniper",
+  "shotgun",
+  "rpg",
+]);
 export const weaponCategory = (id) =>
   BUNDLE.find((w) => w.id === id)?.category ||
   { pistol: "Pistol", akm: "Assault", sniper: "Sniper", shotgun: "Shotgun" }[

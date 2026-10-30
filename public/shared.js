@@ -5,6 +5,23 @@ import { collide } from "./training.js";
 export const STEP = 1 / 60;
 export const SIZE = 80;
 export const WEAPONS = Object.freeze({
+  rpg: Object.freeze({
+    name: "RPG-26",
+    caliber: "72.5 MM",
+    magazine: 1,
+    reserve: 9999,
+    damage: 100,
+    interval: 1.5,
+    reload: 3.4,
+    bulletSpeed: 28,
+    range: 140,
+    automatic: false,
+    explosive: true,
+    blast: 6,
+    zoom: 2.5,
+    ads: 0.28,
+    recoil: 2,
+  }),
   pistol: Object.freeze({
     name: "PISTOL",
     caliber: "9 × 19 MM",

@@ -2280,3 +2280,21 @@ body.lobby.playing #lobby-panel {
   color: #b4c6cf;
   line-height: 1.6;
 }
+
+/* A wider clear aperture and a fine center point for the launcher. */
+#scope-overlay[data-kind="ballistic"] {
+  --scope-radius: min(40vh, 46vw);
+}
+#scope-overlay[data-kind="ballistic"] .scope-cross {
+  width: min(80vh, 92vw);
+  height: min(80vh, 92vw);
+}
+
+#inventory-strip {
+  grid-template-columns: repeat(var(--slots, 3), minmax(0, 1fr));
+}
+body.scoped #inventory-strip,
+body.scoped #ultimate-hud {
+  visibility: hidden;
+  pointer-events: none;
+}

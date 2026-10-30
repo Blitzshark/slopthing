@@ -447,18 +447,20 @@ test("active long guns preserve the complete supplied Mossberg and Quaternius me
     );
   }
 });
-test("active firearm catalog contains exactly four weapons; archived assets stay intact", async () => {
+test("active firearm catalog contains exactly five weapons; archived assets stay intact", async () => {
   const { BUNDLE, WEAPON_IDS } = await import("../public/catalog.js"),
     { readFile } = await import("node:fs/promises");
   assert.deepEqual([...WEAPON_IDS].sort(), [
     "akm",
     "pistol",
+    "rpg",
     "shotgun",
     "sniper",
   ]);
   assert.deepEqual(Object.keys(WEAPONS).sort(), [
     "akm",
     "pistol",
+    "rpg",
     "shotgun",
     "sniper",
   ]);

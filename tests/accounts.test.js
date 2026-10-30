@@ -84,10 +84,11 @@ test("camo unlocks, duplicates and equipment are independent for every weapon", 
     assert.equal(s.openCrate(a.id, () => 9999, "akm").duplicate, false);
     assert.equal(s.openCrate(a.id, () => 9999, "pistol").duplicate, true);
     assert.notEqual(s.openCrate(a.id, () => 9800, "pistol").item, "bazooka");
-    assert.throws(
-      () => s.openCrate(a.id, () => 9800, "rpg"),
-      /Choose a firearm/,
-    );
+    assert.equal(s.openCrate(a.id, () => 9800, "rpg").item, "bazooka");
+    s.equip(a.id, "bazooka", "rpg");
+    assert.equal(s.profile(a.id).models.rpg, "bazooka");
+    s.equip(a.id, "steel", "rpg");
+    assert.equal(s.profile(a.id).models.rpg, undefined);
     assert.throws(() => s.equip(a.id, "bazooka", "pistol"), /not owned/);
   } finally {
     s.close();

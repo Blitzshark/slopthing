@@ -1,4 +1,10 @@
 export const ULTIMATES = Object.freeze({
+  rpg: {
+    name: "STORM SALVO",
+    description: "Launch three homing rockets toward visible enemies.",
+    duration: 3,
+    kind: "salvo",
+  },
   pistol: {
     name: "TARGET EXECUTION",
     description: "Six guided critical shots against visible enemies.",

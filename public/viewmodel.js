@@ -19,6 +19,8 @@ export async function loadPistol() {
       "human",
       "sniper",
       "shotgun",
+      "rpg",
+      "bazooka",
       "missile",
       "c4",
       "truck",
@@ -601,9 +603,6 @@ export function createViewmodel(camera) {
     swayX = 0,
     swayY = 0,
     previousUpdate = 0;
-  const rim = new T.PointLight(0xb4ceec, 0.65, 1.5);
-  rim.position.set(-0.4, 0.25, 0.05);
-  root.add(rim);
   const api = {
     root,
     get muzzle() {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.2
+
+- Moved the viewmodel fill light onto the camera so hiding a gun for scoped aiming no longer changes the scene light count or triggers first-scope lighting shader variants. Spectator viewmodels no longer introduce their own lights.
+- Restored RPG-26/bazooka as the fifth active gun, including randomized spawns, bots, Gunsmith, launcher reload and Storm Salvo. Training selection defaults to 5. Other removed guns and grenades remain unavailable.
+- Restored the RPG-only Creative Bazooka Epic model skin at its existing 1% crate chance, with Gunsmith equip and saved ownership.
+- Widened the launcher scope aperture, removed its glass disk, added a fine center dot and unlabeled hold marks, and hid the inventory strip while scoped. Both launcher appearances use the same clear 2.5× view.
+- Fixed the training inventory to lay out all five guns in one row. Added launcher scope geometry, server explosion and skin ownership/equip checks; browser checks confirm no new shader programs on first sniper zoom.
+
 ## 3.5.1
 
 - Restricted active weapons to pistol, AKM, sniper and shotgun across player equipment, bot rolls, Gunsmith, crates and server validation. Removed the frag slot and grenade/unused gun model downloads; archived assets and older account inventory remain stored.

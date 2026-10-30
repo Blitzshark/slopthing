@@ -82,6 +82,11 @@ export function solveArm(
   hand.updateWorldMatrix(false, true);
 }
 export const INSPECTS = {
+  rpg: {
+    name: "Launcher check",
+    duration: 2.1,
+    angles: [-0.025, -0.08, 0.035],
+  },
   pistol: {
     name: "Side check",
     duration: 1.65,

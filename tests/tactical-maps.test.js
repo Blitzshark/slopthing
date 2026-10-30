@@ -20,7 +20,7 @@ test("all combat maps retain navigable routes from both spawns to both bomb site
   }
 });
 test("removed equipment cannot be equipped and sniper retains real magnified sight behavior", () => {
-  for (const id of ["knife", "axe", "flash", "grenade", "rpg", "mpx"]) {
+  for (const id of ["knife", "axe", "flash", "grenade", "mpx"]) {
     assert.equal(WEAPONS[id], undefined);
     assert.equal(canEquip({ slots: ["pistol", "akm", "rpg"] }, id), false);
   }
@@ -95,4 +95,31 @@ test("warehouse and raised arcade provide real walkable interiors with height-aw
     wallHit({ x: 7, y: 4, z: 2 }, { x: 0, y: 0, z: 1 }, 16, [roof]),
     null,
   );
+});
+
+test("restored launcher uses magnified aiming with an open, glass-free scope tube", async () => {
+  const { attachmentModel } = await import("../public/weapon-parts.js");
+  const optic = attachmentModel(
+    "rpg",
+    {},
+    { x: 0, y: 0.1, z: -0.3 },
+    weaponPose("rpg"),
+  ).group;
+  const housing = optic.getObjectByName("Open scope housing");
+  assert.ok(housing);
+  assert.equal(housing.geometry.parameters.openEnded, true);
+  const glass = [];
+  optic.traverse((o) => {
+    if (
+      o.isMesh &&
+      (Array.isArray(o.material) ? o.material : [o.material]).some(
+        (m) => m.transparent,
+      )
+    )
+      glass.push(o);
+  });
+  assert.equal(glass.length, 0);
+  assert.equal(WEAPONS.rpg.zoom, 2.5);
+  assert.equal(WEAPONS.rpg.explosive, true);
+  assert.equal(canEquip({ slots: ["rpg", "pistol", "akm"] }, "rpg"), true);
 });

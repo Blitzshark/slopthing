@@ -129,8 +129,8 @@ test("every weapon has a distinct server-validated ultimate and cannot spend an 
     a = await client(port),
     p = game.players.get(a.id);
   assert.deepEqual(Object.keys(ULTIMATES).sort(), Object.keys(WEAPONS).sort());
-  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 4);
-  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.kind)).size, 4);
+  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.name)).size, 5);
+  assert.equal(new Set(Object.values(ULTIMATES).map((u) => u.kind)).size, 5);
   assert.equal(game.activateUltimate(p), false);
   for (const id of Object.keys(ULTIMATES)) {
     Object.assign(p, {
@@ -253,7 +253,7 @@ test("removed guns and grenade cannot be equipped or activate an ultimate", asyn
   const { game, port } = await fixture(t),
     c = await client(port),
     p = game.players.get(c.id);
-  for (const weapon of ["grenade", "rpg", "rev44", "mpx", "mdr", "p226"]) {
+  for (const weapon of ["grenade", "rev44", "mpx", "mdr", "p226"]) {
     command(c, { weapon });
     await until(() => p.seq === c.seq);
     assert.equal(p.weapon, "pistol");
@@ -264,7 +264,31 @@ test("removed guns and grenade cannot be equipped or activate an ultimate", asyn
   assert.deepEqual(Object.keys(WEAPONS).sort(), [
     "akm",
     "pistol",
+    "rpg",
     "shotgun",
     "sniper",
   ]);
+});
+
+test("restored RPG fires one rocket and damages a range dummy on explosion", async (t) => {
+  const { game, port } = await fixture(t),
+    c = await client(port),
+    p = game.players.get(c.id),
+    dummy = game.entities.get("dummy-1");
+  Object.assign(p, {
+    x: -13,
+    z: -3,
+    weapon: "rpg",
+    ammo: 1,
+    inventory: {},
+    nextFire: 0,
+  });
+  command(c, { weapon: "rpg", fire: true, pitch: Math.atan2(-0.75, 5) });
+  await until(() => c.events.some((e) => e.type === "explosion"));
+  assert.equal(p.ammo, 0);
+  assert.equal(dummy.health, 0);
+  assert.equal(
+    c.events.filter((e) => e.type === "shot" && e.weapon === "rpg").length,
+    1,
+  );
 });

@@ -76,7 +76,10 @@ export function attachmentModel(
       }
       const lens = new T.Mesh(new T.CircleGeometry(0.024, 24), glass);
       lens.position.set(0, height, -0.06 + length / 2 + 0.002);
-      g.add(lens);
+      if (id !== "rpg") g.add(lens);
+      else {
+        lens.geometry.dispose();
+      }
     }
   }
   const optic = new T.Group();

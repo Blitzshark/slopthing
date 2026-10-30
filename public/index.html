@@ -3,415 +3,123 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#171b1e" />
-    <title>Placeholder</title>
+    <meta name="theme-color" content="#101829" />
+    <title>Wizard Riot</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
       { "imports": { "three": "/vendor/three.js" } }
     </script>
   </head>
-  <body class="lobby menu-open" data-menu-tab="home">
-    <canvas id="game" aria-label="First person shooter"></canvas>
-    <section id="main-menu" aria-label="Main menu">
-      <header class="menu-navigation">
-        <button id="menu-brand" type="button" aria-label="Main menu">
-          PLACEHOLDER<span>//</span>
-        </button>
-        <nav aria-label="Main navigation">
-          <button id="menu-play" type="button">PLAY</button>
-          <button id="menu-inventory" type="button">INVENTORY</button>
-          <button id="menu-store" type="button">SKIN CRATES</button>
-          <button id="menu-settings" type="button" aria-label="Settings">
-            SETTINGS
-          </button>
-        </nav>
-        <button id="menu-account" type="button">SIGN IN</button>
-      </header>
-      <section id="menu-home">
-        <p class="menu-eyebrow">MULTIPLAYER · RANDOM LOADOUTS</p>
-        <h1>READY FOR<br />THE NEXT ROUND.</h1>
-        <p class="menu-intro">
-          Three weapons. A fresh loadout every spawn.<br />Choose your mode and
-          join the server.
-        </p>
-        <button id="menu-find-match" class="menu-primary" type="button">
-          PLAY <span aria-hidden="true">&gt;</span>
-        </button>
-        <div class="menu-secondary">
-          <button id="menu-practice" type="button">PRACTICE RANGE</button
-          ><button id="menu-watch" type="button">WATCH MATCH</button>
-        </div>
-      </section>
-      <aside class="menu-profile">
-        <div class="menu-avatar" aria-hidden="true">P</div>
-        <p id="menu-session-label">PLAY WITHOUT AN ACCOUNT</p>
-        <h2 id="menu-player-name">GUEST</h2>
-        <hr />
-        <span class="menu-status-dot"></span
-        ><strong id="menu-server-status">CONNECTING…</strong>
-        <p id="menu-online-count">1 PLAYER ONLINE</p>
-        <small id="menu-online-names">Bots fill empty match slots.</small>
-      </aside>
-      <div class="menu-showcase-caption">
-        <span>YOUR LOADOUT</span
-        ><strong id="menu-showcase-weapon">PISTOL</strong
-        ><small>Change your weapon and skin in Inventory</small>
-      </div>
-      <footer class="menu-footer">
-        <span>PLACEHOLDER <b>3.6</b></span
-        ><span>TEAM DEATHMATCH / SECURE / BOMB</span>
-      </footer>
-    </section>
-    <button id="return-main-menu" type="button" hidden>MAIN MENU</button>
-    <aside id="radar-panel">
-      <canvas
-        id="radar"
-        width="180"
-        height="180"
-        aria-label="Tactical minimap"
-      ></canvas
-      ><span id="radar-label"></span><small>YOU · TEAM · A / B</small>
-    </aside>
-    <div id="match-top">
-      <span id="blue-score">0</span>
-      <div>
-        <strong id="round-mode">TEAM DEATHMATCH</strong
-        ><b id="round-time">2:00</b
-        ><small id="round-condition">2 MINUTES · FIRST TO 50 TEAM KILLS</small>
-      </div>
-      <span id="red-score">0</span>
-    </div>
-    <button id="open-account" type="button">SIGN IN</button
-    ><button id="open-crates" type="button">SKIN CRATES</button
-    ><button id="leave-round" type="button" hidden>RETURN TO LOBBY</button>
-    <section id="lobby-panel">
-      <h1>PLAY</h1>
-      <p class="range-help">
-        Select a mode and map for the next match. Join the current match at any
-        time.
-      </p>
-      <h2 class="vote-heading">NEXT MATCH VOTE</h2>
-      <p id="lobby-mode">CHOOSE THE NEXT MODE</p>
-      <div class="mode-buttons">
-        <button id="mode-tdm" type="button">TEAM DEATHMATCH</button
-        ><button id="mode-secure" type="button">SECURE</button
-        ><button id="mode-bomb" type="button">BOMB</button>
-      </div>
-      <div id="map-vote"></div>
-      <button id="spectate-match" type="button">SPECTATE MATCH</button
-      ><button id="join-round" type="button">JOIN ROUND</button>
-      <small id="mode-help"></small>
-    </section>
-    <section id="spectator-panel">
-      <strong id="spectator-name">WAITING FOR PLAYERS</strong>
-      <div>
-        <button id="spectate-prev" type="button" aria-label="Previous player">
-          ‹</button
-        ><select id="spectate-player" aria-label="Spectate player"></select
-        ><button id="spectate-next" type="button" aria-label="Next player">
-          ›
-        </button>
-      </div>
-      <button id="spectate-camera" type="button">THIRD PERSON</button
-      ><small id="spectator-help"></small>
-    </section>
-    <div id="secure-status" hidden></div>
-    <div id="bomb-status" hidden></div>
-    <div id="map-label"></div>
-    <div id="inventory-strip" aria-label="Spawn inventory"></div>
-    <div id="communications">
-      <button id="voice-toggle" type="button">ENABLE VOICE</button
-      ><button id="quick-toggle" type="button">QUICK COMMANDS · H</button
-      ><small id="voice-status"></small>
-      <div id="quick-menu" hidden></div>
-      <div id="radio-feed" aria-live="polite"></div>
-    </div>
-    <div id="nuke-warning" hidden></div>
-    <div id="blind-overlay" aria-hidden="true"></div>
-    <div id="nuke-flash" aria-hidden="true"></div>
-    <div id="round-ready" role="status" hidden>
-      <span>GET READY</span><b>3</b>
-    </div>
-    <section id="round-result" hidden>
-      <h2 id="round-winner"></h2>
-      <p id="round-reason"></p>
-      <div id="round-scoreboard"></div>
-      <div id="result-map-vote"></div>
-    </section>
-    <section id="ultimate-hud">
-      <div>
-        <strong id="ultimate-name">ULTIMATE</strong
-        ><span id="ultimate-key">G · 0%</span>
-      </div>
-      <div class="ultimate-track"><i id="ultimate-fill"></i></div>
-      <small id="ultimate-description"></small><span id="ultimate-state"></span
-      ><button id="activate-ultimate" type="button" disabled>ACTIVATE</button
-      ><button id="launch-nuke" type="button" hidden>N · LAUNCH NUKE</button>
-    </section>
-    <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div id="hitmarker" aria-hidden="true">×</div>
-    <div id="prompt">
-      <span id="prompt-title">CLICK TO PLAY</span
-      ><small>WASD MOVE &nbsp; · &nbsp; MOUSE LOOK</small>
-    </div>
-    <div id="zone"></div>
-    <div id="connection" role="status"></div>
-    <div id="damage" aria-hidden="true"></div>
-    <div id="hud" aria-label="Health and ammunition">
-      <div class="health-label">HEALTH <span id="health-value">100</span></div>
-      <div class="health-track"><div id="health-fill"></div></div>
-      <div class="weapon-row">
-        <svg
-          id="weapon-icon"
-          viewBox="0 0 180 70"
-          aria-label="Pistol silhouette"
-        >
-          <path d="M18 12h141v24H94l-5 8H69L57 66H29l15-39H18z" />
-          <path
-            d="M76 38h20v14H80l-4-5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="5"
-          />
-        </svg>
-        <div class="ammo">
-          <span id="ammo">12</span><span class="separator">/</span
-          ><span class="reserve">9999<span class="plus">+</span></span>
-        </div>
-      </div>
-      <div class="weapon-caption">
-        <span id="weapon-name">PISTOL</span
-        ><span id="weapon-status">9 × 19 MM</span>
-      </div>
-    </div>
-    <div id="controls">
-      R RELOAD &nbsp;&nbsp; I INSPECT &nbsp;&nbsp; RMB AIM &nbsp;&nbsp; SHIFT
-      SPRINT &nbsp;&nbsp; C CROUCH &nbsp;&nbsp; SPACE JUMP
-    </div>
-    <button id="open-keybinds" type="button">SETTINGS</button>
-    <button id="open-gunsmith" type="button">GUNSMITH · B</button>
-    <div id="scope-overlay" aria-hidden="true">
-      <div class="scope-cross">
-        <svg
-          class="ballistic-reticle"
-          viewBox="-100 -100 200 200"
-          aria-hidden="true"
-        >
-          <g
-            fill="none"
-            stroke="currentColor"
-            stroke-width=".8"
-            vector-effect="non-scaling-stroke"
-          >
-            <path
-              d="M-85 0H-12M12 0H85M0-85V-12M0 12V22M-7 22H7M0 22V40M-11 40H11M0 40V58M-15 58H15"
-            />
-          </g>
-          <circle r=".6" fill="#bc3d2c" stroke="#fff9" stroke-width=".2" />
-          <text
-            x="0"
-            y="87"
-            text-anchor="middle"
-            fill="currentColor"
-            font-size="6"
-            font-family="monospace"
-          >
-            2.5×
-          </text>
-        </svg>
-      </div>
-    </div>
-    <dialog id="gunsmith" aria-labelledby="gunsmith-title">
-      <header>
-        <h1 id="gunsmith-title">GUNSMITH</h1>
-        <button id="toggle-armory" type="button">CHANGE WEAPON</button
-        ><button id="close-gunsmith" type="button">CLOSE</button>
-      </header>
-      <div class="gunsmith-layout">
-        <aside class="weapon-armory">
-          <select id="weapon-filter" aria-label="Weapon category">
-            <option>All</option>
-            <option>Assault</option>
-            <option>SMG</option>
-            <option>Marksman</option>
-            <option>Sniper</option>
-            <option>Shotgun</option>
-            <option>Pistol</option>
-            <option>Launcher</option>
-          </select>
-          <nav id="gunsmith-weapons" aria-label="Weapons"></nav>
-        </aside>
-        <main class="weapon-workbench">
-          <div class="weapon-heading">
-            <span id="gunsmith-category"></span>
-            <h2 id="gunsmith-weapon-name"></h2>
-            <span>DRAG TO ROTATE · SCROLL TO ZOOM</span>
-          </div>
-          <canvas
-            id="weapon-preview"
-            aria-label="Weapon attachment preview"
-          ></canvas>
-          <div id="attachment-slots"></div>
-          <div id="attachment-options" hidden></div>
-        </main>
-        <section id="gunsmith-skins-panel" hidden aria-label="Weapon skins">
-          <header>
-            <h2 id="gunsmith-skin-heading">SKINS</h2>
-            <button id="close-skin-panel" type="button">ATTACHMENTS</button>
-          </header>
-          <p>
-            Preview a skin, then equip it on this weapon. Crates unlock more
-            skins.
-          </p>
-          <div id="gunsmith-skin-list"></div>
-          <footer>
-            <button id="gunsmith-open-crates" type="button">OPEN CRATES</button
-            ><button id="equip-skin" type="button">EQUIP SKIN</button>
-          </footer>
-        </section>
-        <aside class="build-stats">
-          <div id="attachment-count"></div>
-          <div id="attachment-stats"></div>
-          <div id="attachment-detail"></div>
-          <button id="reset-attachments" type="button">CLEAR BUILD</button>
-        </aside>
-      </div>
-      <footer>
-        <span id="attachment-status" role="status">Saved on this device</span
-        ><button id="browse-skins" type="button">SKINS</button
-        ><button id="equip-build" type="button">SAVE BUILD</button>
-      </footer>
-    </dialog>
-    <dialog id="account-dialog" aria-labelledby="account-title">
-      <header>
-        <h1 id="account-title">SIGN IN</h1>
-        <button id="close-account" type="button">CLOSE</button>
-      </header>
-      <nav id="auth-tabs" aria-label="Account action">
-        <button id="account-signin" type="button" aria-pressed="true">
-          SIGN IN</button
-        ><button id="account-switch" type="button" aria-pressed="false">
-          CREATE ACCOUNT
-        </button>
-      </nav>
-      <p id="account-help">Sign in with your existing username and password.</p>
-      <form id="account-form" action="/api/signin" method="post">
-        <label
-          >USERNAME<input
-            id="account-user"
-            name="username"
-            autocomplete="username"
-            minlength="3"
-            maxlength="20"
-            required /></label
-        ><label
-          >PASSWORD<input
-            id="account-password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            minlength="1"
-            maxlength="128"
-            required /></label
-        ><button id="account-submit" type="submit">SIGN IN</button>
-      </form>
-      <p id="account-error" role="alert"></p>
-      <div id="signed-in-panel" hidden>
-        <h2 id="account-username"></h2>
-        <p id="account-summary"></p>
-        <button id="account-signout" type="button">SIGN OUT</button>
-      </div>
-    </dialog>
-    <dialog id="crates-dialog" aria-labelledby="crates-title">
-      <header>
-        <h1 id="crates-title">WEAPON SKINS</h1>
-        <button id="close-crates" type="button">CLOSE</button>
-      </header>
-      <label class="skin-weapon-select" for="skin-weapon"
-        >WEAPON
-        <select id="skin-weapon"></select
-      ></label>
-      <p id="crate-weapon-caption"></p>
-      <div class="crate-toolbar">
-        <strong id="crate-balance"></strong
-        ><button id="open-crate" type="button">OPEN CRATE · 100 C</button>
-      </div>
-      <p>
-        Earn credits from enemy kills and completed rounds. Each crate contains
-        one weapon skin. Equip owned skins in Gunsmith.
-      </p>
-      <p class="crate-tiers">
-        COMMON 60% · UNCOMMON 25% · RARE 10% · EPIC 4% · LEGENDARY 1%
-      </p>
-      <details>
-        <summary>ALL DROP ODDS AND DUPLICATES</summary>
-        <div id="crate-odds"></div>
-        <p>
-          Duplicate returns: Common 15 C, Uncommon 25 C, Rare 40 C, Epic 75 C,
-          Legendary 100 C.
-        </p>
-      </details>
-      <section
-        id="crate-reel-window"
-        hidden
-        aria-label="Crate opening animation"
+  <body>
+    <canvas id="game" aria-label="Wizard arena"></canvas>
+    <div id="vignette"></div>
+    <div id="damage"></div>
+    <header id="topbar">
+      <a id="brand" href="/" aria-label="Wizard Riot home"
+        ><svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M20 3 35 31H5ZM8 31H33M15 18H25M20 12V24" /></svg
+        ><span>WIZARD <b>RIOT</b></span></a
       >
-        <div id="crate-reel-track"></div>
-        <i class="reel-pointer"></i>
-      </section>
-      <button id="skip-crate-reel" type="button" hidden>SKIP ANIMATION</button>
-      <div id="crate-result" role="status"></div>
-      <button id="manage-reward-skin" type="button">
-        EQUIP SKINS IN GUNSMITH
-      </button>
-      <h2>OWNED SKINS</h2>
-      <div id="skin-inventory"></div>
-    </dialog>
-    <dialog id="keybinds" aria-labelledby="keybinds-title">
-      <header>
-        <h1 id="keybinds-title">SETTINGS</h1>
-        <button id="close-keybinds" type="button" aria-label="Close settings">
-          CLOSE
-        </button>
-      </header>
-      <p>
-        Choose a binding, then press a key or mouse button. Conflicts swap
-        automatically.
-      </p>
-      <section id="graphics-settings" aria-labelledby="graphics-title">
-        <div>
-          <h2 id="graphics-title">GRAPHICS</h2>
-          <p>Changes apply immediately and save on this device.</p>
-        </div>
-        <label for="graphics-quality"
-          >QUALITY
-          <select id="graphics-quality">
-            <option value="high">HIGH</option>
-            <option value="low">LOW</option>
-          </select></label
-        >
-        <p class="graphics-help">
-          High: optimized shadows, lighting, clouds and weather. Low: shadows
-          and clouds off.
-        </p>
-        <p class="graphics-note">
-          Resolution adapts to sustained slow frames. Scoping uses the same
-          lightweight render path.
-        </p>
-        <span id="graphics-status" role="status">Saved automatically</span>
-      </section>
-      <h2 class="settings-controls-title">CONTROLS</h2>
-      <div class="binding-head">
-        <span>ACTION</span><span>PRIMARY</span><span>ALTERNATE</span>
+      <div id="match-info">
+        <span class="live-dot"></span><span id="online">CONNECTING</span><i></i
+        ><span id="clock">3:00</span><small>FIRST TO 15 KOs</small>
       </div>
-      <div id="binding-list"></div>
-      <footer>
-        <span id="binding-message" role="status">Saved on this device</span
-        ><button id="reset-keybinds" type="button">RESET DEFAULTS</button>
-      </footer>
-    </dialog>
-    <div id="respawn" role="status"></div>
+      <div class="top-actions">
+        <button id="audio" aria-label="Toggle sound" type="button">
+          SOUND ON</button
+        ><button id="quality" type="button">EFFECTS HIGH</button>
+      </div>
+    </header>
+    <section id="welcome">
+      <p class="eyebrow"><span></span> A MULTIPLAYER SPELL ARENA</p>
+      <h1>A LITTLE MAGIC.<br /><em>A LOT OF CHAOS.</em></h1>
+      <p class="intro">
+        Freeze a rival. Reflect their fireball.<br />Bring a dragon to a wizard
+        fight.
+      </p>
+      <div class="welcome-actions">
+        <label for="name">YOUR WIZARD NAME</label>
+        <div>
+          <input
+            id="name"
+            maxlength="18"
+            autocomplete="nickname"
+            value="Wanderer"
+          /><button id="play" type="button">
+            ENTER THE ARENA <span>→</span>
+          </button>
+        </div>
+      </div>
+      <div class="welcome-details">
+        <span><b>03</b> RANDOM SPELLS EACH SPAWN</span
+        ><span><b>05</b> WAYS TO CAUSE TROUBLE</span>
+      </div>
+      <div id="spell-preview" aria-label="Available spells"></div>
+      <small class="welcome-note"
+        >WASD to move · Mouse to aim · Space to jump<br />Players join live.
+        Bots keep the arena busy.</small
+      >
+    </section>
+    <div id="arena-title">
+      <span>THE SHATTERED</span><strong>OBSERVATORY</strong
+      ><small>FLOATING ARENA / FREE FOR ALL</small>
+    </div>
+    <div id="crosshair" hidden><i></i><b></b><i></i></div>
+    <section id="vitals" hidden>
+      <div class="vital-label">
+        <span>VITALITY</span><strong id="health">100</strong>
+      </div>
+      <div class="track"><span id="health-fill"></span></div>
+      <div class="vital-label mana-label">
+        <span>ARCANE ENERGY</span><strong id="mana">100</strong>
+      </div>
+      <div class="track mana"><span id="mana-fill"></span></div>
+    </section>
+    <section
+      id="spells"
+      hidden
+      aria-label="Your random spell loadout"
+    ></section>
+    <div id="selected-help" hidden></div>
+    <div id="cast-hint" hidden>
+      LEFT CLICK <b>CAST</b><i></i>RIGHT MOUSE <b>DRAW A RUNE</b>
+    </div>
+    <div id="combat-stats" hidden>
+      <b id="kills">0</b><span>KOs</span><small id="deaths">0 FALLS</small>
+    </div>
+    <div id="kill-feed" aria-live="polite"></div>
+    <div id="toast" role="status"></div>
+    <button id="resume" type="button" hidden>
+      RETURN TO CASTING <span>Click to capture mouse</span>
+    </button>
+    <section id="death" hidden>
+      <span>MAGIC GOT A LITTLE OUT OF HAND</span>
+      <h2>BACK IN <b id="respawn">3</b></h2>
+      <p>A fresh set of spells is on the way.</p>
+    </section>
+    <section id="result" hidden>
+      <span>THE ARENA HAS SPOKEN</span>
+      <h2 id="winner"></h2>
+      <p>
+        Next round in <b id="round-reset">7</b>s · Fresh spells for everyone
+      </p>
+    </section>
+    <section id="scoreboard" hidden>
+      <h2>THE SPELLCASTERS</h2>
+      <div id="scores"></div>
+      <small>HOLD TAB TO VIEW</small>
+    </section>
+    <canvas id="rune" hidden aria-label="Rune drawing"></canvas>
+    <div id="rune-label" hidden>DRAW YOUR RUNE · RELEASE TO CAST</div>
+    <footer id="controls">
+      <span>WASD <b>MOVE</b></span
+      ><span>SPACE <b>JUMP</b></span
+      ><span>SHIFT <b>SPRINT</b></span
+      ><span>1 / 2 / 3 <b>SELECT SPELL</b></span
+      ><span>TAB <b>SCORES</b></span
+      ><span>ESC <b>FREE MOUSE</b></span>
+    </footer>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

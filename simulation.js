@@ -1,17 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { SPELLS, randomSpells } from "./public/spells.js";
+import { recognizeRune, sampleRune } from "./public/gestures.js";
 import {
   STEP,
   COLORS,
+  MAPS,
   spawn,
   move,
   direction,
   raySphere,
-  blocked,
-  ground,
 } from "./public/world.js";
 export class Arena {
-  constructor({ bots = 6, random = Math.random } = {}) {
+  constructor({
+    bots = 1,
+    random = Math.random,
+    map = "sky",
+    code = "LOCAL",
+  } = {}) {
     this.players = new Map();
     this.shots = [];
     this.illusions = [];
@@ -19,106 +24,162 @@ export class Arena {
     this.events = [];
     this.time = 0;
     this.serial = 0;
-    this.botCount = bots;
+    this.botCount = bots ? 1 : 0;
     this.random = random;
-    this.endsAt = 180;
-    this.intermission = 0;
+    this.mapId = Object.hasOwn(MAPS, map) ? map : "sky";
+    this.code = code;
+    this.phase = "waiting";
+    this.round = 1;
+    this.wins = [0, 0];
+    this.endsAt = 90;
+    this.nextAt = 0;
     this.winner = null;
-    this.spawnIndex = 0;
+    this.readyAt = 0;
   }
-  add(name = "Wanderer", bot = false) {
+  add(name = "Wanderer", bot = false, id = randomUUID()) {
     const p = {
-      id: randomUUID(),
+      id,
       name:
-        String(name)
-          .replace(/[^a-zA-Z0-9 _-]/g, "")
-          .trim()
-          .slice(0, 18) || "Wanderer",
+        typeof name === "string"
+          ? name
+              .replace(/[^a-zA-Z0-9 _-]/g, "")
+              .trim()
+              .slice(0, 18) || "Wanderer"
+          : "Wanderer",
       bot,
-      joined: bot,
-      health: 100,
-      mana: 100,
+      joined: false,
+      side: bot ? 1 : 0,
       kills: 0,
       deaths: 0,
       spells: [],
-      cooldowns: {},
-      color: COLORS[this.spawnIndex % COLORS.length],
-      queue: [],
-      seq: 0,
       received: 0,
+      seq: 0,
+      queue: [],
       budget: 0,
       selected: 0,
     };
-    this.players.set(p.id, p);
+    this.players.set(id, p);
     this.respawn(p);
     return p;
   }
   respawn(p) {
-    Object.assign(p, spawn(this.spawnIndex++), {
+    Object.assign(p, spawn(p.side), {
       health: 100,
       mana: 100,
       shield: 0,
-      respawnAt: 0,
-      cooldowns: {},
       spells: randomSpells(p.spells, this.random),
-      queue: [],
-      budget: 0,
-      seq: p.received,
-      invulnerable: this.time + 1.3,
+      cooldowns: {},
+      invulnerable: 0,
       castAt: -10,
+      castSpell: null,
       selected: 0,
-      lastPusher: null,
-      pushCreditUntil: 0,
+      drawing: null,
+      nextAction: this.time + 2 + this.random() * 1.5,
       freezeGuardUntil: 0,
+      wobble: 0,
     });
     this.dragons = this.dragons.filter((d) => d.owner !== p.id);
     this.illusions = this.illusions.filter((d) => d.owner !== p.id);
   }
   join(p, name) {
-    if (name)
+    if (p.joined) return true;
+    const humans = [...this.players.values()].filter((q) => q.joined && !q.bot);
+    if (humans.length >= 2) return false;
+    for (const bot of [...this.players.values()].filter((q) => q.bot))
+      this.players.delete(bot.id);
+    p.side = humans.length ? (humans[0].side ? 0 : 1) : 0;
+    if (typeof name === "string")
       p.name =
-        String(name)
+        name
           .replace(/[^a-zA-Z0-9 _-]/g, "")
           .trim()
           .slice(0, 18) || "Wanderer";
     p.joined = true;
-    this.respawn(p);
     this.fill();
+    this.startMatch(false);
+    return true;
+  }
+  fill() {
+    const humans = [...this.players.values()].filter((p) => p.joined && !p.bot),
+      bots = [...this.players.values()].filter((p) => p.bot);
+    if (humans.length !== 1 || !this.botCount) {
+      for (const b of bots) this.players.delete(b.id);
+      return;
+    }
+    if (!bots.length) {
+      const bot = this.add(
+        ["Mossbeard", "Emberwick", "Wobblewand", "Professor Bonk"][
+          Math.floor(this.random() * 4)
+        ],
+        true,
+      );
+      bot.side = humans[0].side ? 0 : 1;
+      bot.joined = true;
+      this.respawn(bot);
+    }
   }
   remove(id) {
+    const p = this.players.get(id);
     this.players.delete(id);
     this.dragons = this.dragons.filter((d) => d.owner !== id);
     this.illusions = this.illusions.filter((d) => d.owner !== id);
+    if (p?.joined) {
+      this.fill();
+      if ([...this.players.values()].filter((p) => p.joined).length === 2)
+        this.startMatch(false);
+      else this.phase = "waiting";
+    }
   }
-  fill() {
-    const active = [...this.players.values()].filter((p) => p.joined),
-      bots = active.filter((p) => p.bot),
-      wanted = Math.max(0, this.botCount - active.filter((p) => !p.bot).length);
-    while (bots.length > wanted) this.remove(bots.pop().id);
-    while (bots.length < wanted)
-      bots.push(
-        this.add(
-          [
-            "Mossbeard",
-            "Emberwick",
-            "Professor Bonk",
-            "Wobblewand",
-            "Lady Cinders",
-            "Sir Hocus",
-          ][bots.length % 6],
-          true,
-        ),
-      );
+  startMatch(rotate = true) {
+    if (rotate) {
+      const pool = Object.keys(MAPS).filter((id) => id !== this.mapId);
+      this.mapId = pool[Math.floor(this.random() * pool.length)];
+    }
+    this.wins = [0, 0];
+    this.round = 1;
+    this.startRound();
+  }
+  startRound() {
+    this.phase =
+      [...this.players.values()].filter((p) => p.joined).length === 2
+        ? "countdown"
+        : "waiting";
+    this.readyAt = this.time + 2.5;
+    this.endsAt = this.readyAt + 90;
+    this.nextAt = 0;
+    this.shots = [];
+    this.illusions = [];
+    this.dragons = [];
+    for (const p of this.players.values()) if (p.joined) this.respawn(p);
+    this.emit("round", { round: this.round, mapId: this.mapId });
   }
   emit(type, data) {
     this.events.push({ type, ...data });
-    if (this.events.length > 150) this.events.shift();
+    if (this.events.length > 160) this.events.shift();
   }
-  cast(p, slot) {
+  finish(winner, reason = "KNOCKOUT") {
+    if (this.phase !== "active") return;
+    this.winner = winner?.name || "A draw";
+    if (winner) {
+      this.wins[winner.side]++;
+      winner.kills++;
+    }
+    this.phase = this.wins.some((w) => w >= 3) ? "matchover" : "roundover";
+    this.nextAt = this.time + (this.phase === "matchover" ? 8 : 4);
+    this.shots = [];
+    this.dragons = [];
+    this.illusions = [];
+    this.emit("victory", {
+      winner: this.winner,
+      reason,
+      match: this.phase === "matchover",
+    });
+  }
+  cast(p, slot, stroke) {
     if (
       !p?.joined ||
       p.health <= 0 ||
-      this.intermission ||
+      this.phase !== "active" ||
       p.freeze > 0 ||
       !Number.isInteger(slot) ||
       slot < 0 ||
@@ -126,262 +187,235 @@ export class Arena {
     )
       return false;
     const spell = p.spells[slot],
-      info = SPELLS[spell];
-    if (!info || this.time < (p.cooldowns[spell] || 0) || p.mana < info.cost)
+      s = SPELLS[spell];
+    if (
+      !s ||
+      this.time < (p.cooldowns[spell] || 0) ||
+      p.mana < s.cost ||
+      !recognizeRune(spell, stroke).ok
+    )
       return false;
     p.selected = slot;
-    p.mana -= info.cost;
-    p.cooldowns[spell] = this.time + info.cooldown;
+    p.mana -= s.cost;
+    p.cooldowns[spell] = this.time + s.cooldown;
     p.castAt = this.time;
     p.castSpell = spell;
-    this.emit("cast", { owner: p.id, spell, x: p.x, y: p.y + 1.2, z: p.z });
-    if (spell === "shield") p.shield = this.time + 3.2;
+    p.drawing = null;
+    this.emit("cast", { owner: p.id, spell, x: p.x, y: 1.3, z: p.z });
+    if (spell === "shield") p.shield = this.time + 4;
     if (spell === "illusion")
       for (let i = 0; i < 3; i++) {
-        const a = p.yaw + (i * Math.PI * 2) / 3;
-        const x = p.x + Math.cos(a) * 2,
-          z = p.z + Math.sin(a) * 2;
-        if (ground(x, z) && !blocked({ x: p.x, y: 1, z: p.z }, { x, y: 1, z }))
-          this.illusions.push({
-            id: "echo-" + ++this.serial,
-            owner: p.id,
-            x,
-            y: p.y,
-            z,
-            ax: x,
-            az: z,
-            yaw: p.yaw,
-            color: p.color,
-            until: this.time + 7,
-            health: 1,
-          });
+        const x = p.x + Math.sin((i + 1) * 2.1) * 1.55,
+          z = p.z + Math.cos((i + 1) * 2.1) * 1.2;
+        this.illusions.push({
+          id: "echo-" + ++this.serial,
+          owner: p.id,
+          x,
+          y: 0,
+          z,
+          ax: x,
+          az: z,
+          yaw: p.yaw,
+          color: p.color || COLORS[p.side],
+          until: this.time + 7,
+          health: 1,
+        });
       }
     if (spell === "dragon") {
       this.dragons = this.dragons.filter((d) => d.owner !== p.id);
       this.dragons.push({
         id: "dragon-" + ++this.serial,
         owner: p.id,
-        x: p.x,
-        y: p.y + 3.8,
-        z: p.z,
-        color: p.color,
+        x: p.x - 1.7,
+        y: 3.4,
+        z: p.z - Math.sign(p.z) * 1.2,
+        color: 0xe6ac68,
         until: this.time + 12,
-        nextFire: this.time + 0.7,
+        born: this.time,
+        nextFire: this.time + 1.2,
+        breathAt: -10,
       });
     }
     if (spell === "fireball" || spell === "freeze") this.projectile(p, spell);
     return true;
   }
   projectile(p, spell, origin, target, dragon = false) {
-    if (this.shots.length >= 150) return;
-    let d = direction(p.yaw, p.pitch);
-    if (target) {
-      const dx = target.x - origin.x,
-        dy = target.y + 0.95 - origin.y,
-        dz = target.z - origin.z,
-        l = Math.hypot(dx, dy, dz) || 1;
-      d = { x: dx / l, y: dy / l, z: dz / l };
-    }
-    const pos = origin || {
-      x: p.x + d.x * 0.7,
-      y: p.y + 1.35 + d.y * 0.7,
-      z: p.z + d.z * 0.7,
-    };
+    if (this.shots.length >= 40) return;
+    const candidates = [...this.players.values()].filter(
+      (q) => q.joined && q.health > 0 && q.id !== p.id,
+    );
+    target ??= this.illusions.find((e) => e.owner !== p.id) || candidates[0];
+    if (!target) return;
+    origin ??= { x: p.x, y: 1.35, z: p.z - Math.sign(p.z) * 0.7 };
+    const dx = target.x - origin.x,
+      dy = (target.y || 0) + 1.15 - origin.y,
+      dz = target.z - origin.z,
+      len = Math.hypot(dx, dy, dz) || 1;
     this.shots.push({
       id: ++this.serial,
       owner: p.id,
       spell,
-      ...pos,
-      dx: d.x,
-      dy: d.y,
-      dz: d.z,
-      speed: spell === "freeze" ? 22 : 18,
-      life: 3.5,
+      ...origin,
+      dx: dx / len,
+      dy: dy / len,
+      dz: dz / len,
+      speed: spell === "freeze" ? 16 : 12,
+      life: 5,
       reflects: 0,
       dragon,
     });
   }
   hurt(p, damage, owner) {
-    if (!p.joined || p.health <= 0 || p.invulnerable > this.time) return;
+    if (!p?.joined || p.health <= 0 || this.phase !== "active") return;
     p.health = Math.max(0, p.health - damage);
+    p.wobble = this.time + 0.5;
     this.emit("hit", { owner, target: p.id, damage });
-    if (p.health <= 0) {
+    if (p.health === 0) {
       p.deaths++;
-      p.respawnAt = this.time + 3;
-      const killer = this.players.get(owner);
-      if (killer && killer !== p) killer.kills++;
       this.emit("death", {
         id: p.id,
         owner,
         x: p.x,
-        y: p.y,
+        y: 0,
         z: p.z,
         name: p.name,
-        killer: killer?.name || "The void",
+        killer: this.players.get(owner)?.name || "Magic",
       });
+      this.finish(
+        this.players.get(owner) ||
+          [...this.players.values()].find((q) => q.joined && q.id !== p.id),
+      );
     }
   }
   impact(b) {
     this.emit("impact", { spell: b.spell, x: b.x, y: b.y, z: b.z });
     if (b.spell !== "fireball") return;
-    for (const p of this.players.values()) {
-      if (!p.joined || p.health <= 0) continue;
-      const d = Math.hypot(p.x - b.x, p.y + 1 - b.y, p.z - b.z);
-      if (d > 3.5 || blocked(b, { x: p.x, y: p.y + 1, z: p.z })) continue;
-      const n = Math.max(0.1, Math.hypot(p.x - b.x, p.z - b.z));
-      p.pushX += ((p.x - b.x) / n) * (1 - d / 4) * 10;
-      p.pushZ += ((p.z - b.z) / n) * (1 - d / 4) * 10;
-      p.vy = Math.max(p.vy, (1 - d / 4) * 5);
-      if (p.id !== b.owner) {
-        p.lastPusher = b.owner;
-        p.pushCreditUntil = this.time + 4;
-      }
-      if (p.id !== b.owner && p.shield <= this.time)
-        this.hurt(p, Math.round((b.dragon ? 18 : 36) * (1 - d / 5)), b.owner);
-    }
+    for (const p of this.players.values())
+      if (
+        p.joined &&
+        p.id !== b.owner &&
+        p.health > 0 &&
+        p.shield <= this.time &&
+        Math.hypot(p.x - b.x, 1.15 - b.y, p.z - b.z) < 3.5
+      )
+        this.hurt(p, b.dragon ? 13 : 30, b.owner);
   }
   bot(p) {
-    const targets = [...this.players.values()].filter(
-        (t) => t.joined && t.health > 0 && t.id !== p.id,
-      ),
-      echoes = this.illusions.filter((t) => t.owner !== p.id);
-    const options = [...echoes, ...targets].sort(
-      (a, b) =>
-        Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
+    const spell = p.drawing?.spell;
+    if (p.drawing) {
+      if (p.freeze > 0) {
+        p.drawing = null;
+        return;
+      }
+      if (this.time - p.drawing.start >= p.drawing.duration) {
+        const slot = p.spells.indexOf(spell);
+        p.drawing = null;
+        this.cast(p, slot, sampleRune(spell));
+        p.nextAction = this.time + 1.5 + this.random() * 1.5;
+      }
+      return;
+    }
+    if (this.time < p.nextAction) return;
+    const enemy = [...this.players.values()].find(
+      (q) => q.joined && q.id !== p.id,
     );
-    const target = options[0];
-    if (!target) return;
-    const dist = Math.hypot(p.x - target.x, p.z - target.z),
-      yaw = Math.atan2(p.x - target.x, p.z - target.z),
-      clear = !blocked(
-        { x: p.x, y: p.y + 1.2, z: p.z },
-        { x: target.x, y: target.y + 1, z: target.z },
+    let slots = p.spells
+      .map((s, i) => ({ s, i }))
+      .filter(
+        (o) =>
+          (p.cooldowns[o.s] || 0) <= this.time && p.mana >= SPELLS[o.s].cost,
       );
-    let dx = target.x - p.x,
-      dz = target.z - p.z;
-    if (dist < 10) {
-      dx = Math.cos(this.time * 0.8 + p.color) * 3;
-      dz = Math.sin(this.time * 0.8 + p.color) * 3;
+    if (!slots.length) {
+      p.nextAction = this.time + 0.5;
+      return;
     }
-    const len = Math.hypot(dx, dz) || 1;
-    let wx = dx / len,
-      wz = dz / len;
-    if (!clear) {
-      const side = p.color % 2 ? 1 : -1;
-      [wx, wz] = [-wz * side, wx * side];
-    }
-    const next = { x: p.x + wx * 1.5, z: p.z + wz * 1.5 };
-    if (!ground(next.x, next.z)) {
-      wx = -p.x / (Math.hypot(p.x, p.z) || 1);
-      wz = -p.z / (Math.hypot(p.x, p.z) || 1);
-    }
-    const pitch =
-      Math.atan2(target.y + 1 - (p.y + 1.35), dist) +
-      Math.sin(this.time * 1.3 + p.color) * 0.055;
-    move(
-      p,
-      {
-        x: wx * Math.cos(yaw) - wz * Math.sin(yaw),
-        z: wz * Math.cos(yaw) + wx * Math.sin(yaw),
-        yaw,
-        pitch,
-      },
-      STEP,
+    const incoming = this.shots.some(
+      (b) => b.owner !== p.id && Math.hypot(b.x - p.x, b.z - p.z) < 11,
     );
-    if (this.time > (p.nextAction || 0)) {
-      p.nextAction = this.time + 1.15 + this.random() * 0.8;
-      let slot = Math.floor(this.random() * 3);
-      if (clear && dist < 27) this.cast(p, slot);
-    }
+    const defensive = slots.find((o) => o.s === "shield");
+    const pick =
+      incoming && defensive
+        ? defensive
+        : slots[Math.floor(this.random() * slots.length)];
+    p.selected = pick.i;
+    p.drawing = {
+      spell: pick.s,
+      start: this.time,
+      duration: pick.s === "shield" ? 0.6 : 1.2 + this.random() * 0.5,
+    };
   }
   tick() {
     this.time += STEP;
     this.fill();
-    if (this.intermission) {
-      if (this.time >= this.intermission) {
-        this.intermission = 0;
-        this.endsAt = this.time + 180;
-        for (const p of this.players.values()) {
-          p.kills = 0;
-          p.deaths = 0;
-          this.respawn(p);
+    if (this.phase === "countdown") {
+      if (this.time >= this.readyAt) this.phase = "active";
+      return;
+    }
+    if (this.phase === "roundover" || this.phase === "matchover") {
+      if (this.time >= this.nextAt) {
+        if (this.phase === "matchover") this.startMatch(true);
+        else {
+          this.round++;
+          this.startRound();
         }
       }
       return;
     }
+    if (this.phase !== "active") return;
     for (const p of this.players.values()) {
-      if (!p.joined) continue;
-      if (p.health <= 0) {
-        if (this.time >= p.respawnAt) this.respawn(p);
-        continue;
-      }
+      if (!p.joined || p.health <= 0) continue;
+      move(p, {}, STEP);
+      p.color = COLORS[p.side];
       p.mana = Math.min(100, p.mana + STEP * 10);
       if (p.bot) this.bot(p);
-      else {
-        p.budget = Math.min(0.1, p.budget + STEP);
-        let count = 0;
-        while (p.queue.length && p.budget >= STEP && count++ < 5) {
-          const cmd = p.queue.shift();
-          move(p, cmd, STEP);
-          p.seq = cmd.seq;
-          p.budget -= STEP;
-        }
-        if (!count) move(p, { yaw: p.yaw, pitch: p.pitch }, STEP);
-      }
-      if (p.y < -14)
-        this.hurt(p, 100, p.pushCreditUntil > this.time ? p.lastPusher : null);
+      else if (p.drawing && this.time - p.drawing.updated > 1) p.drawing = null;
     }
     this.illusions = this.illusions.filter(
       (e) => e.until > this.time && this.players.get(e.owner)?.health > 0,
     );
     for (const e of this.illusions) {
-      e.x = e.ax + Math.sin(this.time + e.ax) * 0.3;
-      e.z = e.az + Math.cos(this.time + e.az) * 0.3;
+      e.x = e.ax + Math.sin(this.time + e.ax) * 0.12;
+      e.z = e.az + Math.cos(this.time + e.az) * 0.12;
     }
     this.dragons = this.dragons.filter(
       (d) => d.until > this.time && this.players.get(d.owner)?.health > 0,
     );
     for (const d of this.dragons) {
-      const owner = this.players.get(d.owner);
-      d.x += (owner.x + Math.cos(this.time + d.color) * 2 - d.x) * 0.03;
-      d.z += (owner.z + Math.sin(this.time + d.color) * 2 - d.z) * 0.03;
-      d.y = owner.y + 3.6 + Math.sin(this.time * 2) * 0.3;
-      const t = [...this.players.values()]
-        .filter(
-          (p) =>
-            p.joined &&
-            p.health > 0 &&
-            p.id !== owner.id &&
-            !blocked(d, { x: p.x, y: p.y + 1, z: p.z }),
-        )
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z),
-        )[0];
-      if (t) {
-        d.yaw = Math.atan2(d.x - t.x, d.z - t.z);
-        if (this.time > d.nextFire) {
-          d.nextFire = this.time + 1.7;
-          this.projectile(owner, "fireball", d, t, true);
+      const owner = this.players.get(d.owner),
+        target = [...this.players.values()].find(
+          (q) => q.joined && q.health > 0 && q.id !== d.owner,
+        );
+      d.x = owner.x + Math.cos(this.time * 0.7) * 2;
+      d.z =
+        owner.z - Math.sign(owner.z) * 5.8 + Math.sin(this.time * 0.7) * 0.7;
+      d.y = 3.4 + Math.sin(this.time * 2) * 0.2;
+      if (target) {
+        d.yaw = Math.atan2(d.x - target.x, d.z - target.z);
+        if (this.time >= d.nextFire) {
+          d.nextFire = this.time + 2;
+          d.breathAt = this.time;
+          const v = direction(d.yaw, 0);
+          this.projectile(
+            owner,
+            "fireball",
+            { x: d.x + v.x * 0.9, y: d.y + 0.1, z: d.z + v.z * 0.9 },
+            target,
+            true,
+          );
         }
       }
     }
     for (let i = this.shots.length - 1; i >= 0; i--) {
-      const b = this.shots[i],
-        step = b.speed * STEP,
+      const b = this.shots[i];
+      if (!b) continue;
+      const step = b.speed * STEP,
         next = {
           x: b.x + b.dx * step,
           y: b.y + b.dy * step,
           z: b.z + b.dz * step,
         };
       b.life -= STEP;
-      if (
-        b.life <= 0 ||
-        blocked(b, next) ||
-        (next.y < 0 && ground(next.x, next.z))
-      ) {
-        Object.assign(b, next);
-        this.impact(b);
+      if (b.life <= 0 || next.y < -0.5) {
         this.shots.splice(i, 1);
         continue;
       }
@@ -391,33 +425,24 @@ export class Arena {
         .filter((p) => p.joined && p.health > 0 && p.id !== b.owner)
         .concat(this.illusions.filter((e) => e.owner !== b.owner));
       for (const p of targets) {
-        const radius = p.shield > this.time ? 1.2 : 0.58;
-        const distance = raySphere(
+        const t = raySphere(
           b,
           { x: b.dx, y: b.dy, z: b.dz },
-          { x: p.x, y: p.y + 1, z: p.z },
-          radius,
-          step + 0.25,
+          { x: p.x, y: 1.15, z: p.z },
+          p.shield > this.time ? 1.45 : 0.7,
+          step + 0.15,
         );
-        if (distance !== null && distance < closest) {
+        if (t !== null && t < closest) {
+          closest = t;
           hit = p;
-          closest = distance;
         }
       }
       if (hit) {
         if (hit.shield > this.time && b.reflects < 3) {
-          const n = Math.hypot(b.x - hit.x, b.y - hit.y - 1, b.z - hit.z) || 1,
-            nx = (b.x - hit.x) / n,
-            ny = (b.y - hit.y - 1) / n,
-            nz = (b.z - hit.z) / n,
-            dot = b.dx * nx + b.dy * ny + b.dz * nz;
-          b.dx -= 2 * dot * nx;
-          b.dy -= 2 * dot * ny;
-          b.dz -= 2 * dot * nz;
           const source = this.players.get(b.owner);
-          if (source?.health > 0) {
+          if (source) {
             const dx = source.x - b.x,
-              dy = source.y + 1 - b.y,
+              dy = 1.15 - b.y,
               dz = source.z - b.z,
               len = Math.hypot(dx, dy, dz) || 1;
             b.dx = dx / len;
@@ -434,53 +459,52 @@ export class Arena {
           this.emit("impact", {
             spell: "illusion",
             x: hit.x,
-            y: hit.y + 1,
+            y: 1.15,
             z: hit.z,
           });
         } else if (b.spell === "freeze") {
-          if (hit.shield <= this.time) {
-            if (this.time >= (hit.freezeGuardUntil || 0)) {
-              hit.freeze = 1.8;
-              hit.freezeGuardUntil = this.time + 4.5;
-            }
-            this.hurt(hit, 12, b.owner);
+          if (
+            hit.shield <= this.time &&
+            this.time >= (hit.freezeGuardUntil || 0)
+          ) {
+            hit.freeze = 2;
+            hit.freezeGuardUntil = this.time + 5;
+            hit.drawing = null;
+            this.hurt(hit, 10, b.owner);
           }
-          this.emit("impact", {
-            spell: "freeze",
-            x: hit.x,
-            y: hit.y + 1,
-            z: hit.z,
-          });
+          this.emit("impact", { spell: "freeze", x: hit.x, y: 1.15, z: hit.z });
         } else {
           Object.assign(b, next);
           this.impact(b);
-          hit.lastPusher = b.owner;
         }
-        this.shots.splice(i, 1);
+        const index = this.shots.indexOf(b);
+        if (index >= 0) this.shots.splice(index, 1);
+        if (this.phase !== "active") break;
         continue;
       }
       Object.assign(b, next);
     }
-    const champion = [...this.players.values()].find((p) => p.kills >= 15);
-    if (champion || this.time >= this.endsAt) {
-      this.winner =
-        (
-          champion ||
-          [...this.players.values()]
-            .filter((p) => p.joined)
-            .sort((a, b) => b.kills - a.kills)[0]
-        )?.name || "Nobody";
-      this.intermission = this.time + 7;
-      this.shots = [];
-      this.dragons = [];
-      this.illusions = [];
+    if (this.phase === "active" && this.time >= this.endsAt) {
+      const living = [...this.players.values()]
+        .filter((p) => p.joined)
+        .sort((a, b) => b.health - a.health);
+      this.finish(
+        living[0]?.health === living[1]?.health ? null : living[0],
+        "TIME LIMIT",
+      );
     }
   }
   snapshot() {
     return {
       time: this.time,
+      code: this.code,
+      mapId: this.mapId,
+      phase: this.phase,
+      round: this.round,
+      wins: this.wins,
       remaining: Math.max(0, this.endsAt - this.time),
-      resetIn: Math.max(0, this.intermission - this.time),
+      ready: Math.max(0, this.readyAt - this.time),
+      resetIn: Math.max(0, this.nextAt - this.time),
       winner: this.winner,
       players: [...this.players.values()]
         .filter((p) => p.joined)
@@ -488,31 +512,27 @@ export class Arena {
           id: p.id,
           name: p.name,
           bot: p.bot,
+          side: p.side,
           x: p.x,
-          y: p.y,
+          y: 0,
           z: p.z,
-          vx: p.vx,
-          vy: p.vy,
-          vz: p.vz,
-          pushX: p.pushX,
-          pushZ: p.pushZ,
-          grounded: p.grounded,
-          freeze: p.freeze,
-          yaw: p.yaw,
-          pitch: p.pitch,
-          jumpHeld: p.jumpHeld,
+          vx: 0,
+          vz: 0,
           health: p.health,
           mana: p.mana,
-          kills: p.kills,
-          deaths: p.deaths,
-          color: p.color,
+          freeze: p.freeze,
+          yaw: p.yaw,
+          pitch: 0,
           spells: p.spells,
           selected: p.selected,
-          seq: p.seq,
+          kills: p.kills,
+          deaths: p.deaths,
+          color: COLORS[p.side],
           shield: Math.max(0, p.shield - this.time),
-          respawn: Math.max(0, p.respawnAt - this.time),
           castAt: p.castAt,
           castSpell: p.castSpell,
+          wobble: Math.max(0, p.wobble - this.time),
+          drawing: p.drawing,
           cooldowns: Object.fromEntries(
             Object.entries(p.cooldowns).map(([id, t]) => [
               id,
@@ -520,7 +540,7 @@ export class Arena {
             ]),
           ),
         })),
-      shots: this.shots.map((b) => ({ ...b })),
+      shots: this.shots.map((s) => ({ ...s })),
       illusions: this.illusions,
       dragons: this.dragons,
     };

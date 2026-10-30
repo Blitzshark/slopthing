@@ -1,0 +1,311 @@
+import * as T from "three";
+import { SPELLS } from "./spells.js";
+const timeUniform = { value: 0 },
+  coreGeo = new T.IcosahedronGeometry(1, 2),
+  shardGeo = new T.OctahedronGeometry(1),
+  ringGeo = new T.TorusGeometry(1, 0.016, 5, 64),
+  beamGeo = new T.CylinderGeometry(1, 1, 1, 10),
+  materials = new Map();
+const c = document.createElement("canvas");
+c.width = c.height = 64;
+const cx = c.getContext("2d"),
+  g = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+g.addColorStop(0, "#fff");
+g.addColorStop(0.15, "#ffffffa0");
+g.addColorStop(0.5, "#ffffff20");
+g.addColorStop(1, "#ffffff00");
+cx.fillStyle = g;
+cx.fillRect(0, 0, 64, 64);
+const glow = new T.CanvasTexture(c);
+function material(color) {
+  if (!materials.has(color))
+    materials.set(
+      color,
+      new T.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+  return materials.get(color);
+}
+function sprite(color, size) {
+  const s = new T.Sprite(
+    new T.SpriteMaterial({
+      color,
+      map: glow,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  s.scale.setScalar(size);
+  return s;
+}
+const fireMaterial = new T.ShaderMaterial({
+  uniforms: { time: timeUniform },
+  vertexShader:
+    "varying vec3 p;varying vec3 n;uniform float time;void main(){p=position;n=normal;vec3 v=position+normal*sin(position.y*12.+position.x*8.-time*9.)*.06;gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}",
+  fragmentShader:
+    "uniform float time;varying vec3 p;varying vec3 n;void main(){float v=sin(p.x*13.+p.z*9.+sin(p.y*11.-time*7.));float f=smoothstep(-.7,.8,v);gl_FragColor=vec4(mix(vec3(1.,.18,.025),vec3(1.,.95,.65),f),1.);}",
+});
+export function createShot(spell, dragon = false) {
+  const root = new T.Group(),
+    freeze = spell === "freeze",
+    color = SPELLS[spell].color,
+    core = new T.Mesh(
+      freeze ? shardGeo : coreGeo,
+      freeze ? material(0xc7f5ff) : fireMaterial,
+    );
+  core.scale.set(
+    freeze ? 0.12 : 0.2,
+    freeze ? 0.38 : 0.21,
+    freeze ? 0.12 : 0.21,
+  );
+  root.add(core);
+  const aura = sprite(color, freeze ? 1.1 : dragon ? 1.8 : 1.6);
+  root.add(aura);
+  const orbit = [];
+  if (freeze)
+    for (let i = 0; i < 3; i++) {
+      const s = new T.Mesh(shardGeo, material(0x97e8ff));
+      s.scale.set(0.045, 0.13, 0.045);
+      root.add(s);
+      orbit.push(s);
+    }
+  return {
+    root,
+    update(t) {
+      core.rotation.set(t * 3, t * 4, 0);
+      for (let i = 0; i < orbit.length; i++) {
+        const a = t * 7 + i * 2.1;
+        orbit[i].position.set(Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0);
+        orbit[i].rotation.z = a;
+      }
+    },
+    dispose() {
+      aura.material.dispose();
+    },
+  };
+}
+export function createEffects(scene) {
+  const particles = [],
+    effects = [],
+    dummy = new T.Object3D(),
+    color = new T.Color(),
+    particleGeo = new T.IcosahedronGeometry(0.045, 0),
+    cloud = new T.InstancedMesh(
+      particleGeo,
+      new T.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+      600,
+    );
+  cloud.frustumCulled = false;
+  cloud.count = 0;
+  cloud.instanceColor = new T.InstancedBufferAttribute(
+    new Float32Array(600 * 3).fill(1),
+    3,
+  );
+  scene.add(cloud);
+  let low = false;
+  function spawn(x, y, z, tint, count = 20, speed = 2) {
+    for (let i = 0; i < count; i++) {
+      if (particles.length >= (low ? 150 : 600)) particles.shift();
+      const a = i * 2.39996,
+        r = 0.5 + Math.random() * speed;
+      particles.push({
+        x,
+        y,
+        z,
+        vx: Math.sin(a) * r,
+        vy: (Math.random() - 0.25) * speed * 2,
+        vz: Math.cos(a) * r,
+        life: 0.4 + Math.random() * 0.65,
+        color: tint,
+        scale: 0.7 + Math.random(),
+      });
+    }
+  }
+  function add(effect) {
+    while (effects.length >= 24) remove(effects.shift());
+    scene.add(effect.root);
+    effects.push(effect);
+  }
+  function remove(e) {
+    scene.remove(e.root);
+    for (const m of e.owned) m.dispose();
+  }
+  function event(e) {
+    const spell = e.type === "reflect" ? "shield" : e.spell || "illusion",
+      tint = SPELLS[spell]?.color || 0xcbb2ff;
+    if (e.type === "death") {
+      spawn(e.x, e.y + 1, e.z, 0xd5b5ff, low ? 20 : 80, 4);
+      return;
+    }
+    if (!["cast", "impact", "reflect"].includes(e.type)) return;
+    const root = new T.Group();
+    root.position.set(e.x, e.y, e.z);
+    const owned = [],
+      rings = [],
+      shards = [];
+    let life = 1.1;
+    const flare = sprite(tint, e.type === "impact" ? 4 : 2);
+    root.add(flare);
+    owned.push(flare.material);
+    const addRing = (radius, rotX, y = 0) => {
+      const m = new T.Mesh(ringGeo, material(tint).clone());
+      owned.push(m.material);
+      m.scale.setScalar(radius);
+      m.rotation.x = rotX;
+      m.position.y = y;
+      root.add(m);
+      rings.push(m);
+    };
+    if (spell === "fireball") {
+      if (e.type === "impact") {
+        spawn(e.x, e.y, e.z, 0xffb35a, low ? 24 : 70, 5);
+        spawn(e.x, e.y, e.z, 0xffe3b1, low ? 8 : 24, 2);
+        addRing(0.25, Math.PI / 2);
+        addRing(0.15, 0);
+        flare.scale.setScalar(7);
+        life = 0.85;
+      } else {
+        spawn(e.x, e.y, e.z, tint, low ? 8 : 22, 1.3);
+        addRing(0.4, 0);
+      }
+    }
+    if (spell === "freeze") {
+      spawn(e.x, e.y, e.z, 0xc2f2ff, low ? 15 : 44, 2.5);
+      addRing(0.6, Math.PI / 2, -0.8);
+      for (let i = 0; i < (low ? 5 : 12); i++) {
+        const a = i * 2.39996,
+          m = new T.Mesh(
+            shardGeo,
+            material(i % 2 ? 0x9beaff : 0xe0ffff).clone(),
+          );
+        owned.push(m.material);
+        m.position.set(Math.cos(a) * 0.6, -0.7, Math.sin(a) * 0.6);
+        m.scale.set(0.06, 0.3 + Math.random() * 0.35, 0.06);
+        m.rotation.z = Math.sin(a) * 0.35;
+        root.add(m);
+        shards.push(m);
+      }
+      life = 1.35;
+    }
+    if (spell === "shield") {
+      spawn(e.x, e.y, e.z, 0x91f5cb, low ? 12 : 30, 2);
+      for (let i = 0; i < 3; i++) addRing(0.5 + i * 0.2, (i * Math.PI) / 3);
+      life = e.type === "reflect" ? 0.6 : 1.2;
+    }
+    if (spell === "illusion") {
+      spawn(e.x, e.y, e.z, 0xc3a0ff, low ? 20 : 60, 3.2);
+      for (let i = 0; i < 3; i++)
+        addRing(0.5 + i * 0.2, Math.PI / 2, -0.9 + i * 0.08);
+      life = 1.3;
+    }
+    if (spell === "dragon") {
+      root.position.y = 0.08;
+      flare.scale.setScalar(8);
+      for (let i = 0; i < 3; i++) addRing(1 + i * 0.35, Math.PI / 2, i * 0.06);
+      for (let i = 0; i < (low ? 8 : 18); i++) {
+        const a = i * 2.39996,
+          m = new T.Mesh(shardGeo, material(0xffd878).clone());
+        owned.push(m.material);
+        m.position.set(Math.cos(a) * 1.5, 0.3, Math.sin(a) * 1.5);
+        m.scale.set(0.07, 0.2, 0.07);
+        root.add(m);
+        shards.push(m);
+      }
+      spawn(e.x, 2, e.z, 0xffdf9c, low ? 20 : 65, 2.6);
+      life = 2.2;
+    }
+    add({ root, owned, rings, shards, flare, spell, age: 0, life });
+  }
+  return {
+    setLow(v) {
+      low = v;
+      if (low && particles.length > 150)
+        particles.splice(0, particles.length - 150);
+    },
+    spawn,
+    event,
+    trail(b, dt) {
+      if (Math.random() < (low ? 0.2 : 0.65)) {
+        const tint =
+          b.spell === "freeze"
+            ? 0x9beaff
+            : Math.random() > 0.6
+              ? 0xffdf9c
+              : 0xff864b;
+        spawn(b.x, b.y, b.z, tint, 1, 0.55);
+      }
+    },
+    update(dt, time = 0) {
+      timeUniform.value = time;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.vy -= 3 * dt;
+      }
+      particles.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.life * 2, p.life * 3, 0);
+        dummy.scale.setScalar(Math.min(1, p.life * 2) * p.scale);
+        dummy.updateMatrix();
+        cloud.setMatrixAt(i, dummy.matrix);
+        cloud.setColorAt(i, color.setHex(p.color));
+      });
+      cloud.count = particles.length;
+      cloud.instanceMatrix.needsUpdate = true;
+      cloud.instanceColor.needsUpdate = true;
+      for (let i = effects.length - 1; i >= 0; i--) {
+        const e = effects[i];
+        e.age += dt;
+        const u = e.age / e.life;
+        if (u >= 1) {
+          remove(e);
+          effects.splice(i, 1);
+          continue;
+        }
+        e.flare.material.opacity = (1 - u) * 0.75;
+        e.rings.forEach((m, j) => {
+          m.material.opacity = (1 - u) * 0.85;
+          m.scale.setScalar(
+            e.spell === "dragon"
+              ? 1 + j * 0.35 + Math.sin(u * Math.PI) * 0.1
+              : 0.4 + j * 0.25 + u * (e.spell === "fireball" ? 3 : 1),
+          );
+          m.rotation.z += dt * (j % 2 ? -0.8 : 0.8);
+        });
+        e.shards.forEach((m, j) => {
+          m.material.opacity = 1 - u;
+          if (e.spell === "dragon") {
+            m.position.y = 0.3 + u * 3.5;
+            m.rotation.y += dt * 2;
+          } else m.scale.y = Math.max(0.01, Math.sin(u * Math.PI) * 0.7);
+        });
+      }
+    },
+    get particleCount() {
+      return particles.length;
+    },
+    get emitterCount() {
+      return effects.length;
+    },
+  };
+}

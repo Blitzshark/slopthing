@@ -1,20 +1,44 @@
-# Wizard Riot
+# Wizard Riot — Platform Duels
 
-A fresh multiplayer wizard arena inspired by gesture-based magic duels. The previous shooter runtime, weapons, account screens, crates and maps have been removed.
+A mouse-and-touch spell duel inspired by War of Wizards. Two wizards stand on separate floating platforms. You cannot walk between them: choose one of three random spells, draw its rune on the screen and release to cast. A click or an unrelated scribble does not cast a spell.
 
-Spawn on a floating observatory with **three distinct random spells**. Every respawn changes the loadout. Real players share one live arena; bots fill empty places up to six combatants. Rounds last three minutes or end when someone reaches fifteen knockouts.
+The opponent is another real player or a bot. Real players replace bots, and a bot returns if the other person disconnects. Each duel has its own simulation, players, spells and snapshots; other matches cannot interfere.
 
-| Spell         | What it does                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| Freeze        | Ice bolt, 12 damage and a brief movement/casting freeze; a recovery window prevents repeated freeze locking. |
-| Fireball      | Explosive projectile with area damage and knockback. Your own explosions can launch you without self-damage. |
-| Shield        | A 3.2-second ward that reflects spells back toward the caster. Reflections can be returned again.            |
-| Illusion      | Three temporary decoys that distract bots and pop when hit.                                                  |
-| Summon Dragon | A twelve-second flying companion that follows you and attacks visible rivals.                                |
+## The five spells
 
-Spells use regenerating arcane energy and separate cooldowns. Casts, costs, ownership, collision, shields, knockouts, bot behavior and respawns are controlled by the server. Client movement uses the same fixed-step movement code, prediction and reconciliation. Spell projectiles, other wizards, decoys and dragons are synchronized through WebSockets.
+| Spell         | Draw                  | Effect                                                                                                                    |
+| ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Fireball      | Closed circle         | A molten projectile, ember trail, explosion and 30 damage. A shield can return it to sender.                              |
+| Freeze        | Z-shaped zigzag       | Ice shards, frost burst, 10 damage and a short freeze that interrupts drawing. Recovery prevents repeated freeze locking. |
+| Shield        | Closed triangle       | A four-second translucent ward with a luminous rim, animated grid and reflected spell pulses.                             |
+| Illusion      | Sideways figure eight | Three ghost copies of your wizard, smoke and teleport rings. Incoming attacks target the decoys until they pop or expire. |
+| Summon Dragon | Three-peaked crown    | A summoning circle, rising sparks and a flying dragon that breathes real projectiles for twelve seconds.                  |
 
-## Play locally
+Three distinct spells are rolled every round, with a changed selection. Each spell has an energy cost and its own cooldown; energy regenerates. Both the browser and server check drawn shapes. Scoring accepts modest drawing variations, scale and stroke direction, while rejecting taps, wrong spell shapes and incomplete runes.
+
+Duels are **first to three round wins**. Rounds have a 90-second limit; a knockout or the healthier wizard at time limit wins. Between rounds there is a short countdown and a new spell roll. The environment changes for the next match.
+
+## Environments
+
+- **Astral Ruins:** floating stone altars, broken temples, moonlight and drifting stars.
+- **Ember Caldera:** basalt peaks, sparks and an animated lava sea below the platforms.
+- **Moonlit Glade:** forest silhouettes, luminous mushrooms, water and fireflies.
+
+Select surroundings before joining a new duel. Quick matching pairs players in the same environment. Use **Invite a Friend** to copy a duel link, or enter a six-character friend code on the landing screen. A friend takes the bot's opposite platform and starts a fresh, fair match.
+
+## Controls
+
+| Control                                     | Action                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Drag left mouse / drag one finger           | Draw the selected rune anywhere on the arena canvas                                  |
+| Release                                     | Seal and cast a valid rune                                                           |
+| 1 / 2 / 3, mouse wheel, or tap a spell card | Select a spell                                                                       |
+| Look Around                                 | Switch dragging to camera look; press again to return to drawing and face your rival |
+| Escape                                      | Cancel a rune or return from look mode                                               |
+
+There is no movement or pointer lock. Both players remain anchored to their platforms, including when input packets try to move them. The pattern guide and spell cards show what to draw. On-screen enemy drawing, a rune in the wizard's hands, and shield/freeze indicators make attacks readable.
+
+## Run
 
 Requires Node.js 22 or newer.
 
@@ -23,34 +47,28 @@ npm ci
 npm start
 ```
 
-Open `http://localhost:3000`. Enter a wizard name, then click **Enter the Arena**. Open another browser to play together. There is no sign-in, loading screen, weapon shop or shooter menu.
+Open `http://localhost:3000`. Open a second browser or share a duel link to play together. The existing Railway `npm start`, `PORT` and `/health` configuration still work. Use one replica for in-memory matchmaking and HTTPS for secure WebSockets and clipboard sharing. There are no accounts, crates, guns or external model services.
 
-| Control                  | Action                                          |
-| ------------------------ | ----------------------------------------------- |
-| WASD / arrows            | Move                                            |
-| Mouse                    | Look and aim                                    |
-| Left mouse               | Cast; hold to repeat when ready                 |
-| Right mouse, held        | Draw a rune; release to cast the selected spell |
-| 1 / 2 / 3 or mouse wheel | Select one of your three spells                 |
-| Space                    | Jump                                            |
-| Shift                    | Sprint                                          |
-| Tab, held                | Scores                                          |
-| Escape                   | Free the mouse                                  |
+## Your wizard model
 
-The browser needs a click to capture the mouse again. Leaving the tab releases held inputs and does not reopen the landing screen. Sound and High/Low effects settings are saved on the device. The layout adapts to small screens; gameplay currently requires a mouse and keyboard.
+The player model is **Wizardus Maximus by madtrollstudio**, supplied by the user. Its original FBX is preserved at `assets/source/wizardus/WizardusMaximus.fbx`. The actual 6,318-vertex mesh, skeleton and embedded palette texture are imported into `public/models/`, normalized to 2.5 meters, and reused for duelists and illusions. Arms, the hat and hit reactions are posed procedurally; the supplied file does not contain animation clips.
 
-## Hosting
+Regenerate the served model and gzip copy with:
 
-The existing Railway `npm start` command and `/health` health check still work. `PORT` selects the listening port. Keep one replica for a shared arena. State lives in memory and resets when the server restarts. No account database, service credentials or external model services are required. Use HTTPS for the hosted page; the client automatically uses secure WebSockets.
+```sh
+node scripts/import-wizard.mjs
+```
 
-Rendering uses one scene pass, fixed lights, a capped pixel ratio, bounded instanced spell particles and reusable procedural models. High adds periodically refreshed shadows. Low disables shadows and reduces particle counts. Resolution adapts downward after sustained slow frames. All runtime art is generated locally; there are no large model downloads.
+Only the converted JSON and palette PNG are served. The original upload and unrelated source archives are outside the HTTP allowlist.
 
-The original uploaded source archives under `assets/` are preserved but are not loaded or served by this game. Old ignored local account data is not used or exposed.
+## Rendering and verification
 
-## Validation
+The renderer uses one scene pass, fixed lights, shared geometry and periodically refreshed shadows. Each spell has its own layered effects. High effects cap particles at 600 and short-lived emitters at 24; Low immediately trims particles to 150 and disables shadows. Effects and per-instance skeleton resources are cleaned up on expiry/removal. Slow devices also lower rendering resolution.
 
 ```sh
 npm test
 ```
 
-Tests cover the five-spell catalog, changed random loadouts, deterministic movement, freezing, gaps and bridges, column cover, cooldown/mana/slot validation, actual damage and knockback, reflected spell ownership, decoy/dragon lifetimes, bot replacement, round resets and two-client synchronization. The HTTP server serves only an explicit allowlist and does not expose old shooter assets, account endpoints or filesystem paths.
+Tests cover platform anchoring, gesture recognition and rejection, spell costs/cooldowns, cross-gap projectile hits, freezes, reflection, decoys, dragon lifetimes, first-to-three scoring, map rotation, bot replacement, friend codes, isolated snapshots, malformed network messages, actual supplied mesh/skeleton integrity and model scale.
+
+Browser checks exercise all five spells with mouse-drawn patterns, the supplied wizard, all three surroundings, reflected shields, real-player replacement, gesture-only casting, actual touch-event drawing on a phone viewport, shader errors and effect budgets/cleanup.

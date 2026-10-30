@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.1.0 — Platform Duels
+
+- Replaced free movement/free-for-all with isolated 1v1 duels on two anchored platforms, bot backfill, human replacement, invite codes and first-to-three round scoring.
+- Added three different environments: Astral Ruins, Ember Caldera and Moonlit Glade, with new surroundings and map rotation between matches.
+- Made actual mouse/touch rune drawing the casting mechanic. Added separate circle, zigzag, triangle, infinity and crown recognizers, reference guides and authoritative shape checks. Plain clicks and wrong patterns do not cast.
+- Imported the user-supplied Wizardus Maximus by madtrollstudio, preserving the mesh, skeleton and palette. Added arm/hat posing, hit reactions and ghost copies of the actual model.
+- Added distinct molten fireballs and ember explosions, ice shards and frost bursts, a translucent Fresnel ward with grid and reflection pulses, illusion teleport rings, and dragon summoning circles/flame projectiles.
+- Added readable opponent drawing, ward/freeze timers, touch-friendly spell selection, camera look controls and gesture feedback.
+- Bounded and verified effect particle/emitter budgets and resource cleanup, with a lighter Low setting.
+- Added model integrity, duel isolation, gesture, multiplayer and malformed-message tests, plus desktop and real touch-input browser checks.
+
 ## 4.0.0 — Wizard Riot
 
 - Replaced the shooter with a new multiplayer wizard arena and removed its runtime models, weapon systems, accounts, crates and menus.

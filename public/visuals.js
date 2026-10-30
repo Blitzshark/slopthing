@@ -1,5 +1,7 @@
 import * as T from "three";
-import { ISLANDS, COVERS } from "./world.js";
+import { PLATFORMS, MAPS } from "./world.js";
+import { clone as cloneSkeleton } from "/vendor/skeleton.js";
+import { RUNES, resample } from "./gestures.js";
 import { SPELLS } from "./spells.js";
 const sphere = new T.SphereGeometry(1, 12, 8),
   cone = new T.ConeGeometry(1, 1, 10),
@@ -95,266 +97,410 @@ function floorTexture() {
   return t;
 }
 export function buildArena(scene) {
-  const stone = new T.MeshStandardMaterial({
-      color: 0x889097,
-      map: floorTexture(),
-      roughness: 0.94,
-    }),
-    dark = 0x4d5873,
-    accent = 0x80d2d9;
-  const crystals = [];
-  for (const island of ISLANDS) {
-    const top = new T.Mesh(
-      new T.CylinderGeometry(island.r, island.r * 0.97, 1.1, 64),
-      stone,
-    );
-    top.position.set(island.x, -0.55, island.z);
-    top.receiveShadow = true;
-    scene.add(top);
-    const bottom = mesh(
-      scene,
-      cone,
-      dark,
-      [island.r * 0.98, 9, island.r * 0.98],
-      [island.x, -5.5, island.z],
-    );
-    bottom.rotation.z = Math.PI;
-    for (let j = 0; j < 2; j++) {
-      const r = mesh(
-        scene,
-        ring,
-        j ? 0x67769b : accent,
-        [
-          island.r - 0.3 - j * 0.2,
-          island.r - 0.3 - j * 0.2,
-          island.r - 0.3 - j * 0.2,
-        ],
-        [island.x, 0.02, island.z],
-        true,
+  const cache = new Map();
+  let current = "sky",
+    active;
+  function build(id) {
+    const info = MAPS[id],
+      group = new T.Group();
+    scene.add(group);
+    for (const p of PLATFORMS) {
+      const stone = new T.MeshStandardMaterial({
+        color: info.stone,
+        map: floorTexture(),
+        roughness: 0.86,
+      });
+      const top = new T.Mesh(
+        new T.CylinderGeometry(p.r, p.r * 0.94, 1, 64),
+        stone,
       );
-      r.rotation.x = Math.PI / 2;
-    }
-    if (island.r < 10) {
-      for (let i = 0; i < 5; i++) {
-        const a = (i * Math.PI * 2) / 5;
-        const crystal = mesh(
-          scene,
-          octa,
-          0x9dc9ed,
-          [0.2, 0.65, 0.2],
-          [island.x + Math.cos(a) * 6, 1.4, island.z + Math.sin(a) * 6],
+      top.position.set(p.x, -0.5, p.z);
+      top.receiveShadow = true;
+      group.add(top);
+      const rock = mesh(
+        group,
+        cone,
+        id === "volcano" ? 0x332c3c : 0x485871,
+        [p.r * 0.96, 7, p.r * 0.96],
+        [p.x, -4.3, p.z],
+      );
+      rock.rotation.z = Math.PI;
+      for (const r of [p.r - 0.18, p.r - 0.4, 2.1]) {
+        const line = mesh(
+          group,
+          ring,
+          info.accent,
+          [r, r, r],
+          [p.x, 0.025, p.z],
           true,
         );
-        crystals.push(crystal);
+        line.rotation.x = Math.PI / 2;
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        const mark = mesh(
+          group,
+          box,
+          info.accent,
+          [0.04, 0.018, 0.35],
+          [p.x + Math.sin(a) * 3.3, 0.03, p.z + Math.cos(a) * 3.3],
+          true,
+        );
+        mark.rotation.y = a;
       }
     }
-  }
-  const bridgeMaterial = new T.MeshStandardMaterial({
-    color: 0x72848b,
-    roughness: 0.8,
-  });
-  for (const axis of [0, 1]) {
-    const b = new T.Mesh(box, bridgeMaterial);
-    b.scale.set(axis ? 5.2 : 57, 0.18, axis ? 57 : 5.2);
-    b.position.y = -0.07;
-    b.receiveShadow = true;
-    scene.add(b);
-  }
-  for (const c of COVERS) {
-    const base = mesh(
-      scene,
-      cylinder,
-      0x4e5e77,
-      [c.r, c.h, c.r],
-      [c.x, c.h / 2, c.z],
-    );
-    const cap = mesh(
-      scene,
-      cylinder,
-      0xb1b7b2,
-      [c.r * 1.1, 0.24, c.r * 1.1],
-      [c.x, c.h, c.z],
-    );
-    for (const y of [0.3, c.h - 0.35]) {
-      const line = mesh(
-        scene,
-        ring,
-        accent,
-        [c.r * 1.015, c.r * 1.015, c.r * 1.015],
-        [c.x, y, c.z],
+    if (id === "sky") {
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6,
+          r = 23 + (i % 3) * 3;
+        const rock = mesh(
+          group,
+          octa,
+          0x4b5b79,
+          [3 + (i % 2), 5 + (i % 3) * 2, 3],
+          [Math.sin(a) * r, -7, Math.cos(a) * r],
+        );
+        rock.rotation.set(i, 0.4 * i, 0);
+        if (i % 2 === 0) {
+          for (const dx of [-1, 1])
+            mesh(
+              group,
+              cylinder,
+              0x6c7d99,
+              [0.55, 8, 0.55],
+              [Math.sin(a) * r + dx * 1.5, 0.5, Math.cos(a) * r],
+            );
+          mesh(
+            group,
+            box,
+            0x7f8e9e,
+            [4.4, 0.6, 1.8],
+            [Math.sin(a) * r, 4.7, Math.cos(a) * r],
+          );
+        }
+      }
+      const moon = mesh(
+        group,
+        sphere,
+        0xd8dded,
+        [4.3, 4.3, 4.3],
+        [-16, 22, -65],
         true,
       );
-      line.rotation.x = Math.PI / 2;
-    }
-  }
-  const core = mesh(
-    scene,
-    octa,
-    0x9bd5ff,
-    [0.65, 1.5, 0.65],
-    [0, 6.9, 0],
-    true,
-  );
-  glowSprite(core, 0x8dc4fa, 6);
-  crystals.push(core);
-  const halo = mesh(scene, ring, 0xc8b99a, [3.3, 3.3, 3.3], [0, 0.04, 0], true);
-  halo.rotation.x = Math.PI / 2;
-  for (let j = 0; j < 12; j++) {
-    const a = (j * Math.PI * 2) / 12,
-      r = 14.7;
-    const mark = mesh(
-      scene,
-      box,
-      0xcabf9b,
-      [0.07, 0.018, 0.7],
-      [Math.sin(a) * r, 0.015, Math.cos(a) * r],
-      true,
-    );
-    mark.rotation.y = a;
-  }
-  const rocks = new T.InstancedMesh(octa, mat(0x475574), 100),
-    dummy = new T.Object3D();
-  for (let i = 0; i < 100; i++) {
-    const a = i * 2.39996,
-      r = 42 + (i % 9) * 2;
-    dummy.position.set(Math.sin(a) * r, -5 - (i % 7) * 2, Math.cos(a) * r);
-    dummy.scale.setScalar(0.4 + (i % 5) * 0.35);
-    dummy.rotation.set(i * 0.3, i * 0.7, 0);
-    dummy.updateMatrix();
-    rocks.setMatrixAt(i, dummy.matrix);
-  }
-  scene.add(rocks);
-  const starsGeometry = new T.BufferGeometry(),
-    starPos = [];
-  for (let i = 0; i < 250; i++) {
-    const a = i * 2.39996,
-      b = ((i * 0.618) % 1) * Math.PI * 0.45;
-    starPos.push(
-      Math.cos(a) * Math.sin(b) * 150,
-      Math.cos(b) * 150,
-      Math.sin(a) * Math.sin(b) * 150,
-    );
-  }
-  starsGeometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(starPos, 3),
-  );
-  scene.add(
-    new T.Points(
-      starsGeometry,
-      new T.PointsMaterial({
-        color: 0xc5ddf2,
-        size: 0.15,
-        sizeAttenuation: true,
-      }),
-    ),
-  );
-  const moon = mesh(scene, sphere, 0xd8ddda, [7, 7, 7], [-28, 24, -55], true);
-  moon.material.fog = false;
-  const moonHalo = glowSprite(scene, 0x8caed0, 35);
-  moonHalo.position.copy(moon.position);
-  return {
-    update(time) {
-      for (let i = 0; i < crystals.length; i++) {
-        const c = crystals[i];
-        c.rotation.y = time * 0.4 + i;
-        c.rotation.z = Math.sin(time * 0.6 + i) * 0.07;
+      moon.material.fog = false;
+    } else if (id === "volcano") {
+      const lava = new T.Mesh(
+        new T.CircleGeometry(100, 64),
+        new T.ShaderMaterial({
+          uniforms: { time: { value: 0 } },
+          vertexShader:
+            "varying vec2 uv0;void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+          fragmentShader:
+            "uniform float time;varying vec2 uv0;void main(){vec2 p=uv0*28.;float v=sin(p.x+sin(p.y*1.7+time*.25))*sin(p.y+cos(p.x*1.3-time*.2));float cracks=pow(1.-abs(v),12.);gl_FragColor=vec4(mix(vec3(.17,.035,.045),vec3(1.,.34,.035),cracks),1.);}",
+        }),
+      );
+      lava.rotation.x = -Math.PI / 2;
+      lava.position.y = -10;
+      group.add(lava);
+      group.userData.lava = lava;
+      for (let i = 0; i < 14; i++) {
+        const a = i * 2.39996,
+          r = 23 + (i % 4) * 4;
+        const peak = mesh(
+          group,
+          cone,
+          0x423443,
+          [5 + (i % 3), 14 + (i % 5), 5 + (i % 3)],
+          [Math.sin(a) * r, -4, Math.cos(a) * r],
+        );
+        for (let j = 0; j < 2; j++)
+          mesh(
+            group,
+            octa,
+            0xffaa65,
+            [0.1, 1.5, 0.1],
+            [Math.sin(a) * r + Math.cos(j + i) * 2, 2 + j, Math.cos(a) * r],
+            true,
+          );
       }
+    } else {
+      const water = mesh(group, cylinder, 0x244e58, [90, 0.2, 90], [0, -8, 0]);
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.39996,
+          r = 19 + (i % 5) * 3,
+          x = Math.sin(a) * r,
+          z = Math.cos(a) * r;
+        mesh(group, cylinder, 0x39474a, [0.5, 9, 0.5], [x, -3, z]);
+        const top = mesh(
+          group,
+          cone,
+          i % 2 ? 0x315a55 : 0x385b69,
+          [3.2, 8, 3.2],
+          [x, 4, z],
+        );
+        if (i % 3 === 0) {
+          const stem = mesh(
+            group,
+            cylinder,
+            0x8ca8a1,
+            [0.25, 3, 0.25],
+            [x - 2, -4, z + 1],
+          );
+          const cap = mesh(
+            group,
+            sphere,
+            i % 2 ? 0x91dfc9 : 0xa2afff,
+            [1.5, 0.65, 1.5],
+            [x - 2, -2.5, z + 1],
+            true,
+          );
+        }
+      }
+      const moon = mesh(
+        group,
+        sphere,
+        0xb4c6db,
+        [4, 4, 4],
+        [17, 24, -48],
+        true,
+      );
+      moon.material.fog = false;
+    }
+    const points = [],
+      colors = [];
+    for (let i = 0; i < 150; i++) {
+      const a = i * 2.39996,
+        r = 12 + (i % 13) * 2;
+      points.push(Math.sin(a) * r, 2 + (i % 17), Math.cos(a) * r);
+      const c = new T.Color(info.accent);
+      colors.push(c.r, c.g, c.b);
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    const motes = new T.Points(
+      geometry,
+      new T.PointsMaterial({
+        size: id === "volcano" ? 0.085 : 0.055,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    group.add(motes);
+    group.userData.motes = motes;
+    cache.set(id, group);
+    return group;
+  }
+  return {
+    setMap(id) {
+      if (!MAPS[id] || (id === current && active)) return;
+      current = id;
+      for (const group of cache.values()) group.visible = false;
+      active = cache.get(id) || build(id);
+      active.visible = true;
+      scene.fog.color.setHex(MAPS[id].fog);
+      scene.userData.theme = id;
+    },
+    update(time) {
+      if (!active) this.setMap(current);
+      active.userData.motes.rotation.y = time * 0.015;
+      if (active.userData.lava)
+        active.userData.lava.material.uniforms.time.value = time;
     },
   };
 }
+let wizardTemplate;
+export async function loadWizard() {
+  const response = await fetch("/models/wizard.json");
+  if (!response.ok) throw Error("Wizard model unavailable");
+  wizardTemplate = await new T.ObjectLoader().parseAsync(await response.json());
+  wizardTemplate.updateMatrixWorld(true);
+  wizardTemplate.traverse((o) => {
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  return wizardTemplate;
+}
 export function createWizard(color, ghost = false) {
+  if (!wizardTemplate) throw Error("Wizard model has not loaded.");
   const root = new T.Group(),
-    body = new T.Group(),
-    owned = new Set();
+    body = cloneSkeleton(wizardTemplate),
+    owned = new Set(),
+    baseY = body.position.y;
   root.add(body);
-  const robe = mesh(body, cone, color, [0.42, 1.08, 0.36], [0, 0.75, 0]);
-  const belt = mesh(body, cylinder, 0xd0b887, [0.25, 0.09, 0.24], [0, 0.94, 0]);
-  const head = mesh(body, sphere, 0xe4c6a5, [0.205, 0.23, 0.19], [0, 1.42, 0]);
-  const hat = new T.Group();
-  hat.position.set(0, 1.64, 0);
-  hat.rotation.z = -0.12;
-  body.add(hat);
-  mesh(hat, cone, color, [0.28, 0.69, 0.27], [0, 0.22, 0]);
-  mesh(hat, cylinder, color, [0.38, 0.045, 0.36], [0, -0.09, 0]);
-  mesh(hat, cylinder, 0xd2b77d, [0.27, 0.065, 0.25], [0, -0.045, 0]);
-  mesh(body, cone, 0xe3e0d1, [0.16, 0.32, 0.1], [0, 1.21, -0.17]).rotation.z =
-    Math.PI;
-  for (const side of [-1, 1]) {
-    mesh(
-      body,
-      sphere,
-      0x263344,
-      [0.04, 0.047, 0.02],
-      [side * 0.073, 1.46, -0.172],
+  const rest = new Map();
+  body.traverse((o) => {
+    if (o.isBone) rest.set(o, o.quaternion.clone());
+    if (o.isMesh && ghost) {
+      o.material = (Array.isArray(o.material) ? o.material : [o.material]).map(
+        (m) => {
+          const copy = m.clone();
+          copy.transparent = true;
+          copy.opacity = 0.38;
+          copy.depthWrite = false;
+          copy.color.lerp(new T.Color(0xbb99ff), 0.25);
+          owned.add(copy);
+          return copy;
+        },
+      );
+    }
+  });
+  const joints = ["L", "R"].map((side) => ({
+    upper: body.getObjectByName("DEF-ARM" + side),
+    lower: body.getObjectByName("DEF-FOREARM" + side),
+    hand: body.getObjectByName("DEF-HAND" + side),
+  }));
+  function aimArm(joint, amount) {
+    if (!joint.upper || !joint.lower) return;
+    const a = joint.upper.getWorldPosition(new T.Vector3()),
+      b = joint.lower.getWorldPosition(new T.Vector3()),
+      sign = Math.sign(root.worldToLocal(a.clone()).x) || 1,
+      current = b.sub(a).normalize(),
+      desired = new T.Vector3(
+        sign * 0.13,
+        -0.5 + amount * 0.25,
+        -0.18 - amount * 0.4,
+      )
+        .normalize()
+        .applyQuaternion(root.getWorldQuaternion(new T.Quaternion())),
+      q = joint.upper
+        .getWorldQuaternion(new T.Quaternion())
+        .premultiply(new T.Quaternion().setFromUnitVectors(current, desired));
+    joint.upper.quaternion.copy(
+      joint.upper.parent
+        .getWorldQuaternion(new T.Quaternion())
+        .invert()
+        .multiply(q),
     );
-    mesh(
-      body,
-      sphere,
-      0xd1e9e3,
-      [0.018, 0.024, 0.011],
-      [side * 0.073, 1.465, -0.19],
-      true,
-    );
-    mesh(body, sphere, 0x30384b, [0.12, 0.1, 0.2], [side * 0.15, 0.11, -0.05]);
+    joint.upper.updateMatrixWorld(true);
   }
-  const arms = [];
-  for (const side of [-1, 1]) {
-    const arm = new T.Group();
-    arm.position.set(side * 0.25, 1.13, 0);
-    arm.rotation.z = side * 0.3;
-    body.add(arm);
-    mesh(arm, cone, color, [0.13, 0.46, 0.13], [0, -0.18, 0]).rotation.z =
-      Math.PI;
-    mesh(arm, sphere, 0xe2c4a2, [0.09, 0.09, 0.09], [0, -0.39, -0.02]);
-    arms.push(arm);
-  }
-  const ward = new T.Group();
-  ward.position.y = 1;
-  root.add(ward);
-  for (let i = 0; i < 3; i++) {
-    const r = mesh(ward, ring, 0x92f6cb, [1.23, 1.23, 1.23], [0, 0, 0], true);
-    r.rotation.set((i * Math.PI) / 3, (i * Math.PI) / 3, 0);
-  }
+  const ward = new T.Mesh(
+    sphere,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      uniforms: { time: { value: 0 }, pulse: { value: 0 } },
+      vertexShader:
+        "varying vec3 n;varying vec3 v;varying vec2 uv0;void main(){uv0=uv;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}",
+      fragmentShader:
+        "uniform float time,pulse;varying vec3 n;varying vec3 v;varying vec2 uv0;void main(){float rim=pow(1.-abs(dot(normalize(n),normalize(v))),2.5);vec2 p=uv0*vec2(34.,19.);p.x+=mod(floor(p.y),2.)*.5;vec2 f=abs(fract(p)-.5);float grid=smoothstep(.44,.49,max(f.x,f.y))*.09;float sweep=pow(max(0.,sin(uv0.y*20.-time*3.)),18.)*.12;gl_FragColor=vec4(.43,.96,.76,clamp(rim*.65+grid+sweep+pulse,.0,.8));}",
+    }),
+  );
+  ward.scale.set(1.5, 1.55, 1.5);
+  ward.position.y = 1.25;
   ward.visible = false;
-  const ice = mesh(root, octa, 0x8eeaff, [0.7, 1.15, 0.65], [0, 0.95, 0]);
+  root.add(ward);
+  owned.add(ward.material);
+  const ice = mesh(root, octa, 0x9eeaff, [0.8, 1.3, 0.75], [0, 1.25, 0]);
   ice.material = new T.MeshBasicMaterial({
-    color: 0x9ee9ff,
+    color: 0xa9ecff,
     transparent: true,
-    opacity: 0.22,
-    wireframe: true,
+    opacity: 0.16,
+    wireframe: false,
+    depthWrite: false,
   });
   ice.visible = false;
   owned.add(ice.material);
-  if (ghost)
-    root.traverse((o) => {
-      if (o.isMesh) {
-        o.material = o.material.clone();
-        owned.add(o.material);
-        o.material.transparent = true;
-        o.material.opacity = 0.48;
-        o.material.depthWrite = false;
-      }
-    });
+  const drawCanvas = document.createElement("canvas");
+  drawCanvas.width = drawCanvas.height = 128;
+  const drawContext = drawCanvas.getContext("2d"),
+    texture = new T.CanvasTexture(drawCanvas),
+    runeMaterial = new T.SpriteMaterial({
+      map: texture,
+      color: 0xffad6e,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    rune = new T.Sprite(runeMaterial);
+  rune.position.set(0.3, 1.5, -0.7);
+  rune.scale.set(1.2, 1.2, 1.2);
+  root.add(rune);
+  let drawSignature = "";
   return {
     root,
+    model: body,
     update(p, time) {
       root.visible = p.health > 0;
-      body.position.y = Math.sin(time * 3) * 0.014;
-      const walking = Math.min(1, Math.hypot(p.vx || 0, p.vz || 0) / 5);
-      body.rotation.z = Math.sin(time * 9) * 0.035 * walking;
-      hat.rotation.z = -0.12 + Math.sin(time * 6) * 0.04 * walking;
-      for (let i = 0; i < arms.length; i++)
-        arms[i].rotation.x =
-          0.3 +
-          Math.sin(time * 9 + i * Math.PI) * 0.3 * walking +
-          (time - p.castAt < 0.4 ? 0.8 : 0);
+      body.position.y = baseY + Math.sin(time * 2.5) * 0.015;
+      for (const [bone, q] of rest) bone.quaternion.copy(q);
+      root.updateMatrixWorld(true);
+      const drawing = !!p.drawing,
+        amount = drawing ? 0.75 : Math.max(0, 1 - (time - p.castAt) / 0.45);
+      for (const j of joints) aimArm(j, amount);
+      const hat = body.getObjectByName("DEF-HAT01");
+      if (hat)
+        hat.rotateZ(
+          Math.sin(time * 2) * 0.04 +
+            (p.wobble > 0 ? Math.sin(time * 30) * 0.15 : 0),
+        );
+      body.rotation.z = p.wobble > 0 ? Math.sin(time * 24) * 0.06 : 0;
       ward.visible = p.shield > 0;
-      ward.rotation.y = time;
+      ward.material.uniforms.time.value = time;
       ice.visible = p.freeze > 0;
+      rune.visible = drawing;
+      if (drawing) {
+        const spell = p.drawing.spell,
+          progress = p.bot
+            ? Math.min(1, (time - p.drawing.start) / p.drawing.duration)
+            : 1,
+          points =
+            p.drawing.points ||
+            resample(RUNES[spell].points, 40).map(([x, y]) => [
+              x + 0.5,
+              y + 0.5,
+            ]),
+          signature =
+            spell +
+            ":" +
+            Math.floor(progress * 40) +
+            ":" +
+            JSON.stringify(points);
+        if (signature !== drawSignature) {
+          drawSignature = signature;
+          const count = Math.max(2, Math.floor(points.length * progress)),
+            path = points.slice(0, count),
+            xs = path.map((p) => p[0]),
+            ys = path.map((p) => p[1]),
+            cx = (Math.min(...xs) + Math.max(...xs)) / 2,
+            cy = (Math.min(...ys) + Math.max(...ys)) / 2,
+            size = Math.max(
+              0.1,
+              Math.max(...xs) - Math.min(...xs),
+              Math.max(...ys) - Math.min(...ys),
+            );
+          drawContext.clearRect(0, 0, 128, 128);
+          drawContext.strokeStyle = "#fff";
+          drawContext.lineWidth = 3;
+          drawContext.shadowColor = "#fff";
+          drawContext.shadowBlur = 7;
+          drawContext.beginPath();
+          path.forEach(([x, y], i) =>
+            drawContext[i ? "lineTo" : "moveTo"](
+              64 + ((x - cx) / size) * 95,
+              64 + ((y - cy) / size) * 95,
+            ),
+          );
+          drawContext.stroke();
+          texture.needsUpdate = true;
+          runeMaterial.color.setHex(SPELLS[spell].color);
+        }
+      }
     },
     dispose() {
       owned.forEach((m) => m.dispose());
+      texture.dispose();
+      runeMaterial.dispose();
+      body.traverse((o) => {
+        if (o.isSkinnedMesh) o.skeleton.dispose();
+      });
     },
   };
 }
@@ -537,103 +683,28 @@ export function createHands(camera) {
     },
   };
 }
-export function createEffects(scene) {
-  const particles = [],
-    dummy = new T.Object3D(),
-    geometry = new T.IcosahedronGeometry(0.06, 0),
-    cloud = new T.InstancedMesh(
-      geometry,
-      new T.MeshBasicMaterial({ color: 0xffffff }),
-      360,
-    );
-  cloud.frustumCulled = false;
-  cloud.count = 0;
-  cloud.instanceColor = new T.InstancedBufferAttribute(
-    new Float32Array(360 * 3).fill(1),
-    3,
-  );
-  scene.add(cloud);
-  const color = new T.Color();
-  let low = false;
-  return {
-    setLow(value) {
-      low = value;
-    },
-    spawn(x, y, z, tint, count = 18) {
-      for (let i = 0; i < count; i++) {
-        if (particles.length >= (low ? 100 : 360)) particles.shift();
-        const a = i * 2.39996,
-          r = 0.6 + Math.random() * 3;
-        particles.push({
-          x,
-          y,
-          z,
-          vx: Math.sin(a) * r,
-          vy: (Math.random() - 0.25) * 5,
-          vz: Math.cos(a) * r,
-          life: 0.35 + Math.random() * 0.55,
-          color: tint,
-        });
-      }
-    },
-    update(dt) {
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life -= dt;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.z += p.vz * dt;
-        p.vy -= 4 * dt;
-      }
-      particles.forEach((p, i) => {
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.scale.setScalar(Math.min(1, p.life * 3));
-        dummy.updateMatrix();
-        cloud.setMatrixAt(i, dummy.matrix);
-        cloud.setColorAt(i, color.setHex(p.color));
-      });
-      cloud.count = particles.length;
-      cloud.instanceMatrix.needsUpdate = true;
-      if (cloud.instanceColor) cloud.instanceColor.needsUpdate = true;
-    },
-  };
-}
-export function createShot(spell) {
-  const root = new T.Group(),
-    tint = SPELLS[spell].color;
-  const core = mesh(
-    root,
-    octa,
-    tint,
-    [spell === "freeze" ? 0.12 : 0.2, 0.22, 0.2],
-    [0, 0, 0],
-    true,
-  );
-  glowSprite(root, tint, spell === "freeze" ? 0.8 : 1.4);
-  return {
-    root,
-    update(time) {
-      core.rotation.set(time * 4, time * 6, 0);
-    },
-  };
-}
+export { createEffects, createShot } from "./vfx.js";
 export function createSky(scene) {
   const sky = new T.Mesh(
     new T.SphereGeometry(190, 24, 12),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
+      uniforms: {
+        zenith: { value: new T.Color(MAPS.sky.sky) },
+        horizon: { value: new T.Color(MAPS.sky.horizon) },
+      },
       vertexShader:
         "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader:
-        "varying vec3 dir;void main(){vec3 d=normalize(dir);float t=smoothstep(-.15,.85,d.y);vec3 c=mix(vec3(.24,.36,.46),vec3(.045,.07,.17),t);float w=pow(max(0.,1.-abs(d.y-.18)),14.);c+=vec3(.09,.03,.12)*w;gl_FragColor=vec4(c,1.);}",
+        "uniform vec3 zenith,horizon;varying vec3 dir;void main(){vec3 d=normalize(dir);float t=smoothstep(-.12,.75,d.y);vec3 c=mix(horizon,zenith,t);gl_FragColor=vec4(c,1.);}",
     }),
   );
   sky.frustumCulled = false;
   scene.add(sky);
+  sky.userData.setMap = (id) => {
+    sky.material.uniforms.zenith.value.setHex(MAPS[id].sky);
+    sky.material.uniforms.horizon.value.setHex(MAPS[id].horizon);
+  };
   return sky;
 }

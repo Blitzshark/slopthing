@@ -820,3 +820,511 @@ body.frozen #vignette {
     margin-top: 12px;
   }
 }
+/* Stationary, touch-first platform dueling. */
+html,
+body,
+#game {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+#game {
+  cursor: crosshair;
+}
+body:not(.playing) #game {
+  cursor: default;
+}
+#welcome {
+  top: 17%;
+  width: 480px;
+  max-width: 43vw;
+}
+#welcome h1 {
+  font-size: clamp(36px, 4vw, 61px);
+  margin: 20px 0;
+}
+#welcome .intro {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.duel-fields {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+.duel-fields label {
+  flex: 1;
+  min-width: 0;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #a8bac8;
+}
+.duel-fields small {
+  font-size: 7px;
+  color: #71879c;
+  margin-left: 4px;
+}
+.duel-fields input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 13px 12px;
+  background: #192a3bbd;
+  border: 1px solid #b8cbbb30;
+  color: #e5e4dc;
+  font-size: 12px;
+  min-width: 0;
+}
+#room {
+  text-transform: uppercase;
+}
+#map-options {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.map-choice {
+  flex: 1;
+  padding: 11px 5px;
+  background: #172638b0;
+  border: 1px solid #c8cbbb22;
+  color: #bdc7d3;
+  font-size: 9px;
+}
+.map-choice.selected {
+  border-color: #c7b38c;
+  color: #e2cd9d;
+  background: #c7b38c15;
+}
+.duel-play {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 15px 20px;
+  background: #c9b58c;
+  border: 1px solid #ddc99c;
+  color: #172438;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.duel-play span {
+  font-size: 20px;
+}
+.duel-play:hover {
+  background: #e1cca3;
+}
+#welcome #spell-preview {
+  margin-top: 20px;
+}
+#welcome .welcome-note {
+  font-size: 9px;
+  margin-top: 15px;
+}
+#duel-info {
+  position: fixed;
+  z-index: 3;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+#duel-info > span {
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #bfc9d1;
+}
+#duel-info > b {
+  font:
+    30px Georgia,
+    serif;
+  color: #e2cfa6;
+}
+#duel-info > i {
+  font-style: normal;
+  color: #718392;
+  font-size: 16px;
+}
+#duel-info > small {
+  position: absolute;
+  left: 50%;
+  top: 42px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #aab7c6;
+}
+body.playing #match-info {
+  position: fixed;
+  left: 50%;
+  top: 88px;
+  transform: translateX(-50%);
+  font-size: 8px;
+}
+#opponent {
+  position: fixed;
+  right: 33px;
+  top: 120px;
+  width: 200px;
+  text-align: right;
+  background: #13243a85;
+  padding: 13px 15px;
+  border-right: 2px solid #ddaa83;
+}
+#opponent small {
+  display: block;
+  letter-spacing: 1px;
+  font-size: 7px;
+  color: #bca78b;
+}
+#opponent > strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  margin: 8px 0 12px;
+}
+#opponent .track {
+  height: 3px;
+}
+#rival-health {
+  background: #e0a68c;
+}
+#rival-action {
+  display: block;
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #91aec1;
+  margin-top: 10px;
+}
+#rune-guide {
+  position: fixed;
+  left: 50%;
+  top: 49%;
+  transform: translate(-50%, -50%);
+  width: 210px;
+  text-align: center;
+  opacity: 0.23;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+#guide-shape svg {
+  width: 210px;
+  height: 210px;
+}
+#guide-name {
+  font-size: 8px;
+  letter-spacing: 2px;
+}
+body.drawing #rune-guide {
+  opacity: 0.14;
+}
+#rune-guide.unavailable {
+  opacity: 0.07;
+}
+#rune-guide.miss {
+  color: #ff9385 !important;
+  opacity: 0.6;
+}
+#gesture-quality {
+  position: fixed;
+  top: 67%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: #d7c69f;
+  pointer-events: none;
+}
+#countdown {
+  position: fixed;
+  top: 43%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font:
+    65px Georgia,
+    serif;
+  color: #f4e4bb;
+  text-shadow: 0 3px 30px #000;
+  pointer-events: none;
+  text-align: center;
+  max-width: 80vw;
+}
+#look,
+#invite {
+  position: fixed;
+  z-index: 4;
+  background: #182c40c7;
+  border: 1px solid #b4c3c43d;
+  color: #cfdbde;
+  padding: 13px 15px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  min-height: 42px;
+}
+#look {
+  right: 33px;
+  bottom: 90px;
+}
+#invite {
+  left: 33px;
+  bottom: 240px;
+}
+#invite b {
+  display: block;
+  margin-top: 6px;
+  color: #e7cea0;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+body.looking #game {
+  cursor: grab;
+}
+body.looking #rune-guide {
+  display: none;
+}
+.spell-card > svg {
+  width: 39px;
+  height: 39px;
+  margin: 0 auto 10px;
+}
+.spell-card > small {
+  font-size: 6px;
+}
+.top-actions button {
+  min-height: 38px;
+}
+#spells {
+  width: 465px;
+}
+body.playing #arena-title {
+  display: none;
+}
+#selected-help {
+  bottom: 220px;
+}
+#toast {
+  z-index: 7;
+  max-width: 85vw;
+  text-align: center;
+  line-height: 1.7;
+}
+#rune {
+  z-index: 5;
+}
+#rune-label {
+  top: 16%;
+}
+@media (max-width: 1000px) {
+  #welcome {
+    max-width: 44vw;
+    top: 18%;
+  }
+  #welcome h1 {
+    font-size: 42px;
+  }
+  #welcome .intro {
+    font-size: 11px;
+  }
+  #opponent {
+    right: 20px;
+    width: 170px;
+  }
+  #spells {
+    width: 390px;
+  }
+  #invite {
+    left: 20px;
+  }
+  #look {
+    right: 20px;
+  }
+  #rune-guide,
+  #guide-shape svg {
+    width: 180px;
+    height: 180px;
+  }
+  #duel-info {
+    gap: 10px;
+  }
+  #duel-info > span {
+    font-size: 7px;
+  }
+}
+@media (max-width: 700px) {
+  #welcome {
+    top: 20%;
+    left: 24px;
+    max-width: none;
+    width: calc(100vw - 48px);
+  }
+  #welcome h1 {
+    font-size: 42px;
+  }
+  #welcome .intro {
+    font-size: 12px;
+  }
+  #welcome .welcome-note {
+    font-size: 9px;
+  }
+  #opponent {
+    right: 18px;
+    top: 119px;
+    width: 155px;
+    padding: 10px 12px;
+  }
+  #opponent > strong {
+    font-size: 12px;
+  }
+  #duel-info {
+    top: 80px;
+    gap: 10px;
+    left: 25%;
+  }
+  #duel-info > b {
+    font-size: 24px;
+  }
+  #duel-info > small {
+    top: 33px;
+    font-size: 6px;
+  }
+  body.playing #match-info {
+    top: 24px;
+    left: 50%;
+    font-size: 7px;
+    display: none;
+  }
+  #topbar .top-actions {
+    gap: 5px;
+  }
+  .top-actions button {
+    min-height: 37px;
+    font-size: 6px;
+  }
+  #spells {
+    width: calc(100vw - 30px);
+    max-width: 450px;
+    bottom: 61px;
+  }
+  #selected-help {
+    bottom: 208px;
+  }
+  #look {
+    right: 17px;
+    bottom: 245px;
+    font-size: 7px;
+    padding: 12px;
+  }
+  #invite {
+    left: 20px;
+    bottom: 324px;
+    font-size: 6px;
+    padding: 8px 10px;
+    min-height: 30px;
+  }
+  #invite b {
+    display: inline;
+    margin-left: 5px;
+    font-size: 9px;
+  }
+  #vitals {
+    bottom: 242px;
+    width: 145px;
+  }
+  #rune-guide,
+  #guide-shape svg {
+    width: 170px;
+    height: 170px;
+  }
+  #rune-guide {
+    top: 48%;
+  }
+  #rune-label {
+    top: 19%;
+    font-size: 7px;
+    width: 90vw;
+    text-align: center;
+  }
+  #gesture-quality {
+    top: 65%;
+    font-size: 7px;
+    width: 90vw;
+    text-align: center;
+  }
+  #controls {
+    bottom: 16px;
+    font-size: 5px;
+    gap: 9px;
+  }
+  #controls span:last-child {
+    display: block;
+  }
+  #kill-feed {
+    top: 200px;
+  }
+  #toast {
+    top: 27%;
+    font-size: 10px;
+  }
+  #countdown {
+    font-size: 48px;
+  }
+  #brand {
+    font-size: 12px;
+  }
+  #arena-title {
+    display: none;
+  }
+}
+@media (max-height: 700px) and (min-width: 701px) {
+  #welcome {
+    top: 18%;
+  }
+  #welcome h1 {
+    font-size: 36px;
+    line-height: 1.02;
+    margin: 14px 0;
+  }
+  #welcome .intro {
+    line-height: 1.6;
+  }
+  .duel-fields {
+    margin-top: 18px;
+  }
+  #welcome #spell-preview {
+    margin-top: 13px;
+  }
+  #welcome .welcome-note {
+    margin-top: 10px;
+  }
+}
+
+.status-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 9px;
+  min-height: 11px;
+  font-size: 7px;
+  letter-spacing: 1px;
+}
+#ward-status {
+  color: #a1eac9;
+}
+#freeze-status {
+  color: #9de6ff;
+}
+@media (max-width: 700px) {
+  #invite {
+    top: 144px;
+    bottom: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .duel-fields input {
+    font-size: 16px;
+  }
+}

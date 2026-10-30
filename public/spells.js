@@ -5,7 +5,7 @@ export const SPELLS = Object.freeze({
     color: 0x8eeaff,
     cost: 22,
     cooldown: 4.5,
-    description: "An ice bolt that stops a rival in their tracks.",
+    description: "Freeze a rival and interrupt their drawing.",
     glyph: "M0-17 0 17M-15-8 15 8M-15 8 15-8M-4-13 0-9 4-13M-4 13 0 9 4 13",
   },
   fireball: {
@@ -14,7 +14,7 @@ export const SPELLS = Object.freeze({
     color: 0xff985b,
     cost: 12,
     cooldown: 0.85,
-    description: "Explosive fire. Very effective at moving people.",
+    description: "An explosive spell. Shields can return it to sender.",
     glyph: "M1-18Q13-3 9 1Q18-6 15 7Q11 21-4 16Q-20 10-12-3Q-8 4-4-1Q2-8 1-18Z",
   },
   shield: {
@@ -23,7 +23,7 @@ export const SPELLS = Object.freeze({
     color: 0x92f6cb,
     cost: 24,
     cooldown: 8,
-    description: "A three-second ward that reflects incoming spells.",
+    description: "A four-second ward that reflects incoming spells.",
     glyph: "M0-17 15-11 13 5Q10 14 0 19Q-10 14-13 5L-15-11ZM-7 0-1 6 9-6",
   },
   illusion: {

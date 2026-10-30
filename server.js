@@ -1,18 +1,32 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { randomUUID, randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { Arena } from "./simulation.js";
 import { SPELLS } from "./public/spells.js";
+import { MAPS } from "./public/world.js";
+import { recognizeRune } from "./public/gestures.js";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const files = new Map([
   ["/", ["public/index.html", "text/html"]],
-  ...["game.js", "visuals.js", "world.js", "spells.js", "style.css"].map(
-    (id) => [
-      "/" + id,
-      ["public/" + id, id.endsWith(".css") ? "text/css" : "text/javascript"],
-    ],
-  ),
+  ...[
+    "game.js",
+    "visuals.js",
+    "world.js",
+    "spells.js",
+    "gestures.js",
+    "vfx.js",
+    "style.css",
+  ].map((id) => [
+    "/" + id,
+    ["public/" + id, id.endsWith(".css") ? "text/css" : "text/javascript"],
+  ]),
+  ["/models/wizard.json", ["public/models/wizard.json", "application/json"]],
+  [
+    "/models/wizard-texture-0.png",
+    ["public/models/wizard-texture-0.png", "image/png"],
+  ],
   [
     "/vendor/three.js",
     ["node_modules/three/build/three.module.js", "text/javascript"],
@@ -21,10 +35,21 @@ const files = new Map([
     "/vendor/three.core.js",
     ["node_modules/three/build/three.core.js", "text/javascript"],
   ],
+  [
+    "/vendor/skeleton.js",
+    [
+      "node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+      "text/javascript",
+    ],
+  ],
 ]);
-export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
-  const arena = new Arena({ bots, random });
-  arena.fill();
+export function createGameServer({
+  bots = 1,
+  random = Math.random,
+  autoTick = true,
+} = {}) {
+  const rooms = new Map(),
+    clients = new Map();
   const server = createServer(async (req, res) => {
     const path = req.url?.split("?")[0];
     if (path === "/health") {
@@ -35,9 +60,10 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.0.0",
+          version: "4.1.0",
           game: "Wizard Riot",
-          players: [...arena.players.values()].filter((p) => p.joined).length,
+          duels: rooms.size,
+          players: [...clients.values()].filter((s) => s.player?.joined).length,
         }),
       );
     }
@@ -47,12 +73,16 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
       return res.end("Not found");
     }
     try {
-      const bytes = await readFile(root + entry[0]);
+      const gzip =
+        path === "/models/wizard.json" &&
+        /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+      const bytes = await readFile(root + entry[0] + (gzip ? ".gz" : ""));
       res.writeHead(200, {
-        "Content-Type": entry[1] + "; charset=utf-8",
+        "Content-Type": entry[1],
         "Cache-Control": "no-cache",
         "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "same-origin",
+        Vary: "Accept-Encoding",
+        ...(gzip ? { "Content-Encoding": "gzip" } : {}),
       });
       res.end(bytes);
     } catch {
@@ -60,20 +90,89 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
       res.end("Unavailable");
     }
   });
-  const wss = new WebSocketServer({ server, maxPayload: 2048 });
-  const clients = new Map();
-  const send = (ws, data) => {
-    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 250000)
-      ws.send(JSON.stringify(data));
-  };
-  wss.on("connection", (ws) => {
-    if (clients.size >= 24) {
-      ws.close(1013, "Arena full");
+  const wss = new WebSocketServer({ server, maxPayload: 8192 }),
+    send = (ws, data) => {
+      if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 300000)
+        ws.send(JSON.stringify(data));
+    };
+  function join(session, message, ws) {
+    if (session.player?.joined) {
+      send(ws, { type: "joined", id: session.id, code: session.arena.code });
       return;
     }
-    const p = arena.add();
-    clients.set(ws, p);
-    send(ws, { type: "welcome", id: p.id, spells: p.spells });
+    const requested =
+        typeof message.room === "string"
+          ? message.room.trim().toUpperCase()
+          : "",
+      map =
+        typeof message.map === "string" && Object.hasOwn(MAPS, message.map)
+          ? message.map
+          : "sky";
+    let arena;
+    if (requested) {
+      if (!/^[A-Z0-9]{6}$/.test(requested) || !rooms.has(requested)) {
+        send(ws, {
+          type: "error",
+          message: "That duel was not found. Check the invite code.",
+        });
+        return;
+      }
+      arena = rooms.get(requested);
+      if (
+        [...arena.players.values()].filter((p) => p.joined && !p.bot).length >=
+        2
+      ) {
+        send(ws, {
+          type: "error",
+          message: "That duel already has two wizards.",
+        });
+        return;
+      }
+    } else
+      arena = [...rooms.values()].find(
+        (a) =>
+          a.mapId === map &&
+          [...a.players.values()].filter((p) => p.joined && !p.bot).length ===
+            1,
+      );
+    if (!arena) {
+      if (rooms.size >= 12) {
+        send(ws, {
+          type: "error",
+          message: "All dueling platforms are busy. Try again shortly.",
+        });
+        return;
+      }
+      let code;
+      do {
+        code = randomBytes(3).toString("hex").toUpperCase();
+      } while (rooms.has(code));
+      arena = new Arena({ bots, random, map, code });
+      rooms.set(code, arena);
+    }
+    const p = arena.add(
+      typeof message.name === "string" ? message.name : "Wanderer",
+      false,
+      session.id,
+    );
+    if (!arena.join(p)) {
+      arena.remove(p.id);
+      send(ws, { type: "error", message: "That duel is full." });
+      return;
+    }
+    session.arena = arena;
+    session.player = p;
+    send(ws, { type: "joined", id: p.id, code: arena.code });
+  }
+  wss.on("connection", (ws) => {
+    ws.on("error", () => {});
+    if (clients.size >= 32) {
+      ws.close(1013, "Server full");
+      return;
+    }
+    const session = { id: randomUUID(), arena: null, player: null };
+    clients.set(ws, session);
+    send(ws, { type: "welcome", id: session.id });
     let windowAt = Date.now(),
       messages = 0;
     ws.on("message", (bytes) => {
@@ -81,7 +180,7 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
         windowAt = Date.now();
         messages = 0;
       }
-      if (++messages > 160) {
+      if (++messages > 100) {
         ws.close(1008, "Too many messages");
         return;
       }
@@ -93,33 +192,12 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
       }
       if (!m || typeof m !== "object") return;
       if (m.type === "join") {
-        if (!p.joined)
-          arena.join(p, typeof m.name === "string" ? m.name : "Wanderer");
-        send(ws, { type: "joined", id: p.id });
+        join(session, m, ws);
         return;
       }
-      if (!p.joined) return;
-      if (m.type === "cast") {
-        if (!Number.isInteger(m.slot) || m.slot < 0 || m.slot > 2) return;
-        if (Number.isFinite(m.yaw) && Number.isFinite(m.pitch)) {
-          p.yaw = m.yaw;
-          p.pitch = Math.max(-1.35, Math.min(1.35, m.pitch));
-        }
-        const spell = p.spells[m.slot],
-          ok = arena.cast(p, m.slot);
-        send(ws, {
-          type: "cast-result",
-          ok,
-          spell,
-          cooldown: Math.max(0, (p.cooldowns[spell] || 0) - arena.time),
-          reason:
-            p.freeze > 0
-              ? "Frozen for a moment."
-              : p.mana < (SPELLS[spell]?.cost || 0)
-                ? "Arcane energy is recovering."
-                : "Spell is recovering.",
-        });
-      }
+      const p = session.player,
+        a = session.arena;
+      if (!p?.joined) return;
       if (
         m.type === "select" &&
         Number.isInteger(m.slot) &&
@@ -128,44 +206,83 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
       )
         p.selected = m.slot;
       if (
-        m.type === "input" &&
-        Number.isSafeInteger(m.seq) &&
-        m.seq > p.received &&
-        p.queue.length < 120 &&
-        [m.x, m.z, m.yaw, m.pitch].every(Number.isFinite) &&
-        Math.abs(m.x) <= 1 &&
-        Math.abs(m.z) <= 1
+        m.type === "drawing" &&
+        Number.isInteger(m.slot) &&
+        m.slot >= 0 &&
+        m.slot < 3 &&
+        a.phase === "active" &&
+        p.freeze <= 0
       ) {
-        p.received = m.seq;
-        p.queue.push({
-          seq: m.seq,
-          x: m.x,
-          z: m.z,
-          yaw: m.yaw,
-          pitch: Math.max(-1.35, Math.min(1.35, m.pitch)),
-          sprint: !!m.sprint,
-          jump: !!m.jump,
+        if (
+          !Array.isArray(m.stroke) ||
+          m.stroke.length > 40 ||
+          !m.stroke.every(
+            (v) =>
+              Array.isArray(v) &&
+              v.length === 2 &&
+              v.every((n) => Number.isFinite(n) && Math.abs(n) <= 8),
+          )
+        )
+          return;
+        p.drawing = {
+          spell: p.spells[m.slot],
+          start: p.drawing?.start || a.time,
+          updated: a.time,
+          duration: 2,
+          points: m.stroke,
+        };
+      }
+      if (m.type === "cancel-drawing") p.drawing = null;
+      if (m.type === "cast") {
+        if (!Number.isInteger(m.slot) || m.slot < 0 || m.slot > 2) return;
+        const spell = p.spells[m.slot],
+          gesture = recognizeRune(spell, m.stroke),
+          ok = gesture.ok && a.cast(p, m.slot, m.stroke);
+        p.drawing = null;
+        send(ws, {
+          type: "cast-result",
+          ok,
+          spell,
+          cooldown: Math.max(0, (p.cooldowns[spell] || 0) - a.time),
+          reason: !gesture.ok
+            ? gesture.reason
+            : a.phase !== "active"
+              ? "Your duel starts in a moment."
+              : p.freeze > 0
+                ? "The ice will thaw in a moment."
+                : p.mana < SPELLS[spell].cost
+                  ? "Arcane energy is recovering."
+                  : "Spell is recovering.",
         });
       }
+      // This mode deliberately does not accept movement or client-authored positions.
     });
     ws.on("close", () => {
       clients.delete(ws);
-      arena.remove(p.id);
-      arena.fill();
+      if (session.arena) {
+        session.arena.remove(session.id);
+        if (
+          ![...session.arena.players.values()].some((p) => p.joined && !p.bot)
+        )
+          rooms.delete(session.arena.code);
+      }
     });
   });
   let ticks = 0,
     last = performance.now(),
     accumulator = 0;
   function tick() {
-    arena.tick();
+    for (const a of rooms.values()) a.tick();
     if (++ticks % 3 === 0) {
-      const data = {
-        type: "state",
-        ...arena.snapshot(),
-        events: arena.events.splice(0),
-      };
-      for (const ws of clients.keys()) send(ws, data);
+      const packets = new Map();
+      for (const a of rooms.values())
+        packets.set(a, {
+          type: "state",
+          ...a.snapshot(),
+          events: a.events.splice(0),
+        });
+      for (const [ws, s] of clients)
+        if (s.arena) send(ws, packets.get(s.arena));
     }
   }
   const timer = autoTick
@@ -183,7 +300,11 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
   return {
     server,
     wss,
-    arena,
+    rooms,
+    clients,
+    get arena() {
+      return rooms.values().next().value || null;
+    },
     tick,
     close: () =>
       new Promise((resolve) => {
@@ -197,6 +318,6 @@ export function createGameServer({ bots = 6, random, autoTick = true } = {}) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const { server } = createGameServer();
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Wizard Riot listening"),
+    console.log("Wizard Riot duels listening"),
   );
 }

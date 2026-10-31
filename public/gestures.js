@@ -657,6 +657,8 @@ const cloudTemplates = Object.fromEntries(
 export function identifyDrawing(strokes, allowed = SPELL_IDS) {
   if (!validDrawing(strokes))
     return { ok: false, reason: "Draw a complete rune." };
+  if (strokes.length !== 1)
+    return { ok: false, reason: "Draw the rune in one continuous stroke." };
   const raw = strokes.flat(),
     xs = raw.map((p) => p[0]),
     ys = raw.map((p) => p[1]),
@@ -782,7 +784,4 @@ export function identifyDrawing(strokes, allowed = SPELL_IDS) {
   return { ...best, ok: true, lines: coverage.strokes };
 }
 
-export const strokeLimit = (id) => {
-  const tier = SPELLS[id]?.tier || 1;
-  return tier < 3 ? 1 : tier === 3 ? 4 : tier === 4 ? 6 : 10;
-};
+export const strokeLimit = () => 1;

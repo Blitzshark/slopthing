@@ -10,7 +10,7 @@ import {
   effectiveStrokeCount,
 } from "../public/gestures.js";
 import { Arena } from "../simulation.js";
-test("all 25 runes accept reordered, reversed, gapped and uneven strokes", () => {
+test("all 25 runes accept reversed and uneven continuous strokes", () => {
   for (const id of SPELL_IDS) {
     const p = sampleRune(id).map(([x, y], i) => [
       x + 0.025 * Math.sin(i * 0.7),
@@ -42,7 +42,7 @@ test("broken drawings reject taps, scribbles, malformed and oversized ink", () =
   ])
     assert.equal(identifyDrawing(s).ok, false, JSON.stringify(s).slice(0, 80));
 });
-test("multi-stroke casts remain server-validated and do not charge for incorrect shapes", () => {
+test("single-stroke casts remain server-validated and do not charge for incorrect shapes", () => {
   const a = new Arena({ bots: 0 }),
     p = a.add("Caster"),
     q = a.add("Rival");
@@ -51,7 +51,7 @@ test("multi-stroke casts remain server-validated and do not charge for incorrect
   a.phase = "active";
   p.spells = ["prism", "fireball"];
   const points = sampleRune("prism"),
-    strokes = [points.slice(0, 33), points.slice(32, 65), points.slice(64)];
+    strokes = [points];
   assert.ok(a.cast(p, compactDrawing(strokes)));
   assert.equal(p.castSpell, "prism");
   assert.equal(p.mana, 75);
@@ -80,26 +80,13 @@ test("maps are randomized on creation and change between adjacent rounds", () =>
   assert.equal(seen.size, 5);
 });
 
-test("simple spells use one line and harder spells enforce their larger budgets", () => {
+test("every spell requires exactly one continuous stroke", () => {
   for (const id of SPELL_IDS) {
-    const points = sampleRune(id),
-      n = strokeLimit(id) + 1,
-      strokes = Array.from({ length: n }, (_, i) =>
-        points.slice(
-          Math.floor((i * (points.length - 1)) / n),
-          Math.floor(((i + 1) * (points.length - 1)) / n) + 1,
-        ),
-      );
-    assert.equal(
-      identifyDrawing(strokes).ok,
-      effectiveStrokeCount(strokes) <= strokeLimit(id),
-      id + " distinct line budget",
-    );
+    assert.equal(strokeLimit(id), 1);
+    const p = sampleRune(id);
+    assert.equal(identifyDrawing([p]).ok, true, id);
+    assert.equal(identifyDrawing([p.slice(0, 48), p.slice(48)]).ok, false, id);
   }
-  assert.equal(strokeLimit("fireball"), 1);
-  assert.equal(strokeLimit("prism"), 4);
-  assert.equal(strokeLimit("dragon"), 6);
-  assert.equal(strokeLimit("blackhole"), 10);
 });
 test("retracing every rune neither changes recognition nor consumes more lines", () => {
   for (const id of SPELL_IDS) {

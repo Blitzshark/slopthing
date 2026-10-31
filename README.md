@@ -6,7 +6,7 @@ A human opponent replaces the bot, and the bot returns after a disconnect. Invit
 
 ## Controls
 
-- Drag/release: draw and automatically cast. Harder spells allow separate lines with a short pause to finish.
+- Drag/release: draw and automatically cast. Every spell uses one continuous stroke and casts on release.
 - V or Settings: first/third person. Both are available on touch through Settings.
 - B or Spellbook: all 25 patterns, costs, difficulty and mechanics.
 - Tap a spell card or 1–5: optional reference guide; it never selects a spell for casting.
@@ -16,7 +16,7 @@ A human opponent replaces the bot, and the bot returns after a disconnect. Invit
 
 ## Spells
 
-Simple spells use one stroke. Tier 3 spells allow up to four lines, tier 4 up to six, and tier 5 up to ten. A recognized simple rune casts shortly after release; complex runes allow an 850 ms pause before automatic casting. Continuing a stroke cancels that timer. Simple attacks and defenses have simple outlines; stronger summons and cinematic spells require more elaborate patterns. The dot marks the starting point; reverse strokes, overlapping lines and retracing also work. Retracing does not consume extra distinct lines. Complex sigils allow wider rotation and proportion variation. Escape clears unfinished ink.
+Every spell uses one continuous stroke and automatically casts when released. Overlapping and retracing within that stroke are allowed. Complex sigils retain extra rotation, proportion and wobble tolerance. Escape clears unfinished ink.
 
 | Spell            | Difficulty | Rune             | Line limit | Effect                                                        |
 | ---------------- | ---------- | ---------------- | ---------- | ------------------------------------------------------------- |
@@ -24,27 +24,27 @@ Simple spells use one stroke. Tier 3 spells allow up to four lines, tier 4 up to
 | Fireball         | ◆          | Circle           | 1          | Launch a fireball. Can be reflected by shields.               |
 | Shield           | ◆          | Triangle         | 1          | A four-second ward that reflects incoming spells.             |
 | Illusion         | ◆◆         | Infinity         | 1          | Summon three decoys that absorb incoming spells.              |
-| Summon Dragon    | ◆◆◆◆       | Crown            | 6          | Summon a dragon that attacks for twelve seconds.              |
+| Summon Dragon    | ◆◆◆◆       | Crown            | 1          | Summon a dragon that attacks for twelve seconds.              |
 | Arc Spark        | ◆          | Arc              | 1          | A quick homing spark.                                         |
 | Ice Lance        | ◆◆         | Spear            | 1          | Break an active shield with a piercing lance.                 |
 | Thunderbolt      | ◆◆         | Bolt             | 1          | Mark the enemy platform. Lightning strikes after 2.5 seconds. |
-| Meteor           | ◆◆◆◆◆      | Comet seal       | 10         | Call down a meteor after a 4.5-second warning.                |
-| Tempest          | ◆◆◆        | Spiral           | 4          | A vortex damages your rival and slows their outgoing spells.  |
+| Meteor           | ◆◆◆◆◆      | Comet seal       | 1          | Call down a meteor after a 4.5-second warning.                |
+| Tempest          | ◆◆◆        | Spiral           | 1          | A vortex damages your rival and slows their outgoing spells.  |
 | Bramble          | ◆◆         | S curve          | 1          | Roots briefly interrupt casting and drain enemy mana.         |
 | Mend             | ◆◆         | Cross            | 1          | Restore 28 health over four seconds. Poison prevents healing. |
-| Prism            | ◆◆◆        | Split diamond    | 4          | Absorb the next incoming spell and recover 25 mana.           |
+| Prism            | ◆◆◆        | Split diamond    | 1          | Absorb the next incoming spell and recover 25 mana.           |
 | Phase            | ◆◆         | Rift             | 1          | Become untouchable for two seconds. Clear freeze and poison.  |
-| Seal             | ◆◆◆        | Sealed hourglass | 4          | On hit, prevent enemy casting for three seconds.              |
+| Seal             | ◆◆◆        | Sealed hourglass | 1          | On hit, prevent enemy casting for three seconds.              |
 | Venom            | ◆◆         | Teardrop         | 1          | Poison your rival for five ticks and prevent healing.         |
-| Siphon           | ◆◆◆        | Heart            | 4          | Deal 18 damage and restore 14 health on contact.              |
-| Singularity      | ◆◆◆◆◆      | Singularity seal | 10         | A gravity well absorbs enemy projectiles, then collapses.     |
-| Phoenix          | ◆◆◆◆◆      | Phoenix sigil    | 10         | For eight seconds, a lethal hit revives you with 25 health.   |
-| Stone Sentinel   | ◆◆◆◆       | Citadel          | 6          | Summon a guardian that hurls four boulders.                   |
-| Shackle          | ◆◆◆        | Three links      | 4          | A binding chain adds two seconds to enemy cooldowns.          |
-| Storm Cloud      | ◆◆◆◆       | Storm seal       | 6          | A marked storm delivers four lightning strikes.               |
+| Siphon           | ◆◆◆        | Heart            | 1          | Deal 18 damage and restore 14 health on contact.              |
+| Singularity      | ◆◆◆◆◆      | Singularity seal | 1          | A gravity well absorbs enemy projectiles, then collapses.     |
+| Phoenix          | ◆◆◆◆◆      | Phoenix sigil    | 1          | For eight seconds, a lethal hit revives you with 25 health.   |
+| Stone Sentinel   | ◆◆◆◆       | Citadel          | 1          | Summon a guardian that hurls four boulders.                   |
+| Shackle          | ◆◆◆        | Three links      | 1          | A binding chain adds two seconds to enemy cooldowns.          |
+| Storm Cloud      | ◆◆◆◆       | Storm seal       | 1          | A marked storm delivers four lightning strikes.               |
 | Conjure Pistol   | ◆◆         | Pistol           | 1          | Summon a pistol and fire three visible enchanted bullets.     |
-| Conjure Shotgun  | ◆◆◆        | Twin barrel      | 4          | Summon a shotgun. Eight pellets converge across the gap.      |
-| Conjure Launcher | ◆◆◆◆       | Rocket seal      | 6          | Summon a launcher and fire a large explosive rocket.          |
+| Conjure Shotgun  | ◆◆◆        | Twin barrel      | 1          | Summon a shotgun. Eight pellets converge across the gap.      |
+| Conjure Launcher | ◆◆◆◆       | Rocket seal      | 1          | Summon a launcher and fire a large explosive rocket.          |
 
 ## Environments
 

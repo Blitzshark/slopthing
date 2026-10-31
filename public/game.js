@@ -7,7 +7,6 @@ import {
   identifyDrawing,
   compactDrawing,
   strokeLimit,
-  effectiveStrokeCount,
   runePath,
 } from "./gestures.js";
 import {
@@ -110,7 +109,6 @@ let ws,
   stroke = [],
   inkStrokes = [],
   autoCastTimer = null,
-  lastLiftAt = -10,
   wallet = { coins: 0, owned: [...STARTER_CARDS] },
   lastNetworkStroke = 0,
   preview = [],
@@ -568,22 +566,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (!started || !e.isPrimary || ![0, 2].includes(e.button)) return;
   e.preventDefault();
   clearTimeout(autoCastTimer);
-  const maxLines = Math.max(1, ...me.spells.map(strokeLimit));
-  if (
-    inkStrokes.length &&
-    ((effectiveStrokeCount(inkStrokes) >= maxLines &&
-      !inkStrokes
-        .flat()
-        .some(
-          (p) =>
-            Math.hypot(
-              p[0] - e.clientX / Math.min(innerWidth, innerHeight),
-              p[1] - e.clientY / Math.min(innerWidth, innerHeight),
-            ) < 0.03,
-        )) ||
-      now - lastLiftAt > 8)
-  )
-    cancelDrawing();
+  if (inkStrokes.length) cancelDrawing();
   canvas.setPointerCapture(e.pointerId);
   pointerId = e.pointerId;
   lastLook = [e.clientX, e.clientY];
@@ -667,16 +650,11 @@ canvas.addEventListener("pointerup", (e) => {
     drawing = false;
     stroke = [];
     document.body.classList.remove("drawing");
-    lastLiftAt = now;
-    $("rune-label").textContent = "HARDER RUNES CAN USE MORE LINES";
+    $("rune-label").textContent = "DRAW IN ONE CONTINUOUS STROKE";
     const guess = identifyDrawing(inkStrokes, me.spells);
-    const maxLines = Math.max(1, ...me.spells.map(strokeLimit));
     if (guess.ok) {
-      autoCastTimer = setTimeout(
-        () => finishDrawing(),
-        strokeLimit(guess.id) === 1 ? 350 : 850,
-      );
-    } else if (effectiveStrokeCount(inkStrokes) >= maxLines) {
+      finishDrawing();
+    } else {
       autoCastTimer = setTimeout(() => cancelDrawing(), 1200);
     }
     send({ type: "drawing", strokes: compactDrawing(inkStrokes, 64) });

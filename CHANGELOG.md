@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.7.1 — One Stroke
+
+- Every spell now requires one continuous stroke and casts on release. Lifting and drawing again starts a fresh rune.
+- Kept forgiving recognition, crossing and retracing within a single stroke.
+
 ## 4.7.0 — Accounts & Overlapping Runes
 
 - Removed the floating casting status and Clear box; Escape still clears ink.

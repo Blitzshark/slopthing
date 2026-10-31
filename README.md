@@ -1,33 +1,48 @@
-# Checkfire
+# Playroom
 
-A multiplayer 3D chess game where captures are decided in a gunfight. Play as the attacking or defending piece in a compact arena, then return to the board. Switch between first and third person with **V**. An empty seat is filled by a bot; share the room link to play a friend.
+A game browser with six built-in, playable prototypes. Browse illustrated game pages, filter by genre, search, save favorites, or jump back into recently played games. Play Now joins a public server; Host Friends creates an unlisted room with a shareable link and six-character code. Each room supports up to six people, with a helper bot when one human is playing.
 
-Each piece has its own loadout:
-
-| Piece | Weapon |
+| Experience | Playable loop |
 | --- | --- |
-| Pawn | P9 pistol |
-| Knight | Breach shotgun |
-| Bishop | Vigil sniper |
-| Rook | Bastion machine gun |
-| Queen | Regent rifle |
-| King | Sovereign hand cannon |
+| Pocket Disaster | Steal three valuables from a giant kitchen, avoid a roaming vacuum and deliver the loot to the van. Giant furniture, a spoon and climbable steps establish the miniature scale. |
+| Borrowed Bodies | Possess a pigeon, cart, camera or vending machine while completing parcel deliveries. Flight, a dash, scanning and nearby healing have different strengths and drawbacks. |
+| The Previous Shift | Record movements on pressure plates, rewind, and work alongside solid copies of earlier attempts. Activate three plates to unlock a vault, then carry its case to the exit. |
+| Bad Neighbors | Each player gets three private theft/delivery jobs and an apartment. Furniture can be stolen again; doorbells launch nearby neighbors. |
+| Cargo Cult | Load impossible cargo into a shared four-seat truck and drive to matching depots. The moon lowers gravity, a storm floods the roads, and a furnace heats the crew. |
+| Room Raiders | Build in your assigned room with crates, springs and spinners, then raid the connected mansion. Recover six keys and reach the exit. Unoccupied rooms receive starter obstacles. |
 
-Select your piece and click a highlighted legal destination. Ordinary moves happen on the board. A capture starts a 45-second duel after a short countdown. If the attacker wins, the capture proceeds; if the defender wins, the attacking piece is removed and the defender remains. At the time limit, higher health wins; ties favor the defender. Castling and en passant follow chess rules; pawns automatically promote to queens. Checkmate, drawn chess positions, or losing an attacking king ends the match.
+These are focused first editions of the concepts: each has a distinct objective, mechanics and a complete success/retry loop. The platform hosts these built-in experiences. Room Raiders provides in-session room building.
 
 ## Controls
 
-- Board: click a piece, then a highlighted square.
-- Combat: WASD/arrows move, mouse looks, click fires, right mouse aims, R reloads, Shift sprints, Space jumps, C crouches.
-- V switches first/third-person views in both phases.
-- Click the arena to capture the mouse. Escape releases it; there is no resume popup.
-- Touch: movement pad, drag to look, Fire, Reload and Jump buttons.
-- High/Low graphics toggles shadows and resolution.
+Games share WASD/arrows to move, Space to jump, Shift to sprint, E to interact/carry/deliver, and Q to throw. Click the game to capture the mouse or hold right mouse to look; Escape releases mouse capture. V switches first/third person. Game-specific controls are displayed during play:
 
-Ammo reserves are unlimited. Empty magazines reload automatically. Cover blocks bullets, and shooting, movement, hit detection, legal moves and capture outcomes are validated by the server. New Match is controlled by White and is available outside combat. Matches are in memory and end when both players leave; no accounts or persistent progression are required.
+- Borrowed Bodies: F uses the possessed body's ability; G leaves it.
+- Bad Neighbors: F rings the nearest doorbell.
+- The Previous Shift: R rewinds the shared shift early, after at least two seconds. The automatic loop lasts 45 seconds.
+- Cargo Cult: E loads carried cargo near the truck, enters an available seat, or exits it. WASD drives when you occupy the driver's seat.
+- Room Raiders: 1–3 select a build object; click your room's floor to place it. Ready starts the raid when all human players are ready, or building ends after 35 seconds.
 
-## Run and deploy
+Touch devices have movement and action buttons plus drag-to-look. Display names can be set in a game's details. First/third person and High/Low graphics are available in every game. The room's current human host can restart completed runs.
 
-Use Node 22.13 or newer. Run `npm ci`, `npm test`, then `npm start`. The server listens on `PORT` (default 3000), binds all interfaces, and serves both the browser game and WebSockets. Railway can deploy this private repository directly; keep its existing start command and `/health` check. A persistent volume is not required.
+## Multiplayer and saves
 
-The previous wizard game, spell systems, sign-in and shop are removed. Original uploaded source assets remain under `assets/source` for provenance and future reuse. The supplied Quaternius pistol and shotgun models are used in combat; the other four weapon silhouettes and chess pieces are built for this game. Source import metadata is retained in the normalized models. No external asset hosts or fonts are needed at runtime.
+The server owns movement, collisions, object possession, deliveries, jobs, build permissions, vehicle seats, shared cargo effects, loop recordings and game completion. Apartment targets are only included in the owning player's snapshot. Private rooms are unlisted; anyone with their invite link can join. Joining a solo room replaces the helper; leaving a sole human restores a helper. Rooms disappear when their last human leaves.
+
+Favorites, recent games and display names are stored in the browser. Rooms and progression within runs are in memory. No account or persistent volume is required. Run a single server instance for a shared room directory; multi-instance deployment would require shared room routing/state.
+
+## Setup and Railway
+
+Use Node 22.13 or newer:
+
+```sh
+npm ci
+npm test
+npm start
+```
+
+The server binds `0.0.0.0`, uses `PORT` (default 3000), serves the browser at `/`, and upgrades the experience socket at `/hub`. `/api/games` provides live public server listings and human player counts. `/health` reports Playroom version 6.0.0. The existing Railway start command and health check remain compatible. Runtime art and fonts are local/procedural and need no external asset host.
+
+## Archive
+
+The previous chess/gunfight game remains available at `/chess`, linked from the browser footer. Its legal chess moves, six piece-specific weapons, bot, multiplayer seats and tests remain intact. Uploaded source assets remain under `assets/source`; the normalized Quaternius pistol and shotgun are used by that archived experience.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.0.0 — Playroom
+
+- Added a six-game browser with illustrated cards, search, categories, favorites, recent games and live player/server counts.
+- Added playable first editions of Pocket Disaster, Borrowed Bodies, The Previous Shift, Bad Neighbors, Cargo Cult and Room Raiders.
+- Added public matchmaking, unlisted friend rooms, invite links, six-player state synchronization and helper bot backfill.
+- Added shared pickup/throw physics, possession abilities, physical time-loop ghosts, private apartment jobs, truck cargo effects and a room build/raid phase.
+- Added first/third person, graphics controls, touch movement/actions and clear per-game goals.
+- Preserved Checkfire at /chess as an archive.
+
 ## 5.0.0 — Checkfire
 
 - Replaced the wizard game with first/third-person multiplayer chess and capture gunfights.

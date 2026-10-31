@@ -5,30 +5,45 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { Match } from "./battle.js";
+import { Hub } from "./universe.js";
 const root = fileURLToPath(new URL(".", import.meta.url));
 export function createGameServer() {
   const rooms = new Map(),
     clients = new Map();
+  const hub = new Hub();
   const server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
+    if (path === "/api/games") {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      return res.end(JSON.stringify(hub.listing()));
+    }
     if (path === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Checkfire",
-          version: "5.0.0",
-          rooms: rooms.size,
+          game: "Playroom",
+          version: "6.0.0",
+          rooms: rooms.size + hub.rooms.size,
         }),
       );
     }
     const map = {
-      "/": "public/index.html",
+      "/": "public/hub.html",
+      "/chess": "public/index.html",
       "/vendor/three.js": "node_modules/three/build/three.module.js",
       "/vendor/three.core.js": "node_modules/three/build/three.core.js",
     };
     let file = map[path];
-    if (!file && /^\/(game\.js|models\.js|rules\.js|style\.css)$/.test(path))
+    if (
+      !file &&
+      /^\/(game\.js|models\.js|rules\.js|style\.css|catalog\.js|worlds\.js|hub\.js|hub-world\.js|hub\.css)$/.test(
+        path,
+      )
+    )
       file = "public" + path;
     if (!file && /^\/models\/guns\/(pistol|shotgun)\.json$/.test(path))
       file = "public" + path;
@@ -59,7 +74,15 @@ export function createGameServer() {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 500000)
       ws.send(JSON.stringify(data));
   };
-  wss.on("connection", (ws) => {
+  wss.on("connection", (ws, req) => {
+    if (req.url === "/hub") {
+      if (hub.clients.size >= 400) {
+        ws.close(1013);
+        return;
+      }
+      hub.connect(ws);
+      return;
+    }
     if (clients.size >= 200) {
       ws.close(1013);
       return;
@@ -149,9 +172,11 @@ export function createGameServer() {
     server,
     rooms,
     clients,
+    hub,
     close: () =>
       new Promise((r) => {
         clearInterval(timer);
+        hub.close();
         for (const ws of clients.keys()) ws.terminate();
         wss.close();
         server.close(r);
@@ -161,6 +186,6 @@ export function createGameServer() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { server } = createGameServer();
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Checkfire listening"),
+    console.log("Playroom listening"),
   );
 }

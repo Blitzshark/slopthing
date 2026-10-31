@@ -28,10 +28,7 @@ test("serves only the new chess game and synchronizes two authenticated-by-seat 
     assert.equal((await fetch(base + path)).status, 200);
   for (const path of ["/gestures.js", "/api/signin", "/.env", "/../battle.js"])
     assert.equal((await fetch(base + path)).status, 404);
-  assert.equal(
-    (await (await fetch(base + "/health")).json()).game,
-    "Checkfire",
-  );
+  assert.equal((await (await fetch(base + "/health")).json()).game, "Playroom");
   async function join(room) {
     const events = [],
       ws = new WebSocket(base.replace("http", "ws"));

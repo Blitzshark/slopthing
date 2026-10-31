@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Playroom — A different kind of game night</title>
+    <link rel="stylesheet" href="/hub.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three.js" } }
+    </script>
+  </head>
+  <body>
+    <div id="browser">
+      <aside class="sidebar">
+        <a class="logo" href="/">p<span>playroom</span><i>●</i></a>
+        <nav>
+          <button class="nav active" data-nav="discover">
+            ◈ <span>Discover</span></button
+          ><button class="nav" data-nav="favorites">
+            ♡ <span>Favorites</span></button
+          ><button class="nav" data-nav="recent">
+            ↻ <span>Recently played</span>
+          </button>
+        </nav>
+        <div class="side-note">
+          <span class="live-dot"></span> PLAY TOGETHER
+          <p>One link. Same room.<br />Bring your favorite people.</p>
+        </div>
+        <div class="profile">
+          <span id="avatar-letter">P</span
+          ><label
+            >YOUR DISPLAY NAME<input
+              id="player-name"
+              value="Player"
+              maxlength="18"
+              aria-label="Display name"
+          /></label>
+        </div>
+      </aside>
+      <div class="browse-main">
+        <header class="browse-header">
+          <div class="breadcrumb">PLAYROOM <span>/</span> DISCOVER</div>
+          <div class="search">
+            <span>⌕</span
+            ><input
+              id="search"
+              placeholder="Find your next game"
+              aria-label="Search games"
+            /><kbd>/</kbd>
+          </div>
+          <span class="online"
+            ><i class="live-dot"></i><b id="online-count">0</b> playing</span
+          >
+        </header>
+        <main>
+          <section class="hero">
+            <div class="hero-copy">
+              <span class="pill">SIX WORLDS. ONE GAME NIGHT.</span>
+              <h1>A little chaos.<br />A lot of <em>possibilities.</em></h1>
+              <p>
+                Borrow a body. Steal a moon. Team up with yesterday’s you.<br />Find
+                something different to play together.
+              </p>
+              <button id="hero-play" class="solid">
+                Explore Pocket Disaster <span>→</span>
+              </button>
+              <div class="hero-meta">
+                <span>● CO-OP</span><span>1–6 PLAYERS</span
+                ><span>PLAYABLE FIRST EDITIONS</span>
+              </div>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="giant-house">
+                <div class="window w1"></div>
+                <div class="window w2"></div>
+                <div class="door"></div>
+                <div class="roof"></div>
+              </div>
+              <div class="orbit-circle"></div>
+              <span class="art-tag tag-one">SMALL CREW.</span
+              ><span class="art-tag tag-two">BIG PROBLEMS.</span>
+              <div class="tiny-person p1"></div>
+              <div class="tiny-person p2"></div>
+              <div class="floating-key">⚿</div>
+            </div>
+          </section>
+          <section class="collection">
+            <div class="section-heading">
+              <div>
+                <span class="eyebrow">PICK YOUR NEXT ADVENTURE</span>
+                <h2 id="collection-title">Made for a good game night</h2>
+              </div>
+              <span id="game-count">6 EXPERIENCES</span>
+            </div>
+            <div class="filters" id="filters">
+              <button class="selected" data-filter="All">All experiences</button
+              ><button data-filter="Co-op">Co-op</button
+              ><button data-filter="Sandbox">Sandbox</button
+              ><button data-filter="Puzzle">Puzzle</button
+              ><button data-filter="Social">Social</button
+              ><button data-filter="Building">Building</button>
+            </div>
+            <div id="game-grid"></div>
+            <div id="empty" hidden>
+              No games here yet. Try a different search or favorite a game.
+            </div>
+          </section>
+          <footer class="browse-footer">
+            <span>PLAYROOM / EARLY ACCESS</span
+            ><span>Six small worlds. Built to play, better together.</span
+            ><a href="/chess">Checkfire archive →</a>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <dialog id="game-detail">
+      <button
+        id="close-detail"
+        class="icon-button"
+        aria-label="Close game details"
+      >
+        ×
+      </button>
+      <div id="detail-art"></div>
+      <div class="detail-body">
+        <div class="detail-kicker">
+          <span id="detail-tag"></span><button id="favorite">♡ SAVE</button>
+        </div>
+        <h2 id="detail-name"></h2>
+        <p id="detail-description"></p>
+        <div class="detail-facts">
+          <span>1–6 PLAYERS</span><span>LIVE MULTIPLAYER</span
+          ><span>PLAYABLE PROTOTYPE</span>
+        </div>
+        <div class="play-row">
+          <button id="launch" class="solid">Play now <span>→</span></button
+          ><button id="host">Host friends</button>
+        </div>
+        <label class="join-room"
+          >HAVE A ROOM CODE?<input
+            id="room-input"
+            placeholder="ABC123"
+            maxlength="6"
+          /><button id="join-room">JOIN</button></label
+        >
+        <div id="server-list"></div>
+        <small id="detail-controls"></small>
+        <label class="name-setting"
+          >DISPLAY NAME
+          <input
+            id="detail-player-name"
+            maxlength="18"
+            aria-label="In-game display name"
+        /></label>
+        <p id="join-error" role="alert"></p>
+      </div>
+    </dialog>
+    <div id="game-shell" hidden>
+      <canvas id="experience" aria-label="Multiplayer game world"></canvas>
+      <header class="play-header">
+        <button id="leave-game">← All games</button
+        ><span id="playing-name"></span
+        ><span class="room-label">ROOM <b id="playing-code"></b></span
+        ><button id="copy-room">Invite friends</button
+        ><button id="view-game">Third person · V</button
+        ><button id="quality-game">High graphics</button>
+      </header>
+      <div class="objective">
+        <span id="phase-name"></span>
+        <h2 id="objective-text"></h2>
+        <p id="progress-text"></p>
+        <div id="player-list"></div>
+      </div>
+      <div id="game-hint"></div>
+      <div id="event-feed" aria-live="polite"></div>
+      <div id="crosshair-hub">+</div>
+      <div class="play-bottom">
+        <div>
+          <span id="body-label">PERSON</span><b id="carry-label">Hands free</b>
+        </div>
+        <div class="health-meter">
+          <span id="hp-label">100 HP</span><i id="hp-fill"></i>
+        </div>
+      </div>
+      <footer id="game-controls"></footer>
+      <div id="build-tools" hidden>
+        <button data-build="crate" class="selected">1 · CRATE</button
+        ><button data-build="spring">2 · SPRING</button
+        ><button data-build="spinner">3 · SPINNER</button
+        ><button id="ready-build">READY →</button>
+      </div>
+      <div id="rewind-help" hidden>
+        <button id="rewind">R · REWIND</button><span id="loop-label"></span>
+      </div>
+      <div id="finish-panel" hidden>
+        <span>RUN COMPLETE</span>
+        <h2 id="finish-title"></h2>
+        <button id="again" class="solid">Play again</button
+        ><button id="finish-leave">Back to all games</button
+        ><small id="host-note"></small>
+      </div>
+      <div id="mobile-controls" hidden>
+        <div class="move-pad">
+          <button data-move="KeyW">↑</button><button data-move="KeyA">←</button
+          ><button data-move="KeyS">↓</button
+          ><button data-move="KeyD">→</button>
+        </div>
+        <div class="touch-actions">
+          <button data-action="interact">E · USE</button
+          ><button data-action="ability">F</button
+          ><button id="touch-hop">JUMP</button
+          ><button data-action="throw">THROW</button>
+        </div>
+      </div>
+    </div>
+    <div id="notification" role="status"></div>
+    <script type="module" src="/hub.js"></script>
+  </body>
+</html>

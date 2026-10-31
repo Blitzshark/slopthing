@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.8.0 — Forgiving Casting & Cinematic Moves
+
+- Rough and incomplete one-stroke silhouettes resolve to the closest card in the current hand, with much wider thresholds and no ambiguous-match rejection. Clear unavailable runes remain unavailable.
+- Drawing failures now show their reason rather than silently clearing.
+- Added Dragon, Stone Sentinel, Storm Cloud and Conjure Launcher camera moves alongside Meteor, Singularity and Phoenix.
+- Random hands include a cinematic card when the owned pile has one; cinematic moves are labeled on cards and in the spellbook.
+- Re-enabled cinematics by default for this update, retaining Skip, Escape and a persistent opt-out. Reduced-motion mode suppresses camera shake.
+
 ## 4.7.1 — One Stroke
 
 - Every spell now requires one continuous stroke and casts on release. Lifting and drawing again starts a fresh rune.

@@ -666,7 +666,7 @@ export function identifyDrawing(strokes, allowed = SPELL_IDS) {
       Math.max(...xs) - Math.min(...xs),
       Math.max(...ys) - Math.min(...ys),
     );
-  if (span < 0.065 || inkLength(strokes) < 0.18)
+  if (span < 0.025 || inkLength(strokes) < 0.07)
     return { ok: false, reason: "Draw a larger rune." };
   const rawInk = coveredInk(strokes),
     rawWidth = (Math.max(...xs) - Math.min(...xs)) / span,
@@ -759,17 +759,32 @@ export function identifyDrawing(strokes, allowed = SPELL_IDS) {
     ranked.push({ id, distance: best, score: Math.max(0, 1 - best / 0.35) });
   }
   ranked.sort((a, b) => a.distance - b.distance);
-  let best = ranked[0];
-  const tier = SPELLS[best.id].tier,
-    limit = [0, 0.105, 0.12, 0.17, 0.2, 0.23][tier];
-  if (best.distance > limit)
-    return { ok: false, reason: "Rune not recognized. Check the spellbook." };
-  const next = ranked.find((r) => r.id !== best.id && allowed.includes(r.id));
-  if (
-    next &&
-    Math.abs(next.distance - best.distance) < (tier >= 3 ? 0.0006 : 0.003)
-  )
-    return { ok: false, reason: "Rune unclear. Add its distinctive details." };
+  // Preserve clearly recognizable unavailable runes. Rough sketches instead
+  // resolve against the current hand, without an ambiguity rejection.
+  const closest = ranked[0];
+  if (!closest) return { ok: false, reason: "Draw a rune." };
+  if (!allowed.includes(closest.id)) {
+    const path = normalize(resample(raw, 96));
+    const reference = normalize(resample(sampleRune(closest.id), 96));
+    const exactDistance = Math.min(
+      ...[path, [...path].reverse()].map(
+        (points) =>
+          points.reduce(
+            (sum, p, i) =>
+              sum + Math.hypot(p[0] - reference[i][0], p[1] - reference[i][1]),
+            0,
+          ) / points.length,
+      ),
+    );
+    if (exactDistance < 0.025)
+      return { ok: false, reason: "That card is not in your hand this round." };
+  }
+  const best = ranked.find((r) => allowed.includes(r.id));
+  if (!best || best.distance > (SPELLS[best.id].tier >= 3 ? 0.3 : 0.22))
+    return {
+      ok: false,
+      reason: "No matching card. Try the rune's general shape.",
+    };
   if (coverage.strokes > strokeLimit(best.id))
     return {
       ok: false,

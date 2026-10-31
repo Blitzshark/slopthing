@@ -48,6 +48,7 @@ export const SPELLS = Object.freeze({
     glyph: "M-19 0Q0-22 19 0Q0 22-19 0ZM0-7A7 7 0 1 0 0 7A7 7 0 1 0 0-7",
   },
   dragon: {
+    cinematic: true,
     name: "Summon Dragon",
     short: "DRAGON",
     color: 0xffd579,
@@ -247,6 +248,7 @@ export const SPELLS = Object.freeze({
     cinematic: true,
   },
   golem: {
+    cinematic: true,
     name: "Stone Sentinel",
     short: "STONE SENTINEL",
     color: 0xd2b890,
@@ -273,6 +275,7 @@ export const SPELLS = Object.freeze({
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   storm: {
+    cinematic: true,
     name: "Storm Cloud",
     short: "STORM CLOUD",
     color: 0xa9b8ff,
@@ -312,6 +315,7 @@ export const SPELLS = Object.freeze({
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   rocket: {
+    cinematic: true,
     name: "Conjure Launcher",
     short: "CONJURE LAUNCHER",
     color: 0xff8974,
@@ -341,9 +345,14 @@ export function randomSpells(
   }
   const attack = random() < 0.5 ? "fireball" : "spark";
   const result = ["shield", attack, ...pool.slice(0, 3)];
+  if (!result.some((id) => SPELLS[id].cinematic)) {
+    const cinematic = pool.find((id) => SPELLS[id].cinematic);
+    if (cinematic) result[2] = cinematic;
+  }
   if (result.every((id) => previous.includes(id))) {
     const other = pool.find((id) => !previous.includes(id));
-    if (other) result[4] = other;
+    const slot = [4, 3, 2].find((i) => !SPELLS[result[i]].cinematic) ?? 4;
+    if (other) result[slot] = other;
   }
   return result;
 }

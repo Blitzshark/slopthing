@@ -1,6 +1,6 @@
 # Wizard Riot — Rune Duels
 
-Two anchored platforms, 38 metres apart. Draw a rune with a mouse or finger and release to cast it. There is no selected spell: the browser and server independently recognize the drawn shape. Every round draws five cards from your owned pile: Shield, an affordable attack, and three other spells. Unavailable runes cannot silently become another spell. Cards and the spellbook are references.
+Two anchored platforms, 38 metres apart. Draw a rune with a mouse or finger and release to cast it. There is no selected spell: the browser and server independently recognize the drawn shape. Every round draws five cards from your owned pile: Shield, an affordable attack, and three other spells, including a cinematic move when you own one. Exact unavailable runes stay unavailable; rough sketches resolve against your current hand. Cards and the spellbook are references.
 
 A human opponent replaces the bot, and the bot returns after a disconnect. Invite codes join friends to the same isolated duel. Matches are first to three 90-second round wins.
 
@@ -12,11 +12,11 @@ A human opponent replaces the bot, and the bot returns after a disconnect. Invit
 - Tap a spell card or 1–5: optional reference guide; it never selects a spell for casting.
 - Hold right mouse or use Look Around: rotate the camera.
 - Settings: persistent drawing color, cosmetic wand choice, camera preference and cinematic toggle.
-- Meteor, Singularity and Phoenix have short cinematic camera shots. Skip exits immediately; simulation and drawing continue.
+- Meteor, Singularity, Phoenix, Dragon, Stone Sentinel, Storm Cloud and Conjure Launcher have cinematic camera moves. Skip exits immediately; simulation and drawing continue.
 
 ## Spells
 
-Every spell uses one continuous stroke and automatically casts when released. Overlapping and retracing within that stroke are allowed. Complex sigils retain extra rotation, proportion and wobble tolerance. Escape clears unfinished ink.
+Every spell uses one continuous stroke and automatically casts when released. Overlapping and retracing within that stroke are allowed. Rough and incomplete silhouettes are accepted with broad rotation, proportion and wobble tolerance. Recognition chooses the closest available card without requiring a precise trace. Escape clears unfinished ink.
 
 | Spell            | Difficulty | Rune             | Line limit | Effect                                                        |
 | ---------------- | ---------- | ---------------- | ---------- | ------------------------------------------------------------- |
@@ -124,3 +124,5 @@ Skip or Escape ends the local camera sequence and its sound. Settings can disabl
 Sign in is optional. Sign in and Create account are separate actions; a failed password never registers or replaces an account. Usernames ignore case and surrounding spaces; passwords remain exact. Browser password managers are supported, and HttpOnly sessions last 90 days with renewal. The verified Bryan account owns every spell; a guest display name does not grant ownership.
 
 Accounts reuse the legacy `arena.sqlite` database, including its existing password hashes and sessions. Account-to-profile links are stored there; card ownership remains in `profiles.json`. Keep both files on the same persistent Railway volume (`DATA_DIR=/data` when mounted at `/data`). This preserves accounts through deployments; code cannot recover a database already deleted by an ephemeral deployment.
+
+Cinematic cameras default on in version 4.8.0, including Low graphics. Settings can disable them; that explicit preference persists. Reduced-motion mode removes camera shake. Opponents keep control of their own camera while seeing the shared world effects.

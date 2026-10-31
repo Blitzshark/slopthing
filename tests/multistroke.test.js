@@ -27,7 +27,7 @@ test("all 25 runes accept reversed and uneven continuous strokes", () => {
     assert.equal(r.id, id);
     assert.equal(
       identifyDrawing(
-        strokes,
+        [sampleRune(id)],
         SPELL_IDS.filter((s) => s !== id),
       ).ok,
       false,
@@ -117,5 +117,19 @@ test("advanced sigils allow substantial rotation, uneven proportions and hand wo
     const r = identifyDrawing([p]);
     assert.ok(r.ok, id);
     assert.equal(r.id, id);
+  }
+});
+
+test("rough incomplete silhouettes cast the closest available spell without ambiguous rejection", () => {
+  for (const id of SPELL_IDS) {
+    const p = sampleRune(id)
+      .slice(0, 75)
+      .map(([x, y], i) => [
+        x + 0.045 * Math.sin(i * 0.37),
+        y + 0.035 * Math.cos(i * 0.53),
+      ]);
+    const result = identifyDrawing([p], [id]);
+    assert.ok(result.ok, id + JSON.stringify(result));
+    assert.equal(result.id, id);
   }
 });

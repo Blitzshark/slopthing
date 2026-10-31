@@ -3,9 +3,44 @@ export const CINEMATIC_DURATION = Object.freeze({
   meteor: 5.7,
   blackhole: 6.9,
   phoenix: 4.3,
+  dragon: 4.6,
+  golem: 4.1,
+  storm: 4.8,
+  rocket: 3.4,
 });
 export function cinematicPose(spell, age, side, z) {
   const sign = side ? -1 : 1;
+  if (["dragon", "golem", "storm", "rocket"].includes(spell)) {
+    if (age < 0.8)
+      return {
+        position: [3.1, 2.4, z - sign * 3],
+        target: [0, 1.6, z],
+        fov: 46,
+      };
+    if (spell === "dragon")
+      return {
+        position: [8 + Math.sin(age) * 2, 6, z - sign * 8],
+        target: [0, 4.5, z - sign * 4],
+        fov: 65,
+      };
+    if (spell === "golem")
+      return {
+        position: [-7, 2.8 + age * 0.35, z - sign * 5],
+        target: [-2.3, 2.5, z],
+        fov: 59,
+      };
+    if (spell === "storm")
+      return {
+        position: [9, 6 + age * 0.7, -z + sign * 10],
+        target: [0, 6, -z],
+        fov: 70,
+      };
+    return {
+      position: [5, 3.6, z - sign * (3 + age * 2.5)],
+      target: [0, 1.4, z - sign * (4 + age * 3)],
+      fov: 62,
+    };
+  }
   if (spell === "meteor") {
     if (age < 1)
       return {
@@ -287,7 +322,7 @@ export function createSpectacle(scene) {
     },
     sync(fields, time) {
       for (const f of fields)
-        if (CINEMATIC_DURATION[f.spell])
+        if (["meteor", "blackhole", "phoenix"].includes(f.spell))
           create(f.id, f.spell, f.owner, f.x, f.z, f.born, f.triggerAt);
     },
     revive(e, time) {

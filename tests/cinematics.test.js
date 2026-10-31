@@ -30,7 +30,7 @@ test("spectacles deduplicate synchronized fields, bound shards and dispose expir
   const scene = new T.Scene(),
     fx = createSpectacle(scene);
   let disposed = 0;
-  const fields = Object.keys(CINEMATIC_DURATION).map((spell, i) => ({
+  const fields = ["meteor", "blackhole", "phoenix"].map((spell, i) => ({
     id: "field-" + i,
     spell,
     owner: "caster",

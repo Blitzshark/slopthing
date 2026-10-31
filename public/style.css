@@ -1900,3 +1900,21 @@ dialog button {
     width: 18px;
   }
 }
+
+body.cinematic
+  :is(
+    #topbar,
+    #spells,
+    #selected-help,
+    #controls,
+    #invite,
+    #look,
+    #gesture-quality,
+    #rune-guide
+  ) {
+  visibility: hidden;
+  pointer-events: none;
+}
+body.cinematic :is(#vitals, #opponent, #duel-info) {
+  opacity: 0.45;
+}

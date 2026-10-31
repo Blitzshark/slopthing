@@ -108,7 +108,6 @@ let ws,
   pointerId = null,
   stroke = [],
   inkStrokes = [],
-  autoCastTimer = null,
   wallet = { coins: 0, owned: [...STARTER_CARDS] },
   lastNetworkStroke = 0,
   preview = [],
@@ -151,11 +150,8 @@ try {
   if (savedWand === "none" || WAND_IDS.includes(savedWand)) wandId = savedWand;
   const savedColor = localStorage.getItem("wizardriot.runeColor");
   if (/^#[0-9a-fA-F]{6}$/.test(savedColor || "")) runeColor = savedColor;
-  const cinemaPreference = localStorage.getItem("wizardriot.cinema");
-  cinemaEnabled =
-    cinemaPreference === null
-      ? !matchMedia("(prefers-reduced-motion: reduce)").matches
-      : cinemaPreference !== "0";
+  const cinemaPreference = localStorage.getItem("wizardriot.cinema.v2");
+  cinemaEnabled = cinemaPreference !== "0";
 } catch {}
 $("room").value = new URLSearchParams(location.search).get("room") || "";
 function settings() {
@@ -177,7 +173,7 @@ function settings() {
     localStorage.setItem("wizardriot.view", viewMode);
     localStorage.setItem("wizardriot.wand", wandId);
     localStorage.setItem("wizardriot.runeColor", runeColor);
-    localStorage.setItem("wizardriot.cinema", cinemaEnabled ? "1" : "0");
+    localStorage.setItem("wizardriot.cinema.v2", cinemaEnabled ? "1" : "0");
   } catch {}
 }
 for (const w of [{ id: "none", name: "No wand", author: "" }, ...WANDS]) {
@@ -378,6 +374,7 @@ function handleEvents(list) {
       cinema = {
         spell: e.spell,
         start: now,
+        side: me.side || 0,
         until: now + CINEMATIC_DURATION[e.spell],
         stopAudio: cinematicSound(e.spell),
       };
@@ -547,8 +544,6 @@ function connect() {
 const rune = $("rune"),
   ctx = rune.getContext("2d");
 function cancelDrawing() {
-  clearTimeout(autoCastTimer);
-  autoCastTimer = null;
   if (drawing || inkStrokes.length) send({ type: "cancel-drawing" });
   drawing = false;
   pointerId = null;
@@ -565,7 +560,6 @@ let lastPoint = null,
 canvas.addEventListener("pointerdown", (e) => {
   if (!started || !e.isPrimary || ![0, 2].includes(e.button)) return;
   e.preventDefault();
-  clearTimeout(autoCastTimer);
   if (inkStrokes.length) cancelDrawing();
   canvas.setPointerCapture(e.pointerId);
   pointerId = e.pointerId;
@@ -651,12 +645,7 @@ canvas.addEventListener("pointerup", (e) => {
     stroke = [];
     document.body.classList.remove("drawing");
     $("rune-label").textContent = "DRAW IN ONE CONTINUOUS STROKE";
-    const guess = identifyDrawing(inkStrokes, me.spells);
-    if (guess.ok) {
-      finishDrawing();
-    } else {
-      autoCastTimer = setTimeout(() => cancelDrawing(), 1200);
-    }
+    finishDrawing();
     send({ type: "drawing", strokes: compactDrawing(inkStrokes, 64) });
   }
   pointerId = null;
@@ -710,7 +699,7 @@ function cards() {
     button.className = "spell-card";
     button.dataset.spell = spell;
     button.style.setProperty("--spell", hex(s.color));
-    button.innerHTML = `<span class="spell-key">${"◆".repeat(s.tier)}</span>${runeSvg(spell)}<strong>${s.name}</strong><small>DRAW ${RUNES[spell].name.toUpperCase()} · ${s.cost} · ${strokeLimit(spell) > 1 ? "UP TO " : ""}${strokeLimit(spell)} LINE${strokeLimit(spell) > 1 ? "S" : ""}</small><span class="cooldown-mask"></span><span class="cooldown-number"></span>`;
+    button.innerHTML = `<span class="spell-key">${"◆".repeat(s.tier)}</span>${runeSvg(spell)}<strong>${s.name}</strong><small>${s.cinematic ? "CINEMATIC · " : ""}DRAW ${RUNES[spell].name.toUpperCase()} · ${s.cost} · ${strokeLimit(spell) > 1 ? "UP TO " : ""}${strokeLimit(spell)} LINE${strokeLimit(spell) > 1 ? "S" : ""}</small><span class="cooldown-mask"></span><span class="cooldown-number"></span>`;
     button.onclick = () => {
       select(i);
       $("rune-guide").hidden = false;
@@ -781,13 +770,20 @@ function frame(stamp) {
   }
   const cinematic = cinema && cinema.until > now && started;
   $("cinema").hidden = !cinematic;
+  document.body.classList.toggle("cinematic", !!cinematic);
   if (started) {
     const p = PLATFORMS[me.side || 0],
       sign = me.side ? -1 : 1;
     const goal = new T.Vector3(p.x, 1.7, p.z);
     if (viewMode === "third") goal.set(p.x + 1.6, 3.8, p.z + sign * 5.8);
+    const casterSide = cinema?.side ?? (me.side || 0);
     const pose = cinematic
-      ? cinematicPose(cinema.spell, now - cinema.start, me.side || 0, p.z)
+      ? cinematicPose(
+          cinema.spell,
+          now - cinema.start,
+          casterSide,
+          PLATFORMS[casterSide].z,
+        )
       : null;
     if (pose) goal.set(...pose.position);
     camera.position.lerp(goal, 1 - Math.exp(-dt * 9));
@@ -799,7 +795,10 @@ function frame(stamp) {
     if (pose) {
       camera.lookAt(new T.Vector3(...pose.target));
       camera.rotation.z = pose.roll || 0;
-      if (pose.shake) {
+      if (
+        pose.shake &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
         camera.position.x += Math.sin(now * 39) * pose.shake;
         camera.position.y += Math.cos(now * 43) * pose.shake;
       }
@@ -1069,7 +1068,7 @@ function buildBook() {
       card = document.createElement("article");
     card.style.setProperty("--spell", hex(s.color));
     card.className = "book-spell" + (available ? " available" : "");
-    card.innerHTML = `<div class="book-label"><span>${"◆".repeat(s.tier)}</span><small>${available ? "THIS ROUND" : "IN SPELL POOL"}</small></div>${runeSvg(id)}<h3>${s.name}</h3><p>${s.description}</p><small>${s.cost} MANA · ${s.cooldown}s RECOVERY · ${strokeLimit(id) > 1 ? "UP TO " : ""}${strokeLimit(id)} LINE${strokeLimit(id) > 1 ? "S" : ""}</small><p class="rune-instruction">${RUNES[id].hint}</p><button type="button" ${available ? "" : "disabled"}>SHOW GUIDE</button>`;
+    card.innerHTML = `<div class="book-label"><span>${"◆".repeat(s.tier)}</span><small>${available ? "THIS ROUND" : "IN SPELL POOL"}</small></div>${runeSvg(id)}<h3>${s.name}</h3><p>${s.description}</p><small>${s.cinematic ? "CINEMATIC MOVE · " : ""}${s.cost} MANA · ${s.cooldown}s RECOVERY · ${strokeLimit(id) > 1 ? "UP TO " : ""}${strokeLimit(id)} LINE${strokeLimit(id) > 1 ? "S" : ""}</small><p class="rune-instruction">${RUNES[id].hint}</p><button type="button" ${available ? "" : "disabled"}>SHOW GUIDE</button>`;
     card.querySelector("button").onclick = () => {
       select(me.spells.indexOf(id));
       $("rune-guide").hidden = false;

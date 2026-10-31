@@ -1,6 +1,6 @@
 {
-  "name": "wizard-riot",
-  "version": "4.9.0",
+  "name": "checkfire",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "three": "0.180.0",
     "ws": "8.22.0"
   }

@@ -2,237 +2,99 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#101829" />
-    <title>Wizard Riot — Platform Duels</title>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1"
+    />
     <link rel="icon" href="data:," />
+    <title>Checkfire — Chess. Contested.</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
-      { "imports": { "three": "/vendor/three.js" } }
+      {
+        "imports": {
+          "three": "/vendor/three.js",
+          "three/webgpu": "/vendor/three.js",
+          "three/tsl": "/vendor/three.js"
+        }
+      }
     </script>
   </head>
   <body>
-    <canvas id="game" aria-label="Dueling arena — draw your rune here"></canvas>
-    <div id="vignette"></div>
-    <div id="damage"></div>
-    <header id="topbar">
-      <a id="brand" href="/" aria-label="Wizard Riot home"
-        ><svg viewBox="0 0 40 40" aria-hidden="true">
-          <path d="M20 3 35 31H5ZM8 31H33M15 18H25M20 12V24" /></svg
-        ><span>WIZARD <b>RIOT</b></span></a
-      >
-      <div id="match-info">
-        <span class="live-dot"></span><span id="online">CONNECTING</span><i></i
-        ><span id="clock">1:30</span>
-      </div>
-      <div class="top-actions">
-        <button id="open-account" type="button">SIGN IN</button
-        ><button id="shop" type="button">CARDS <span id="coins"></span></button
-        ><button id="book" type="button">SPELLBOOK · B</button
-        ><button id="options" type="button">SETTINGS</button
-        ><button id="audio" type="button">SOUND ON</button
-        ><button id="quality" type="button">EFFECTS HIGH</button>
+    <canvas id="world" aria-label="Chessboard and capture arena"></canvas>
+    <div id="shade"></div>
+    <header>
+      <a class="brand" href="/"
+        >♜ <span>CHECK<span class="gold">FIRE</span></span></a
+      ><span id="connection">CHESS / TACTICAL DUELS</span>
+      <div class="actions">
+        <button id="camera">THIRD PERSON · V</button
+        ><button id="quality">HIGH GRAPHICS</button>
       </div>
     </header>
     <section id="welcome">
-      <p class="eyebrow"><span></span> MOUSE & TOUCH / ONE-ON-ONE DUELS</p>
-      <h1>WIZARD<br /><em>DUELS</em></h1>
-      <p class="intro">Draw any rune in one stroke. Release to cast.</p>
-      <div class="duel-fields">
-        <label
-          >YOUR WIZARD<input
-            id="name"
-            maxlength="18"
-            autocomplete="nickname"
-            value="Wanderer" /></label
-        ><label
-          >FRIEND CODE <small>OPTIONAL</small
-          ><input
-            id="room"
-            maxlength="6"
-            autocomplete="off"
-            placeholder="Quick match"
-        /></label>
-      </div>
-      <div id="map-options" aria-label="Duel surroundings"></div>
-      <button id="play" class="duel-play" type="button">
-        FIND A DUEL <span aria-hidden="true">&gt;</span>
-      </button>
-      <div id="spell-preview" aria-label="Spell examples"></div>
-      <small class="welcome-note"
-        >Five cards drawn from your pile each round · First to three wins<br />Another
-        player takes the opposite platform. A bot fills in until then.</small
-      >
-    </section>
-    <div id="arena-title">
-      <span id="arena-subtitle">FLOATING RUINS</span
-      ><strong id="arena-name">ASTRAL RUINS</strong><small></small>
-    </div>
-    <section id="duel-info" hidden>
-      <span>YOU</span><b id="you-score">0</b><i>:</i><b id="rival-score">0</b
-      ><span>RIVAL</span><small id="round-label">ROUND 1 / FIRST TO 3</small>
-    </section>
-    <aside id="opponent" hidden>
-      <small id="rival-type">OPPONENT</small
-      ><strong id="rival-name">Waiting for opponent</strong>
-      <div class="track"><span id="rival-health"></span></div>
-      <span id="rival-action">READY TO CAST</span>
-    </aside>
-    <section id="vitals" hidden>
-      <div class="vital-label">
-        <span>HEALTH</span><strong id="health">100</strong>
-      </div>
-      <div class="track"><span id="health-fill"></span></div>
-      <div class="vital-label mana-label">
-        <span>MANA</span><strong id="mana">100</strong>
-      </div>
-      <div class="track mana"><span id="mana-fill"></span></div>
-      <div class="status-row">
-        <span id="ward-status" hidden></span
-        ><span id="freeze-status" hidden></span><span id="effect-status"></span>
-      </div>
-    </section>
-    <section
-      id="spells"
-      hidden
-      aria-label="Your spells — draw a rune to cast"
-    ></section>
-    <div id="selected-help" hidden></div>
-    <div id="rune-guide" hidden aria-hidden="true">
-      <div id="guide-shape"></div>
-      <span id="guide-name"></span>
-    </div>
-    <div id="gesture-quality" role="status"></div>
-    <div id="countdown" hidden></div>
-    <div id="kill-feed" aria-live="polite"></div>
-    <div id="toast" role="status"></div>
-    <section id="result" hidden>
-      <span id="result-label">ROUND COMPLETE</span>
-      <h2 id="winner"></h2>
-      <p>Next round in <b id="round-reset">4</b>s</p>
-    </section>
-    <canvas id="rune" hidden aria-label="Your drawn rune"></canvas>
-    <div id="rune-label" hidden>DRAW YOUR RUNE</div>
-    <button id="look" type="button" hidden>LOOK AROUND</button
-    ><button id="invite" type="button" hidden>
-      INVITE A FRIEND <b id="duel-code"></b>
-    </button>
-    <footer id="controls">
-      <span>DRAG MOUSE OR FINGER <b>DRAW</b></span
-      ><span>RELEASE <b>CAST</b></span
-      ><span>TAP CARD <b>GUIDE</b></span>
-    </footer>
-    <dialog id="account-dialog">
-      <div class="dialog-title">
-        <h2 id="account-title">Sign in</h2>
-        <button id="close-account" type="button">CLOSE</button>
-      </div>
-      <div id="account-tabs" role="tablist" aria-label="Account action">
-        <button id="signin-tab" role="tab" type="button" aria-selected="true">
-          SIGN IN</button
-        ><button id="signup-tab" role="tab" type="button" aria-selected="false">
-          CREATE ACCOUNT
-        </button>
-      </div>
-      <p id="account-help"></p>
-      <form id="account-form" action="/api/signin" method="post">
-        <label
-          >Username<input
-            id="account-user"
-            name="username"
-            autocomplete="username"
-            required
-            minlength="3"
-            maxlength="20"
-            spellcheck="false"
-            autocapitalize="none"
-        /></label>
-        <label
-          >Password<span class="password-row"
-            ><input
-              id="account-password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-              minlength="1"
-              maxlength="128"
-            /><button id="show-password" type="button">SHOW</button></span
-          ></label
-        >
-        <button id="account-submit" type="submit">SIGN IN</button>
-      </form>
-      <div id="signed-in-panel" hidden>
-        <p>Signed in as <strong id="account-username"></strong></p>
-        <p>Your cards and coins are saved to this account.</p>
-        <button id="signout" type="button">SIGN OUT</button>
-      </div>
-      <p id="account-error" role="alert"></p>
-    </dialog>
-    <dialog id="card-shop">
-      <div class="dialog-title">
-        <div>
-          <h2>Card Shop</h2>
-          <p>Cards enter your randomized pile for future rounds.</p>
-          <strong id="shop-balance"></strong>
-          <p>300 starting coins · Win a round: 90 · Loss: 45 · Draw: 60</p>
-        </div>
-        <button id="close-shop" type="button">CLOSE</button>
-      </div>
-      <div id="shop-grid"></div>
-    </dialog>
-    <div id="danger" hidden role="status"></div>
-    <div id="cinema" hidden>
-      <div class="cinema-bar top"></div>
-      <div class="cinema-bar bottom">
-        <span id="cinema-name"></span
-        ><span id="cinema-status">SHARED SPELL SEQUENCE</span>
-      </div>
-    </div>
-    <dialog id="settings-panel">
-      <div class="dialog-title">
-        <h2>Settings</h2>
-        <button id="close-settings" type="button">CLOSE</button>
-      </div>
-      <label class="setting-row"
-        >Camera <button id="view" type="button">FIRST PERSON · V</button></label
-      ><label class="setting-row"
-        >Drawing color <input id="rune-color" type="color" value="#ffd98c"
-      /></label>
-      <label class="setting-row"
-        >Wand
-        <select id="wand" aria-label="Cosmetic wand"></select
-      ></label>
-      <canvas
-        id="wand-preview"
-        width="340"
-        height="190"
-        aria-label="Selected cosmetic preview"
-      ></canvas>
-      <p id="wand-credit"></p>
-      <small class="cosmetic-note"
-        >Cosmetic only · Same spells, damage and range</small
-      >
+      <div class="eyebrow">EVERY SQUARE IS EARNED</div>
+      <h1>Make your move.<br /><em>Fight for the capture.</em></h1>
       <p>
-        V — camera · B — spellbook<br />Hold right mouse or use Look Around to
-        move the camera.<br />Draw to cast. Pause briefly after the last line.
-        Harder runes allow multiple lines.
+        Chess on the board. A gunfight for every capture.<br />Become your
+        piece. Win the duel. Keep the square.
       </p>
-      <small class="build-version">VERSION 4.9.0</small>
-    </dialog>
-    <dialog id="spellbook">
-      <div class="dialog-title">
-        <div>
-          <h2>Spellbook</h2>
-          <p>
-            25 spells · Harder spells allow more lines. More diamonds mean a
-            harder incantation.
-          </p>
-        </div>
-        <button id="close-book" type="button">CLOSE</button>
+      <button id="play" class="primary">PLAY NOW <span>→</span></button
+      ><small
+        >A bot fills the empty seat. Share your room to challenge a
+        friend.</small
+      >
+      <div class="loadouts">
+        <span>♟<b>PAWN</b>Pistol</span><span>♞<b>KNIGHT</b>Shotgun</span
+        ><span>♝<b>BISHOP</b>Sniper</span><span>♜<b>ROOK</b>Machine gun</span
+        ><span>♛<b>QUEEN</b>Rifle</span><span>♚<b>KING</b>Hand cannon</span>
       </div>
-      <div id="book-grid"></div>
-    </dialog>
+    </section>
+    <main id="hud" hidden>
+      <div id="turn-panel">
+        <span id="phase-label">THE BOARD</span>
+        <h2 id="status"></h2>
+        <p id="instruction"></p>
+      </div>
+      <aside id="match-panel">
+        <div class="panel-label">
+          MATCH ROOM <button id="invite">COPY LINK →</button>
+        </div>
+        <strong id="room-code"></strong>
+        <p id="seats"></p>
+        <div id="history"></div>
+        <button id="rematch">NEW MATCH</button>
+      </aside>
+      <div id="duel-banner" hidden>
+        <span>CAPTURE CONTESTED</span><strong id="duel-title"></strong
+        ><small id="duel-detail"></small>
+      </div>
+      <div id="countdown" hidden></div>
+      <div id="crosshair" hidden><i></i><i></i></div>
+      <div id="scope" hidden><div></div></div>
+      <div id="hitmarker" hidden>×</div>
+      <div id="combat" hidden>
+        <div>
+          <small id="piece-name"></small><strong id="health"></strong>
+          <div class="health-track"><i id="health-bar"></i></div>
+        </div>
+        <div class="ammo">
+          <small id="weapon-name"></small><strong id="ammo"></strong
+          ><span id="reload-status"></span>
+        </div>
+      </div>
+      <footer id="help"></footer>
+      <div id="touch" hidden>
+        <div class="dpad">
+          <button data-key="KeyW">↑</button><button data-key="KeyA">←</button
+          ><button data-key="KeyS">↓</button><button data-key="KeyD">→</button>
+        </div>
+        <button id="touch-fire">FIRE</button><button id="touch-reload">R</button
+        ><button id="touch-jump">JUMP</button>
+      </div>
+    </main>
+    <div id="toast" role="status"></div>
+    <div id="damage"></div>
+    <div class="version">CHECKFIRE / 5.0.0</div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

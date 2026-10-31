@@ -34,7 +34,6 @@ globalThis.document = {
 const inputs = {
   pistol: ["Quaternius-Pistol_5.fbx", "Quaternius"],
   shotgun: ["Quaternius-Shotgun_3.fbx", "Quaternius"],
-  rocket: ["creative-bazooka/Bazooka.001.fbx", "CreativeTrio"],
 };
 mkdirSync("public/models/guns", { recursive: true });
 for (const [id, [source, author]] of Object.entries(inputs)) {

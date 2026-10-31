@@ -1,1920 +1,588 @@
+:root {
+  color-scheme: dark;
+  --gold: #d1b786;
+  --white: #eee9dd;
+  --muted: #949b9b;
+}
 * {
   box-sizing: border-box;
 }
-html,
 body {
   margin: 0;
+  background: #11171a;
+  color: var(--white);
+  font:
+    13px Inter,
+    Arial,
+    sans-serif;
+  overflow: hidden;
+}
+canvas {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  background: #101829;
-  color: #f3eee3;
-  font-family: Arial, Helvetica, sans-serif;
+  touch-action: none;
 }
-button,
-input {
-  font: inherit;
+#shade {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(90deg, #091013e8, transparent 85%);
+  pointer-events: none;
+}
+body.joined #shade {
+  background: radial-gradient(ellipse, transparent 45%, #060a0e70);
+}
+header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  padding: 0 40px;
+  border-bottom: 1px solid #e5d4ac18;
+  background: linear-gradient(#0b1116c0, transparent);
+  z-index: 5;
+}
+.brand {
+  text-decoration: none;
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 28px;
+}
+.brand > span {
+  font-size: 16px;
+  letter-spacing: 3px;
+  font-weight: 700;
+  color: var(--white);
+}
+.gold {
+  color: var(--gold);
+}
+#connection {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--muted);
+}
+.actions {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
 }
 button {
+  font:
+    600 10px Inter,
+    Arial,
+    sans-serif;
+  letter-spacing: 1px;
+  color: var(--white);
+  border: 1px solid #d2b98840;
+  background: #111a20b8;
+  padding: 12px 16px;
   cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+button:hover {
+  border-color: var(--gold);
+  background: #283234;
 }
 button:disabled {
+  opacity: 0.45;
   cursor: wait;
-  opacity: 0.5;
 }
-button:focus-visible,
-input:focus-visible {
-  outline: 2px solid #d4ba7d;
-  outline-offset: 4px;
+button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
 [hidden] {
   display: none !important;
 }
-#game {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-#vignette {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at 65% 45%,
-    transparent 35%,
-    #0b14276b 100%
-  );
-}
-body:not(.playing) #vignette {
-  background:
-    linear-gradient(90deg, #101829ed, #10182975 43%, #10182900 76%),
-    linear-gradient(0deg, #101829b0, transparent 35%);
-}
-#topbar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 94px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 42px;
-  z-index: 3;
-}
-#brand {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  text-decoration: none;
-  color: #eee7d7;
-  letter-spacing: 2px;
-  font-size: 17px;
-  font-weight: 700;
-}
-#brand b {
-  color: #d0b889;
-}
-#brand svg {
-  width: 35px;
-  height: 35px;
-  fill: none;
-  stroke: #d4be8f;
-  stroke-width: 1.7;
-}
-#match-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  letter-spacing: 1px;
-  font-size: 9px;
-  color: #d6dbdb;
-}
-#match-info i {
-  height: 15px;
-  width: 1px;
-  background: #d2d9e044;
-  margin: 0 4px;
-}
-#match-info small {
-  font-size: 8px;
-  color: #aab8c4;
-}
-.live-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #9bd5b2;
-  box-shadow: 0 0 8px #9bd5b255;
-}
-.top-actions {
-  display: flex;
-  gap: 8px;
-}
-.top-actions button {
-  border: 1px solid #c4d3d126;
-  background: #14223688;
-  padding: 10px 12px;
-  color: #becacc;
-  font-size: 8px;
-  letter-spacing: 1px;
-}
 #welcome {
   position: fixed;
-  left: 6.5vw;
   top: 25%;
-  width: 520px;
-  max-width: 46vw;
+  left: 7%;
+  max-width: 760px;
 }
 .eyebrow {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: #d4bc8d;
-}
-.eyebrow span {
-  width: 22px;
-  height: 1px;
-  background: #cdb680;
+  color: var(--gold);
+  font-size: 10px;
+  letter-spacing: 4px;
+  border-left: 2px solid var(--gold);
+  padding-left: 14px;
 }
 h1 {
-  font-size: clamp(36px, 4.1vw, 65px);
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -2px;
-  margin: 25px 0 22px;
+  font-family: "Barlow Condensed", Impact, sans-serif;
+  font-size: clamp(38px, 5.4vw, 82px);
+  line-height: 1.03;
+  font-weight: 600;
+  margin: 25px 0;
 }
 h1 em {
   font-style: normal;
-  color: #cbb88f;
+  color: var(--gold);
 }
-.intro {
-  font-size: 13px;
-  color: #bbc8cc;
+#welcome p {
   line-height: 1.9;
+  color: #b7bebd;
+  font-size: 14px;
 }
-.welcome-actions {
-  margin-top: 30px;
-}
-.welcome-actions label {
-  display: block;
-  font-size: 8px;
-  letter-spacing: 1.4px;
-  color: #a0b2bd;
-  margin-bottom: 10px;
-}
-.welcome-actions > div {
+.primary {
   display: flex;
-  gap: 0;
-}
-.welcome-actions input {
-  width: 145px;
-  min-width: 0;
-  border: 1px solid #cedccb35;
-  background: #18283ac9;
-  padding: 14px;
-  color: #e3ecea;
-  font-size: 12px;
-  border-right: 0;
-}
-.welcome-actions button {
-  flex: 1;
-  border: 1px solid #d2b782;
-  background: #cfb98d;
-  color: #182538;
-  padding: 14px 17px;
-  font-size: 10px;
-  letter-spacing: 1.2px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  white-space: nowrap;
-}
-.welcome-actions button:hover {
-  background: #e5d0a4;
-}
-.welcome-actions button span {
-  font-size: 18px;
-}
-.welcome-details {
-  display: flex;
-  gap: 26px;
-  margin-top: 26px;
-}
-.welcome-details > span {
-  display: flex;
-  gap: 9px;
   align-items: center;
-  font-size: 7px;
-  letter-spacing: 1px;
-  color: #b7c6cc;
-  max-width: 150px;
-  line-height: 1.6;
+  width: 245px;
+  margin: 28px 0 16px;
+  background: var(--gold);
+  color: #182024;
+  font-size: 12px;
+  border: 0;
+  padding: 20px 24px;
 }
-.welcome-details b {
-  font-family: Georgia, serif;
-  font-size: 27px;
-  color: #e2d2ad;
-  font-weight: 400;
+.primary:hover {
+  background: #ead2a3;
 }
-#spell-preview {
+.primary span {
+  font-size: 22px;
+}
+#welcome small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.loadouts {
   display: flex;
-  gap: 9px;
-  margin-top: 25px;
+  gap: 25px;
+  margin-top: 45px;
+  padding-top: 22px;
+  border-top: 1px solid #d2b98830;
 }
-#spell-preview > span {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border: 1px solid #bed1dc20;
-  background: #15233680;
-}
-svg.spell-glyph {
-  width: 29px;
-  height: 29px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.welcome-note {
-  display: block;
-  margin-top: 20px;
-  font-size: 9px;
-  line-height: 1.8;
-  color: #8da1b1;
-}
-#arena-title {
-  position: fixed;
-  right: 6.5vw;
-  bottom: 15%;
-  text-align: right;
+.loadouts > span {
+  font-size: 28px;
+  color: var(--gold);
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
-#arena-title > span {
+.loadouts b {
   font-size: 9px;
-  letter-spacing: 4px;
-  color: #cbb68f;
+  letter-spacing: 2px;
+  color: var(--white);
 }
-#arena-title strong {
-  font-family: Georgia, serif;
-  font-size: 25px;
-  letter-spacing: 3px;
-  font-weight: 400;
+.loadouts span {
+  font-size: 11px;
 }
-#arena-title small {
-  font-size: 7px;
-  letter-spacing: 1.4px;
-  color: #93afbd;
+.loadouts span:first-line {
+  font-size: 26px;
 }
-#controls {
+#turn-panel {
   position: fixed;
-  bottom: 20px;
-  left: 0;
-  right: 0;
-  display: flex;
-  gap: 24px;
-  justify-content: center;
-  font-size: 7px;
-  letter-spacing: 0.8px;
-  color: #d9d3b8a6;
+  left: 36px;
+  top: 122px;
+  max-width: 330px;
+  pointer-events: none;
 }
-#controls b {
-  font-weight: 400;
-  color: #b5c5d377;
-  margin-left: 3px;
+#phase-label,
+.panel-label,
+#duel-banner > span {
+  font-size: 9px;
+  letter-spacing: 2.5px;
+  color: var(--gold);
 }
-#vitals {
+h2 {
+  font:
+    600 32px "Barlow Condensed",
+    Impact,
+    sans-serif;
+  margin: 10px 0;
+}
+#instruction {
+  font-size: 11px;
+  color: #bbc1bd;
+  line-height: 1.7;
+}
+#match-panel {
   position: fixed;
-  left: 34px;
-  bottom: 91px;
-  width: 210px;
+  right: 28px;
+  top: 120px;
+  width: 205px;
+  padding: 18px;
+  background: #111a20c9;
+  border: 1px solid #d2b98830;
+  backdrop-filter: blur(12px);
 }
-.vital-label {
+.panel-label {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 8px;
-  letter-spacing: 1.3px;
-  color: #c7d7df;
-  margin-bottom: 9px;
 }
-.vital-label strong {
-  font-size: 12px;
-  letter-spacing: 0;
+.panel-label button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 8px;
+  color: var(--gold);
 }
-.track {
-  width: 100%;
-  height: 4px;
-  background: #d8dfdc1c;
-}
-.track > span {
+#room-code {
   display: block;
-  width: 100%;
-  height: 100%;
-  background: #b6deca;
-  transition: width 0.12s;
+  font-size: 23px;
+  letter-spacing: 4px;
+  margin: 18px 0 8px;
 }
-.mana-label {
-  margin-top: 18px;
-  color: #b7bdde;
-}
-.mana > span {
-  background: #aca3e8;
-}
-#combat-stats {
-  position: fixed;
-  right: 38px;
-  bottom: 102px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-#combat-stats > b {
-  font-family: Georgia, serif;
-  font-size: 36px;
-  font-weight: 400;
-  color: #e0cda5;
-}
-#combat-stats > span {
+#seats {
   font-size: 9px;
-  letter-spacing: 1px;
+  color: var(--muted);
 }
-#combat-stats small {
-  position: absolute;
-  right: 0;
-  top: 47px;
-  white-space: nowrap;
+#history {
+  border-top: 1px solid #ffffff15;
+  margin-top: 18px;
+  padding-top: 12px;
+  font-size: 10px;
+  color: #bec2ba;
+  line-height: 2;
+  min-height: 90px;
+}
+#rematch {
+  width: 100%;
+  margin-top: 15px;
   font-size: 8px;
-  letter-spacing: 1px;
-  color: #9eafbb;
 }
-#spells {
+#help {
   position: fixed;
-  left: 50%;
-  bottom: 63px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 9px;
-  width: 450px;
-  max-width: 50vw;
-}
-.spell-card {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  color: #d7e2e6;
-  background: linear-gradient(145deg, #16283ce8, #0d1929ef);
-  border: 1px solid #9bbac43a;
-  padding: 14px 12px 12px;
-  text-align: left;
-  transition:
-    border-color 0.15s,
-    transform 0.15s;
-  overflow: hidden;
-}
-.spell-card.selected {
-  border-color: var(--spell);
-  transform: translateY(-6px);
-}
-.spell-card.selected:after {
-  position: absolute;
-  content: "";
-  height: 2px;
-  bottom: 0;
   left: 0;
   right: 0;
-  background: var(--spell);
-}
-.spell-card > svg {
-  display: block;
-  color: var(--spell);
-  margin: 0 auto 12px;
-  width: 32px;
-  height: 32px;
-}
-.spell-key {
-  position: absolute;
-  left: 9px;
-  top: 7px;
+  bottom: 20px;
+  text-align: center;
   font-size: 9px;
-  color: #a0b0be;
+  letter-spacing: 1.3px;
+  color: #bbc3bf;
 }
-.spell-card > strong {
+#duel-banner {
+  position: fixed;
+  top: 115px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#duel-banner strong {
+  display: block;
+  font:
+    500 30px "Barlow Condensed",
+    Impact,
+    sans-serif;
+  margin: 8px 0;
+}
+#duel-banner small {
+  color: #b8c2bf;
+  font-size: 10px;
+}
+body.fighting #turn-panel,
+body.fighting #match-panel {
+  display: none;
+}
+#combat {
+  position: fixed;
+  bottom: 60px;
+  left: 40px;
+  right: 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  pointer-events: none;
+}
+#combat small {
   display: block;
   font-size: 9px;
-  white-space: nowrap;
-  letter-spacing: 0.5px;
+  letter-spacing: 2px;
+  color: var(--gold);
+  margin-bottom: 8px;
 }
-.spell-card > small {
-  display: block;
-  font-size: 7px;
-  letter-spacing: 0.6px;
-  color: #8d9eb4;
+#combat strong {
+  font:
+    600 38px "Barlow Condensed",
+    Impact,
+    sans-serif;
+}
+.health-track {
+  width: 170px;
+  height: 3px;
+  background: #ffffff25;
   margin-top: 7px;
 }
-.cooldown-mask {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  pointer-events: none;
-  background: #030a16b8;
-  height: 0;
+.health-track i {
+  display: block;
+  background: var(--gold);
+  height: 100%;
+  width: 100%;
 }
-.cooldown-number {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 37%;
-  font-size: 20px;
-  font-family: Georgia, serif;
-  color: #e7ebed;
-  text-align: center;
-  pointer-events: none;
+.ammo {
+  text-align: right;
 }
-#selected-help {
-  position: fixed;
-  bottom: 213px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10px;
-  color: #bcc9d2;
-  white-space: nowrap;
-  text-align: center;
-}
-#cast-hint {
-  position: fixed;
-  bottom: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 6px;
-  letter-spacing: 0.7px;
-  color: #71889f;
-  white-space: nowrap;
-}
-#cast-hint b {
-  font-weight: 400;
-  color: #b0c3cf;
-}
-#cast-hint i {
-  height: 8px;
-  width: 1px;
-  background: #71889f50;
-  margin: 0 7px;
+.ammo span {
+  display: block;
+  color: #c1c9c3;
+  font-size: 9px;
+  margin-top: 7px;
 }
 #crosshair {
   position: fixed;
-  left: 50%;
   top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
   transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  gap: 5px;
   pointer-events: none;
 }
 #crosshair i {
-  width: 5px;
+  position: absolute;
+  background: #fff9;
+}
+#crosshair i:first-child {
   height: 1px;
-  background: #dce3dccc;
+  width: 20px;
+  top: 10px;
 }
-#crosshair b {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #f2e2ba;
+#crosshair i:last-child {
+  width: 1px;
+  height: 20px;
+  left: 10px;
 }
-#kill-feed {
+#countdown {
   position: fixed;
-  right: 35px;
-  top: 112px;
-  display: flex;
-  gap: 7px;
-  flex-direction: column;
-  align-items: flex-end;
-  pointer-events: none;
-}
-.feed-line {
-  background: #152338bb;
-  border-left: 2px solid #c3ad82;
-  padding: 9px 12px;
-  font-size: 9px;
-  color: #c7d5df;
-  max-width: 300px;
+  left: 50%;
+  top: 43%;
+  transform: translate(-50%, -50%);
+  font:
+    600 72px "Barlow Condensed",
+    Impact,
+    sans-serif;
+  color: var(--gold);
+  text-align: center;
 }
 #toast {
   position: fixed;
   left: 50%;
-  top: 25%;
+  bottom: 140px;
   transform: translateX(-50%);
-  font-size: 11px;
-  color: #ecd6ac;
-  pointer-events: none;
-  text-shadow: 0 2px 8px #000;
-}
-#resume {
-  position: fixed;
-  right: 35px;
-  top: 107px;
-  background: #142338d9;
-  color: #dfd7bc;
-  border: 1px solid #c8d5d13b;
-  padding: 12px 17px;
-  font-size: 9px;
-  letter-spacing: 1px;
-  z-index: 5;
-}
-#resume span {
-  display: block;
-  margin-top: 6px;
-  font-size: 8px;
-  color: #8aa5b8;
-}
-#death,
-#result {
-  position: fixed;
-  left: 50%;
-  top: 39%;
-  transform: translate(-50%, -50%);
+  padding: 12px 22px;
+  max-width: 85vw;
+  background: #0c151be8;
+  border: 1px solid #d2b98850;
   text-align: center;
-  padding: 26px 38px;
-  background: #101c30d9;
-  border-top: 1px solid #c3b08c55;
-  min-width: 350px;
+  opacity: 0;
+  transition: opacity 0.15s;
   pointer-events: none;
-}
-#death > span,
-#result > span {
-  font-size: 8px;
-  letter-spacing: 2px;
-  color: #c6b68c;
-}
-#death h2,
-#result h2 {
-  font-family: Georgia, serif;
-  font-size: 36px;
-  letter-spacing: 1px;
-  font-weight: 400;
-  margin: 18px 0;
-}
-#death p,
-#result p {
-  color: #a8becb;
-  font-size: 11px;
-}
-#scoreboard {
-  position: fixed;
-  z-index: 8;
-  width: 460px;
-  max-width: 90vw;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 28px;
-  background: #101c30f2;
-  border: 1px solid #c1cbd433;
-}
-#scoreboard h2 {
-  font-size: 14px;
-  letter-spacing: 2px;
-  color: #d7c394;
-  margin: 0 0 20px;
-}
-.score-row {
-  display: grid;
-  grid-template-columns: 1fr 60px 60px;
-  padding: 12px 0;
-  border-bottom: 1px solid #d8dcd71b;
-  font-size: 11px;
-}
-.score-row.self {
-  color: #d5be8b;
-}
-#scoreboard > small {
-  display: block;
-  font-size: 7px;
-  letter-spacing: 2px;
-  color: #7d96ac;
-  margin-top: 20px;
-}
-#rune {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 5;
-}
-#rune-label {
-  position: fixed;
-  top: 20%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: #e0d4b9;
-  z-index: 6;
-  pointer-events: none;
+  font-size: 12px;
 }
 #damage {
   position: fixed;
   inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 120px #dc6f7370;
+  box-shadow: inset 0 0 120px #ba352a;
   opacity: 0;
-  z-index: 2;
+  pointer-events: none;
 }
-body.playing #arena-title {
-  display: none;
-}
-body.dead #spells {
-  opacity: 0.4;
-}
-body.frozen #vignette {
-  box-shadow: inset 0 0 100px #90dcff77;
-}
-@media (max-width: 1000px) {
-  #topbar {
-    padding: 0 24px;
-    height: 76px;
-  }
-  #match-info small {
-    display: none;
-  }
-  #welcome {
-    left: 5vw;
-    top: 22%;
-    max-width: 48vw;
-  }
-  h1 {
-    font-size: 44px;
-  }
-  .welcome-actions input {
-    width: 110px;
-  }
-  .welcome-actions button {
-    font-size: 8px;
-    padding: 12px;
-  }
-  #vitals {
-    left: 20px;
-    width: 170px;
-  }
-  #spells {
-    width: 390px;
-    max-width: 45vw;
-  }
-  .spell-card {
-    padding: 12px 8px;
-  }
-  .spell-card strong {
-    font-size: 8px;
-  }
-  #controls {
-    gap: 15px;
-    font-size: 6px;
-  }
-  #combat-stats {
-    right: 24px;
-  }
-}
-@media (max-width: 700px) {
-  #topbar {
-    height: 70px;
-    padding: 0 17px;
-  }
-  #brand {
-    font-size: 13px;
-    letter-spacing: 1px;
-    gap: 6px;
-  }
-  #brand svg {
-    width: 27px;
-  }
-  #match-info {
-    position: fixed;
-    top: 75px;
-    left: 20px;
-    font-size: 8px;
-    gap: 7px;
-  }
-  .top-actions button {
-    padding: 8px;
-    font-size: 7px;
-  }
-  #welcome {
-    top: 24%;
-    max-width: none;
-    width: calc(100vw - 48px);
-    left: 24px;
-  }
-  h1 {
-    font-size: 42px;
-  }
-  .intro {
-    font-size: 12px;
-  }
-  .welcome-actions {
-    max-width: 390px;
-  }
-  .welcome-actions input {
-    width: 130px;
-  }
-  .welcome-actions button {
-    font-size: 9px;
-  }
-  #arena-title {
-    display: none;
-  }
-  #vitals {
-    left: 20px;
-    bottom: 231px;
-    width: 135px;
-  }
-  #combat-stats {
-    right: 22px;
-    bottom: 238px;
-  }
-  #spells {
-    bottom: 66px;
-    width: calc(100vw - 38px);
-    max-width: 450px;
-  }
-  .spell-card {
-    padding: 11px 12px;
-  }
-  .spell-card strong {
-    font-size: 9px;
-  }
-  #selected-help {
-    bottom: 210px;
-    font-size: 8px;
-    max-width: 90vw;
-    white-space: normal;
-    width: 90vw;
-    line-height: 1.5;
-  }
-  #controls {
-    bottom: 13px;
-    gap: 10px;
-    flex-wrap: wrap;
-    padding: 0 22px;
-    font-size: 6px;
-  }
-  #controls span:nth-child(3),
-  #controls span:last-child {
-    display: none;
-  }
-  #kill-feed {
-    right: 16px;
-    top: 109px;
-  }
-  .feed-line {
-    font-size: 8px;
-  }
-  #death,
-  #result {
-    min-width: 0;
-    width: 85vw;
-    padding: 22px;
-  }
-  #death h2,
-  #result h2 {
-    font-size: 28px;
-  }
-  #resume {
-    right: 18px;
-    top: 108px;
-  }
-  #cast-hint {
-    bottom: 43px;
-    font-size: 5px;
-  }
-}
-@media (max-height: 650px) and (min-width: 701px) {
-  #welcome {
-    top: 19%;
-  }
-  h1 {
-    font-size: 40px;
-    margin: 16px 0;
-  }
-  .welcome-actions {
-    margin-top: 18px;
-  }
-  .welcome-details {
-    margin-top: 18px;
-  }
-  #spell-preview {
-    margin-top: 15px;
-  }
-  .welcome-note {
-    margin-top: 12px;
-  }
-}
-/* Stationary, touch-first platform dueling. */
-html,
-body,
-#game {
-  touch-action: none;
-  overscroll-behavior: none;
-}
-#game {
-  cursor: crosshair;
-}
-body:not(.playing) #game {
-  cursor: default;
-}
-#welcome {
-  top: 17%;
-  width: 480px;
-  max-width: 43vw;
-}
-#welcome h1 {
-  font-size: clamp(36px, 4vw, 61px);
-  margin: 20px 0;
-}
-#welcome .intro {
-  font-size: 12px;
-  line-height: 1.8;
-}
-.duel-fields {
-  display: flex;
-  gap: 10px;
-  margin-top: 24px;
-}
-.duel-fields label {
-  flex: 1;
-  min-width: 0;
-  font-size: 8px;
-  letter-spacing: 1px;
-  color: #a8bac8;
-}
-.duel-fields small {
-  font-size: 7px;
-  color: #71879c;
-  margin-left: 4px;
-}
-.duel-fields input {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-  padding: 13px 12px;
-  background: #192a3bbd;
-  border: 1px solid #b8cbbb30;
-  color: #e5e4dc;
-  font-size: 12px;
-  min-width: 0;
-}
-#room {
-  text-transform: uppercase;
-}
-#map-options {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-}
-.map-choice {
-  flex: 1;
-  padding: 11px 5px;
-  background: #172638b0;
-  border: 1px solid #c8cbbb22;
-  color: #bdc7d3;
-  font-size: 9px;
-}
-.map-choice.selected {
-  border-color: #c7b38c;
-  color: #e2cd9d;
-  background: #c7b38c15;
-}
-.duel-play {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-  padding: 15px 20px;
-  background: #c9b58c;
-  border: 1px solid #ddc99c;
-  color: #172438;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-.duel-play span {
-  font-size: 20px;
-}
-.duel-play:hover {
-  background: #e1cca3;
-}
-#welcome #spell-preview {
-  margin-top: 20px;
-}
-#welcome .welcome-note {
-  font-size: 9px;
-  margin-top: 15px;
-}
-#duel-info {
-  position: fixed;
-  z-index: 3;
-  top: 22px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-#duel-info > span {
-  font-size: 8px;
-  letter-spacing: 1px;
-  color: #bfc9d1;
-}
-#duel-info > b {
-  font:
-    30px Georgia,
-    serif;
-  color: #e2cfa6;
-}
-#duel-info > i {
-  font-style: normal;
-  color: #718392;
-  font-size: 16px;
-}
-#duel-info > small {
-  position: absolute;
-  left: 50%;
-  top: 42px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 7px;
-  letter-spacing: 1px;
-  color: #aab7c6;
-}
-body.playing #match-info {
+#hitmarker {
   position: fixed;
   left: 50%;
-  top: 88px;
-  transform: translateX(-50%);
-  font-size: 8px;
-}
-#opponent {
-  position: fixed;
-  right: 33px;
-  top: 120px;
-  width: 200px;
-  text-align: right;
-  background: #13243a85;
-  padding: 13px 15px;
-  border-right: 2px solid #ddaa83;
-}
-#opponent small {
-  display: block;
-  letter-spacing: 1px;
-  font-size: 7px;
-  color: #bca78b;
-}
-#opponent > strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 400;
-  margin: 8px 0 12px;
-}
-#opponent .track {
-  height: 3px;
-}
-#rival-health {
-  background: #e0a68c;
-}
-#rival-action {
-  display: block;
-  font-size: 7px;
-  letter-spacing: 1px;
-  color: #91aec1;
-  margin-top: 10px;
-}
-#rune-guide {
-  position: fixed;
-  left: 50%;
-  top: 49%;
+  top: 50%;
   transform: translate(-50%, -50%);
-  width: 210px;
-  text-align: center;
-  opacity: 0.23;
-  pointer-events: none;
-  transition: opacity 0.15s;
-}
-#guide-shape svg {
-  width: 210px;
-  height: 210px;
-}
-#guide-name {
-  font-size: 8px;
-  letter-spacing: 2px;
-}
-body.drawing #rune-guide {
-  opacity: 0.14;
-}
-#rune-guide.unavailable {
-  opacity: 0.07;
-}
-#rune-guide.miss {
-  color: #ff9385 !important;
-  opacity: 0.6;
-}
-#gesture-quality {
-  position: fixed;
-  top: 67%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  color: #d7c69f;
+  color: var(--gold);
+  font-size: 40px;
   pointer-events: none;
 }
-#countdown {
-  position: fixed;
-  top: 43%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font:
-    65px Georgia,
-    serif;
-  color: #f4e4bb;
-  text-shadow: 0 3px 30px #000;
-  pointer-events: none;
-  text-align: center;
-  max-width: 80vw;
-}
-#look,
-#invite {
-  position: fixed;
-  z-index: 4;
-  background: #182c40c7;
-  border: 1px solid #b4c3c43d;
-  color: #cfdbde;
-  padding: 13px 15px;
-  font-size: 8px;
-  letter-spacing: 1px;
-  min-height: 42px;
-}
-#look {
-  right: 33px;
-  bottom: 90px;
-}
-#invite {
-  left: 33px;
-  bottom: 240px;
-}
-#invite b {
-  display: block;
-  margin-top: 6px;
-  color: #e7cea0;
-  font-size: 11px;
-  letter-spacing: 2px;
-}
-body.looking #game {
-  cursor: grab;
-}
-body.looking #rune-guide {
-  display: none;
-}
-.spell-card > svg {
-  width: 39px;
-  height: 39px;
-  margin: 0 auto 10px;
-}
-.spell-card > small {
-  font-size: 6px;
-}
-.top-actions button {
-  min-height: 38px;
-}
-#spells {
-  width: 465px;
-}
-body.playing #arena-title {
-  display: none;
-}
-#selected-help {
-  bottom: 220px;
-}
-#toast {
-  z-index: 7;
-  max-width: 85vw;
-  text-align: center;
-  line-height: 1.7;
-}
-#rune {
-  z-index: 5;
-}
-#rune-label {
-  top: 16%;
-}
-@media (max-width: 1000px) {
-  #welcome {
-    max-width: 44vw;
-    top: 18%;
-  }
-  #welcome h1 {
-    font-size: 42px;
-  }
-  #welcome .intro {
-    font-size: 11px;
-  }
-  #opponent {
-    right: 20px;
-    width: 170px;
-  }
-  #spells {
-    width: 390px;
-  }
-  #invite {
-    left: 20px;
-  }
-  #look {
-    right: 20px;
-  }
-  #rune-guide,
-  #guide-shape svg {
-    width: 180px;
-    height: 180px;
-  }
-  #duel-info {
-    gap: 10px;
-  }
-  #duel-info > span {
-    font-size: 7px;
-  }
-}
-@media (max-width: 700px) {
-  #welcome {
-    top: 20%;
-    left: 24px;
-    max-width: none;
-    width: calc(100vw - 48px);
-  }
-  #welcome h1 {
-    font-size: 42px;
-  }
-  #welcome .intro {
-    font-size: 12px;
-  }
-  #welcome .welcome-note {
-    font-size: 9px;
-  }
-  #opponent {
-    right: 18px;
-    top: 119px;
-    width: 155px;
-    padding: 10px 12px;
-  }
-  #opponent > strong {
-    font-size: 12px;
-  }
-  #duel-info {
-    top: 80px;
-    gap: 10px;
-    left: 25%;
-  }
-  #duel-info > b {
-    font-size: 24px;
-  }
-  #duel-info > small {
-    top: 33px;
-    font-size: 6px;
-  }
-  body.playing #match-info {
-    top: 24px;
-    left: 50%;
-    font-size: 7px;
-    display: none;
-  }
-  #topbar .top-actions {
-    gap: 5px;
-  }
-  .top-actions button {
-    min-height: 37px;
-    font-size: 6px;
-  }
-  #spells {
-    width: calc(100vw - 30px);
-    max-width: 450px;
-    bottom: 61px;
-  }
-  #selected-help {
-    bottom: 208px;
-  }
-  #look {
-    right: 17px;
-    bottom: 245px;
-    font-size: 7px;
-    padding: 12px;
-  }
-  #invite {
-    left: 20px;
-    bottom: 324px;
-    font-size: 6px;
-    padding: 8px 10px;
-    min-height: 30px;
-  }
-  #invite b {
-    display: inline;
-    margin-left: 5px;
-    font-size: 9px;
-  }
-  #vitals {
-    bottom: 242px;
-    width: 145px;
-  }
-  #rune-guide,
-  #guide-shape svg {
-    width: 170px;
-    height: 170px;
-  }
-  #rune-guide {
-    top: 48%;
-  }
-  #rune-label {
-    top: 19%;
-    font-size: 7px;
-    width: 90vw;
-    text-align: center;
-  }
-  #gesture-quality {
-    top: 65%;
-    font-size: 7px;
-    width: 90vw;
-    text-align: center;
-  }
-  #controls {
-    bottom: 16px;
-    font-size: 5px;
-    gap: 9px;
-  }
-  #controls span:last-child {
-    display: block;
-  }
-  #kill-feed {
-    top: 200px;
-  }
-  #toast {
-    top: 27%;
-    font-size: 10px;
-  }
-  #countdown {
-    font-size: 48px;
-  }
-  #brand {
-    font-size: 12px;
-  }
-  #arena-title {
-    display: none;
-  }
-}
-@media (max-height: 700px) and (min-width: 701px) {
-  #welcome {
-    top: 18%;
-  }
-  #welcome h1 {
-    font-size: 36px;
-    line-height: 1.02;
-    margin: 14px 0;
-  }
-  #welcome .intro {
-    line-height: 1.6;
-  }
-  .duel-fields {
-    margin-top: 18px;
-  }
-  #welcome #spell-preview {
-    margin-top: 13px;
-  }
-  #welcome .welcome-note {
-    margin-top: 10px;
-  }
-}
-
-.status-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 9px;
-  min-height: 11px;
-  font-size: 7px;
-  letter-spacing: 1px;
-}
-#ward-status {
-  color: #a1eac9;
-}
-#freeze-status {
-  color: #9de6ff;
-}
-@media (max-width: 700px) {
-  #invite {
-    top: 144px;
-    bottom: auto;
-  }
-}
-
-@media (max-width: 700px) {
-  .duel-fields input {
-    font-size: 16px;
-  }
-}
-/* Drawing is the action; cards are reference patterns. */
-#spells {
-  width: min(740px, calc(100vw - 360px));
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  bottom: 46px;
-}
-.spell-card {
-  min-width: 0;
-  cursor: help;
-  padding: 12px 8px 10px;
-}
-.spell-card svg {
-  width: 54px;
-  height: 54px;
-  margin: auto;
-}
-.spell-card strong {
-  font-size: 10px;
-  white-space: normal;
-  line-height: 1.3;
-}
-.spell-card small {
-  font-size: 6px;
-  line-height: 1.5;
-  white-space: normal;
-}
-.spell-key {
-  letter-spacing: 1px;
-  font-size: 6px;
-  color: var(--spell);
-}
-#selected-help {
-  bottom: 202px;
-  font-size: 8px;
-  pointer-events: none;
-}
-#rune-guide {
-  opacity: 0.15;
-  pointer-events: none;
-}
-#rune-guide[hidden] {
-  display: none !important;
-}
-#spell-preview {
-  gap: 12px;
-}
-#map-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.map-choice {
-  padding: 9px 12px;
-  flex: 1 0 28%;
-  font-size: 9px;
-}
-#topbar .top-actions {
-  gap: 6px;
-}
-.top-actions button {
-  font-size: 7px;
-  padding: 10px;
-}
-#effect-status {
-  color: #ead2ff;
-  line-height: 1.6;
-}
-.status-row {
-  flex-wrap: wrap;
-}
-#danger {
-  position: fixed;
-  left: 50%;
-  top: 22%;
-  transform: translateX(-50%);
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: #ffd0a9;
-  border: 1px solid #ff9c6b66;
-  padding: 12px;
-  background: #251a20bb;
-  pointer-events: none;
-}
-dialog {
-  color: #eee9df;
-  background: #101d2bf5;
-  border: 1px solid #7c919466;
-  border-radius: 5px;
-  max-width: calc(100vw - 32px);
-  max-height: 85dvh;
-  padding: 26px;
-  box-shadow: 0 24px 100px #000a;
-}
-dialog::backdrop {
-  background: #030913bb;
-  backdrop-filter: blur(5px);
-}
-dialog h2 {
-  font-size: 26px;
-  font-weight: 400;
-  letter-spacing: 1px;
-  margin: 0;
-}
-dialog p {
-  font-size: 12px;
-  line-height: 1.8;
-  color: #acb9c4;
-}
-dialog button {
-  color: #e5d5b7;
-  border: 1px solid #9e9c8755;
-  padding: 11px 16px;
-  background: #263342;
-  cursor: pointer;
-  letter-spacing: 1px;
-  font-size: 9px;
-}
-.dialog-title {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  align-items: center;
-  margin-bottom: 20px;
-}
-.dialog-title p {
-  margin-bottom: 0;
-}
-#settings-panel {
-  width: 420px;
-}
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 65px;
-  font-size: 13px;
-  border-bottom: 1px solid #8093a322;
-}
-.setting-row input[type="color"] {
-  width: 55px;
-  height: 34px;
-  padding: 3px;
-  border: 1px solid #98aaba44;
-  background: transparent;
-  cursor: pointer;
-}
-.setting-row input[type="checkbox"] {
-  accent-color: #b8d6c5;
-  width: 22px;
-  height: 22px;
-}
-#spellbook {
-  width: 1100px;
-}
-#book-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.book-spell {
-  padding: 17px;
-  border: 1px solid #8295a333;
-  background: #152333;
-  display: flex;
-  flex-direction: column;
-}
-.book-spell.available {
-  border-color: color-mix(in srgb, var(--spell) 60%, transparent);
-}
-.book-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 7px;
-  letter-spacing: 1px;
-  color: var(--spell);
-}
-.book-label small {
-  font-size: 7px;
-}
-.book-spell svg {
-  height: 115px;
-  width: 100%;
-  color: var(--spell);
-  margin: 12px 0;
-  overflow: visible;
-}
-.book-spell svg path {
-  pathlength: 1;
-  stroke-dasharray: 1 1;
-  animation: rune-trace 12s linear infinite;
-  stroke-width: 0.018;
-}
-@keyframes rune-trace {
-  to {
-    stroke-dashoffset: -2;
-  }
-}
-.book-spell h3 {
-  font-size: 16px;
-  font-weight: 400;
-  margin: 0;
-}
-.book-spell p {
-  font-size: 10px;
-  min-height: 50px;
-}
-.book-spell > small {
-  font-size: 8px;
-  color: var(--spell);
-}
-.book-spell .rune-instruction {
-  font-size: 10px;
-  color: #ced8df;
-  min-height: 38px;
-}
-.book-spell button {
-  margin-top: auto;
-}
-.book-spell button:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-#cinema {
-  pointer-events: none;
+#scope {
   position: fixed;
   inset: 0;
-  z-index: 8;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at center,
+    transparent 26vh,
+    #020608 26.5vh
+  );
 }
-.cinema-bar {
+#scope > div {
   position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52vh;
+  height: 52vh;
+  border: 1px solid #d2b98899;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+#scope > div:before,
+#scope > div:after {
+  content: "";
+  position: absolute;
+  background: #181d18;
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 100%;
+}
+#scope > div:after {
+  height: 1px;
   width: 100%;
-  height: 56px;
-  background: #02050cdd;
   left: 0;
+  top: 50%;
 }
-.cinema-bar.top {
-  top: 0;
-}
-.cinema-bar.bottom {
-  bottom: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 35px;
-  font-size: 12px;
-  letter-spacing: 4px;
-}
-#cinema-status {
-  pointer-events: auto;
-  border: 1px solid #ffffff33;
-  background: #151f2b;
-  color: #fff;
-  padding: 9px 16px;
-  font-size: 9px;
-  letter-spacing: 2px;
-}
-@media (max-width: 1000px) {
-  #spells {
-    width: calc(100vw - 280px);
-  }
-  .spell-card svg {
-    width: 42px;
-    height: 42px;
-  }
-  .spell-card strong {
-    font-size: 8px;
-  }
-  #book-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 700px) {
-  #spells {
-    width: calc(100vw - 24px);
-    gap: 4px;
-    bottom: 49px;
-  }
-  .spell-card {
-    padding: 10px 4px 7px;
-  }
-  .spell-card svg {
-    width: 37px;
-    height: 37px;
-  }
-  .spell-card strong {
-    font-size: 8px;
-  }
-  .spell-card small {
-    font-size: 5px;
-  }
-  .spell-key {
-    font-size: 5px;
-    position: static;
-    display: block;
-    margin-bottom: 5px;
-  }
-  #selected-help {
-    bottom: 200px;
-    font-size: 6px;
-  }
-  #topbar {
-    padding: 20px 16px;
-  }
-  .top-actions button {
-    font-size: 6px;
-    padding: 8px 6px;
-  }
-  #audio {
-    display: none;
-  }
-  #brand {
-    font-size: 10px;
-  }
-  #brand svg {
-    width: 22px;
-  }
-  #book-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  dialog {
-    padding: 16px;
-  }
-  .dialog-title {
-    gap: 12px;
-  }
-  .dialog-title p {
-    font-size: 10px;
-  }
-  .book-spell {
-    padding: 12px;
-  }
-  .book-spell h3 {
-    font-size: 13px;
-  }
-  .book-spell p {
-    font-size: 9px;
-  }
-  .book-label small {
-    font-size: 5px;
-  }
-  #danger {
-    top: 25%;
-    font-size: 7px;
-    white-space: nowrap;
-  }
-  #vitals {
-    bottom: 227px;
-  }
-  #look {
-    bottom: 230px;
-  }
-  .map-choice {
-    font-size: 8px;
-    padding: 8px;
-  }
-  #welcome {
-    top: 18%;
-  }
-  #welcome h1 {
-    font-size: 36px;
-  }
-  #welcome .intro {
-    margin-bottom: 12px;
-  }
-  .duel-fields {
-    margin-top: 12px;
-  }
-  .welcome-note {
-    line-height: 1.6;
-  }
-  #spell-preview {
-    margin-top: 12px;
-  }
-  .cinema-bar {
-    height: 45px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-spell svg path {
-    animation: none;
-  }
-}
-#wand {
-  max-width: 230px;
-  padding: 10px;
-  color: #e7dfcf;
-  background: #1c2c3c;
-  border: 1px solid #8295a355;
-  border-radius: 3px;
-  font-size: 11px;
-}
-#wand-preview {
-  display: block;
-  margin: 14px auto 0;
-  width: 100%;
-  height: 190px;
-  background: radial-gradient(ellipse, #42566844, transparent 70%);
-  border-bottom: 1px solid #8295a333;
-}
-#wand-credit {
-  text-align: center;
-  margin: 8px 0;
-  font-size: 10px;
-}
-.cosmetic-note {
-  display: block;
-  text-align: center;
-  font-size: 9px;
-  color: #aac7b9;
-  line-height: 1.7;
-}
-@media (max-width: 700px) {
-  #wand {
-    max-width: 210px;
-    font-size: 10px;
-  }
-  #settings-panel {
-    max-height: 88dvh;
-  }
-  #wand-preview {
-    height: 150px;
-  }
-}
-#map-options {
-  font-size: 9px;
-  letter-spacing: 2px;
-  padding: 12px 0;
-  color: #b0bfc9;
-}
-
-#card-shop {
-  width: 1100px;
-}
-#shop-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-#shop-grid svg {
-  width: 100%;
-  height: 90px;
-  color: var(--spell);
-}
-#shop-balance {
-  color: #e1cc94;
-  font-size: 15px;
-}
-#coins {
-  color: #dec892;
-}
-#shop-grid button:disabled {
-  cursor: default;
-}
-#shop-grid p {
-  min-height: 65px;
-}
-@media (max-width: 700px) {
-  .top-actions {
-    gap: 3px !important;
-  }
-  .top-actions button {
-    font-size: 5px;
-    padding: 7px 4px;
-  }
-  #shop-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #coins {
-    display: block;
-    font-size: 5px;
-  }
-  #danger {
-    top: 32%;
-  }
-}
-#card-shop > .dialog-title,
-#spellbook > .dialog-title {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: #101d2b;
-  padding: 12px 0;
-  border-bottom: 1px solid #8295a344;
-}
-#shop-grid button:disabled {
-  opacity: 0.65;
-}
-.build-version {
-  display: block;
-  margin-top: 14px;
-  color: #7b8b9b;
+.version {
+  position: fixed;
+  bottom: 18px;
+  right: 25px;
   font-size: 8px;
-  letter-spacing: 1px;
-}
-#account-dialog {
-  width: 420px;
-}
-#account-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-#account-tabs button {
-  flex: 1;
-}
-#account-tabs [aria-selected="true"] {
-  background: #39565a;
-  border-color: #a2c7b9;
-}
-#account-form label {
-  display: block;
-  font-size: 11px;
-  letter-spacing: 1px;
-  margin: 18px 0;
-  color: #c1cbd3;
-}
-#account-form input {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-  background: #1e3041;
-  color: #f2e9d8;
-  border: 1px solid #7c929e66;
-  padding: 13px;
-  font-size: 16px;
-  border-radius: 3px;
-}
-.password-row {
-  display: flex;
-  gap: 7px;
-  align-items: end;
-}
-.password-row input {
-  min-width: 0;
-}
-.password-row button {
-  height: 46px;
-}
-#account-submit {
-  width: 100%;
-  margin-top: 8px;
-}
-#account-error {
-  color: #ffc09e;
-  min-height: 20px;
-  font-size: 12px;
-  line-height: 1.6;
-}
-@media (max-width: 700px) {
-  #account-dialog {
-    max-width: calc(100vw - 24px);
-  }
-  #topbar .top-actions button {
-    font-size: 5px;
-    padding: 7px 3px;
-  }
-  #open-account {
-    max-width: 65px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  #brand span {
-    font-size: 8px;
-  }
-  #brand svg {
-    width: 18px;
-  }
-}
-
-body.cinematic
-  :is(
-    #topbar,
-    #spells,
-    #selected-help,
-    #controls,
-    #invite,
-    #look,
-    #gesture-quality,
-    #rune-guide
-  ) {
-  visibility: hidden;
+  letter-spacing: 2px;
+  color: #abb3ad50;
   pointer-events: none;
 }
-body.cinematic :is(#vitals, #opponent, #duel-info) {
-  opacity: 0.45;
+#touch {
+  position: fixed;
+  bottom: 110px;
+  left: 15px;
+  right: 15px;
+  pointer-events: none;
+}
+#touch button {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+.dpad {
+  display: grid;
+  grid-template-columns: 40px 40px 40px;
+  width: 120px;
+  gap: 2px;
+}
+.dpad button {
+  padding: 14px 0;
+}
+.dpad button:first-child {
+  grid-column: 2;
+}
+.dpad button:nth-child(2) {
+  grid-row: 2;
+}
+.dpad button:nth-child(3) {
+  grid-row: 2;
+}
+.dpad button:nth-child(4) {
+  grid-row: 2;
+}
+#touch-fire {
+  position: absolute;
+  right: 0;
+  bottom: 20px;
+  border-radius: 50%;
+  width: 70px;
+  height: 70px;
+  background: #b59b5c88;
+}
+#touch-reload {
+  position: absolute;
+  right: 80px;
+  bottom: 0;
+}
+#touch-jump {
+  position: absolute;
+  right: 0;
+  bottom: 100px;
+}
+@media (max-width: 750px) {
+  header {
+    padding: 0 15px;
+    height: 66px;
+    gap: 12px;
+  }
+  .brand > span {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  #connection {
+    display: none;
+  }
+  .actions {
+    gap: 5px;
+  }
+  .actions button {
+    font-size: 7px;
+    padding: 10px 8px;
+  }
+  #welcome {
+    left: 7%;
+    top: 20%;
+    max-width: 86%;
+  }
+  #welcome p {
+    font-size: 12px;
+  }
+  .loadouts {
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-top: 25px;
+  }
+  .loadouts b {
+    font-size: 8px;
+  }
+  .loadouts > span {
+    width: 65px;
+  }
+  #welcome small {
+    font-size: 9px;
+  }
+  #match-panel {
+    right: 14px;
+    top: 83px;
+    width: 150px;
+    padding: 12px;
+  }
+  #turn-panel {
+    left: 15px;
+    top: 85px;
+    max-width: 180px;
+  }
+  h2 {
+    font-size: 23px;
+  }
+  #room-code {
+    font-size: 18px;
+  }
+  #instruction {
+    font-size: 9px;
+  }
+  #history {
+    font-size: 8px;
+    min-height: 40px;
+  }
+  #duel-banner {
+    top: 84px;
+    width: 90%;
+  }
+  #combat {
+    left: 16px;
+    right: 16px;
+    bottom: 45px;
+  }
+  #combat small {
+    font-size: 7px;
+  }
+  #combat strong {
+    font-size: 30px;
+  }
+  #help {
+    font-size: 7px;
+    bottom: 17px;
+    padding: 0 20px;
+  }
+  .version {
+    display: none;
+  }
+  .health-track {
+    width: 120px;
+  }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.6.0 — Simple Runes & Major Spell Cinematics
+
+- Replaced Bramble's retraced branch with a simple S and Siphon's stemmed heart with an ordinary closed heart.
+- Added multi-stage Meteor, Singularity and Phoenix camera sequences that cover the major impacts, plus Phoenix revival.
+- Added synchronized sky rifts, a molten comet and flame trail, accretion disk, consumed planet, bounded debris, golden wings, light pillars and expanding shockwaves.
+- Added restrained rising/bass cues, Skip and Escape, settings control and a reduced-motion default for new visitors. Combat timers and damage remain unchanged.
+- Added independent hand-sketch recognition checks, camera checks, effect cap/disposal tests and desktop/touch rendering validation.
+
 ## 4.5.0 — Card Piles & Forgiving Runes
 
 - Preserved the player facing after user confirmation.

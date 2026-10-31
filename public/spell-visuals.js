@@ -1,5 +1,6 @@
 import * as T from "three";
 import { SPELLS } from "./spells.js";
+import { CINEMATIC_DURATION } from "./cinematics.js";
 let templates = {};
 export async function loadGuns() {
   await Promise.all(
@@ -108,24 +109,6 @@ export function createField(f) {
       );
       root.add(bolt);
       animated.push({ kind: "bolt", o: bolt });
-    }
-  }
-  if (spell === "meteor") {
-    const rock = mesh(
-      new T.IcosahedronGeometry(1.4, 2),
-      new T.MeshStandardMaterial({
-        color: 0x3c201a,
-        roughness: 0.9,
-        emissive: 0xff5511,
-        emissiveIntensity: 1,
-      }),
-      0,
-      20,
-    );
-    animated.push({ kind: "meteor", o: rock });
-    for (let i = 0; i < 5; i++) {
-      const tail = mesh(new T.ConeGeometry(0.7, 4, 12), glow, 0, 20 + i * 0.7);
-      animated.push({ kind: "tail", o: tail, i });
     }
   }
   if (spell === "tornado") {
@@ -250,18 +233,6 @@ export function createField(f) {
       ticks.rotation.y = -age * 0.2;
       for (const { kind, o, i = 0 } of animated) {
         if (kind === "shader") o.material.uniforms.time.value = time;
-        if (kind === "meteor" || kind === "tail") {
-          o.position.y =
-            1.5 +
-            20 *
-              (1 -
-                Math.min(
-                  1,
-                  age / Math.max(0.1, state.triggerAt - state.born),
-                )) +
-            (kind === "tail" ? i * 0.7 : 0);
-          o.rotation.y = age * 2;
-        }
         if (kind === "bolt")
           o.visible =
             spell === "lightning"
@@ -281,6 +252,7 @@ export function createField(f) {
           o.rotation.z = time * (i % 2 ? -0.3 : 0.3);
         }
         if (kind === "bird") {
+          o.visible = age >= CINEMATIC_DURATION.phoenix;
           o.position.y = 3 + Math.sin(time * 2) * 0.2;
           o.rotation.z = Math.sin(time * 6) * 0.08;
           o.rotation.y = age * 0.6;

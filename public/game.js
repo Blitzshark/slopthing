@@ -23,6 +23,11 @@ import {
 import { loadGuns, createGun, createField } from "./spell-visuals.js";
 import { WANDS, WAND_IDS, DEFAULT_WAND } from "./cosmetics.js";
 import { STARTER_CARDS, cardPrice } from "./cards.js";
+import {
+  createSpectacle,
+  CINEMATIC_DURATION,
+  cinematicPose,
+} from "./cinematics.js";
 import { createWandPreview } from "./wands.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game");
@@ -65,7 +70,8 @@ scene.add(sun);
 const world = buildArena(scene),
   sky = createSky(scene),
   hands = createHands(camera),
-  fx = createEffects(scene);
+  fx = createEffects(scene),
+  spectacle = createSpectacle(scene);
 world.setMap("sky");
 let ws,
   id,
@@ -145,13 +151,18 @@ try {
   if (savedWand === "none" || WAND_IDS.includes(savedWand)) wandId = savedWand;
   const savedColor = localStorage.getItem("wizardriot.runeColor");
   if (/^#[0-9a-fA-F]{6}$/.test(savedColor || "")) runeColor = savedColor;
-  cinemaEnabled = localStorage.getItem("wizardriot.cinema") !== "0";
+  const cinemaPreference = localStorage.getItem("wizardriot.cinema");
+  cinemaEnabled =
+    cinemaPreference === null
+      ? !matchMedia("(prefers-reduced-motion: reduce)").matches
+      : cinemaPreference !== "0";
 } catch {}
 $("room").value = new URLSearchParams(location.search).get("room") || "";
 function settings() {
   renderer.shadowMap.enabled = !low;
   sun.castShadow = !low;
   fx.setLow(low);
+  spectacle.setLow(low);
   $("quality").textContent = "EFFECTS " + (low ? "LOW" : "HIGH");
   $("audio").textContent = muted ? "SOUND OFF" : "SOUND ON";
   $("view").textContent =
@@ -182,6 +193,7 @@ $("quality").onclick = () => {
 };
 $("audio").onclick = () => {
   muted = !muted;
+  if (muted) cinema?.stopAudio?.();
   settings();
 };
 function send(m) {
@@ -362,10 +374,31 @@ function handleEvents(list) {
       SPELLS[e.spell].cinematic &&
       cinemaEnabled
     ) {
-      cinema = { spell: e.spell, start: now, until: now + 2.4 };
+      cinema?.stopAudio?.();
+      cinema = {
+        spell: e.spell,
+        start: now,
+        until: now + CINEMATIC_DURATION[e.spell],
+        stopAudio: cinematicSound(e.spell),
+      };
       $("cinema-name").textContent = SPELLS[e.spell].name.toUpperCase();
     }
+    if (e.type === "revive") {
+      spectacle.revive(e, now + serverOffset);
+      if (e.owner === id && cinemaEnabled) {
+        cinema?.stopAudio?.();
+        cinema = {
+          spell: "phoenix",
+          start: now,
+          until: now + 3.2,
+          stopAudio: cinematicSound("phoenix"),
+        };
+        $("cinema-name").textContent = "PHOENIX";
+      }
+    }
     if (e.type === "round") {
+      cinema?.stopAudio?.();
+      spectacle.clear();
       cinema = null;
       localCooldowns = {};
     }
@@ -672,6 +705,8 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyV") $("view").click();
   if (e.code === "KeyB") $("book").click();
   if (e.code === "Escape") {
+    cinema?.stopAudio?.();
+    cinema = null;
     cancelDrawing();
     if (lookMode) $("look").click();
   }
@@ -771,19 +806,23 @@ function frame(stamp) {
       sign = me.side ? -1 : 1;
     const goal = new T.Vector3(p.x, 1.7, p.z);
     if (viewMode === "third") goal.set(p.x + 1.6, 3.8, p.z + sign * 5.8);
-    if (cinematic) {
-      if (cinema.spell === "blackhole") goal.set(11, 6, p.z * 0.25);
-      else if (cinema.spell === "phoenix")
-        goal.set(p.x + 5, 3.5, p.z + sign * 5);
-      else goal.set(8, 6, p.z - sign * 3);
-    }
+    const pose = cinematic
+      ? cinematicPose(cinema.spell, now - cinema.start, me.side || 0, p.z)
+      : null;
+    if (pose) goal.set(...pose.position);
     camera.position.lerp(goal, 1 - Math.exp(-dt * 9));
-    if (cinematic) {
-      const target =
-        cinema.spell === "phoenix"
-          ? new T.Vector3(p.x, 1.5, p.z)
-          : new T.Vector3(0, cinema.spell === "meteor" ? 5 : 2, -p.z * 0.5);
-      camera.lookAt(target);
+    const desiredFov = pose?.fov || 56;
+    if (Math.abs(camera.fov - desiredFov) > 0.01) {
+      camera.fov = T.MathUtils.damp(camera.fov, desiredFov, 7, dt);
+      camera.updateProjectionMatrix();
+    }
+    if (pose) {
+      camera.lookAt(new T.Vector3(...pose.target));
+      camera.rotation.z = pose.roll || 0;
+      if (pose.shake) {
+        camera.position.x += Math.sin(now * 39) * pose.shake;
+        camera.position.y += Math.cos(now * 43) * pose.shake;
+      }
     } else if (viewMode === "first")
       camera.rotation.set(lookPitch, (me.side ? Math.PI : 0) + lookYaw, 0);
     else {
@@ -847,6 +886,7 @@ function frame(stamp) {
         },
         viewTime,
       );
+    spectacle.sync(fieldStates, viewTime);
     sync(fields, fieldStates, (f) => createField(f), dt);
     for (const f of fields.values()) f.update(f.state, viewTime);
     const gunStates = players
@@ -897,6 +937,7 @@ function frame(stamp) {
       d.root.scale.setScalar(Math.min(1.5, Math.max(0.01, age * 1.8)));
     }
   }
+  spectacle.update(viewTime);
   fx.update(dt, now);
   if (!low && now - lastShadow > 0.1) {
     renderer.shadowMap.needsUpdate = true;
@@ -1010,10 +1051,16 @@ $("rune-color").oninput = (e) => {
 };
 $("cinematics").onchange = (e) => {
   cinemaEnabled = e.target.checked;
-  if (!cinemaEnabled) cinema = null;
+  if (!cinemaEnabled) {
+    cinema?.stopAudio?.();
+    cinema = null;
+  }
   settings();
 };
-$("skip-cinema").onclick = () => (cinema = null);
+$("skip-cinema").onclick = () => {
+  cinema?.stopAudio?.();
+  cinema = null;
+};
 $("options").onclick = () => {
   cancelDrawing();
   $("settings-panel").showModal();
@@ -1092,5 +1139,60 @@ function buildShop() {
       send({ type: "buy-card", spell: id });
     };
     $("shop-grid").append(item);
+  }
+}
+
+function cinematicSound(spell) {
+  if (muted) return () => {};
+  try {
+    audio ??= new AudioContext();
+    audio.resume().catch(() => {});
+    const t = audio.currentTime,
+      d = CINEMATIC_DURATION[spell] || 4,
+      nodes = [],
+      ended = new Set(),
+      master = audio.createGain();
+    master.gain.value = 0.07;
+    master.connect(audio.destination);
+    const voice = (type, from, to, start, duration, volume) => {
+      const o = audio.createOscillator(),
+        g = audio.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(from, t + start);
+      o.frequency.exponentialRampToValueAtTime(to, t + start + duration);
+      g.gain.setValueAtTime(0.0001, t + start);
+      g.gain.exponentialRampToValueAtTime(volume, t + start + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + start + duration);
+      o.connect(g).connect(master);
+      o.start(t + start);
+      o.stop(t + start + duration + 0.05);
+      o.onended = () => {
+        o.disconnect();
+        g.disconnect();
+        ended.add(o);
+        if (ended.size === nodes.length) master.disconnect();
+      };
+      nodes.push(o);
+    };
+    voice(
+      "sine",
+      spell === "phoenix" ? 130 : 42,
+      spell === "phoenix" ? 540 : 120,
+      0,
+      d * 0.85,
+      0.45,
+    );
+    voice("triangle", 72, spell === "blackhole" ? 24 : 220, 0, d, 0.12);
+    if (spell !== "phoenix")
+      voice("sine", 150, 25, spell === "meteor" ? 4.5 : 5.5, 1, 0.8);
+    return () => {
+      master.gain.setTargetAtTime(0.0001, audio.currentTime, 0.04);
+      for (const o of nodes)
+        try {
+          o.stop(audio.currentTime + 0.15);
+        } catch {}
+    };
+  } catch {
+    return () => {};
   }
 }

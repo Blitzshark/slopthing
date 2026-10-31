@@ -30,7 +30,7 @@ Simple spells use one stroke. Tier 3 spells allow up to four lines, tier 4 up to
 | Thunderbolt      | ◆◆         | Bolt             | 1          | Mark the enemy platform. Lightning strikes after 2.5 seconds. |
 | Meteor           | ◆◆◆◆◆      | Comet seal       | 10         | Call down a meteor after a 4.5-second warning.                |
 | Tempest          | ◆◆◆        | Spiral           | 4          | A vortex damages your rival and slows their outgoing spells.  |
-| Bramble          | ◆◆         | Branch           | 1          | Roots briefly interrupt casting and drain enemy mana.         |
+| Bramble          | ◆◆         | S curve          | 1          | Roots briefly interrupt casting and drain enemy mana.         |
 | Mend             | ◆◆         | Cross            | 1          | Restore 28 health over four seconds. Poison prevents healing. |
 | Prism            | ◆◆◆        | Split diamond    | 4          | Absorb the next incoming spell and recover 25 mana.           |
 | Phase            | ◆◆         | Rift             | 1          | Become untouchable for two seconds. Clear freeze and poison.  |
@@ -110,3 +110,11 @@ The Card Shop starts each anonymous player with 300 virtual coins and seven star
 A long-lived HttpOnly browser cookie identifies the save; the wallet and owned cards are stored on the server. Production writes profiles.json under DATA_DIR, then RAILWAY_VOLUME_MOUNT_PATH if Railway supplies it (default ./data). **Railway needs a persistent volume to retain progression across deployments.** Its standard mount-path variable is detected automatically; alternatively mount it at /data and set DATA_DIR=/data. Do not expose this directory or commit its contents. Profiles are written through an atomic temporary-file rename. Tests use isolated temporary or in-memory stores.
 
 Recognition smooths dense hand wobble, tolerates gaps, scale and modest rotation, and compares actual ink without connecting pen lifts. Harder multi-line patterns accept different stroke order and direction. Simple spells retain their one-line limit. Invalid, ambiguous and over-budget patterns do not spend mana. There is no Cast button or Enter shortcut. Clear or Escape discards a pending rune.
+
+## Major spell sequences (4.6)
+
+Bramble now uses an ordinary S curve; Siphon uses a plain closed heart without the old inner stem or retracing. Both accept uneven natural sketches in either direction. Existing owned cards keep their IDs and stats.
+
+Meteor, Singularity and Phoenix have multi-stage cinematic cameras, world effects and low-frequency sound cues. Meteor follows the comet through impact and expanding shockwaves. Singularity opens a sky rift with an accretion disk, orbiting debris, a consumed planet and a collapse. Phoenix forms large golden wings and a pillar of light, with another sequence on actual revival. These visuals are synchronized from authoritative field timestamps; they do not pause simulation or change damage. Opponents see the shared world effects and keep their camera control.
+
+Skip or Escape ends the local camera sequence and its sound. Settings can disable cinematic cameras. New visitors with reduced-motion preferences default to cameras off. Low reduces cinematic shards to 64 per effect; High uses 240, with at most three active sequences. Effects dispose their meshes, materials, instance buffers and audio nodes when finished. The ordinary particle budget remains separate.

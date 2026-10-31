@@ -97,17 +97,20 @@ export const RUNES = Object.freeze({
     closed: true,
   },
   vines: {
-    name: "Branch",
-    hint: "Draw the branch",
+    name: "S curve",
+    hint: "Draw a simple S",
     points: [
-      [-0.4, -0.4],
-      [0, -0.1],
       [0.4, -0.4],
-      [0, -0.1],
-      [0, 0.2],
-      [-0.4, 0],
-      [0, 0.2],
-      [0, 0.5],
+      [0.15, -0.5],
+      [-0.2, -0.45],
+      [-0.4, -0.3],
+      [-0.35, -0.1],
+      [0, 0],
+      [0.35, 0.1],
+      [0.4, 0.3],
+      [0.2, 0.45],
+      [-0.15, 0.5],
+      [-0.4, 0.4],
     ],
     closed: false,
   },
@@ -191,20 +194,20 @@ export const RUNES = Object.freeze({
   },
   lifesteal: {
     name: "Heart",
-    hint: "Draw the heart",
-    points: [
-      [0, 0.5],
-      [-0.5, 0],
-      [-0.45, -0.35],
-      [-0.2, -0.5],
-      [0, -0.2],
-      [0.2, -0.5],
-      [0.45, -0.35],
-      [0.5, 0],
-      [0, 0.5],
-      [0, -0.2],
-    ],
-    closed: false,
+    hint: "Draw a simple heart",
+    points: Array.from({ length: 81 }, (_, i) => {
+      const t = (i / 80) * Math.PI * 2;
+      return [
+        (16 * Math.sin(t) ** 3) / 34,
+        -(
+          13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t)
+        ) / 34,
+      ];
+    }),
+    closed: true,
   },
   phoenix: {
     name: "Phoenix sigil",

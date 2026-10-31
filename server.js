@@ -31,6 +31,7 @@ const files = new Map([
     "wands.js",
     "pacing.js",
     "cards.js",
+    "cinematics.js",
     "style.css",
   ].map((id) => [
     "/" + id,
@@ -103,7 +104,7 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.5.0",
+          version: "4.6.0",
           game: "Wizard Riot",
           duels: rooms.size,
           players: [...clients.values()].filter((s) => s.player?.joined).length,

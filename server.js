@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { randomUUID, randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
@@ -7,6 +8,7 @@ import { Arena } from "./simulation.js";
 import { SPELLS } from "./public/spells.js";
 import { MAPS } from "./public/world.js";
 import { identifyRune } from "./public/gestures.js";
+import { WAND_IDS } from "./public/cosmetics.js";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const files = new Map([
   ["/", ["public/index.html", "text/html"]],
@@ -19,6 +21,9 @@ const files = new Map([
     "vfx.js",
     "spell-visuals.js",
     "landscapes.js",
+    "cosmetics.js",
+    "wands.js",
+    "pacing.js",
     "style.css",
   ].map((id) => [
     "/" + id,
@@ -58,6 +63,20 @@ const files = new Map([
     ],
   ],
 ]);
+for (const id of WAND_IDS) {
+  const path = "/models/wands/" + id + "/model.json";
+  files.set(path, ["public" + path, "application/json"]);
+  const json = JSON.parse(readFileSync(root + "public" + path, "utf8"));
+  for (const image of json.images || [])
+    if (
+      typeof image.url === "string" &&
+      image.url.startsWith("/models/wands/" + id + "/")
+    )
+      files.set(image.url, [
+        "public" + image.url,
+        image.url.endsWith(".jpg") ? "image/jpeg" : "image/png",
+      ]);
+}
 export function createGameServer({
   bots = 1,
   random = Math.random,
@@ -75,7 +94,7 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.3.0",
+          version: "4.4.0",
           game: "Wizard Riot",
           duels: rooms.size,
           players: [...clients.values()].filter((s) => s.player?.joined).length,
@@ -91,6 +110,7 @@ export function createGameServer({
       const gzip =
         (path === "/models/wizard.json" ||
           path === "/models/dragon.json" ||
+          (path.startsWith("/models/wands/") && path.endsWith("/model.json")) ||
           /^\/models\/guns\/(pistol|shotgun|rocket)\.json$/.test(path)) &&
         /\bgzip\b/.test(req.headers["accept-encoding"] || "");
       const bytes = await readFile(root + entry[0] + (gzip ? ".gz" : ""));
@@ -221,6 +241,12 @@ export function createGameServer({
         /^#[0-9a-fA-F]{6}$/.test(m.runeColor)
       )
         p.runeColor = m.runeColor;
+      if (
+        m.type === "preferences" &&
+        typeof m.wand === "string" &&
+        (m.wand === "none" || WAND_IDS.includes(m.wand))
+      )
+        p.wand = m.wand;
       if (
         m.type === "drawing" &&
         a.phase === "active" &&

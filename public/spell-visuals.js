@@ -253,15 +253,21 @@ export function createField(f) {
         if (kind === "meteor" || kind === "tail") {
           o.position.y =
             1.5 +
-            20 * (1 - Math.min(1, age / 3)) +
+            20 *
+              (1 -
+                Math.min(
+                  1,
+                  age / Math.max(0.1, state.triggerAt - state.born),
+                )) +
             (kind === "tail" ? i * 0.7 : 0);
           o.rotation.y = age * 2;
         }
         if (kind === "bolt")
           o.visible =
             spell === "lightning"
-              ? age > 1.2 && age < 1.65
-              : age > 1.3 && age % 1.6 > 0.9;
+              ? time > state.triggerAt - 0.2 && time < state.triggerAt + 0.35
+              : time >= state.triggerAt &&
+                (time - state.triggerAt) % state.interval < 0.3;
         if (kind === "debris") {
           const a = time * 3 + i * 0.7;
           o.position.set(

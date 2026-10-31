@@ -6,7 +6,7 @@ import { createGameServer } from "../server.js";
 import { sampleRune } from "../public/gestures.js";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn) {
-  for (let i = 0; i < 650; i++) {
+  for (let i = 0; i < 1000; i++) {
     if (fn()) return;
     await wait(10);
   }
@@ -181,4 +181,37 @@ test("gun summons serve the previously supplied models through the compressed as
     assert.ok(j.object.userData.source);
     assert.ok(j.object.userData.sha256);
   }
+});
+
+test("cosmetic equipment is validated, synchronized to the rival and retained after a round reset", async (t) => {
+  const { g, connect, base } = await fixture(t),
+    a = await connect(),
+    room = g.arena,
+    b = await connect({ room: room.code }),
+    p = room.players.get(a.id);
+  a.ws.send(JSON.stringify({ type: "preferences", wand: "star-wand" }));
+  await until(() => p.wand === "star-wand");
+  await until(() =>
+    b.events.some((e) =>
+      e.players?.some((p) => p.id === a.id && p.wand === "star-wand"),
+    ),
+  );
+  assert.equal(p.health, 100);
+  assert.equal(p.mana, 100);
+  for (const wand of ["../../.env", "not-a-wand", { toString: 0 }, ["shovel"]])
+    a.ws.send(JSON.stringify({ type: "preferences", wand }));
+  await wait(60);
+  assert.equal(p.wand, "star-wand");
+  room.startRound();
+  assert.equal(p.wand, "star-wand");
+  const r = await fetch(base + "/models/wands/star-wand/model.json", {
+    headers: { "Accept-Encoding": "gzip" },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-encoding"), "gzip");
+  assert.equal((await r.json()).object.userData.id, "star-wand");
+  assert.equal(
+    (await fetch(base + "/assets/source/wands/manifest.json")).status,
+    404,
+  );
 });

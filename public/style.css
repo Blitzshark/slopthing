@@ -1714,3 +1714,44 @@ dialog button {
     animation: none;
   }
 }
+#wand {
+  max-width: 230px;
+  padding: 10px;
+  color: #e7dfcf;
+  background: #1c2c3c;
+  border: 1px solid #8295a355;
+  border-radius: 3px;
+  font-size: 11px;
+}
+#wand-preview {
+  display: block;
+  margin: 14px auto 0;
+  width: 100%;
+  height: 190px;
+  background: radial-gradient(ellipse, #42566844, transparent 70%);
+  border-bottom: 1px solid #8295a333;
+}
+#wand-credit {
+  text-align: center;
+  margin: 8px 0;
+  font-size: 10px;
+}
+.cosmetic-note {
+  display: block;
+  text-align: center;
+  font-size: 9px;
+  color: #aac7b9;
+  line-height: 1.7;
+}
+@media (max-width: 700px) {
+  #wand {
+    max-width: 210px;
+    font-size: 10px;
+  }
+  #settings-panel {
+    max-height: 88dvh;
+  }
+  #wand-preview {
+    height: 150px;
+  }
+}

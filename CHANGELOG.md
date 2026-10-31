@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.4.0 — Wands & Slower Duels
+
+- Corrected the wizard mesh facing independently of gameplay yaw, including both player sides, previews and illusion copies.
+- Slowed magical projectiles, gun bullets and rockets, reduced basic fireball firing pace, and extended projectile lifetimes for long reflected travel.
+- Lengthened major attack warnings and shared field timing between server damage and client visuals.
+- Imported all twenty supplied wand, staff, torch, brush and shovel cosmetics. Added persistent selection, a live preview, author credits and multiplayer appearance synchronization.
+- Attached cosmetics to animated hands in both camera modes without changing combat values or collision.
+- Corrected source opacity, material indices, tilted axes and grip direction; preserved original source files and textures.
+- Restored wheel scrolling inside the settings and spellbook dialogs.
+- Added model, pacing, cosmetic-only combat and multiplayer preference checks.
+
 ## 4.3.0 — Rune Arsenal
 
 - Removed spell preselection. Mouse/touch drawings identify the spell automatically, with server-side recognition, ambiguous/unavailable shape rejection and request throttling.

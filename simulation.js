@@ -10,6 +10,8 @@ import {
   direction,
   raySphere,
 } from "./public/world.js";
+import { FIELD_TIMING, PROJECTILE_LIFETIME } from "./public/pacing.js";
+import { DEFAULT_WAND } from "./public/cosmetics.js";
 export class Arena {
   constructor({
     bots = 1,
@@ -77,6 +79,7 @@ export class Arena {
       poisonTick: 0,
       poisonOwner: null,
       runeColor: p.runeColor || "#ffd98c",
+      wand: p.wand || DEFAULT_WAND,
       spells: randomSpells(p.spells, this.random),
       cooldowns: {},
       invulnerable: 0,
@@ -286,10 +289,10 @@ export class Arena {
       dx: dx / len,
       dy: dy / len,
       dz: dz / len,
-      speed: SPELLS[spell].speed || 12,
-      baseSpeed: SPELLS[spell].speed || 12,
+      speed: SPELLS[spell].speed || 6,
+      baseSpeed: SPELLS[spell].speed || 6,
       damage: SPELLS[spell].damage || 0,
-      life: 12,
+      life: PROJECTILE_LIFETIME,
       reflects: 0,
       dragon,
     });
@@ -376,28 +379,9 @@ export class Arena {
       (q) => q.joined && q.id !== p.id,
     );
     const own = ["heal", "prism", "blink", "phoenix", "golem"].includes(spell);
-    const delay =
-      {
-        meteor: 3,
-        lightning: 1.4,
-        storm: 1.6,
-        golem: 1,
-        heal: 1,
-        tornado: 1,
-        blackhole: 4,
-      }[spell] || 0;
-    const duration = {
-      meteor: 3.5,
-      lightning: 1.8,
-      storm: 7.2,
-      golem: 8,
-      heal: 4.1,
-      tornado: 6,
-      blackhole: 4.5,
-      prism: 6,
-      blink: 2,
-      phoenix: 8,
-    }[spell];
+    const timing = FIELD_TIMING[spell];
+    const delay = timing.delay,
+      duration = timing.duration;
     const anchor = own ? p : target;
     if (!anchor) return;
     this.fields = this.fields.filter(
@@ -415,6 +399,8 @@ export class Arena {
       born: this.time,
       until: this.time + duration,
       next: this.time + delay,
+      triggerAt: this.time + delay,
+      interval: timing.interval,
       charges: 0,
       pulses: 0,
     });
@@ -459,9 +445,7 @@ export class Arena {
       )
         continue;
       f.pulses++;
-      f.next =
-        this.time +
-        ({ storm: 1.6, golem: 1.8, heal: 1, tornado: 1 }[f.spell] || 100);
+      f.next = this.time + f.interval;
       if (f.spell === "heal") {
         if (p.poisonUntil <= this.time) p.health = Math.min(100, p.health + 7);
         this.emit("impact", { spell: "heal", x: p.x, y: 1, z: p.z });
@@ -781,6 +765,7 @@ export class Arena {
           poison: Math.max(0, p.poisonUntil - this.time),
           phoenix: Math.max(0, p.phoenixUntil - this.time),
           runeColor: p.runeColor,
+          wand: p.wand,
           yaw: p.yaw,
           pitch: 0,
           spells: p.spells,

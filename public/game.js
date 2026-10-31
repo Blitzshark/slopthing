@@ -14,6 +14,8 @@ import {
   createShot,
 } from "./visuals.js";
 import { loadGuns, createGun, createField } from "./spell-visuals.js";
+import { WANDS, WAND_IDS, DEFAULT_WAND } from "./cosmetics.js";
+import { createWandPreview } from "./wands.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game");
 const renderer = new T.WebGLRenderer({
@@ -95,6 +97,8 @@ let ws,
   preview = [],
   viewMode = "first",
   runeColor = "#ffd98c",
+  wandId = DEFAULT_WAND,
+  wandPreview = null,
   cinemaEnabled = true,
   cinema = null,
   activeSpell = "shield",
@@ -126,6 +130,8 @@ try {
   muted = localStorage.getItem("wizardriot.muted") === "1";
   viewMode =
     localStorage.getItem("wizardriot.view") === "third" ? "third" : "first";
+  const savedWand = localStorage.getItem("wizardriot.wand");
+  if (savedWand === "none" || WAND_IDS.includes(savedWand)) wandId = savedWand;
   const savedColor = localStorage.getItem("wizardriot.runeColor");
   if (/^#[0-9a-fA-F]{6}$/.test(savedColor || "")) runeColor = savedColor;
   cinemaEnabled = localStorage.getItem("wizardriot.cinema") !== "0";
@@ -140,14 +146,23 @@ function settings() {
   $("view").textContent =
     viewMode === "first" ? "FIRST PERSON · V" : "THIRD PERSON · V";
   $("rune-color").value = runeColor;
+  $("wand").value = wandId;
+  hands.setWand(wandId);
   $("cinematics").checked = cinemaEnabled;
   try {
     localStorage.setItem("wizardriot.low", low ? "1" : "0");
     localStorage.setItem("wizardriot.muted", muted ? "1" : "0");
     localStorage.setItem("wizardriot.view", viewMode);
+    localStorage.setItem("wizardriot.wand", wandId);
     localStorage.setItem("wizardriot.runeColor", runeColor);
     localStorage.setItem("wizardriot.cinema", cinemaEnabled ? "1" : "0");
   } catch {}
+}
+for (const w of [{ id: "none", name: "No wand", author: "" }, ...WANDS]) {
+  const option = document.createElement("option");
+  option.value = w.id;
+  option.textContent = w.name + (w.author ? " — " + w.author : "");
+  $("wand").append(option);
 }
 settings();
 $("quality").onclick = () => {
@@ -417,7 +432,7 @@ function connect() {
       started = true;
       joining = false;
       playState();
-      send({ type: "preferences", runeColor });
+      send({ type: "preferences", runeColor, wand: wandId });
       history.replaceState(null, "", "?room=" + roomCode);
     }
     if (data.type === "cast-result" && !data.ok) {
@@ -615,15 +630,6 @@ document.addEventListener("keydown", (e) => {
     if (lookMode) $("look").click();
   }
 });
-window.addEventListener(
-  "wheel",
-  (e) => {
-    if (!started) return;
-    e.preventDefault();
-    // Wheel does not select or change the spell being drawn.
-  },
-  { passive: false },
-);
 function resize() {
   cancelDrawing();
   camera.aspect = innerWidth / innerHeight;
@@ -753,12 +759,18 @@ function frame(stamp) {
   }
   sky.position.copy(camera.position);
   world.update(now);
+  if ($("settings-panel").open && wandPreview) wandPreview.update(now);
   camera.updateMatrixWorld(true);
   if (loaded) {
     const display = started ? players : preview;
     sync(wizards, display, (p) => createWizard(p.color), dt);
     for (const [key, w] of wizards) {
-      w.update(w.state, viewTime);
+      w.update(
+        !started && w.state.id === "preview-0"
+          ? { ...w.state, wand: wandId }
+          : w.state,
+        viewTime,
+      );
       if (started && key === id && viewMode === "first" && !cinematic)
         w.root.visible = false;
     }
@@ -778,7 +790,15 @@ function frame(stamp) {
     sync(echoes, echoStates, (e) => createWizard(e.color, true), dt);
     for (const e of echoes.values())
       e.update(
-        { ...e.state, health: 100, shield: 0, freeze: 0, castAt: -10 },
+        {
+          ...e.state,
+          wand:
+            players.find((p) => p.id === e.state.owner)?.wand || DEFAULT_WAND,
+          health: 100,
+          shield: 0,
+          freeze: 0,
+          castAt: -10,
+        },
         viewTime,
       );
     sync(fields, fieldStates, (f) => createField(f), dt);
@@ -937,7 +957,7 @@ $("view").onclick = () => {
 $("rune-color").oninput = (e) => {
   runeColor = e.target.value;
   settings();
-  send({ type: "preferences", runeColor });
+  send({ type: "preferences", runeColor, wand: wandId });
 };
 $("cinematics").onchange = (e) => {
   cinemaEnabled = e.target.checked;
@@ -948,6 +968,7 @@ $("skip-cinema").onclick = () => (cinema = null);
 $("options").onclick = () => {
   cancelDrawing();
   $("settings-panel").showModal();
+  updateWandPreview();
 };
 $("close-settings").onclick = () => $("settings-panel").close();
 $("book").onclick = () => {
@@ -973,3 +994,16 @@ function buildBook() {
     $("book-grid").append(card);
   }
 }
+
+function updateWandPreview() {
+  wandPreview ??= createWandPreview($("wand-preview"));
+  wandPreview.set(wandId);
+  const w = WANDS.find((w) => w.id === wandId);
+  $("wand-credit").textContent = w ? w.name + " · " + w.author : "No wand";
+}
+$("wand").onchange = (e) => {
+  wandId = e.target.value;
+  settings();
+  updateWandPreview();
+  send({ type: "preferences", runeColor, wand: wandId });
+};

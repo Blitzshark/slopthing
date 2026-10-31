@@ -2,6 +2,8 @@ import * as T from "three";
 import { PLATFORMS, MAPS } from "./world.js";
 import { clone as cloneSkeleton } from "/vendor/skeleton.js";
 import { RUNES, resample } from "./gestures.js";
+import { createWandMount } from "./wands.js";
+import { DEFAULT_WAND, WIZARD_MODEL_YAW, WANDS } from "./cosmetics.js";
 import { addLandmarks } from "./landscapes.js";
 import { SPELLS } from "./spells.js";
 const sphere = new T.SphereGeometry(1, 12, 8),
@@ -338,7 +340,9 @@ export function createWizard(color, ghost = false) {
     body = cloneSkeleton(wizardTemplate),
     owned = new Set(),
     baseY = body.position.y;
+  body.rotation.y = WIZARD_MODEL_YAW;
   root.add(body);
+  const heldWand = createWandMount(root, { ghost });
   const rest = new Map();
   body.traverse((o) => {
     if (o.isBone) rest.set(o, o.quaternion.clone());
@@ -440,6 +444,19 @@ export function createWizard(color, ghost = false) {
       const drawing = !!p.drawing,
         amount = drawing ? 0.75 : Math.max(0, 1 - (time - p.castAt) / 0.45);
       for (const j of joints) aimArm(j, amount);
+      heldWand.set(p.wand || DEFAULT_WAND);
+      const hand = joints[1].hand;
+      if (hand) {
+        root.updateMatrixWorld(true);
+        const position = hand.getWorldPosition(new T.Vector3());
+        heldWand.root.position.copy(root.worldToLocal(position));
+      } else heldWand.root.position.set(0.4, 1.1, -0.35);
+      heldWand.root.rotation.set(
+        -0.35 - amount * 0.25,
+        0,
+        0.06 * Math.sin(time * 2),
+      );
+
       const hat = body.getObjectByName("DEF-HAT01");
       if (hat)
         hat.rotateZ(
@@ -451,6 +468,7 @@ export function createWizard(color, ghost = false) {
       ward.material.uniforms.time.value = time;
       ice.visible = p.freeze > 0;
       body.visible = !(p.phased > 0 && Math.sin(time * 18) > 0);
+      heldWand.root.visible = body.visible;
       ward.visible = p.shield > 0 || p.prism > 0;
       rune.visible = drawing;
       if (drawing) {
@@ -502,6 +520,7 @@ export function createWizard(color, ghost = false) {
       }
     },
     dispose() {
+      heldWand.dispose();
       owned.forEach((m) => m.dispose());
       texture.dispose();
       runeMaterial.dispose();
@@ -622,8 +641,19 @@ export function createHands(camera) {
   const aura = glowSprite(hands[1], 0xff985b, 0.65);
   aura.position.copy(orb.position);
   aura.material = aura.material.clone();
+  const heldWand = createWandMount(hands[1]);
+  heldWand.root.position.set(0, 0.015, -0.03);
+  heldWand.root.rotation.x = -0.5;
+  let wandId = DEFAULT_WAND;
   return {
     root,
+    setWand(id) {
+      wandId = id;
+      heldWand.set(id);
+      const kind = WANDS.find((w) => w.id === id)?.kind;
+      heldWand.root.scale.setScalar(kind === "staff" ? 0.56 : 0.85);
+      orb.visible = aura.visible = id === "none";
+    },
     update(time, spell, castAge, speed) {
       const color = SPELLS[spell]?.color || 0xff985b;
       orb.material.color.setHex(color);

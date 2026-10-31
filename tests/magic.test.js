@@ -41,9 +41,9 @@ for (const id of [
   test(id + " has authoritative hits across the wider gap", () => {
     const { a, p, q } = duel();
     if (id === "lifesteal") p.health = 40;
-    if (id === "icelance") q.shield = a.time + 4;
+    if (id === "icelance") q.shield = a.time + 10;
     assert.ok(cast(a, p, id));
-    ticks(a, 260);
+    ticks(a, Math.ceil((37 / SPELLS[id].speed + 1) * 60));
     assert.ok(q.health < 100, id);
     if (id === "icelance") assert.equal(q.shield, 0);
     if (id === "lifesteal") assert.equal(p.health, 54);
@@ -60,9 +60,9 @@ test("delayed lightning and meteor give a warning and can be blocked on reaction
     assert.ok(cast(a, p, id));
     assert.equal(q.health, 100);
     assert.ok(a.fields.some((f) => f.spell === id));
-    ticks(a, 30);
+    ticks(a, 60);
     cast(a, q, "shield");
-    ticks(a, 190);
+    ticks(a, 260);
     assert.equal(q.health, 100);
   }
 });
@@ -82,16 +82,16 @@ test("Mend restores health in four pulses; venom blocks the pulses", () => {
 test("Phase allows a projectile to pass without damage", () => {
   const { a, p, q } = duel();
   cast(a, p, "fireball");
-  ticks(a, 130);
+  ticks(a, 300);
   cast(a, q, "blink");
-  ticks(a, 120);
+  ticks(a, 180);
   assert.equal(q.health, 100);
   assert.ok(q.phasedUntil > 0);
 });
 test("Prism consumes one incoming spell and refunds mana without reflecting it", () => {
   const { a, p, q } = duel();
   cast(a, p, "fireball");
-  ticks(a, 130);
+  ticks(a, 300);
   q.mana = 30;
   cast(a, q, "prism");
   ticks(a, 80);
@@ -118,7 +118,7 @@ test("Singularity absorbs enemy fire before collapsing for damage", () => {
   ticks(a, 140);
   assert.ok(a.fields.find((f) => f.spell === "blackhole").charges > 0);
   assert.equal(p.health, 100);
-  ticks(a, 110);
+  ticks(a, 220);
   assert.ok(q.health <= 68);
 });
 test("Tempest slows enemy outgoing spells and deals repeated damage", () => {
@@ -126,7 +126,7 @@ test("Tempest slows enemy outgoing spells and deals repeated damage", () => {
   cast(a, p, "tornado");
   cast(a, q, "fireball");
   ticks(a, 1);
-  assert.ok(a.shots[0].speed < 12);
+  assert.ok(a.shots[0].speed < SPELLS.fireball.speed);
   ticks(a, 310);
   assert.ok(q.health < 100);
 });
@@ -134,7 +134,7 @@ test("Stone Sentinel throws boulders; storm has four distinct pulses", () => {
   for (const id of ["golem", "storm"]) {
     const { a, p, q } = duel();
     cast(a, p, id);
-    ticks(a, 700);
+    ticks(a, id === "golem" ? 1000 : 700);
     assert.ok(q.health <= 60, id);
     assert.equal(a.fields.filter((f) => f.spell === id).length, 0);
   }

@@ -1,6 +1,6 @@
 {
-  "name": "playroom",
-  "version": "6.0.0",
+  "name": "untitled-project",
+  "version": "7.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,9 +11,5 @@
   "engines": {
     "node": ">=22.13.0"
   },
-  "dependencies": {
-    "chess.js": "^1.4.0",
-    "three": "0.180.0",
-    "ws": "8.22.0"
-  }
+  "dependencies": {}
 }

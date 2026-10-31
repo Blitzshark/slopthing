@@ -46,12 +46,7 @@ test("serves the supplied skinned model, texture and new duel modules without ol
     "/vendor/skeleton.js",
   ])
     assert.equal((await fetch(base + path)).status, 200, path);
-  for (const path of [
-    "/assets/glock.json",
-    "/accounts.js",
-    "/.env",
-    "/api/signin",
-  ])
+  for (const path of ["/assets/glock.json", "/accounts.js", "/.env"])
     assert.equal((await fetch(base + path)).status, 404);
 });
 test("invite codes pair friends, full duels reject a third player, and snapshots remain isolated", async (t) => {

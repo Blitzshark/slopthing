@@ -11,6 +11,8 @@ import {
   validDrawing,
   compactDrawing,
 } from "./public/gestures.js";
+import { Accounts, sessionToken } from "./accounts.js";
+import { accountApi } from "./account-api.js";
 import { Profiles, profileCookie } from "./profiles.js";
 import { ROUND_COINS } from "./public/cards.js";
 import { join as joinPath } from "node:path";
@@ -31,6 +33,7 @@ const files = new Map([
     "wands.js",
     "pacing.js",
     "cards.js",
+    "account-ui.js",
     "cinematics.js",
     "style.css",
   ].map((id) => [
@@ -90,12 +93,48 @@ export function createGameServer({
   random = Math.random,
   autoTick = true,
   profileFile = null,
+  accountFile = ":memory:",
 } = {}) {
-  const profiles = new Profiles(profileFile);
+  const profiles = new Profiles(profileFile),
+    accounts = new Accounts(accountFile);
+  function resolveProfile(
+    headers,
+    account = accounts.current(sessionToken(headers)),
+  ) {
+    let id = profileCookie(headers);
+    if (account) {
+      const linked = accounts.linked(account.id);
+      if (linked) id = linked;
+      else {
+        if (id && accounts.profileOwner(id)) id = null;
+        const p = profiles.get(id);
+        id = p.id;
+        accounts.link(account.id, id);
+      }
+    } else if (id && accounts.profileOwner(id)) id = null;
+    const profile = profiles.get(id);
+    if (account?.username.toLowerCase() === "bryan")
+      profiles.unlockAll(profile.id);
+    return profile;
+  }
+  const api = accountApi({
+    accounts,
+    profiles,
+    resolveProfile,
+    onChange(token, headers) {
+      for (const [ws, s] of clients)
+        if (
+          (token && s.token === token) ||
+          (!s.accountId && s.profileId === profileCookie(headers))
+        )
+          ws.close(1000, "Account changed");
+    },
+  });
   const rooms = new Map(),
     clients = new Map();
   const server = createServer(async (req, res) => {
     const path = req.url?.split("?")[0];
+    if (await api(req, res, path)) return;
     if (path === "/health") {
       res.writeHead(200, {
         "Content-Type": "application/json",
@@ -104,7 +143,7 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.6.0",
+          version: "4.7.0",
           game: "Wizard Riot",
           duels: rooms.size,
           players: [...clients.values()].filter((s) => s.player?.joined).length,
@@ -134,7 +173,7 @@ export function createGameServer({
           ? {
               "Set-Cookie":
                 "wizard_profile=" +
-                profiles.get(profileCookie(req.headers)).id +
+                resolveProfile(req.headers).id +
                 "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000" +
                 (req.headers["x-forwarded-proto"] === "https"
                   ? "; Secure"
@@ -224,7 +263,8 @@ export function createGameServer({
       rooms.set(code, arena);
     }
     const p = arena.add(
-      typeof message.name === "string" ? message.name : "Wanderer",
+      session.account?.username ||
+        (typeof message.name === "string" ? message.name : "Wanderer"),
       false,
       session.id,
     );
@@ -245,18 +285,23 @@ export function createGameServer({
       ws.close(1013, "Server full");
       return;
     }
-    const profile = profiles.get(profileCookie(req.headers));
+    const account = accounts.current(sessionToken(req.headers));
+    const profile = resolveProfile(req.headers, account);
     const session = {
       id: randomUUID(),
       arena: null,
       player: null,
       profileId: profile.id,
+      account,
+      accountId: account?.id || null,
+      token: sessionToken(req.headers),
     };
     clients.set(ws, session);
     send(ws, {
       type: "welcome",
       id: session.id,
       wallet: profiles.view(profile.id),
+      user: account,
     });
     let windowAt = Date.now(),
       messages = 0;
@@ -425,6 +470,7 @@ export function createGameServer({
     rooms,
     clients,
     profiles,
+    accounts,
     get arena() {
       return rooms.values().next().value || null;
     },
@@ -434,12 +480,18 @@ export function createGameServer({
         clearInterval(timer);
         for (const ws of clients.keys()) ws.terminate();
         wss.close();
-        server.close(resolve);
+        server.close(() => {
+          accounts.close();
+          resolve();
+        });
       }),
   };
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const saveDirectory =
+    process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || "./data";
   const { server } = createGameServer({
+    accountFile: joinPath(saveDirectory, "arena.sqlite"),
     profileFile: joinPath(
       process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || "./data",
       "profiles.json",

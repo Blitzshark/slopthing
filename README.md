@@ -16,7 +16,7 @@ A human opponent replaces the bot, and the bot returns after a disconnect. Invit
 
 ## Spells
 
-Simple spells use one stroke. Tier 3 spells allow up to four lines, tier 4 up to six, and tier 5 up to ten. A recognized simple rune casts shortly after release; complex runes allow an 850 ms pause before automatic casting. Continuing a stroke cancels that timer. Simple attacks and defenses have simple outlines; stronger summons and cinematic spells require more elaborate patterns. The dot marks the starting point; reverse strokes and modest rotation/scale variation also work.
+Simple spells use one stroke. Tier 3 spells allow up to four lines, tier 4 up to six, and tier 5 up to ten. A recognized simple rune casts shortly after release; complex runes allow an 850 ms pause before automatic casting. Continuing a stroke cancels that timer. Simple attacks and defenses have simple outlines; stronger summons and cinematic spells require more elaborate patterns. The dot marks the starting point; reverse strokes, overlapping lines and retracing also work. Retracing does not consume extra distinct lines. Complex sigils allow wider rotation and proportion variation. Escape clears unfinished ink.
 
 | Spell            | Difficulty | Rune             | Line limit | Effect                                                        |
 | ---------------- | ---------- | ---------------- | ---------- | ------------------------------------------------------------- |
@@ -118,3 +118,9 @@ Bramble now uses an ordinary S curve; Siphon uses a plain closed heart without t
 Meteor, Singularity and Phoenix have multi-stage cinematic cameras, world effects and low-frequency sound cues. Meteor follows the comet through impact and expanding shockwaves. Singularity opens a sky rift with an accretion disk, orbiting debris, a consumed planet and a collapse. Phoenix forms large golden wings and a pillar of light, with another sequence on actual revival. These visuals are synchronized from authoritative field timestamps; they do not pause simulation or change damage. Opponents see the shared world effects and keep their camera control.
 
 Skip or Escape ends the local camera sequence and its sound. Settings can disable cinematic cameras. New visitors with reduced-motion preferences default to cameras off. Low reduces cinematic shards to 64 per effect; High uses 240, with at most three active sequences. Effects dispose their meshes, materials, instance buffers and audio nodes when finished. The ordinary particle budget remains separate.
+
+## Accounts
+
+Sign in is optional. Sign in and Create account are separate actions; a failed password never registers or replaces an account. Usernames ignore case and surrounding spaces; passwords remain exact. Browser password managers are supported, and HttpOnly sessions last 90 days with renewal. The verified Bryan account owns every spell; a guest display name does not grant ownership.
+
+Accounts reuse the legacy `arena.sqlite` database, including its existing password hashes and sessions. Account-to-profile links are stored there; card ownership remains in `profiles.json`. Keep both files on the same persistent Railway volume (`DATA_DIR=/data` when mounted at `/data`). This preserves accounts through deployments; code cannot recover a database already deleted by an ephemeral deployment.

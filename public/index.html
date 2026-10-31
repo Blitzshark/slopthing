@@ -26,7 +26,8 @@
         ><span id="clock">1:30</span>
       </div>
       <div class="top-actions">
-        <button id="shop" type="button">CARDS <span id="coins"></span></button
+        <button id="open-account" type="button">SIGN IN</button
+        ><button id="shop" type="button">CARDS <span id="coins"></span></button
         ><button id="book" type="button">SPELLBOOK · B</button
         ><button id="options" type="button">SETTINGS</button
         ><button id="audio" type="button">SOUND ON</button
@@ -121,10 +122,53 @@
       ><span>RELEASE <b>CAST</b></span
       ><span>TAP CARD <b>GUIDE</b></span>
     </footer>
-    <div id="draw-actions" hidden>
-      <span id="ink-status">DRAW YOUR RUNE</span
-      ><button id="clear-drawing" type="button">CLEAR</button>
-    </div>
+    <dialog id="account-dialog">
+      <div class="dialog-title">
+        <h2 id="account-title">Sign in</h2>
+        <button id="close-account" type="button">CLOSE</button>
+      </div>
+      <div id="account-tabs" role="tablist" aria-label="Account action">
+        <button id="signin-tab" role="tab" type="button" aria-selected="true">
+          SIGN IN</button
+        ><button id="signup-tab" role="tab" type="button" aria-selected="false">
+          CREATE ACCOUNT
+        </button>
+      </div>
+      <p id="account-help"></p>
+      <form id="account-form" action="/api/signin" method="post">
+        <label
+          >Username<input
+            id="account-user"
+            name="username"
+            autocomplete="username"
+            required
+            minlength="3"
+            maxlength="20"
+            spellcheck="false"
+            autocapitalize="none"
+        /></label>
+        <label
+          >Password<span class="password-row"
+            ><input
+              id="account-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              minlength="1"
+              maxlength="128"
+            /><button id="show-password" type="button">SHOW</button></span
+          ></label
+        >
+        <button id="account-submit" type="submit">SIGN IN</button>
+      </form>
+      <div id="signed-in-panel" hidden>
+        <p>Signed in as <strong id="account-username"></strong></p>
+        <p>Your cards and coins are saved to this account.</p>
+        <button id="signout" type="button">SIGN OUT</button>
+      </div>
+      <p id="account-error" role="alert"></p>
+    </dialog>
     <dialog id="card-shop">
       <div class="dialog-title">
         <div>
@@ -177,7 +221,7 @@
         move the camera.<br />Draw to cast. Pause briefly after the last line.
         Harder runes allow multiple lines.
       </p>
-      <small class="build-version">VERSION 4.6.0</small>
+      <small class="build-version">VERSION 4.7.0</small>
     </dialog>
     <dialog id="spellbook">
       <div class="dialog-title">

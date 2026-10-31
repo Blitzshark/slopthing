@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
-import { SPELLS } from "./public/spells.js";
+import { SPELLS, SPELL_IDS } from "./public/spells.js";
 import {
   STARTER_CARDS,
   STARTER_COINS,
@@ -42,6 +42,14 @@ export class Profiles {
   view(id) {
     const p = this.data.get(id);
     return { coins: p.coins, owned: [...p.owned] };
+  }
+  unlockAll(id) {
+    const p = this.data.get(id);
+    if (p && SPELL_IDS.some((s) => !p.owned.includes(s))) {
+      p.owned = [...SPELL_IDS];
+      this.save();
+    }
+    return this.view(id);
   }
   buy(id, spell) {
     const p = this.data.get(id);

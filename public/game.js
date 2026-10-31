@@ -7,6 +7,7 @@ import {
   identifyDrawing,
   compactDrawing,
   strokeLimit,
+  effectiveStrokeCount,
   runePath,
 } from "./gestures.js";
 import {
@@ -28,6 +29,7 @@ import {
   CINEMATIC_DURATION,
   cinematicPose,
 } from "./cinematics.js";
+import { createAccountUI } from "./account-ui.js";
 import { createWandPreview } from "./wands.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game");
@@ -554,7 +556,6 @@ function cancelDrawing() {
   pointerId = null;
   stroke = [];
   inkStrokes = [];
-  $("draw-actions").hidden = true;
   rune.hidden = true;
   $("rune-label").hidden = true;
   ctx.clearRect(0, 0, rune.width, rune.height);
@@ -570,7 +571,17 @@ canvas.addEventListener("pointerdown", (e) => {
   const maxLines = Math.max(1, ...me.spells.map(strokeLimit));
   if (
     inkStrokes.length &&
-    (inkStrokes.length >= maxLines || now - lastLiftAt > 8)
+    ((effectiveStrokeCount(inkStrokes) >= maxLines &&
+      !inkStrokes
+        .flat()
+        .some(
+          (p) =>
+            Math.hypot(
+              p[0] - e.clientX / Math.min(innerWidth, innerHeight),
+              p[1] - e.clientY / Math.min(innerWidth, innerHeight),
+            ) < 0.03,
+        )) ||
+      now - lastLiftAt > 8)
   )
     cancelDrawing();
   canvas.setPointerCapture(e.pointerId);
@@ -601,7 +612,6 @@ canvas.addEventListener("pointerdown", (e) => {
     document.body.classList.add("drawing");
     ctx.clearRect(0, 0, rune.width, rune.height);
   }
-  $("draw-actions").hidden = false;
   ctx.strokeStyle = runeColor;
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
@@ -661,20 +671,12 @@ canvas.addEventListener("pointerup", (e) => {
     $("rune-label").textContent = "HARDER RUNES CAN USE MORE LINES";
     const guess = identifyDrawing(inkStrokes, me.spells);
     const maxLines = Math.max(1, ...me.spells.map(strokeLimit));
-    $("ink-status").textContent = guess.ok
-      ? SPELLS[guess.id].name +
-        " · " +
-        inkStrokes.length +
-        "/" +
-        strokeLimit(guess.id) +
-        " lines"
-      : inkStrokes.length + "/" + maxLines + " lines · " + guess.reason;
     if (guess.ok) {
       autoCastTimer = setTimeout(
         () => finishDrawing(),
         strokeLimit(guess.id) === 1 ? 350 : 850,
       );
-    } else if (inkStrokes.length >= maxLines) {
+    } else if (effectiveStrokeCount(inkStrokes) >= maxLines) {
       autoCastTimer = setTimeout(() => cancelDrawing(), 1200);
     }
     send({ type: "drawing", strokes: compactDrawing(inkStrokes, 64) });
@@ -1012,12 +1014,20 @@ function frame(stamp) {
   $("damage").style.opacity = hitFlash;
   $("toast").style.opacity = now < toastUntil ? 1 : 0;
 }
+const accountUI = createAccountUI((user, data, reconnect) => {
+  if (data) updateWallet(data);
+  $("name").disabled = !!user;
+  if (user) $("name").value = user.username;
+  else if (reconnect) $("name").value = "Wanderer";
+  if (reconnect && ws?.readyState === WebSocket.OPEN)
+    ws.close(1000, "Account changed");
+});
 $("play").disabled = true;
 requestAnimationFrame(frame);
 applyMap(
   Object.keys(MAPS)[Math.floor(Math.random() * Object.keys(MAPS).length)],
 );
-Promise.all([loadWizard(), loadDragon(), loadGuns()])
+Promise.all([loadWizard(), loadDragon(), loadGuns(), accountUI.restore()])
   .then(() => {
     loaded = true;
     preview = PLATFORMS.map((p, i) => ({
@@ -1111,7 +1121,6 @@ function finishDrawing() {
   cancelDrawing();
 }
 
-$("clear-drawing").onclick = cancelDrawing;
 function updateWallet(value) {
   wallet = { coins: value.coins, owned: value.owned };
   $("coins").textContent = wallet.coins + " COINS";

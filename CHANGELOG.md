@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.7.0 — Accounts & Overlapping Runes
+
+- Removed the floating casting status and Clear box; Escape still clears ink.
+- Allow overlapping and retraced ink without charging extra distinct lines. Complex sigils accept wider rotation and proportion variation.
+- Added optional sign-in with separate account creation, password-manager fields, persistent sessions and clear errors. Existing account hashes and sessions remain compatible.
+- Linked spell ownership to signed-in accounts and unlocked all spells for the authenticated Bryan account.
+- Added account persistence, duplicate registration, ownership isolation and overlapping-rune regression checks.
+
 ## 4.6.0 — Simple Runes & Major Spell Cinematics
 
 - Replaced Bramble's retraced branch with a simple S and Siphon's stemmed heart with an ordinary closed heart.

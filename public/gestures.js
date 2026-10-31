@@ -560,6 +560,10 @@ function inkLength(strokes) {
   );
 }
 export function compactDrawing(strokes, count = 192) {
+  if (validDrawing(strokes)) {
+    const keep = coveredInk(strokes).kept;
+    strokes = keep.map((i) => strokes[i]);
+  }
   const length = inkLength(strokes) || 1,
     counts = strokes.map((s) =>
       Math.max(
@@ -574,116 +578,208 @@ export function compactDrawing(strokes, count = 192) {
     ),
   );
 }
+
+// Ink coverage is independent of how often a line is crossed or retraced.
+function coveredInk(strokes) {
+  const flat = strokes.flat(),
+    normal = normalize(flat);
+  let index = 0;
+  const lines = strokes.map((line) => line.map(() => normal[index++])),
+    cells = new Map(),
+    seen = new Set();
+  let distinctStrokes = 0,
+    kept = [];
+  for (const [lineIndex, line] of lines.entries()) {
+    const own = new Map();
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i],
+        steps = Math.max(
+          1,
+          Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.018),
+        );
+      for (let j = 0; j <= steps; j++) {
+        const u = j / steps,
+          p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u],
+          x = Math.round(p[0] / 0.025),
+          y = Math.round(p[1] / 0.025);
+        own.set(x + "," + y, { x, y, p });
+      }
+    }
+    let novel = 0;
+    for (const { x, y, p } of own.values()) {
+      let overlaps = false;
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dy = -1; dy <= 1; dy++)
+          if (seen.has(x + dx + "," + (y + dy))) overlaps = true;
+      if (!overlaps) novel++;
+      cells.set(x + "," + y, p);
+    }
+    if (!distinctStrokes || novel > own.size * 0.2) {
+      distinctStrokes++;
+      kept.push(lineIndex);
+    }
+    for (const key of own.keys()) seen.add(key);
+  }
+  return { points: [...cells.values()], strokes: distinctStrokes, kept };
+}
+function spreadSample(points, count = 96) {
+  if (points.length <= count) return points;
+  const result = [points[0]],
+    nearest = new Float64Array(points.length).fill(Infinity);
+  let last = points[0];
+  for (let i = 1; i < count; i++) {
+    let best = -1,
+      at = 0;
+    for (let j = 0; j < points.length; j++) {
+      const p = points[j],
+        d = (p[0] - last[0]) ** 2 + (p[1] - last[1]) ** 2;
+      nearest[j] = Math.min(nearest[j], d);
+      if (nearest[j] > best) {
+        best = nearest[j];
+        at = j;
+      }
+    }
+    last = points[at];
+    result.push(last);
+  }
+  return result;
+}
+export function effectiveStrokeCount(strokes) {
+  return validDrawing(strokes) ? coveredInk(strokes).strokes : 0;
+}
 const cloudTemplates = Object.fromEntries(
-  SPELL_IDS.map((id) => [id, normalize(resample(RUNES[id].points, 96))]),
+  SPELL_IDS.map((id) => [
+    id,
+    spreadSample(coveredInk([RUNES[id].points]).points),
+  ]),
 );
 export function identifyDrawing(strokes, allowed = SPELL_IDS) {
-  let smoothingRadius = 3;
-  if (validDrawing(strokes)) {
-    const pts = strokes.flat(),
-      span = Math.max(
-        Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0])),
-        Math.max(...pts.map((p) => p[1])) - Math.min(...pts.map((p) => p[1])),
-      );
-    if (inkLength(strokes) / span > 30)
-      return { ok: false, reason: "Rune too tangled. Clear it and try again." };
-    if (inkLength(strokes) / span > 8) smoothingRadius = 1;
-  }
-
-  if (validDrawing(strokes))
-    strokes = strokes.map((line) =>
-      line.length < 16
-        ? line
-        : line.map((p, i) => {
-            if (i === 0 || i === line.length - 1) return p;
-            const radius = Math.min(smoothingRadius, i, line.length - 1 - i),
-              part = line.slice(i - radius, i + radius + 1);
-            return [
-              part.reduce((n, p) => n + p[0], 0) / part.length,
-              part.reduce((n, p) => n + p[1], 0) / part.length,
-            ];
-          }),
-    );
   if (!validDrawing(strokes))
     return { ok: false, reason: "Draw a complete rune." };
-  const all = strokes.flat(),
-    xs = all.map((p) => p[0]),
-    ys = all.map((p) => p[1]),
+  const raw = strokes.flat(),
+    xs = raw.map((p) => p[0]),
+    ys = raw.map((p) => p[1]),
     span = Math.max(
       Math.max(...xs) - Math.min(...xs),
       Math.max(...ys) - Math.min(...ys),
-    ),
-    length = inkLength(strokes);
-  if (span < 0.065 || length < 0.18 || length / span > 30)
+    );
+  if (span < 0.065 || inkLength(strokes) < 0.18)
     return { ok: false, reason: "Draw a larger rune." };
-  const input = normalize(compactDrawing(strokes, 96).flat()),
+  const rawInk = coveredInk(strokes),
+    rawWidth = (Math.max(...xs) - Math.min(...xs)) / span,
+    rawHeight = (Math.max(...ys) - Math.min(...ys)) / span;
+  if (
+    rawInk.points.length / ((rawWidth / 0.025 + 1) * (rawHeight / 0.025 + 1)) >
+    0.72
+  )
+    return { ok: false, reason: "Rune unclear. Draw its outline." };
+  const radius = inkLength(strokes) / span > 8 ? 1 : 3;
+  const smooth = strokes.map((line) =>
+    line.length < 16
+      ? line
+      : line.map((p, i) => {
+          if (i === 0 || i === line.length - 1) return p;
+          const r = Math.min(radius, i, line.length - i - 1),
+            part = line.slice(i - r, i + r + 1);
+          return [
+            part.reduce((n, p) => n + p[0], 0) / part.length,
+            part.reduce((n, p) => n + p[1], 0) / part.length,
+          ];
+        }),
+  );
+  const coverage = coveredInk(smooth),
+    input = spreadSample(coverage.points),
     ranked = [];
+  // Reject a filled scribble, rather than penalizing repeated travel over valid lines.
+  const width =
+      Math.max(...input.map((p) => p[0])) - Math.min(...input.map((p) => p[0])),
+    height =
+      Math.max(...input.map((p) => p[1])) - Math.min(...input.map((p) => p[1]));
+  if (
+    coverage.points.length /
+      Math.max(1, (width / 0.025 + 1) * (height / 0.025 + 1)) >
+    0.68
+  )
+    return { ok: false, reason: "Rune unclear. Try drawing its outline." };
   for (const id of SPELL_IDS) {
-    const template = cloudTemplates[id];
+    const tier = SPELLS[id].tier,
+      template = cloudTemplates[id];
     let best = Infinity;
-    for (const angle of [-0.35, -0.18, 0, 0.18, 0.35]) {
+    const angles =
+      tier >= 3
+        ? [-0.65, -0.45, -0.25, 0, 0.25, 0.45, 0.65]
+        : [-0.35, -0.18, 0, 0.18, 0.35];
+    const distance = (from, to) => {
+      const ds = from
+        .map((p) =>
+          Math.sqrt(
+            to.reduce(
+              (n, q) => Math.min(n, (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2),
+              Infinity,
+            ),
+          ),
+        )
+        .sort((a, b) => a - b);
+      const n = Math.max(1, Math.floor(ds.length * 0.98));
+      return ds.slice(0, n).reduce((a, b) => a + b, 0) / n;
+    };
+    for (const angle of angles) {
       const c = Math.cos(angle),
         s = Math.sin(angle),
         points = input.map(([x, y]) => [x * c - y * s, x * s + y * c]);
-      const distance = (from, to) =>
-        from.reduce(
-          (sum, p) =>
-            sum +
-            Math.sqrt(
-              to.reduce(
-                (min, q) =>
-                  Math.min(min, (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2),
-                Infinity,
-              ),
-            ),
-          0,
-        ) / from.length;
+      const bounds = (cloud) => {
+        const xs = cloud.map((p) => p[0]),
+          ys = cloud.map((p) => p[1]);
+        return [
+          Math.min(...xs),
+          Math.max(...xs),
+          Math.min(...ys),
+          Math.max(...ys),
+        ];
+      };
+      const a = bounds(points),
+        b = bounds(template);
+      const clamp = (v) =>
+        Math.max(tier >= 3 ? 0.65 : 0.85, Math.min(tier >= 3 ? 1.55 : 1.18, v));
+      const sx = clamp((b[1] - b[0]) / Math.max(0.01, a[1] - a[0]));
+      const sy = clamp((b[3] - b[2]) / Math.max(0.01, a[3] - a[2]));
+      const fitted = points.map(([x, y]) => [
+        (x - (a[0] + a[1]) / 2) * sx + (b[0] + b[1]) / 2,
+        (y - (a[2] + a[3]) / 2) * sy + (b[2] + b[3]) / 2,
+      ]);
       best = Math.min(
         best,
         (distance(points, template) + distance(template, points)) / 2,
+        (distance(fitted, template) + distance(template, fitted)) / 2 + 0.018,
       );
     }
-    // Ink length separates a simple loop from nested loops and complex seals.
-    const templateLength = inkLength([RUNES[id].points]);
-    const sourceSpan =
-      Math.max(...RUNES[id].points.map((p) => p[0])) -
-      Math.min(...RUNES[id].points.map((p) => p[0]));
-    const spanY =
-      Math.max(...RUNES[id].points.map((p) => p[1])) -
-      Math.min(...RUNES[id].points.map((p) => p[1]));
-    const ratio =
-      length / span / (templateLength / Math.max(sourceSpan, spanY));
-    const penalty = Math.max(0, Math.abs(Math.log(ratio)) - 0.3) * 0.12;
-    ranked.push({
-      id,
-      distance: best + penalty,
-      score: Math.max(0, 1 - (best + penalty) / 0.3),
-    });
+    ranked.push({ id, distance: best, score: Math.max(0, 1 - best / 0.35) });
   }
   ranked.sort((a, b) => a.distance - b.distance);
-  const best = ranked[0],
-    next = ranked[1];
-  if (best.distance > 0.105)
+  let best = ranked[0];
+  const tier = SPELLS[best.id].tier,
+    limit = [0, 0.105, 0.12, 0.17, 0.2, 0.23][tier];
+  if (best.distance > limit)
     return { ok: false, reason: "Rune not recognized. Check the spellbook." };
-  if (next.distance - best.distance < 0.004)
-    return {
-      ok: false,
-      reason: "Rune unclear. Add the missing details, then cast again.",
-    };
-  if (strokes.length > strokeLimit(best.id))
+  const next = ranked.find((r) => r.id !== best.id && allowed.includes(r.id));
+  if (
+    next &&
+    Math.abs(next.distance - best.distance) < (tier >= 3 ? 0.0006 : 0.003)
+  )
+    return { ok: false, reason: "Rune unclear. Add its distinctive details." };
+  if (coverage.strokes > strokeLimit(best.id))
     return {
       ok: false,
       reason:
         SPELLS[best.id].name +
         " allows " +
         strokeLimit(best.id) +
-        " line" +
-        (strokeLimit(best.id) > 1 ? "s" : "") +
-        ".",
+        " distinct lines.",
     };
   if (!allowed.includes(best.id))
     return { ok: false, reason: "That card is not in your hand this round." };
-  return { ...best, ok: true };
+  return { ...best, ok: true, lines: coverage.strokes };
 }
 
 export const strokeLimit = (id) => {

@@ -7,6 +7,7 @@ import {
   compactDrawing,
   validDrawing,
   strokeLimit,
+  effectiveStrokeCount,
 } from "../public/gestures.js";
 import { Arena } from "../simulation.js";
 test("all 25 runes accept reordered, reversed, gapped and uneven strokes", () => {
@@ -91,12 +92,43 @@ test("simple spells use one line and harder spells enforce their larger budgets"
       );
     assert.equal(
       identifyDrawing(strokes).ok,
-      false,
-      id + " exceeded line budget",
+      effectiveStrokeCount(strokes) <= strokeLimit(id),
+      id + " distinct line budget",
     );
   }
   assert.equal(strokeLimit("fireball"), 1);
   assert.equal(strokeLimit("prism"), 4);
   assert.equal(strokeLimit("dragon"), 6);
   assert.equal(strokeLimit("blackhole"), 10);
+});
+test("retracing every rune neither changes recognition nor consumes more lines", () => {
+  for (const id of SPELL_IDS) {
+    const p = sampleRune(id);
+    const r = identifyDrawing([[...p, ...p.slice().reverse(), ...p]]);
+    assert.equal(r.id, id, id);
+    assert.ok(r.ok, id);
+    assert.equal(r.lines, 1);
+    assert.equal(effectiveStrokeCount([p, p.slice().reverse(), p]), 1);
+  }
+});
+test("advanced sigils allow substantial rotation, uneven proportions and hand wobble", () => {
+  for (const id of ["meteor", "dragon", "phoenix", "blackhole", "golem"]) {
+    const p = sampleRune(id).map(([x, y], i) => {
+      x -= 0.5;
+      y -= 0.5;
+      return [
+        0.5 +
+          x * 1.1 * Math.cos(0.5) -
+          y * 0.85 * Math.sin(0.5) +
+          0.012 * Math.sin(i),
+        0.5 +
+          x * 1.1 * Math.sin(0.5) +
+          y * 0.85 * Math.cos(0.5) +
+          0.012 * Math.cos(i * 0.8),
+      ];
+    });
+    const r = identifyDrawing([p]);
+    assert.ok(r.ok, id);
+    assert.equal(r.id, id);
+  }
 });

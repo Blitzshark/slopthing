@@ -143,7 +143,7 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.8.0",
+          version: "4.9.0",
           game: "Wizard Riot",
           duels: rooms.size,
           players: [...clients.values()].filter((s) => s.player?.joined).length,
@@ -357,6 +357,7 @@ export function createGameServer({
         p.wand = m.wand;
       if (
         m.type === "drawing" &&
+        !a.cinematicActive &&
         a.phase === "active" &&
         p.freeze <= 0 &&
         p.silencedUntil <= a.time
@@ -375,6 +376,14 @@ export function createGameServer({
       }
       if (m.type === "cancel-drawing") p.drawing = null;
       if (m.type === "cast") {
+        if (a.cinematicActive) {
+          send(ws, {
+            type: "cast-result",
+            ok: false,
+            reason: "Spell sequence in progress.",
+          });
+          return;
+        }
         const input = m.strokes || m.stroke;
         if (
           !(m.strokes

@@ -12,3 +12,14 @@ export const FIELD_TIMING = Object.freeze({
   phoenix: { delay: 0, duration: 8, interval: 100 },
 });
 export const PROJECTILE_LIFETIME = 60;
+
+// Shared server/client durations for mandatory duel cinematics.
+export const CINEMATIC_DURATION = Object.freeze({
+  meteor: 5.7,
+  blackhole: 6.9,
+  phoenix: 4.3,
+  dragon: 4.6,
+  golem: 4.1,
+  storm: 4.8,
+  rocket: 3.4,
+});

@@ -553,6 +553,7 @@ export function createDragon(color) {
   body.add(model);
   // Source is Z-up converted by the FBX loader; the wrapper retains that transform.
   body.scale.setScalar(0.48);
+  body.rotation.y = Math.PI; // Align the supplied dragon mesh with gameplay forward (-Z).
   body.position.y = -1.1;
   root.add(body);
   const mixer = new T.AnimationMixer(body);

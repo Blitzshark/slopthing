@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.9.0 — Shared Spell Sequences
+
+- Corrected the uploaded dragon mesh facing while retaining its gameplay aim and flight animation.
+- The server now publishes cinematic identity, caster side and exact start/end times to both duel clients. Cinematics are mandatory, with no Skip, Escape dismissal or settings opt-out.
+- Both players stop drawing/casting during sequences. Existing projectiles retain position and lifetime; unrelated queued volleys, summons and field timers wait while the featured spell runs.
+- Round clocks pause during sequences, and a cinematic knockout finishes the round after the full sequence.
+- Added authoritative pause/resume, cast-lock and round-ending tests plus a two-client browser check.
+
 ## 4.8.0 — Forgiving Casting & Cinematic Moves
 
 - Rough and incomplete one-stroke silhouettes resolve to the closest card in the current hand, with much wider thresholds and no ambiguous-match rejection. Clear unavailable runes remain unavailable.

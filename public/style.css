@@ -1578,7 +1578,7 @@ dialog button {
   font-size: 12px;
   letter-spacing: 4px;
 }
-#skip-cinema {
+#cinema-status {
   pointer-events: auto;
   border: 1px solid #ffffff33;
   background: #151f2b;

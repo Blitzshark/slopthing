@@ -1,13 +1,6 @@
 import * as T from "three";
-export const CINEMATIC_DURATION = Object.freeze({
-  meteor: 5.7,
-  blackhole: 6.9,
-  phoenix: 4.3,
-  dragon: 4.6,
-  golem: 4.1,
-  storm: 4.8,
-  rocket: 3.4,
-});
+import { CINEMATIC_DURATION } from "./pacing.js";
+export { CINEMATIC_DURATION } from "./pacing.js";
 export function cinematicPose(spell, age, side, z) {
   const sign = side ? -1 : 1;
   if (["dragon", "golem", "storm", "rocket"].includes(spell)) {
@@ -19,9 +12,9 @@ export function cinematicPose(spell, age, side, z) {
       };
     if (spell === "dragon")
       return {
-        position: [8 + Math.sin(age) * 2, 6, z - sign * 8],
-        target: [0, 4.5, z - sign * 4],
-        fov: 65,
+        position: [11 + Math.sin(age), 7, z - sign * 15],
+        target: [0, 3.4, z - sign * 5.8],
+        fov: 70,
       };
     if (spell === "golem")
       return {

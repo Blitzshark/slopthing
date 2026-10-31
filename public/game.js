@@ -115,7 +115,6 @@ let ws,
   runeColor = "#ffd98c",
   wandId = DEFAULT_WAND,
   wandPreview = null,
-  cinemaEnabled = true,
   cinema = null,
   activeSpell = "shield",
   fieldStates = [];
@@ -150,8 +149,6 @@ try {
   if (savedWand === "none" || WAND_IDS.includes(savedWand)) wandId = savedWand;
   const savedColor = localStorage.getItem("wizardriot.runeColor");
   if (/^#[0-9a-fA-F]{6}$/.test(savedColor || "")) runeColor = savedColor;
-  const cinemaPreference = localStorage.getItem("wizardriot.cinema.v2");
-  cinemaEnabled = cinemaPreference !== "0";
 } catch {}
 $("room").value = new URLSearchParams(location.search).get("room") || "";
 function settings() {
@@ -166,14 +163,12 @@ function settings() {
   $("rune-color").value = runeColor;
   $("wand").value = wandId;
   hands.setWand(wandId);
-  $("cinematics").checked = cinemaEnabled;
   try {
     localStorage.setItem("wizardriot.low", low ? "1" : "0");
     localStorage.setItem("wizardriot.muted", muted ? "1" : "0");
     localStorage.setItem("wizardriot.view", viewMode);
     localStorage.setItem("wizardriot.wand", wandId);
     localStorage.setItem("wizardriot.runeColor", runeColor);
-    localStorage.setItem("wizardriot.cinema.v2", cinemaEnabled ? "1" : "0");
   } catch {}
 }
 for (const w of [{ id: "none", name: "No wand", author: "" }, ...WANDS]) {
@@ -257,6 +252,7 @@ function sound(spell, impact = false) {
 function canDraw() {
   return (
     started &&
+    !cinema &&
     phase === "active" &&
     me.health > 0 &&
     me.freeze <= 0 &&
@@ -364,35 +360,7 @@ function handleEvents(list) {
         : e,
     );
     if (e.type === "cast" && e.owner !== id) sound(e.spell);
-    if (
-      e.type === "cast" &&
-      e.owner === id &&
-      SPELLS[e.spell].cinematic &&
-      cinemaEnabled
-    ) {
-      cinema?.stopAudio?.();
-      cinema = {
-        spell: e.spell,
-        start: now,
-        side: me.side || 0,
-        until: now + CINEMATIC_DURATION[e.spell],
-        stopAudio: cinematicSound(e.spell),
-      };
-      $("cinema-name").textContent = SPELLS[e.spell].name.toUpperCase();
-    }
-    if (e.type === "revive") {
-      spectacle.revive(e, now + serverOffset);
-      if (e.owner === id && cinemaEnabled) {
-        cinema?.stopAudio?.();
-        cinema = {
-          spell: "phoenix",
-          start: now,
-          until: now + 3.2,
-          stopAudio: cinematicSound("phoenix"),
-        };
-        $("cinema-name").textContent = "PHOENIX";
-      }
-    }
+    if (e.type === "revive") spectacle.revive(e, now + serverOffset);
     if (e.type === "round") {
       cinema?.stopAudio?.();
       spectacle.clear();
@@ -474,6 +442,13 @@ function connect() {
     }
     if (data.type === "cast-result" && !data.ok) {
       if (data.spell) localCooldowns[data.spell] = now + data.cooldown;
+      else
+        localCooldowns = Object.fromEntries(
+          Object.entries(me.cooldowns || {}).map(([spell, left]) => [
+            spell,
+            now + left,
+          ]),
+        );
       toast(data.reason);
     }
     if (data.type === "state") {
@@ -527,6 +502,23 @@ function connect() {
             : "READY TO CAST";
       $("winner").textContent = data.winner || "A draw";
       handleEvents(data.events);
+      const shared = data.cinematic;
+      if (shared) {
+        if (cinema?.id !== shared.id) {
+          cinema?.stopAudio?.();
+          cancelDrawing();
+          for (const dialog of document.querySelectorAll("dialog[open]"))
+            dialog.close();
+          cinema = { ...shared, stopAudio: cinematicSound(shared.spell) };
+          $("cinema-name").textContent =
+            SPELLS[shared.spell].name.toUpperCase();
+        }
+        cinema.start = now - (data.time - shared.start);
+        cinema.until = now + Math.max(0, shared.until - data.time);
+      } else if (cinema) {
+        cinema.stopAudio?.();
+        cinema = null;
+      }
     }
   };
   ws.onclose = () => {
@@ -664,7 +656,11 @@ window.addEventListener("contextmenu", (e) => {
   if (started) e.preventDefault();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input") || document.querySelector("dialog[open]"))
+  if (
+    cinema ||
+    e.target.matches("input") ||
+    document.querySelector("dialog[open]")
+  )
     return;
   if (
     ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code) &&
@@ -674,8 +670,6 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyV") $("view").click();
   if (e.code === "KeyB") $("book").click();
   if (e.code === "Escape") {
-    cinema?.stopAudio?.();
-    cinema = null;
     cancelDrawing();
     if (lookMode) $("look").click();
   }
@@ -840,16 +834,18 @@ function frame(stamp) {
     }
     sync(shots, shotStates, (b) => createShot(b.spell, b.dragon), dt);
     for (const b of shots.values()) {
-      b.update(now);
-      fx.trail(
-        {
-          ...b.state,
-          x: b.root.position.x,
-          y: b.root.position.y,
-          z: b.root.position.z,
-        },
-        dt,
-      );
+      const paused = cinema && b.state.cinematicId !== cinema.id;
+      b.update(paused ? (b.pausedAt ??= now) : ((b.pausedAt = null), now));
+      if (!paused)
+        fx.trail(
+          {
+            ...b.state,
+            x: b.root.position.x,
+            y: b.root.position.y,
+            z: b.root.position.z,
+          },
+          dt,
+        );
     }
     sync(echoes, echoStates, (e) => createWizard(e.color, true), dt);
     for (const e of echoes.values())
@@ -1035,18 +1031,6 @@ $("rune-color").oninput = (e) => {
   runeColor = e.target.value;
   settings();
   send({ type: "preferences", runeColor, wand: wandId });
-};
-$("cinematics").onchange = (e) => {
-  cinemaEnabled = e.target.checked;
-  if (!cinemaEnabled) {
-    cinema?.stopAudio?.();
-    cinema = null;
-  }
-  settings();
-};
-$("skip-cinema").onclick = () => {
-  cinema?.stopAudio?.();
-  cinema = null;
 };
 $("options").onclick = () => {
   cancelDrawing();

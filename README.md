@@ -11,8 +11,8 @@ A human opponent replaces the bot, and the bot returns after a disconnect. Invit
 - B or Spellbook: all 25 patterns, costs, difficulty and mechanics.
 - Tap a spell card or 1–5: optional reference guide; it never selects a spell for casting.
 - Hold right mouse or use Look Around: rotate the camera.
-- Settings: persistent drawing color, cosmetic wand choice, camera preference and cinematic toggle.
-- Meteor, Singularity, Phoenix, Dragon, Stone Sentinel, Storm Cloud and Conjure Launcher have cinematic camera moves. Skip exits immediately; simulation and drawing continue.
+- Settings: persistent drawing color, cosmetic wand choice, camera preference.
+- Meteor, Singularity, Phoenix, Dragon, Stone Sentinel, Storm Cloud and Conjure Launcher have cinematic camera moves. Both players watch the same unskippable sequence. Drawing and casting resume afterward.
 
 ## Spells
 
@@ -109,15 +109,15 @@ The Card Shop starts each anonymous player with 300 virtual coins and seven star
 
 A long-lived HttpOnly browser cookie identifies the save; the wallet and owned cards are stored on the server. Production writes profiles.json under DATA_DIR, then RAILWAY_VOLUME_MOUNT_PATH if Railway supplies it (default ./data). **Railway needs a persistent volume to retain progression across deployments.** Its standard mount-path variable is detected automatically; alternatively mount it at /data and set DATA_DIR=/data. Do not expose this directory or commit its contents. Profiles are written through an atomic temporary-file rename. Tests use isolated temporary or in-memory stores.
 
-Recognition smooths dense hand wobble, tolerates gaps, scale and modest rotation, and compares actual ink without connecting pen lifts. Harder multi-line patterns accept different stroke order and direction. Simple spells retain their one-line limit. Invalid, ambiguous and over-budget patterns do not spend mana. There is no Cast button or Enter shortcut. Clear or Escape discards a pending rune.
+Recognition accepts rough one-stroke silhouettes with scale, rotation and proportion variation. Crossings and retracing within the stroke are allowed. Every spell uses one continuous stroke and casts on release, without a Cast button or Enter. Escape clears unfinished ink outside cinematics.
 
-## Major spell sequences (4.6)
+## Major spell sequences
 
 Bramble now uses an ordinary S curve; Siphon uses a plain closed heart without the old inner stem or retracing. Both accept uneven natural sketches in either direction. Existing owned cards keep their IDs and stats.
 
-Meteor, Singularity and Phoenix have multi-stage cinematic cameras, world effects and low-frequency sound cues. Meteor follows the comet through impact and expanding shockwaves. Singularity opens a sky rift with an accretion disk, orbiting debris, a consumed planet and a collapse. Phoenix forms large golden wings and a pillar of light, with another sequence on actual revival. These visuals are synchronized from authoritative field timestamps; they do not pause simulation or change damage. Opponents see the shared world effects and keep their camera control.
+Meteor, Singularity and Phoenix have multi-stage cinematic cameras, world effects and low-frequency sound cues. Meteor follows the comet through impact and expanding shockwaves. Singularity opens a sky rift with an accretion disk, orbiting debris, a consumed planet and a collapse. Phoenix forms large golden wings and a pillar of light, with another sequence on actual revival. Both players see the same cinematic camera, synchronized to the server and caster side. The featured spell continues while unrelated attacks pause.
 
-Skip or Escape ends the local camera sequence and its sound. Settings can disable cinematic cameras. New visitors with reduced-motion preferences default to cameras off. Low reduces cinematic shards to 64 per effect; High uses 240, with at most three active sequences. Effects dispose their meshes, materials, instance buffers and audio nodes when finished. The ordinary particle budget remains separate.
+Cinematics cannot be skipped or disabled. Reduced-motion preferences suppress camera shake. Low reduces cinematic shards to 64 per effect; High uses 240, with at most three active sequences. Effects dispose their meshes, materials, instance buffers and audio nodes when finished. The ordinary particle budget remains separate.
 
 ## Accounts
 
@@ -125,4 +125,4 @@ Sign in is optional. Sign in and Create account are separate actions; a failed p
 
 Accounts reuse the legacy `arena.sqlite` database, including its existing password hashes and sessions. Account-to-profile links are stored there; card ownership remains in `profiles.json`. Keep both files on the same persistent Railway volume (`DATA_DIR=/data` when mounted at `/data`). This preserves accounts through deployments; code cannot recover a database already deleted by an ephemeral deployment.
 
-Cinematic cameras default on in version 4.8.0, including Low graphics. Settings can disable them; that explicit preference persists. Reduced-motion mode removes camera shake. Opponents keep control of their own camera while seeing the shared world effects.
+Cinematic timing is controlled by the server and shared by both players. There is no Skip or opt-out. Existing projectiles keep their positions and lifetimes until the sequence ends; the featured spell continues. Unrelated queued attacks, fields and summons also wait. Round time pauses, and knockouts finish the round after the sequence. Reduced-motion mode suppresses camera shake.

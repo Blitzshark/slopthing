@@ -10,7 +10,11 @@ import {
   direction,
   raySphere,
 } from "./public/world.js";
-import { FIELD_TIMING, PROJECTILE_LIFETIME } from "./public/pacing.js";
+import {
+  FIELD_TIMING,
+  PROJECTILE_LIFETIME,
+  CINEMATIC_DURATION,
+} from "./public/pacing.js";
 import { DEFAULT_WAND } from "./public/cosmetics.js";
 export class Arena {
   constructor({
@@ -28,6 +32,8 @@ export class Arena {
     this.fields = [];
     this.pending = [];
     this.time = 0;
+    this.cinematic = null;
+    this.pendingFinish = null;
     this.serial = 0;
     this.botCount = bots ? 1 : 0;
     this.random = random;
@@ -170,6 +176,8 @@ export class Arena {
       [...this.players.values()].filter((p) => p.joined).length === 2
         ? "countdown"
         : "waiting";
+    this.cinematic = null;
+    this.pendingFinish = null;
     this.readyAt = this.time + 2.5;
     this.endsAt = this.readyAt + 90;
     this.nextAt = 0;
@@ -181,12 +189,31 @@ export class Arena {
     for (const p of this.players.values()) if (p.joined) this.respawn(p);
     this.emit("round", { round: this.round, mapId: this.mapId });
   }
+  get cinematicActive() {
+    return !!this.cinematic && this.cinematic.until > this.time;
+  }
+  beginCinematic(p, spell, duration = CINEMATIC_DURATION[spell]) {
+    if (!duration || this.cinematicActive) return;
+    this.cinematic = {
+      id: "cinema-" + ++this.serial,
+      spell,
+      owner: p.id,
+      side: p.side,
+      start: this.time,
+      until: this.time + duration,
+    };
+    for (const q of this.players.values()) q.drawing = null;
+  }
   emit(type, data) {
     this.events.push({ type, ...data });
     if (this.events.length > 160) this.events.shift();
   }
   finish(winner, reason = "KNOCKOUT") {
     if (this.phase !== "active") return;
+    if (this.cinematicActive) {
+      this.pendingFinish = { winner: winner?.id, reason };
+      return;
+    }
     this.winner = winner?.name || "A draw";
     this.onRoundEnd(
       winner,
@@ -215,6 +242,7 @@ export class Arena {
       !p?.joined ||
       p.health <= 0 ||
       this.phase !== "active" ||
+      this.cinematicActive ||
       p.freeze > 0 ||
       p.silencedUntil > this.time
     )
@@ -224,6 +252,7 @@ export class Arena {
     const spell = rune.id,
       s = SPELLS[spell];
     if (this.time < (p.cooldowns[spell] || 0) || p.mana < s.cost) return false;
+    this.beginCinematic(p, spell);
     p.selected = p.spells.indexOf(spell);
     p.mana -= s.cost;
     p.cooldowns[spell] = this.time + s.cooldown;
@@ -261,6 +290,7 @@ export class Arena {
         color: 0xe6ac68,
         until: this.time + 12,
         born: this.time,
+        cinematicId: this.cinematic?.id,
         nextFire: this.time + 1.2,
         breathAt: -10,
       });
@@ -270,6 +300,7 @@ export class Arena {
       const count = spell === "pistol" ? 3 : spell === "shotgun" ? 8 : 1;
       for (let i = 0; i < count; i++)
         this.pending.push({
+          cinematicId: this.cinematic?.id,
           at: this.time + (spell === "pistol" ? i * 0.28 : 0.12),
           owner: p.id,
           spell,
@@ -313,6 +344,7 @@ export class Arena {
       damage: SPELLS[spell].damage || 0,
       life: PROJECTILE_LIFETIME,
       reflects: 0,
+      cinematicId: this.cinematic?.id,
       dragon,
     });
   }
@@ -322,6 +354,7 @@ export class Arena {
     p.health = Math.max(0, p.health - damage);
     if (p.health === 0 && p.phoenixUntil > this.time) {
       p.health = 25;
+      this.beginCinematic(p, "phoenix", 3.2);
       p.phoenixUntil = 0;
       p.phasedUntil = this.time + 1;
       this.emit("revive", {
@@ -416,6 +449,7 @@ export class Arena {
       y: spell === "blackhole" ? 2 : 0,
       z: spell === "blackhole" ? 0 : anchor.z,
       born: this.time,
+      cinematicId: this.cinematic?.id,
       until: this.time + duration,
       next: this.time + delay,
       triggerAt: this.time + delay,
@@ -428,6 +462,7 @@ export class Arena {
   tickFields() {
     for (const p of this.players.values())
       if (
+        !this.cinematicActive &&
         p.joined &&
         p.health > 0 &&
         p.poisonUntil > this.time &&
@@ -438,6 +473,7 @@ export class Arena {
         this.emit("impact", { spell: "poison", x: p.x, y: 1.2, z: p.z });
       }
     for (const f of [...this.fields]) {
+      if (this.cinematicActive && f.cinematicId !== this.cinematic.id) continue;
       const p = this.players.get(f.owner),
         q = this.players.get(f.target);
       if (!p?.joined || p.health <= 0 || this.phase !== "active") continue;
@@ -503,7 +539,10 @@ export class Arena {
         ),
     );
     for (const task of [...this.pending])
-      if (task.at <= this.time) {
+      if (
+        task.at <= this.time &&
+        (!this.cinematicActive || task.cinematicId === this.cinematic.id)
+      ) {
         this.pending = this.pending.filter((t) => t !== task);
         const owner = this.players.get(task.owner);
         if (!owner?.joined || owner.health <= 0 || this.phase !== "active")
@@ -572,6 +611,42 @@ export class Arena {
   }
   tick() {
     this.time += STEP;
+    if (this.cinematic && !this.cinematicActive) {
+      this.cinematic = null;
+      if (this.pendingFinish) {
+        const result = this.pendingFinish;
+        this.pendingFinish = null;
+        this.finish(this.players.get(result.winner), result.reason);
+      }
+    }
+    if (this.cinematicActive) {
+      this.endsAt += STEP;
+      for (const f of this.fields)
+        if (f.cinematicId !== this.cinematic.id)
+          for (const key of ["born", "until", "next", "triggerAt"])
+            f[key] += STEP;
+      for (const task of this.pending)
+        if (task.cinematicId !== this.cinematic.id) task.at += STEP;
+      for (const d of this.dragons)
+        if (d.cinematicId !== this.cinematic.id) {
+          d.until += STEP;
+          d.nextFire += STEP;
+        }
+      for (const e of this.illusions) e.until += STEP;
+      for (const p of this.players.values()) {
+        for (const key of [
+          "shield",
+          "phasedUntil",
+          "prismUntil",
+          "phoenixUntil",
+          "silencedUntil",
+          "poisonUntil",
+          "poisonTick",
+          "freezeGuardUntil",
+        ])
+          if (p[key] > this.time - STEP) p[key] += STEP;
+      }
+    }
     this.fill();
     if (this.phase === "countdown") {
       if (this.time >= this.readyAt) this.phase = "active";
@@ -589,7 +664,7 @@ export class Arena {
     }
     if (this.phase !== "active") return;
     for (const p of this.players.values()) {
-      if (!p.joined || p.health <= 0) continue;
+      if (!p.joined || p.health <= 0 || this.cinematicActive) continue;
       move(p, {}, STEP);
       p.color = COLORS[p.side];
       p.mana = Math.min(100, p.mana + STEP * 10);
@@ -608,6 +683,7 @@ export class Arena {
       (d) => d.until > this.time && this.players.get(d.owner)?.health > 0,
     );
     for (const d of this.dragons) {
+      if (this.cinematicActive && d.cinematicId !== this.cinematic.id) continue;
       const owner = this.players.get(d.owner),
         target = [...this.players.values()].find(
           (q) => q.joined && q.health > 0 && q.id !== d.owner,
@@ -635,7 +711,8 @@ export class Arena {
     this.tickFields();
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const b = this.shots[i];
-      if (!b) continue;
+      if (!b || (this.cinematicActive && b.cinematicId !== this.cinematic.id))
+        continue;
       const slowed = this.fields.some(
         (f) =>
           f.spell === "tornado" &&
@@ -755,6 +832,7 @@ export class Arena {
   snapshot() {
     return {
       time: this.time,
+      cinematic: this.cinematicActive ? { ...this.cinematic } : null,
       code: this.code,
       mapId: this.mapId,
       phase: this.phase,

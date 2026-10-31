@@ -54,14 +54,16 @@ for (const id of [
     if (id === "shotgun") assert.equal(q.health, 76);
     if (id === "rocket") assert.equal(q.health, 62);
   });
-test("delayed lightning and meteor give a warning and can be blocked on reaction", () => {
+test("lightning permits a reaction shield; a shield already up protects during Meteor cinematic", () => {
   for (const id of ["lightning", "meteor"]) {
     const { a, p, q } = duel();
+    if (id === "meteor") assert.ok(cast(a, q, "shield"));
     assert.ok(cast(a, p, id));
     assert.equal(q.health, 100);
     assert.ok(a.fields.some((f) => f.spell === id));
     ticks(a, 60);
-    cast(a, q, "shield");
+    if (id === "lightning") assert.ok(cast(a, q, "shield"));
+    else assert.equal(cast(a, q, "shield"), false);
     ticks(a, 260);
     assert.equal(q.health, 100);
   }
@@ -107,14 +109,15 @@ test("Phoenix revives once and does not end the round", () => {
   assert.equal(q.health, 25);
   assert.equal(q.phoenixUntil, 0);
   assert.equal(a.phase, "active");
-  ticks(a, 65);
+  ticks(a, 330);
   a.hurt(q, 100, p.id);
   assert.equal(a.phase, "roundover");
 });
 test("Singularity absorbs enemy fire before collapsing for damage", () => {
   const { a, p, q } = duel();
-  cast(a, p, "blackhole");
   cast(a, q, "fireball");
+  ticks(a, 360);
+  cast(a, p, "blackhole");
   ticks(a, 280);
   assert.ok(a.fields.find((f) => f.spell === "blackhole").charges > 0);
   assert.equal(p.health, 100);

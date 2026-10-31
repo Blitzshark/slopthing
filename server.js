@@ -6,8 +6,14 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { Arena } from "./simulation.js";
 import { SPELLS } from "./public/spells.js";
-import { MAPS } from "./public/world.js";
-import { identifyRune } from "./public/gestures.js";
+import {
+  identifyRune,
+  validDrawing,
+  compactDrawing,
+} from "./public/gestures.js";
+import { Profiles, profileCookie } from "./profiles.js";
+import { ROUND_COINS } from "./public/cards.js";
+import { join as joinPath } from "node:path";
 import { WAND_IDS } from "./public/cosmetics.js";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const files = new Map([
@@ -24,6 +30,7 @@ const files = new Map([
     "cosmetics.js",
     "wands.js",
     "pacing.js",
+    "cards.js",
     "style.css",
   ].map((id) => [
     "/" + id,
@@ -81,7 +88,9 @@ export function createGameServer({
   bots = 1,
   random = Math.random,
   autoTick = true,
+  profileFile = null,
 } = {}) {
+  const profiles = new Profiles(profileFile);
   const rooms = new Map(),
     clients = new Map();
   const server = createServer(async (req, res) => {
@@ -94,7 +103,7 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          version: "4.4.0",
+          version: "4.5.0",
           game: "Wizard Riot",
           duels: rooms.size,
           players: [...clients.values()].filter((s) => s.player?.joined).length,
@@ -120,6 +129,17 @@ export function createGameServer({
         "X-Content-Type-Options": "nosniff",
         Vary: "Accept-Encoding",
         ...(gzip ? { "Content-Encoding": "gzip" } : {}),
+        ...(path === "/"
+          ? {
+              "Set-Cookie":
+                "wizard_profile=" +
+                profiles.get(profileCookie(req.headers)).id +
+                "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000" +
+                (req.headers["x-forwarded-proto"] === "https"
+                  ? "; Secure"
+                  : ""),
+            }
+          : {}),
       });
       res.end(bytes);
     } catch {
@@ -138,13 +158,7 @@ export function createGameServer({
       return;
     }
     const requested =
-        typeof message.room === "string"
-          ? message.room.trim().toUpperCase()
-          : "",
-      map =
-        typeof message.map === "string" && Object.hasOwn(MAPS, message.map)
-          ? message.map
-          : "sky";
+      typeof message.room === "string" ? message.room.trim().toUpperCase() : "";
     let arena;
     if (requested) {
       if (!/^[A-Z0-9]{6}$/.test(requested) || !rooms.has(requested)) {
@@ -168,9 +182,8 @@ export function createGameServer({
     } else
       arena = [...rooms.values()].find(
         (a) =>
-          a.mapId === map &&
           [...a.players.values()].filter((p) => p.joined && !p.bot).length ===
-            1,
+          1,
       );
     if (!arena) {
       if (rooms.size >= 12) {
@@ -184,7 +197,29 @@ export function createGameServer({
       do {
         code = randomBytes(3).toString("hex").toUpperCase();
       } while (rooms.has(code));
-      arena = new Arena({ bots, random, map, code });
+      arena = new Arena({
+        bots,
+        random,
+        code,
+        onRoundEnd(winner, players) {
+          const rewarded = new Set();
+          for (const p of players) {
+            if (p.bot || !p.profileId || rewarded.has(p.profileId)) continue;
+            rewarded.add(p.profileId);
+            profiles.award(
+              p.profileId,
+              winner
+                ? winner.id === p.id
+                  ? ROUND_COINS.win
+                  : ROUND_COINS.loss
+                : ROUND_COINS.draw,
+            );
+          }
+          for (const [ws, s] of clients)
+            if (rewarded.has(s.profileId))
+              send(ws, { type: "wallet", ...profiles.view(s.profileId) });
+        },
+      });
       rooms.set(code, arena);
     }
     const p = arena.add(
@@ -192,6 +227,8 @@ export function createGameServer({
       false,
       session.id,
     );
+    p.profileId = session.profileId;
+    p.collection = profiles.view(session.profileId).owned;
     if (!arena.join(p)) {
       arena.remove(p.id);
       send(ws, { type: "error", message: "That duel is full." });
@@ -201,15 +238,25 @@ export function createGameServer({
     session.player = p;
     send(ws, { type: "joined", id: p.id, code: arena.code });
   }
-  wss.on("connection", (ws) => {
+  wss.on("connection", (ws, req) => {
     ws.on("error", () => {});
     if (clients.size >= 32) {
       ws.close(1013, "Server full");
       return;
     }
-    const session = { id: randomUUID(), arena: null, player: null };
+    const profile = profiles.get(profileCookie(req.headers));
+    const session = {
+      id: randomUUID(),
+      arena: null,
+      player: null,
+      profileId: profile.id,
+    };
     clients.set(ws, session);
-    send(ws, { type: "welcome", id: session.id });
+    send(ws, {
+      type: "welcome",
+      id: session.id,
+      wallet: profiles.view(profile.id),
+    });
     let windowAt = Date.now(),
       messages = 0;
     ws.on("message", (bytes) => {
@@ -230,6 +277,21 @@ export function createGameServer({
       if (!m || typeof m !== "object") return;
       if (m.type === "join") {
         join(session, m, ws);
+        return;
+      }
+      if (m.type === "buy-card") {
+        const result = profiles.buy(session.profileId, m.spell);
+        if (result.ok)
+          for (const s of clients.values())
+            if (s.profileId === session.profileId && s.player)
+              s.player.collection = profiles.view(s.profileId).owned;
+        for (const [peer, s] of clients)
+          if (s.profileId === session.profileId)
+            send(peer, {
+              type: "wallet",
+              ...profiles.view(s.profileId),
+              ...(peer === ws ? { purchase: result } : {}),
+            });
         return;
       }
       const p = session.player,
@@ -253,32 +315,27 @@ export function createGameServer({
         p.freeze <= 0 &&
         p.silencedUntil <= a.time
       ) {
-        if (
-          !Array.isArray(m.stroke) ||
-          m.stroke.length < 2 ||
-          m.stroke.length > 64 ||
-          !m.stroke.every(
-            (v) =>
-              Array.isArray(v) &&
-              v.length === 2 &&
-              v.every((n) => Number.isFinite(n) && Math.abs(n) <= 8),
-          )
-        )
-          return;
+        const strokes =
+          m.strokes || (Array.isArray(m.stroke) ? [m.stroke] : null);
+        if (!validDrawing(strokes) || strokes.flat().length > 128) return;
         p.drawing = {
           spell: null,
           start: p.drawing?.start || a.time,
           updated: a.time,
           duration: 2,
-          points: m.stroke,
+          points: null,
+          strokes,
         };
       }
       if (m.type === "cancel-drawing") p.drawing = null;
       if (m.type === "cast") {
+        const input = m.strokes || m.stroke;
         if (
-          !Array.isArray(m.stroke) ||
-          m.stroke.length < 6 ||
-          m.stroke.length > 192
+          !(m.strokes
+            ? validDrawing(m.strokes)
+            : Array.isArray(m.stroke) &&
+              m.stroke.length >= 6 &&
+              m.stroke.length <= 192)
         ) {
           send(ws, {
             type: "cast-result",
@@ -297,9 +354,9 @@ export function createGameServer({
           return;
         }
         session.runeAt = stamp;
-        const gesture = identifyRune(m.stroke, p.spells),
+        const gesture = identifyRune(input, p.spells),
           spell = gesture.id;
-        const ok = gesture.ok && a.cast(p, m.stroke, undefined, gesture);
+        const ok = gesture.ok && a.cast(p, input, undefined, gesture);
         p.drawing = null;
         send(ws, {
           type: "cast-result",
@@ -366,6 +423,7 @@ export function createGameServer({
     wss,
     rooms,
     clients,
+    profiles,
     get arena() {
       return rooms.values().next().value || null;
     },
@@ -380,7 +438,12 @@ export function createGameServer({
   };
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const { server } = createGameServer();
+  const { server } = createGameServer({
+    profileFile: joinPath(
+      process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || "./data",
+      "profiles.json",
+    ),
+  });
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
     console.log("Wizard Riot duels listening"),
   );

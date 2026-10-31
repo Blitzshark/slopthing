@@ -11,4 +11,4 @@ export const FIELD_TIMING = Object.freeze({
   blink: { delay: 0, duration: 2, interval: 100 },
   phoenix: { delay: 0, duration: 8, interval: 100 },
 });
-export const PROJECTILE_LIFETIME = 28;
+export const PROJECTILE_LIFETIME = 60;

@@ -6,7 +6,7 @@ import { createGameServer } from "../server.js";
 import { sampleRune } from "../public/gestures.js";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn) {
-  for (let i = 0; i < 1000; i++) {
+  for (let i = 0; i < 1600; i++) {
     if (fn()) return;
     await wait(10);
   }
@@ -60,7 +60,9 @@ test("invite codes pair friends, full duels reject a third player, and snapshots
     room = [...g.rooms.values()][0];
   const b = await connect({ room: room.code }),
     c = await connect({ room: room.code });
-  assert.equal(room.mapId, "volcano");
+  assert.ok(
+    ["sky", "volcano", "forest", "aurora", "desert"].includes(room.mapId),
+  );
   assert.ok(c.events.some((e) => e.type === "error"));
   assert.equal(
     [...room.players.values()].filter((p) => p.joined && !p.bot).length,
@@ -108,7 +110,9 @@ test("malformed join metadata cannot crash the duel server", async (t) => {
   const { connect, g } = await fixture(t);
   const client = await connect({ map: { toString: 0 }, name: { toString: 0 } });
   assert.ok(client.events.some((e) => e.type === "joined"));
-  assert.equal(g.arena.mapId, "sky");
+  assert.ok(
+    ["sky", "volcano", "forest", "aurora", "desert"].includes(g.arena.mapId),
+  );
   assert.equal(g.arena.players.get(client.id).name, "Wanderer");
 });
 
@@ -139,7 +143,7 @@ test("automatic drawing ignores a supplied slot; drawing color and slot-free str
       stroke: sampleRune("pistol").slice(0, 40),
     }),
   );
-  await until(() => p.drawing?.points?.length === 40);
+  await until(() => p.drawing?.strokes?.[0]?.length === 40);
   assert.equal(p.runeColor, "#5fffd3");
   a.ws.send(
     JSON.stringify({ type: "cast", slot: 0, stroke: sampleRune("pistol") }),

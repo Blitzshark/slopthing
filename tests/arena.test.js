@@ -31,18 +31,18 @@ test("projectiles cross the gap, freeze interrupts drawing, and a shield returns
   const { a, p, q } = duel();
   assert.ok(a.cast(p, 1, sampleRune("freeze")));
   q.drawing = { spell: "shield", start: a.time, updated: a.time, duration: 2 };
-  ticks(a, 280);
+  ticks(a, 560);
   assert.ok(q.freeze > 0);
   assert.equal(q.drawing, null);
   ticks(a, 150);
   q.freeze = 0;
   p.cooldowns = {};
   assert.ok(a.cast(p, 0, sampleRune("fireball")));
-  ticks(a, 180);
+  ticks(a, 600);
   assert.ok(a.cast(q, 0, sampleRune("shield")));
   ticks(a, 190);
   assert.ok(a.events.some((e) => e.type === "reflect" && e.owner === q.id));
-  ticks(a, 380);
+  ticks(a, 760);
   assert.ok(p.health < 100);
   assert.equal(q.health, 90);
 });
@@ -61,8 +61,9 @@ test("knockouts award rounds, reroll spells, and first to three rotates the map"
   a.hurt(q, 100, p.id);
   assert.equal(a.phase, "matchover");
   assert.equal(a.wins[0], 3);
+  const previousMap = a.mapId;
   ticks(a, 490);
-  assert.notEqual(a.mapId, map);
+  assert.notEqual(a.mapId, previousMap);
   assert.deepEqual(a.wins, [0, 0]);
 });
 test("a human replaces the opposing bot and disconnecting brings a bot back", () => {

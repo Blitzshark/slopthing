@@ -27,9 +27,9 @@ test("slower magical projectiles give at least four seconds to react; gun shots 
   const { a, p, q } = duel();
   p.spells = ["fireball"];
   a.cast(p, sampleRune("fireball"));
-  ticks(a, 300);
+  ticks(a, 660);
   assert.equal(q.health, 100);
-  ticks(a, 90);
+  ticks(a, 100);
   assert.equal(q.health, 70);
   assert.ok(PROJECTILE_LIFETIME > 24);
 });
@@ -56,8 +56,8 @@ test("wand choices persist across respawns without altering combat stats or outc
     p.spells = ["fireball"];
     a.cast(p, sampleRune("fireball"));
     assert.equal(p.mana, 88);
-    assert.equal(a.shots[0].speed, 6);
-    ticks(a, 390);
+    assert.equal(a.shots[0].speed, 3);
+    ticks(a, 760);
     assert.equal(q.health, 70);
     assert.equal(a.snapshot().players.find((s) => s.id === p.id).wand, wand);
   }

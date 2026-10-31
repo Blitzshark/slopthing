@@ -26,7 +26,8 @@
         ><span id="clock">1:30</span>
       </div>
       <div class="top-actions">
-        <button id="book" type="button">SPELLBOOK · B</button
+        <button id="shop" type="button">CARDS <span id="coins"></span></button
+        ><button id="book" type="button">SPELLBOOK · B</button
         ><button id="options" type="button">SETTINGS</button
         ><button id="audio" type="button">SOUND ON</button
         ><button id="quality" type="button">EFFECTS HIGH</button>
@@ -35,7 +36,7 @@
     <section id="welcome">
       <p class="eyebrow"><span></span> MOUSE & TOUCH / ONE-ON-ONE DUELS</p>
       <h1>WIZARD<br /><em>DUELS</em></h1>
-      <p class="intro">Draw to cast. No spell selection needed.</p>
+      <p class="intro">Draw to cast. Harder runes can use separate lines.</p>
       <div class="duel-fields">
         <label
           >YOUR WIZARD<input
@@ -58,7 +59,7 @@
       </button>
       <div id="spell-preview" aria-label="Spell examples"></div>
       <small class="welcome-note"
-        >Five random spells every round · First to three wins<br />Another
+        >Five cards drawn from your pile each round · First to three wins<br />Another
         player takes the opposite platform. A bot fills in until then.</small
       >
     </section>
@@ -110,7 +111,7 @@
       <p>Next round in <b id="round-reset">4</b>s</p>
     </section>
     <canvas id="rune" hidden aria-label="Your drawn rune"></canvas>
-    <div id="rune-label" hidden>RELEASE TO CAST</div>
+    <div id="rune-label" hidden>DRAW YOUR RUNE</div>
     <button id="look" type="button" hidden>LOOK AROUND</button
     ><button id="invite" type="button" hidden>
       INVITE A FRIEND <b id="duel-code"></b>
@@ -120,6 +121,22 @@
       ><span>RELEASE <b>CAST</b></span
       ><span>TAP CARD <b>GUIDE</b></span>
     </footer>
+    <div id="draw-actions" hidden>
+      <span id="ink-status">DRAW YOUR RUNE</span
+      ><button id="clear-drawing" type="button">CLEAR</button>
+    </div>
+    <dialog id="card-shop">
+      <div class="dialog-title">
+        <div>
+          <h2>Card Shop</h2>
+          <p>Cards enter your randomized pile for future rounds.</p>
+          <strong id="shop-balance"></strong>
+          <p>300 starting coins · Win a round: 90 · Loss: 45 · Draw: 60</p>
+        </div>
+        <button id="close-shop" type="button">CLOSE</button>
+      </div>
+      <div id="shop-grid"></div>
+    </dialog>
     <div id="danger" hidden role="status"></div>
     <div id="cinema" hidden>
       <div class="cinema-bar top"></div>
@@ -157,17 +174,18 @@
       >
       <p>
         V — camera · B — spellbook<br />Hold right mouse or use Look Around to
-        move the camera.<br />Draw any available rune in a single stroke, then
-        release.
+        move the camera.<br />Draw to cast. Pause briefly after the last line.
+        Harder runes allow multiple lines.
       </p>
+      <small class="build-version">VERSION 4.5.0</small>
     </dialog>
     <dialog id="spellbook">
       <div class="dialog-title">
         <div>
           <h2>Spellbook</h2>
           <p>
-            25 spells · Draw in one stroke. More diamonds mean a harder
-            incantation.
+            25 spells · Harder spells allow more lines. More diamonds mean a
+            harder incantation.
           </p>
         </div>
         <button id="close-book" type="button">CLOSE</button>

@@ -58,7 +58,7 @@ export const RUNES = Object.freeze({
   },
   spark: {
     name: "Arc",
-    hint: "Draw the arc in one stroke",
+    hint: "Draw the arc",
     points: [
       [-0.5, 0.3],
       [-0.45, -0.15],
@@ -71,7 +71,7 @@ export const RUNES = Object.freeze({
   },
   icelance: {
     name: "Spear",
-    hint: "Draw the spear in one stroke",
+    hint: "Draw the spear",
     points: [
       [-0.45, 0.5],
       [0.15, -0.1],
@@ -84,7 +84,7 @@ export const RUNES = Object.freeze({
   },
   lightning: {
     name: "Bolt",
-    hint: "Draw the bolt in one stroke",
+    hint: "Draw the bolt",
     points: [
       [0.1, -0.5],
       [-0.4, 0.05],
@@ -98,7 +98,7 @@ export const RUNES = Object.freeze({
   },
   vines: {
     name: "Branch",
-    hint: "Draw the branch in one stroke",
+    hint: "Draw the branch",
     points: [
       [-0.4, -0.4],
       [0, -0.1],
@@ -113,7 +113,7 @@ export const RUNES = Object.freeze({
   },
   heal: {
     name: "Cross",
-    hint: "Draw the cross in one stroke",
+    hint: "Draw the cross",
     points: [
       [-0.15, -0.5],
       [0.15, -0.5],
@@ -133,7 +133,7 @@ export const RUNES = Object.freeze({
   },
   prism: {
     name: "Split diamond",
-    hint: "Draw the split diamond in one stroke",
+    hint: "Draw the split diamond",
     points: [
       [0, -0.5],
       [0.5, 0],
@@ -147,23 +147,23 @@ export const RUNES = Object.freeze({
     closed: false,
   },
   blink: {
-    name: "Portal",
-    hint: "Draw the portal in one stroke",
+    name: "Rift",
+    hint: "Draw two facing chevrons joined through the center",
     points: [
-      [-0.5, 0.5],
-      [-0.5, -0.5],
-      [0.5, -0.5],
-      [0.5, 0.5],
-      [-0.25, 0.5],
-      [-0.25, -0.25],
-      [0.25, -0.25],
-      [0.25, 0.25],
+      [-0.5, 0.35],
+      [-0.15, 0],
+      [-0.5, -0.35],
+      [-0.15, 0],
+      [0.15, 0],
+      [0.5, -0.35],
+      [0.15, 0],
+      [0.5, 0.35],
     ],
     closed: false,
   },
   silence: {
     name: "Sealed hourglass",
-    hint: "Draw the sealed hourglass in one stroke",
+    hint: "Draw the sealed hourglass",
     points: [
       [-0.5, -0.5],
       [0.5, -0.5],
@@ -175,7 +175,7 @@ export const RUNES = Object.freeze({
   },
   poison: {
     name: "Teardrop",
-    hint: "Draw the teardrop in one stroke",
+    hint: "Draw the teardrop",
     points: [
       [0, -0.5],
       [0.15, -0.15],
@@ -191,7 +191,7 @@ export const RUNES = Object.freeze({
   },
   lifesteal: {
     name: "Heart",
-    hint: "Draw the heart in one stroke",
+    hint: "Draw the heart",
     points: [
       [0, 0.5],
       [-0.5, 0],
@@ -208,7 +208,7 @@ export const RUNES = Object.freeze({
   },
   phoenix: {
     name: "Phoenix sigil",
-    hint: "Draw the phoenix sigil in one stroke",
+    hint: "Draw the phoenix sigil",
     points: [
       [0, 0.5],
       [-0.2, 0.15],
@@ -230,7 +230,7 @@ export const RUNES = Object.freeze({
   },
   golem: {
     name: "Citadel",
-    hint: "Draw the citadel in one stroke",
+    hint: "Draw the citadel",
     points: [
       [-0.5, 0.5],
       [-0.5, -0.35],
@@ -250,7 +250,7 @@ export const RUNES = Object.freeze({
   },
   pistol: {
     name: "Pistol",
-    hint: "Draw the pistol in one stroke",
+    hint: "Draw the pistol",
     points: [
       [-0.5, -0.25],
       [0.5, -0.25],
@@ -266,7 +266,7 @@ export const RUNES = Object.freeze({
   },
   shotgun: {
     name: "Twin barrel",
-    hint: "Draw the twin barrel in one stroke",
+    hint: "Draw the twin barrel",
     points: [
       [-0.5, 0.45],
       [-0.5, -0.5],
@@ -282,7 +282,7 @@ export const RUNES = Object.freeze({
   },
   rocket: {
     name: "Rocket seal",
-    hint: "Draw the rocket seal in one stroke",
+    hint: "Draw the rocket seal",
     points: [
       [0, -0.5],
       [0.22, -0.15],
@@ -509,12 +509,12 @@ export const sampleRune = (id) =>
   ]);
 
 export function identifyRune(points, allowed = SPELL_IDS) {
+  if (Array.isArray(points?.[0]?.[0])) return identifyDrawing(points, allowed);
   const candidates = SPELL_IDS.filter((id) => RUNES[id])
     .map((id) => ({ id, ...recognizeRune(id, points) }))
     .filter((r) => r.ok)
     .sort((a, b) => a.distance - b.distance);
-  if (!candidates.length)
-    return { ok: false, reason: "Rune not recognized. Check the spellbook." };
+  if (!candidates.length) return identifyDrawing([points], allowed);
   if (candidates[1] && candidates[1].distance - candidates[0].distance < 0.012)
     return {
       ok: false,
@@ -524,3 +524,166 @@ export function identifyRune(points, allowed = SPELL_IDS) {
     return { ok: false, reason: "That spell is not available this round." };
   return candidates[0];
 }
+
+// Compare actual ink rather than adding invisible lines between pen lifts.
+export function validDrawing(strokes) {
+  return (
+    Array.isArray(strokes) &&
+    strokes.length > 0 &&
+    strokes.length <= 24 &&
+    strokes.reduce((n, s) => n + (Array.isArray(s) ? s.length : 9999), 0) <=
+      384 &&
+    strokes.every(
+      (s) =>
+        Array.isArray(s) &&
+        s.length >= 2 &&
+        s.every(
+          (p) =>
+            Array.isArray(p) &&
+            p.length === 2 &&
+            p.every((n) => Number.isFinite(n) && Math.abs(n) <= 8),
+        ),
+    )
+  );
+}
+function inkLength(strokes) {
+  return strokes.reduce(
+    (n, s) =>
+      n +
+      s
+        .slice(1)
+        .reduce((a, p, i) => a + Math.hypot(p[0] - s[i][0], p[1] - s[i][1]), 0),
+    0,
+  );
+}
+export function compactDrawing(strokes, count = 192) {
+  const length = inkLength(strokes) || 1,
+    counts = strokes.map((s) =>
+      Math.max(
+        2,
+        Math.floor((inkLength([s]) / length) * (count - strokes.length * 2)) +
+          2,
+      ),
+    );
+  return strokes.map((s, i) =>
+    resample(s, counts[i]).map((p) =>
+      p.map((n) => Math.round(n * 10000) / 10000),
+    ),
+  );
+}
+const cloudTemplates = Object.fromEntries(
+  SPELL_IDS.map((id) => [id, normalize(resample(RUNES[id].points, 96))]),
+);
+export function identifyDrawing(strokes, allowed = SPELL_IDS) {
+  let smoothingRadius = 3;
+  if (validDrawing(strokes)) {
+    const pts = strokes.flat(),
+      span = Math.max(
+        Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0])),
+        Math.max(...pts.map((p) => p[1])) - Math.min(...pts.map((p) => p[1])),
+      );
+    if (inkLength(strokes) / span > 30)
+      return { ok: false, reason: "Rune too tangled. Clear it and try again." };
+    if (inkLength(strokes) / span > 8) smoothingRadius = 1;
+  }
+
+  if (validDrawing(strokes))
+    strokes = strokes.map((line) =>
+      line.length < 16
+        ? line
+        : line.map((p, i) => {
+            if (i === 0 || i === line.length - 1) return p;
+            const radius = Math.min(smoothingRadius, i, line.length - 1 - i),
+              part = line.slice(i - radius, i + radius + 1);
+            return [
+              part.reduce((n, p) => n + p[0], 0) / part.length,
+              part.reduce((n, p) => n + p[1], 0) / part.length,
+            ];
+          }),
+    );
+  if (!validDrawing(strokes))
+    return { ok: false, reason: "Draw a complete rune." };
+  const all = strokes.flat(),
+    xs = all.map((p) => p[0]),
+    ys = all.map((p) => p[1]),
+    span = Math.max(
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys),
+    ),
+    length = inkLength(strokes);
+  if (span < 0.065 || length < 0.18 || length / span > 30)
+    return { ok: false, reason: "Draw a larger rune." };
+  const input = normalize(compactDrawing(strokes, 96).flat()),
+    ranked = [];
+  for (const id of SPELL_IDS) {
+    const template = cloudTemplates[id];
+    let best = Infinity;
+    for (const angle of [-0.35, -0.18, 0, 0.18, 0.35]) {
+      const c = Math.cos(angle),
+        s = Math.sin(angle),
+        points = input.map(([x, y]) => [x * c - y * s, x * s + y * c]);
+      const distance = (from, to) =>
+        from.reduce(
+          (sum, p) =>
+            sum +
+            Math.sqrt(
+              to.reduce(
+                (min, q) =>
+                  Math.min(min, (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2),
+                Infinity,
+              ),
+            ),
+          0,
+        ) / from.length;
+      best = Math.min(
+        best,
+        (distance(points, template) + distance(template, points)) / 2,
+      );
+    }
+    // Ink length separates a simple loop from nested loops and complex seals.
+    const templateLength = inkLength([RUNES[id].points]);
+    const sourceSpan =
+      Math.max(...RUNES[id].points.map((p) => p[0])) -
+      Math.min(...RUNES[id].points.map((p) => p[0]));
+    const spanY =
+      Math.max(...RUNES[id].points.map((p) => p[1])) -
+      Math.min(...RUNES[id].points.map((p) => p[1]));
+    const ratio =
+      length / span / (templateLength / Math.max(sourceSpan, spanY));
+    const penalty = Math.max(0, Math.abs(Math.log(ratio)) - 0.3) * 0.12;
+    ranked.push({
+      id,
+      distance: best + penalty,
+      score: Math.max(0, 1 - (best + penalty) / 0.3),
+    });
+  }
+  ranked.sort((a, b) => a.distance - b.distance);
+  const best = ranked[0],
+    next = ranked[1];
+  if (best.distance > 0.105)
+    return { ok: false, reason: "Rune not recognized. Check the spellbook." };
+  if (next.distance - best.distance < 0.004)
+    return {
+      ok: false,
+      reason: "Rune unclear. Add the missing details, then cast again.",
+    };
+  if (strokes.length > strokeLimit(best.id))
+    return {
+      ok: false,
+      reason:
+        SPELLS[best.id].name +
+        " allows " +
+        strokeLimit(best.id) +
+        " line" +
+        (strokeLimit(best.id) > 1 ? "s" : "") +
+        ".",
+    };
+  if (!allowed.includes(best.id))
+    return { ok: false, reason: "That card is not in your hand this round." };
+  return { ...best, ok: true };
+}
+
+export const strokeLimit = (id) => {
+  const tier = SPELLS[id]?.tier || 1;
+  return tier < 3 ? 1 : tier === 3 ? 4 : tier === 4 ? 6 : 10;
+};

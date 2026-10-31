@@ -476,12 +476,14 @@ export function createWizard(color, ghost = false) {
           progress = p.bot
             ? Math.min(1, (time - p.drawing.start) / p.drawing.duration)
             : 1,
-          points =
+          paths = p.drawing.strokes || [
             p.drawing.points ||
-            resample(RUNES[spell].points, 40).map(([x, y]) => [
-              x + 0.5,
-              y + 0.5,
-            ]),
+              resample(RUNES[spell].points, 40).map(([x, y]) => [
+                x + 0.5,
+                y + 0.5,
+              ]),
+          ],
+          points = paths.flat(),
           signature =
             spell +
             ":" +
@@ -507,12 +509,13 @@ export function createWizard(color, ghost = false) {
           drawContext.shadowColor = "#fff";
           drawContext.shadowBlur = 7;
           drawContext.beginPath();
-          path.forEach(([x, y], i) =>
-            drawContext[i ? "lineTo" : "moveTo"](
-              64 + ((x - cx) / size) * 95,
-              64 + ((y - cy) / size) * 95,
-            ),
-          );
+          for (const line of p.bot ? [path] : paths)
+            line.forEach(([x, y], i) =>
+              drawContext[i ? "lineTo" : "moveTo"](
+                64 + ((x - cx) / size) * 95,
+                64 + ((y - cy) / size) * 95,
+              ),
+            );
           drawContext.stroke();
           texture.needsUpdate = true;
           runeMaterial.color.set(p.runeColor || "#ffd98c");

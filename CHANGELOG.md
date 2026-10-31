@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.5.0 — Card Piles & Forgiving Runes
+
+- Preserved the player facing after user confirmation.
+- Made arena selection random on entry and between rounds, with no adjacent map repeats or manual map selection.
+- Slowed projectiles again and extended their lifetime for reflected travel.
+- Added a virtual-coin card shop, starter collection, authoritative purchases and round rewards, and server-side saved ownership. Purchased cards join future randomized hands.
+- Added wobble smoothing and forgiving ink matching. Harder spells support limited, reordered separate lines; simple spells remain single-stroke. Runes cast automatically without a Cast button or Enter.
+- Displayed line budgets and added validation for malformed, ambiguous, unavailable and over-budget drawings.
+- Added persistence, purchase, reward, map, recognition, line-budget and browser checks.
+
 ## 4.4.0 — Wands & Slower Duels
 
 - Corrected the wizard mesh facing independently of gameplay yaw, including both player sides, previews and illusion copies.

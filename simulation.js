@@ -16,7 +16,8 @@ export class Arena {
   constructor({
     bots = 1,
     random = Math.random,
-    map = "sky",
+    map,
+    onRoundEnd = () => {},
     code = "LOCAL",
   } = {}) {
     this.players = new Map();
@@ -30,7 +31,15 @@ export class Arena {
     this.serial = 0;
     this.botCount = bots ? 1 : 0;
     this.random = random;
-    this.mapId = Object.hasOwn(MAPS, map) ? map : "sky";
+    this.mapId = Object.hasOwn(MAPS, map)
+      ? map
+      : Object.keys(MAPS)[
+          Math.min(
+            Object.keys(MAPS).length - 1,
+            Math.floor(random() * Object.keys(MAPS).length),
+          )
+        ];
+    this.onRoundEnd = onRoundEnd;
     this.code = code;
     this.phase = "waiting";
     this.round = 1;
@@ -80,7 +89,7 @@ export class Arena {
       poisonOwner: null,
       runeColor: p.runeColor || "#ffd98c",
       wand: p.wand || DEFAULT_WAND,
-      spells: randomSpells(p.spells, this.random),
+      spells: randomSpells(p.spells, this.random, p.collection),
       cooldowns: {},
       invulnerable: 0,
       castAt: -10,
@@ -128,6 +137,8 @@ export class Arena {
       bot.joined = true;
       this.respawn(bot);
     }
+    for (const bot of this.players.values())
+      if (bot.bot) bot.collection = humans[0].collection;
   }
   remove(id) {
     const p = this.players.get(id);
@@ -151,6 +162,10 @@ export class Arena {
     this.startRound();
   }
   startRound() {
+    if (this.round > 1) {
+      const ids = Object.keys(MAPS).filter((id) => id !== this.mapId);
+      this.mapId = ids[Math.floor(this.random() * ids.length)];
+    }
     this.phase =
       [...this.players.values()].filter((p) => p.joined).length === 2
         ? "countdown"
@@ -173,6 +188,10 @@ export class Arena {
   finish(winner, reason = "KNOCKOUT") {
     if (this.phase !== "active") return;
     this.winner = winner?.name || "A draw";
+    this.onRoundEnd(
+      winner,
+      [...this.players.values()].filter((p) => p.joined),
+    );
     if (winner) {
       this.wins[winner.side]++;
       winner.kills++;
@@ -575,7 +594,8 @@ export class Arena {
       p.color = COLORS[p.side];
       p.mana = Math.min(100, p.mana + STEP * 10);
       if (p.bot) this.bot(p);
-      else if (p.drawing && this.time - p.drawing.updated > 1) p.drawing = null;
+      else if (p.drawing && this.time - p.drawing.updated > 10)
+        p.drawing = null;
     }
     this.illusions = this.illusions.filter(
       (e) => e.until > this.time && this.players.get(e.owner)?.health > 0,

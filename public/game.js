@@ -1,7 +1,14 @@
 import * as T from "three";
 import { SPELLS, SPELL_IDS, hex } from "./spells.js";
 import { PLATFORMS, MAPS } from "./world.js";
-import { RUNES, resample, identifyRune, runePath } from "./gestures.js";
+import {
+  RUNES,
+  resample,
+  identifyDrawing,
+  compactDrawing,
+  strokeLimit,
+  runePath,
+} from "./gestures.js";
 import {
   buildArena,
   createSky,
@@ -15,6 +22,7 @@ import {
 } from "./visuals.js";
 import { loadGuns, createGun, createField } from "./spell-visuals.js";
 import { WANDS, WAND_IDS, DEFAULT_WAND } from "./cosmetics.js";
+import { STARTER_CARDS, cardPrice } from "./cards.js";
 import { createWandPreview } from "./wands.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game");
@@ -71,7 +79,6 @@ let ws,
   low = false,
   muted = false,
   mapId = "sky",
-  preferredMap = "sky",
   phase = "waiting",
   wins = [0, 0],
   round = 1,
@@ -93,6 +100,10 @@ let ws,
   drawing = false,
   pointerId = null,
   stroke = [],
+  inkStrokes = [],
+  autoCastTimer = null,
+  lastLiftAt = -10,
+  wallet = { coins: 0, owned: [...STARTER_CARDS] },
   lastNetworkStroke = 0,
   preview = [],
   viewMode = "first",
@@ -193,21 +204,7 @@ for (const spell of ["freeze", "fireball", "shield", "illusion", "dragon"]) {
   e.innerHTML = glyph(spell);
   $("spell-preview").append(e);
 }
-for (const [key, map] of Object.entries(MAPS)) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.dataset.map = key;
-  button.className = "map-choice" + (key === "sky" ? " selected" : "");
-  button.textContent = map.name;
-  button.onclick = () => {
-    preferredMap = key;
-    applyMap(key);
-    document
-      .querySelectorAll(".map-choice")
-      .forEach((b) => b.classList.toggle("selected", b === button));
-  };
-  $("map-options").append(button);
-}
+$("map-options").textContent = "RANDOM ARENAS · NEW MAP EACH ROUND";
 function applyMap(next) {
   if (!MAPS[next]) return;
   mapId = next;
@@ -272,7 +269,7 @@ function cast(points) {
     toast(me.freeze > 0 ? "Frozen." : "The next round is about to begin.");
     return;
   }
-  const result = identifyRune(points, me.spells);
+  const result = identifyDrawing(points, me.spells);
   const spell = result.id,
     s = SPELLS[spell];
   if (!result.ok) {
@@ -293,13 +290,14 @@ function cast(points) {
   castAt = now;
   activeSpell = spell;
   sound(spell);
-  send({ type: "cast", stroke: points });
+  send({ type: "cast", strokes: compactDrawing(points, 192) });
   $("gesture-quality").textContent =
     SPELLS[spell].name.toUpperCase() +
     " · " +
     Math.round(result.score * 100) +
     "%";
   setTimeout(() => ($("gesture-quality").textContent = ""), 1500);
+  return true;
 }
 function playState() {
   document.body.classList.add("playing");
@@ -325,7 +323,7 @@ $("play").onclick = () => {
   try {
     localStorage.setItem("wizardriot.name", name);
   } catch {}
-  send({ type: "join", name, room: $("room").value.trim(), map: preferredMap });
+  send({ type: "join", name, room: $("room").value.trim() });
   sound("shield");
 };
 $("look").onclick = () => {
@@ -402,6 +400,7 @@ function connect() {
     }
     if (data.type === "welcome") {
       id = data.id;
+      if (data.wallet) updateWallet(data.wallet);
       connected = true;
       $("play").disabled = !loaded;
       $("online").textContent = "DUEL SERVER ONLINE";
@@ -411,14 +410,22 @@ function connect() {
           type: "join",
           name: $("name").value,
           room: roomCode,
-          map: mapId,
         });
       }
+    }
+    if (data.type === "wallet") {
+      updateWallet(data);
+      if (data.purchase)
+        toast(
+          data.purchase.ok
+            ? "Card added to your pile. Available in future rounds."
+            : data.purchase.reason,
+        );
     }
     if (data.type === "error") {
       if (started && joining && roomCode) {
         roomCode = "";
-        send({ type: "join", name: $("name").value, room: "", map: mapId });
+        send({ type: "join", name: $("name").value, room: "" });
         return;
       }
       joining = false;
@@ -463,7 +470,7 @@ function connect() {
           cardSignature = "";
         }
         if (
-          drawing &&
+          (drawing || inkStrokes.length > 0) &&
           (self.freeze > 0 || self.silenced > 0 || data.phase !== "active")
         )
           cancelDrawing();
@@ -507,10 +514,14 @@ function connect() {
 const rune = $("rune"),
   ctx = rune.getContext("2d");
 function cancelDrawing() {
-  if (drawing) send({ type: "cancel-drawing" });
+  clearTimeout(autoCastTimer);
+  autoCastTimer = null;
+  if (drawing || inkStrokes.length) send({ type: "cancel-drawing" });
   drawing = false;
   pointerId = null;
   stroke = [];
+  inkStrokes = [];
+  $("draw-actions").hidden = true;
   rune.hidden = true;
   $("rune-label").hidden = true;
   ctx.clearRect(0, 0, rune.width, rune.height);
@@ -522,6 +533,13 @@ let lastPoint = null,
 canvas.addEventListener("pointerdown", (e) => {
   if (!started || !e.isPrimary || ![0, 2].includes(e.button)) return;
   e.preventDefault();
+  clearTimeout(autoCastTimer);
+  const maxLines = Math.max(1, ...me.spells.map(strokeLimit));
+  if (
+    inkStrokes.length &&
+    (inkStrokes.length >= maxLines || now - lastLiftAt > 8)
+  )
+    cancelDrawing();
   canvas.setPointerCapture(e.pointerId);
   pointerId = e.pointerId;
   lastLook = [e.clientX, e.clientY];
@@ -538,14 +556,19 @@ canvas.addEventListener("pointerdown", (e) => {
     pointerId = null;
     return;
   }
+
   drawing = true;
+  $("rune-label").textContent = "DRAW YOUR RUNE";
   stroke = [];
-  rune.width = innerWidth;
-  rune.height = innerHeight;
-  rune.hidden = false;
-  $("rune-label").hidden = false;
-  document.body.classList.add("drawing");
-  ctx.clearRect(0, 0, rune.width, rune.height);
+  if (!inkStrokes.length) {
+    rune.width = innerWidth;
+    rune.height = innerHeight;
+    rune.hidden = false;
+    $("rune-label").hidden = false;
+    document.body.classList.add("drawing");
+    ctx.clearRect(0, 0, rune.width, rune.height);
+  }
+  $("draw-actions").hidden = false;
   ctx.strokeStyle = runeColor;
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
@@ -588,7 +611,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (now - lastNetworkStroke > 0.09) {
     send({
       type: "drawing",
-      stroke: resample(stroke, Math.min(64, Math.max(2, stroke.length))),
+      strokes: compactDrawing([...inkStrokes, stroke], 64),
     });
     lastNetworkStroke = now;
   }
@@ -596,9 +619,32 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("pointerup", (e) => {
   if (e.pointerId !== pointerId) return;
   if (drawing) {
-    const points = stroke.length >= 6 ? resample(stroke, 96) : stroke;
-    cancelDrawing();
-    cast(points);
+    if (stroke.length >= 2)
+      inkStrokes = compactDrawing([...inkStrokes, stroke], 192);
+    drawing = false;
+    stroke = [];
+    document.body.classList.remove("drawing");
+    lastLiftAt = now;
+    $("rune-label").textContent = "HARDER RUNES CAN USE MORE LINES";
+    const guess = identifyDrawing(inkStrokes, me.spells);
+    const maxLines = Math.max(1, ...me.spells.map(strokeLimit));
+    $("ink-status").textContent = guess.ok
+      ? SPELLS[guess.id].name +
+        " · " +
+        inkStrokes.length +
+        "/" +
+        strokeLimit(guess.id) +
+        " lines"
+      : inkStrokes.length + "/" + maxLines + " lines · " + guess.reason;
+    if (guess.ok) {
+      autoCastTimer = setTimeout(
+        () => finishDrawing(),
+        strokeLimit(guess.id) === 1 ? 350 : 850,
+      );
+    } else if (inkStrokes.length >= maxLines) {
+      autoCastTimer = setTimeout(() => cancelDrawing(), 1200);
+    }
+    send({ type: "drawing", strokes: compactDrawing(inkStrokes, 64) });
   }
   pointerId = null;
   lastLook = null;
@@ -649,7 +695,7 @@ function cards() {
     button.className = "spell-card";
     button.dataset.spell = spell;
     button.style.setProperty("--spell", hex(s.color));
-    button.innerHTML = `<span class="spell-key">${"◆".repeat(s.tier)}</span>${runeSvg(spell)}<strong>${s.name}</strong><small>DRAW ${RUNES[spell].name.toUpperCase()} · ${s.cost}</small><span class="cooldown-mask"></span><span class="cooldown-number"></span>`;
+    button.innerHTML = `<span class="spell-key">${"◆".repeat(s.tier)}</span>${runeSvg(spell)}<strong>${s.name}</strong><small>DRAW ${RUNES[spell].name.toUpperCase()} · ${s.cost} · ${strokeLimit(spell) > 1 ? "UP TO " : ""}${strokeLimit(spell)} LINE${strokeLimit(spell) > 1 ? "S" : ""}</small><span class="cooldown-mask"></span><span class="cooldown-number"></span>`;
     button.onclick = () => {
       select(i);
       $("rune-guide").hidden = false;
@@ -927,6 +973,9 @@ function frame(stamp) {
 }
 $("play").disabled = true;
 requestAnimationFrame(frame);
+applyMap(
+  Object.keys(MAPS)[Math.floor(Math.random() * Object.keys(MAPS).length)],
+);
 Promise.all([loadWizard(), loadDragon(), loadGuns()])
   .then(() => {
     loaded = true;
@@ -985,7 +1034,7 @@ function buildBook() {
       card = document.createElement("article");
     card.style.setProperty("--spell", hex(s.color));
     card.className = "book-spell" + (available ? " available" : "");
-    card.innerHTML = `<div class="book-label"><span>${"◆".repeat(s.tier)}</span><small>${available ? "THIS ROUND" : "IN SPELL POOL"}</small></div>${runeSvg(id)}<h3>${s.name}</h3><p>${s.description}</p><small>${s.cost} MANA · ${s.cooldown}s RECOVERY</small><p class="rune-instruction">${RUNES[id].hint}</p><button type="button" ${available ? "" : "disabled"}>SHOW GUIDE</button>`;
+    card.innerHTML = `<div class="book-label"><span>${"◆".repeat(s.tier)}</span><small>${available ? "THIS ROUND" : "IN SPELL POOL"}</small></div>${runeSvg(id)}<h3>${s.name}</h3><p>${s.description}</p><small>${s.cost} MANA · ${s.cooldown}s RECOVERY · ${strokeLimit(id) > 1 ? "UP TO " : ""}${strokeLimit(id)} LINE${strokeLimit(id) > 1 ? "S" : ""}</small><p class="rune-instruction">${RUNES[id].hint}</p><button type="button" ${available ? "" : "disabled"}>SHOW GUIDE</button>`;
     card.querySelector("button").onclick = () => {
       select(me.spells.indexOf(id));
       $("rune-guide").hidden = false;
@@ -1007,3 +1056,41 @@ $("wand").onchange = (e) => {
   updateWandPreview();
   send({ type: "preferences", runeColor, wand: wandId });
 };
+
+function finishDrawing() {
+  if (drawing || !inkStrokes.length) return;
+  const points = inkStrokes;
+  cast(points);
+  cancelDrawing();
+}
+
+$("clear-drawing").onclick = cancelDrawing;
+function updateWallet(value) {
+  wallet = { coins: value.coins, owned: value.owned };
+  $("coins").textContent = wallet.coins + " COINS";
+  if ($("card-shop").open) buildShop();
+}
+$("shop").onclick = () => {
+  cancelDrawing();
+  buildShop();
+  $("card-shop").showModal();
+};
+$("close-shop").onclick = () => $("card-shop").close();
+function buildShop() {
+  $("shop-balance").textContent = wallet.coins + " COINS";
+  $("shop-grid").replaceChildren();
+  for (const id of SPELL_IDS) {
+    const s = SPELLS[id],
+      owned = wallet.owned.includes(id),
+      price = cardPrice(id),
+      item = document.createElement("article");
+    item.className = "book-spell" + (owned ? " available" : "");
+    item.style.setProperty("--spell", hex(s.color));
+    item.innerHTML = `${runeSvg(id)}<h3>${s.name}</h3><p>${s.description}</p><small>${"◆".repeat(s.tier)}</small><button type="button" ${owned || wallet.coins < price ? "disabled" : ""}>${owned ? "OWNED" : price + " COINS"}</button>`;
+    item.querySelector("button").onclick = () => {
+      item.querySelector("button").disabled = true;
+      send({ type: "buy-card", spell: id });
+    };
+    $("shop-grid").append(item);
+  }
+}

@@ -8,7 +8,7 @@ export const SPELLS = Object.freeze({
     tier: 1,
     kind: "projectile",
     damage: 10,
-    speed: 8,
+    speed: 4.0,
     description: "Freeze a rival and interrupt their drawing.",
     glyph: "M0-17 0 17M-15-8 15 8M-15 8 15-8M-4-13 0-9 4-13M-4 13 0 9 4 13",
   },
@@ -21,7 +21,7 @@ export const SPELLS = Object.freeze({
     tier: 1,
     kind: "projectile",
     damage: 30,
-    speed: 6,
+    speed: 3.0,
     description: "Launch a fireball. Can be reflected by shields.",
     glyph: "M1-18Q13-3 9 1Q18-6 15 7Q11 21-4 16Q-20 10-12-3Q-8 4-4-1Q2-8 1-18Z",
   },
@@ -69,7 +69,7 @@ export const SPELLS = Object.freeze({
     description: "A quick homing spark.",
     kind: "projectile",
     damage: 12,
-    speed: 7.5,
+    speed: 3.75,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   icelance: {
@@ -82,7 +82,7 @@ export const SPELLS = Object.freeze({
     description: "Break an active shield with a piercing lance.",
     kind: "projectile",
     damage: 20,
-    speed: 6.5,
+    speed: 3.25,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   lightning: {
@@ -96,7 +96,7 @@ export const SPELLS = Object.freeze({
       "Mark the enemy platform. Lightning strikes after 2.5 seconds.",
     kind: "field",
     damage: 26,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   meteor: {
@@ -109,7 +109,7 @@ export const SPELLS = Object.freeze({
     description: "Call down a meteor after a 4.5-second warning.",
     kind: "field",
     damage: 52,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
     cinematic: true,
   },
@@ -123,7 +123,7 @@ export const SPELLS = Object.freeze({
     description: "A vortex damages your rival and slows their outgoing spells.",
     kind: "field",
     damage: 5,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   vines: {
@@ -136,7 +136,7 @@ export const SPELLS = Object.freeze({
     description: "Roots briefly interrupt casting and drain enemy mana.",
     kind: "projectile",
     damage: 12,
-    speed: 5.5,
+    speed: 2.75,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   heal: {
@@ -150,7 +150,7 @@ export const SPELLS = Object.freeze({
       "Restore 28 health over four seconds. Poison prevents healing.",
     kind: "field",
     damage: 0,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   prism: {
@@ -163,7 +163,7 @@ export const SPELLS = Object.freeze({
     description: "Absorb the next incoming spell and recover 25 mana.",
     kind: "self",
     damage: 0,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   blink: {
@@ -176,7 +176,7 @@ export const SPELLS = Object.freeze({
     description: "Become untouchable for two seconds. Clear freeze and poison.",
     kind: "self",
     damage: 0,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   silence: {
@@ -189,7 +189,7 @@ export const SPELLS = Object.freeze({
     description: "On hit, prevent enemy casting for three seconds.",
     kind: "projectile",
     damage: 8,
-    speed: 6,
+    speed: 3.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   poison: {
@@ -202,7 +202,7 @@ export const SPELLS = Object.freeze({
     description: "Poison your rival for five ticks and prevent healing.",
     kind: "projectile",
     damage: 5,
-    speed: 5,
+    speed: 2.5,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   lifesteal: {
@@ -215,7 +215,7 @@ export const SPELLS = Object.freeze({
     description: "Deal 18 damage and restore 14 health on contact.",
     kind: "projectile",
     damage: 18,
-    speed: 6,
+    speed: 3.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   blackhole: {
@@ -228,7 +228,7 @@ export const SPELLS = Object.freeze({
     description: "A gravity well absorbs enemy projectiles, then collapses.",
     kind: "field",
     damage: 28,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
     cinematic: true,
   },
@@ -242,7 +242,7 @@ export const SPELLS = Object.freeze({
     description: "For eight seconds, a lethal hit revives you with 25 health.",
     kind: "self",
     damage: 0,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
     cinematic: true,
   },
@@ -256,7 +256,7 @@ export const SPELLS = Object.freeze({
     description: "Summon a guardian that hurls four boulders.",
     kind: "field",
     damage: 10,
-    speed: 5,
+    speed: 2.5,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   chain: {
@@ -269,7 +269,7 @@ export const SPELLS = Object.freeze({
     description: "A binding chain adds two seconds to enemy cooldowns.",
     kind: "projectile",
     damage: 16,
-    speed: 6.5,
+    speed: 3.25,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   storm: {
@@ -282,7 +282,7 @@ export const SPELLS = Object.freeze({
     description: "A marked storm delivers four lightning strikes.",
     kind: "field",
     damage: 10,
-    speed: 0,
+    speed: 0.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   pistol: {
@@ -295,7 +295,7 @@ export const SPELLS = Object.freeze({
     description: "Summon a pistol and fire three visible enchanted bullets.",
     kind: "gun",
     damage: 8,
-    speed: 14,
+    speed: 7.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   shotgun: {
@@ -308,7 +308,7 @@ export const SPELLS = Object.freeze({
     description: "Summon a shotgun. Eight pellets converge across the gap.",
     kind: "gun",
     damage: 3,
-    speed: 12,
+    speed: 6.0,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
   rocket: {
@@ -321,14 +321,18 @@ export const SPELLS = Object.freeze({
     description: "Summon a launcher and fire a large explosive rocket.",
     kind: "gun",
     damage: 38,
-    speed: 5,
+    speed: 2.5,
     glyph: "M0-16 14 0 0 16-14 0Z",
   },
 });
 export const SPELL_IDS = Object.freeze(Object.keys(SPELLS));
-export function randomSpells(previous = [], random = Math.random) {
+export function randomSpells(
+  previous = [],
+  random = Math.random,
+  available = SPELL_IDS,
+) {
   // Every roll has a reactive defense, an affordable attack and three advanced spells.
-  const pool = SPELL_IDS.filter(
+  const pool = available.filter(
     (id) => !["shield", "fireball", "spark"].includes(id),
   );
   for (let i = pool.length - 1; i > 0; i--) {
@@ -337,8 +341,10 @@ export function randomSpells(previous = [], random = Math.random) {
   }
   const attack = random() < 0.5 ? "fireball" : "spark";
   const result = ["shield", attack, ...pool.slice(0, 3)];
-  if (result.every((id) => previous.includes(id)))
-    result[4] = pool.find((id) => !previous.includes(id));
+  if (result.every((id) => previous.includes(id))) {
+    const other = pool.find((id) => !previous.includes(id));
+    if (other) result[4] = other;
+  }
   return result;
 }
 export const hex = (color) => "#" + color.toString(16).padStart(6, "0");

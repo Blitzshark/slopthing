@@ -1,12 +1,12 @@
 # Wizard Riot — Rune Duels
 
-Two anchored platforms, 38 metres apart. Draw a rune with a mouse or finger and release to cast it. There is no selected spell: the browser and server independently recognize the drawn shape. Every round rolls five spells: Shield, an affordable attack, and three other spells. Unavailable runes cannot silently become another spell. Cards and the spellbook are references.
+Two anchored platforms, 38 metres apart. Draw a rune with a mouse or finger and release to cast it. There is no selected spell: the browser and server independently recognize the drawn shape. Every round draws five cards from your owned pile: Shield, an affordable attack, and three other spells. Unavailable runes cannot silently become another spell. Cards and the spellbook are references.
 
 A human opponent replaces the bot, and the bot returns after a disconnect. Invite codes join friends to the same isolated duel. Matches are first to three 90-second round wins.
 
 ## Controls
 
-- Drag/release: draw and cast.
+- Drag/release: draw and automatically cast. Harder spells allow separate lines with a short pause to finish.
 - V or Settings: first/third person. Both are available on touch through Settings.
 - B or Spellbook: all 25 patterns, costs, difficulty and mechanics.
 - Tap a spell card or 1–5: optional reference guide; it never selects a spell for casting.
@@ -16,35 +16,35 @@ A human opponent replaces the bot, and the bot returns after a disconnect. Invit
 
 ## Spells
 
-Each incantation is a single continuous stroke. Simple attacks and defenses have simple outlines; stronger summons and cinematic spells require more elaborate patterns. The dot marks the starting point; reverse strokes and modest rotation/scale variation also work.
+Simple spells use one stroke. Tier 3 spells allow up to four lines, tier 4 up to six, and tier 5 up to ten. A recognized simple rune casts shortly after release; complex runes allow an 850 ms pause before automatic casting. Continuing a stroke cancels that timer. Simple attacks and defenses have simple outlines; stronger summons and cinematic spells require more elaborate patterns. The dot marks the starting point; reverse strokes and modest rotation/scale variation also work.
 
-| Spell            | Difficulty | Rune             | Effect                                                        |
-| ---------------- | ---------- | ---------------- | ------------------------------------------------------------- |
-| Freeze           | ◆          | Zigzag           | Freeze a rival and interrupt their drawing.                   |
-| Fireball         | ◆          | Circle           | Launch a fireball. Can be reflected by shields.               |
-| Shield           | ◆          | Triangle         | A four-second ward that reflects incoming spells.             |
-| Illusion         | ◆◆         | Infinity         | Summon three decoys that absorb incoming spells.              |
-| Summon Dragon    | ◆◆◆◆       | Crown            | Summon a dragon that attacks for twelve seconds.              |
-| Arc Spark        | ◆          | Arc              | A quick homing spark.                                         |
-| Ice Lance        | ◆◆         | Spear            | Break an active shield with a piercing lance.                 |
-| Thunderbolt      | ◆◆         | Bolt             | Mark the enemy platform. Lightning strikes after 2.5 seconds. |
-| Meteor           | ◆◆◆◆◆      | Comet seal       | Call down a meteor after a 4.5-second warning.                |
-| Tempest          | ◆◆◆        | Spiral           | A vortex damages your rival and slows their outgoing spells.  |
-| Bramble          | ◆◆         | Branch           | Roots briefly interrupt casting and drain enemy mana.         |
-| Mend             | ◆◆         | Cross            | Restore 28 health over four seconds. Poison prevents healing. |
-| Prism            | ◆◆◆        | Split diamond    | Absorb the next incoming spell and recover 25 mana.           |
-| Phase            | ◆◆         | Portal           | Become untouchable for two seconds. Clear freeze and poison.  |
-| Seal             | ◆◆◆        | Sealed hourglass | On hit, prevent enemy casting for three seconds.              |
-| Venom            | ◆◆         | Teardrop         | Poison your rival for five ticks and prevent healing.         |
-| Siphon           | ◆◆◆        | Heart            | Deal 18 damage and restore 14 health on contact.              |
-| Singularity      | ◆◆◆◆◆      | Singularity seal | A gravity well absorbs enemy projectiles, then collapses.     |
-| Phoenix          | ◆◆◆◆◆      | Phoenix sigil    | For eight seconds, a lethal hit revives you with 25 health.   |
-| Stone Sentinel   | ◆◆◆◆       | Citadel          | Summon a guardian that hurls four boulders.                   |
-| Shackle          | ◆◆◆        | Three links      | A binding chain adds two seconds to enemy cooldowns.          |
-| Storm Cloud      | ◆◆◆◆       | Storm seal       | A marked storm delivers four lightning strikes.               |
-| Conjure Pistol   | ◆◆         | Pistol           | Summon a pistol and fire three visible enchanted bullets.     |
-| Conjure Shotgun  | ◆◆◆        | Twin barrel      | Summon a shotgun. Eight pellets converge across the gap.      |
-| Conjure Launcher | ◆◆◆◆       | Rocket seal      | Summon a launcher and fire a large explosive rocket.          |
+| Spell            | Difficulty | Rune             | Line limit | Effect                                                        |
+| ---------------- | ---------- | ---------------- | ---------- | ------------------------------------------------------------- |
+| Freeze           | ◆          | Zigzag           | 1          | Freeze a rival and interrupt their drawing.                   |
+| Fireball         | ◆          | Circle           | 1          | Launch a fireball. Can be reflected by shields.               |
+| Shield           | ◆          | Triangle         | 1          | A four-second ward that reflects incoming spells.             |
+| Illusion         | ◆◆         | Infinity         | 1          | Summon three decoys that absorb incoming spells.              |
+| Summon Dragon    | ◆◆◆◆       | Crown            | 6          | Summon a dragon that attacks for twelve seconds.              |
+| Arc Spark        | ◆          | Arc              | 1          | A quick homing spark.                                         |
+| Ice Lance        | ◆◆         | Spear            | 1          | Break an active shield with a piercing lance.                 |
+| Thunderbolt      | ◆◆         | Bolt             | 1          | Mark the enemy platform. Lightning strikes after 2.5 seconds. |
+| Meteor           | ◆◆◆◆◆      | Comet seal       | 10         | Call down a meteor after a 4.5-second warning.                |
+| Tempest          | ◆◆◆        | Spiral           | 4          | A vortex damages your rival and slows their outgoing spells.  |
+| Bramble          | ◆◆         | Branch           | 1          | Roots briefly interrupt casting and drain enemy mana.         |
+| Mend             | ◆◆         | Cross            | 1          | Restore 28 health over four seconds. Poison prevents healing. |
+| Prism            | ◆◆◆        | Split diamond    | 4          | Absorb the next incoming spell and recover 25 mana.           |
+| Phase            | ◆◆         | Rift             | 1          | Become untouchable for two seconds. Clear freeze and poison.  |
+| Seal             | ◆◆◆        | Sealed hourglass | 4          | On hit, prevent enemy casting for three seconds.              |
+| Venom            | ◆◆         | Teardrop         | 1          | Poison your rival for five ticks and prevent healing.         |
+| Siphon           | ◆◆◆        | Heart            | 4          | Deal 18 damage and restore 14 health on contact.              |
+| Singularity      | ◆◆◆◆◆      | Singularity seal | 10         | A gravity well absorbs enemy projectiles, then collapses.     |
+| Phoenix          | ◆◆◆◆◆      | Phoenix sigil    | 10         | For eight seconds, a lethal hit revives you with 25 health.   |
+| Stone Sentinel   | ◆◆◆◆       | Citadel          | 6          | Summon a guardian that hurls four boulders.                   |
+| Shackle          | ◆◆◆        | Three links      | 4          | A binding chain adds two seconds to enemy cooldowns.          |
+| Storm Cloud      | ◆◆◆◆       | Storm seal       | 6          | A marked storm delivers four lightning strikes.               |
+| Conjure Pistol   | ◆◆         | Pistol           | 1          | Summon a pistol and fire three visible enchanted bullets.     |
+| Conjure Shotgun  | ◆◆◆        | Twin barrel      | 4          | Summon a shotgun. Eight pellets converge across the gap.      |
+| Conjure Launcher | ◆◆◆◆       | Rocket seal      | 6          | Summon a launcher and fire a large explosive rocket.          |
 
 ## Environments
 
@@ -54,7 +54,7 @@ Each incantation is a single continuous stroke. Simple attacks and defenses have
 - Frostveil: a glacier sanctuary, crystals and moving aurora curtains.
 - Sunken Kingdom: sand dunes, colonnaded temples and an eclipse.
 
-Scenery stays out of the central flight corridor. A normal fireball takes roughly six seconds to cross it; even gun bullets have travel time. Delayed spells show platform markers and HUD warnings. Shield, Phase and Prism provide different counters.
+Scenery stays out of the central flight corridor. A normal fireball takes roughly twelve seconds to cross it; even gun bullets have travel time. Delayed spells show platform markers and HUD warnings. Shield, Phase and Prism provide different counters.
 
 ## Models
 
@@ -99,4 +99,14 @@ Settings includes all 20 uploaded options plus No wand, with a live model previe
 
 Original OBJ/MTL/FBX files and source mapping are retained under assets/source/wands. Rebuild with node scripts/import-wands.mjs (ImageMagick convert is needed for resizing embedded textures). Runtime assets are indexed, compressed and loaded on demand. Grip origins and model orientations are normalized.
 
-The player model's authored facing is corrected independently of gameplay heading, so avatars and their casting arms face the other platform on both sides. Magical projectile speeds are approximately halved: a normal fireball travels at 6 m/s and takes about six seconds to reach the other platform. Enchanted bullets travel at 12–14 m/s; heavy rockets travel at 5 m/s. Lightning warns for 2.5 seconds and Meteor for 4.5 seconds. Shared field schedules keep warnings, falling models and actual damage aligned. Projectile lifetimes allow reflected spells to return across the wider gap.
+The confirmed player facing remains unchanged. A normal fireball now travels at 3 m/s and takes about twelve seconds to reach the other platform. Enchanted bullets travel at 6–7 m/s; heavy rockets travel at 2.5 m/s. Lightning warns for 2.5 seconds and Meteor for 4.5 seconds. Shared field schedules keep warnings, falling models and actual damage aligned. Projectile lifetimes allow reflected spells to return across the wider gap.
+
+## Cards, saves and random maps (4.5)
+
+Every arena and each following round uses a random map; adjacent rounds use different maps. There is no map selector.
+
+The Card Shop starts each anonymous player with 300 virtual coins and seven starter cards. Round wins award 90 coins, losses 45, and draws 60. Additional cards cost 150–650 coins by difficulty and enter future randomized hands. Duplicate purchases and insufficient funds do not charge coins. Bots use the human opponent's available pool. Current hands do not change mid-round after a purchase.
+
+A long-lived HttpOnly browser cookie identifies the save; the wallet and owned cards are stored on the server. Production writes profiles.json under DATA_DIR, then RAILWAY_VOLUME_MOUNT_PATH if Railway supplies it (default ./data). **Railway needs a persistent volume to retain progression across deployments.** Its standard mount-path variable is detected automatically; alternatively mount it at /data and set DATA_DIR=/data. Do not expose this directory or commit its contents. Profiles are written through an atomic temporary-file rename. Tests use isolated temporary or in-memory stores.
+
+Recognition smooths dense hand wobble, tolerates gaps, scale and modest rotation, and compares actual ink without connecting pen lifts. Harder multi-line patterns accept different stroke order and direction. Simple spells retain their one-line limit. Invalid, ambiguous and over-budget patterns do not spend mana. There is no Cast button or Enter shortcut. Clear or Escape discards a pending rune.

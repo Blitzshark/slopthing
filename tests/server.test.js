@@ -3,72 +3,67 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { WebSocket } from "ws";
 import { createGameServer } from "../server.js";
-async function connect(url, msg) {
+async function connect(url, m) {
   const ws = new WebSocket(url);
   await once(ws, "open");
   const next = once(ws, "message");
-  ws.send(JSON.stringify(msg));
+  ws.send(JSON.stringify(m));
   return { ws, data: JSON.parse((await next)[0]) };
 }
-test("HTTP assets and private multiplayer use the new physical killer kits", async () => {
+test("sandbox HTTP assets, private rooms, and player input isolation", async () => {
   const app = createGameServer({ autoTick: false });
   app.server.listen(0, "127.0.0.1");
   await once(app.server, "listening");
   const base = "http://127.0.0.1:" + app.server.address().port;
   try {
-    assert.equal(
-      (await (await fetch(base + "/health")).json()).version,
-      "9.1.0",
-    );
+    const health = await (await fetch(base + "/health")).json();
+    assert.equal(health.game, "Borrowed Body");
+    assert.equal(health.version, "10.0.0");
     for (const path of [
       "/",
       "/credits",
-      "/assets/worker.glb",
-      "/vendor/loaders/GLTFLoader.js",
-      "/vendor/utils/BufferGeometryUtils.js",
-      "/vendor/meshopt_decoder.module.js",
+      "/camera.js",
+      "/bake.js",
+      "/assets/bb_blob_bird.glb",
+      "/vendor/postprocessing/UnrealBloomPass.js",
+      "/vendor/geometries/RoundedBoxGeometry.js",
     ])
       assert.equal((await fetch(base + path)).status, 200, path);
     for (const path of [
-      "/night.js",
-      "/models/survivor.json",
+      "/hunt.js",
+      "/hands.js",
+      "/assets/human_survivor.glb",
       "/assets/../../server.js",
-      "/assets/not-real.glb",
+      "/vendor/../server.js",
+      "/assets/nope.glb",
     ])
       assert.equal((await fetch(base + path)).status, 404, path);
     const a = await connect(base.replace("http", "ws"), {
       type: "join",
-      role: "killer",
-      character: "drifter",
+      name: "Owner",
+      avatar: "blob_yeti",
       private: true,
-      map: "ironworks",
     });
     assert.equal(a.data.type, "joined");
     const b = await connect(base.replace("http", "ws"), {
       type: "join",
       room: a.data.code,
-      role: "survivor",
-      character: "medic",
+      name: "Friend",
+      avatar: "blob_alien",
     });
     assert.equal(b.data.code, a.data.code);
     const room = app.rooms.get(a.data.code);
-    assert.equal(room.mapId, "ironworks");
-    assert.equal(room.killer.character, "drifter");
-    assert.equal(room.players.get(b.data.id).character, "medic");
-    const c = await connect(base.replace("http", "ws"), {
-      type: "join",
-      room: a.data.code,
-      role: "killer",
-    });
-    assert.equal(c.data.type, "error");
-    const before = room.killer.x;
+    assert.equal(room.players.size, 2);
+    assert.equal(room.players.get(a.data.id).avatar, "blob_yeti");
     b.ws.send(JSON.stringify({ type: "input", id: a.data.id, forward: 1 }));
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(room.killer.x, before);
-    assert.equal(room.killer.input.forward, undefined);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(room.players.get(a.data.id).input.forward, undefined);
+    assert.equal(room.players.get(b.data.id).input.forward, 1);
+    app.tick();
+    app.tick();
+    assert.ok(room.items.size > 20);
     a.ws.close();
     b.ws.close();
-    c.ws.close();
   } finally {
     await app.close();
   }

@@ -1,0 +1,500 @@
+[
+  {
+    "id": "style.lowpoly.dino",
+    "kind": "creature",
+    "plan": "biped",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/1c1ae302-b948-4de4-961a-44f762b722cf.glb",
+      "page": "https://poly.pizza/m/wuerCFCWNR",
+      "sha256": "19b9a3841ebfd7595da9cd595b74e231da29730fe8030a2d17a021bc26b563ef"
+    },
+    "height": 1.8,
+    "line": "horned red cartoon dinosaur",
+    "tags": [
+      "dinosaur",
+      "dino",
+      "lizard",
+      "reptile"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.frog",
+    "kind": "creature",
+    "plan": "biped",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/08416495-b056-4ed7-b23b-5a10e82277a0.glb",
+      "page": "https://poly.pizza/m/9Z2V8fpazF",
+      "sha256": "92dc96c90e7228676f8c43dc7711ba5ed5505029ebb2f6d4ad198d9e35bdbfe0"
+    },
+    "height": 0.8,
+    "line": "hopping frog",
+    "tags": [
+      "frog",
+      "toad",
+      "amphibian",
+      "hopper"
+    ],
+    "aliases": [
+      "style.lowpoly.spitter"
+    ]
+  },
+  {
+    "id": "style.lowpoly.slime_green",
+    "kind": "creature",
+    "plan": "blob",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/64ab590e-1f77-4678-b357-78c430fd73bf.glb",
+      "page": "https://poly.pizza/m/y4kJh8EeYS",
+      "sha256": "31c46edd6306e4ab21bec4608b41003baa74f430f27d357b90c9b6401d88a584"
+    },
+    "height": 0.9,
+    "line": "round green slime with a big grin",
+    "tags": [
+      "slime",
+      "blob",
+      "goo",
+      "jelly",
+      "green"
+    ],
+    "aliases": [
+      "style.lowpoly.brood"
+    ]
+  },
+  {
+    "id": "style.lowpoly.slime_pink",
+    "kind": "creature",
+    "plan": "blob",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/3ddbff73-430c-4ca0-bb25-11211683fbb9.glb",
+      "page": "https://poly.pizza/m/AyP8sQmDLh",
+      "sha256": "34bb111a7931bb957f992e127d71fac321aaeea1bdcc7da56fa5aba55c83d783"
+    },
+    "height": 0.9,
+    "line": "pink jelly slime",
+    "tags": [
+      "slime",
+      "blob",
+      "goo",
+      "jelly",
+      "pink"
+    ],
+    "aliases": [
+      "style.lowpoly.bloat"
+    ]
+  },
+  {
+    "id": "style.lowpoly.mushroom_imp",
+    "kind": "creature",
+    "plan": "blob",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/55c64684-49a4-4fcc-b393-113126add89b.glb",
+      "page": "https://poly.pizza/m/LWKmS30Xxl",
+      "sha256": "04614a9d0db2a00d17cd85f4ef9c54e19cd3692530c0724b46809aa928e161e9"
+    },
+    "height": 0.9,
+    "line": "walking mushroom critter",
+    "tags": [
+      "mushroom",
+      "fungus",
+      "critter",
+      "shroom"
+    ],
+    "aliases": [
+      "style.lowpoly.husk"
+    ]
+  },
+  {
+    "id": "style.lowpoly.blob_alien",
+    "kind": "creature",
+    "plan": "blob",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/0bb74be9-e9d1-4321-aedb-a9eccecb04a1.glb",
+      "page": "https://poly.pizza/m/sUTLXji0aL",
+      "sha256": "9eb262825e32ce95207243890a980ff4722e6fd6c443ef62aac520e3bc996310"
+    },
+    "height": 0.9,
+    "line": "round little alien",
+    "tags": [
+      "alien",
+      "martian",
+      "blob",
+      "critter"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.blob_yeti",
+    "kind": "creature",
+    "plan": "blob",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/085b078d-b72a-4d8e-a030-000d36c58447.glb",
+      "page": "https://poly.pizza/m/S1E7idPFhe",
+      "sha256": "20aaa4fc5fc3b9fe30b6109f88061f2d6f49e03b26a51ebee08f50bd1c26caaf"
+    },
+    "height": 1,
+    "line": "round furry snow critter",
+    "tags": [
+      "yeti",
+      "snow",
+      "furry",
+      "blob"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.blob_bird",
+    "kind": "creature",
+    "plan": "blob",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/05dac745-bdd0-4169-9e64-f497ca21f69a.glb",
+      "page": "https://poly.pizza/m/gZ2ExU9OAB",
+      "sha256": "63719ca3ebae056716b7e5380d4294b3a3dcc39f6a4f54dc3e5d1af962c3ca1f"
+    },
+    "height": 0.9,
+    "line": "round chick-like bird",
+    "tags": [
+      "bird",
+      "chick",
+      "blob",
+      "critter"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.crab",
+    "kind": "creature",
+    "plan": "blob",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/b9bbf6bd-2b21-4013-bc38-0f5e524ac12c.glb",
+      "page": "https://poly.pizza/m/Gs3yfsV5lB",
+      "sha256": "b5487be2c83059cf5b834d4d90cccc69346af36427a8d9ee4509f96af0c148f6"
+    },
+    "height": 0.8,
+    "line": "snapping crab enemy",
+    "tags": [
+      "crab",
+      "crustacean",
+      "beach",
+      "enemy"
+    ],
+    "aliases": [
+      "style.lowpoly.scrap_mite"
+    ]
+  },
+  {
+    "id": "style.lowpoly.ghost",
+    "kind": "creature",
+    "plan": "flyer",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/810f60a2-6e45-4c4e-a0d5-da91cd7288bd.glb",
+      "page": "https://poly.pizza/m/Iip30bDHmu",
+      "sha256": "4ed7656e2155d47b7d5fe08f31a7e764d79255f477d90040e4472552d7d5ac68"
+    },
+    "height": 1.3,
+    "line": "floating sheet ghost",
+    "tags": [
+      "ghost",
+      "spirit",
+      "phantom",
+      "spooky",
+      "shade"
+    ],
+    "aliases": [
+      "style.lowpoly.shade"
+    ]
+  },
+  {
+    "id": "style.lowpoly.dragon_whelp",
+    "kind": "creature",
+    "plan": "flyer",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/ae5b8510-1fa5-4d53-b943-a4f3b88fb629.glb",
+      "page": "https://poly.pizza/m/3rUm1cN3yp",
+      "sha256": "d8a12f3f819e86518f5a44984db611ffaaa800895da33928d66519e629615705"
+    },
+    "height": 1.2,
+    "line": "small winged dragon",
+    "tags": [
+      "dragon",
+      "drake",
+      "whelp",
+      "winged",
+      "flyer"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.bee",
+    "kind": "creature",
+    "plan": "flyer",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/19203489-125b-41f5-b9c9-801a522cb775.glb",
+      "page": "https://poly.pizza/m/6HsU6GQt3a",
+      "sha256": "29a3ac29e6859208bdab9db3d34387e1d154f14564bd17cdc57eda669cb557cf"
+    },
+    "height": 0.7,
+    "line": "buzzing bee enemy",
+    "tags": [
+      "bee",
+      "wasp",
+      "insect",
+      "bug",
+      "swarm",
+      "gnat"
+    ],
+    "aliases": [
+      "style.lowpoly.gnat"
+    ]
+  },
+  {
+    "id": "style.lowpoly.pebble_flyer",
+    "kind": "creature",
+    "plan": "flyer",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/51bf31d7-1aee-4a51-acb1-d667843af205.glb",
+      "page": "https://poly.pizza/m/71gomWolax",
+      "sha256": "fe6b5a04aef77aa9b38afee216802823b543d2409674bc86bd8bd152cb8cebce"
+    },
+    "height": 1,
+    "line": "floating rock critter",
+    "tags": [
+      "golem",
+      "rock",
+      "stone",
+      "flyer"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.jelly_flyer",
+    "kind": "creature",
+    "plan": "flyer",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/27590c4e-41ee-41b5-aaaa-581de0031605.glb",
+      "page": "https://poly.pizza/m/Z9lddNpM1M",
+      "sha256": "cc85f0fe7fa65b9fcbe35fddfc38f28ba564b20533a520b42f2bbb339903a878"
+    },
+    "height": 1.2,
+    "line": "floating jelly creature",
+    "tags": [
+      "jellyfish",
+      "jelly",
+      "floating",
+      "flyer",
+      "squid"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.tank",
+    "kind": "vehicle",
+    "plan": "wheeled",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/58c387b2-636f-49dc-a900-13b0852717d6.glb",
+      "page": "https://poly.pizza/m/cW3zvvkMOM",
+      "sha256": "1763818d11cb5cef32dcbe9cf52af108710310c034591e9bdf4555847e73e979"
+    },
+    "height": 1.8,
+    "line": "tracked battle tank with a turret",
+    "tags": [
+      "tank",
+      "army",
+      "military",
+      "vehicle",
+      "armor"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.tank_heavy",
+    "kind": "vehicle",
+    "plan": "wheeled",
+    "rig": "quaternius",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/52977e64-f4b3-4845-9d44-fe50ec8154e3.glb",
+      "page": "https://poly.pizza/m/jWS1CLA0RO",
+      "sha256": "1e46eaeef496c569f7b8e85aae8c49e113568d12c0f303e641b7a3d2e0b4b700"
+    },
+    "height": 2,
+    "line": "heavy battle tank",
+    "tags": [
+      "tank",
+      "army",
+      "military",
+      "vehicle",
+      "armor",
+      "heavy"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.sword",
+    "kind": "weapon",
+    "plan": "static",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/65837148-8c3c-42d5-9ce7-c55f9295cc7e.glb",
+      "page": "https://poly.pizza/m/9lLmH8Et4K",
+      "sha256": "ebf6a37a1570d3c01822f3e65ae3dca76a76fcc1943ed33bdcd90dc75329218a"
+    },
+    "height": 1,
+    "line": "straight sword",
+    "tags": [
+      "sword",
+      "blade",
+      "weapon"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.greatsword",
+    "kind": "weapon",
+    "plan": "static",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/91388f84-ac26-48b5-9d7f-6c4b0181a830.glb",
+      "page": "https://poly.pizza/m/BBhN1O6TOL",
+      "sha256": "a3ea019a6ac39dfdffd90f115e480122deffea802a120a5a842c165085f5be89"
+    },
+    "height": 1.5,
+    "line": "two-handed greatsword",
+    "tags": [
+      "sword",
+      "greatsword",
+      "blade",
+      "weapon"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.axe",
+    "kind": "weapon",
+    "plan": "static",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/ce6585dc-980a-4fc5-a496-78a6fab47167.glb",
+      "page": "https://poly.pizza/m/FkzZ6I1zjT",
+      "sha256": "eb8d33717a7feb625b3ab17dc42421d2794c07aa27db786cb6525d601bda07b9"
+    },
+    "height": 0.9,
+    "line": "battle axe",
+    "tags": [
+      "axe",
+      "weapon"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.chest",
+    "kind": "prop",
+    "plan": "static",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/803af4ae-433f-4b05-b1f1-c6a2da02d768.glb",
+      "page": "https://poly.pizza/m/O72u4Drp8k",
+      "sha256": "07193221a749d5dcf2b0a3d82d4ee9831da2e2c4ca71b395050a88bb2babe75b"
+    },
+    "height": 0.8,
+    "line": "treasure chest",
+    "tags": [
+      "chest",
+      "treasure",
+      "loot",
+      "box"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.coin",
+    "kind": "pickup",
+    "plan": "static",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/b39a14ae-3c2f-4b28-ad1d-79d457f9b8b1.glb",
+      "page": "https://poly.pizza/m/7IrL01B97W",
+      "sha256": "7163e6e639c6f7251cd8eef817a64c3038c9a6ce45668b177cc5c65ea45c0a6b"
+    },
+    "height": 0.5,
+    "line": "gold coin",
+    "tags": [
+      "coin",
+      "money",
+      "gold",
+      "pickup"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.crystal",
+    "kind": "nature",
+    "plan": "static",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/f2bbae6a-f84c-493e-8a39-7498e90fbd49.glb",
+      "page": "https://poly.pizza/m/pf5lzmgr2J",
+      "sha256": "4188382ed26aa578b59ed1e18b3a29febfb246904484a1a08ed237ce1c7beb7f"
+    },
+    "height": 1.4,
+    "line": "big crystal",
+    "tags": [
+      "crystal",
+      "gem",
+      "ore",
+      "mineral"
+    ],
+    "aliases": []
+  },
+  {
+    "id": "style.lowpoly.gem_pink",
+    "kind": "pickup",
+    "plan": "static",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/97fcdb07-9d4d-46f2-8c17-392bb61915e6.glb",
+      "page": "https://poly.pizza/m/PJnKvWluqs",
+      "sha256": "ad216953c74193455a56f0ea40f36b1ed7bd714f21459a59ed74fa0e34efe312"
+    },
+    "height": 0.4,
+    "line": "pink cut gem",
+    "tags": [
+      "gem",
+      "jewel",
+      "diamond",
+      "pickup",
+      "pink"
+    ],
+    "aliases": []
+  }
+]

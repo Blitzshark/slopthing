@@ -1,18 +1,19 @@
 {
-  "name": "blackout",
-  "version": "9.1.0",
+  "name": "borrowed-body",
+  "version": "10.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test",
-    "import:characters": "node scripts/import-characters.mjs"
+    "import:sandbox": "python scripts/import-sandbox-assets.py"
   },
   "engines": {
     "node": ">=22.13.0"
   },
   "dependencies": {
+    "cannon-es": "0.20.0",
     "three": "0.180.0",
     "ws": "8.22.0"
   }

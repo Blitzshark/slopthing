@@ -1,3 +1,13 @@
+# 10.0.0 — Borrowed Body
+
+- Replaced the asymmetric horror game with a multiplayer possession sandbox.
+- Imported 23 verified CC0 Poly Pizza models and three non-human appearances.
+- Added authoritative cannon-es rigid bodies, jointed ragdolls, physical grabbing, friend throwing, and object-specific abilities.
+- Added three randomized playground settings, 80-second object waves, and synchronized four-minute map rotation.
+- Added bloom, soft shadows, pooled particles, possession/launch bursts, shockwave rings, and a low-graphics option.
+- Removed walking camera bob, impact shake, body roll, and sprint FOV kick; filtered small physics contact corrections.
+- Added public/private rooms, copyable room codes, touch controls, text chat, and an unread count.
+
 # 9.1.0 — Survivor restoration and generator skill checks
 
 - Restored the original gun-game HumanTemplate survivor with distinct class clothing and retargeted movement clips.

@@ -1,10 +1,18 @@
-import { Hands } from "./hands.js";
-import { dressEnvironment, batchEnvironment } from "./environment.js";
 import * as T from "three";
-import { makeWorld } from "./world.js";
-import { createActor } from "./actors.js";
-import { prop } from "./assets.js";
-export class Arena {
+import { RoundedBoxGeometry } from "/vendor/geometries/RoundedBoxGeometry.js";
+import { EffectComposer } from "/vendor/postprocessing/EffectComposer.js";
+import { RenderPass } from "/vendor/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "/vendor/postprocessing/UnrealBloomPass.js";
+import { SMAAPass } from "/vendor/postprocessing/SMAAPass.js";
+import { OutputPass } from "/vendor/postprocessing/OutputPass.js";
+import { model } from "./assets.js";
+import { ITEMS, AVATARS } from "./catalog.js";
+import { makeMap, randomSource } from "./world.js";
+import { Effects } from "./effects.js";
+import { followHeight } from "./camera.js";
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const colors = { mint: 0x8ee4d2, orange: 0xf6b16b, blue: 0x86bfff };
+export class SceneView {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new T.WebGLRenderer({
@@ -16,571 +24,645 @@ export class Arena {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.12;
     this.scene = new T.Scene();
-    this.scene.background = new T.Color(0x1e3039);
-    this.scene.fog = new T.Fog(0x1e3039, 32, 100);
-    this.ambient = new T.HemisphereLight(0xa5c9dc, 0x405443, 2.2);
-    this.scene.add(this.ambient);
-    this.moon = new T.DirectionalLight(0xc3d7ec, 2.5);
-    this.moon.position.set(-25, 55, 20);
-    this.moon.castShadow = true;
-    this.moon.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.moon.shadow.camera, {
-      left: -45,
-      right: 45,
-      top: 40,
-      bottom: -40,
+    this.scene.fog = new T.Fog(0xe4d5c7, 48, 150);
+    this.camera = new T.PerspectiveCamera(65, 1, 0.06, 350);
+    this.camera.rotation.order = "YXZ";
+    this.scene.add(new T.HemisphereLight(0xf0f1e7, 0x929aa2, 2.5));
+    this.sun = new T.DirectionalLight(0xffe4c0, 3);
+    this.sun.position.set(-28, 48, 24);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, {
+      left: -44,
+      right: 44,
+      top: 38,
+      bottom: -38,
+      near: 1,
       far: 120,
     });
-    this.moon.shadow.normalBias = 0.05;
-    this.scene.add(this.moon);
-    this.camera = new T.PerspectiveCamera(66, 1, 0.045, 180);
-    this.camera.rotation.order = "YXZ";
+    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = -0.0001;
+    this.scene.add(this.sun);
     this.mapRoot = new T.Group();
     this.scene.add(this.mapRoot);
-    this.actors = new Map();
-    this.dynamic = new T.Group();
-    this.scene.add(this.dynamic);
-    this.traps = new Map();
-    this.projectiles = new Map();
-    this.low = false;
+    this.items = new Map();
+    this.players = new Map();
+    this.previewItems = [];
+    this.materials = new Map();
+    this.eyeGeometry = new T.SphereGeometry(1, 14, 10);
+    this.geometries = new Map();
+    this.pointLights = [];
+    this.pads = [];
+    this.ray = new T.Raycaster();
+    this.pickRay = new T.Raycaster();
     this.first = false;
-    this.distance = 4.3;
-    this.eye = new T.Vector3(0, 3, 25);
-    this.tasks = new Map();
-    this.pallets = new Map();
-    this.lamps = [];
-    this.fp = new T.Group();
-    this.scene.add(this.fp);
-    this.torch = new T.SpotLight(0xfff0cf, 35, 23, 0.48, 0.55, 1.3);
-    this.scene.add(this.torch, this.torch.target);
+    this.low = false;
+    this.cameraPosition = V(0, 5, 15);
+    this.height = NaN;
+    this.effects = new Effects(this.scene);
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.45, 0.5, 1.15);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new SMAAPass());
+    this.composer.addPass(new OutputPass());
+    this.highlight = new T.Box3Helper(new T.Box3(), 0x66ffdc);
+    this.highlight.material.depthTest = false;
+    this.highlight.material.transparent = true;
+    this.highlight.material.opacity = 0.7;
+    this.highlight.visible = false;
+    this.scene.add(this.highlight);
+    this.sky = new T.Mesh(
+      new T.SphereGeometry(290, 32, 16),
+      new T.ShaderMaterial({
+        side: T.BackSide,
+        depthWrite: false,
+        uniforms: {
+          top: { value: new T.Color(0x86b4bd) },
+          bottom: { value: new T.Color(0xf5dcc3) },
+        },
+        vertexShader:
+          "varying vec3 vPosition;void main(){vPosition=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader:
+          "uniform vec3 top;uniform vec3 bottom;varying vec3 vPosition;void main(){float t=smoothstep(-20.,160.,vPosition.y);gl_FragColor=vec4(mix(bottom,top,t),1.);}",
+      }),
+    );
+    this.scene.add(this.sky);
     this.resize();
   }
-  mat(c, extra = {}) {
-    return new T.MeshStandardMaterial({ color: c, roughness: 0.85, ...extra });
+  material(color, extra = {}) {
+    const key = color + "|" + JSON.stringify(extra);
+    if (!this.materials.has(key))
+      this.materials.set(
+        key,
+        new T.MeshStandardMaterial({ color, roughness: 0.72, ...extra }),
+      );
+    return this.materials.get(key);
   }
-  box(root, x, y, z, w, h, d, c, extra = {}) {
-    const m = new T.Mesh(new T.BoxGeometry(w, h, d), this.mat(c, extra));
-    m.position.set(x, y, z);
-    m.castShadow = m.receiveShadow = true;
-    root.add(m);
-    return m;
+  box(x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0, extra = {}) {
+    const key = [w, h, d].join(",");
+    if (!this.geometries.has(key))
+      this.geometries.set(
+        key,
+        new RoundedBoxGeometry(
+          w,
+          h,
+          d,
+          2,
+          Math.min(0.08, w * 0.08, h * 0.08, d * 0.08),
+        ),
+      );
+    const mesh = new T.Mesh(
+      this.geometries.get(key),
+      this.material(color, extra),
+    );
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = h > 0.2;
+    mesh.receiveShadow = true;
+    this.mapRoot.add(mesh);
+    return mesh;
   }
-  label(text, width = 3, color = "#cbd8cc") {
+  label(text, w = 3) {
     const c = document.createElement("canvas");
     c.width = 512;
-    c.height = 96;
+    c.height = 128;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#142327d9";
-    ctx.fillRect(0, 0, 512, 96);
-    ctx.fillStyle = color;
+    ctx.fillStyle = "#263b43";
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = "#e8d7bb";
+    ctx.strokeRect(8, 8, 496, 112);
+    ctx.fillStyle = "#f4e9d6";
+    ctx.font = "bold 34px Arial";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "500 27px Arial";
-    ctx.fillText(text, 256, 49, 490);
-    const tex = new T.CanvasTexture(c);
-    tex.colorSpace = T.SRGBColorSpace;
-    const m = new T.Sprite(
-      new T.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }),
+    ctx.fillText(text, 256, 67, 465);
+    const texture = new T.CanvasTexture(c);
+    texture.colorSpace = T.SRGBColorSpace;
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(w, w / 4),
+      new T.MeshBasicMaterial({ map: texture, side: T.DoubleSide }),
     );
-    m.scale.set(width, (width * 96) / 512, 1);
-    return m;
+    mesh.userData.own = true;
+    return mesh;
   }
-  clearMap() {
+  loadMap(id, seed) {
+    const key = id + seed;
+    if (this.mapKey === key) return;
+    this.mapKey = key;
+    this.world = makeMap(id, seed);
+    const sharedGeometry = new Set(this.geometries.values());
     for (const child of [...this.mapRoot.children]) {
       child.traverse((o) => {
-        if (!o.userData.shared && !child.userData.shared) {
+        if (o.userData.own) {
           o.geometry?.dispose();
-          if (o.material && !o.userData.shared) {
-            const ms = Array.isArray(o.material) ? o.material : [o.material];
-            for (const m of ms) {
-              m.map?.dispose();
-              m.dispose();
-            }
-          }
-        }
+          o.material?.map?.dispose();
+          o.material?.dispose();
+        } else if (o.geometry && !sharedGeometry.has(o.geometry))
+          o.geometry.dispose();
       });
-      this.mapRoot.remove(child);
+      child.removeFromParent();
     }
-    for (const l of this.lamps) {
-      this.scene.remove(l, l.target);
-      l.dispose?.();
-    }
-    this.lamps = [];
-    this.tasks.clear();
-    this.pallets.clear();
-  }
-  loadMap(id) {
-    if (this.mapId === id) return;
-    this.clearMap();
-    this.mapId = id;
-    this.world = makeWorld(id);
-    const w = this.world,
-      forest = id === "pinewatch";
-    this.scene.background.setHex(forest ? 0x22373d : 0x28353f);
-    this.scene.fog.color.copy(this.scene.background);
-    this.box(
-      this.mapRoot,
-      0,
-      -0.2,
-      0,
-      w.width + 25,
-      0.4,
-      w.depth + 25,
-      forest ? 0x405344 : 0x495050,
+    for (const l of this.pointLights) l.removeFromParent();
+    this.pointLights = [];
+    this.pads = [];
+    this.solids = [];
+    this.effects.clear();
+    const m = this.world,
+      rng = randomSource(seed),
+      indoor = id === "afterhours";
+    this.sky.material.uniforms.top.value.setHex(
+      id === "skyworks" ? 0x6eacbd : indoor ? 0x4b5e83 : 0x8bacb3,
     );
-    const c = document.createElement("canvas");
-    c.width = c.height = 256;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = forest ? "#78846b" : "#747b79";
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4500; i++) {
-      ctx.fillStyle = i % 2 ? "#20352a18" : "#d4d7b318";
-      const hash = Math.sin(i * 12.9898) * 43758.5453;
-      const hash2 = Math.sin(i * 78.233) * 19347.283;
-      ctx.fillRect(
-        (hash - Math.floor(hash)) * 256,
-        (hash2 - Math.floor(hash2)) * 256,
-        2,
-        2,
+    this.sky.material.uniforms.bottom.value.setHex(
+      id === "skyworks" ? 0xe8f0df : indoor ? 0xa3a8bc : 0xf5d0b0,
+    );
+    this.scene.fog.color.copy(this.sky.material.uniforms.bottom.value);
+    this.sun.color.setHex(indoor ? 0xc6d7f0 : 0xffe5c5);
+    this.sun.intensity = indoor ? 1.7 : 3;
+    for (const b of m.boxes) {
+      const mesh = this.box(
+        b.x,
+        b.y,
+        b.z,
+        b.w,
+        b.h,
+        b.d,
+        b.color,
+        b.rx,
+        b.ry,
+        b.rz,
+        b.tag === "water"
+          ? {
+              metalness: 0.25,
+              roughness: 0.15,
+              transparent: true,
+              opacity: 0.85,
+            }
+          : {},
       );
-    }
-    const tex = new T.CanvasTexture(c);
-    tex.colorSpace = T.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.repeat.set(30, 26);
-    this.mapRoot.children[0].material.map = tex;
-    for (const building of w.buildings) {
-      const wallColor = forest ? 0x84755c : 0x7b8787;
-      this.box(
-        this.mapRoot,
-        building.x,
-        0.045,
-        building.z,
-        building.w,
-        0.09,
-        building.d,
-        forest ? 0x7a705c : 0x6c7777,
-      );
-      for (const z of [-1, 1]) {
-        this.box(
-          this.mapRoot,
-          building.x,
-          building.h + 0.1,
-          building.z + (z * building.d) / 4,
-          building.w + 0.5,
-          0.25,
-          building.d / 2 + 0.3,
-          forest ? 0x4e5d54 : 0x4c5c63,
-        ).rotation.x = z * 0.12;
+      if (b.tag !== "water") this.solids.push(mesh);
+      if (b.tag === "ground") {
+        for (let x = -b.w / 2 + 3; x < b.w / 2; x += 6)
+          this.box(
+            b.x + x,
+            b.y + b.h / 2 + 0.002,
+            b.z,
+            0.025,
+            0.007,
+            b.d,
+            indoor ? 0x5c6876 : 0xbdc8bc,
+          );
+        for (let z = -b.d / 2 + 3; z < b.d / 2; z += 6)
+          this.box(
+            b.x,
+            b.y + b.h / 2 + 0.004,
+            b.z + z,
+            b.w,
+            0.008,
+            0.025,
+            indoor ? 0x5c6876 : 0xbdc8bc,
+          );
       }
-      const sourceLabel = this.label(building.label, 3);
-      const sign = new T.Mesh(
-        new T.PlaneGeometry(3, 0.5),
-        new T.MeshBasicMaterial({
-          map: sourceLabel.material.map,
-          transparent: true,
+      if (b.tag === "bumper") {
+        const cap = this.box(
+          b.x,
+          b.y + b.h / 2 + 0.025,
+          b.z,
+          b.w + 0.06,
+          0.06,
+          b.d + 0.06,
+          0xf0d6a7,
+          0,
+          b.ry,
+          0,
+        );
+      }
+    }
+    for (const pad of m.pads) {
+      const ring = new T.Mesh(
+        new T.TorusGeometry(1.45, 0.075, 10, 56),
+        this.material(pad.kind === "launch" ? 0xffb75c : 0x8ae3ff, {
+          emissive: pad.kind === "launch" ? 0xffb75c : 0x8ae3ff,
+          emissiveIntensity: 1.7,
         }),
       );
-      sourceLabel.material.dispose();
-      sign.position.set(building.x, 2.65, building.z + building.d / 2 + 0.4);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(pad.x, pad.y + 0.09, pad.z);
+      this.mapRoot.add(ring);
+      this.pads.push(ring);
+      const sign = this.label(pad.kind === "launch" ? "LAUNCH" : "BOUNCE", 1.6);
+      sign.position.set(pad.x, 1.2 + pad.y, pad.z - 2.6);
       this.mapRoot.add(sign);
+      this.box(pad.x, 0.5 + pad.y, pad.z - 2.6, 0.1, 1, 0.1, 0x536775);
     }
-    for (const wall of w.walls) {
-      if (["prop", "generator", "furniture"].includes(wall.style)) continue;
-      let c =
-        wall.style === "wood"
-          ? 0x7a6b53
-          : wall.style === "metal"
-            ? 0x62747a
-            : wall.style === "container"
-              ? 0x596e75
-              : wall.style === "fence"
-                ? 0x67785f
-                : 0x72634b;
-      this.box(
-        this.mapRoot,
-        wall.x,
-        wall.h / 2,
-        wall.z,
-        wall.w,
-        wall.h,
-        wall.d,
-        c,
-      );
-      if (wall.style === "wood" || wall.style === "metal") {
-        const horizontal = wall.w > wall.d;
-        for (let y = 0.2; y < wall.h; y += 0.34)
-          this.box(
-            this.mapRoot,
-            wall.x,
-            y,
-            wall.z,
-            horizontal ? wall.w + 0.015 : wall.w + 0.02,
-            0.015,
-            horizontal ? wall.d + 0.02 : wall.d + 0.015,
-            forest ? 0x4e4a3f : 0x485a62,
-          );
-      }
-      if (wall.style === "container")
-        for (
-          let x = wall.x - wall.w / 2 + 0.3;
-          x < wall.x + wall.w / 2;
-          x += 0.5
-        )
-          this.box(
-            this.mapRoot,
-            x,
-            wall.h / 2,
-            wall.z + wall.d / 2 + 0.025,
-            0.035,
-            wall.h,
-            0.04,
-            0x849394,
-          );
-    }
-    for (const p of w.props) {
-      const m = prop(p.asset, p.h);
-      m.position.set(p.x, 0, p.z);
-      m.rotation.y = p.rotation;
-      this.mapRoot.add(m);
-    }
-    for (const task of w.generators) {
-      const m = prop("generator", 1.35);
-      m.position.set(task.x, 0, task.z);
-      this.mapRoot.add(m);
-      const lamp = this.box(
-        this.mapRoot,
-        task.x,
-        1.2,
-        task.z + 0.45,
-        0.18,
-        0.1,
-        0.03,
-        0xd6b26a,
-        { emissive: 0xd6b26a, emissiveIntensity: 1.5 },
-      );
-      const label = this.label("GENERATOR / " + task.label, 3.3);
-      label.position.set(task.x, 2.3, task.z);
-      this.mapRoot.add(label);
-      lamp.userData.live = true;
-      this.tasks.set(task.id, { m, lamp, label });
-    }
-    for (const p of w.pallets) {
-      const root = new T.Group();
-      root.position.set(p.x, 0, p.z);
-      root.rotation.y = p.rotation;
-      const model = new T.Group();
-      model.position.x = -1.1;
-      for (let i = 0; i < 5; i++)
-        this.box(model, i * 0.5, 0.7, 0, 0.4, 1.4, 0.12, 0x9e8562);
-      this.box(model, 1, 0.3, 0.02, 2.5, 0.13, 0.18, 0x62583e);
-      this.box(model, 1, 1.1, 0.02, 2.5, 0.13, 0.18, 0x62583e);
-      root.add(model);
-      this.mapRoot.add(root);
-      this.pallets.set(p.id, { root, model });
-    }
-    for (const v of w.vaults) {
-      const label = this.label("SPACE / VAULT", 2.1);
-      label.position.set(v.x, 1.6, v.z);
-      this.mapRoot.add(label);
-    }
-    for (let i = 0; i < 8; i++) {
-      const angle = (i * Math.PI) / 4,
-        x = Math.cos(angle) * 28,
-        z = Math.sin(angle) * 25;
-      this.box(this.mapRoot, x, 1.6, z, 0.1, 3.2, 0.1, 0x3b4545);
-      const bulb = this.box(this.mapRoot, x, 3.2, z, 0.4, 0.15, 0.4, 0xf3d59d, {
-        emissive: 0xf3d59d,
-        emissiveIntensity: 2,
-      });
-      const light = new T.PointLight(0xffd5a1, 18, 10, 1.6);
-      light.position.set(x, 3.15, z);
-      this.scene.add(light);
-      this.lamps.push(light);
-    }
-    for (let i = 0; i < 34; i++) {
-      const angle = (i * Math.PI * 2) / 34,
-        x = Math.cos(angle) * (w.width / 2 + 3),
-        z = Math.sin(angle) * (w.depth / 2 + 3);
-      const t = prop(forest ? "tree_pine_tall" : "tree_dark", forest ? 9 : 7);
-      t.position.set(x, 0, z);
-      t.rotation.y = angle;
-      this.mapRoot.add(t);
-    }
-    dressEnvironment(this);
-    batchEnvironment(this);
-    for (const [i, light] of this.lamps.entries())
-      light.visible = !this.low || i % 2 === 0;
-    if (this.low) this.ambient.intensity = 1.9;
-    this.mapRoot.updateMatrixWorld(true);
-    this.cameraSolids = [];
-    this.mapRoot.traverse((o) => {
-      if (o.isMesh) this.cameraSolids.push(o);
-    });
-    this.cameraRay ||= new T.Raycaster();
-  }
-  preview(character, role, skin, dt, time) {
-    this.loadMap("pinewatch");
-    const key = role + character + skin;
-    if (this.previewKey !== key) {
-      if (this.previewActor) {
-        this.previewActor.dispose();
-        this.scene.remove(this.previewActor.root);
-      }
-      this.previewActor = createActor({ role, character, skin });
-      this.scene.add(this.previewActor.root);
-      this.previewKey = key;
-    }
-    this.previewActor.root.visible = true;
-    const actor = this.previewActor;
-    actor.root.position.set(6, 0, 21);
-    actor.root.rotation.y = -0.5;
-    actor.update(
-      {
-        alive: true,
-        speed: 0,
-        attackAt: -999,
-        hitAt: -999,
-        vaultAt: -999,
-        vaultUntil: 0,
-      },
-      time,
-      dt,
-      false,
+    const home = new T.Mesh(
+      new T.RingGeometry(1.5, 1.65, 64),
+      this.material(0x7edbca, { emissive: 0x7edbca, emissiveIntensity: 1 }),
     );
-    this.camera.position.set(6, 1.5, 17.3);
-    this.camera.lookAt(6, 1.1, 21);
-    this.camera.fov = 45;
-    this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.camera);
-  }
-  update(state, id, yaw, pitch, dt, time, spectateId) {
-    if (this.previewActor) this.previewActor.root.visible = false;
-    this.loadMap(state.mapId);
-    const self = state.players.find((p) => p.id === id),
-      target = state.players.find((p) => p.id === (spectateId || id)) || self;
-    if (!target) return;
-    const renderTime =
-      state.time + Math.max(0, Math.min(0.15, time - state.receivedAt));
-    const known = new Set();
-    for (const p of state.players) {
-      known.add(p.id);
-      let actor = this.actors.get(p.id);
-      const key = p.character + p.skin;
-      if (!actor || actor.key !== key) {
-        if (actor) {
-          actor.dispose();
-          this.scene.remove(actor.root);
+    home.rotation.x = -Math.PI / 2;
+    home.position.set(m.spawn.x, 0.045, m.spawn.z);
+    this.mapRoot.add(home);
+    if (!indoor) {
+      const geo = new T.IcosahedronGeometry(1, 1),
+        mountains = new T.InstancedMesh(
+          geo,
+          this.material(id === "skyworks" ? 0xb8d2d7 : 0xb8b7a6),
+          40,
+        ),
+        matrix = new T.Matrix4();
+      for (let i = 0; i < 40; i++) {
+        const angle = (i * Math.PI * 2) / 40,
+          r = 90 + rng() * 30;
+        matrix.compose(
+          V(Math.cos(angle) * r, -12 + rng() * 5, Math.sin(angle) * r),
+          new T.Quaternion(),
+          V(15 + rng() * 20, 10 + rng() * 22, 15 + rng() * 20),
+        );
+        mountains.setMatrixAt(i, matrix);
+      }
+      this.mapRoot.add(mountains);
+      const clouds = new T.InstancedMesh(
+        new T.SphereGeometry(1, 12, 8),
+        this.material(0xf6eee3, {
+          roughness: 1,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false,
+        }),
+        80,
+      );
+      for (let i = 0; i < 80; i++) {
+        const angle = i * 0.71;
+        matrix.compose(
+          V(Math.sin(angle) * 90, 25 + rng() * 13, Math.cos(angle) * 90),
+          new T.Quaternion(),
+          V(8 + rng() * 10, 1.1 + rng() * 1.5, 4 + rng() * 4),
+        );
+        clouds.setMatrixAt(i, matrix);
+      }
+      this.mapRoot.add(clouds);
+      if (id === "sunset") {
+        for (let i = 0; i < 22; i++) {
+          const angle = (i * Math.PI * 2) / 22,
+            x = Math.cos(angle) * 44,
+            z = Math.sin(angle) * 37;
+          const trunk = this.box(x, 2, z, 0.5, 4, 0.5, 0x9d8571);
+          const leaf = new T.Mesh(
+            new T.IcosahedronGeometry(2, 1),
+            this.material(i % 2 ? 0x9aaa89 : 0xa7b69b),
+          );
+          leaf.position.set(x, 4.5, z);
+          leaf.scale.set(1, 1.3, 1);
+          leaf.castShadow = true;
+          this.mapRoot.add(leaf);
         }
-        actor = createActor(p);
-        actor.key = key;
-        this.actors.set(p.id, actor);
-        this.scene.add(actor.root);
-        actor.root.position.set(p.x, 0, p.z);
+        for (const side of [-1, 1]) {
+          this.box(side * 40, 3, -18, 7, 5, 5, 0xd9bf9d);
+          this.box(side * 40, 5.6, -18, 7.5, 0.2, 5.5, 0x798d84);
+          for (let i = 0; i < 3; i++)
+            this.box(
+              side * 40 - 2 + i * 2,
+              3.4,
+              -27.45,
+              1.1,
+              1.5,
+              0.08,
+              0x536e75,
+            );
+        }
       }
-      actor.root.visible = !(this.first && p.id === target.id && p.alive);
-      actor.root.position.x = T.MathUtils.damp(
-        actor.root.position.x,
-        p.x,
-        20,
-        dt,
-      );
-      actor.root.position.z = T.MathUtils.damp(
-        actor.root.position.z,
-        p.z,
-        20,
-        dt,
-      );
-      actor.root.rotation.y = p.yaw;
-      actor.update(
-        p,
-        renderTime,
-        dt,
-        this.first && p.id === target.id && p.alive,
-      );
-    }
-    for (const [key, a] of this.actors)
-      if (!known.has(key)) {
-        a.dispose();
-        this.scene.remove(a.root);
-        this.actors.delete(key);
+    } else {
+      for (let i = 0; i < 7; i++) {
+        this.box(-24 + i * 8, 8.3, 0, 0.5, 0.25, 49, 0x7f90a1);
+        this.box(-24 + i * 8, 8.1, -2, 2, 0.06, 12, 0xa6dbef, 0, 0, 0, {
+          emissive: 0xa6dbef,
+          emissiveIntensity: 1.8,
+        });
       }
-    for (const task of state.tasks) {
-      const e = this.tasks.get(task.id);
-      const alert = task.alertUntil > state.time;
-      e.lamp.material.color.setHex(
-        alert ? 0xff5533 : task.done ? 0x93d9ac : 0xd6b26a,
-      );
-      e.lamp.material.emissive.setHex(
-        alert ? 0xff5533 : task.done ? 0x93d9ac : 0xd6b26a,
-      );
-      if (e.alert) {
-        e.alert.visible = self.role === "killer" && alert;
-        e.alert.material.opacity = 0.65 + Math.sin(time * 7) * 0.3;
+      for (const [x, z, c] of [
+        [-18, -8, 0xffd0a3],
+        [18, -8, 0xb7cfff],
+        [0, 16, 0xceb2ff],
+      ]) {
+        const l = new T.PointLight(c, 65, 22, 1.4);
+        l.position.set(x, 6, z);
+        l.visible = !this.low || x === 0;
+        this.scene.add(l);
+        this.pointLights.push(l);
       }
-      if (e.screen)
-        e.screen.material.color.setHex(
-          alert ? 0xff6655 : task.done ? 0x81e6aa : 0xffffff,
+      for (let i = 0; i < 3; i++) {
+        const sign = this.label(
+          ["SANDBOX / 01", "MOTION LAB", "AFTER HOURS"][i],
+          5,
         );
-      e.label.visible = false;
-      e.label.material.opacity = task.done
-        ? 0.3
-        : Math.hypot(task.x - target.x, task.z - target.z) < 9
-          ? 1
-          : 0;
-    }
-    for (const p of state.pallets) {
-      const e = this.pallets.get(p.id);
-      e.root.visible = p.state !== "broken";
-      e.model.rotation.x = T.MathUtils.damp(
-        e.model.rotation.x,
-        p.state === "down" ? -Math.PI / 2 : 0,
-        15,
-        dt,
-      );
-    }
-    for (const [key, m] of this.traps)
-      if (!state.traps.some((t) => t.id === key)) {
-        this.scene.remove(m);
-        m.geometry.dispose();
-        m.material.dispose();
-        this.traps.delete(key);
-      }
-    for (const trap of state.traps) {
-      if (!this.traps.has(trap.id)) {
-        const m = new T.Mesh(
-          new T.TorusGeometry(0.4, 0.07, 6, 14),
-          this.mat(0x8e8275, { metalness: 0.5 }),
-        );
-        m.rotation.x = Math.PI / 2;
-        m.position.set(trap.x, 0.08, trap.z);
-        this.scene.add(m);
-        this.traps.set(trap.id, m);
+        sign.position.set(-20 + i * 20, 5, -24.65);
+        this.mapRoot.add(sign);
       }
     }
-    for (const [key, m] of this.projectiles)
-      if (!state.projectiles.some((t) => t.id === key)) {
-        this.scene.remove(m);
-        this.projectiles.delete(key);
-      }
-    for (const b of state.projectiles) {
-      let m = this.projectiles.get(b.id);
-      if (!m) {
-        m = prop("sword", 0.45);
-        this.scene.add(m);
-        this.projectiles.set(b.id, m);
-      }
-      m.position.set(b.x, 1.1, b.z);
-      m.rotation.set(Math.PI / 2, time * 18, 0);
+    // Suspended wrecking ball; visual follows the server's constrained rigid body.
+    const s = m.swing;
+    this.swingMesh = new T.Mesh(
+      new T.SphereGeometry(1.05, 24, 16),
+      this.material(0x536c77, { metalness: 0.5, roughness: 0.4 }),
+    );
+    this.swingMesh.castShadow = true;
+    this.mapRoot.add(this.swingMesh);
+    const stripe = new T.Mesh(
+      new T.TorusGeometry(1.05, 0.08, 8, 40),
+      this.material(0xf4c778),
+    );
+    stripe.rotation.x = Math.PI / 2;
+    this.swingMesh.add(stripe);
+    this.rope = new T.Mesh(
+      new T.CylinderGeometry(0.035, 0.035, 1, 7),
+      this.material(0x485962),
+    );
+    this.mapRoot.add(this.rope);
+    this.mapRoot.updateMatrixWorld(true);
+  }
+  createItem(data) {
+    const group = new T.Group(),
+      body = model(data.asset);
+    group.add(body);
+    group.userData = { kind: "item", id: data.id };
+    const face = new T.Group(),
+      s = ITEMS[data.asset].size,
+      r = Math.min(0.18, Math.max(0.09, s[0] * 0.12));
+    for (const sign of [-1, 1]) {
+      const eye = new T.Mesh(this.eyeGeometry, this.material(0xf6f1e9));
+      eye.scale.setScalar(r);
+      eye.position.set(sign * r * 1.3, s[1] * 0.15, -s[2] / 2 - 0.025);
+      const pupil = new T.Mesh(this.eyeGeometry, this.material(0x20313c));
+      pupil.scale.setScalar(0.47);
+      pupil.position.set(0, 0, -0.83);
+      eye.add(pupil);
+      face.add(eye);
     }
-    const steps =
-      self.role === "killer" && self.trackUntil > state.time
-        ? state.footprints
-        : [];
-    for (let i = 0; i < Math.max(steps.length, this.fp.children.length); i++) {
-      let m = this.fp.children[i];
-      if (!m) {
+    face.visible = !!data.owner;
+    group.add(face);
+    group.userData.face = face;
+    this.scene.add(group);
+    return group;
+  }
+  createPlayer(p) {
+    const body = new T.Group(),
+      mesh = model(p.avatar, 1.1);
+    mesh.rotation.y = Math.PI;
+    body.add(mesh);
+    body.userData = { kind: "player", id: p.id };
+    const limbs = [];
+    for (let i = 0; i < 4; i++) {
+      const geo = this.eyeGeometry,
         m = new T.Mesh(
-          new T.CircleGeometry(0.12, 8),
-          new T.MeshBasicMaterial({
-            color: 0xc88e77,
-            transparent: true,
-            opacity: 0.65,
-          }),
+          geo,
+          this.material(AVATARS[p.avatar].color, { roughness: 0.48 }),
         );
-        m.rotation.x = -Math.PI / 2;
-        this.fp.add(m);
-      }
-      m.visible = i < steps.length;
-      if (m.visible) m.position.set(steps[i].x, 0.025, steps[i].z);
+      m.scale.setScalar(i < 2 ? 0.17 : 0.2);
+      m.castShadow = true;
+      m.userData = { kind: "player", id: p.id };
+      this.scene.add(m);
+      limbs.push(m);
     }
-    const local = target.id === id,
-      viewYaw = local ? yaw : target.yaw,
-      viewPitch = local ? pitch : target.pitch,
-      eyeHeight = target.role === "killer" ? 1.74 : target.crouch ? 0.95 : 1.5;
-    const center = new T.Vector3(
-        target.x,
-        (target.y || 0) + eyeHeight,
-        target.z,
-      ),
+    this.scene.add(body);
+    return { body, limbs };
+  }
+  pose(mesh, data, dt, immediate = false) {
+    const pos = V(data[0], data[1], data[2]),
+      q = new T.Quaternion(data[3], data[4], data[5], data[6]),
+      a = 1 - Math.exp(-20 * dt);
+    if (immediate || mesh.position.distanceTo(pos) > 12)
+      mesh.position.copy(pos);
+    else mesh.position.lerp(pos, a);
+    mesh.quaternion.slerp(q, a);
+  }
+  swing(pose) {
+    if (!pose) return;
+    this.swingMesh.position.set(...pose.slice(0, 3));
+    this.swingMesh.quaternion.fromArray(pose.slice(3));
+    const s = this.world.swing,
+      a = V(s.x, s.y, s.z),
+      b = this.swingMesh.position,
+      d = b.clone().sub(a);
+    this.rope.position.copy(a.clone().add(b).multiplyScalar(0.5));
+    this.rope.scale.y = d.length();
+    this.rope.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+  }
+  preview(avatar, dt, time) {
+    this.loadMap("sunset", 71);
+    if (this.previewKey !== avatar) {
+      if (this.previewCharacter) this.previewCharacter.removeFromParent();
+      this.previewCharacter = model(avatar, 2.3);
+      this.scene.add(this.previewCharacter);
+      this.previewKey = avatar;
+    }
+    this.previewCharacter.visible = true;
+    this.previewCharacter.position.set(5, 1.6, 7);
+    this.previewCharacter.rotation.y = 0.25;
+    this.camera.position.set(12, 6.5, 16);
+    this.camera.lookAt(2, 1.3, 0);
+    this.camera.fov = 50;
+    this.camera.updateProjectionMatrix();
+    if (!this.previewItems.length) {
+      for (const [asset, x, y, z] of [
+        ["chest", 1, 1.2, 5],
+        ["crystal", 8, 0.9, 3],
+        ["tank", -3, 0.9, -1],
+        ["coin", 5, 1.3, 2],
+        ["frog", -3, 0.5, 6],
+        ["slime_pink", 9, 0.8, 8],
+      ]) {
+        const m = model(asset);
+        m.position.set(x, y, z);
+        this.scene.add(m);
+        this.previewItems.push(m);
+      }
+    }
+    for (const m of this.previewItems) m.visible = true;
+    this.swing([
+      this.world.swing.x,
+      this.world.swing.y - this.world.swing.length,
+      this.world.swing.z,
+      0,
+      0,
+      0,
+      1,
+    ]);
+    this.effects.update(dt);
+    this.draw();
+  }
+  update(state, id, yaw, pitch, dt, pointer = { x: 0, y: 0 }) {
+    if (this.previewCharacter) this.previewCharacter.visible = false;
+    for (const m of this.previewItems) m.visible = false;
+    this.loadMap(state.mapId, state.seed);
+    const self = state.players.find((p) => p.id === id);
+    if (!self) return;
+    const present = new Set();
+    for (const o of state.items) {
+      present.add(o.id);
+      let m = this.items.get(o.id);
+      if (!m) {
+        m = this.createItem(o);
+        this.items.set(o.id, m);
+        this.pose(m, o.pose, dt, true);
+        if (state.time - o.bornAt < 1.5)
+          this.effects.burst(o.pose[0], o.pose[1], o.pose[2], 0x9fe9dc, 14, 2);
+      }
+      this.pose(m, o.pose, dt);
+      m.visible = !(this.first && o.owner === id);
+      m.userData.face.visible = !!o.owner;
+    }
+    for (const [key, m] of this.items)
+      if (!present.has(key)) {
+        this.effects.burst(
+          m.position.x,
+          m.position.y,
+          m.position.z,
+          0xb9e8ea,
+          10,
+          1.5,
+        );
+        m.removeFromParent();
+        this.items.delete(key);
+      }
+    const players = new Set();
+    for (const p of state.players) {
+      players.add(p.id);
+      let a = this.players.get(p.id);
+      if (!a) {
+        a = this.createPlayer(p);
+        this.players.set(p.id, a);
+        this.pose(a.body, p.parts[0], dt, true);
+        for (let i = 0; i < 4; i++)
+          this.pose(a.limbs[i], p.parts[i + 1], dt, true);
+      }
+      this.pose(a.body, p.parts[0], dt);
+      for (let i = 0; i < 4; i++) this.pose(a.limbs[i], p.parts[i + 1], dt);
+      const visible = !p.possessed && !(this.first && p.id === id);
+      a.body.visible = visible;
+      for (const l of a.limbs) l.visible = visible;
+    }
+    for (const [key, a] of this.players)
+      if (!players.has(key)) {
+        a.body.removeFromParent();
+        for (const l of a.limbs) l.removeFromParent();
+        this.players.delete(key);
+      }
+    this.swing(state.swing);
+    for (const r of this.pads)
+      r.material.emissiveIntensity = 1.35 + Math.sin(state.time * 2) * 0.25;
+    const controlled = self.possessed
+      ? this.items.get(self.possessed)
+      : this.players.get(id)?.body;
+    if (!controlled) return;
+    const extra = self.possessed
+        ? Math.max(
+            0.6,
+            ITEMS[state.items.find((o) => o.id === self.possessed)?.asset]
+              ?.size[1] /
+              2 +
+              0.45,
+          )
+        : 0.55,
+      rawY = controlled.position.y + extra,
+      teleport = this.cameraPosition.distanceTo(controlled.position) > 18;
+    this.height = followHeight(this.height, rawY, {
+      grounded: self.grounded,
+      ragdoll: self.ragdoll,
+      dt,
+      teleport,
+    });
+    const center = V(controlled.position.x, this.height, controlled.position.z),
+      distance = self.possessed ? 7 : 5.4,
       goal = this.first
         ? center.clone()
         : center
             .clone()
-            .add(
-              new T.Vector3(
-                Math.sin(viewYaw) * this.distance,
-                1.25,
-                Math.cos(viewYaw) * this.distance,
-              ),
-            );
+            .add(V(Math.sin(yaw) * distance, 2.1, Math.cos(yaw) * distance));
     let obstructed = false;
     if (!this.first) {
-      const d = goal.clone().sub(center),
-        distance = d.length();
-      this.cameraRay.set(center, d.normalize());
-      this.cameraRay.near = 0.08;
-      this.cameraRay.far = distance + 0.2;
-      const hit = this.cameraRay.intersectObjects(this.cameraSolids, false)[0];
+      const dir = goal.clone().sub(center),
+        len = dir.length();
+      this.ray.set(center, dir.normalize());
+      this.ray.far = len;
+      const hit = this.ray.intersectObjects(this.solids, false)[0];
       if (hit) {
-        goal.copy(center).addScaledVector(d, Math.max(0.4, hit.distance - 0.3));
+        goal
+          .copy(center)
+          .addScaledVector(dir, Math.max(0.35, hit.distance - 0.25));
         obstructed = true;
       }
     }
-    if (obstructed || this.eye.distanceTo(goal) > 9) this.eye.copy(goal);
-    else this.eye.lerp(goal, 1 - Math.exp(-16 * dt));
-    if (!this.first && this.eye.distanceTo(center) < 0.95)
-      this.actors.get(target.id)?.update(target, renderTime, 0, true);
-    this.camera.position.copy(this.eye);
-    if (this.first) {
-      this.camera.rotation.order = "YXZ";
-      this.camera.rotation.set(viewPitch, viewYaw, 0);
-    } else
+    if (teleport || obstructed) this.cameraPosition.copy(goal);
+    else this.cameraPosition.lerp(goal, 1 - Math.exp(-16 * dt));
+    this.camera.position.copy(this.cameraPosition);
+    if (this.first) this.camera.rotation.set(pitch, yaw, 0);
+    else
       this.camera.lookAt(
         center
           .clone()
-          .add(
-            new T.Vector3(
-              -Math.sin(viewYaw) * 2.5,
-              viewPitch * 2,
-              -Math.cos(viewYaw) * 2.5,
-            ),
-          ),
+          .add(V(-Math.sin(yaw) * 3, Math.sin(pitch) * 5, -Math.cos(yaw) * 3)),
       );
-    this.torch.visible = !!target.flashlight && target.alive;
-    this.torch.position.copy(center);
-    this.torch.target.position
-      .copy(center)
-      .add(
-        new T.Vector3(
-          -Math.sin(viewYaw) * 10,
-          viewPitch * 7,
-          -Math.cos(viewYaw) * 10,
-        ),
-      );
-    this.camera.fov = T.MathUtils.damp(
-      this.camera.fov,
-      target.sprint ? 74 : 66,
-      9,
-      dt,
-    );
+    this.camera.fov = 65;
     this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.camera);
-    if (this.first && target.alive) {
-      this.hands ||= new Hands();
-      this.hands.update(target, renderTime, dt, this.camera.aspect);
-      this.hands.render(this.renderer);
+    if (!this.first && this.camera.position.distanceTo(center) < 1)
+      this.players.get(id).body.visible = false;
+    const selectable = [...this.items.values()].filter(
+      (m) => state.items.find((o) => o.id === m.userData.id)?.owner !== id,
+    );
+    for (const [key, a] of this.players)
+      if (key !== id && a.body.visible) selectable.push(a.body, ...a.limbs);
+    this.pickRay.setFromCamera(pointer, this.camera);
+    this.pickRay.far = 15;
+    const hits = this.pickRay.intersectObjects(
+      [...selectable, ...this.solids],
+      true,
+    );
+    let target = null;
+    if (hits.length) {
+      let node = hits[0].object;
+      while (node && !node.userData.kind) node = node.parent;
+      if (node?.userData.kind) {
+        const distance = controlled.position.distanceTo(node.position);
+        if (distance < 6.1)
+          target = { id: node.userData.id, type: node.userData.kind, distance };
+      }
     }
+    this.target = target;
+    this.highlight.visible = !!target;
+    if (target) {
+      const selected =
+        target.type === "item"
+          ? this.items.get(target.id)
+          : this.players.get(target.id)?.body;
+      if (selected) this.highlight.box.setFromObject(selected);
+    }
+    this.effects.update(dt);
+    this.draw();
+  }
+  clearSession() {
+    for (const m of this.items.values()) m.removeFromParent();
+    this.items.clear();
+    for (const a of this.players.values()) {
+      a.body.removeFromParent();
+      for (const l of a.limbs) l.removeFromParent();
+    }
+    this.players.clear();
+    this.height = NaN;
+    this.highlight.visible = false;
+    this.effects.clear();
+  }
+  draw() {
+    if (this.low) this.renderer.render(this.scene, this.camera);
+    else this.composer.render();
   }
   quality(low) {
     this.low = low;
-    for (const [i, light] of this.lamps.entries())
-      light.visible = !low || i % 2 === 0;
-    this.ambient.intensity = low ? 1.9 : 1.5;
     this.renderer.shadowMap.enabled = !low;
     this.renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.5));
+    for (const l of this.pointLights) l.visible = !low || l.position.x === 0;
     this.resize();
   }
   resize() {
@@ -589,5 +671,6 @@ export class Arena {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.composer.setSize(w, h);
   }
 }

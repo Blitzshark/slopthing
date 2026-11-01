@@ -3,72 +3,79 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Blackout — Credits</title
+  /><title>Borrowed Body — Asset Credits</title
   ><style>
     body {
-      max-width: 760px;
-      margin: 60px auto;
-      padding: 25px;
-      background: #14231f;
-      color: #dbe4d5;
-      font: 16px/1.8 Arial;
+      max-width: 850px;
+      margin: 50px auto;
+      padding: 24px;
+      background: #f5f1e8;
+      color: #263c43;
+      font: 15px/1.8 Arial;
+    }
+    h1 {
+      letter-spacing: -1px;
     }
     a {
-      color: #c5d6ae;
+      color: #537c70;
     }
-  </style>
-  <h1>Model credits</h1>
-  <h2>Restored survivor and FPS hands</h2>
+    ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      padding: 0;
+      list-style: none;
+      gap: 12px;
+    }
+    li {
+      background: #fff8;
+      border-radius: 9px;
+      padding: 12px;
+    }
+    small {
+      color: #758278;
+    }</style
+  ><a href="/">← Back to Borrowed Body</a>
+  <h1>Actual objects. Original creators.</h1>
   <p>
-    The survivor uses the original user-provided
-    <a href="https://poly.pizza/m/AZzoJo1FBm"
-      >Animated Character Base by J-Toastie</a
-    >
-    (HumanTemplate.fbx). The separate first-person model is
-    <a href="https://poly.pizza/m/XdHWM8uSAO">Rigged FPS Arms by J-Toastie</a>
-    (RiggedFpsArms.fbx), from the user's Poly Pizza upload. The supplied
-    archives contain FBX files without a license document; these files are
-    recorded separately from the CC0 library assets, with their original source
-    hashes. Retain the authors' source terms. Survivor walk/run/death/jump
-    motion is baked onto the original skeleton from Quaternius's CC0 worker
-    clips; the original idle is retained.
+    The 23 creature and object models in Borrowed Body were created by
+    <a href="https://poly.pizza/u/Quaternius">Quaternius</a> and published on
+    Poly Pizza under CC0. Models are reused as physics props and possession
+    bodies. The maps, physics appendages, interface, and effects are built for
+    this game.
   </p>
-  <h2>Environment and killer models</h2>
   <p>
-    The following library characters, authored animations, weapons, and
-    environment models are CC0 assets by Kenney and Quaternius. Modified for
-    Blackout. Their public-domain dedication permits reuse and modification.
-  </p>
-  <ul>
-    <li>
-      <a href="https://poly.pizza/m/HMnuH5geEG">Worker — Quaternius</a>
-      (Foreman)
-    </li>
-    <li>
-      <a href="https://poly.pizza/m/y9KWOVG21R"
-        >Hooded Adventurer — Quaternius</a
-      >
-      (Drifter)
-    </li>
-    <li><a href="https://poly.pizza/m/FkzZ6I1zjT">Axe — Quaternius</a></li>
-    <li>
-      <a href="https://kenney.nl/assets/mini-characters"
-        >Mini Characters — Kenney</a
-      >
-      (retained library assets; replaced in version 9.1)
-    </li>
-    <li>
-      <a href="https://kenney.nl/assets/nature-kit">Nature Kit — Kenney</a>
-    </li>
-    <li><a href="https://kenney.nl/assets/space-kit">Space Kit — Kenney</a></li>
-  </ul>
-  <p>
-    Downloaded from the
+    Copies come from the verified
     <a href="https://www.npmjs.com/package/@netforge/asset-library-files"
       >Netforge asset archive, version 0.2.0</a
-    >. Exact source records, creators, and SHA-256 hashes are included in the
-    <a href="/assets/manifest.json">asset manifest</a>. The repository retains
-    the original CC0 dedication and archive license notices in assets/licenses.
+    >. The <a href="/assets/manifest.json">full manifest</a> records each Poly
+    Pizza source page, upstream model URL, creator, license, archive file size,
+    and SHA-256 checksum. Original legal notices are retained in the
+    repository's assets/licenses directory.
   </p>
-  <p><a href="/">Return to Blackout</a></p>
+  <ul id="credits"></ul>
+  <h2>Runtime libraries</h2>
+  <p>
+    <a href="https://threejs.org/">Three.js</a> (MIT) renders the scene.
+    <a href="https://github.com/pmndrs/cannon-es">cannon-es</a> (MIT) simulates
+    rigid bodies, constraints, and collisions on the server.
+  </p>
+  <small>No human character or FPS hand models are used by this sandbox.</small>
+  <script>
+    fetch("/assets/manifest.json")
+      .then((r) => r.json())
+      .then((list) => {
+        for (const a of list) {
+          const li = document.createElement("li"),
+            link = document.createElement("a");
+          link.href = a.sourcePage;
+          link.textContent = a.asset.replaceAll("_", " ");
+          li.append(
+            link,
+            document.createElement("br"),
+            document.createTextNode("Quaternius · CC0"),
+          );
+          document.querySelector("#credits").append(li);
+        }
+      });
+  </script>
 </html>

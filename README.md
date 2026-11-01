@@ -1,36 +1,32 @@
-# Blackout — After Hours
+# Blackout
 
-A real-time asymmetrical horror game set inside a closed shopping mall. One player is **The Shade**; up to four players are survivors. Empty seats are controlled by bots. Select a role, join a public hunt, or create an unlisted room and share its link. There is currently one monster character.
+An original, Forsaken-inspired asymmetric survival game: one physical killer versus four survivors. Bots fill empty seats. The previous shadow creature, mall, darkness abilities, and generated hand models have been replaced.
 
-Survivors win by restoring all five systems. The creature wins by eliminating all four survivors. Each station takes eight seconds of holding E at close range; teammates can work together, and partial progress is shared and retained. Dead survivors spectate living teammates. Results last 14 seconds before the next hunt; the first connected human can advance immediately.
+## Cast
 
-## The Shade
+**The Foreman:** axe attack, Shoulder Rush, floor snares, and Relentless stamina recovery. **The Drifter:** faster blade attacks, Throwing Blade, Blood Trail tracking, and Adrenaline. Each has a separate downloaded rig and authored animation clips.
 
-- **Claw — left mouse:** a short wind-up, 2.35-metre reach, a forward attack arc and line-of-sight checks. Each hit deals 34 damage, with a 1.15-second recovery. Attacking ends Shadow Travel before striking.
-- **1 / Shadow Travel:** requires darkness. Become invisible and move very fast for up to five seconds while remaining in shadow. Exposure to a room light or survivor flashlight ends it. Cooldown: 18 seconds.
-- **2 / Curse of Blinding:** survivors within 12 metres receive eight seconds of dense black distance fog. Cooldown: 24 seconds.
-- **3 / Lights Out:** disables every room light and survivor flashlight for ten seconds. Cooldown: 45 seconds.
-- **Right mouse / Shadow Warp:** travel up to 13 metres in the direction you face. Both departure and destination must be in shadow, and the landing must be walkable. It can cross walls between dark spaces. Cooldown: 12 seconds.
+**Scout:** stamina recovery and a short speed boost. **Medic:** heals nearby survivors. **Mechanic:** faster repairs and temporary Overclock. Original, Night Shift, and Rust outfit tints are available in character selection; these are color variations, not separate mesh skins.
 
-The creature is naturally faster in shadow. Ceiling lights flicker nearby and go out at close range. Light states and shadow membership are computed by the server. The creature has stronger dark vision; survivor visibility drops sharply during Lights Out. Emergency signs and minimal ambient illumination remain for navigation.
+## Rounds
 
-## Survivors
+Five generators are spread across Pinewatch Camp and Ironworks. The rescue timer starts at 3:10. Each completed generator removes 25 seconds; repairing all five or surviving until rescue wins. The killer wins by eliminating all four survivors. Eliminations add 12 seconds, while the last survivor triggers a maximum 65-second final chase. Generators take twelve seconds of base repair effort and retain shared progress. Pallets stun the killer and can be broken with two attacks. Both roles can vault marked obstacles. Maps alternate after each result screen.
 
-WASD/arrows move; Shift sprints; C toggles crouching; hold E to repair; F toggles the flashlight. Sprinting drains stamina, and exhaustion requires recovery before sprinting resumes. Crouching is slower, quieter and fits under low shutters that block the taller creature. You cannot stand up inside a low passage.
+## Controls
 
-The survivor uses the uploaded gun-game **HumanTemplate.fbx by J-Toastie**, preserving the supplied skinned geometry, skeleton and animation. It is normalized to human scale and given utility-clothing vertex colors. The import retains the source SHA-256 in the generated model. Run `npm run import:survivor` to regenerate it from the original source file.
+WASD/arrows move; hold Shift to sprint, C to crouch, E to repair. F drops a nearby pallet, Space vaults, T toggles the survivor flashlight. Q uses the selected survivor skill. Killer attacks use left mouse and abilities use 1/2/3. Click the world to capture the mouse; Escape releases it without opening a pause screen. V switches between third person (default) and first person. First person uses the same animated character body, with its head hidden, rather than detached procedural hands. Dead players can cycle living players with Tab or spectator arrows. Touch controls include movement, drag-to-look, sprint, repair, attacks, abilities, pallets, vaults, and camera mode.
 
-Click or drag to look. Escape releases mouse capture without a resume popup. V switches first/third person; dead survivors can cycle teammates using Tab or the spectator buttons. Touch devices have movement, run, crouch, work, attack, flashlight and power controls. High/Low graphics changes shadows and rendering resolution; it does not remove the curse or change authoritative light rules.
+Choose a character, outfit, display name, and first map. Public matches fill available role slots; private matches create an unlisted six-character room code for friends. Anyone with that code can join. Characters cannot change mid-match. Empty and disconnected seats become bots. There is no account requirement or paid shop. The server owns movement, collision, damage, cooldowns, objectives, stamina, and results. Rooms are in memory; use one Railway instance, with no volume required.
 
-## Multiplayer and bots
+## Models and animation sources
 
-The server owns role assignments, movement, collision, stamina, attacks, damage, repair progress, cooldowns, warp destinations, light states and round results. Hidden monster coordinates are withheld from survivor state packets. Humans replace bot seats; a disconnected player's seat returns to a bot. The monster bot uses line of sight, field of view and sound ranges, with temporary last-known-location memory. Survivors repair stations and flee when they see the creature.
+Actual CC0 GLB models by **Kenney and Quaternius**, including Quaternius models published on Poly Pizza, are checked into `public/assets`. Downloaded from the accessible `@netforge/asset-library-files@0.2.0` archive; the package's executable code is not used. Models use bundled Three.js Meshopt decoding. All five character models include authored idle, walk, run, attack/interact, and death clips, blended with AnimationMixer. The `/credits` page links source pages. `public/assets/manifest.json` records exact files, creators, licenses, distribution, source records, sizes, and SHA-256 hashes. Original notices are retained in `assets/licenses`.
 
-Rooms disappear after their last human disconnects. No accounts or persistent volume are required. Display name and graphics/audio preferences are stored in the browser. An unlisted room is accessible to anyone with its invite link. Use a single Railway instance for the in-memory room directory.
+Environment assets include trees, rocks, tents, campfire, tools, generators, trucks, and machinery. Buildings and gameplay cover are built around these assets. High graphics enables shadows and higher rendering resolution; Low disables shadows and caps pixel density. This is a stylized low-poly game, not a photorealistic asset pack. First-person body animation remains less specialized than a dedicated FPS arm rig.
 
-## Run
+## Run and verify
 
-Use Node 22.13 or newer:
+Node 22.13+:
 
 ```sh
 npm ci
@@ -38,4 +34,4 @@ npm test
 npm start
 ```
 
-The server binds `0.0.0.0`, reads `PORT` (default 3000), serves the game at `/`, and handles WebSockets on the same server. `/health` reports Blackout 8.0.0. The existing Railway start command and health check remain compatible. Model assets and generated art are served locally. Original uploads remain under `assets/source`; source files are not publicly served.
+Open port 3000, or set Railway's `PORT`. `/health` reports version 9.0.0. Railway start command: `npm start`. Tests cover physical combat and obstruction, abilities and cooldowns, stamina, pallets, repairs, map rotation, bot access to every generator on both maps, downloaded asset hashes and skeletal animation, static asset routes, and private-room role isolation.

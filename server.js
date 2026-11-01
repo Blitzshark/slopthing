@@ -1,25 +1,53 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { readFile as readAsync } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { Night } from "./night.js";
+import { Hunt } from "./hunt.js";
+const root = new URL(".", import.meta.url),
+  assetFiles = new Set(
+    JSON.parse(readFileSync(new URL("public/assets/manifest.json", root))).map(
+      (a) => a.file,
+    ),
+  );
 export function createGameServer({ autoTick = true } = {}) {
   const rooms = new Map(),
     clients = new Map();
   const files = new Map([
     ["/", "public/index.html"],
-    ...["game.js", "world.js", "actors.js", "scene.js", "style.css"].map(
-      (p) => ["/" + p, "public/" + p],
-    ),
-    ["/models/survivor.json", "public/models/survivor.json"],
+    ...[
+      "game.js",
+      "world.js",
+      "characters.js",
+      "assets.js",
+      "actors.js",
+      "scene.js",
+      "style.css",
+    ].map((p) => ["/" + p, "public/" + p]),
+    ["/credits", "public/credits.html"],
+    ["/assets/manifest.json", "public/assets/manifest.json"],
     ["/vendor/three.js", "node_modules/three/build/three.module.js"],
     ["/vendor/three.core.js", "node_modules/three/build/three.core.js"],
     [
       "/vendor/skeleton.js",
       "node_modules/three/examples/jsm/utils/SkeletonUtils.js",
     ],
+    [
+      "/vendor/loaders/GLTFLoader.js",
+      "node_modules/three/examples/jsm/loaders/GLTFLoader.js",
+    ],
+    [
+      "/vendor/utils/BufferGeometryUtils.js",
+      "node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+    ],
+    [
+      "/vendor/meshopt_decoder.module.js",
+      "node_modules/three/examples/jsm/libs/meshopt_decoder.module.js",
+    ],
   ]);
+  for (const name of assetFiles)
+    files.set("/assets/" + name, "public/assets/" + name);
   const server = createServer(async (req, res) => {
     const path = req.url?.split("?")[0];
     if (path === "/health") {
@@ -31,7 +59,7 @@ export function createGameServer({ autoTick = true } = {}) {
         JSON.stringify({
           ok: true,
           game: "Blackout",
-          version: "8.0.0",
+          version: "9.0.0",
           rooms: rooms.size,
         }),
       );
@@ -42,7 +70,7 @@ export function createGameServer({ autoTick = true } = {}) {
       return res.end("Not found");
     }
     try {
-      const data = await readFile(new URL(file, import.meta.url));
+      const data = await readAsync(new URL(file, root));
       res.writeHead(200, {
         "Content-Type": file.endsWith(".html")
           ? "text/html; charset=utf-8"
@@ -50,7 +78,9 @@ export function createGameServer({ autoTick = true } = {}) {
             ? "text/css"
             : file.endsWith(".json")
               ? "application/json"
-              : "text/javascript",
+              : file.endsWith(".glb")
+                ? "model/gltf-binary"
+                : "text/javascript",
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       });
@@ -82,11 +112,11 @@ export function createGameServer({ autoTick = true } = {}) {
         if (++s.count > 75) return;
         const m = JSON.parse(raw);
         if (m.type === "join" && !s.room) {
-          const role = m.role === "monster" ? "monster" : "survivor";
+          const role = m.role === "killer" ? "killer" : "survivor";
           let room;
           if (m.room) {
             room = rooms.get(String(m.room).toUpperCase());
-            if (!room) throw Error("Room not found. Create a new hunt.");
+            if (!room) throw Error("Room not found. Create a new match.");
           } else if (!m.fresh)
             room = [...rooms.values()].find(
               (r) =>
@@ -98,11 +128,14 @@ export function createGameServer({ autoTick = true } = {}) {
             );
           if (!room) {
             if (rooms.size >= 60) throw Error("Servers are busy.");
-            room = new Night(randomBytes(3).toString("hex").toUpperCase());
+            room = new Hunt(
+              randomBytes(3).toString("hex").toUpperCase(),
+              m.map === "ironworks" ? "ironworks" : "pinewatch",
+            );
             room.private = !!m.private;
             rooms.set(room.code, room);
           }
-          const p = room.join(s.id, m.name, role);
+          const p = room.join(s.id, m.name, role, m.character, m.skin);
           s.room = room;
           send(ws, { type: "joined", id: s.id, role: p.role, code: room.code });
         }
@@ -139,18 +172,7 @@ export function createGameServer({ autoTick = true } = {}) {
         const events = room.events.splice(0);
         for (const [ws, s] of clients)
           if (s.room === room)
-            send(ws, {
-              type: "state",
-              ...room.snapshot(s.id),
-              events: events.filter(
-                (e) =>
-                  !(
-                    e.type === "warp" &&
-                    room.monster.hidden &&
-                    room.players.get(s.id)?.role === "survivor"
-                  ),
-              ),
-            });
+            send(ws, { type: "state", ...room.snapshot(s.id), events });
       }
   }
   const timer = autoTick ? setInterval(tick, 1000 / 30) : null;

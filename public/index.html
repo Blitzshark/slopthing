@@ -3,179 +3,102 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Blackout</title>
     <link rel="icon" href="data:," />
-    <title>BLACKOUT — After Hours</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
       { "imports": { "three": "/vendor/three.js" } }
     </script>
   </head>
   <body>
-    <canvas id="world" aria-label="Northgate mall horror arena"></canvas>
-    <div id="grain"></div>
-    <div id="shade-overlay"></div>
-    <div id="blindness" hidden></div>
-    <div id="hit-overlay"></div>
-    <header>
-      <a class="brand" href="/">B<span> / </span>AFTER HOURS</a
-      ><span id="network-status">ONE CREATURE. FOUR SURVIVORS.</span>
-      <div class="header-actions">
-        <button id="quality">HIGH GRAPHICS</button
-        ><button id="sound">SOUND ON</button
-        ><button id="leave" hidden>LEAVE HUNT</button>
-      </div>
-    </header>
-    <section id="menu">
-      <span class="eyebrow">NORTHGATE MALL · 02:13 A.M.</span>
+    <canvas id="world"></canvas>
+    <main id="menu">
+      <div class="eyebrow">ONE KILLER. FOUR SURVIVORS.</div>
       <h1>BLACKOUT</h1>
-      <p class="tagline">The lights won’t save you forever.</p>
       <p class="intro">
-        One creature hunts in the dark.<br />Four survivors restore the mall
-        before it finds them.
+        Keep moving. Restore the generators. Survive until rescue.
       </p>
-      <div class="role-choices">
-        <button class="role selected" data-role="survivor">
-          <span>01 / SURVIVE</span><strong>SURVIVOR</strong
-          ><small
-            >Restore five systems. Stay together. Keep moving.</small
-          ></button
-        ><button class="role" data-role="monster">
-          <span>02 / HUNT</span><strong>THE SHADE</strong
-          ><small>Own the shadows. Cut the power. Leave no survivors.</small>
-        </button>
+      <div class="tabs">
+        <button id="survivor" class="selected">Survivor</button
+        ><button id="killer">Killer</button>
       </div>
-      <div id="role-description">
-        Sprint to escape, crouch through shutters and use your flashlight to
-        expose the creature.
-      </div>
-      <div class="join-fields">
+      <label>CHARACTER<select id="character"></select></label>
+      <p id="description"></p>
+      <label>OUTFIT<select id="skin"></select></label>
+      <div class="row">
         <label
-          >DISPLAY NAME<input
-            id="name"
-            value="Wanderer"
-            maxlength="18"
-            autocomplete="nickname" /></label
+          >NAME<input id="name" maxlength="18" placeholder="Player" /></label
         ><label
-          >FRIEND ROOM <small>OPTIONAL</small
-          ><input
+          >FIRST MAP<select id="map">
+            <option value="pinewatch">Pinewatch Camp</option>
+            <option value="ironworks">Ironworks</option>
+          </select></label
+        >
+      </div>
+      <div class="row">
+        <label
+          >FRIEND ROOM<input
             id="room"
             maxlength="6"
-            placeholder="ABC123"
-            autocomplete="off"
-        /></label>
+            placeholder="Optional code" /></label
+        ><label class="check"
+          ><input type="checkbox" id="private" /> Private match</label
+        >
       </div>
-      <label class="private"
-        ><input type="checkbox" id="private" /> CREATE AN UNLISTED HUNT FOR
-        FRIENDS</label
-      ><button id="play" class="primary">ENTER THE MALL <span>→</span></button>
-      <p id="menu-error" role="alert"></p>
-      <small class="menu-note"
-        >Empty seats are filled by bots. Invite a friend into either
-        role.</small
-      >
-    </section>
-    <main id="hud" hidden>
-      <div class="match-top">
-        <span id="round-label">HUNT 01</span>
-        <div id="task-count">0 / 5 SYSTEMS RESTORED</div>
-        <button id="invite">ROOM <b id="room-code"></b> · COPY INVITE</button>
-      </div>
-      <aside id="task-list"></aside>
-      <aside id="roster"></aside>
-      <div id="power-outage" hidden>LIGHTS OUT <b id="outage-time"></b></div>
-      <div id="curse-notice" hidden>
-        CURSE OF BLINDING <b id="curse-time"></b>
-      </div>
-      <div id="countdown" hidden>
-        <span>THE HUNT BEGINS IN</span><strong id="countdown-value"></strong>
-      </div>
-      <div id="reticle">+</div>
-      <div id="interaction" hidden>
-        <span id="interaction-key">HOLD E</span>
-        <div>
-          <strong id="interaction-name"></strong
-          ><small id="interaction-progress"></small>
-        </div>
-        <div class="progress-track"><i id="interaction-fill"></i></div>
-      </div>
-      <div id="survivor-hud">
-        <div class="survivor-stats">
-          <span id="health">100 <small>HP</small></span>
-          <div class="stamina-label">
-            <span id="movement-state">STAMINA</span
-            ><b id="stamina-value">100</b>
-          </div>
-          <div class="stamina-track"><i id="stamina-fill"></i></div>
-        </div>
-        <span id="torch-state">FLASHLIGHT ON · F</span>
-      </div>
-      <div id="monster-hud" hidden>
-        <div class="shadow-status">
-          <i id="shadow-dot"></i><span id="shadow-label">IN SHADOW</span
-          ><small id="travel-status"></small>
-        </div>
-        <div class="abilities">
-          <button data-power="travel">
-            <kbd>1</kbd>
-            <div>
-              <strong>SHADOW TRAVEL</strong
-              ><small id="travel-cooldown">READY</small>
-            </div>
-            <i></i></button
-          ><button data-power="curse">
-            <kbd>2</kbd>
-            <div>
-              <strong>CURSE OF BLINDING</strong
-              ><small id="curse-cooldown">READY</small>
-            </div>
-            <i></i></button
-          ><button data-power="blackout">
-            <kbd>3</kbd>
-            <div>
-              <strong>LIGHTS OUT</strong
-              ><small id="blackout-cooldown">READY</small>
-            </div>
-            <i></i>
-          </button>
-        </div>
-        <div class="attack-controls">
-          <span>LMB <b>CLAW</b> <small id="claw-status"></small></span
-          ><button data-power="warp">
-            RMB <b>SHADOW WARP</b> <small id="warp-cooldown">READY</small>
-          </button>
-        </div>
-      </div>
-      <div id="spectating" hidden>
-        <span id="spectating-label"></span>
-        <div>
-          <button id="previous-spectator">←</button
-          ><button id="spectator-camera">FIRST PERSON · V</button
-          ><button id="next-spectator">→</button>
-        </div>
-      </div>
-      <footer id="controls"></footer>
-      <div id="result" hidden>
-        <span id="result-eyebrow"></span>
-        <h2 id="result-title"></h2>
-        <p id="result-reason"></p>
-        <small id="reset-timer"></small><button id="restart">NEXT HUNT</button>
-      </div>
-      <div id="mobile" hidden>
-        <div class="dpad">
-          <button data-key="KeyW">↑</button><button data-key="KeyA">←</button
-          ><button data-key="KeyS">↓</button><button data-key="KeyD">→</button>
-        </div>
-        <div class="mobile-actions">
-          <button id="touch-run">RUN</button
-          ><button id="touch-crouch">CROUCH</button
-          ><button id="touch-work">HOLD E</button
-          ><button id="touch-claw">CLAW</button
-          ><button id="touch-torch">F</button>
-        </div>
-      </div>
+      <button id="play" class="primary" disabled>Preparing characters…</button>
+      <p id="notice" role="status"></p>
+      <footer>
+        <button id="graphics">Graphics: High</button
+        ><a href="/credits" target="_blank">Model credits</a><span>9.0</span>
+      </footer>
     </main>
-    <div id="toast" role="status"></div>
-    <div class="version">BLACKOUT / THE SHADE / 8.0.0</div>
+    <section id="hud" hidden>
+      <header>
+        <div id="round"></div>
+        <strong id="timer"></strong>
+        <div id="roomCode"></div>
+      </header>
+      <div id="objectives"></div>
+      <aside id="roster"></aside>
+      <div id="crosshair">·</div>
+      <div id="prompt"></div>
+      <div id="status"></div>
+      <div id="bottom">
+        <div id="vitals"></div>
+        <div id="abilities"></div>
+        <div id="controls">
+          WASD Move · Shift Sprint · C Crouch · E Repair · F Pallet · Space
+          Vault · V Camera · T Flashlight · Esc Mouse
+        </div>
+      </div>
+      <div id="result" hidden></div>
+      <div id="spectate" hidden>
+        <button id="previous">←</button><span id="watching"></span
+        ><button id="next">→</button>
+      </div>
+      <button id="leave">Leave match</button>
+    </section>
+    <div id="mobile">
+      <div id="pad">
+        <button data-key="KeyW">▲</button>
+        <div>
+          <button data-key="KeyA">◀</button><button data-key="KeyS">▼</button
+          ><button data-key="KeyD">▶</button>
+        </div>
+      </div>
+      <div id="touchActions">
+        <button data-key="ShiftLeft">Run</button
+        ><button data-key="KeyE">Repair</button
+        ><button data-action="attack">Attack</button
+        ><button data-key="KeyC">Crouch</button
+        ><button data-key="KeyT">Light</button><button data-key="KeyQ">Q</button
+        ><button data-key="Digit1">1</button><button data-key="Digit2">2</button
+        ><button data-key="Digit3">3</button
+        ><button data-key="Space">Vault</button
+        ><button data-key="KeyF">Pallet</button
+        ><button data-key="KeyV">View</button>
+      </div>
+    </div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

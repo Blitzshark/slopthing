@@ -1,3 +1,13 @@
+# 9.0.0 — Blackout: physical killers
+
+- Replaced the shadow creature and mall with a physical killer survival game.
+- Added Foreman and Drifter killer kits; Scout, Medic, and Mechanic survivor kits.
+- Imported licensed Kenney/Quaternius character rigs, authored animations, weapons, and environment assets; published source credits and checksums.
+- Rebuilt the maps as Pinewatch Camp and Ironworks, with multiple routes, indoor objectives, cover, pallets, and vaults.
+- Added rescue countdown, generator time reductions, final-survivor chase, and map rotation.
+- Default third-person camera, shared animated first-person body, character previews, outfit tints, and role-specific ability UI.
+- Retained friend room codes and bot backfill; removed the old procedural hand and monster visuals.
+
 # Changelog
 
 ## 8.0.0 — Blackout: The Shade

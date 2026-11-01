@@ -1,0 +1,415 @@
+[
+  {
+    "file": "mini_male_a.glb",
+    "bytes": 76676,
+    "sha256": "d3ddd36feb5b27ceec4117cc264bd52343632b965298cd14d195c9cee11c430b",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_mini_characters",
+      "path": "Models/GLB format/character-male-a.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/mini-characters"
+  },
+  {
+    "file": "mini_male_c.glb",
+    "bytes": 78416,
+    "sha256": "1c2877e852de73300f0da1e5f15615fc71f7506bb37baabd4ffa00403c6e3b94",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_mini_characters",
+      "path": "Models/GLB format/character-male-c.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/mini-characters"
+  },
+  {
+    "file": "mini_female_b.glb",
+    "bytes": 76944,
+    "sha256": "d116f74b076892e10e5375a2eaf0a9bb92e0392f88071e25b6a62ccb387b830c",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_mini_characters",
+      "path": "Models/GLB format/character-female-b.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/mini-characters"
+  },
+  {
+    "file": "worker.glb",
+    "bytes": 188768,
+    "sha256": "ba034a087e5f26c43da0f8213dd3cb5cbcee057bf195fde4f66f5aa2951b7727",
+    "creator": "Quaternius (quaternius.com)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/3746be88-6799-4817-929b-6bc067c47caa.glb",
+      "page": "https://poly.pizza/m/HMnuH5geEG",
+      "sha256": "dad8fa3ca2bc7760892f9ff47f544941179e50acb2aa772cf9f035154a37fc58"
+    },
+    "sourcePage": "https://poly.pizza/m/HMnuH5geEG"
+  },
+  {
+    "file": "hooded_adventurer.glb",
+    "bytes": 569028,
+    "sha256": "d57645bdecd71a4dbd9a6113835711cd79ada3a4b73f81a5c86bbe14e86cc4cf",
+    "creator": "Quaternius (quaternius.com)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/3186b8e9-afd5-4d48-846c-b2b530cd23e2.glb",
+      "page": "https://poly.pizza/m/y9KWOVG21R",
+      "sha256": "703d20f529f7bc46763c4abc59db7df636d1a018e74e348c53341b4a1083608b"
+    },
+    "sourcePage": "https://poly.pizza/m/y9KWOVG21R"
+  },
+  {
+    "file": "axe.glb",
+    "bytes": 26780,
+    "sha256": "31fc17e216afbf42e724c7ece11e43a95986249e02ffe3c8c773cc64fb30ff6f",
+    "creator": "Quaternius (quaternius.com)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/ce6585dc-980a-4fc5-a496-78a6fab47167.glb",
+      "page": "https://poly.pizza/m/FkzZ6I1zjT",
+      "sha256": "eb8d33717a7feb625b3ab17dc42421d2794c07aa27db786cb6525d601bda07b9"
+    },
+    "sourcePage": "https://poly.pizza/m/FkzZ6I1zjT"
+  },
+  {
+    "file": "sword.glb",
+    "bytes": 18492,
+    "sha256": "00d8447572722530f2ca1e56fc03eba19fa191d5ac070f8330504e44647b5dcc",
+    "creator": "Quaternius (quaternius.com)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/65837148-8c3c-42d5-9ce7-c55f9295cc7e.glb",
+      "page": "https://poly.pizza/m/9lLmH8Et4K",
+      "sha256": "ebf6a37a1570d3c01822f3e65ae3dca76a76fcc1943ed33bdcd90dc75329218a"
+    },
+    "sourcePage": "https://poly.pizza/m/9lLmH8Et4K"
+  },
+  {
+    "file": "bat.glb",
+    "bytes": 104268,
+    "sha256": "5b3435752abf9f11b131161418ad3b2d13cb118e9fd801d6ddc723981b71cc26",
+    "creator": "Quaternius (quaternius.com)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/4ae13ae9-c257-41ed-86b5-1b4760924ebc.glb",
+      "page": "https://poly.pizza/m/hNO9XvjlKa",
+      "sha256": "ff20d0c0d68be4ed4ba3a402b8ceaeaf54de5d0c9dc3968117749214aee63c9b"
+    },
+    "sourcePage": "https://poly.pizza/m/hNO9XvjlKa"
+  },
+  {
+    "file": "generator.glb",
+    "bytes": 9844,
+    "sha256": "773d7547a6674552930d9d16599ecdf9c16a0e8af39f4ff81509d0123d044620",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_space_kit",
+      "path": "Models/GLTF format/machine_generator.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/space-kit"
+  },
+  {
+    "file": "generator_large.glb",
+    "bytes": 6344,
+    "sha256": "9a51c2b5bd1f69ec9902cbcae8882cde9241016b38f75b0db760b462e1355597",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_space_kit",
+      "path": "Models/GLTF format/machine_generatorLarge.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/space-kit"
+  },
+  {
+    "file": "tree_pine.glb",
+    "bytes": 6140,
+    "sha256": "29abd5450f000b0e7b2580f9b3a32d8ab2f74dc1b2c8ec2d2fcaa5942d61e19a",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/tree_pineDefaultA.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "tree_pine_tall.glb",
+    "bytes": 4968,
+    "sha256": "af4a0ea29ad3463c82b973698febb4d686de0dbd7a55b45cdf727d1d9ea215fd",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/tree_pineTallA_detailed.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "tree_dark.glb",
+    "bytes": 4680,
+    "sha256": "4e7cf3d344724190bc81dc459fffcd5e15c291825980a744c4de4f4a40502a1b",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/tree_default_dark.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "rock_large.glb",
+    "bytes": 4256,
+    "sha256": "2c9d61bc3d1f491938f40d77feec60cae889eaefdc1490e27deae999ec4668db",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/rock_largeA.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "rock_small.glb",
+    "bytes": 3168,
+    "sha256": "44d67e6ae2dd8d46b66e4fb3ee0fb78678c3b1639aab4f53f0227e26c74bb644",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/rock_smallA.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "rock_tall.glb",
+    "bytes": 5880,
+    "sha256": "1b7c06187c64ccbd5dfee1e020dd0f3943401c0f1a6f31098d76e59bcd737d45",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/rock_tallA.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "bush.glb",
+    "bytes": 2588,
+    "sha256": "682a79f4df51bbf91879c0824b1eb6b059780eb16df6e8bca43207902724884a",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/plant_bush.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "bush_large.glb",
+    "bytes": 3180,
+    "sha256": "3866b5d14340c37865e38d5f648f7e77da6a64d92cb0802d357f8f1441b01dff",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/plant_bushLarge.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "tent.glb",
+    "bytes": 5500,
+    "sha256": "6645843458414744e0e130d83ff8ef3c1a8a20e1b1f93420d594b8a34f7d78e3",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/tent_detailedOpen.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "log.glb",
+    "bytes": 4248,
+    "sha256": "9fe589fdeb55383aea1441017ab878e1dcac73b5d11abf31b65b7bec018321d6",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/log_large.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "stump.glb",
+    "bytes": 3756,
+    "sha256": "578837811cd269a4728b6dc6717c61e42111f3b33657e2ea4748748f7c2fe05c",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/stump_round.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "barrel.glb",
+    "bytes": 3644,
+    "sha256": "98dc9342b229763a076021bdf69bd2caa51e5acb47d066624c24546b72103bd1",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_space_kit",
+      "path": "Models/GLTF format/barrel.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/space-kit"
+  },
+  {
+    "file": "barrels.glb",
+    "bytes": 6692,
+    "sha256": "8d79e2200088abdaf8282c61db69abec1d566fe9191e117def0906c0b01c87cb",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_space_kit",
+      "path": "Models/GLTF format/barrels.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/space-kit"
+  },
+  {
+    "file": "crate.glb",
+    "bytes": 23728,
+    "sha256": "65ccc2829b6da1ca6b16155ad0558cb4391e1a8db9e6d4eb7f87113164ca57e2",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_blaster_kit",
+      "path": "Models/GLB format/crate-medium.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/blaster-kit"
+  },
+  {
+    "file": "fence.glb",
+    "bytes": 3528,
+    "sha256": "3ceb7f51e1f38431f10b489685a7b0e6f5618b31786a000f4cfd9e9b9c387f43",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/fence_simple.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "campfire.glb",
+    "bytes": 5404,
+    "sha256": "d5e2868856f2f96a678b7f512235eaec9a9fe77904b24b8b20f38368c31ed148",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/campfire_stones.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "truck_flat.glb",
+    "bytes": 33648,
+    "sha256": "c1fbbd0461229c943e285f528b86163960b71d6c395bcc7e7eca7cce2c4f549b",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_car_kit",
+      "path": "Models/GLB format/truck-flat.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/car-kit"
+  },
+  {
+    "file": "hangar.glb",
+    "bytes": 7124,
+    "sha256": "a133bcc51ad4899978b4f8bf459c7a7457181f069a4a16ac7403b1d380abfd4c",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_space_kit",
+      "path": "Models/GLTF format/hangar_roundA.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/space-kit"
+  },
+  {
+    "file": "digger.glb",
+    "bytes": 49788,
+    "sha256": "5034418fa74fb1373b061499d0c3a69b94bc9c97ae53a8063dbfbc09786d89d7",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_car_kit",
+      "path": "Models/GLB format/tractor-shovel.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/car-kit"
+  },
+  {
+    "file": "column_broken.glb",
+    "bytes": 4224,
+    "sha256": "00b31388bdb4f5dcb0a3f7a0b3087035facacc09cdfa3f6d88b17276d244c0f1",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/statue_columnDamaged.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "column.glb",
+    "bytes": 5508,
+    "sha256": "ffce96e3ed0cdc74910537ce77e4a435694ad21fae02c9558d041d8020f05a39",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/statue_column.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  }
+]

@@ -1,13 +1,12 @@
 {
   "name": "blackout",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test",
-    "import:survivor": "node scripts/import-survivor.mjs"
+    "test": "node --test"
   },
   "engines": {
     "node": ">=22.13.0"

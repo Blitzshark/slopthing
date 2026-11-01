@@ -1,483 +1,219 @@
-import { POWERS, STATIONS, warpDestination } from "./world.js";
-import { loadSurvivor } from "./actors.js";
-import { Mall } from "./scene.js";
+import { Arena } from "./scene.js";
+import { loadAssets } from "./assets.js";
+import { KILLERS, SURVIVORS, SKINS, getCharacter } from "./characters.js";
 const $ = (id) => document.getElementById(id),
-  canvas = $("world"),
-  mall = new Mall(canvas);
+  arena = new Arena($("world")),
+  keys = new Set();
+let audio;
+function sound(event) {
+  if (!audio || audio.state !== "running") return;
+  const p = self();
+  if (!p) return;
+  const owner = state.players.find(
+    (q) => q.id === (event.owner || event.target),
+  );
+  const dist = owner ? Math.hypot(owner.x - p.x, owner.z - p.z) : 0;
+  if (dist > 20) return;
+  const frequencies = {
+    step: 75,
+    swing: 140,
+    hit: 53,
+    generator: 620,
+    pallet: 90,
+    break: 65,
+    snare: 290,
+    stun: 230,
+    ability: 340,
+  };
+  const hz = frequencies[event.type];
+  if (!hz) return;
+  const osc = audio.createOscillator(),
+    gain = audio.createGain();
+  osc.type = event.type === "generator" ? "sine" : "triangle";
+  osc.frequency.setValueAtTime(hz, audio.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(
+    hz * 0.45,
+    audio.currentTime + 0.13,
+  );
+  gain.gain.setValueAtTime(
+    0.06 * Math.max(0, 1 - dist / 20),
+    audio.currentTime,
+  );
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.16);
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  osc.start();
+  osc.stop(audio.currentTime + 0.18);
+}
 let role = "survivor",
-  socket,
+  ready = false,
+  ws,
   id,
   state,
-  playing = false,
-  joining = false,
-  keys = {},
-  crouch = false,
   yaw = 0,
   pitch = 0,
-  last = performance.now() / 1000,
-  time = last,
-  sendAt = 0,
-  toastUntil = 0,
-  locked = false,
+  last = performance.now(),
+  sent = 0,
+  spectateId,
   drag = null,
-  first = true,
-  low = false,
-  muted = false,
-  spectate = null,
-  lastRound = 0,
-  attackHeld = false,
-  attackAt = 0,
-  audio,
-  drone,
-  droneGain,
-  lastHeartbeat = 0;
-const assets = loadSurvivor();
-assets.catch(() => {});
-try {
-  $("name").value = localStorage.getItem("blackout.name") || "Wanderer";
-  low = localStorage.getItem("blackout.low") === "1";
-  muted = localStorage.getItem("blackout.muted") === "1";
-} catch {}
-$("room").value = new URLSearchParams(location.search).get("room") || "";
-mall.quality(low);
-$("quality").textContent = low ? "LOW GRAPHICS" : "HIGH GRAPHICS";
-$("sound").textContent = muted ? "SOUND OFF" : "SOUND ON";
-function toast(text) {
-  $("toast").textContent = text;
-  toastUntil = performance.now() / 1000 + 3.4;
+  low = localStorage.getItem("blackout-low") === "true";
+arena.quality(low);
+$("name").value = localStorage.getItem("blackout-name") || "";
+function choices() {
+  const defs = role === "killer" ? KILLERS : SURVIVORS;
+  $("character").innerHTML = Object.entries(defs)
+    .map(([key, d]) => `<option value="${key}">${d.name}</option>`)
+    .join("");
+  describe();
 }
-function send(data) {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data));
+function describe() {
+  $("description").textContent = (role === "killer" ? KILLERS : SURVIVORS)[
+    $("character").value
+  ].description;
 }
-function choose(value) {
-  role = value;
-  for (const b of document.querySelectorAll("[data-role]"))
-    b.classList.toggle("selected", b.dataset.role === role);
-  $("role-description").textContent =
-    role === "monster"
-      ? "1 · Shadow Travel. 2 · Curse of Blinding. 3 · Lights Out. Right mouse warps between shadows."
-      : "Sprint to escape, crouch through shutters and use your flashlight to expose the creature.";
-}
-for (const b of document.querySelectorAll("[data-role]"))
-  b.onclick = () => choose(b.dataset.role);
-function startAudio() {
-  if (muted) return;
-  try {
-    audio ??= new AudioContext();
-    audio.resume();
-    if (!drone) {
-      drone = audio.createOscillator();
-      droneGain = audio.createGain();
-      drone.type = "sine";
-      drone.frequency.value = 48;
-      droneGain.gain.value = 0.012;
-      drone.connect(droneGain).connect(audio.destination);
-      drone.start();
-    }
-  } catch {}
-}
-function sound(type, distance = 0) {
-  if (muted) return;
-  try {
-    startAudio();
-    if (!audio) return;
-    const osc = audio.createOscillator(),
-      gain = audio.createGain(),
-      now = audio.currentTime;
-    osc.type = ["claw", "hit", "step"].includes(type) ? "triangle" : "sine";
-    const freq =
-      {
-        step: 75,
-        claw: 110,
-        hit: 52,
-        warp: 180,
-        curse: 90,
-        blackout: 48,
-        task: 370,
-        heartbeat: 48,
-      }[type] || 130;
-    osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(
-      type === "task" ? 550 : 30,
-      now + 0.22,
-    );
-    const volume =
-      type === "step" ? 0.025 : type === "heartbeat" ? 0.035 : 0.065;
-    gain.gain.setValueAtTime(volume * Math.max(0, 1 - distance / 18), now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(now);
-    osc.stop(now + 0.32);
-  } catch {}
-}
-async function join() {
-  if (joining) return;
-  joining = true;
-  $("play").disabled = true;
-  $("play").firstChild.textContent = "ENTERING… ";
-  $("menu-error").textContent = "";
-  try {
-    await assets;
-    startAudio();
-    socket = new WebSocket(
-      (location.protocol === "https:" ? "wss://" : "ws://") + location.host,
-    );
-    socket.onopen = () =>
-      send({
-        type: "join",
-        name: $("name").value,
-        role,
-        room: $("room").value.trim().toUpperCase(),
-        fresh: $("private").checked,
-        private: $("private").checked,
-      });
-    socket.onmessage = (e) => {
-      const data = JSON.parse(e.data);
-      if (data.type === "error") {
-        if (!playing) {
-          $("menu-error").textContent = data.message;
-          joining = false;
-          $("play").disabled = false;
-          $("play").firstChild.textContent = "ENTER THE MALL ";
-          socket.close();
-        } else toast(data.message);
-        return;
-      }
-      if (data.type === "joined") {
-        id = data.id;
-        role = data.role;
-        playing = true;
-        joining = false;
-        state = null;
-        lastRound = 0;
-        spectate = null;
-        keys = {};
-        crouch = false;
-        mall.setRole(role);
-        mall.first = true;
-        first = true;
-        document.body.classList.add("playing");
-        document.body.classList.toggle("monster", role === "monster");
-        $("menu").hidden = true;
-        $("hud").hidden = false;
-        $("leave").hidden = false;
-        $("room-code").textContent = data.code;
-        $("network-status").textContent =
-          role === "monster"
-            ? "THE SHADE / HUNT THEM ALL"
-            : "SURVIVOR / RESTORE FIVE SYSTEMS";
-        $("controls").textContent =
-          role === "monster"
-            ? "WASD MOVE · 1 / 2 / 3 POWERS · LMB CLAW · RMB WARP · V CAMERA"
-            : "WASD MOVE · SHIFT SPRINT · C CROUCH · HOLD E TASK · F FLASHLIGHT · V CAMERA";
-        history.replaceState(null, "", "?room=" + data.code);
-        try {
-          localStorage.setItem("blackout.name", $("name").value);
-        } catch {}
-      }
-      if (data.type === "state") {
-        data.receivedAt = performance.now() / 1000;
-        state = data;
-        const me = state.players.find((p) => p.id === id);
-        if (state.round !== lastRound) {
-          lastRound = state.round;
-          yaw = me?.yaw || 0;
-          pitch = 0;
-          crouch = false;
-          spectate = null;
-          keys = {};
-        }
-        for (const event of data.events || []) handle(event);
-        hud();
-      }
-    };
-    socket.onclose = () => {
-      if (playing) {
-        leave();
-        toast("Disconnected from the hunt.");
-      } else {
-        joining = false;
-        $("play").disabled = false;
-        $("play").firstChild.textContent = "ENTER THE MALL ";
-      }
-    };
-    socket.onerror = () => {
-      $("menu-error").textContent = "Could not reach the server. Try again.";
-      joining = false;
-      $("play").disabled = false;
-    };
-  } catch (e) {
-    joining = false;
-    $("play").disabled = false;
-    $("play").firstChild.textContent = "ENTER THE MALL ";
-    $("menu-error").textContent =
-      "Could not load the survivor model. Please reload.";
-    console.error(e);
-  }
-}
-$("play").onclick = join;
-function leave() {
-  const old = socket;
-  socket = null;
-  playing = false;
-  joining = false;
-  old?.close();
-  state = null;
-  keys = {};
-  attackHeld = false;
-  document.exitPointerLock?.();
-  $("menu").hidden = false;
-  $("hud").hidden = true;
-  $("leave").hidden = true;
-  $("blindness").hidden = true;
-  $("hit-overlay").style.opacity = 0;
-  $("play").disabled = false;
-  $("play").firstChild.textContent = "ENTER THE MALL ";
-  $("network-status").textContent = "ONE CREATURE. FOUR SURVIVORS.";
-  document.body.classList.remove("playing", "monster");
-  history.replaceState(null, "", "/");
-}
-$("leave").onclick = leave;
-$("invite").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    toast("Invite link copied. Friends can choose an open role.");
-  } catch {
-    toast("Share room " + state.code);
-  }
-};
-$("quality").onclick = () => {
+for (const r of ["survivor", "killer"])
+  $(r).onclick = () => {
+    role = r;
+    for (const x of ["survivor", "killer"])
+      $(x).classList.toggle("selected", x === r);
+    choices();
+  };
+$("character").onchange = describe;
+$("skin").innerHTML = Object.entries(SKINS)
+  .map(([key, d]) => `<option value="${key}">${d.name}</option>`)
+  .join("");
+choices();
+$("graphics").onclick = () => {
   low = !low;
-  mall.quality(low);
-  $("quality").textContent = low ? "LOW GRAPHICS" : "HIGH GRAPHICS";
-  try {
-    localStorage.setItem("blackout.low", low ? "1" : "0");
-  } catch {}
+  localStorage.setItem("blackout-low", low);
+  arena.quality(low);
+  $("graphics").textContent = "Graphics: " + (low ? "Low" : "High");
 };
-$("sound").onclick = () => {
-  muted = !muted;
-  $("sound").textContent = muted ? "SOUND OFF" : "SOUND ON";
-  if (droneGain) droneGain.gain.value = muted ? 0 : 0.012;
-  if (!muted) startAudio();
-  try {
-    localStorage.setItem("blackout.muted", muted ? "1" : "0");
-  } catch {}
-};
+$("graphics").textContent = "Graphics: " + (low ? "Low" : "High");
+loadAssets(
+  (p) =>
+    ($("play").textContent = `Preparing characters ${Math.round(p * 100)}%`),
+)
+  .then(() => {
+    ready = true;
+    $("play").disabled = false;
+    $("play").textContent = "Enter match";
+  })
+  .catch((e) => {
+    $("notice").textContent = "Could not load models. Reload to try again.";
+    console.error(e);
+  });
+function send(m) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify(m));
+}
 function action(action, extra = {}) {
   send({ type: "action", action, ...extra });
 }
-function power(key) {
-  action("power", { power: key });
+function self() {
+  return state?.players.find((p) => p.id === id);
 }
-for (const b of document.querySelectorAll("[data-power]"))
-  b.onclick = () => power(b.dataset.power);
-$("restart").onclick = () => send({ type: "restart" });
-function targetSpectator(delta) {
-  if (!state) return;
-  const options = state.players.filter((p) => p.role === "survivor" && p.alive);
-  if (!options.length) {
-    spectate = null;
+function leave() {
+  ws?.close();
+  ws = null;
+  state = null;
+  id = null;
+  keys.clear();
+  document.exitPointerLock?.();
+  $("menu").hidden = false;
+  $("hud").hidden = true;
+  document.body.classList.remove("playing");
+  for (const a of arena.actors.values()) a.root.visible = false;
+}
+$("play").onclick = () => {
+  if (!ready) return;
+  audio ||= new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+  $("play").disabled = true;
+  $("notice").textContent = "Connecting…";
+  localStorage.setItem("blackout-name", $("name").value);
+  ws = new WebSocket(
+    (location.protocol === "https:" ? "wss://" : "ws://") + location.host,
+  );
+  ws.onopen = () =>
+    send({
+      type: "join",
+      name: $("name").value,
+      role,
+      character: $("character").value,
+      skin: $("skin").value,
+      room: $("room").value.trim().toUpperCase(),
+      private: $("private").checked,
+      fresh: $("private").checked,
+      map: $("map").value,
+    });
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "joined") {
+      id = m.id;
+      $("menu").hidden = true;
+      $("hud").hidden = false;
+      document.body.classList.add("playing");
+      $("notice").textContent = "";
+      $("play").disabled = false;
+    }
+    if (m.type === "state") {
+      const first = !state || state.round !== m.round;
+      state = m;
+      state.receivedAt = performance.now() / 1000;
+      for (const event of m.events || []) sound(event);
+      if (first) {
+        const p = self();
+        if (p) yaw = p.yaw;
+        spectateId = null;
+      }
+      hud();
+    }
+    if (m.type === "error") {
+      $("notice").textContent = m.message;
+      $("status").textContent = m.message;
+      setTimeout(() => {
+        if (state) $("status").textContent = "";
+      }, 2200);
+      if (!id) {
+        ws.close();
+        $("play").disabled = false;
+      }
+    }
+  };
+  ws.onclose = () => {
+    if (id) {
+      leave();
+      $("notice").textContent = "Disconnected. You can join again.";
+    }
+    $("play").disabled = false;
+  };
+  ws.onerror = () => {
+    $("notice").textContent = "Connection failed. Please try again.";
+    $("play").disabled = false;
+  };
+};
+$("leave").onclick = leave;
+function trigger(code) {
+  const p = self();
+  if (!p) return;
+  const d = getCharacter(p);
+  if (code === "KeyV") {
+    arena.first = !arena.first;
     return;
   }
-  const index = options.findIndex((p) => p.id === spectate);
-  spectate = options[(index + delta + options.length) % options.length].id;
-}
-$("previous-spectator").onclick = () => targetSpectator(-1);
-$("next-spectator").onclick = () => targetSpectator(1);
-function cameraToggle() {
-  first = !first;
-  mall.first = first;
-  $("spectator-camera").textContent = first
-    ? "FIRST PERSON · V"
-    : "THIRD PERSON · V";
-}
-$("spectator-camera").onclick = cameraToggle;
-function handle(e) {
-  if (e.type === "task") sound("task");
-  if (e.type === "power") {
-    sound(e.power);
-    if (e.power === "blackout") toast("The power is gone.");
+  if (code === "Space") action("vault");
+  if (code === "KeyF") action("pallet");
+  if (code === "KeyT") action("flashlight");
+  if (code === "KeyQ" && p.role === "survivor")
+    action("ability", { ability: d.ability.id });
+  if (p.role === "killer") {
+    const a = d.abilities.find((a) => "Digit" + a.key === code);
+    if (a) action("ability", { ability: a.id });
   }
-  if (e.type === "revealed" && e.owner === id)
-    toast("Light exposed you. Shadow Travel ended.");
-  if (e.type === "hit") {
-    const me = state.players.find((p) => p.id === id);
-    sound("hit", me?.x !== undefined ? Math.hypot(me.x - e.x, me.z - e.z) : 0);
-  }
-  if (e.type === "claw") {
-    const me = state.players.find((p) => p.id === id);
-    if (me?.x !== undefined) sound("claw", Math.hypot(me.x - e.x, me.z - e.z));
-  }
-  if (e.type === "step") {
-    const me = state.players.find((p) => p.id === id);
-    if (me?.x !== undefined && e.owner !== id) {
-      const d = Math.hypot(me.x - e.x, me.z - e.z);
-      if (d < (e.sprint ? 15 : 8)) sound("step", d);
-    }
-  }
-  if (e.type === "warp") sound("warp");
-  if (e.type === "death" && e.target === id) {
-    keys = {};
-    attackHeld = false;
-    document.exitPointerLock?.();
-    targetSpectator(1);
-  }
-  if (e.type === "finished") {
-    keys = {};
-    attackHeld = false;
-    document.exitPointerLock?.();
-  }
-}
-function hud() {
-  if (!state) return;
-  const me = state.players.find((p) => p.id === id);
-  if (!me) return;
-  $("round-label").textContent = "HUNT " + String(state.round).padStart(2, "0");
-  const complete = state.tasks.filter((t) => t.done).length;
-  $("task-count").textContent = complete + " / 5 SYSTEMS RESTORED";
-  $("task-list").replaceChildren(
-    ...state.tasks.map((t) => {
-      const row = document.createElement("div");
-      row.className = "task-row" + (t.done ? " done" : "");
-      const dot = document.createElement("i");
-      dot.className = "task-dot";
-      const text = document.createElement("span");
-      text.textContent = t.label + (t.done ? " / ONLINE" : "");
-      row.append(dot, text);
-      return row;
-    }),
-  );
-  $("roster").replaceChildren(
-    ...state.players
-      .filter((p) => p.role === "survivor")
-      .map((p) => {
-        const row = document.createElement("div");
-        row.className = p.alive ? "" : "dead";
-        const name = document.createElement("span");
-        name.textContent = p.name;
-        const label = document.createElement("span");
-        label.className = "role-text";
-        label.textContent = p.alive ? (p.bot ? "BOT" : "SURVIVOR") : "LOST";
-        row.append(name, label);
-        return row;
-      }),
-  );
-  $("countdown").hidden = state.phase !== "countdown";
-  $("countdown-value").textContent = Math.ceil(state.startsIn);
-  $("power-outage").hidden = state.blackout <= 0;
-  $("outage-time").textContent = Math.ceil(state.blackout) + "s";
-  const target = state.players.find((p) => p.id === (spectate || id)) || me;
-  $("blindness").hidden = !(target.curse > 0 && state.phase === "active");
-  $("curse-notice").hidden = !(target.curse > 0);
-  $("curse-time").textContent = Math.ceil(target.curse || 0) + "s";
-  $("hit-overlay").style.opacity = me.alive
-    ? Math.max(0, 0.6 - (state.time - me.hitAt) * 1.5)
-    : 0;
-  $("monster-hud").hidden =
-    role !== "monster" || !me.alive || state.phase !== "active";
-  $("survivor-hud").hidden = role !== "survivor" || !me.alive;
-  $("health").innerHTML = Math.ceil(me.health) + " <small>HP</small>";
-  $("stamina-fill").style.width = (me.stamina || 0) + "%";
-  $("stamina-value").textContent = Math.ceil(me.stamina || 0);
-  $("movement-state").textContent = me.crouch
-    ? "CROUCHING"
-    : me.exhausted
-      ? "EXHAUSTED"
-      : me.sprint
-        ? "SPRINTING"
-        : "STAMINA";
-  $("torch-state").textContent =
-    state.blackout > 0
-      ? "FLASHLIGHT DISABLED / LIGHTS OUT"
-      : me.flashlight
-        ? "FLASHLIGHT ON · F"
-        : "FLASHLIGHT OFF · F";
-  if (role === "monster") {
-    for (const key of ["travel", "curse", "blackout", "warp"]) {
-      const left = me.cooldowns?.[key] || 0;
-      $(key + "-cooldown").textContent =
-        left > 0
-          ? Math.ceil(left) + "s"
-          : key === "travel" && !me.shadow
-            ? "NEEDS SHADOW"
-            : "READY";
-      const b = document.querySelector('[data-power="' + key + '"]');
-      b.disabled =
-        left > 0 ||
-        (key === "travel" && !me.shadow) ||
-        state.phase !== "active";
-      b.classList.toggle(
-        "active",
-        key === "travel"
-          ? me.travel > 0
-          : key === "blackout"
-            ? state.blackout > 0
-            : false,
-      );
-      const bar = b.querySelector("i");
-      if (bar)
-        bar.style.width =
-          left > 0 ? (left / POWERS[key].cooldown) * 100 + "%" : "0";
-    }
-    $("shadow-label").textContent = me.shadow
-      ? "IN SHADOW"
-      : "EXPOSED TO LIGHT";
-    $("shadow-dot").style.background = me.shadow ? "#aaa0c1" : "#d5c690";
-    $("travel-status").textContent =
-      me.travel > 0 ? "UNSEEN / " + Math.ceil(me.travel) + "s" : "";
-    $("claw-status").textContent =
-      me.claw > 0 ? me.claw.toFixed(1) + "s" : "READY";
-  }
-  const task =
-    role === "survivor" && me.alive && state.phase === "active"
-      ? state.tasks.find(
-          (t) => !t.done && Math.hypot(t.x - me.x, t.z - me.z) < 2.15,
-        )
-      : null;
-  $("interaction").hidden = !task;
-  if (task) {
-    $("interaction-name").textContent = task.name;
-    $("interaction-progress").textContent =
-      Math.round(task.progress * 100) + "% · Keep holding E";
-    $("interaction-fill").style.width = task.progress * 100 + "%";
-  }
-  const dead = role === "survivor" && !me.alive;
-  $("spectating").hidden = !dead || state.phase === "finished";
-  if (dead) {
-    if (!state.players.some((p) => p.id === spectate && p.alive))
-      targetSpectator(1);
-    const watched = state.players.find((p) => p.id === spectate);
-    $("spectating-label").textContent = watched
-      ? "YOU WERE TAKEN / WATCHING " + watched.name
-      : "NO SURVIVORS REMAIN";
-  }
-  $("result").hidden = state.phase !== "finished";
-  if (state.phase === "finished") {
-    $("result-eyebrow").textContent =
-      state.winner === "survivors"
-        ? "THE SYSTEMS ARE BACK ONLINE"
-        : "THE MALL BELONGS TO THE DARK";
-    $("result-title").textContent =
-      state.winner === "survivors" ? "SURVIVORS WIN" : "NO ONE LEFT";
-    $("result-reason").textContent = state.reason;
-    $("reset-timer").textContent =
-      "Next hunt in " + Math.ceil(state.resetIn) + "s";
-    const host = state.players.find((p) => !p.bot);
-    $("restart").disabled = host?.id !== id;
-  }
-  $("mobile").hidden =
-    !matchMedia("(pointer:coarse)").matches ||
-    !me.alive ||
-    state.phase !== "active";
-  $("touch-claw").hidden = role !== "monster";
-  $("touch-run").hidden =
-    $("touch-crouch").hidden =
-    $("touch-work").hidden =
-    $("touch-torch").hidden =
-      role !== "survivor";
+  if (code === "Tab") cycle(1);
 }
 window.addEventListener("keydown", (e) => {
-  if (e.target.matches("input") || !playing) return;
+  if (!state || /INPUT|SELECT/.test(document.activeElement.tagName)) return;
   if (
     [
       "Space",
@@ -489,143 +225,211 @@ window.addEventListener("keydown", (e) => {
     ].includes(e.code)
   )
     e.preventDefault();
-  keys[e.code] = true;
-  if (e.repeat) return;
-  if (e.code === "KeyC") crouch = !crouch;
-  if (e.code === "KeyF") action("flashlight");
-  if (e.code === "KeyV") cameraToggle();
-  if (e.code === "Tab") targetSpectator(1);
-  const powers = { Digit1: "travel", Digit2: "curse", Digit3: "blackout" };
-  if (powers[e.code]) power(powers[e.code]);
+  if (!keys.has(e.code)) trigger(e.code);
+  keys.add(e.code);
 });
-window.addEventListener("keyup", (e) => (keys[e.code] = false));
-window.addEventListener("blur", () => {
-  keys = {};
-  attackHeld = false;
-});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    keys = {};
-    attackHeld = false;
+  if (document.hidden) keys.clear();
+});
+const canvas = $("world");
+canvas.addEventListener("mousedown", (e) => {
+  if (!state) return;
+  if (
+    e.button === 0 &&
+    self()?.role === "killer" &&
+    document.pointerLockElement === canvas
+  )
+    action("attack");
+  if (e.button === 0 && !document.pointerLockElement)
+    canvas.requestPointerLock?.();
+});
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement === canvas) {
+    yaw -= e.movementX * 0.0024;
+    pitch = Math.max(-1.05, Math.min(1.05, pitch - e.movementY * 0.0024));
   }
 });
-document.addEventListener("pointerlockchange", () => {
-  locked = document.pointerLockElement === canvas;
-  if (locked) drag = null;
-  else {
-    attackHeld = false;
-    keys = {};
-  }
-});
-canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.addEventListener("pointerdown", (e) => {
-  if (!playing) return;
   if (e.pointerType === "touch") {
-    drag = [e.clientX, e.clientY, e.pointerId];
+    drag = { x: e.clientX, y: e.clientY };
     canvas.setPointerCapture(e.pointerId);
-    return;
   }
-  if (e.button === 0) {
-    if (role === "monster") attackHeld = true;
-    try {
-      canvas.requestPointerLock?.()?.catch?.(() => {});
-    } catch {}
-  }
-  if (e.button === 2 && role === "monster") power("warp");
-  if (!locked) drag = [e.clientX, e.clientY, e.pointerId];
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (!playing || spectate) return;
-  if (locked) {
-    yaw -= e.movementX * 0.0023;
-    pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * 0.0023));
-  } else if (drag && drag[2] === e.pointerId) {
-    yaw -= (e.clientX - drag[0]) * 0.005;
+  if (e.pointerType === "touch" && drag) {
+    yaw -= (e.clientX - drag.x) * 0.006;
     pitch = Math.max(
-      -1.1,
-      Math.min(1.1, pitch - (e.clientY - drag[1]) * 0.005),
+      -1.05,
+      Math.min(1.05, pitch - (e.clientY - drag.y) * 0.006),
     );
-    drag = [e.clientX, e.clientY, e.pointerId];
+    drag = { x: e.clientX, y: e.clientY };
   }
 });
-window.addEventListener("pointerup", () => {
-  drag = null;
-  attackHeld = false;
-});
-canvas.addEventListener("pointercancel", () => {
-  drag = null;
-});
-for (const b of document.querySelectorAll("[data-key]")) {
+canvas.addEventListener("pointerup", () => (drag = null));
+for (const b of document.querySelectorAll("#mobile button")) {
   b.onpointerdown = (e) => {
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
-    keys[b.dataset.key] = true;
+    if (b.dataset.key) {
+      keys.add(b.dataset.key);
+      trigger(b.dataset.key);
+    } else action(b.dataset.action);
   };
-  b.onpointerup = b.onpointercancel = () => (keys[b.dataset.key] = false);
+  b.onpointerup = b.onpointercancel = () => keys.delete(b.dataset.key);
 }
-$("touch-run").onpointerdown = (e) => {
-  e.preventDefault();
-  e.currentTarget.setPointerCapture(e.pointerId);
-  keys.ShiftLeft = true;
-};
-$("touch-run").onpointerup = $("touch-run").onpointercancel = () =>
-  (keys.ShiftLeft = false);
-$("touch-crouch").onclick = () => (crouch = !crouch);
-$("touch-work").onpointerdown = (e) => {
-  e.preventDefault();
-  e.currentTarget.setPointerCapture(e.pointerId);
-  keys.KeyE = true;
-};
-$("touch-work").onpointerup = $("touch-work").onpointercancel = () =>
-  (keys.KeyE = false);
-$("touch-claw").onclick = () => action("claw");
-$("touch-torch").onclick = () => action("flashlight");
-window.addEventListener("resize", () => mall.resize());
-function frame(stamp) {
+function cycle(dir) {
+  const alive = state?.players.filter((p) => p.alive && p.id !== id) || [];
+  if (!alive.length) return;
+  let i = alive.findIndex((p) => p.id === spectateId);
+  spectateId = alive[(i + dir + alive.length) % alive.length].id;
+}
+$("previous").onclick = () => cycle(-1);
+$("next").onclick = () => cycle(1);
+function abilityButton(a, p) {
+  const remaining = p.cooldowns[a.id] || 0;
+  return `<button class="ability" data-ability="${a.id}" title="${a.description}"><b>${a.key}</b>${a.name}<small>${remaining > 0 ? Math.ceil(remaining) + "s recovery" : "Ready"}</small></button>`;
+}
+function hud() {
+  const p = self();
+  if (!p) return;
+  const d = getCharacter(p);
+  $("round").textContent = state.mapName + " / ROUND " + state.round;
+  $("roomCode").textContent = "ROOM " + state.code;
+  const t = Math.ceil(
+    state.phase === "countdown" ? state.startsIn : state.remaining,
+  );
+  $("timer").textContent =
+    state.phase === "countdown"
+      ? "STARTS " + t
+      : Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  $("objectives").textContent =
+    state.tasks.filter((t) => t.done).length +
+    " / 5 GENERATORS RESTORED · " +
+    (p.role === "killer"
+      ? "Eliminate the survivors before rescue"
+      : "Each generator brings rescue 25 seconds closer");
+  $("roster").replaceChildren(
+    ...state.players.map((q) => {
+      const el = document.createElement("div");
+      el.className = "person" + (!q.alive ? " dead" : "");
+      el.textContent =
+        q.name +
+        " · " +
+        getCharacter(q).name +
+        (q.bot ? " [BOT]" : "") +
+        (!q.alive ? " — Eliminated" : "");
+      return el;
+    }),
+  );
+  $("vitals").innerHTML =
+    `${d.name} · HEALTH ${Math.ceil(p.health)} / ${p.maxHealth}<progress max="${p.maxHealth}" value="${p.health}"></progress>STAMINA ${Math.ceil(p.stamina)}${p.exhausted ? " · Recovering" : ""}<progress max="${p.maxStamina}" value="${p.stamina}"></progress>`;
+  const kit = p.role === "killer" ? d.abilities : [d.ability];
+  const kitKey = p.role + p.character;
+  if ($("abilities").dataset.kit !== kitKey) {
+    $("abilities").dataset.kit = kitKey;
+    $("abilities").innerHTML = kit.map((a) => abilityButton(a, p)).join("");
+    for (const b of document.querySelectorAll("[data-ability]"))
+      b.onclick = () => action("ability", { ability: b.dataset.ability });
+  }
+  for (const b of document.querySelectorAll("[data-ability]")) {
+    const remaining = p.cooldowns[b.dataset.ability] || 0;
+    b.disabled = !p.alive || state.phase !== "active" || remaining > 0;
+    b.querySelector("small").textContent =
+      remaining > 0 ? Math.ceil(remaining) + "s recovery" : "Ready";
+  }
+  $("controls").textContent =
+    p.role === "killer"
+      ? "WASD Move · Shift Sprint · Left Mouse Attack · 1 / 2 / 3 Abilities · Space Vault · V Camera · Esc Mouse"
+      : "WASD Move · Shift Sprint · C Crouch · E Repair · Q Skill · F Pallet · Space Vault · V Camera · T Flashlight · Esc Mouse";
+  for (const b of document.querySelectorAll("#touchActions button")) {
+    const killerOnly =
+      b.dataset.action === "attack" || /^Digit/.test(b.dataset.key || "");
+    const survivorOnly = ["KeyQ", "KeyE", "KeyC", "KeyF", "KeyT"].includes(
+      b.dataset.key,
+    );
+    b.hidden =
+      (killerOnly && p.role !== "killer") ||
+      (survivorOnly && p.role === "killer");
+  }
+  const task = state.tasks.find(
+      (t) => !t.done && Math.hypot(t.x - p.x, t.z - p.z) < 2.5,
+    ),
+    pallet = state.pallets.find(
+      (t) => t.state === "up" && Math.hypot(t.x - p.x, t.z - p.z) < 2.3,
+    );
+  $("prompt").textContent = !p.alive
+    ? ""
+    : pallet && p.role === "survivor"
+      ? "F · Drop pallet"
+      : task && p.role === "survivor"
+        ? `HOLD E · Repair ${task.label}\n${Math.round(task.progress * 100)}%`
+        : "";
+  $("status").textContent = state.lastSurvivor ? "LAST SURVIVOR" : "";
+  if (p.stunUntil > state.time)
+    $("status").textContent = p.role === "killer" ? "STUNNED" : "SNARED";
+  else if (p.slowUntil > state.time) $("status").textContent = "SLOWED";
+  else if (p.focusUntil > state.time || p.boostUntil > state.time)
+    $("status").textContent = "SPEED BOOST";
+  $("spectate").hidden = p.alive;
+  if (!p.alive) {
+    if (!state.players.some((q) => q.id === spectateId && q.alive)) cycle(1);
+    $("watching").textContent =
+      "Spectating " +
+      (state.players.find((q) => q.id === spectateId)?.name || "—") +
+      " · V camera";
+  }
+  $("result").hidden = state.phase !== "finished";
+  if (
+    state.phase === "finished" &&
+    $("result").dataset.round !== state.code + state.round
+  ) {
+    $("result").dataset.round = state.code + state.round;
+    $("result").innerHTML =
+      `<h2>${state.winner === "killer" ? "KILLER WINS" : "SURVIVORS WIN"}</h2><p>${state.reason}</p><p id="resetCountdown"></p><button id="restart">Next round</button>`;
+    $("restart").hidden = state.players.find((q) => !q.bot)?.id !== id;
+    $("restart").onclick = () => send({ type: "restart" });
+  }
+  if (state.phase === "finished")
+    $("resetCountdown").textContent =
+      "Next map in " + Math.ceil(state.resetIn) + "s";
+}
+window.addEventListener("resize", () => arena.resize());
+function frame(now) {
   requestAnimationFrame(frame);
-  time = stamp / 1000;
-  const dt = Math.min(0.08, time - last);
-  last = time;
-  $("toast").style.opacity = time < toastUntil ? 1 : 0;
-  if (playing && state) {
-    mall.update(state, id, yaw, pitch, dt, time, spectate);
-    const me = state.players.find((p) => p.id === id);
-    if (me?.alive && state.phase === "active" && time - sendAt > 0.045) {
-      sendAt = time;
-      send({
-        type: "input",
-        forward:
-          (keys.KeyW || keys.ArrowUp ? 1 : 0) -
-          (keys.KeyS || keys.ArrowDown ? 1 : 0),
-        strafe:
-          (keys.KeyD || keys.ArrowRight ? 1 : 0) -
-          (keys.KeyA || keys.ArrowLeft ? 1 : 0),
-        sprint: !!(keys.ShiftLeft || keys.ShiftRight),
-        crouch,
-        work: !!keys.KeyE,
-        yaw,
-        pitch,
-      });
-    }
-    if (
-      attackHeld &&
-      role === "monster" &&
-      state.phase === "active" &&
-      time - attackAt > 0.25
-    ) {
-      attackAt = time;
-      action("claw");
-    }
-    if (me?.role === "survivor" && me.alive && !muted) {
-      const monster = state.players.find(
-        (p) => p.role === "monster" && p.x !== undefined,
-      );
-      const d = monster ? Math.hypot(monster.x - me.x, monster.z - me.z) : 99;
-      if (d < 10 && time - lastHeartbeat > Math.max(0.45, d / 10)) {
-        sound("heartbeat", d * 0.5);
-        lastHeartbeat = time;
-      }
-    }
-  } else mall.preview(time);
+  const dt = Math.min(0.08, (now - last) / 1000);
+  last = now;
+  if (!ready) return;
+  if (!state) {
+    arena.preview($("character").value, role, $("skin").value, dt, now / 1000);
+    return;
+  }
+  if (now - sent > 45) {
+    sent = now;
+    send({
+      type: "input",
+      forward:
+        (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) -
+        (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0),
+      strafe:
+        (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
+        (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0),
+      sprint: keys.has("ShiftLeft") || keys.has("ShiftRight"),
+      crouch: keys.has("KeyC"),
+      work: keys.has("KeyE"),
+      yaw,
+      pitch,
+    });
+  }
+  arena.update(
+    state,
+    id,
+    yaw,
+    pitch,
+    dt,
+    now / 1000,
+    self()?.alive ? null : spectateId,
+  );
 }
 requestAnimationFrame(frame);

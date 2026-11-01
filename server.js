@@ -1,13 +1,176 @@
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-export function createGameServer(){
- const server=createServer(async(req,res)=>{
-  const path=req.url?.split('?')[0];
-  if(path==='/health') {res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ok:true,version:'7.0.0',game:null}));return;}
-  if(path!=='/') {res.writeHead(404);res.end('Not found');return;}
-  try{const html=await readFile(new URL('./public/index.html',import.meta.url));res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(html);}catch{res.writeHead(503);res.end('Unavailable');}
- });
- return {server,close:()=>new Promise(resolve=>server.close(resolve))};
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { randomBytes, randomUUID } from "node:crypto";
+import { WebSocketServer } from "ws";
+import { Night } from "./night.js";
+export function createGameServer({ autoTick = true } = {}) {
+  const rooms = new Map(),
+    clients = new Map();
+  const files = new Map([
+    ["/", "public/index.html"],
+    ...["game.js", "world.js", "actors.js", "scene.js", "style.css"].map(
+      (p) => ["/" + p, "public/" + p],
+    ),
+    ["/models/survivor.json", "public/models/survivor.json"],
+    ["/vendor/three.js", "node_modules/three/build/three.module.js"],
+    ["/vendor/three.core.js", "node_modules/three/build/three.core.js"],
+    [
+      "/vendor/skeleton.js",
+      "node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+    ],
+  ]);
+  const server = createServer(async (req, res) => {
+    const path = req.url?.split("?")[0];
+    if (path === "/health") {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      return res.end(
+        JSON.stringify({
+          ok: true,
+          game: "Blackout",
+          version: "8.0.0",
+          rooms: rooms.size,
+        }),
+      );
+    }
+    const file = files.get(path);
+    if (!file) {
+      res.writeHead(404);
+      return res.end("Not found");
+    }
+    try {
+      const data = await readFile(new URL(file, import.meta.url));
+      res.writeHead(200, {
+        "Content-Type": file.endsWith(".html")
+          ? "text/html; charset=utf-8"
+          : file.endsWith(".css")
+            ? "text/css"
+            : file.endsWith(".json")
+              ? "application/json"
+              : "text/javascript",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(data);
+    } catch {
+      res.writeHead(503);
+      res.end("Unavailable");
+    }
+  });
+  const send = (ws, m) => {
+    if (ws.readyState === 1 && ws.bufferedAmount < 350000)
+      ws.send(JSON.stringify(m));
+  };
+  const wss = new WebSocketServer({ server, maxPayload: 4096 });
+  wss.on("connection", (ws) => {
+    if (clients.size >= 300) {
+      ws.close(1013);
+      return;
+    }
+    const s = { id: randomUUID(), room: null, count: 0, at: Date.now() };
+    clients.set(ws, s);
+    ws.on("error", () => {});
+    ws.on("message", (raw) => {
+      try {
+        if (Date.now() - s.at > 1000) {
+          s.count = 0;
+          s.at = Date.now();
+        }
+        if (++s.count > 75) return;
+        const m = JSON.parse(raw);
+        if (m.type === "join" && !s.room) {
+          const role = m.role === "monster" ? "monster" : "survivor";
+          let room;
+          if (m.room) {
+            room = rooms.get(String(m.room).toUpperCase());
+            if (!room) throw Error("Room not found. Create a new hunt.");
+          } else if (!m.fresh)
+            room = [...rooms.values()].find(
+              (r) =>
+                !r.private &&
+                r.phase !== "finished" &&
+                [...r.players.values()].some(
+                  (p) => p.bot && p.role === role && p.alive,
+                ),
+            );
+          if (!room) {
+            if (rooms.size >= 60) throw Error("Servers are busy.");
+            room = new Night(randomBytes(3).toString("hex").toUpperCase());
+            room.private = !!m.private;
+            rooms.set(room.code, room);
+          }
+          const p = room.join(s.id, m.name, role);
+          s.room = room;
+          send(ws, { type: "joined", id: s.id, role: p.role, code: room.code });
+        }
+        if (!s.room) return;
+        const p = s.room.players.get(s.id);
+        if (m.type === "input") s.room.input(p, m);
+        if (m.type === "action") {
+          const result = s.room.action(p, m);
+          if (result?.ok === false)
+            send(ws, { type: "error", message: result.reason });
+        }
+        if (m.type === "restart" && s.room.phase === "finished") {
+          const human = [...s.room.players.values()].find((p) => !p.bot);
+          if (human?.id === s.id) s.room.reset();
+        }
+      } catch (e) {
+        send(ws, { type: "error", message: e.message || "Request failed." });
+      }
+    });
+    ws.on("close", () => {
+      if (s.room) {
+        s.room.leave(s.id);
+        if (![...s.room.players.values()].some((p) => !p.bot))
+          rooms.delete(s.room.code);
+      }
+      clients.delete(ws);
+    });
+  });
+  let count = 0;
+  function tick() {
+    for (const room of rooms.values()) room.tick();
+    if (++count % 2 === 0)
+      for (const room of rooms.values()) {
+        const events = room.events.splice(0);
+        for (const [ws, s] of clients)
+          if (s.room === room)
+            send(ws, {
+              type: "state",
+              ...room.snapshot(s.id),
+              events: events.filter(
+                (e) =>
+                  !(
+                    e.type === "warp" &&
+                    room.monster.hidden &&
+                    room.players.get(s.id)?.role === "survivor"
+                  ),
+              ),
+            });
+      }
+  }
+  const timer = autoTick ? setInterval(tick, 1000 / 30) : null;
+  return {
+    server,
+    rooms,
+    clients,
+    tick,
+    close: () =>
+      new Promise((r) => {
+        clearInterval(timer);
+        for (const ws of clients.keys()) ws.terminate();
+        wss.close();
+        server.close(r);
+      }),
+  };
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){const{server}=createGameServer();server.listen(Number(process.env.PORT)||3000,'0.0.0.0');}
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { server } = createGameServer();
+  server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
+    console.log("Blackout listening"),
+  );
+}

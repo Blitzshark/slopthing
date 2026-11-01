@@ -1,15 +1,19 @@
 {
-  "name": "untitled-project",
-  "version": "7.0.0",
+  "name": "blackout",
+  "version": "8.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "import:survivor": "node scripts/import-survivor.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
   },
-  "dependencies": {}
+  "dependencies": {
+    "three": "0.180.0",
+    "ws": "8.22.0"
+  }
 }

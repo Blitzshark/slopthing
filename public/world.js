@@ -31,8 +31,8 @@ export function makeWorld(id) {
       survivors: [
         { x: -2, z: 26 },
         { x: 2, z: 26 },
-        { x: -4, z: 23 },
-        { x: 4, z: 23 },
+        { x: -4, z: 26 },
+        { x: 4, z: 26 },
       ],
     },
   };
@@ -63,7 +63,7 @@ export function makeWorld(id) {
       { id: "g2", x: 22, z: -18, label: "BUNKHOUSE" },
       { id: "g3", x: -24, z: 17, label: "CAMPSITE" },
       { id: "g4", x: 20, z: 17, label: "WORKSHOP" },
-      { id: "g5", x: 1, z: -4, label: "RADIO STATION" },
+      { id: "g5", x: 1, z: 17, label: "MAINTENANCE" },
     ];
     world.pallets = [
       { id: "p1", x: -20, z: -9, w: 2.6, d: 0.5, rotation: 0 },
@@ -107,7 +107,7 @@ export function makeWorld(id) {
       [-6, -12],
       [15, 0],
     ])
-      prop("rock_large", x, z, 1.9, 0.4, 2);
+      prop("rock_tall", x, z, 2.2, 0.4, 1.8);
     for (let i = 0; i < 15; i++)
       prop("bush", Math.sin(i * 7) * 31, Math.cos(i * 9) * 26, 0.8, i);
   } else {
@@ -127,7 +127,7 @@ export function makeWorld(id) {
       { id: "g2", x: 25, z: 2, label: "WAREHOUSE B" },
       { id: "g3", x: 1, z: -23, label: "POWER BANK" },
       { id: "g4", x: -21, z: 22, label: "LOADING BAY" },
-      { id: "g5", x: 22, z: 22, label: "PUMP STATION" },
+      { id: "g5", x: 1, z: 17, label: "CONTROL ROOM" },
     ];
     world.pallets = [
       { id: "p1", x: -23, z: 13, w: 2.6, d: 0.5, rotation: 0 },
@@ -170,6 +170,60 @@ export function makeWorld(id) {
         i,
         1.4,
       );
+  }
+  // Furnished interiors and yard structures use the same collision layout for bots and humans.
+  if (world.id === "pinewatch") {
+    cabin(world, -2, -14, 12, 12, "RADIO OPERATIONS");
+    cabin(world, 0, 17, 12, 10, "MAINTENANCE");
+    world.walls.push(
+      wall(-14, 0, 0.4, 12, 2.1, "fence"),
+      wall(17, -1, 0.4, 12, 2.1, "fence"),
+      wall(-20, 7, 9, 0.35, 1.7, "fence"),
+    );
+    for (const [x, z] of [
+      [-10, 5],
+      [12, 6],
+      [-15, -26],
+      [28, 7],
+      [-30, 24],
+      [30, -26],
+    ])
+      prop("tree_dark", x, z, 7, 0, 0.65);
+  } else {
+    cabin(world, 0, 17, 12, 10, "CONTROL ROOM");
+    world.buildings.at(-1).industrial = true;
+    world.walls.push(
+      wall(-10, -3, 6, 0.4, 2.6, "metal"),
+      wall(12, 0, 7, 0.4, 2.6, "metal"),
+      wall(-12, -20, 0.4, 8, 2.6, "metal"),
+      wall(13, 18, 0.4, 8, 2.6, "metal"),
+    );
+  }
+  const removed = new Set();
+  world.props = world.props.filter((p) => {
+    if (!/tree|rock|bush|log|stump|tent|truck|campfire/.test(p.asset))
+      return true;
+    const inside = world.buildings.some(
+      (b) =>
+        Math.abs(p.x - b.x) < b.w / 2 + 0.4 &&
+        Math.abs(p.z - b.z) < b.d / 2 + 0.4,
+    );
+    if (inside) removed.add(p.x + "," + p.z);
+    return !inside;
+  });
+  world.walls = world.walls.filter(
+    (w) => w.style !== "prop" || !removed.has(w.x + "," + w.z),
+  );
+  for (const b of world.buildings) {
+    world.walls.push(
+      wall(b.x - b.w / 2 + 2, b.z + 1.5, 2, 0.85, 0.9, "furniture"),
+    );
+    world.walls.push(
+      wall(b.x - b.w / 2 + 2, b.z + 2.6, 0.55, 0.55, 1.2, "furniture"),
+    );
+    world.walls.push(
+      wall(b.x + b.w / 2 - 1, b.z - b.d / 2 + 2.7, 0.75, 2, 2, "furniture"),
+    );
   }
   for (const g of world.generators)
     world.walls.push(wall(g.x, g.z, 1.4, 0.85, 1.4, "generator"));

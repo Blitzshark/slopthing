@@ -1,3 +1,4 @@
+import { checkHit, checkPosition } from "../public/skill.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Hunt } from "../hunt.js";
@@ -103,8 +104,10 @@ test("generator work, rescue timer, map rotation and results reset", () => {
     p = [...h.players.values()].find((p) => p.role === "survivor"),
     t = h.tasks[0];
   Object.assign(p, { x: t.x, z: t.z + 1.5 });
-  for (let i = 0; i < 420; i++) {
-    h.input(p, { work: true });
+  assert.equal(h.startRepair(p), true);
+  for (let i = 0; i < 1000; i++) {
+    h.input(p, {});
+    if (p.check && checkHit(p.check, h.time)) h.resolveCheck(p, p.check.id);
     h.tick();
   }
   assert.ok(t.done);
@@ -167,4 +170,76 @@ test("Drifter blade deals damage, applies slow, and cannot use Foreman traps", (
   assert.ok(s.slowUntil > h.time);
   assert.equal(h.projectiles.length, 0);
   assert.equal(h.power(k, "throw").ok, false);
+});
+test("one press starts repairs; timed checks use the server clock and are private", () => {
+  const h = match(),
+    p = [...h.players.values()].find((p) => p.role === "survivor"),
+    t = h.tasks[0];
+  h.random = () => 0.5;
+  Object.assign(p, { x: t.x, z: t.z + 1.5 });
+  assert.equal(h.action(p, { action: "repair" }), true);
+  advance(h, 0.9);
+  assert.equal(p.working, t.id);
+  assert.ok(p.check);
+  assert.equal(
+    h.snapshot(p.id).players.find((q) => q.id === p.id).check.id,
+    p.check.id,
+  );
+  assert.equal(
+    h.snapshot(h.killer.id).players.find((q) => q.id === p.id).check,
+    null,
+  );
+  assert.equal(h.resolveCheck(p, "forged"), false);
+  const before = t.progress;
+  advance(h, 0.4);
+  assert.equal(t.progress, before);
+  while (!checkHit(p.check, h.time)) h.tick();
+  const id = p.check.id;
+  assert.equal(
+    h.action(p, { action: "skillcheck", checkId: id, success: false, time: 0 }),
+    true,
+  );
+  assert.equal(p.check, null);
+  assert.equal(h.resolveCheck(p, id), false);
+  assert.ok(t.progress > before);
+  h.input(p, { forward: 1 });
+  h.tick();
+  assert.equal(p.working, null);
+  assert.equal(p.check, null);
+});
+test("failed or missed skill checks lose progress and alert the killer for eight seconds", () => {
+  const h = match(),
+    p = [...h.players.values()].find((p) => p.role === "survivor"),
+    t = h.tasks[0];
+  Object.assign(p, { x: t.x, z: t.z + 1.5 });
+  t.progress = 0.4;
+  h.startRepair(p);
+  advance(h, 0.9);
+  const before = t.progress;
+  assert.equal(h.resolveCheck(p, p.check.id), false);
+  assert.ok(t.progress < before);
+  assert.equal(t.alertUntil, h.time + 8);
+  assert.equal(h.killer.memory.x, t.x);
+  assert.ok(p.repairPausedUntil > h.time);
+  advance(h, 4.1);
+  assert.ok(p.check);
+  advance(h, 2.4);
+  assert.equal(p.checkResult, "failed");
+  assert.ok(t.alertUntil > h.time);
+  assert.equal(h.startRepair(h.killer), false);
+});
+test("stopping and restarting cannot skip checks to gain progress", () => {
+  const h = match(),
+    p = [...h.players.values()].find((p) => p.role === "survivor"),
+    t = h.tasks[0];
+  Object.assign(p, { x: t.x, z: t.z + 1.5 });
+  h.startRepair(p);
+  advance(h, 0.9);
+  const before = t.progress;
+  for (let i = 0; i < 10; i++) {
+    h.startRepair(p);
+    h.startRepair(p);
+    advance(h, 0.2);
+  }
+  assert.equal(t.progress, before);
 });

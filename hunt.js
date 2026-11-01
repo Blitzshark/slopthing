@@ -1,3 +1,4 @@
+import { CHECK_DURATION, CHECK_WIDTH, checkHit } from "./public/skill.js";
 import { randomUUID } from "node:crypto";
 import {
   MAP_IDS,
@@ -21,6 +22,7 @@ export class Hunt {
     this.sequence = 0;
     this.time = 0;
     this.round = 0;
+    this.random = Math.random;
     this.mapId = map;
     this.reset(false);
   }
@@ -38,7 +40,7 @@ export class Hunt {
     this.round++;
     this.phase = "countdown";
     this.startsAt = this.time + 8;
-    this.remaining = 190;
+    this.remaining = 210;
     this.result = null;
     this.winner = null;
     this.reason = "";
@@ -99,6 +101,11 @@ export class Hunt {
       rushUntil: 0,
       repairUntil: 0,
       working: null,
+      check: null,
+      checkResult: null,
+      checkResultAt: -10,
+      nextCheck: 0,
+      repairPausedUntil: 0,
       route: null,
       routeAt: 0,
       targetId: null,
@@ -214,6 +221,8 @@ export class Hunt {
     if (!p.alive) return;
     p.health = Math.max(0, p.health - amount);
     p.hitAt = this.time;
+    p.working = null;
+    p.check = null;
     this.emit("hit", { target: p.id, owner, amount, x: p.x, z: p.z });
     if (!p.health) {
       p.alive = false;
@@ -396,8 +405,79 @@ export class Hunt {
     this.emit("pallet", { id: t.id, x: t.x, z: t.z });
     return true;
   }
+  startRepair(p) {
+    if (
+      this.phase !== "active" ||
+      p.role !== "survivor" ||
+      !p.alive ||
+      p.stunUntil > this.time
+    )
+      return false;
+    if (p.working) {
+      p.working = null;
+      p.check = null;
+      return true;
+    }
+    const t = this.tasks.find(
+      (t) =>
+        !t.done &&
+        Math.hypot(p.x - t.x, p.z - t.z) < 2.4 &&
+        clearLine(this.world, p, t, 1.8),
+    );
+    if (!t) return false;
+    p.working = t.id;
+    if (!p.nextCheck) p.nextCheck = this.time + 0.8;
+    p.input.forward = 0;
+    p.input.strafe = 0;
+    return true;
+  }
+  newCheck(p) {
+    p.check = {
+      id: randomUUID(),
+      startsAt: this.time + 0.45,
+      duration: CHECK_DURATION,
+      zoneStart: 0.36 + this.random() * 0.28,
+      zoneWidth: CHECK_WIDTH,
+    };
+  }
+  resolveCheck(p, id) {
+    if (!p.check || p.check.id !== id || !p.working || !p.alive) return false;
+    if (!checkHit(p.check, this.time)) {
+      this.failCheck(p);
+      return false;
+    }
+    const t = this.tasks.find((t) => t.id === p.working);
+    if (t) t.progress = Math.min(0.99, t.progress + 0.025);
+    p.check = null;
+    p.checkResult = "success";
+    p.checkResultAt = this.time;
+    p.nextCheck = this.time + 3.5 + this.random() * 1.8;
+    this.emit("checkSuccess", { owner: p.id });
+    return true;
+  }
+  failCheck(p) {
+    p.checkResult = "failed";
+    p.checkResultAt = this.time;
+    const t = this.tasks.find((t) => t.id === p.working);
+    p.check = null;
+    p.nextCheck = this.time + 4;
+    p.repairPausedUntil = this.time + 2;
+    if (!t) return;
+    t.progress = Math.max(0, t.progress - 0.06);
+    t.alertUntil = this.time + 8;
+    this.killer.memory = {
+      x: t.x,
+      z: t.z,
+      id: "noise-" + t.id,
+      until: this.time + 8,
+    };
+    this.killer.routeAt = 0;
+    this.emit("repairFailed", { owner: p.id, station: t.id, x: t.x, z: t.z });
+  }
   action(p, m) {
     if (this.phase !== "active" || !p.alive) return false;
+    if (m.action === "repair") return this.startRepair(p);
+    if (m.action === "skillcheck") return this.resolveCheck(p, m.checkId);
     if (m.action === "attack") return this.attack(p);
     if (m.action === "ability") return this.power(p, m.ability);
     if (m.action === "vault") return this.vault(p);
@@ -483,7 +563,7 @@ export class Hunt {
           Math.hypot(p.x - target.x, p.z - target.z) < 2.1 &&
           clearLine(this.world, p, target, 1.8)
         ) {
-          p.input.work = true;
+          if (!p.working) this.startRepair(p);
           if (p.character === "engineer") this.power(p, "overclock");
           return;
         }
@@ -540,6 +620,7 @@ export class Hunt {
       else if (this.time - p.lastInput > 0.45) p.input = {};
       if (p.vaultUntil > this.time) {
         p.working = null;
+        p.check = null;
         p.sprint = false;
         const u =
           1 - (p.vaultUntil - this.time) / (p.role === "killer" ? 1 : 0.62);
@@ -556,19 +637,42 @@ export class Hunt {
       }
       p.y = 0;
       p.crouch = p.role === "survivor" && p.input.crouch;
-      p.working = null;
-      if (p.input.work && p.role === "survivor") {
-        const task = this.tasks.find(
-          (t) =>
-            !t.done &&
-            Math.hypot(p.x - t.x, p.z - t.z) < 2.3 &&
-            clearLine(this.world, p, t, 1.8),
-        );
-        if (task) p.working = task.id;
-      }
       const f = p.input.forward || 0,
         s = p.input.strafe || 0,
         moving = Math.hypot(f, s) > 0.1;
+      if (p.working) {
+        const t = this.tasks.find((t) => t.id === p.working);
+        if (
+          !t ||
+          t.done ||
+          moving ||
+          p.stunUntil > this.time ||
+          Math.hypot(p.x - t.x, p.z - t.z) > 2.4 ||
+          !clearLine(this.world, p, t, 1.8)
+        ) {
+          p.working = null;
+          p.check = null;
+        }
+      }
+      if (p.working) {
+        if (
+          !p.check &&
+          this.time >= p.nextCheck &&
+          this.time >= p.repairPausedUntil
+        )
+          this.newCheck(p);
+        if (p.check) {
+          if (
+            p.bot &&
+            this.time >=
+              p.check.startsAt +
+                (p.check.zoneStart + CHECK_WIDTH * 0.5) * p.check.duration
+          )
+            this.resolveCheck(p, p.check.id);
+          else if (this.time > p.check.startsAt + p.check.duration)
+            this.failCheck(p);
+        }
+      }
       p.sprint =
         !!p.input.sprint &&
         moving &&
@@ -646,17 +750,26 @@ export class Hunt {
     for (const task of this.tasks)
       if (!task.done) {
         const workers = [...this.players.values()].filter(
-          (p) => p.alive && p.working === task.id && p.stunUntil <= this.time,
+          (p) =>
+            p.alive &&
+            p.working === task.id &&
+            p.stunUntil <= this.time &&
+            p.repairPausedUntil <= this.time &&
+            !p.check,
         );
         for (const p of workers)
           task.progress +=
-            ((dt / 12) *
+            ((dt / 24) *
               getCharacter(p).repair *
               (p.repairUntil > this.time ? 2 : 1)) /
             Math.max(1, workers.length / 1.8);
         if (task.progress >= 1) {
           task.progress = 1;
           task.done = true;
+          for (const p of workers) {
+            p.working = null;
+            p.check = null;
+          }
           this.remaining = Math.max(0, this.remaining - 25);
           this.emit("generator", { station: task.id });
         }
@@ -715,9 +828,10 @@ export class Hunt {
           ? this.footprints
           : [],
       players: [...this.players.values()].map((p) => {
-        const { input, route, memory, vaultFrom, vaultTo, ...data } = p;
+        const { input, route, memory, vaultFrom, vaultTo, check, ...data } = p;
         return {
           ...data,
+          check: p.id === id ? check : null,
           cooldowns: Object.fromEntries(
             Object.entries(p.cooldowns).map(([k, v]) => [
               k,

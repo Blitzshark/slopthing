@@ -1,3 +1,12 @@
+# 9.1.0 — Survivor restoration and generator skill checks
+
+- Restored the original gun-game HumanTemplate survivor with distinct class clothing and retargeted movement clips.
+- Replaced first-person full-body rendering with the separate, finger-rigged J-Toastie Poly Pizza arm model from the user upload.
+- Press E once to start/stop repairs; movement and damage interrupt repairs. Space or touch completes timed calibration checks.
+- Failed/missed checks lose progress, pause repairs, and alert the killer at the generator for eight seconds. Killer bots investigate the noise.
+- Rebuilt map approach routes and added collision-backed furnished workrooms, ceilings, lights, lockers, desks, chairs, consoles, keyboard keys, cabling, paths, and perimeter walls.
+- Added source hashes and an offline importer for the original user-supplied character rigs.
+
 # 9.0.0 — Blackout: physical killers
 
 - Replaced the shadow creature and mall with a physical killer survival game.

@@ -1,12 +1,13 @@
 {
   "name": "blackout",
-  "version": "9.0.0",
+  "version": "9.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "import:characters": "node scripts/import-characters.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

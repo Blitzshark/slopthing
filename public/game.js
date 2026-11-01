@@ -1,3 +1,4 @@
+import { checkPosition } from "./skill.js";
 import { Arena } from "./scene.js";
 import { loadAssets } from "./assets.js";
 import { KILLERS, SURVIVORS, SKINS, getCharacter } from "./characters.js";
@@ -12,7 +13,8 @@ function sound(event) {
   const owner = state.players.find(
     (q) => q.id === (event.owner || event.target),
   );
-  const dist = owner ? Math.hypot(owner.x - p.x, owner.z - p.z) : 0;
+  let dist = owner ? Math.hypot(owner.x - p.x, owner.z - p.z) : 0;
+  if (event.type === "repairFailed" && p.role === "killer") dist = 0;
   if (dist > 20) return;
   const frequencies = {
     step: 75,
@@ -24,6 +26,8 @@ function sound(event) {
     snare: 290,
     stun: 230,
     ability: 340,
+    checkSuccess: 750,
+    repairFailed: 120,
   };
   const hz = frequencies[event.type];
   if (!hz) return;
@@ -193,6 +197,10 @@ $("play").onclick = () => {
   };
 };
 $("leave").onclick = leave;
+$("checkButton").onclick = () => {
+  const p = self();
+  if (p?.check) action("skillcheck", { checkId: p.check.id });
+};
 function trigger(code) {
   const p = self();
   if (!p) return;
@@ -201,7 +209,11 @@ function trigger(code) {
     arena.first = !arena.first;
     return;
   }
-  if (code === "Space") action("vault");
+  if (code === "KeyE") action("repair");
+  if (code === "Space") {
+    if (p.check) action("skillcheck", { checkId: p.check.id });
+    else action("vault");
+  }
   if (code === "KeyF") action("pallet");
   if (code === "KeyT") action("flashlight");
   if (code === "KeyQ" && p.role === "survivor")
@@ -342,7 +354,7 @@ function hud() {
   $("controls").textContent =
     p.role === "killer"
       ? "WASD Move · Shift Sprint · Left Mouse Attack · 1 / 2 / 3 Abilities · Space Vault · V Camera · Esc Mouse"
-      : "WASD Move · Shift Sprint · C Crouch · E Repair · Q Skill · F Pallet · Space Vault · V Camera · T Flashlight · Esc Mouse";
+      : "WASD Move · Shift Sprint · C Crouch · E Start / Stop Repair · Q Skill · F Pallet · Space Vault · V Camera · T Flashlight · Esc Mouse";
   for (const b of document.querySelectorAll("#touchActions button")) {
     const killerOnly =
       b.dataset.action === "attack" || /^Digit/.test(b.dataset.key || "");
@@ -361,17 +373,24 @@ function hud() {
     );
   $("prompt").textContent = !p.alive
     ? ""
-    : pallet && p.role === "survivor"
-      ? "F · Drop pallet"
-      : task && p.role === "survivor"
-        ? `HOLD E · Repair ${task.label}\n${Math.round(task.progress * 100)}%`
-        : "";
+    : p.working
+      ? "REPAIRING · E to stop · Move to leave"
+      : pallet && p.role === "survivor"
+        ? "F · Drop pallet"
+        : task && p.role === "survivor"
+          ? `E · Start repairs ${task.label}\n${Math.round(task.progress * 100)}%`
+          : "";
   $("status").textContent = state.lastSurvivor ? "LAST SURVIVOR" : "";
   if (p.stunUntil > state.time)
     $("status").textContent = p.role === "killer" ? "STUNNED" : "SNARED";
   else if (p.slowUntil > state.time) $("status").textContent = "SLOWED";
   else if (p.focusUntil > state.time || p.boostUntil > state.time)
     $("status").textContent = "SPEED BOOST";
+  if (p.checkResultAt > state.time - 2)
+    $("status").textContent =
+      p.checkResult === "failed"
+        ? "CHECK FAILED · KILLER ALERTED"
+        : "CHECK PASSED";
   $("spectate").hidden = p.alive;
   if (!p.alive) {
     if (!state.players.some((q) => q.id === spectateId && q.alive)) cycle(1);
@@ -417,10 +436,23 @@ function frame(now) {
         (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0),
       sprint: keys.has("ShiftLeft") || keys.has("ShiftRight"),
       crouch: keys.has("KeyC"),
-      work: keys.has("KeyE"),
+      work: false,
       yaw,
       pitch,
     });
+  }
+  const check = self()?.check;
+  $("skillcheck").hidden = !check || !self()?.working;
+  $("skillcheck").dataset.checkId = check?.id || "";
+  if (check) {
+    const t = state.time + Math.min(0.2, now / 1000 - state.receivedAt),
+      position = checkPosition(check, t);
+    $("checkZone").style.left = check.zoneStart * 100 + "%";
+    $("checkZone").style.width = check.zoneWidth * 100 + "%";
+    $("checkNeedle").style.left =
+      Math.max(0, Math.min(100, position * 100)) + "%";
+    $("checkHint").textContent =
+      position < 0 ? "Get ready…" : "SPACE · Hit the marked zone";
   }
   arena.update(
     state,

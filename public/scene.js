@@ -1,3 +1,5 @@
+import { Hands } from "./hands.js";
+import { dressEnvironment, batchEnvironment } from "./environment.js";
 import * as T from "three";
 import { makeWorld } from "./world.js";
 import { createActor } from "./actors.js";
@@ -173,12 +175,20 @@ export class Arena {
           forest ? 0x4e5d54 : 0x4c5c63,
         ).rotation.x = z * 0.12;
       }
-      const sign = this.label(building.label, 5);
+      const sourceLabel = this.label(building.label, 3);
+      const sign = new T.Mesh(
+        new T.PlaneGeometry(3, 0.5),
+        new T.MeshBasicMaterial({
+          map: sourceLabel.material.map,
+          transparent: true,
+        }),
+      );
+      sourceLabel.material.dispose();
       sign.position.set(building.x, 2.65, building.z + building.d / 2 + 0.4);
       this.mapRoot.add(sign);
     }
     for (const wall of w.walls) {
-      if (["prop", "generator"].includes(wall.style)) continue;
+      if (["prop", "generator", "furniture"].includes(wall.style)) continue;
       let c =
         wall.style === "wood"
           ? 0x7a6b53
@@ -254,6 +264,7 @@ export class Arena {
       const label = this.label("GENERATOR / " + task.label, 3.3);
       label.position.set(task.x, 2.3, task.z);
       this.mapRoot.add(label);
+      lamp.userData.live = true;
       this.tasks.set(task.id, { m, lamp, label });
     }
     for (const p of w.pallets) {
@@ -298,6 +309,11 @@ export class Arena {
       t.rotation.y = angle;
       this.mapRoot.add(t);
     }
+    dressEnvironment(this);
+    batchEnvironment(this);
+    for (const [i, light] of this.lamps.entries())
+      light.visible = !this.low || i % 2 === 0;
+    if (this.low) this.ambient.intensity = 1.9;
     this.mapRoot.updateMatrixWorld(true);
     this.cameraSolids = [];
     this.mapRoot.traverse((o) => {
@@ -364,7 +380,7 @@ export class Arena {
         this.scene.add(actor.root);
         actor.root.position.set(p.x, 0, p.z);
       }
-      actor.root.visible = true;
+      actor.root.visible = !(this.first && p.id === target.id && p.alive);
       actor.root.position.x = T.MathUtils.damp(
         actor.root.position.x,
         p.x,
@@ -393,13 +409,27 @@ export class Arena {
       }
     for (const task of state.tasks) {
       const e = this.tasks.get(task.id);
-      e.lamp.material.color.setHex(task.done ? 0x93d9ac : 0xd6b26a);
-      e.lamp.material.emissive.setHex(task.done ? 0x93d9ac : 0xd6b26a);
+      const alert = task.alertUntil > state.time;
+      e.lamp.material.color.setHex(
+        alert ? 0xff5533 : task.done ? 0x93d9ac : 0xd6b26a,
+      );
+      e.lamp.material.emissive.setHex(
+        alert ? 0xff5533 : task.done ? 0x93d9ac : 0xd6b26a,
+      );
+      if (e.alert) {
+        e.alert.visible = self.role === "killer" && alert;
+        e.alert.material.opacity = 0.65 + Math.sin(time * 7) * 0.3;
+      }
+      if (e.screen)
+        e.screen.material.color.setHex(
+          alert ? 0xff6655 : task.done ? 0x81e6aa : 0xffffff,
+        );
+      e.label.visible = false;
       e.label.material.opacity = task.done
         ? 0.3
-        : Math.hypot(task.x - target.x, task.z - target.z) < 22
+        : Math.hypot(task.x - target.x, task.z - target.z) < 9
           ? 1
-          : 0.55;
+          : 0;
     }
     for (const p of state.pallets) {
       const e = this.pallets.get(p.id);
@@ -538,9 +568,17 @@ export class Arena {
     );
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
+    if (this.first && target.alive) {
+      this.hands ||= new Hands();
+      this.hands.update(target, renderTime, dt, this.camera.aspect);
+      this.hands.render(this.renderer);
+    }
   }
   quality(low) {
     this.low = low;
+    for (const [i, light] of this.lamps.entries())
+      light.visible = !low || i % 2 === 0;
+    this.ambient.intensity = low ? 1.9 : 1.5;
     this.renderer.shadowMap.enabled = !low;
     this.renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.5));
     this.resize();

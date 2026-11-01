@@ -18,6 +18,9 @@ export function createGameServer({ autoTick = true } = {}) {
     ["/", "public/index.html"],
     ...[
       "game.js",
+      "skill.js",
+      "hands.js",
+      "environment.js",
       "world.js",
       "characters.js",
       "assets.js",
@@ -59,7 +62,7 @@ export function createGameServer({ autoTick = true } = {}) {
         JSON.stringify({
           ok: true,
           game: "Blackout",
-          version: "9.0.0",
+          version: "9.1.0",
           rooms: rooms.size,
         }),
       );

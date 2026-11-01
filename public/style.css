@@ -422,3 +422,50 @@ progress {
     top: 30%;
   }
 }
+
+#skillcheck {
+  position: absolute;
+  left: 50%;
+  top: 65%;
+  transform: translateX(-50%);
+  width: 310px;
+  padding: 18px;
+  background: #111b20eb;
+  border: 1px solid #8c9991;
+  pointer-events: auto;
+  text-align: center;
+}
+#checkTrack {
+  height: 24px;
+  background: #354348;
+  position: relative;
+  margin: 14px 0;
+}
+#checkZone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #c8d9ad;
+}
+#checkNeedle {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 3px;
+  background: #fff;
+  box-shadow: 0 0 8px white;
+}
+#checkButton {
+  font-size: 12px;
+  width: 100%;
+  background: #2d3939;
+}
+#skillcheck .eyebrow {
+  font-size: 10px;
+}
+@media (pointer: coarse) {
+  #skillcheck {
+    top: 38%;
+    width: 260px;
+  }
+}

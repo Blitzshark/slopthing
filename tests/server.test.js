@@ -18,7 +18,7 @@ test("HTTP assets and private multiplayer use the new physical killer kits", asy
   try {
     assert.equal(
       (await (await fetch(base + "/health")).json()).version,
-      "9.0.0",
+      "9.1.0",
     );
     for (const path of [
       "/",

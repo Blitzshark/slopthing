@@ -82,7 +82,7 @@ export const KILLERS = {
 export const SURVIVORS = {
   runner: {
     name: "Scout",
-    model: "mini_male_a",
+    model: "human_survivor",
     health: 95,
     walk: 3.8,
     sprint: 6.8,
@@ -100,7 +100,7 @@ export const SURVIVORS = {
   },
   medic: {
     name: "Medic",
-    model: "mini_female_b",
+    model: "human_survivor",
     health: 100,
     walk: 3.7,
     sprint: 6.4,
@@ -118,7 +118,7 @@ export const SURVIVORS = {
   },
   engineer: {
     name: "Mechanic",
-    model: "mini_male_c",
+    model: "human_survivor",
     health: 110,
     walk: 3.5,
     sprint: 6.1,

@@ -5,6 +5,8 @@ import { clone } from "/vendor/skeleton.js";
 const templates = new Map(),
   loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const ALL = [
+  "human_survivor",
+  "fps_arms",
   "mini_male_a",
   "mini_male_c",
   "mini_female_b",
@@ -66,7 +68,9 @@ export async function loadAssets(progress = () => {}) {
         }
       });
       const anchorNode =
-        g.scene.getObjectByName("Hips") || g.scene.getObjectByName("root");
+        g.scene.getObjectByName("Hips") ||
+        g.scene.getObjectByName("mixamorigHips") ||
+        g.scene.getObjectByName("root");
       const anchor = anchorNode
         ? anchorNode.getWorldPosition(new T.Vector3())
         : bounds.getCenter(new T.Vector3());

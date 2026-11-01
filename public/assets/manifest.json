@@ -411,5 +411,31 @@
       "path": "Models/GLTF format/statue_column.glb"
     },
     "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "human_survivor.glb",
+    "bytes": 1171260,
+    "sha256": "e620e769d4db11590335e1e4ec945d4bae0a506de80edb83e48626e5724d456d",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Original user-uploaded Poly Pizza archive",
+    "source": {
+      "file": "assets/source/j-toastie/HumanTemplate.fbx",
+      "sha256": "27239e58b3a9d0d8e50f6d5f7b89459293e298c2edbec70cb23b57dddd386064"
+    },
+    "sourcePage": "https://poly.pizza/m/AZzoJo1FBm"
+  },
+  {
+    "file": "fps_arms.glb",
+    "bytes": 154168,
+    "sha256": "24a9eb6679e3b41980510b54bf1e01eb8d0793019e57d8c98f025ae99a07ff9e",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Original user-uploaded Poly Pizza archive",
+    "source": {
+      "file": "assets/source/j-toastie/RiggedFpsArms.fbx",
+      "sha256": "9a717f075959546890fb2f4c7c5ed4172716dfdf774854f97c2daaa75c94f581"
+    },
+    "sourcePage": "https://poly.pizza/m/XdHWM8uSAO"
   }
 ]

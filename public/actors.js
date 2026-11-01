@@ -15,9 +15,30 @@ export function createActor(player) {
     mixer = new T.AnimationMixer(model),
     actions = {};
   const skin = SKINS[player.skin] || SKINS.default;
-  const materials = [];
+  const materials = [],
+    geometries = [];
   model.traverse((o) => {
     if (!o.isMesh) return;
+    if (def.model === "human_survivor" && o.geometry.attributes.color) {
+      o.geometry = o.geometry.clone();
+      geometries.push(o.geometry);
+      const colors = o.geometry.attributes.color,
+        base = new T.Color(
+          player.character === "medic"
+            ? 0x8aa6ad
+            : player.character === "engineer"
+              ? 0x8e7857
+              : 0x667669,
+        );
+      if (player.skin !== "default") base.multiply(new T.Color(skin.body));
+      for (let i = 0; i < colors.count; i++)
+        if (
+          colors.getY(i) > colors.getX(i) * 1.12 &&
+          colors.getY(i) > colors.getZ(i) * 1.05
+        )
+          colors.setXYZ(i, base.r, base.g, base.b);
+    }
+
     const old = Array.isArray(o.material) ? o.material : [o.material];
     const ms = old.map((m) => {
       const mat = m.clone();
@@ -86,7 +107,7 @@ export function createActor(player) {
   const hand =
     nodes.find((o) => /^(PalmR|WristR|arm-right)$/i.test(o.name)) ||
     nodes.find((o) => /right.*hand|hand.*r$/i.test(o.name));
-  const head = nodes.find((o) => /^(head)$/i.test(o.name));
+  const head = nodes.find((o) => /^(head|mixamorigHead)$/i.test(o.name));
   if (player.role === "killer") {
     const builtin = model.getObjectByName("Sword");
     if (builtin) builtin.visible = false;
@@ -126,6 +147,8 @@ export function createActor(player) {
   const headMeshes = nodes.filter(
     (o) => o.isMesh && /head-mesh|Medieval_Head/i.test(o.name),
   );
+  const humanHip = model.getObjectByName("mixamorigHips"),
+    hipBase = humanHip?.position.y;
   let hiddenHead = false;
   let originalHeadScale = head?.scale.clone();
   return {
@@ -169,8 +192,15 @@ export function createActor(player) {
         current.setEffectiveTimeScale(
           Math.max(0.85, Math.min(1.3, (p.speed || 0) / 6.4)),
         );
+      if (humanHip) humanHip.position.y = hipBase;
       mixer.update(Math.min(0.08, dt));
       root.position.y = p.y || 0;
+      if (def.model === "human_survivor") {
+        const hip = model.getObjectByName("mixamorigHips"),
+          spine = model.getObjectByName("mixamorigSpine");
+        if (hip && p.crouch && p.alive) hip.position.y -= 60;
+        if (spine && p.crouch && p.alive) spine.rotation.x += 0.22;
+      }
       if (firstPerson !== hiddenHead) {
         hiddenHead = firstPerson;
         for (const mesh of headMeshes) mesh.visible = !firstPerson;
@@ -191,6 +221,7 @@ export function createActor(player) {
         if (o.isSkinnedMesh) o.skeleton.dispose();
       });
       materials.forEach((m) => m.dispose());
+      geometries.forEach((g) => g.dispose());
     },
   };
 }

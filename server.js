@@ -1,14 +1,13 @@
 import { createServer } from "node:http";
-import { readFile as readAsync } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { GUNS } from "./public/hunt-world.js";
-import { Hunt, saveProfile, loadProfile } from "./hunt.js";
+import { Facility } from "./facility.js";
 const root = new URL(".", import.meta.url),
   manifest = JSON.parse(
-    readFileSync(new URL("public/assets/hunt-manifest.json", root)),
+    readFileSync(new URL("public/assets/returned-manifest.json", root)),
   );
 export function createGameServer({ autoTick = true } = {}) {
   const rooms = new Map(),
@@ -16,30 +15,22 @@ export function createGameServer({ autoTick = true } = {}) {
     files = new Map([
       ["/", "public/index.html"],
       ["/credits", "public/credits.html"],
+      ["/assets/manifest.json", "public/assets/returned-manifest.json"],
       ...[
         "game.js",
-        "hands.js",
-        "rig.js",
         "scene.js",
-        "bake.js",
-        "hunt-world.js",
-
         "assets.js",
+        "rig.js",
+        "bake.js",
+        "hands.js",
+        "facility-world.js",
         "style.css",
-      ].map((p) => ["/" + p, "public/" + p]),
-      ["/assets/manifest.json", "public/assets/hunt-manifest.json"],
-
+      ].map((f) => ["/" + f, "public/" + f]),
       ["/vendor/three.js", "node_modules/three/build/three.module.js"],
       ["/vendor/three.core.js", "node_modules/three/build/three.core.js"],
     ]);
   for (const a of manifest)
     files.set("/assets/" + a.file, "public/assets/" + a.file);
-  for (const [url, file] of [
-    ["pistol.fbx", "Quaternius-Pistol_5.fbx"],
-    ["shotgun.fbx", "Quaternius-Shotgun_3.fbx"],
-    ["sniper.fbx", "Quaternius-SniperRifle_1.fbx"],
-  ])
-    files.set("/models/" + url, "assets/source/" + file);
   const server = createServer(async (req, res) => {
     const path = req.url?.split("?")[0];
     if (path === "/favicon.ico") {
@@ -54,8 +45,8 @@ export function createGameServer({ autoTick = true } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Hideout",
-          version: "12.1.0",
+          game: "Returned",
+          version: "13.0.0",
           rooms: rooms.size,
         }),
       );
@@ -74,7 +65,7 @@ export function createGameServer({ autoTick = true } = {}) {
       return res.end("Not found");
     }
     try {
-      const data = await readAsync(new URL(file, root));
+      const b = await readFile(new URL(file, root));
       res.writeHead(200, {
         "Content-Type": file.endsWith(".html")
           ? "text/html; charset=utf-8"
@@ -82,19 +73,15 @@ export function createGameServer({ autoTick = true } = {}) {
             ? "text/css"
             : file.endsWith(".json")
               ? "application/json"
-              : file.endsWith(".fbx")
-                ? "application/octet-stream"
-                : file.endsWith(".glb")
-                  ? "model/gltf-binary"
-                  : "text/javascript",
-        "Cache-Control": file.endsWith(".fbx")
-          ? "application/octet-stream"
-          : file.endsWith(".glb")
-            ? "public, max-age=86400"
-            : "no-store",
+              : file.endsWith(".glb")
+                ? "model/gltf-binary"
+                : "text/javascript",
+        "Cache-Control": file.endsWith(".glb")
+          ? "public, max-age=86400"
+          : "no-store",
         "X-Content-Type-Options": "nosniff",
       });
-      res.end(data);
+      res.end(b);
     } catch {
       res.writeHead(404);
       res.end("Not found");
@@ -106,17 +93,11 @@ export function createGameServer({ autoTick = true } = {}) {
   };
   const wss = new WebSocketServer({ server, maxPayload: 4096 });
   wss.on("connection", (ws) => {
-    if (clients.size >= 64) {
+    if (clients.size >= 40) {
       ws.close(1013);
       return;
     }
-    const s = {
-      id: randomUUID(),
-      room: null,
-      count: 0,
-      at: Date.now(),
-      chatAt: 0,
-    };
+    const s = { id: randomUUID(), room: null, count: 0, at: Date.now() };
     clients.set(ws, s);
     ws.on("error", () => {});
     ws.on("message", (raw) => {
@@ -127,70 +108,36 @@ export function createGameServer({ autoTick = true } = {}) {
         }
         if (++s.count > 80) return;
         const m = JSON.parse(raw);
-        if (m.type === "profile" && !s.room) {
-          s.profile = loadProfile(m.token);
-          send(ws, {
-            type: "profile",
-            profile: { ...s.profile, token: saveProfile(s.profile) },
-          });
-          return;
-        }
-        if (m.type === "buy" && !s.room) {
-          const p = s.profile;
-          if (!p) throw Error("Reconnect to load your armory.");
-          const g =
-            typeof m.weapon === "string" && Object.hasOwn(GUNS, m.weapon)
-              ? GUNS[m.weapon]
-              : null;
-          if (!g) throw Error("Unknown weapon.");
-          if (!p.unlocks.includes(m.weapon)) {
-            if (p.coins < g.cost) throw Error("Not enough credits.");
-            p.coins -= g.cost;
-            p.unlocks.push(m.weapon);
-          }
-          send(ws, {
-            type: "profile",
-            profile: { ...p, token: saveProfile(p) },
-          });
-          return;
-        }
         if (m.type === "join" && !s.room) {
           let room;
           if (m.room) {
-            room = rooms.get(String(m.room).toUpperCase());
+            room = rooms.get(String(m.room).trim().toUpperCase());
             if (!room)
-              throw Error("Room not found. Check the code or create a room.");
-          } else if (!m.private && !m.fresh)
-            room = [...rooms.values()].find(
+              throw Error("Room not found. Check the expedition code.");
+          } else if (!m.private) {
+            const available = [...rooms.values()].filter(
               (r) =>
                 !r.private &&
-                r.mode === (m.mode === "animals" ? "animals" : "props") &&
-                [...r.players.values()].filter((p) => !p.bot).length < 12,
+                [...r.players.values()].filter((p) => !p.bot).length < 5,
             );
+            room =
+              available.find((r) => r.phase === "waiting") ||
+              available.find((r) =>
+                [...r.players.values()].some(
+                  (p) => p.bot && p.role === "survivor" && p.alive && !p.down,
+                ),
+              );
+          }
           if (!room) {
             if (rooms.size >= 8)
-              throw Error("Servers are full. Try again shortly.");
-            room = new Hunt(
-              randomBytes(3).toString("hex").toUpperCase(),
-              m.mode,
-            );
+              throw Error("All expeditions are full. Try again shortly.");
+            room = new Facility(randomBytes(3).toString("hex").toUpperCase());
             room.private = !!m.private;
             rooms.set(room.code, room);
           }
-          const p = room.join(s.id, m.name, m.mode, m.weapon, m.token);
+          room.join(s.id, m.name);
           s.room = room;
-          send(ws, {
-            type: "joined",
-            id: s.id,
-            code: room.code,
-            profile: {
-              coins: p.coins,
-              unlocks: p.unlocks,
-              wins: p.wins,
-              token: saveProfile(p),
-            },
-            weapon: p.weapon,
-          });
+          send(ws, { type: "joined", id: s.id, code: room.code });
           send(ws, { type: "state", ...room.snapshot(s.id), events: [] });
           return;
         }
@@ -198,16 +145,6 @@ export function createGameServer({ autoTick = true } = {}) {
         const p = s.room.players.get(s.id);
         if (m.type === "input") s.room.input(p, m);
         if (m.type === "action") s.room.action(p, m);
-        if (m.type === "chat" && Date.now() - s.chatAt > 800) {
-          const message = String(m.message || "")
-            .replace(/[\x00-\x1f]/g, "")
-            .trim()
-            .slice(0, 160);
-          if (message) {
-            s.chatAt = Date.now();
-            s.room.emit("chat", { owner: p.id, name: p.name, message });
-          }
-        }
       } catch (e) {
         send(ws, { type: "error", message: e.message || "Request failed." });
       }
@@ -226,27 +163,19 @@ export function createGameServer({ autoTick = true } = {}) {
     for (const r of rooms.values()) r.tick();
     if (++count % 2 === 0)
       for (const r of rooms.values()) {
-        const events = r.events.splice(0),
-          state = r.snapshot();
+        const events = r.events.splice(0);
         for (const [ws, s] of clients)
           if (s.room === r) {
-            const p = r.players.get(s.id);
+            const state = r.snapshot(s.id);
+            delete state.map;
             send(ws, {
               type: "state",
-              ...(r.phase === "hide" && p?.role === "hunter"
-                ? r.snapshot(s.id)
-                : state),
+              ...state,
               events: events.filter(
-                (e) => e.type !== "profile" || e.id === s.id,
+                (e) =>
+                  !["personal", "beat", "pull"].includes(e.type) ||
+                  e.id === s.id,
               ),
-              profile: p
-                ? {
-                    coins: p.coins,
-                    unlocks: p.unlocks,
-                    wins: p.wins,
-                    token: saveProfile(p),
-                  }
-                : null,
             });
           }
       }
@@ -258,17 +187,17 @@ export function createGameServer({ autoTick = true } = {}) {
     clients,
     tick,
     close: () =>
-      new Promise((r) => {
+      new Promise((resolve) => {
         clearInterval(timer);
         for (const ws of clients.keys()) ws.terminate();
         wss.close();
-        server.close(r);
+        server.close(resolve);
       }),
   };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { server } = createGameServer();
-  server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Hideout listening"),
+  const app = createGameServer();
+  app.server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
+    console.log("Returned listening"),
   );
 }

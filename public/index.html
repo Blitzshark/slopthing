@@ -6,92 +6,94 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1"
     />
-    <title>Hideout</title>
+    <title>Returned</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
       {
-        "imports": {
-          "three": "/vendor/three.js",
-          "three/webgpu": "/vendor/three.js",
-          "three/tsl": "/vendor/three.js",
-          "three/addons/": "/vendor/"
-        }
+        "imports": { "three": "/vendor/three.js", "three/addons/": "/vendor/" }
       }
     </script>
   </head>
   <body>
     <canvas id="world"></canvas>
-    <div id="vignette"></div>
-    <section id="menu" class="panel">
-      <div class="eyebrow">MULTIPLAYER HIDE & SEEK</div>
-      <h1>HIDEOUT<span>Nothing is quite what it seems.</span></h1>
+    <div id="shade"></div>
+    <section id="menu">
+      <div class="eyebrow">HARROW RESEARCH ANNEX</div>
+      <h1>RETURNED</h1>
+      <p class="tagline">Someone came back different.</p>
       <p class="intro">
-        Become part of the scenery. Stay still, or make your escape.<br />One
-        hunter. A handful of guesses.
+        Retrieve three power cells. Restore the exit.<br />Stay together. Check
+        who is following you.
       </p>
       <label
-        >Display name<input
+        >Call sign<input
           id="name"
           maxlength="20"
-          placeholder="Player"
           autocomplete="nickname"
-      /></label>
-      <div class="modes">
-        <button data-mode="props" class="selected">
-          <b>PROP HUNT</b><small>Hide among everyday objects</small></button
-        ><button data-mode="animals">
-          <b>ANIMAL INSTINCT</b><small>Blend into a wandering herd</small>
-        </button>
-      </div>
+          placeholder="Survivor" /></label
+      ><button id="play" class="primary" disabled>Preparing equipment…</button>
       <div class="row">
-        <button id="play" class="primary" disabled>Preparing models…</button
-        ><button id="private" disabled>Private room</button>
+        <button id="private" disabled>Private expedition</button
+        ><button id="helpMenu">Field guide</button>
       </div>
       <div class="row">
         <input
           id="code"
-          placeholder="Room code"
+          placeholder="Expedition code"
           maxlength="6"
-          aria-label="Room code"
-        /><button id="join" disabled>Join code</button>
+          aria-label="Expedition code"
+        /><button id="join" disabled>Join</button>
       </div>
-      <button id="armory">Hunter armory <span>→</span></button>
       <p id="error" role="status"></p>
-      <div class="foot">
-        NEW ROUND · NEW LAYOUT<br />Empty slots fill with bots. The hunter is
-        chosen randomly.
-      </div>
+      <small class="foot"
+        >1 CREATURE · 4 SURVIVORS<br />Public expeditions group players. Bots
+        fill empty roles.<br />Alone, you play a survivor against the
+        creature.</small
+      >
     </section>
-    <section id="shop" class="panel hidden">
-      <div class="eyebrow">HUNTER EQUIPMENT</div>
-      <h2>Armory</h2>
-      <p id="balance"></p>
-      <div id="guns"></div>
-      <p>
-        Earn 15 credits per find, 60 for a win, or 25 for completing a round.
-        Unlocks are saved on this browser.
-      </p>
-      <button id="back">Back</button>
-    </section>
-    <div id="hud" class="hidden">
+    <section id="hud" class="hidden">
       <header>
-        <div><b id="phase"></b><span id="mapName"></span></div>
-        <strong id="timer"></strong>
-        <div id="room"></div>
-        <button id="settings">Controls</button><button id="leave">Leave</button>
+        <div><b id="phase">ASSEMBLING</b><small id="expedition"></small></div>
+        <div id="objective">POWER <b id="power">0 / 3</b></div>
+        <strong id="timer">6:30</strong><button id="guide">Guide</button
+        ><button id="leave">Leave</button>
       </header>
       <div id="notice" role="status"></div>
-      <div id="crosshair">+</div>
-      <div id="scope" class="hidden">
-        <div class="lens"><i></i><b></b><span>RANGE FINDER · 4×</span></div>
+      <div id="names"></div>
+      <div id="crosshair">·</div>
+      <div id="lockerMask" class="hidden"></div>
+      <div id="heartbeat" class="hidden">
+        <small>KEEP YOUR HEARTBEAT STEADY</small>
+        <h2 id="beatLabel">Listen.</h2>
+        <div class="track">
+          <div id="beatWindow"></div>
+          <i id="needle"></i>
+        </div>
+        <div id="beatDots"><i></i><i></i><i></i></div>
+        <button id="beatButton">SPACE / TAP</button>
+      </div>
+      <div id="channel" class="hidden">
+        <span id="channelLabel"></span>
+        <div><i id="channelBar"></i></div>
       </div>
       <div id="result" class="hidden"></div>
+      <aside id="evolution"></aside>
       <footer>
-        <div><small id="role"></small><b id="status"></b></div>
+        <div id="vitals">
+          <small id="role"></small>
+          <div class="vital">
+            HEALTH <b id="healthText">100</b>
+            <div><i id="healthBar"></i></div>
+          </div>
+          <div class="vital">
+            STAMINA <b id="staminaText">100</b>
+            <div><i id="staminaBar"></i></div>
+          </div>
+        </div>
         <div id="inventory"></div>
-        <div id="remaining"></div>
+        <div id="team"></div>
       </footer>
-      <div id="hint"></div>
+      <div id="prompt"></div>
       <div id="touch">
         <div class="pad">
           <button data-key="KeyW">▲</button>
@@ -101,31 +103,46 @@
           </div>
         </div>
         <div class="actions">
-          <button data-action="shoot">Fire</button
-          ><button data-action="aim">Aim</button
-          ><button data-action="morph">Change</button
-          ><button data-action="lock">Lock</button
-          ><button data-key="KeyQ">↶</button><button data-key="KeyE">↷</button
-          ><button data-key="Equal">+</button
-          ><button data-key="Minus">−</button>
+          <button data-key="ShiftLeft">Run</button
+          ><button data-action="crouch">Crouch</button
+          ><button data-action="flash">Light</button
+          ><button data-action="interact">E · Use</button
+          ><button data-action="attack">Claw</button
+          ><button data-action="mimic">Borrow face</button>
         </div>
       </div>
-    </div>
+    </section>
     <dialog id="help">
-      <h2>Controls</h2>
+      <h2>Field guide</h2>
       <p>
-        WASD / arrows — move<br />Shift — run (animals)<br />Mouse / drag —
-        look<br />Left click — hunter fires one guess<br />Right click — toggle
-        aim<br />E / Q — rotate your disguise<br />+ / − — resize between 80%
-        and 120%<br />F — change disguise<br />R — lock / unlock position<br />V
-        — switch camera (hunter)<br />Tab / Escape — free cursor
+        <b>Survivors:</b> Find the cells in Storage, Biology, and Isolation.
+        Bring each to the Infirmary power console. Restore all three, then use
+        the south exit. Press E once to begin installing or reviving; moving
+        interrupts it.
       </p>
       <p>
-        Misses cost a guess. Finding a player refunds it. Shots stop at walls
-        and objects. Shotguns fire a single focused guess, not multiple free
-        checks.
+        <b>Creature:</b> Left click claws. F borrows a visible survivor’s face
+        and call sign for 22 seconds. Attacking reveals you. E searches nearby
+        lockers after Crack Sight develops.
       </p>
-      <label><input type="checkbox" id="low" /> Low graphics</label
+      <p>
+        <b>Controls:</b> WASD/arrows move · Shift runs · C toggles crouch · F
+        toggles flashlight / borrows a face · E interacts · Space times a
+        heartbeat · V changes survivor camera · Tab/Escape frees the mouse.
+      </p>
+      <p>
+        Repeated locker hiding teaches Crack Sight. Keep three heartbeats inside
+        the band to survive an inspection. A successful check has a 10% chance
+        of being pulled out anyway, costing health rather than instantly killing
+        you. Repeated light repels build light resistance; sustained running
+        improves its hearing.
+      </p>
+      <p>
+        Downed teammates can be revived before they bleed out. The creature can
+        finish them. Anyone who escapes can watch the remaining team.
+      </p>
+      <label><input id="low" type="checkbox" /> Low graphics</label
+      ><label><input id="sound" type="checkbox" checked /> Sound</label
       ><button id="closeHelp">Close</button>
     </dialog>
     <script type="module" src="/game.js"></script>

@@ -1,0 +1,81 @@
+[
+  {
+    "file": "human_survivor.glb",
+    "bytes": 1171260,
+    "sha256": "e620e769d4db11590335e1e4ec945d4bae0a506de80edb83e48626e5724d456d",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Original user-uploaded Poly Pizza archive",
+    "source": {
+      "file": "assets/source/j-toastie/HumanTemplate.fbx",
+      "sha256": "27239e58b3a9d0d8e50f6d5f7b89459293e298c2edbec70cb23b57dddd386064"
+    },
+    "sourcePage": "https://poly.pizza/m/AZzoJo1FBm"
+  },
+  {
+    "file": "fps_arms.glb",
+    "bytes": 154168,
+    "sha256": "24a9eb6679e3b41980510b54bf1e01eb8d0793019e57d8c98f025ae99a07ff9e",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Original user-uploaded Poly Pizza archive",
+    "source": {
+      "file": "assets/source/j-toastie/RiggedFpsArms.fbx",
+      "sha256": "9a717f075959546890fb2f4c7c5ed4172716dfdf774854f97c2daaa75c94f581"
+    },
+    "sourcePage": "https://poly.pizza/m/XdHWM8uSAO"
+  },
+  {
+    "file": "crate.glb",
+    "bytes": 23728,
+    "sha256": "65ccc2829b6da1ca6b16155ad0558cb4391e1a8db9e6d4eb7f87113164ca57e2",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_blaster_kit",
+      "path": "Models/GLB format/crate-medium.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/blaster-kit"
+  },
+  {
+    "file": "barrel.glb",
+    "bytes": 3644,
+    "sha256": "98dc9342b229763a076021bdf69bd2caa51e5acb47d066624c24546b72103bd1",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_space_kit",
+      "path": "Models/GLTF format/barrel.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/space-kit"
+  },
+  {
+    "file": "returned_locker.glb",
+    "bytes": 29884,
+    "sha256": "9c67dd0a810e092a24ffa2588e6323984b27c639393b77ef5cbd1e7752b2e8a1",
+    "source": "assets/source/returned/locker/locker.obj",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; retain original source terms",
+    "conversion": "Blender GLB. Monster has authored motion and a temporary material; texture archive could not transfer."
+  },
+  {
+    "file": "returned_flashlight.glb",
+    "bytes": 30504,
+    "sha256": "30606b14d65e16512486dcf3ea357104090dbe8bee0afe6e7d58ded65b58fa4f",
+    "source": "assets/source/returned/flashlight/model.obj",
+    "creator": "Bruno Oliveira",
+    "license": "User-supplied asset; retain original source terms",
+    "conversion": "Blender GLB. Monster has authored motion and a temporary material; texture archive could not transfer."
+  },
+  {
+    "file": "returned_monster.glb",
+    "bytes": 2459228,
+    "sha256": "fdd3c960917c07d4be7c26df9475c738bb4d9f9d9235b012fc395b6c4f1604f5",
+    "source": "assets/source/returned/monster/Monster_001.fbx",
+    "creator": "As supplied by the user",
+    "license": "User-supplied asset; retain original source terms",
+    "conversion": "Blender GLB. Monster has authored motion and a temporary material; texture archive could not transfer."
+  }
+]

@@ -1,3 +1,13 @@
+# 13.0.0 — Returned
+
+- Replaced prop hunt with one creature versus four survivors in an authored dark research facility.
+- Added player/bot creature roles, borrowed survivor appearances, claw combat, downing, reviving, and escaping through a powered exit.
+- Added survivor flashlights, stamina sprinting, crouching, and three power-cell objectives.
+- Added supplied lockers, server-controlled heartbeat inspections, failed/unlucky pull-outs, and adaptation to locker use, flashlight repels, and running.
+- Integrated the supplied survivor, locker, flashlight, and Monster_001 FBX. Authored six motion clips for the creature's previously unanimated rig.
+- Added directional light beams, local ambience/footsteps/heartbeat audio, touch controls, and viewer-specific hidden/disguised states.
+- The oversized Blender, texture, and alternate FleshMutant archives could not transfer; the active creature uses a temporary material.
+
 # 12.1.0 — Hunter ready room and full lobbies
 
 - Integrated the uploaded hunter models into a 21-option armory, plus missile, weapon cases, and truck. Repeated source files are recorded by hash without duplicate imports.

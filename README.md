@@ -1,38 +1,46 @@
-# Hideout
+# Returned
 
-A multiplayer prop-hunt game replacing Ironbound. One hunter searches for players disguised as objects. An alternate **Animal Instinct** mode adds wandering animal decoys. The map and prop placements are generated afresh every round.
+A multiplayer asymmetrical horror game set in the **Harrow Research Annex**. Four survivors retrieve power cells and escape while one creature hunts them, borrows their appearances, and learns from repeated escape tactics. Replaces the prop-hunt game.
 
-## Round rules
+## Playing
 
-- Up to 12 humans per room, public matchmaking by mode or private invite codes.
-- 12 seconds to assemble, 20 seconds for hidden players to find a position, then a 150-second hunt.
-- The hunter starts with `max(3, hidden players)` guesses. Each shot consumes one guess; finding a player refunds it. A miss into scenery, a wall, or empty space costs a guess.
-- Weapons check one target per shot, including the shotgun. Walls and innocent objects stop shots; no multi-target free guesses.
-- Finding every hidden player wins for the hunter. Running out of time or guesses wins for the hidden players. Results last ten seconds; the next round changes the map and draws a new hunter at random.
-- Rooms fill to eight seats with bots (up to twelve human players). Each round selects a hunter uniformly from all occupied human/bot seats. Arrivals replace bots, including an active bot hunter when that is the last available seat; otherwise they spectate until the next round. Disconnects hand live roles to bots.
-- The hunter waits in a sealed, furnished ready room during the 20-second hiding period. The server bounds movement to that room and withholds live hider positions from its snapshots. At release the hunter deploys into the map.
-- Bot hunters patrol walkable grid routes and inspect visible scenery, using movement/scale clues plus random guesses. They share human guess limits and weapon cooldowns; hidden-player identity is not used to rank targets.
-- Disguises can move, rotate, change type, lock position, and scale between 80% and 120%. Walls and scenery constrain placement. Animal players normally move at decoy speed; Shift lets them run.
+Find the three cells in **Storage, Biology, and Isolation**. Carry them one at a time to the **Infirmary power console**. Press E once to begin installation; moving interrupts the channel. Once all three are installed, the south exit opens after four seconds. Use E at the exit to escape. Downed teammates can be revived with a 2.5-second channel before their 45-second bleed-out. A creature can finish a downed survivor. Survivors win if anyone escapes and the expedition ends; the creature wins if no one escapes.
 
-## Weapons and progress
+Rounds last 6½ minutes, with 12-second results and a 15-second assembly phase. The creature is contained for the first 12 seconds. Solo players are survivors against a bot creature. With multiple players, one real player is selected as creature; a second arrival in an active solo expedition can take over the bot creature. Empty seats use bots, and disconnects hand live roles to bots. Public matching prefers assembling expeditions; private expeditions use shared codes. Five total seats.
 
-The uploaded hunter packs supply 21 unique firearm/launcher options. Pistol is unlocked initially. Shotgun costs 120 credits, sniper costs 220; rifles, pistols, revolvers, RPG-26, and bazooka are available at their armory prices. A find earns 15 credits, winning earns 60, and completing a lost round earns 25. The menu armory unlocks/equips guns. Launchers fire a server-simulated projectile using the uploaded missile model; a direct hit finds one player, with visual explosions but no free area guesses. The last in-flight rocket resolves before an empty guess budget ends the round. During the assembly/hiding/results phase, clicking the center inventory panel also opens the armory. Active hunters cannot switch weapons mid-hunt.
+## Creature and adaptations
 
-Browser saves contain signed progression tokens; the server validates purchases and match rewards. Set a stable **`SAVE_SECRET`** Railway environment variable to keep saves valid across deployments. Without it, a random signing key is stored in `data/hunt-save-key` (or `$DATA_DIR/hunt-save-key`); that fallback survives restarts only while its filesystem persists. There is no account system. Clearing browser data removes the local save. Room state is in memory; use a single Railway instance.
+- **Claws:** directed, close-range attacks with wall obstruction and cooldown. Three hits down a healthy survivor. A further attack can finish them after the short downed grace period.
+- **Borrowed face:** F copies a visible survivor's model color and call sign for 22 seconds, with a 32-second cooldown. Clawing or being repelled by light breaks the disguise. Survivor snapshots conceal the disguised creature's role; this does not impersonate actual voice chat.
+- **Crack Sight:** after two locker entries across the team, or 80 seconds of active play, the creature learns to inspect locker cracks. E starts an inspection near a locker.
+- **Light resistance:** three successful flashlight repels teach resistance. A sustained beam can still repel it, but requires longer exposure and produces a shorter stun.
+- **Keen hearing:** 16 cumulative survivor sprint seconds extend the creature's hearing and pursuit speed. Crouching is slower and quieter. Adaptations reset each round.
+
+The bot creature uses visible survivors, audible movement, remembered last positions, locker-door sounds, and walkable grid routes. Hidden locker occupants are not directly read by its perception. Survivor bots collect/install cells, revive teammates, flee, and can hide and perform heartbeat checks.
+
+## Lockers and heartbeat checks
+
+E enters or leaves an empty locker. Flashlights switch off inside. Other players do not receive the occupant's position. Once an inspection starts, the occupant must time three Space/touch presses inside a visible timing band. Server-side validation permits bounded latency compensation and rejects repeated attempts on the same beat. Missing a beat causes a pull-out. Passing has a **10% unlucky pull-out chance**, as requested. A pull costs 25 health, leaves at least one health, and grants a short escape grace period; it is not an instant kill. Repeated hiding narrows the timing band slightly. A creature that leaves the locker or is repelled interrupts its inspection.
 
 ## Controls
 
-WASD/arrows move; mouse or touch drag looks around. Left click fires a hunter guess. Right click toggles aim. V switches the hunter between first/third person. Q/E rotate a disguise, +/− resize it, F changes its type, R locks/unlocks it. Shift runs in animal mode. Tab/Escape frees the mouse. Touch buttons cover movement, rotation, resizing, changing, locking, firing, and aiming. Switching tabs clears held input without a resume popup.
+WASD/arrows move. Shift runs using stamina; C toggles crouch. F toggles the survivor flashlight or activates the creature's borrowed face. E interacts, enters/leaves lockers, revives, installs, or inspects. Space times a heartbeat. Left click claws as creature. V changes survivor camera; the undisguised creature uses third person. Mouse/touch drag looks around. Tab/Escape frees the mouse. Switching tabs clears movement without a resume popup. Touch includes movement, run, crouch, light, interactions, claws, disguise, and the heartbeat button.
 
-First-person hands use the original user-supplied J-Toastie FPS rig. The hunter uses the original gun-game HumanTemplate survivor, with imported idle/walk clips. Pistol, shotgun, and sniper use the retained Quaternius FBXs. Opaque firearm materials are corrected on import. The camera has no walking bob or shake. Low graphics turns off shadows and reduces resolution.
+The camera has no procedural walking bob, impact shake, or sprint FOV kick. Low graphics disables flashlight shadows and reduces rendering resolution; touch starts in Low by default. Audio uses local synthesized ambience, footsteps, heartbeat and event cues, with a sound toggle. No external audio or model CDN is required.
 
-## Assets
+## Models
 
-**Map/object art is temporary, pending the user's supplied models. Animal Instinct uses 17 animal choices from the uploaded Farm Animal Pack and Animated Animal Pack.** Duplicate cow/horse entries use the animated versions. Original armatures, idle/walking takes, and model colors are retained. Four farm animals without a walk take reuse compatible leg rotations from the farm zebra, preserving their proportions. Decoys alternate walking and idle pauses; players use the same animation paths. Current object props are retained CC0 Kenney models. Character/hands and firearms are the user's earlier uploads; preserve their source licensing terms. `public/assets/hunt-manifest.json` records active GLB hashes and provenance. Original uploaded files remain under `assets/source`. Legacy assets remain archived but are not exposed by the active HTTP allowlist. Medieval combat code is removed.
+- User-uploaded **Locker by J-Toastie** and **Flashlight by Bruno Oliveira** are active GLBs converted from their OBJ files.
+- The user-uploaded **Animated Character Base by J-Toastie** uses the retained exact source character and its original idle/walk/run/crouch/death clips. The retained rigged FPS arms hold the flashlight in first person.
+- The uploaded **Monster_001 FBX** retains its real skeleton. It contained no animation clips, so this build authors idle, walk, run, attack, search, and stunned motion on that rig.
+- `Monster_001_BLENDER.zip`, `Monster_001_TEXTURES.zip`, and `FleshMutantMonster.zip` exceeded the tool's **32 MiB** transfer limit and could not be imported. The active creature has a temporary flesh-colored material, not its unavailable original texture set.
+- Facility architecture, furnishings, interface, procedural floor texture, and effect lighting are built for this game. Retained crate/barrel models are CC0 Kenney assets. Original user-source terms apply to user-provided models.
 
-## Run
+`public/assets/returned-manifest.json` records active model hashes and provenance. Readable uploads are under `assets/source/returned`. Rebuild their conversions with `blender -b -t 2 --python scripts/import-returned.py`. Legacy game assets remain archived but are not served by the active allowlist.
 
-Requires Node 22.13+.
+## Run and deployment
+
+Node 22.13+:
 
 ```sh
 npm ci
@@ -40,12 +48,6 @@ npm test
 npm start
 ```
 
-Railway uses `npm start`, its supplied `PORT`, and `/health`, which reports **Hideout 12.1.0**. The server owns roles, transforms, shots, occlusion, guesses, rewards, unlocks, and rounds. Clients render interpolated state. All active model files are served locally; no external model CDN is needed.
+Railway uses `npm start`, its supplied `PORT`, and `/health`, which reports **Returned 13.0.0**. Use one instance: expedition state is in memory and clears on restart. No account, database, signing secret, or persistent volume is needed. The server owns movement, stamina, combat, identity, adaptation counters, cells, rescue channels, search timing, outcomes, and bot behavior. It sends viewer-specific state at 15 Hz; the static facility layout is sent once on join. Clients interpolate actors and render the supplied rigs.
 
-Tests cover guess limits/refunds, weapon cooldowns, obstruction, role permissions, resize/rotation/locking, seeded maps, animal decoys, late joins, random role selection, disconnects, signed saves and purchases, asset hashes, private rooms, and input isolation. Desktop browser checks cover a real two-client match and model rendering. Touch checks cover animal mode, all three firearms, firing, menu purchases, and reload persistence.
-
-Animal conversion: `blender -b -t 2 --python scripts/import-farm-animals.py`. Original FBXs are archived under `assets/source/farm-animals` and `assets/source/animated-animals`. `Animals.undefined-zip.zip` could not be transferred because it exceeds the tool's 32 MiB file limit; it is not included.
-
-Hunter sources: all twelve new ZIPs were read and matched by hash to retained source files. `assets/source/hunter-uploads/uploads.json` records their entries, preventing duplicate binary copies (including the repeated RPG). `imports.json` maps the active 21 guns, missile, cases, and truck to source files. Rebuild via `blender -b -t 2 --python scripts/import-hunter-models.py`. Original character/FPS-arm rigs remain active.
-
-Maps now place up to 128 prop decoys (82 animal decoys) plus seeded low cover, awning stalls, hedges, and the solid uploaded truck, preserving navigable lanes. The ready room has weapon racks and the uploaded gun cases.
+Tests cover role assignment, bot filling/takeover, connected locker/objective routes, stamina/crouch, cells/channels/escape, downing/reviving/finishing, disguise privacy, locker privacy/timing/chance, adaptations, flashlight repels, resets, simulated bot play, original asset hashes and animation clips, public/private matching, and input ownership. Desktop/touch browser checks verify actual controls and heartbeat interaction without browser errors.

@@ -1,10 +1,10 @@
 import * as T from "three";
-import { model, rig, template, gun } from "./assets.js";
-import { dimensions, rayBox, GUNS, HUNTER_ROOM } from "./hunt-world.js";
+import { actor, model, template } from "./assets.js";
+import { facility, front, rayBox, distance } from "./facility-world.js";
 import { Hands } from "./hands.js";
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export class SceneView {
   constructor(canvas) {
-    this.canvas = canvas;
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: true,
@@ -13,540 +13,480 @@ export class SceneView {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
-    this.renderer.outputColorSpace = T.SRGBColorSpace;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMappingExposure = 1.05;
     this.scene = new T.Scene();
-    this.scene.background = new T.Color("#a9c4b7");
-    this.scene.fog = new T.Fog("#a9c4b7", 45, 110);
-    this.scene.add(new T.HemisphereLight(0xdceee5, 0x566044, 2.3));
-    this.sun = new T.DirectionalLight(0xffe2ae, 3);
-    this.sun.position.set(-20, 32, 15);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, {
-      left: -30,
-      right: 30,
-      top: 30,
-      bottom: -30,
-      near: 1,
-      far: 90,
-    });
-    this.sun.shadow.bias = -0.0004;
-    this.scene.add(this.sun);
-    this.camera = new T.PerspectiveCamera(68, 1, 0.05, 150);
+    this.scene.background = new T.Color(0x050a0f);
+    this.scene.fog = new T.FogExp2(0x070c11, 0.026);
+    this.scene.add(new T.HemisphereLight(0x8ca5b5, 0x0d1113, 0.38));
+    this.camera = new T.PerspectiveCamera(70, 1, 0.04, 100);
     this.camera.rotation.order = "YXZ";
-    this.world = new T.Group();
-    this.scene.add(this.world);
-    this.entities = new Map();
-    this.trails = [];
-    this.rockets = new Map();
-    this.bursts = [];
-    this.hands = new Hands();
-    this.seed = null;
+    this.root = new T.Group();
+    this.scene.add(this.root);
+    this.actors = new Map();
+    this.lockers = new Map();
+    this.cells = new Map();
+    this.lights = [];
+    this.map = facility();
     this.state = null;
-    this.previewTime = 0;
-    this.camera.position.set(26, 18, 28);
-    this.camera.lookAt(0, 0, 0);
-    addEventListener("resize", () => this.resize());
+    this.hands = new Hands();
+    this.spots = [];
+    for (let i = 0; i < 5; i++) {
+      const s = new T.SpotLight(0xd5e7dd, 0, 21, 0.36, 0.6, 1.15);
+      s.castShadow = i === 0;
+      s.shadow.mapSize.set(1024, 1024);
+      s.shadow.bias = -0.0003;
+      this.scene.add(s, s.target);
+      this.spots.push(s);
+    }
+    this.build();
+    this.camera.position.set(0, 1.6, 14);
+    this.camera.lookAt(0, 1.4, -15);
     this.resize();
+    addEventListener("resize", () => this.resize());
   }
   resize() {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
   }
-  low(value) {
-    this.renderer.shadowMap.enabled = !value;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, value ? 1 : 1.5));
+  low(v) {
+    this.renderer.shadowMap.enabled = !v;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, v ? 1 : 1.5));
     this.resize();
   }
-  clear() {
-    while (this.world.children.length) {
-      const o = this.world.children[0];
-      this.world.remove(o);
-      o.traverse((n) => {
-        if (n.isMesh) {
-          n.geometry?.dispose();
-          if (Array.isArray(n.material)) n.material.forEach((m) => m.dispose());
-          else n.material?.dispose();
-        }
-      });
-    }
-    this.entities.clear();
+  material(color) {
+    return new T.MeshStandardMaterial({ color, roughness: 0.86 });
   }
-  box(w, h, d, color, x, y, z) {
+  box(w, h, d, c, x, y, z) {
     const m = new T.Mesh(
       new T.BoxGeometry(w, h, d),
-      new T.MeshStandardMaterial({ color, roughness: 0.9 }),
+      typeof c === "string" || typeof c === "number" ? this.material(c) : c,
     );
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
-    this.world.add(m);
+    this.root.add(m);
     return m;
   }
-  map(data) {
-    if (this.seed === data.seed) return;
-    this.seed = data.seed;
-    this.clear();
-    const palettes = [
-      ["#a9ad88", "#b6b096", "#776e57"],
-      ["#98ad80", "#d1c5a1", "#6b826a"],
-      ["#8f9e97", "#aeb7b2", "#617c83"],
-    ];
-    const [ground, wall, trim] = palettes[data.theme];
-    this.box(51, 0.3, 51, ground, 0, -0.15, 0);
-    for (const w of data.walls) {
-      if (w.type === "truck") {
-        const truck = model("truck", w.w, w.h, w.d);
-        truck.position.set(w.x, 0, w.z);
-        this.world.add(truck);
-        continue;
+  sign(text, x, y, z, yaw = 0, width = 2) {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 128;
+    const q = c.getContext("2d");
+    q.fillStyle = "#183332";
+    q.fillRect(0, 0, 512, 128);
+    q.fillStyle = "#b8c9b7";
+    q.font = "bold 45px monospace";
+    q.textAlign = "center";
+    q.fillText(text, 256, 83);
+    const tx = new T.CanvasTexture(c);
+    tx.colorSpace = T.SRGBColorSpace;
+    const m = new T.Mesh(
+      new T.PlaneGeometry(width, width / 4),
+      new T.MeshBasicMaterial({ map: tx, toneMapped: false }),
+    );
+    m.position.set(x, y, z);
+    m.rotation.y = yaw;
+    this.root.add(m);
+  }
+  build() {
+    const texture = document.createElement("canvas");
+    texture.width = texture.height = 256;
+    const q = texture.getContext("2d");
+    q.fillStyle = "#424b4b";
+    q.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 32)
+      for (let x = 0; x < 256; x += 32) {
+        q.fillStyle = (x + y) % 64 ? "#48504f" : "#3e4748";
+        q.fillRect(x + 1, y + 1, 30, 30);
       }
-      this.box(w.w, w.h, w.d, wall, w.x, w.h / 2, w.z);
-      this.box(w.w + 0.2, 0.16, w.d + 0.2, trim, w.x, w.h + 0.08, w.z);
-      if (w.type === "stall") {
-        for (const side of [-1, 1])
-          this.box(
-            0.12,
-            2.5,
-            0.12,
-            trim,
-            w.x + side * (w.w / 2 - 0.15),
-            1.25,
-            w.z,
-          );
+    for (let n = 0; n < 1800; n++) {
+      const k = Math.random() * 255;
+      q.fillStyle = "rgba(0,0,0,.08)";
+      q.fillRect(k, Math.random() * 255, 2, 1);
+    }
+    const tex = new T.CanvasTexture(texture);
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.repeat.set(20, 17);
+    const floor = new T.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+    this.box(48, 0.15, 40, floor, 0, -0.08, 0);
+    this.box(48, 0.2, 40, "#202a2e", 0, 3.65, 0);
+    for (const w of this.map.walls) {
+      if (w.type === "locker") continue;
+      const color =
+        w.type === "bed"
+          ? "#52615c"
+          : w.type === "bunk"
+            ? "#414e4c"
+            : w.type === "lab"
+              ? "#69716b"
+              : w.type === "console"
+                ? "#303f43"
+                : w.type === "shelf"
+                  ? "#3e4745"
+                  : "#4b5554";
+      this.box(w.w, w.h, w.d, color, w.x, w.h / 2, w.z);
+      if (!w.type) {
+        this.box(w.w, 0.12, w.d + 0.01, "#1b3334", w.x, 0.16, w.z);
+        this.box(w.w, 0.12, w.d + 0.01, "#314b48", w.x, 1.3, w.z);
+      }
+      if (w.type === "bed" || w.type === "bunk") {
+        this.box(w.w * 0.85, 0.12, w.d * 0.82, "#8d9686", w.x, w.h + 0.03, w.z);
         this.box(
-          w.w + 0.3,
-          0.14,
-          w.d + 0.5,
-          data.theme === 2 ? "#597c86" : "#c4a56b",
-          w.x,
-          2.5,
+          0.45,
+          0.1,
+          w.d * 0.65,
+          "#b2b5a3",
+          w.x - w.w * 0.28,
+          w.h + 0.15,
           w.z,
         );
-      } else if (w.w < 10 && w.d < 10 && w.h > 2) {
-        this.box(w.w + 0.5, 0.25, w.d + 0.5, trim, w.x, w.h + 0.3, w.z);
-        for (const side of [-1, 1]) {
-          this.box(
-            1.2,
-            1.1,
-            0.08,
-            "#354b49",
-            w.x + side * 1.4,
-            1.9,
-            w.z + w.d / 2 + 0.05,
-          );
-          this.box(
-            1.3,
-            0.1,
-            0.2,
-            trim,
-            w.x + side * 1.4,
-            1.3,
-            w.z + w.d / 2 + 0.1,
-          );
+      }
+      if (w.type === "lab" || w.type === "console") {
+        this.box(0.65, 0.5, 0.15, "#192c2b", w.x, w.h + 0.3, w.z);
+        const screen = this.box(
+          0.5,
+          0.3,
+          0.03,
+          new T.MeshBasicMaterial({ color: 0x46715e }),
+          w.x,
+          w.h + 0.32,
+          w.z + 0.09,
+        );
+        if (w.type === "lab") {
+          for (const side of [-1, 1]) {
+            const vial = new T.Mesh(
+              new T.CylinderGeometry(0.06, 0.06, 0.22, 8),
+              this.material("#657e6d"),
+            );
+            vial.position.set(w.x + side * 0.5, w.h + 0.15, w.z);
+            this.root.add(vial);
+          }
         }
       }
-    }
-    // Narrow paving strips connect the courtyards; surrounding silhouettes provide depth.
-    for (const v of [-7.5, 7.5]) {
-      this.box(3, 0.015, 49, "#c1ba9d", v, 0.01, 0);
-      this.box(49, 0.016, 3, "#c1ba9d", 0, 0.015, v);
-    }
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2,
-        r = 54 + (i % 3) * 5;
-      this.box(
-        5 + (i % 4),
-        5 + (i % 5) * 2,
-        6,
-        trim,
-        Math.sin(a) * r,
-        2.5 + (i % 5),
-        Math.cos(a) * r,
-      );
-    }
-    const room = HUNTER_ROOM;
-    this.readyWalls = [
-      {
-        x: room.x - room.w / 2,
-        z: room.z,
-        w: 0.25,
-        d: room.d,
-        h: room.h,
-        y: room.h / 2,
-      },
-      {
-        x: room.x + room.w / 2,
-        z: room.z,
-        w: 0.25,
-        d: room.d,
-        h: room.h,
-        y: room.h / 2,
-      },
-      {
-        x: room.x,
-        z: room.z - room.d / 2,
-        w: room.w,
-        d: 0.25,
-        h: room.h,
-        y: room.h / 2,
-      },
-      {
-        x: room.x,
-        z: room.z + room.d / 2,
-        w: room.w,
-        d: 0.25,
-        h: room.h,
-        y: room.h / 2,
-      },
-      { x: room.x, z: room.z, w: room.w, d: room.d, h: 0.2, y: room.h },
-    ];
-    this.box(room.w, 0.25, room.d, "#384744", room.x, -0.125, room.z);
-    for (const w of this.readyWalls)
-      this.box(w.w, w.h, w.d, "#283c3d", w.x, w.y, w.z);
-    this.box(2.1, 2.7, 0.1, "#63736b", 0, 1.35, room.z - room.d / 2 + 0.16);
-    this.box(8, 0.12, 0.7, "#67756b", 0, 0.85, room.z + room.d / 2 - 0.6);
-    for (const x of [-3.4, 3.4])
-      this.box(0.15, 0.85, 0.6, "#434f46", x, 0.425, room.z + room.d / 2 - 0.6);
-    for (const [i, key] of [
-      "pistol",
-      "akm",
-      "shotgun",
-      "sniper",
-      "rpg",
-      "bazooka",
-    ].entries()) {
-      const item = gun(key);
-      item.position.set(-4.5 + i * 1.8, 1.9, room.z + room.d / 2 - 0.35);
-      item.rotation.y = Math.PI / 2;
-      this.world.add(item);
-    }
-    for (const [i, key] of ["gun_case", "gun_case_weapons"].entries()) {
-      const c = model(key, 1.8, 0.35, 0.65);
-      c.position.set(-2.5 + i * 4.5, 0.92, room.z + room.d / 2 - 0.7);
-      this.world.add(c);
-    }
-
-    const lamp = new T.PointLight(0xffe5b8, 12, 14, 2);
-    lamp.position.set(0, 3, room.z);
-    this.world.add(lamp);
-    const signCanvas = document.createElement("canvas");
-    signCanvas.width = 1024;
-    signCanvas.height = 256;
-    const ctx = signCanvas.getContext("2d");
-    ctx.fillStyle = "#1c2a2c";
-    ctx.fillRect(0, 0, 1024, 256);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#dfd2a9";
-    ctx.font = "bold 62px sans-serif";
-    ctx.fillText("HUNTER READY ROOM", 512, 105);
-    ctx.font = "30px sans-serif";
-    ctx.fillStyle = "#a8c0b3";
-    ctx.fillText("DEPLOYMENT BEGINS WHEN HIDING TIME ENDS", 512, 173);
-    const sign = new T.Mesh(
-      new T.PlaneGeometry(4, 0.6),
-      new T.MeshBasicMaterial({
-        map: Object.assign(new T.CanvasTexture(signCanvas), {
-          colorSpace: T.SRGBColorSpace,
-        }),
-        toneMapped: false,
-      }),
-    );
-    sign.position.set(0, 3.08, room.z - room.d / 2 + 0.32);
-    this.world.add(sign);
-    for (const [x, z] of [
-      [-22, -22],
-      [-22, 22],
-      [22, -22],
-      [22, 22],
-    ]) {
-      this.box(0.2, 3, 0.2, trim, x, 1.5, z);
-      const l = new T.Mesh(
-        new T.SphereGeometry(0.25, 10, 8),
-        new T.MeshStandardMaterial({
-          color: 0xffe4ad,
-          emissive: 0xffb95a,
-          emissiveIntensity: 1.5,
-        }),
-      );
-      l.position.set(x, 3, z);
-      this.world.add(l);
-    }
-  }
-  entity(id, kind, scale = 1) {
-    let e = this.entities.get(id);
-    if (e?.kind !== kind) {
-      if (e) {
-        this.world.remove(e.root);
-        e.root.traverse((o) => {
-          if (o.isMesh) {
-            o.geometry?.dispose();
-            if (Array.isArray(o.material))
-              o.material.forEach((m) => m.dispose());
-            else o.material?.dispose();
+      if (w.type === "shelf")
+        for (const y of [0.6, 1.3, 2]) {
+          this.box(w.w + 0.05, 0.05, w.d + 0.05, "#182728", w.x, y, w.z);
+          for (const side of [-1, 1]) {
+            const item = model("crate", 0.42, 0.4, 0.45);
+            item.position.set(w.x + side * 0.28, y + 0.025, w.z);
+            this.root.add(item);
           }
-        });
-      }
-      const root = new T.Group();
-      let visual,
-        mixer = null;
-      if (kind === "human") {
-        visual = rig("human_survivor", 1.8);
-        const data = template("human_survivor");
-        mixer = new T.AnimationMixer(visual);
-        const clip = data.animations.find((a) => a.name === "idle");
-        if (clip) mixer.clipAction(clip).play();
-      } else if (kind.startsWith("farm_")) {
-        visual = rig(kind, dimensions(kind).h);
-        mixer = new T.AnimationMixer(visual);
-        const clip = template(kind).animations.find((a) =>
-          /Idle$/i.test(a.name),
-        );
-        if (clip) mixer.clipAction(clip).play();
-      } else {
-        const d = dimensions(kind);
-        visual = model(kind, d.w, d.h, d.d);
-      }
+        }
+    }
+    for (const l of this.map.lockers) {
+      const root = new T.Group(),
+        visual = model("locker", l.w, l.h, l.d);
       root.add(visual);
-      this.world.add(root);
-      e = { root, visual, kind, mixer, lastX: 0, lastZ: 0, started: false };
-      this.entities.set(id, e);
+      root.position.set(l.x, 0, l.z);
+      root.rotation.y = l.yaw;
+      this.root.add(root);
+      this.lockers.set(l.id, {
+        root,
+        door: visual.children.find((o) => /door/i.test(o.name)),
+      });
     }
-    return e;
-  }
-  stateUpdate(state, id) {
-    this.state = state;
-    this.id = id;
-    this.map(state.map);
-    const keep = new Set();
-    for (const o of state.objects) {
-      keep.add(o.id);
-      this.place(o, o.id);
-    }
-    for (const p of state.players) {
-      if (!p.alive || p.role === "spectator") continue;
-      keep.add(p.id);
-      this.place(p, p.id);
-    }
-    for (const [key, e] of this.entities)
-      if (!keep.has(key)) {
-        e.root.visible = false;
-        e.active = false;
-      }
-    for (const event of state.events || [])
-      if (event.type === "shot") this.shot(event);
-      else if (event.type === "explosion") {
-        const mesh = new T.Mesh(
-          new T.SphereGeometry(0.2, 12, 8),
-          new T.MeshBasicMaterial({
-            color: 0xffbb55,
-            transparent: true,
-            opacity: 1,
-          }),
+    for (const door of this.map.doors) {
+      const g = new T.Group();
+      g.position.set(door.x, 0, door.z);
+      g.rotation.y = door.yaw;
+      const frame = (x, y, w, h) => {
+        const m = new T.Mesh(
+          new T.BoxGeometry(w, h, 0.28),
+          this.material("#1d3433"),
         );
-        mesh.position.set(event.x, event.y, event.z);
-        this.scene.add(mesh);
-        this.bursts.push({ mesh, life: 0.45 });
-      }
-    const rocketIds = new Set();
-    for (const p of state.projectiles || []) {
-      rocketIds.add(p.id);
-      let r = this.rockets.get(p.id);
-      if (!r) {
-        r = gun("missile");
-        this.rockets.set(p.id, r);
-        this.scene.add(r);
-      }
-      if (!r.userData.target) r.position.set(p.x, p.y, p.z);
-      r.userData.target = new T.Vector3(p.x, p.y, p.z);
-      r.quaternion.setFromUnitVectors(
-        new T.Vector3(0, 0, -1),
-        new T.Vector3(p.dir.x, p.dir.y, p.dir.z),
-      );
+        m.position.set(x, y, 0);
+        g.add(m);
+      };
+      frame(-1.95, 1.6, 0.16, 3.2);
+      frame(1.95, 1.6, 0.16, 3.2);
+      frame(0, 3.15, 4, 0.18);
+      this.root.add(g);
     }
-    for (const [id, r] of this.rockets)
-      if (!rocketIds.has(id)) {
-        this.scene.remove(r);
-        r.traverse((o) => {
-          if (o.isMesh) {
-            o.geometry.dispose();
-            (Array.isArray(o.material) ? o.material : [o.material]).forEach(
-              (m) => m.dispose(),
-            );
+    for (const room of this.map.rooms) {
+      this.sign(room.name, room.x, 2.8, room.z - 5.5, 0, 3);
+      this.sign(room.name, room.x, 2.8, room.z + 5.5, Math.PI, 3);
+    }
+    this.sign("SOUTH EXIT", 0, 2.85, 19.5, Math.PI, 3.2);
+    this.sign("POWER / INFIRMARY", -7.25, 2.65, 0, -Math.PI / 2, 3);
+    this.sign("BIOLOGY →", 0, 2.65, -7.25, Math.PI, 2.7);
+    for (const l of this.map.lights) {
+      this.box(
+        1.1,
+        0.06,
+        0.3,
+        new T.MeshBasicMaterial({ color: 0x72867b }),
+        l.x,
+        3.5,
+        l.z,
+      );
+      const p = new T.PointLight(l.id % 3 ? 0x93b9b0 : 0xc79c72, 10, 12, 1.7);
+      p.position.set(l.x, 3.2, l.z);
+      this.scene.add(p);
+      this.lights.push(p);
+    }
+    this.power = this.box(
+      1.1,
+      1.8,
+      0.6,
+      "#263c3d",
+      this.map.power.x,
+      0.9,
+      this.map.power.z,
+    );
+    this.indicator = this.box(
+      0.65,
+      0.16,
+      0.04,
+      new T.MeshBasicMaterial({ color: 0xaa453e }),
+      this.map.power.x,
+      1.45,
+      this.map.power.z + 0.32,
+    );
+    this.exit = this.box(3.7, 3.2, 0.25, "#2b3d3b", 0, 1.6, 19.9);
+    this.exitLamp = new T.PointLight(0xab3232, 4, 7, 2);
+    this.exitLamp.position.set(0, 2.8, 18);
+    this.scene.add(this.exitLamp);
+    for (let i = 0; i < 3; i++) {
+      const g = new T.Group(),
+        body = new T.Mesh(
+          new T.CylinderGeometry(0.12, 0.12, 0.4, 12),
+          this.material("#546a5c"),
+        ),
+        ring = new T.Mesh(
+          new T.TorusGeometry(0.13, 0.025, 6, 12),
+          new T.MeshBasicMaterial({ color: 0x9ccc88 }),
+        );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.11;
+      body.position.y = 0.25;
+      g.add(body, ring);
+      this.root.add(g);
+      this.cells.set("fuse" + i, g);
+    }
+  }
+  stateUpdate(s, id) {
+    this.state = s;
+    this.id = id;
+    const live = new Set();
+    for (const p of s.players) {
+      if (!p.alive || p.hidden) continue;
+      live.add(p.id);
+      let a = this.actors.get(p.id);
+      if (!a || a.kind !== p.kind) {
+        if (a) this.disposeActor(a);
+        const body = actor(p.kind),
+          root = new T.Group();
+        root.add(body);
+        this.root.add(root);
+        const mixer = new T.AnimationMixer(body);
+        a = {
+          root,
+          body,
+          mixer,
+          kind: p.kind,
+          actions: {},
+          current: null,
+          target: V(p.x, 0, p.z),
+          p,
+        };
+        for (const clip of template(p.kind).animations) {
+          const action = mixer.clipAction(clip);
+          if (clip.name.toLowerCase() === "death") {
+            action.setLoop(T.LoopOnce, 1);
+            action.clampWhenFinished = true;
           }
-        });
-        this.rockets.delete(id);
-      }
-  }
-  place(p, id) {
-    const e = this.entity(id, p.kind);
-    e.target = new T.Vector3(p.x, 0, p.z);
-    e.yaw = p.yaw;
-    e.scale = p.scale || 1;
-    e.root.visible = true;
-    e.active = true;
-    if (!e.started || e.root.position.distanceTo(e.target) > 8) {
-      e.root.position.copy(e.target);
-      e.started = true;
-    }
-    e.player = p;
-    if (p.role === "hunter" && e.gunType !== p.weapon) {
-      if (e.gun) e.gun.removeFromParent();
-      e.gun = gun(p.weapon);
-      e.gunType = p.weapon;
-      e.gun.position.set(0.24, 1.15, -0.35);
-      e.root.add(e.gun);
-    }
-  }
-  shot(event) {
-    const a = new T.Vector3(event.from.x, event.from.y, event.from.z),
-      b = new T.Vector3(event.to.x, event.to.y, event.to.z),
-      delta = b.clone().sub(a),
-      m = new T.Mesh(
-        new T.CylinderGeometry(0.012, 0.012, delta.length(), 5),
-        new T.MeshBasicMaterial({
-          color: event.hit ? 0xadef91 : 0xffd88a,
-          transparent: true,
-          opacity: 0.9,
-        }),
-      );
-    m.position.copy(a).add(b).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize());
-    this.scene.add(m);
-    this.trails.push({ mesh: m, life: 0.12 });
-  }
-  update(dt, yaw, pitch, third, ads) {
-    for (const e of this.entities.values()) {
-      if (!e.active) continue;
-      const before = e.root.position.clone();
-      e.root.position.lerp(e.target, 1 - Math.exp(-16 * dt));
-      const turn = Math.atan2(
-        Math.sin(e.yaw - e.root.rotation.y),
-        Math.cos(e.yaw - e.root.rotation.y),
-      );
-      e.root.rotation.y += turn * (1 - Math.exp(-18 * dt));
-      e.root.scale.setScalar(e.scale);
-      if (e.mixer) {
-        const moving = before.distanceTo(e.root.position) > 0.001;
-        if (moving !== e.walking) {
-          const clips = template(
-              e.kind === "human" ? "human_survivor" : e.kind,
-            ).animations,
-            clip = clips.find((c) =>
-              new RegExp(
-                "(?:^|[|])" + (moving ? "walk" : "idle") + "$",
-                "i",
-              ).test(c.name),
-            );
-          if (clip) {
-            if (e.action) e.action.fadeOut(0.16);
-            e.action = e.mixer.clipAction(clip);
-            e.action.reset().fadeIn(0.16).play();
-          }
-          e.walking = moving;
+          a.actions[clip.name.toLowerCase()] = action;
         }
-        e.mixer.update(dt);
+        a.root.position.copy(a.target);
+        a.color = null;
+        this.actors.set(p.id, a);
+      }
+      a.p = p;
+      a.target.set(p.x, 0, p.z);
+      a.active = true;
+      a.root.visible = true;
+      if (a.root.position.distanceTo(a.target) > 5)
+        a.root.position.copy(a.target);
+      if (p.kind === "survivor" && a.color !== p.color) {
+        a.body.traverse((o) => {
+          if (o.isMesh)
+            for (const m of Array.isArray(o.material)
+              ? o.material
+              : [o.material])
+              m.color?.set(p.color);
+        });
+        a.color = p.color;
       }
     }
-    const me = this.state?.players.find((p) => p.id === this.id);
+    for (const [id, a] of this.actors)
+      if (!live.has(id)) {
+        a.active = false;
+        a.root.visible = false;
+      }
+    for (const f of s.fuses) {
+      const g = this.cells.get(f.id);
+      g.visible = f.state === "ground";
+      g.position.set(f.x, 0.1, f.z);
+    }
+    this.indicator.material.color.setHex(s.power === 3 ? 0x8ad0a0 : 0xaa453e);
+    const open = s.exitOpenAt && s.time >= s.exitOpenAt;
+    this.exit.position.y = open ? 4.8 : 1.6;
+    this.exitLamp.color.setHex(open ? 0x77b997 : 0xab3232);
+    for (const [id, l] of this.lockers)
+      if (l.door) l.door.rotation.y = s.search?.locker === id ? 0.07 : 0;
+  }
+  disposeActor(a) {
+    this.root.remove(a.root);
+    a.mixer.stopAllAction();
+    a.body.traverse((o) => {
+      if (o.isMesh)
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) =>
+          m.dispose(),
+        );
+      if (o.isSkinnedMesh) o.skeleton.dispose();
+    });
+  }
+  update(dt, yaw, pitch, third, clock) {
+    const s = this.state,
+      me = s?.players.find((p) => p.id === this.id);
+    for (const a of this.actors.values()) {
+      if (!a.active) continue;
+      const p = a.p;
+      a.root.position.lerp(a.target, 1 - Math.exp(-18 * dt));
+      a.root.rotation.y +=
+        Math.atan2(
+          Math.sin(p.yaw - a.root.rotation.y),
+          Math.cos(p.yaw - a.root.rotation.y),
+        ) *
+        (1 - Math.exp(-15 * dt));
+      let name = p.stunned
+        ? "stunned"
+        : clock - p.attackAt < 0.75
+          ? "attack"
+          : s?.search?.monster === p.id
+            ? "search"
+            : p.down
+              ? "death"
+              : p.crouch
+                ? "crouch"
+                : p.speed > 4
+                  ? "run"
+                  : p.speed > 0.1
+                    ? "walk"
+                    : "idle";
+      if (!a.actions[name]) name = "idle";
+      if (a.current !== name) {
+        a.actions[a.current]?.fadeOut(0.18);
+        a.actions[name]?.reset().fadeIn(0.18).play();
+        a.current = name;
+      }
+      a.mixer.update(dt);
+      if (p.down) a.root.position.y = -0.15;
+      else a.root.position.y = 0;
+    }
     let target = me;
     if (me && !me.alive)
       target =
-        this.state.players.find((p) => p.id === this.state.hunter && p.alive) ||
-        this.state.players.find((p) => p.alive);
+        s.players.find((p) => p.alive && p.role === "survivor" && !p.hidden) ||
+        s.players.find((p) => p.alive && !p.hidden);
     this.first = false;
-    this.scoped = false;
-    this.ads = ads;
     if (target) {
-      const entity = this.entities.get(target.id),
-        p = entity?.root.position || new T.Vector3(target.x, 0, target.z),
-        isHunter = target.role === "hunter";
-      this.first = isHunter && !third && target.id === this.id;
-      const tyaw = target.id === this.id ? yaw : target.yaw,
-        tpitch = target.id === this.id ? pitch : target.pitch;
-      if (this.first) {
-        this.camera.position.copy(p).add(new T.Vector3(0, 1.55, 0));
-        this.camera.rotation.set(tpitch, tyaw, 0);
-        if (entity) entity.root.visible = false;
-        this.scoped = ads && GUNS[target.weapon]?.type === "scope";
-        this.hands.update(
-          { ...target, ads },
-          this.state.time,
-          dt,
-          this.camera.aspect,
-        );
+      const a = this.actors.get(target.id),
+        pos = a?.root.position || V(target.x, 0, target.z),
+        own = target.id === this.id,
+        isMonster = target.kind === "monster",
+        localYaw = own ? yaw : target.yaw,
+        localPitch = own ? pitch : target.pitch;
+      if (own && target.hidden) {
+        const l = s.map.lockers.find((l) => l.id === target.hidden),
+          f = front(l, 0.41);
+        this.camera.position.set(f.x, 1.45, f.z);
+        this.camera.rotation.set(localPitch, l.yaw + Math.PI, 0);
+      } else if (own && !third && !isMonster) {
+        this.camera.position
+          .copy(pos)
+          .add(
+            V(
+              0,
+              (this.eyeHeight = T.MathUtils.damp(
+                this.eyeHeight ?? 1.55,
+                target.down ? 0.45 : target.crouch ? 1.05 : 1.55,
+                14,
+                dt,
+              )),
+              0,
+            ),
+          );
+        this.camera.rotation.set(localPitch, localYaw, 0);
+        this.first = !target.down;
+        if (a) a.root.visible = false;
+        this.hands.update(target, clock, this.camera.aspect);
       } else {
-        const focus = p
-            .clone()
-            .add(new T.Vector3(0, isHunter ? 1.25 : 0.65, 0)),
-          distance = isHunter ? 3.8 : 4.5,
-          dir = new T.Vector3(
-            Math.sin(tyaw) * Math.cos(tpitch),
-            -Math.sin(tpitch),
-            Math.cos(tyaw) * Math.cos(tpitch),
+        const focus = pos.clone().add(V(0, isMonster ? 1.65 : 1.25, 0)),
+          dir = V(
+            Math.sin(localYaw) * Math.cos(localPitch),
+            -Math.sin(localPitch),
+            Math.cos(localYaw) * Math.cos(localPitch),
           );
-        let allowed = distance;
-        for (const wall of this.state.phase === "hide" &&
-        target.role === "hunter"
-          ? this.readyWalls
-          : this.state.map.walls) {
-          const t = rayBox(
-            focus,
-            dir,
-            { ...wall, y: wall.y ?? wall.h / 2 },
-            allowed,
-          );
-          if (t < allowed) allowed = Math.max(0.2, t - 0.25);
+        let length = isMonster ? 3.8 : 3.2;
+        for (const w of s.map.walls) {
+          const t = rayBox(focus, dir, { ...w, y: w.h / 2 }, length);
+          if (t < length) length = Math.max(0.22, t - 0.2);
         }
-        this.camera.position.copy(focus).addScaledVector(dir, allowed);
+        const ceiling = rayBox(
+          focus,
+          dir,
+          { x: 0, y: 3.6, z: 0, w: 48, h: 0.2, d: 40 },
+          length,
+        );
+        if (ceiling < length) length = Math.max(0.2, ceiling - 0.2);
+        this.camera.position.copy(focus).addScaledVector(dir, length);
         this.camera.lookAt(focus);
-        if (entity) entity.root.visible = true;
-      }
-      this.camera.fov =
-        this.first && ads
-          ? GUNS[target.weapon]?.type === "scope"
-            ? 24
-            : 48
-          : 68;
-      this.camera.updateProjectionMatrix();
-    } else {
-      this.previewTime += dt * 0.035;
-      this.camera.position.set(
-        Math.sin(this.previewTime + 0.6) * 36,
-        22,
-        Math.cos(this.previewTime + 0.6) * 36,
-      );
-      this.camera.lookAt(0, 0, 0);
-    }
-    for (let i = this.trails.length - 1; i >= 0; i--) {
-      const t = this.trails[i];
-      t.life -= dt;
-      t.mesh.material.opacity = Math.max(0, t.life / 0.12);
-      if (t.life <= 0) {
-        this.scene.remove(t.mesh);
-        t.mesh.geometry.dispose();
-        t.mesh.material.dispose();
-        this.trails.splice(i, 1);
       }
     }
-    for (const r of this.rockets.values())
-      if (r.userData.target)
-        r.position.lerp(r.userData.target, 1 - Math.exp(-24 * dt));
-    for (let i = this.bursts.length - 1; i >= 0; i--) {
-      const b = this.bursts[i];
-      b.life -= dt;
-      b.mesh.scale.setScalar(1 + (1 - b.life / 0.45) * 9);
-      b.mesh.material.opacity = Math.max(0, b.life / 0.45);
-      if (b.life <= 0) {
-        this.scene.remove(b.mesh);
-        b.mesh.geometry.dispose();
-        b.mesh.material.dispose();
-        this.bursts.splice(i, 1);
+    const sources = [];
+    if (me?.alive && me.flash && !me.hidden && !me.down) sources.push(me);
+    if (s)
+      for (const p of s.players)
+        if (p.id !== this.id && p.flash && p.alive && !p.hidden && !p.down)
+          sources.push(p);
+    for (let i = 0; i < 5; i++) {
+      const light = this.spots[i],
+        p = sources[i];
+      light.intensity = p ? 28 : 0;
+      if (p) {
+        light.position.set(p.x, p.crouch ? 1.02 : 1.55, p.z);
+        const y = p.id === this.id ? yaw : p.yaw,
+          pit = p.id === this.id ? pitch : p.pitch;
+        light.target.position
+          .copy(light.position)
+          .add(
+            V(
+              -Math.sin(y) * Math.cos(pit),
+              Math.sin(pit),
+              -Math.cos(y) * Math.cos(pit),
+            ).multiplyScalar(10),
+          );
       }
+    }
+    const creature = s?.players.find((p) => p.kind === "monster" && p.alive);
+    for (let i = 0; i < this.lights.length; i++) {
+      const l = this.lights[i],
+        near =
+          creature &&
+          Math.hypot(l.position.x - creature.x, l.position.z - creature.z) < 6;
+      l.intensity = near ? (Math.sin(clock * 21 + i * 4) > 0.3 ? 3 : 8) : 10;
+    }
+    if (!s) {
+      this.camera.position.set(1, 1.6, 14);
+      this.camera.lookAt(-2 + Math.sin(clock * 0.1), 1.35, -12);
+      this.spots[0].intensity = 15;
+      this.spots[0].position.copy(this.camera.position);
+      this.spots[0].target.position.set(-1, 1, -6);
     }
     this.renderer.render(this.scene, this.camera);
-    if (this.first && !this.scoped) this.hands.render(this.renderer);
+    if (this.first && me?.alive && !me.hidden) this.hands.render(this.renderer);
   }
 }

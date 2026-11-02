@@ -1,76 +1,63 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><title>Ironbound — Credits</title
-  ><style>
-    body {
-      max-width: 820px;
-      margin: 50px auto;
-      padding: 24px;
-      background: #1d282b;
-      color: #dedbcb;
-      font: 15px/1.8 Arial;
-    }
-    h1 {
-      font: 36px Georgia;
-    }
-    a {
-      color: #c7b68c;
-    }
-    li {
-      margin: 12px 0;
-    }
-    small {
-      color: #9ca79c;
-    }</style
-  ><a href="/">← Return to Ironbound</a>
-  <h1>Model and library credits</h1>
-  <p>
-    The knight, castle pieces, and weapons use licensed CC0 art. Original source
-    pages, distribution versions, file sizes, and SHA-256 checksums are
-    preserved in the <a href="/assets/manifest.json">asset manifest</a>.
-  </p>
-  <ul>
-    <li>
-      <a
-        href="https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0"
-        >KayKit Adventurers — Kay Lousberg</a
-      >: knight mesh, skeleton, helmet, shield, and authored idle, walk, run,
-      jump, attack, dodge, and death animation clips.
-    </li>
-    <li>
-      <a
-        href="https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0"
-        >KayKit Dungeon Remastered — Kay Lousberg</a
-      >: stone walls, floors, pillars, torches, and banner asset.
-    </li>
-    <li>
-      <a href="https://poly.pizza/m/9lLmH8Et4K">Sword</a>,
-      <a href="https://poly.pizza/m/BBhN1O6TOL">Greatsword</a>, and
-      <a href="https://poly.pizza/m/FkzZ6I1zjT">Axe</a> — Quaternius, published
-      on Poly Pizza under CC0.
-    </li>
-  </ul>
-  <p>
-    KayKit files came from the
-    <code>@waica/archetype-third-person@0.31.1</code> asset archive. The
-    retained attribution notice records original pack commits, source filenames,
-    checksums, and the knight's clip trimming. Quaternius files came from
-    <code>@netforge/asset-library-files@0.2.0</code>. Original notices are
-    retained in <code>assets/licenses</code>.
-  </p>
-  <h2>Runtime</h2>
-  <p>
-    <a href="https://threejs.org/">Three.js</a> renders the scene and skeletal
-    animation.
-    <a href="https://github.com/pmndrs/cannon-es">cannon-es</a> simulates world
-    collision, articulated ragdolls, grabs, and throws. Both use the MIT
-    license.
-  </p>
-  <small
-    >The game code, battle rules, desktop blade paths, hand posing, team colors,
-    terrain, interface, and spell effects are built for Ironbound.</small
-  >
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Hideout · Credits</title>
+    <style>
+      body {
+        font: 16px/1.8 system-ui;
+        background: #122623;
+        color: #e1e8db;
+        max-width: 760px;
+        margin: 60px auto;
+        padding: 24px;
+      }
+      a {
+        color: #e5cd92;
+      }
+      h1 {
+        font-size: 44px;
+      }
+      li {
+        margin: 12px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="/">← Return to Hideout</a>
+    <h1>Asset credits</h1>
+    <p>
+      Environment and object models are temporary. Animal models use the user's
+      uploaded packs. Current temporary art and retained player assets:
+    </p>
+    <ul>
+      <li>
+        HumanTemplate survivor and Rigged FPS Arms by
+        <a href="https://poly.pizza/u/J-Toastie">J-Toastie</a>, from earlier
+        user uploads. Original source terms apply.
+      </li>
+      <li>
+        Pistol, shotgun, and sniper by
+        <a href="https://quaternius.com/">Quaternius</a>, from earlier
+        user-provided FBX files.
+      </li>
+      <li>
+        Crates, barrels, foliage, rocks, and stumps by
+        <a href="https://kenney.nl/assets">Kenney</a>, CC0.
+      </li>
+      <li>
+        17 animal choices from the user-uploaded Farm Animal Pack and Animated
+        Animal Pack. Original FBXs, rigging, and source terms are retained. The
+        archives did not include author/license documents; no additional license
+        is asserted.
+      </li>
+    </ul>
+    <p>
+      Exact GLB sources, creators, and hashes are in the
+      <a href="/assets/manifest.json">active asset manifest</a>. Source archives
+      and attribution records are retained in the repository.
+    </p>
+    <p>Rendering: Three.js (MIT). Networking: ws (MIT).</p>
+  </body>
 </html>

@@ -1,3 +1,13 @@
+# 12.0.0 — Hideout
+
+- Replaced Ironbound with multiplayer prop hunting and Animal Instinct rounds.
+- Added rotating hunter roles, hiding time, limited scaling guesses, occluded shots, spectating, results, and fresh seeded maps.
+- Added movable/rotatable/resizable disguises, position lock, wandering animal decoys, and solo practice props.
+- Restored the user-supplied gun-game survivor, FPS hands, pistol, shotgun, and sniper; corrected legacy FBX opacity.
+- Added a credit/unlock armory, signed browser progression saves, first/third-person hunter cameras, toggle aiming, and touch controls.
+- Integrated 17 animal choices from the user's Farm Animal Pack and Animated Animal Pack, with original rigs, movement/idle animations, natural decoy pauses, and species-sized hitboxes. Duplicate cow/horse entries are replaced by the animated versions.
+- New object/environment models remain temporary until the user provides replacements. The oversized Animals.undefined archive could not be transferred (32 MiB limit).
+
 # 11.0.0 — Ironbound
 
 - Replaced the possession sandbox with desktop medieval army combat: 16 soldiers per side, with human players replacing computer soldiers.

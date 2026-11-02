@@ -1,0 +1,314 @@
+[
+  {
+    "file": "human_survivor.glb",
+    "bytes": 1171260,
+    "sha256": "e620e769d4db11590335e1e4ec945d4bae0a506de80edb83e48626e5724d456d",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Original user-uploaded Poly Pizza archive",
+    "source": {
+      "file": "assets/source/j-toastie/HumanTemplate.fbx",
+      "sha256": "27239e58b3a9d0d8e50f6d5f7b89459293e298c2edbec70cb23b57dddd386064"
+    },
+    "sourcePage": "https://poly.pizza/m/AZzoJo1FBm"
+  },
+  {
+    "file": "fps_arms.glb",
+    "bytes": 154168,
+    "sha256": "24a9eb6679e3b41980510b54bf1e01eb8d0793019e57d8c98f025ae99a07ff9e",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Original user-uploaded Poly Pizza archive",
+    "source": {
+      "file": "assets/source/j-toastie/RiggedFpsArms.fbx",
+      "sha256": "9a717f075959546890fb2f4c7c5ed4172716dfdf774854f97c2daaa75c94f581"
+    },
+    "sourcePage": "https://poly.pizza/m/XdHWM8uSAO"
+  },
+  {
+    "file": "crate.glb",
+    "bytes": 23728,
+    "sha256": "65ccc2829b6da1ca6b16155ad0558cb4391e1a8db9e6d4eb7f87113164ca57e2",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_blaster_kit",
+      "path": "Models/GLB format/crate-medium.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/blaster-kit"
+  },
+  {
+    "file": "barrel.glb",
+    "bytes": 3644,
+    "sha256": "98dc9342b229763a076021bdf69bd2caa51e5acb47d066624c24546b72103bd1",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_space_kit",
+      "path": "Models/GLTF format/barrel.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/space-kit"
+  },
+  {
+    "file": "bush.glb",
+    "bytes": 2588,
+    "sha256": "682a79f4df51bbf91879c0824b1eb6b059780eb16df6e8bca43207902724884a",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/plant_bush.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "rock_small.glb",
+    "bytes": 3168,
+    "sha256": "44d67e6ae2dd8d46b66e4fb3ee0fb78678c3b1639aab4f53f0227e26c74bb644",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/rock_smallA.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "stump.glb",
+    "bytes": 3756,
+    "sha256": "578837811cd269a4728b6dc6717c61e42111f3b33657e2ea4748748f7c2fe05c",
+    "creator": "Kenney (www.kenney.nl)",
+    "license": "CC0-1.0",
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "source": {
+      "pack": "kenney_nature_kit",
+      "path": "Models/GLTF format/stump_round.glb"
+    },
+    "sourcePage": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+    "file": "farm_cow.glb",
+    "bytes": 770228,
+    "sha256": "4a9626e6cfb854cbf5fe492a5ea570f31ed1611646e7b9085eb4ced86e15569c",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Cow.glb/Cow.fbx",
+      "sha256": "efc6c0b02198a38f8c42592ec47f88d5a91c6c8e8dca7dc7accaed7362c11412"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_horse.glb",
+    "bytes": 817392,
+    "sha256": "56f5be8e2ec92ed5e44eec38c5300112a6e725f3dca6253d3b82e1d1b549e44b",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Horse.glb/Horse.fbx",
+      "sha256": "7486f1a00bc711c09d04fd14e43114fb1a3b9fc232f630afbe75902630e65b82"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_llama.glb",
+    "bytes": 185040,
+    "sha256": "7df5e080fd2cdfa10b4f1a7a59eb6102e05bae03324f1e45e017629db1e6ba75",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Farm Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/farm-animals/Llama.glb/Llama.fbx",
+      "sha256": "3ff44fd03d5793701b228cf88f00e776f89afefdb3de0b226fee807908ae79c9"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_pig.glb",
+    "bytes": 176756,
+    "sha256": "03deccf9332f38bc34441795e02ae366c4b9851643a4f4594f4b461e8f80b902",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Farm Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/farm-animals/Pig.glb/Pig.fbx",
+      "sha256": "bdf5e149a974ffc2431546f30ea568d7c41f916d7bd87187f1532c45778a9a23"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_pug.glb",
+    "bytes": 171420,
+    "sha256": "a7841dce28d991255ace53e2a14fdfe86604a5708a5a3441dc28e34290aa60bd",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Farm Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/farm-animals/Pug.glb/Pug.fbx",
+      "sha256": "c05e127a5b10edd059478113f542f691717635b47d7a57317d07e7310a764ff0"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_sheep.glb",
+    "bytes": 177092,
+    "sha256": "74b73f1ed36338bff81f86a98b63efa6471cf927049f95651a634258f9bd6525",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Farm Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/farm-animals/Sheep.glb/Sheep.fbx",
+      "sha256": "4a3fc559cc9f37e3e3f216af1dab30cb411ec9b268eb98676f1d5c18a430d33e"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_zebra.glb",
+    "bytes": 466844,
+    "sha256": "632423ef5ec4b0603953020fbdfb8b63c4790a2c7bba081b152b88803c2c0b1c",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Farm Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/farm-animals/Zebra.glb/Zebra.fbx",
+      "sha256": "ecbfe34a4d1f5f0695d573e04f0287b03f8f37b8e4ddbf37f7ea9737063ae200"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_alpaca.glb",
+    "bytes": 737300,
+    "sha256": "063a68ba376425240a6b429294dce30bafbab27475277ec0133de3c664a72b9c",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Alpaca.glb/Alpaca.fbx",
+      "sha256": "2dcfc35e95e34652af8844e57ca4207a486b678dab3dfc96ca7ae86d4011d760"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_bull.glb",
+    "bytes": 767168,
+    "sha256": "0726b36a42a08f5bf52b19982a41e7a2fff280b5e716b7b73d5b4eab3f0b0e0c",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Bull.glb/Bull.fbx",
+      "sha256": "1cf349d820663607c664b70a3cfd36ac8320de0d1dd99cb0755724c0f44220bb"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_deer.glb",
+    "bytes": 796072,
+    "sha256": "7c059ce7c6595025562325585fd228b7a6026b0babdf5bb5a4733676962a3372",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Deer.glb/Deer.fbx",
+      "sha256": "caade87e4a074059f3add41429edc2a0ae7c2359c427d6957a917380953a86f6"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_donkey.glb",
+    "bytes": 797124,
+    "sha256": "149a317ca9b7d7fd83081d4a6211f8444408dd719c5d4bf22e555e3604c3529b",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Donkey.glb/Donkey.fbx",
+      "sha256": "bc9bcd605905c8735112b246f66777c2d2a2e62745f406c5bdda1f5d3d979e8b"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_fox.glb",
+    "bytes": 659972,
+    "sha256": "ce2786df099d6321a2aba57f4c1fbe15acff7437b20f3a6e0ba820aa12deed47",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Fox.glb/Fox.fbx",
+      "sha256": "5c33aab8a4aa90e108e455ea6b19e6ba0709b3a9deb9c458357388f81943dd37"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_husky.glb",
+    "bytes": 644716,
+    "sha256": "f9b2d07ba39b4e73343d6fc6ab929f1f08c11d92ff1cedf80697de931068cb11",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Husky.glb/Husky.fbx",
+      "sha256": "2788212f4cb3c19af20bdd7e8cbbfae89c5c62d2e738e9bbfef84abc92f63c17"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_shibainu.glb",
+    "bytes": 616140,
+    "sha256": "4380bab2e7b844db6f9d3c44767f1b845d7f2bfa989f4ca76aa8dcbb589957f5",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Shiba Inu.glb/ShibaInu.fbx",
+      "sha256": "670fea5be3056f6a97c084b444ac02b7e31bd2b7a2b7062928c0ac1d0e4b5e0f"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_stag.glb",
+    "bytes": 814472,
+    "sha256": "75115cbc8536e23e3fc1b94defb2cde4279c9f95f2e729f1da19bd0a1cfa8a12",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Stag.glb/Stag.fbx",
+      "sha256": "3c4b6f5491ef07e89e7c66ac0d1fd10e169f400bd622c5558f4def866c7a5fbd"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_whitehorse.glb",
+    "bytes": 816284,
+    "sha256": "742a7786b7a47ceba006cf0bb8f5b7d1953bdf9bf11053c0f3adb2996c4e92f9",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/White Horse.glb/Horse_White.fbx",
+      "sha256": "64ff7281d52d79460b1de0e30c68f28c718212f182a9efa7080bc8522c672244"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "farm_wolf.glb",
+    "bytes": 669164,
+    "sha256": "1ae93c285ea949a8dbf8c0ec251275687c0edbc4efb4bb38e2cd3f06738501d6",
+    "creator": "User-provided animal pack (no author/license document included)",
+    "license": "User-supplied asset; retain original source terms",
+    "distribution": "Animated Animal Pack-zip.zip",
+    "source": {
+      "file": "assets/source/animated-animals/Wolf.glb/Wolf.fbx",
+      "sha256": "b4738ee6aa3eddc9fc2bf8003694d370ef587a72db9670de24f3c9bfbdcbae81"
+    },
+    "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  }
+]

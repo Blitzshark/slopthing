@@ -2,121 +2,136 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Ironbound</title>
-    <link rel="icon" href="data:," />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1"
+    />
+    <title>Hideout</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
-      { "imports": { "three": "/vendor/three.js" } }
+      {
+        "imports": {
+          "three": "/vendor/three.js",
+          "three/webgpu": "/vendor/three.js",
+          "three/tsl": "/vendor/three.js",
+          "three/addons/": "/vendor/"
+        }
+      }
     </script>
   </head>
   <body>
     <canvas id="world"></canvas>
-    <main id="menu">
-      <div class="eyebrow">MEDIEVAL COMBAT · 16 VS 16</div>
-      <h1>IRONBOUND</h1>
-      <p>
-        Steel, shields, and sorcery.<br />Join the battle at Castle Approach.
+    <div id="vignette"></div>
+    <section id="menu" class="panel">
+      <div class="eyebrow">MULTIPLAYER HIDE & SEEK</div>
+      <h1>HIDEOUT<span>Nothing is quite what it seems.</span></h1>
+      <p class="intro">
+        Become part of the scenery. Stay still, or make your escape.<br />One
+        hunter. A handful of guesses.
       </p>
-      <label>ARMY</label>
-      <div class="choices">
-        <button id="blue" class="selected">Azure</button
-        ><button id="red">Crimson</button>
-      </div>
-      <label>WEAPON</label>
-      <div id="weapons" class="choices"></div>
-      <p id="weaponDescription"></p>
       <label
-        >NAME<input
+        >Display name<input
           id="name"
-          maxlength="18"
-          placeholder="Knight"
+          maxlength="20"
+          placeholder="Player"
           autocomplete="nickname"
       /></label>
-      <div class="join-row">
-        <label
-          >FRIEND ROOM<input
-            id="room"
-            maxlength="6"
-            placeholder="Optional code" /></label
-        ><label class="check"
-          ><input id="private" type="checkbox" /> Private battle</label
-        >
+      <div class="modes">
+        <button data-mode="props" class="selected">
+          <b>PROP HUNT</b><small>Hide among everyday objects</small></button
+        ><button data-mode="animals">
+          <b>ANIMAL INSTINCT</b><small>Blend into a wandering herd</small>
+        </button>
       </div>
-      <button id="play" class="primary" disabled>Preparing battlefield…</button>
-      <div id="notice" role="status"></div>
-      <footer>
-        <button id="graphics">Graphics · High</button
-        ><button id="audio">Sound · On</button
-        ><a href="/credits" target="_blank">Credits ↗</a><span>11.0</span>
-      </footer>
-    </main>
-    <section id="hud" hidden>
-      <header>
-        <div id="blueScore"></div>
-        <div>
-          <div id="timer"></div>
-          <small id="round"></small>
-        </div>
-        <div id="redScore"></div>
-      </header>
-      <div id="toast" role="status"></div>
-      <div id="crosshair">·</div>
-      <div id="charge" hidden>
-        <span>ATTACK CHARGE</span
-        ><progress id="chargeBar" max="1" value="0"></progress>
+      <div class="row">
+        <button id="play" class="primary" disabled>Preparing models…</button
+        ><button id="private" disabled>Private room</button>
       </div>
-      <div id="condition"></div>
-      <div id="vitals"></div>
-      <div id="loadout"></div>
-      <div id="controls">
-        Hold / release LMB · Attack | RMB · Block / Parry | Alt+LMB · Overhead |
-        Shift · Sprint | F · Kick / Throw | G · Grab weakened enemy | Q · Spell
-        | Z · Change spell | R · Recover | V · Camera
+      <div class="row">
+        <input
+          id="code"
+          placeholder="Room code"
+          maxlength="6"
+          aria-label="Room code"
+        /><button id="join" disabled>Join code</button>
       </div>
-      <div id="topActions">
-        <button id="roomCode"></button
-        ><button id="settingsToggle">Settings</button
-        ><button id="leave">Leave</button>
+      <button id="armory">Hunter armory <span>→</span></button>
+      <p id="error" role="status"></p>
+      <div class="foot">
+        NEW ROUND · NEW LAYOUT<br />Solo play includes three hidden practice
+        players.
       </div>
-      <section id="settings" hidden>
-        <h2>Settings</h2>
-        <button id="gameGraphics">Graphics · High</button
-        ><button id="gameAudio">Sound · On</button>
-        <p>
-          WASD / arrows move. Space jumps.<br />1 / 2 / 3 change weapon.<br />Tab
-          / Escape releases the mouse.<br />Walking has no camera bob or shake.
-        </p>
-        <button id="closeSettings">Close</button>
-      </section>
-      <section id="results" hidden></section>
-      <section id="spectate" hidden>
-        <button id="previous">←</button><span id="watching"></span
-        ><button id="next">→</button>
-      </section>
     </section>
-    <div id="touch" hidden>
-      <div id="movePad">
-        <button data-key="KeyW">▲</button>
-        <div>
-          <button data-key="KeyA">◀</button><button data-key="KeyS">▼</button
-          ><button data-key="KeyD">▶</button>
-        </div>
+    <section id="shop" class="panel hidden">
+      <div class="eyebrow">HUNTER EQUIPMENT</div>
+      <h2>Armory</h2>
+      <p id="balance"></p>
+      <div id="guns"></div>
+      <p>
+        Earn 15 credits per find, 60 for a win, or 25 for completing a round.
+        Unlocks are saved on this browser.
+      </p>
+      <button id="back">Back</button>
+    </section>
+    <div id="hud" class="hidden">
+      <header>
+        <div><b id="phase"></b><span id="mapName"></span></div>
+        <strong id="timer"></strong>
+        <div id="room"></div>
+        <button id="settings">Controls</button><button id="leave">Leave</button>
+      </header>
+      <div id="notice" role="status"></div>
+      <div id="crosshair">+</div>
+      <div id="scope" class="hidden">
+        <div class="lens"><i></i><b></b><span>RANGE FINDER · 4×</span></div>
       </div>
-      <div id="touchActions">
-        <button data-key="ShiftLeft">Run</button
-        ><button data-key="Space">Jump</button
-        ><button data-key="KeyX">Weapon</button
-        ><button data-hold="attack">Attack</button
-        ><button data-hold="block">Block</button
-        ><button data-key="KeyQ">Spell</button
-        ><button data-key="KeyZ">Change spell</button
-        ><button data-key="KeyF">Kick</button
-        ><button data-key="KeyG">Grab</button
-        ><button data-key="KeyR">Recover</button
-        ><button data-key="KeyV">View</button>
+      <div id="blind" class="hidden">
+        <b>GIVE THEM A HEAD START</b
+        ><span>The map opens when hiding time ends.</span>
+      </div>
+      <div id="result" class="hidden"></div>
+      <footer>
+        <div><small id="role"></small><b id="status"></b></div>
+        <div id="inventory"></div>
+        <div id="remaining"></div>
+      </footer>
+      <div id="hint"></div>
+      <div id="touch">
+        <div class="pad">
+          <button data-key="KeyW">▲</button>
+          <div>
+            <button data-key="KeyA">◀</button><button data-key="KeyS">▼</button
+            ><button data-key="KeyD">▶</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button data-action="shoot">Fire</button
+          ><button data-action="aim">Aim</button
+          ><button data-action="morph">Change</button
+          ><button data-action="lock">Lock</button
+          ><button data-key="KeyQ">↶</button><button data-key="KeyE">↷</button
+          ><button data-key="Equal">+</button
+          ><button data-key="Minus">−</button>
+        </div>
       </div>
     </div>
+    <dialog id="help">
+      <h2>Controls</h2>
+      <p>
+        WASD / arrows — move<br />Shift — run (animals)<br />Mouse / drag —
+        look<br />Left click — hunter fires one guess<br />Right click — toggle
+        aim<br />E / Q — rotate your disguise<br />+ / − — resize between 80%
+        and 120%<br />F — change disguise<br />R — lock / unlock position<br />V
+        — switch camera (hunter)<br />Tab / Escape — free cursor
+      </p>
+      <p>
+        Misses cost a guess. Finding a player refunds it. Shots stop at walls
+        and objects. Shotguns fire a single focused guess, not multiple free
+        checks.
+      </p>
+      <label><input type="checkbox" id="low" /> Low graphics</label
+      ><button id="closeHelp">Close</button>
+    </dialog>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

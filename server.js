@@ -4,10 +4,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { Battle } from "./battle.js";
+import { GUNS } from "./public/hunt-world.js";
+import { Hunt, saveProfile, loadProfile } from "./hunt.js";
 const root = new URL(".", import.meta.url),
   manifest = JSON.parse(
-    readFileSync(new URL("public/assets/battle-manifest.json", root)),
+    readFileSync(new URL("public/assets/hunt-manifest.json", root)),
   );
 export function createGameServer({ autoTick = true } = {}) {
   const rooms = new Map(),
@@ -17,25 +18,34 @@ export function createGameServer({ autoTick = true } = {}) {
       ["/credits", "public/credits.html"],
       ...[
         "game.js",
+        "hands.js",
+        "rig.js",
         "scene.js",
-        "effects.js",
-        "camera.js",
         "bake.js",
-        "world.js",
-        "combat.js",
-        "knight.js",
+        "hunt-world.js",
+
         "assets.js",
         "style.css",
       ].map((p) => ["/" + p, "public/" + p]),
-      ["/assets/manifest.json", "public/assets/battle-manifest.json"],
+      ["/assets/manifest.json", "public/assets/hunt-manifest.json"],
 
       ["/vendor/three.js", "node_modules/three/build/three.module.js"],
       ["/vendor/three.core.js", "node_modules/three/build/three.core.js"],
     ]);
   for (const a of manifest)
     files.set("/assets/" + a.file, "public/assets/" + a.file);
+  for (const [url, file] of [
+    ["pistol.fbx", "Quaternius-Pistol_5.fbx"],
+    ["shotgun.fbx", "Quaternius-Shotgun_3.fbx"],
+    ["sniper.fbx", "Quaternius-SniperRifle_1.fbx"],
+  ])
+    files.set("/models/" + url, "assets/source/" + file);
   const server = createServer(async (req, res) => {
     const path = req.url?.split("?")[0];
+    if (path === "/favicon.ico") {
+      res.writeHead(204);
+      return res.end();
+    }
     if (path === "/health") {
       res.writeHead(200, {
         "Content-Type": "application/json",
@@ -44,8 +54,8 @@ export function createGameServer({ autoTick = true } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Ironbound",
-          version: "11.0.0",
+          game: "Hideout",
+          version: "12.0.0",
           rooms: rooms.size,
         }),
       );
@@ -53,7 +63,7 @@ export function createGameServer({ autoTick = true } = {}) {
     let file = files.get(path);
     if (
       !file &&
-      /^\/vendor\/(loaders|utils|libs|postprocessing|shaders|geometries)\/[A-Za-z0-9_.-]+\.js$/.test(
+      /^\/vendor\/(loaders|utils|libs|curves|postprocessing|shaders|geometries)\/[A-Za-z0-9_.-]+\.js$/.test(
         path,
       ) &&
       !path.includes("..")
@@ -72,12 +82,16 @@ export function createGameServer({ autoTick = true } = {}) {
             ? "text/css"
             : file.endsWith(".json")
               ? "application/json"
-              : file.endsWith(".glb")
-                ? "model/gltf-binary"
-                : "text/javascript",
-        "Cache-Control": file.endsWith(".glb")
-          ? "public, max-age=86400"
-          : "no-store",
+              : file.endsWith(".fbx")
+                ? "application/octet-stream"
+                : file.endsWith(".glb")
+                  ? "model/gltf-binary"
+                  : "text/javascript",
+        "Cache-Control": file.endsWith(".fbx")
+          ? "application/octet-stream"
+          : file.endsWith(".glb")
+            ? "public, max-age=86400"
+            : "no-store",
         "X-Content-Type-Options": "nosniff",
       });
       res.end(data);
@@ -113,32 +127,65 @@ export function createGameServer({ autoTick = true } = {}) {
         }
         if (++s.count > 80) return;
         const m = JSON.parse(raw);
+        if (m.type === "profile" && !s.room) {
+          s.profile = loadProfile(m.token);
+          send(ws, {
+            type: "profile",
+            profile: { ...s.profile, token: saveProfile(s.profile) },
+          });
+          return;
+        }
+        if (m.type === "buy" && !s.room) {
+          const p = s.profile;
+          if (!p) throw Error("Reconnect to load your armory.");
+          const g = GUNS[m.weapon];
+          if (!g) throw Error("Unknown weapon.");
+          if (!p.unlocks.includes(m.weapon)) {
+            if (p.coins < g.cost) throw Error("Not enough credits.");
+            p.coins -= g.cost;
+            p.unlocks.push(m.weapon);
+          }
+          send(ws, {
+            type: "profile",
+            profile: { ...p, token: saveProfile(p) },
+          });
+          return;
+        }
         if (m.type === "join" && !s.room) {
           let room;
           if (m.room) {
             room = rooms.get(String(m.room).toUpperCase());
             if (!room)
-              throw Error("Room not found. Check the code or create a battle.");
+              throw Error("Room not found. Check the code or create a room.");
           } else if (!m.private && !m.fresh)
             room = [...rooms.values()].find(
               (r) =>
                 !r.private &&
-                [...r.players.values()].filter((p) => !p.bot).length < 8,
+                r.mode === (m.mode === "animals" ? "animals" : "props") &&
+                [...r.players.values()].filter((p) => !p.bot).length < 12,
             );
           if (!room) {
             if (rooms.size >= 8)
               throw Error("Servers are full. Try again shortly.");
-            room = new Battle(randomBytes(3).toString("hex").toUpperCase());
+            room = new Hunt(
+              randomBytes(3).toString("hex").toUpperCase(),
+              m.mode,
+            );
             room.private = !!m.private;
             rooms.set(room.code, room);
           }
-          const p = room.join(s.id, m.name, m.team, m.weapon);
+          const p = room.join(s.id, m.name, m.mode, m.weapon, m.token);
           s.room = room;
           send(ws, {
             type: "joined",
             id: s.id,
             code: room.code,
-            team: p.team,
+            profile: {
+              coins: p.coins,
+              unlocks: p.unlocks,
+              wins: p.wins,
+              token: saveProfile(p),
+            },
             weapon: p.weapon,
           });
           send(ws, { type: "state", ...room.snapshot(), events: [] });
@@ -179,7 +226,24 @@ export function createGameServer({ autoTick = true } = {}) {
         const events = r.events.splice(0),
           state = r.snapshot();
         for (const [ws, s] of clients)
-          if (s.room === r) send(ws, { type: "state", ...state, events });
+          if (s.room === r) {
+            const p = r.players.get(s.id);
+            send(ws, {
+              type: "state",
+              ...state,
+              events: events.filter(
+                (e) => e.type !== "profile" || e.id === s.id,
+              ),
+              profile: p
+                ? {
+                    coins: p.coins,
+                    unlocks: p.unlocks,
+                    wins: p.wins,
+                    token: saveProfile(p),
+                  }
+                : null,
+            });
+          }
       }
   }
   const timer = autoTick ? setInterval(tick, 1000 / 30) : null;
@@ -200,6 +264,6 @@ export function createGameServer({ autoTick = true } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { server } = createGameServer();
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Ironbound listening"),
+    console.log("Hideout listening"),
   );
 }

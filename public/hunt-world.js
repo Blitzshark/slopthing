@@ -19,10 +19,177 @@ export const ANIMALS = [
   "farm_wolf",
 ];
 export const GUNS = {
-  pistol: { label: "Pistol", cost: 0, range: 70, delay: 0.55 },
-  shotgun: { label: "Shotgun", cost: 120, range: 25, delay: 1.1 },
-  sniper: { label: "Sniper", cost: 220, range: 110, delay: 1.5 },
+  pistol: {
+    label: "Pistol",
+    cost: 0,
+    range: 70,
+    delay: 0.55,
+    length: 0.29,
+    type: "sidearm",
+  },
+  shotgun: {
+    label: "Shotgun",
+    cost: 120,
+    range: 25,
+    delay: 1.1,
+    length: 0.83,
+    type: "shotgun",
+  },
+  sniper: {
+    label: "Sniper",
+    cost: 220,
+    range: 110,
+    delay: 1.5,
+    length: 1.03,
+    type: "scope",
+  },
+  akm: {
+    label: "AKM",
+    cost: 160,
+    range: 70,
+    delay: 0.65,
+    length: 0.85,
+    type: "rifle",
+  },
+  glock: {
+    label: "Glock 19",
+    cost: 160,
+    range: 70,
+    delay: 0.65,
+    length: 0.28,
+    type: "sidearm",
+  },
+  mossberg: {
+    label: "Mossberg 590A1",
+    cost: 160,
+    range: 70,
+    delay: 0.65,
+    length: 0.85,
+    type: "shotgun",
+  },
+  m21: {
+    label: "M21 EBR",
+    cost: 200,
+    range: 110,
+    delay: 0.9,
+    length: 1.0,
+    type: "scope",
+  },
+  mdr: {
+    label: "MDR",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.78,
+    type: "rifle",
+  },
+  mk14: {
+    label: "MK14",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 1.0,
+    type: "rifle",
+  },
+  mpx: {
+    label: "MPX",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.62,
+    type: "rifle",
+  },
+  mp5: {
+    label: "MP5A3",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.65,
+    type: "rifle",
+  },
+  mp5sd: {
+    label: "MP5SD",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.78,
+    type: "rifle",
+  },
+  p226: {
+    label: "P226",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.28,
+    type: "sidearm",
+  },
+  p320: {
+    label: "P320",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.28,
+    type: "sidearm",
+  },
+  pcr: {
+    label: "Precision Rifle",
+    cost: 200,
+    range: 110,
+    delay: 0.9,
+    length: 1.06,
+    type: "scope",
+  },
+  rpg: {
+    label: "RPG-26",
+    cost: 300,
+    range: 80,
+    delay: 1.8,
+    length: 0.95,
+    type: "launcher",
+  },
+  revolver38: {
+    label: ".38 Revolver",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.3,
+    type: "sidearm",
+  },
+  revolver44: {
+    label: ".44 Revolver",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.35,
+    type: "sidearm",
+  },
+  sr1mp: {
+    label: "SR1MP",
+    cost: 140,
+    range: 65,
+    delay: 0.9,
+    length: 0.28,
+    type: "sidearm",
+  },
+  srsa1: {
+    label: "SRSA1",
+    cost: 200,
+    range: 110,
+    delay: 0.9,
+    length: 1.04,
+    type: "scope",
+  },
+  bazooka: {
+    label: "Bazooka",
+    cost: 360,
+    range: 80,
+    delay: 1.8,
+    length: 1.0,
+    type: "launcher",
+  },
 };
+export const ROOM_SIZE = 8;
+export const HUNTER_ROOM = { x: 0, z: 36, w: 12, d: 8, h: 3.5 };
 export function random(seed) {
   return () => {
     seed |= 0;
@@ -81,6 +248,32 @@ export function makeMap(seed, mode = "props") {
         });
       }
   }
+  // Staggered low cover, market stalls, and courtyards break up long sightlines.
+  for (let row = -2; row <= 2; row++)
+    for (let col = -2; col <= 2; col++) {
+      const x = col * 8 + (row % 2 ? 2 : -2),
+        z = row * 8 + 3;
+      if (Math.hypot(x, z) < 4.2) continue;
+      const w = 2.6 + r() * 1.2,
+        d = 1.1 + r() * 0.5;
+      if (
+        walls.some(
+          (b) =>
+            Math.abs(b.x - x) < b.w / 2 + w / 2 + 1.1 &&
+            Math.abs(b.z - z) < b.d / 2 + d / 2 + 1.1,
+        )
+      )
+        continue;
+      walls.push({
+        x,
+        z,
+        w,
+        d,
+        h: 1.25 + r() * 0.3,
+        type: theme === 1 ? "hedge" : "stall",
+      });
+    }
+  walls.push({ x: -21, z: 0, w: 2.8, d: 6, h: 2.8, type: "truck" });
   const blocked = (x, z, margin = 0.7) =>
     walls.some(
       (b) =>
@@ -88,7 +281,7 @@ export function makeMap(seed, mode = "props") {
         Math.abs(z - b.z) < b.d / 2 + margin,
     );
   const objects = [];
-  for (let i = 0; i < 68; i++) {
+  for (let i = 0; i < (mode === "animals" ? 82 : 128); i++) {
     const choices = mode === "animals" ? ANIMALS : PROPS;
     const kind = choices[Math.floor(r() * choices.length)];
     const dim = dimensions(kind, 1.15);
@@ -127,6 +320,8 @@ export function makeMap(seed, mode = "props") {
     name: ["Old Quarter", "Garden Market", "Harbor Yard"][theme],
     walls,
     objects,
+    hunterRoom: HUNTER_ROOM,
+    hunterSpawn: { x: 0, z: 0 },
   };
 }
 export function blocked(map, x, z, r = 0.35) {
@@ -196,4 +391,66 @@ export function targetBox(o) {
     h: d.h,
     d: d.w * s + d.d * c,
   };
+}
+const navigation = new WeakMap();
+export function route(map, from, to) {
+  let grid = navigation.get(map);
+  if (!grid) {
+    grid = Array.from(
+      { length: 49 * 49 },
+      (_, i) => !blocked(map, (i % 49) - 24, Math.floor(i / 49) - 24, 0.45),
+    );
+    navigation.set(map, grid);
+  }
+  const node = (p) => {
+    let x = Math.max(0, Math.min(48, Math.round(p.x) + 24)),
+      z = Math.max(0, Math.min(48, Math.round(p.z) + 24));
+    if (grid[z * 49 + x]) return z * 49 + x;
+    for (let r = 1; r < 6; r++)
+      for (let dz = -r; dz <= r; dz++)
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = x + dx,
+            nz = z + dz;
+          if (nx >= 0 && nx < 49 && nz >= 0 && nz < 49 && grid[nz * 49 + nx])
+            return nz * 49 + nx;
+        }
+    return -1;
+  };
+  const start = node(from),
+    end = node(to);
+  if (start < 0 || end < 0) return [];
+  const previous = new Int32Array(49 * 49).fill(-1),
+    queue = [start];
+  previous[start] = start;
+  for (let head = 0; head < queue.length && previous[end] < 0; head++) {
+    const i = queue[head],
+      x = i % 49,
+      z = Math.floor(i / 49);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const nx = x + dx,
+        nz = z + dz,
+        n = nz * 49 + nx;
+      if (
+        nx < 0 ||
+        nx >= 49 ||
+        nz < 0 ||
+        nz >= 49 ||
+        !grid[n] ||
+        previous[n] >= 0
+      )
+        continue;
+      previous[n] = i;
+      queue.push(n);
+    }
+  }
+  if (previous[end] < 0) return [];
+  const result = [];
+  for (let at = end; at !== start; at = previous[at])
+    result.push({ x: (at % 49) - 24, z: Math.floor(at / 49) - 24 });
+  return result.reverse();
 }

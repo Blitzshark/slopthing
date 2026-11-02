@@ -1,3 +1,12 @@
+# 12.1.0 — Hunter ready room and full lobbies
+
+- Integrated the uploaded hunter models into a 21-option armory, plus missile, weapon cases, and truck. Repeated source files are recorded by hash without duplicate imports.
+- Added a sealed ready room for hiding time, safe deployment, and server-side withholding of live hider positions.
+- Filled empty seats with bots, randomized hunter draws across occupied seats, and enabled bot takeover/replacement on disconnect/join.
+- Added a bot hunter that patrols routes and inspects visible movement/scale clues under normal guess limits.
+- Increased scenery to 128 prop placements or 82 animals, with more stalls, hedges, low cover, and truck collision.
+- Added single-target launcher projectiles and explosions; last-shot rockets resolve before a round ends.
+
 # 12.0.0 — Hideout
 
 - Replaced Ironbound with multiplayer prop hunting and Animal Instinct rounds.

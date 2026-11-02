@@ -1,6 +1,6 @@
 import * as T from "three";
 import { model, rig, template, gun } from "./assets.js";
-import { dimensions, rayBox } from "./hunt-world.js";
+import { dimensions, rayBox, GUNS, HUNTER_ROOM } from "./hunt-world.js";
 import { Hands } from "./hands.js";
 export class SceneView {
   constructor(canvas) {
@@ -40,6 +40,8 @@ export class SceneView {
     this.scene.add(this.world);
     this.entities = new Map();
     this.trails = [];
+    this.rockets = new Map();
+    this.bursts = [];
     this.hands = new Hands();
     this.seed = null;
     this.state = null;
@@ -95,9 +97,35 @@ export class SceneView {
     const [ground, wall, trim] = palettes[data.theme];
     this.box(51, 0.3, 51, ground, 0, -0.15, 0);
     for (const w of data.walls) {
+      if (w.type === "truck") {
+        const truck = model("truck", w.w, w.h, w.d);
+        truck.position.set(w.x, 0, w.z);
+        this.world.add(truck);
+        continue;
+      }
       this.box(w.w, w.h, w.d, wall, w.x, w.h / 2, w.z);
       this.box(w.w + 0.2, 0.16, w.d + 0.2, trim, w.x, w.h + 0.08, w.z);
-      if (w.w < 10 && w.d < 10) {
+      if (w.type === "stall") {
+        for (const side of [-1, 1])
+          this.box(
+            0.12,
+            2.5,
+            0.12,
+            trim,
+            w.x + side * (w.w / 2 - 0.15),
+            1.25,
+            w.z,
+          );
+        this.box(
+          w.w + 0.3,
+          0.14,
+          w.d + 0.5,
+          data.theme === 2 ? "#597c86" : "#c4a56b",
+          w.x,
+          2.5,
+          w.z,
+        );
+      } else if (w.w < 10 && w.d < 10 && w.h > 2) {
         this.box(w.w + 0.5, 0.25, w.d + 0.5, trim, w.x, w.h + 0.3, w.z);
         for (const side of [-1, 1]) {
           this.box(
@@ -128,7 +156,7 @@ export class SceneView {
     }
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2,
-        r = 39 + (i % 3) * 5;
+        r = 54 + (i % 3) * 5;
       this.box(
         5 + (i % 4),
         5 + (i % 5) * 2,
@@ -139,6 +167,95 @@ export class SceneView {
         Math.cos(a) * r,
       );
     }
+    const room = HUNTER_ROOM;
+    this.readyWalls = [
+      {
+        x: room.x - room.w / 2,
+        z: room.z,
+        w: 0.25,
+        d: room.d,
+        h: room.h,
+        y: room.h / 2,
+      },
+      {
+        x: room.x + room.w / 2,
+        z: room.z,
+        w: 0.25,
+        d: room.d,
+        h: room.h,
+        y: room.h / 2,
+      },
+      {
+        x: room.x,
+        z: room.z - room.d / 2,
+        w: room.w,
+        d: 0.25,
+        h: room.h,
+        y: room.h / 2,
+      },
+      {
+        x: room.x,
+        z: room.z + room.d / 2,
+        w: room.w,
+        d: 0.25,
+        h: room.h,
+        y: room.h / 2,
+      },
+      { x: room.x, z: room.z, w: room.w, d: room.d, h: 0.2, y: room.h },
+    ];
+    this.box(room.w, 0.25, room.d, "#384744", room.x, -0.125, room.z);
+    for (const w of this.readyWalls)
+      this.box(w.w, w.h, w.d, "#283c3d", w.x, w.y, w.z);
+    this.box(2.1, 2.7, 0.1, "#63736b", 0, 1.35, room.z - room.d / 2 + 0.16);
+    this.box(8, 0.12, 0.7, "#67756b", 0, 0.85, room.z + room.d / 2 - 0.6);
+    for (const x of [-3.4, 3.4])
+      this.box(0.15, 0.85, 0.6, "#434f46", x, 0.425, room.z + room.d / 2 - 0.6);
+    for (const [i, key] of [
+      "pistol",
+      "akm",
+      "shotgun",
+      "sniper",
+      "rpg",
+      "bazooka",
+    ].entries()) {
+      const item = gun(key);
+      item.position.set(-4.5 + i * 1.8, 1.9, room.z + room.d / 2 - 0.35);
+      item.rotation.y = Math.PI / 2;
+      this.world.add(item);
+    }
+    for (const [i, key] of ["gun_case", "gun_case_weapons"].entries()) {
+      const c = model(key, 1.8, 0.35, 0.65);
+      c.position.set(-2.5 + i * 4.5, 0.92, room.z + room.d / 2 - 0.7);
+      this.world.add(c);
+    }
+
+    const lamp = new T.PointLight(0xffe5b8, 12, 14, 2);
+    lamp.position.set(0, 3, room.z);
+    this.world.add(lamp);
+    const signCanvas = document.createElement("canvas");
+    signCanvas.width = 1024;
+    signCanvas.height = 256;
+    const ctx = signCanvas.getContext("2d");
+    ctx.fillStyle = "#1c2a2c";
+    ctx.fillRect(0, 0, 1024, 256);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#dfd2a9";
+    ctx.font = "bold 62px sans-serif";
+    ctx.fillText("HUNTER READY ROOM", 512, 105);
+    ctx.font = "30px sans-serif";
+    ctx.fillStyle = "#a8c0b3";
+    ctx.fillText("DEPLOYMENT BEGINS WHEN HIDING TIME ENDS", 512, 173);
+    const sign = new T.Mesh(
+      new T.PlaneGeometry(4, 0.6),
+      new T.MeshBasicMaterial({
+        map: Object.assign(new T.CanvasTexture(signCanvas), {
+          colorSpace: T.SRGBColorSpace,
+        }),
+        toneMapped: false,
+      }),
+    );
+    sign.position.set(0, 3.08, room.z - room.d / 2 + 0.32);
+    this.world.add(sign);
     for (const [x, z] of [
       [-22, -22],
       [-22, 22],
@@ -220,6 +337,48 @@ export class SceneView {
       }
     for (const event of state.events || [])
       if (event.type === "shot") this.shot(event);
+      else if (event.type === "explosion") {
+        const mesh = new T.Mesh(
+          new T.SphereGeometry(0.2, 12, 8),
+          new T.MeshBasicMaterial({
+            color: 0xffbb55,
+            transparent: true,
+            opacity: 1,
+          }),
+        );
+        mesh.position.set(event.x, event.y, event.z);
+        this.scene.add(mesh);
+        this.bursts.push({ mesh, life: 0.45 });
+      }
+    const rocketIds = new Set();
+    for (const p of state.projectiles || []) {
+      rocketIds.add(p.id);
+      let r = this.rockets.get(p.id);
+      if (!r) {
+        r = gun("missile");
+        this.rockets.set(p.id, r);
+        this.scene.add(r);
+      }
+      if (!r.userData.target) r.position.set(p.x, p.y, p.z);
+      r.userData.target = new T.Vector3(p.x, p.y, p.z);
+      r.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 0, -1),
+        new T.Vector3(p.dir.x, p.dir.y, p.dir.z),
+      );
+    }
+    for (const [id, r] of this.rockets)
+      if (!rocketIds.has(id)) {
+        this.scene.remove(r);
+        r.traverse((o) => {
+          if (o.isMesh) {
+            o.geometry.dispose();
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach(
+              (m) => m.dispose(),
+            );
+          }
+        });
+        this.rockets.delete(id);
+      }
   }
   place(p, id) {
     const e = this.entity(id, p.kind);
@@ -228,7 +387,7 @@ export class SceneView {
     e.scale = p.scale || 1;
     e.root.visible = true;
     e.active = true;
-    if (!e.started) {
+    if (!e.started || e.root.position.distanceTo(e.target) > 8) {
       e.root.position.copy(e.target);
       e.started = true;
     }
@@ -311,7 +470,7 @@ export class SceneView {
         this.camera.position.copy(p).add(new T.Vector3(0, 1.55, 0));
         this.camera.rotation.set(tpitch, tyaw, 0);
         if (entity) entity.root.visible = false;
-        this.scoped = ads && target.weapon === "sniper";
+        this.scoped = ads && GUNS[target.weapon]?.type === "scope";
         this.hands.update(
           { ...target, ads },
           this.state.time,
@@ -329,8 +488,16 @@ export class SceneView {
             Math.cos(tyaw) * Math.cos(tpitch),
           );
         let allowed = distance;
-        for (const wall of this.state.map.walls) {
-          const t = rayBox(focus, dir, { ...wall, y: wall.h / 2 }, allowed);
+        for (const wall of this.state.phase === "hide" &&
+        target.role === "hunter"
+          ? this.readyWalls
+          : this.state.map.walls) {
+          const t = rayBox(
+            focus,
+            dir,
+            { ...wall, y: wall.y ?? wall.h / 2 },
+            allowed,
+          );
           if (t < allowed) allowed = Math.max(0.2, t - 0.25);
         }
         this.camera.position.copy(focus).addScaledVector(dir, allowed);
@@ -338,7 +505,11 @@ export class SceneView {
         if (entity) entity.root.visible = true;
       }
       this.camera.fov =
-        this.first && ads ? (target.weapon === "sniper" ? 24 : 48) : 68;
+        this.first && ads
+          ? GUNS[target.weapon]?.type === "scope"
+            ? 24
+            : 48
+          : 68;
       this.camera.updateProjectionMatrix();
     } else {
       this.previewTime += dt * 0.035;
@@ -358,6 +529,21 @@ export class SceneView {
         t.mesh.geometry.dispose();
         t.mesh.material.dispose();
         this.trails.splice(i, 1);
+      }
+    }
+    for (const r of this.rockets.values())
+      if (r.userData.target)
+        r.position.lerp(r.userData.target, 1 - Math.exp(-24 * dt));
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i];
+      b.life -= dt;
+      b.mesh.scale.setScalar(1 + (1 - b.life / 0.45) * 9);
+      b.mesh.material.opacity = Math.max(0, b.life / 0.45);
+      if (b.life <= 0) {
+        this.scene.remove(b.mesh);
+        b.mesh.geometry.dispose();
+        b.mesh.material.dispose();
+        this.bursts.splice(i, 1);
       }
     }
     this.renderer.render(this.scene, this.camera);

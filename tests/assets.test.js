@@ -122,3 +122,23 @@ test("cloned animated animals retain intended height and face the movement direc
     );
   }
 });
+test("all twenty-one hunter guns are unique active models with opaque materials", async () => {
+  const { GUNS } = await import("../public/hunt-world.js");
+  assert.equal(Object.keys(GUNS).length, 21);
+  for (const key of Object.keys(GUNS)) {
+    const item = manifest.find((a) => a.file === "hunter_" + key + ".glb");
+    assert.ok(item, key);
+    const b = readFileSync(
+        new URL("../public/assets/" + item.file, import.meta.url),
+      ),
+      g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+    assert.ok(g.meshes.length, key);
+    for (const m of g.materials || [])
+      assert.ok(
+        !m.pbrMetallicRoughness?.baseColorFactor ||
+          m.pbrMetallicRoughness.baseColorFactor[3] === 1,
+        key + " opacity",
+      );
+  }
+  assert.equal(Object.keys(GUNS).filter((k) => k === "rpg").length, 1);
+});

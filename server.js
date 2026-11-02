@@ -55,7 +55,7 @@ export function createGameServer({ autoTick = true } = {}) {
         JSON.stringify({
           ok: true,
           game: "Hideout",
-          version: "12.0.0",
+          version: "12.1.0",
           rooms: rooms.size,
         }),
       );
@@ -138,7 +138,10 @@ export function createGameServer({ autoTick = true } = {}) {
         if (m.type === "buy" && !s.room) {
           const p = s.profile;
           if (!p) throw Error("Reconnect to load your armory.");
-          const g = GUNS[m.weapon];
+          const g =
+            typeof m.weapon === "string" && Object.hasOwn(GUNS, m.weapon)
+              ? GUNS[m.weapon]
+              : null;
           if (!g) throw Error("Unknown weapon.");
           if (!p.unlocks.includes(m.weapon)) {
             if (p.coins < g.cost) throw Error("Not enough credits.");
@@ -188,7 +191,7 @@ export function createGameServer({ autoTick = true } = {}) {
             },
             weapon: p.weapon,
           });
-          send(ws, { type: "state", ...room.snapshot(), events: [] });
+          send(ws, { type: "state", ...room.snapshot(s.id), events: [] });
           return;
         }
         if (!s.room) return;
@@ -230,7 +233,9 @@ export function createGameServer({ autoTick = true } = {}) {
             const p = r.players.get(s.id);
             send(ws, {
               type: "state",
-              ...state,
+              ...(r.phase === "hide" && p?.role === "hunter"
+                ? r.snapshot(s.id)
+                : state),
               events: events.filter(
                 (e) => e.type !== "profile" || e.id === s.id,
               ),

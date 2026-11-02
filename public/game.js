@@ -65,7 +65,10 @@ function renderShop() {
         renderShop();
       }
     };
-    row.append(label, button);
+    const detail = document.createElement("small");
+    detail.className = "gunDetail";
+    detail.textContent = `${g.type.toUpperCase()} · ${g.range} m · One guess per shot`;
+    row.append(label, button, detail);
     $("#guns").append(row);
   }
 }
@@ -121,7 +124,10 @@ async function join(options = {}) {
         oldHunter = state?.hunter;
       state = m;
       updateProfile(m.profile);
-      if (m.phase === "hide" && oldPhase !== "hide") {
+      if (
+        (m.phase === "hide" && oldPhase !== "hide") ||
+        (m.phase === "hunt" && oldPhase === "hide")
+      ) {
         yaw = 0;
         pitch = 0;
         ads = false;
@@ -131,6 +137,8 @@ async function join(options = {}) {
       for (const event of m.events || []) {
         if (event.type === "notice") showNotice(event.text);
         if (event.type === "found") showNotice(`${event.name} was found.`);
+        if (event.type === "launch") sound(false);
+        if (event.type === "explosion") sound(event.hit);
         if (event.type === "shot") {
           if (event.owner === id) {
             view.hands.update(
@@ -195,9 +203,7 @@ function leave() {
 function hud() {
   const p = me();
   if (!p) return;
-  const remaining = state.players.filter(
-    (p) => p.role === "prop" && p.alive,
-  ).length;
+  const remaining = state.counts.hidden;
   $("#phase").textContent = {
     waiting: "ASSEMBLING",
     hide: "HIDING TIME",
@@ -233,21 +239,17 @@ function hud() {
             )} · ${Math.round(p.scale * 100)}%${p.locked ? " · Locked" : ""}`;
   $("#inventory").textContent =
     p.role === "hunter"
-      ? `${state.guesses} guesses remaining${["waiting", "results"].includes(state.phase) ? " · Armory" : ""}`
+      ? `${state.guesses} guesses remaining${["waiting", "hide", "results"].includes(state.phase) ? " · Armory" : ""}`
       : "Q / E Rotate · + / − Resize · F Change · R Lock";
   $("#remaining").textContent =
-    `${remaining} hidden · ${state.players.filter((p) => !p.bot).length} players`;
-  $("#blind").classList.toggle(
-    "hidden",
-    !(p.role === "hunter" && state.phase === "hide"),
-  );
+    `${remaining} hidden · ${state.counts.human} players · ${state.counts.bots} bots`;
   $("#result").classList.toggle("hidden", state.phase !== "results");
   $("#result").textContent =
     state.winner === "hunter" ? "HUNTER WINS" : "HIDDEN PLAYERS WIN";
   $("#crosshair").classList.toggle("hidden", p.role !== "hunter" || !p.alive);
   $("#hint").textContent =
     state.phase === "waiting"
-      ? "Round starts shortly · Share the room code to invite friends"
+      ? `Random hunter · 1 in ${state.counts.total} chance · Share the room code to invite friends`
       : "WASD Move · Click to capture mouse · Tab Free cursor · V Camera · Controls for help";
   for (const b of document.querySelectorAll(
     '[data-key="KeyQ"],[data-key="KeyE"],[data-key="Equal"],[data-key="Minus"]',
@@ -299,7 +301,11 @@ $("#low").onchange = () => {
 // Armory is accessible in the waiting/result menu, without leaving the room.
 $("#inventory").style.pointerEvents = "auto";
 $("#inventory").onclick = () => {
-  if (state?.phase === "waiting" || state?.phase === "results") {
+  if (
+    state?.phase === "waiting" ||
+    state?.phase === "results" ||
+    (state?.phase === "hide" && me()?.role === "hunter")
+  ) {
     document.exitPointerLock?.();
     keys.clear();
     $("#hud").classList.add("hidden");
@@ -436,7 +442,7 @@ function frame(now) {
       !player.alive ||
       !ads ||
       third ||
-      player.weapon !== "sniper" ||
+      GUNS[player.weapon]?.type !== "scope" ||
       state.phase !== "hunt",
   );
   if (now > noticeUntil) $("#notice").textContent = "";
@@ -449,7 +455,9 @@ try {
   view.map(makeMap(123));
   const map = makeMap(123);
   for (const o of map.objects) view.place(o, o.id);
-  $("#low").checked = localStorage.getItem("hideout-low") === "1";
+  $("#low").checked =
+    localStorage.getItem("hideout-low") === "1" ||
+    (touch && localStorage.getItem("hideout-low") === null);
   view.low($("#low").checked);
   $("#play").disabled = false;
   $("#private").disabled = false;

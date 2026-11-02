@@ -310,5 +310,330 @@
       "sha256": "b4738ee6aa3eddc9fc2bf8003694d370ef587a72db9670de24f3c9bfbdcbae81"
     },
     "conversion": "Blender FBX to GLB, unique idle/movement takes, normalized floor and scale; scripts/import-farm-animals.py"
+  },
+  {
+    "file": "hunter_pistol.glb",
+    "bytes": 47136,
+    "sha256": "1dc9cd7948ea569c35d1ed556d5caed83630220ffce427b53e650cea9dc17db1",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/Quaternius-Pistol_5.fbx",
+      "sha256": "57e794c1a895919578be9e922f1b00e3449c0822e251d439a9d17b3ac2adefac"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_shotgun.glb",
+    "bytes": 48360,
+    "sha256": "4557d2305f13ba8e9e8aaddbdc7baefa4ea76edda1716d7433f43ad1511d82b4",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/Quaternius-Shotgun_3.fbx",
+      "sha256": "384c3c70fe949ca32b8cf82f0488335b0aefb1bd581586a9d71b2d2bce3901b5"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_sniper.glb",
+    "bytes": 69996,
+    "sha256": "27986364f7937048471c6d9539d85e33ca23af2a4f4c8b1070f1a3c29b6b7f2c",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/Quaternius-SniperRifle_1.fbx",
+      "sha256": "d2191ecfe672362d20faaaed90639f34ea6c4ac6332c96d3b90e13518515d4a5"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_akm.glb",
+    "bytes": 324192,
+    "sha256": "8a34a8fe524fd6bbdfa4ba3efe825e25f37e73a6488daf49c54441e9201acfa8",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/fps-pack/AKM/AKM.fbx",
+      "sha256": "1ccb84b0ed09140844438f03036d2f13f17d2c881442294afca8b2e0cc147cf4"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_glock.glb",
+    "bytes": 268968,
+    "sha256": "fe4f61ae2d4b5cdd5ebf46b4a48028a42f64e24beb2bc1bf162a1fe99b92beaa",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/fps-pack/Rigged Glock/Glock19.fbx",
+      "sha256": "dce6d3a260f48b086dba0c14138ca14bfd9ff14e848889d6407ba1a091d9545c"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_mossberg.glb",
+    "bytes": 135248,
+    "sha256": "6405eff8df8e895f6bede286cbc253bfc2bfc45297742871c57fd69c86f74394",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/fps-pack/Mossberg 590A1/Mossberg590A1.fbx",
+      "sha256": "d9e84c6218b3ee3c81a5a7b18cb811733ee226805fb9d5ff9d8aee8f5935e2b2"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_m21.glb",
+    "bytes": 1195032,
+    "sha256": "99e7d200ecd424bcd7edef4b61b6ebfd13ffcdbfe7eccb231c697335aae9adcd",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/M21_EBR.fbx",
+      "sha256": "a32706143a8aa82c28d4147f974611cd4daa942b35458876482ef9dc200ce15a"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_mdr.glb",
+    "bytes": 690224,
+    "sha256": "a25f3ba37db8bc86856dae6a4be856a3f15d3e2edd9bb2cf9766d101cd14a53f",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/MDR.fbx",
+      "sha256": "fe74ad4a3a61068292becd355c4f1c1014cd1e52f99172874775dc725ba4a808"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_mk14.glb",
+    "bytes": 578756,
+    "sha256": "9d3c78f94889945cec714b36f6b4732d18e977fa9769725e55005e012111ad69",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/MK14.fbx",
+      "sha256": "84e83893f5365a3bcf88c60bab46f56133781bfa6243f41609634573d11a7a88"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_mpx.glb",
+    "bytes": 595580,
+    "sha256": "7eb0d6a3bd11e2f618c2ea5be294bd075f1f7ce0e582f01894df842f7696f8a9",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/MPX.fbx",
+      "sha256": "b1dc4d4f75075b8136126212cfc44585c1a8fefd53bd34fd47e2bd31b0a928ac"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_mp5.glb",
+    "bytes": 397292,
+    "sha256": "137f6bc1276928694d17b2463c728cf8293be57e720989b11e617b9a584f4ac6",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/MP5A3.fbx",
+      "sha256": "d0ad1b19d28e59add0729e892588fa9bfcbcfba9b0ecf66787bcb0d2ffcfef95"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_mp5sd.glb",
+    "bytes": 457596,
+    "sha256": "5351d7d1d44543e77d88e846ed46371cce898a87d3cdc53f6d5e99b6abd6f9ae",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/MP5SD.fbx",
+      "sha256": "2a6a40f27b04b2c3ad7db7d6f3d19f943880a67dae9431eb1d99b52a153027c6"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_p226.glb",
+    "bytes": 198244,
+    "sha256": "eeb25595c0a3f91083a8f7c18c88a042f67fb1374a7a9734928d9203f7243ab2",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/P226.fbx",
+      "sha256": "ee97a0403f7eb8e7a77e069fd7705c564cae86559b5e1b1ead61465ebc92a5bc"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_p320.glb",
+    "bytes": 178912,
+    "sha256": "99ca3baf6faf42745f50e86632d6de32955ddccc43e5f25d1a3de91cd5b732ab",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/P320.fbx",
+      "sha256": "d71ceb560eeb22212ed78f0cb837ac10f66dc9b454c234bed3fe2f08ed574de8"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_pcr.glb",
+    "bytes": 1010228,
+    "sha256": "58541cec6d1044b6cc6365ef650d5438c574057ce56681a8d706d6e22d51448c",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/PCR.fbx",
+      "sha256": "d576f2ee8c8027a6066590f1f33df2c778b4ce986761e6e86ae77d439fbe193e"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_rpg.glb",
+    "bytes": 247140,
+    "sha256": "152761f6c60849a8bd0d86d09f12f6f86157b846205c9fa9b76b9dcf75db20ee",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/RPG_26.fbx",
+      "sha256": "303480cb13686a7dba090da7ca22a8456cee4d0b7072bf2601a0a18ee746f2ca"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_revolver38.glb",
+    "bytes": 196464,
+    "sha256": "ca52d7d4fecdfb5f66c8e015331461660f28a221b58387e00636a9fba9e1f8de",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/Revolver_38.fbx",
+      "sha256": "c7bd722a1f4089fee3d7ce8136f44c3df168704d6a22827e33ab75627d2f812c"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_revolver44.glb",
+    "bytes": 210740,
+    "sha256": "1ac40ef1735ebf9edbaca559681d8b27dc39c0863b53b6c9c809cc74008b2740",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/Revolver_44.fbx",
+      "sha256": "24a8a908d9854c895c9d69682cf2cfb04dcfc466eca487cc5a20069dbd0e9d57"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_sr1mp.glb",
+    "bytes": 166076,
+    "sha256": "d1326ff122d32487d2c2090c74133fa6672a8f5103c831d315d5dfc9d0da861b",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/SR1MP.fbx",
+      "sha256": "cf32a02ccc77f1ef5ac3bd42a3cc552b01499b271ffa1f5507af63e4b5f214b5"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_srsa1.glb",
+    "bytes": 944684,
+    "sha256": "0a0e84197d4f3094a12994387eacc3bfa7dd4fa6b7c0272b2f0675ed76299092",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/firearms-bundle/SRSA1.fbx",
+      "sha256": "66793c5ae362a3414b46b0b4be20da073580c8bf1523fc101429f89f18714547"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_bazooka.glb",
+    "bytes": 128520,
+    "sha256": "21f7536f11bcce4f25d896ad6f2514f21c14da5ac5438c122328290d13402f95",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/creative-bazooka/Bazooka.001.fbx",
+      "sha256": "a422f7e6cc8b4033e41aa6b60e2733e64583d12a9d6cad62c1c95e450e3a7c95"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_missile.glb",
+    "bytes": 68224,
+    "sha256": "435e1a3d7689fad15f1a3be66eb42efdd0fb7f477e4930a75ef7c1c96c07ca93",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/nuke/Missile.obj",
+      "sha256": "3514d28f2f227d6972a75e6d1d2b327a5f877858e9914e4beca5165a66a247c3"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_gun_case.glb",
+    "bytes": 35624,
+    "sha256": "649b17d825b5d727c22e301cf961ee9e88501f8e00a9dd8fdd32f3bf1731e7b8",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/fps-pack/Gun Case/GunCase.obj",
+      "sha256": "35fba12e24e22558702ccfae68fcc28fdae234d402b1d48f24f28b6eb09ac4a2"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_gun_case_weapons.glb",
+    "bytes": 624860,
+    "sha256": "593bad4f5f9eb67d477957d0f19fe19161f234c4806f717d10c36f5ebfc3b1a9",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/fps-pack/Gun Case Weapons/GunCaseWeapons.obj",
+      "sha256": "cd1245620eeee6767ee823bbd77be7732451033e594d57959a21a31a67b153e5"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
+  },
+  {
+    "file": "hunter_truck.glb",
+    "bytes": 625592,
+    "sha256": "63975e50307b80eb1ef36fb93899429566485f74417819c7c154cf0eb4b61a8d",
+    "creator": "As credited in the user-provided weapon archive",
+    "license": "User-supplied asset; retain original source terms",
+    "source": {
+      "file": "assets/source/fps-pack/M939 Truck/m939Truck.fbx",
+      "sha256": "fcb26992bc82309a880711d4330c4d9e241344198dbc65316ad4dd44aa545132"
+    },
+    "distribution": "User-uploaded hunter archives; assets/source/hunter-uploads/uploads.json",
+    "conversion": "Static meshes baked from the original file via scripts/import-hunter-models.py"
   }
 ]

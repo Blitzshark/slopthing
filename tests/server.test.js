@@ -55,7 +55,7 @@ test("health, retained models, private rooms, menu profiles, and isolated input"
     assert.equal(a.data.code, b.data.code);
     const r = app.rooms.get(a.data.code);
     assert.equal(r.mode, "animals");
-    assert.equal(r.players.size, 2);
+    assert.equal(r.players.size, 8);
     b.ws.send(JSON.stringify({ type: "input", id: a.data.id, x: 1 }));
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(r.players.get(a.data.id).input.x, undefined);

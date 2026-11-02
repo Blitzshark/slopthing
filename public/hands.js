@@ -1,5 +1,6 @@
 import * as T from "three";
 import { clone } from "/vendor/utils/SkeletonUtils.js";
+import { GUNS } from "./hunt-world.js";
 import { template, gun } from "./assets.js";
 const V = (x, y, z) => new T.Vector3(x, y, z);
 export class Hands {
@@ -56,15 +57,15 @@ export class Hands {
     this.root.updateMatrixWorld(true);
 
     const recoil = Math.max(0, 1 - (time - (p.lastShot ?? -10)) / 0.22);
-    const ads = !!p.ads;
+    const ads = !!p.ads,
+      sidearm = GUNS[p.weapon]?.type === "sidearm";
     for (const rig of this.sides) {
       const sign = rig.side === "R" ? 1 : -1,
         shoulder = V(sign * 0.27, -0.48, 0.13),
         wrist = V(
           rig.side === "R" ? (ads ? 0.04 : 0.22) : ads ? 0 : 0.12,
           ads ? -0.13 : -0.23,
-          (rig.side === "L" && p.weapon !== "pistol" ? -0.66 : -0.44) +
-            recoil * 0.045,
+          (rig.side === "L" && !sidearm ? -0.66 : -0.44) + recoil * 0.045,
         );
       rig.upper.position.copy(rig.upper.parent.worldToLocal(shoulder.clone()));
       this.root.updateMatrixWorld(true);
@@ -108,7 +109,13 @@ export class Hands {
     const grip = this.sides[0].hand.getWorldPosition(V());
     this.weapon.position
       .copy(grip)
-      .add(V(0, 0.045, -(kit === "pistol" ? 0.07 : 0.24)));
+      .add(
+        V(
+          0,
+          0.045,
+          -(sidearm ? 0.07 : GUNS[kit]?.type === "launcher" ? 0.32 : 0.24),
+        ),
+      );
     this.weapon.rotation.set(recoil * 0.12, 0, 0);
   }
 

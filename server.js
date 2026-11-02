@@ -18,11 +18,13 @@ export function createGameServer({ autoTick = true } = {}) {
       ["/assets/manifest.json", "public/assets/returned-manifest.json"],
       ...[
         "game.js",
+        "bindings.js",
         "scene.js",
         "assets.js",
         "rig.js",
         "bake.js",
         "hands.js",
+        "hand-viewmodel.js",
         "facility-world.js",
         "style.css",
       ].map((f) => ["/" + f, "public/" + f]),
@@ -46,7 +48,7 @@ export function createGameServer({ autoTick = true } = {}) {
         JSON.stringify({
           ok: true,
           game: "Returned",
-          version: "13.0.0",
+          version: "13.1.0",
           rooms: rooms.size,
         }),
       );

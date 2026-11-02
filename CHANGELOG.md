@@ -1,3 +1,13 @@
+# 13.1.0 — Facility expansion and motion
+
+- Replaced the flashlight viewmodel with the supplied Nouri Mohamed forearm and an authored grip. Added the supplied 3Dexter flashlight, radios, key, padlock, and decorative knife with embedded textures.
+- Baked ten survivor and eleven creature animation clips in Blender, including IK locomotion, wounded movement, three claw swings, interactions, and ability casts.
+- Expanded the facility to 72 × 64 metres with ten rooms, connected outer routes, more lockers, and relocated objectives.
+- Reworked lighting with warm/cool fixtures, nearby dynamic lights, emergency guides, and a brightness setting.
+- Extended rounds to ten minutes, containment to twenty seconds, and bleed-out to seventy-five seconds. Claws have a dodgeable windup and require four hits to down a healthy survivor.
+- Added a stamina-limited listening pulse and local blackout with cooldowns and survivor counterplay.
+- Added saved keyboard/mouse remapping, shared-rig flashlight inspection, and touch ability buttons. Camera movement remains free of walking bob.
+
 # 13.0.0 — Returned
 
 - Replaced prop hunt with one creature versus four survivors in an authored dark research facility.

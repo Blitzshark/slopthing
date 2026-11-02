@@ -1,5 +1,5 @@
 import * as T from "three";
-import { actor, model, template } from "./assets.js";
+import { actor, model, template, prop } from "./assets.js";
 import { facility, front, rayBox, distance } from "./facility-world.js";
 import { Hands } from "./hands.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -14,11 +14,11 @@ export class SceneView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.2;
     this.scene = new T.Scene();
     this.scene.background = new T.Color(0x050a0f);
-    this.scene.fog = new T.FogExp2(0x070c11, 0.026);
-    this.scene.add(new T.HemisphereLight(0x8ca5b5, 0x0d1113, 0.38));
+    this.scene.fog = new T.FogExp2(0x070c11, 0.016);
+    this.scene.add(new T.HemisphereLight(0xa2b9bf, 0x26322b, 0.7));
     this.camera = new T.PerspectiveCamera(70, 1, 0.04, 100);
     this.camera.rotation.order = "YXZ";
     this.root = new T.Group();
@@ -39,11 +39,33 @@ export class SceneView {
       this.scene.add(s, s.target);
       this.spots.push(s);
     }
+    this.senseMarks = [];
+    for (let i = 0; i < 4; i++) {
+      const ring = new T.Mesh(
+        new T.RingGeometry(0.45, 0.55, 32),
+        new T.MeshBasicMaterial({
+          color: 0xb7ad91,
+          transparent: true,
+          opacity: 0.6,
+          depthTest: false,
+          depthWrite: false,
+          side: T.DoubleSide,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      ring.renderOrder = 15;
+      this.scene.add(ring);
+      this.senseMarks.push(ring);
+    }
     this.build();
     this.camera.position.set(0, 1.6, 14);
     this.camera.lookAt(0, 1.4, -15);
     this.resize();
     addEventListener("resize", () => this.resize());
+  }
+  brightness(value) {
+    this.renderer.toneMappingExposure = Math.max(0.85, Math.min(1.65, value));
   }
   resize() {
     this.renderer.setSize(innerWidth, innerHeight, false);
@@ -108,10 +130,26 @@ export class SceneView {
     const tex = new T.CanvasTexture(texture);
     tex.colorSpace = T.SRGBColorSpace;
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.repeat.set(20, 17);
+    tex.repeat.set(30, 26);
     const floor = new T.MeshStandardMaterial({ map: tex, roughness: 0.9 });
-    this.box(48, 0.15, 40, floor, 0, -0.08, 0);
-    this.box(48, 0.2, 40, "#202a2e", 0, 3.65, 0);
+    this.box(
+      this.map.bounds.x * 2,
+      0.15,
+      this.map.bounds.z * 2,
+      floor,
+      0,
+      -0.08,
+      0,
+    );
+    this.box(
+      this.map.bounds.x * 2,
+      0.2,
+      this.map.bounds.z * 2,
+      "#354345",
+      0,
+      3.65,
+      0,
+    );
     for (const w of this.map.walls) {
       if (w.type === "locker") continue;
       const color =
@@ -208,24 +246,69 @@ export class SceneView {
       this.sign(room.name, room.x, 2.8, room.z - 5.5, 0, 3);
       this.sign(room.name, room.x, 2.8, room.z + 5.5, Math.PI, 3);
     }
-    this.sign("SOUTH EXIT", 0, 2.85, 19.5, Math.PI, 3.2);
+    this.sign("SOUTH EXIT", 0, 2.85, 31.5, Math.PI, 3.2);
     this.sign("POWER / INFIRMARY", -7.25, 2.65, 0, -Math.PI / 2, 3);
     this.sign("BIOLOGY →", 0, 2.65, -7.25, Math.PI, 2.7);
+    this.fixtures = [];
     for (const l of this.map.lights) {
-      this.box(
+      const mesh = this.box(
         1.1,
         0.06,
         0.3,
-        new T.MeshBasicMaterial({ color: 0x72867b }),
+        new T.MeshBasicMaterial({ color: l.id % 3 ? 0xacc5bb : 0xd3b991 }),
         l.x,
         3.5,
         l.z,
       );
-      const p = new T.PointLight(l.id % 3 ? 0x93b9b0 : 0xc79c72, 10, 12, 1.7);
-      p.position.set(l.x, 3.2, l.z);
+      this.fixtures.push({ ...l, mesh });
+    }
+    for (let i = 0; i < 6; i++) {
+      const p = new T.PointLight(0xb5cfc5, 16, 15, 1.6);
       this.scene.add(p);
       this.lights.push(p);
     }
+    // Emergency guides remain readable even during the creature's local blackout.
+    for (const x of [-5.9, 5.9])
+      for (let z = -28; z <= 28; z += 4)
+        this.box(
+          0.08,
+          0.035,
+          1.3,
+          new T.MeshBasicMaterial({ color: 0x658d7c }),
+          x,
+          0.04,
+          z,
+        );
+    for (const side of [-1, 1])
+      for (let z = -28; z <= 28; z += 7)
+        this.box(
+          0.07,
+          0.035,
+          1,
+          new T.MeshBasicMaterial({ color: 0x627e77 }),
+          side * 25.2,
+          0.04,
+          z,
+        );
+    // Place the kit where the facility uses it: radios on consoles, a lab knife, and an exit latch.
+    for (const [x, y, z, yaw] of [
+      [21, 1.3, 1, Math.PI / 2],
+      [13, 1.1, 4, 0],
+      [-18, 1.8, 1, 0],
+    ]) {
+      const radio = prop("kit_radio");
+      radio.position.set(x, y, z);
+      radio.rotation.y = yaw;
+      this.root.add(radio);
+    }
+    const knife = prop("kit_knife");
+    knife.rotation.x = Math.PI / 2;
+    knife.position.set(15, 1.12, -18);
+    this.root.add(knife);
+    const key = prop("kit_key");
+    key.rotation.x = Math.PI / 2;
+    key.position.set(12.2, 1.12, 4);
+    this.root.add(key);
     this.power = this.box(
       1.1,
       1.8,
@@ -245,8 +328,12 @@ export class SceneView {
       this.map.power.z + 0.32,
     );
     this.exit = this.box(3.7, 3.2, 0.25, "#2b3d3b", 0, 1.6, 19.9);
+    this.exitLock = prop("kit_padlock");
+    this.exitLock.position.set(1, -0.15, -0.17);
+    this.exitLock.rotation.y = Math.PI;
+    this.exit.add(this.exitLock);
     this.exitLamp = new T.PointLight(0xab3232, 4, 7, 2);
-    this.exitLamp.position.set(0, 2.8, 18);
+    this.exitLamp.position.set(0, 2.8, 30);
     this.scene.add(this.exitLamp);
     for (let i = 0; i < 3; i++) {
       const g = new T.Group(),
@@ -293,7 +380,17 @@ export class SceneView {
         };
         for (const clip of template(p.kind).animations) {
           const action = mixer.clipAction(clip);
-          if (clip.name.toLowerCase() === "death") {
+          if (
+            [
+              "death",
+              "attack",
+              "attackleft",
+              "attackright",
+              "sense",
+              "roar",
+              "stunned",
+            ].includes(clip.name.toLowerCase())
+          ) {
             action.setLoop(T.LoopOnce, 1);
             action.clampWhenFinished = true;
           }
@@ -301,6 +398,13 @@ export class SceneView {
         }
         a.root.position.copy(a.target);
         a.color = null;
+        if (p.kind === "survivor") {
+          a.heldTorch = prop("flashlight");
+          a.root.add(a.heldTorch);
+          a.wrist =
+            body.getObjectByName("mixamorigRightHand") ||
+            body.getObjectByName("mixamorig:RightHand");
+        }
         this.actors.set(p.id, a);
       }
       a.p = p;
@@ -333,6 +437,7 @@ export class SceneView {
     this.indicator.material.color.setHex(s.power === 3 ? 0x8ad0a0 : 0xaa453e);
     const open = s.exitOpenAt && s.time >= s.exitOpenAt;
     this.exit.position.y = open ? 4.8 : 1.6;
+    this.exitLock.visible = !open;
     this.exitLamp.color.setHex(open ? 0x77b997 : 0xab3232);
     for (const [id, l] of this.lockers)
       if (l.door) l.door.rotation.y = s.search?.locker === id ? 0.07 : 0;
@@ -363,26 +468,56 @@ export class SceneView {
         (1 - Math.exp(-15 * dt));
       let name = p.stunned
         ? "stunned"
-        : clock - p.attackAt < 0.75
-          ? "attack"
-          : s?.search?.monster === p.id
-            ? "search"
-            : p.down
-              ? "death"
-              : p.crouch
-                ? "crouch"
-                : p.speed > 4
-                  ? "run"
-                  : p.speed > 0.1
-                    ? "walk"
-                    : "idle";
+        : clock - p.castAt < 1.1
+          ? p.castKind === "sense"
+            ? "sense"
+            : "roar"
+          : clock - p.attackAt < 1.05
+            ? p.attackSide
+              ? "attackleft"
+              : "attackright"
+            : s?.search?.monster === p.id
+              ? "search"
+              : p.down
+                ? "death"
+                : p.activity
+                  ? p.activity === "revive"
+                    ? "revive"
+                    : "interact"
+                  : p.crouch
+                    ? p.speed > 0.1
+                      ? "crouchwalk"
+                      : "crouch"
+                    : p.speed > 4.5
+                      ? "run"
+                      : p.speed > 0.1
+                        ? p.wounded
+                          ? "injuredwalk"
+                          : "walk"
+                        : p.wounded
+                          ? "injured"
+                          : "idle";
       if (!a.actions[name]) name = "idle";
       if (a.current !== name) {
         a.actions[a.current]?.fadeOut(0.18);
         a.actions[name]?.reset().fadeIn(0.18).play();
         a.current = name;
       }
+      const cycleSpeed =
+        name === "run"
+          ? Math.max(0.85, p.speed / 4.8)
+          : ["walk", "injuredwalk", "crouchwalk"].includes(name)
+            ? Math.max(0.7, p.speed / (name === "crouchwalk" ? 1.4 : 2.8))
+            : 1;
+      if (a.actions[name]) a.actions[name].timeScale = cycleSpeed;
       a.mixer.update(dt);
+      if (a.heldTorch && a.wrist) {
+        a.body.updateMatrixWorld(true);
+        a.heldTorch.position
+          .copy(a.root.worldToLocal(a.wrist.getWorldPosition(V())))
+          .add(V(0, 0.015, -0.05));
+        a.heldTorch.visible = !p.down;
+      }
       if (p.down) a.root.position.y = -0.15;
       else a.root.position.y = 0;
     }
@@ -435,13 +570,23 @@ export class SceneView {
           const t = rayBox(focus, dir, { ...w, y: w.h / 2 }, length);
           if (t < length) length = Math.max(0.22, t - 0.2);
         }
-        const ceiling = rayBox(
-          focus,
-          dir,
-          { x: 0, y: 3.6, z: 0, w: 48, h: 0.2, d: 40 },
-          length,
-        );
-        if (ceiling < length) length = Math.max(0.2, ceiling - 0.2);
+        // Keep the orbit camera inside the room when looking steeply up or down.
+        for (const y of [3.6, -0.1]) {
+          const surface = rayBox(
+            focus,
+            dir,
+            {
+              x: 0,
+              y,
+              z: 0,
+              w: s.map.bounds.x * 2,
+              h: 0.2,
+              d: s.map.bounds.z * 2,
+            },
+            length,
+          );
+          if (surface < length) length = Math.max(0.2, surface - 0.2);
+        }
         this.camera.position.copy(focus).addScaledVector(dir, length);
         this.camera.lookAt(focus);
       }
@@ -472,12 +617,55 @@ export class SceneView {
       }
     }
     const creature = s?.players.find((p) => p.kind === "monster" && p.alive);
-    for (let i = 0; i < this.lights.length; i++) {
-      const l = this.lights[i],
-        near =
-          creature &&
-          Math.hypot(l.position.x - creature.x, l.position.z - creature.z) < 6;
-      l.intensity = near ? (Math.sin(clock * 21 + i * 4) > 0.3 ? 3 : 8) : 10;
+    const nearest = this.fixtures
+      .map((f) => ({
+        ...f,
+        distance: Math.hypot(
+          f.x - this.camera.position.x,
+          f.z - this.camera.position.z,
+        ),
+      }))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 6);
+    const disrupted = (f) =>
+      s?.blackout &&
+      clock < s.blackout.until &&
+      Math.hypot(f.x - s.blackout.x, f.z - s.blackout.z) < s.blackout.radius;
+    for (const f of this.fixtures) {
+      const dark = disrupted(f);
+      f.mesh.material.color.setHex(
+        dark ? 0x29342f : f.id % 3 ? 0xacc5bb : 0xd3b991,
+      );
+    }
+    for (let i = 0; i < 6; i++) {
+      const f = nearest[i],
+        l = this.lights[i];
+      if (!f) {
+        l.intensity = 0;
+        continue;
+      }
+      l.position.set(f.x, 3.1, f.z);
+      l.color.setHex(f.id % 3 ? 0xa6c9bf : 0xd3b087);
+      const near =
+        creature && Math.hypot(f.x - creature.x, f.z - creature.z) < 5;
+      const strength = disrupted(f)
+        ? 0
+        : near
+          ? Math.sin(clock * 19 + i) > 0
+            ? 7
+            : 13
+          : 16;
+      l.intensity = T.MathUtils.damp(l.intensity, strength, 12, dt);
+    }
+    for (let i = 0; i < this.senseMarks.length; i++) {
+      const marker = this.senseMarks[i],
+        ping = s?.pings?.[i];
+      marker.visible = !!ping && ping.until > clock;
+      if (marker.visible) {
+        marker.position.set(ping.x, 0.08, ping.z);
+        marker.scale.setScalar(1 + Math.sin(clock * 8) * 0.15);
+        marker.material.opacity = Math.max(0, (ping.until - clock) / 3) * 0.65;
+      }
     }
     if (!s) {
       this.camera.position.set(1, 1.6, 14);

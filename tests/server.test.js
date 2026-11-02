@@ -23,8 +23,8 @@ test("HTTP assets, shared public expeditions, private codes, and input ownership
     for (const path of [
       "/",
       "/facility-world.js",
-      "/assets/returned_monster.glb",
-      "/assets/returned_flashlight.glb",
+      "/assets/returned_monster_animated.glb",
+      "/assets/kit_flashlight.glb",
       "/assets/returned_locker.glb",
     ])
       assert.equal((await fetch(base + path)).status, 200, path);

@@ -1,3 +1,10 @@
+import {
+  DEFAULT_BINDINGS,
+  BINDING_NAMES,
+  normalizeBindings,
+  rebind,
+  keyLabel,
+} from "./bindings.js";
 import { loadAssets } from "./assets.js";
 import { SceneView } from "./scene.js";
 import { distance, front, visible } from "./facility-world.js";
@@ -18,6 +25,21 @@ let view,
   third = false,
   drag = null,
   touch = matchMedia("(pointer:coarse)").matches;
+let bindings = normalizeBindings(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem("returned-bindings"));
+      } catch {
+        return null;
+      }
+    })(),
+  ),
+  capturing = null;
+const label = (a) => keyLabel(bindings[a]);
+const fallback = (code, action) =>
+  Object.entries(bindings).some(([a, c]) => a !== action && c === code)
+    ? ""
+    : code;
 if (touch) document.body.classList.add("touch");
 $("#name").value = localStorage.getItem("returned-name") || "";
 const me = () => state?.players.find((p) => p.id === id),
@@ -178,8 +200,8 @@ function hud() {
       ? "Roles are assigned when the expedition begins."
       : p.role === "monster"
         ? p.mimicking
-          ? "Borrowed face · Attack reveals you"
-          : `F · Borrow a face${p.mimicReady > state.time ? " · " + Math.ceil(p.mimicReady - state.time) + "s" : ""}`
+          ? `Borrowed face · ${label("attack")} reveals you`
+          : `${label("primary")} · Borrow a face${p.mimicReady > state.time ? " · " + Math.ceil(p.mimicReady - state.time) + "s" : ""}`
         : p.carrying
           ? "POWER CELL · Bring it to the Infirmary console"
           : state.power === 3
@@ -209,10 +231,12 @@ function hud() {
   for (const b of document.querySelectorAll("[data-action]")) {
     const monster = p.role === "monster";
     b.style.display = monster
-      ? ["attack", "mimic", "interact"].includes(b.dataset.action)
+      ? ["attack", "mimic", "interact", "sense", "blackout"].includes(
+          b.dataset.action,
+        )
         ? ""
         : "none"
-      : ["attack", "mimic"].includes(b.dataset.action)
+      : ["attack", "mimic", "sense", "blackout"].includes(b.dataset.action)
         ? "none"
         : "";
   }
@@ -224,17 +248,17 @@ function prompt(p) {
     return "Waiting for other players · Empty roles fill with bots";
   if (p.hidden)
     return state.search?.yours
-      ? "Space / Tap · Keep your heartbeat in the band"
-      : "E · Leave locker";
+      ? `${label("heartbeat")} / Tap · Keep your heartbeat in the band`
+      : `${label("interact")} · Leave locker`;
   if (p.role === "monster") {
     if (clock() < state.releaseAt)
       return `Containment opens in ${Math.ceil(state.releaseAt - clock())}s`;
     const l = state.map.lockers.find((l) => distance(p, front(l)) < 2.1);
     if (l)
       return state.adapt.cracks
-        ? "E · Look through the locker crack"
+        ? `${label("interact")} · Look through the locker crack`
         : "Repeated hiding will teach you how to search lockers";
-    return "Left click · Claw    F · Borrow face    Shift · Pursue";
+    return `${label("attack")} · Claw  ${label("primary")} · Borrow face  ${label("sense")} · Listen  ${label("blackout")} · Blackout`;
   }
   if (p.channel) return "Moving interrupts the action";
   if (
@@ -242,21 +266,21 @@ function prompt(p) {
       (q) => q.id !== id && q.down && q.alive && distance(p, q) < 1.8,
     )
   )
-    return "E · Revive teammate";
+    return `${label("interact")} · Revive teammate`;
   if (state.map.lockers.some((l) => distance(p, front(l)) < 1.7))
-    return "E · Hide in locker";
+    return `${label("interact")} · Hide in locker`;
   if (
     !p.carrying &&
     state.fuses.some((f) => f.state === "ground" && distance(p, f) < 1.7)
   )
-    return "E · Pick up power cell";
+    return `${label("interact")} · Pick up power cell`;
   if (p.carrying && distance(p, state.map.power) < 2)
-    return "E · Install power cell";
+    return `${label("interact")} · Install power cell`;
   if (state.power === 3 && distance(p, state.map.exit) < 2.2)
     return clock() >= state.exitOpenAt
-      ? "E · Escape"
+      ? `${label("interact")} · Escape`
       : "Wait for the exit to open";
-  return `F · Flashlight ${p.flash ? "on" : "off"}    Shift · Run    C · ${p.crouch ? "Stand" : "Crouch"}`;
+  return `${label("primary")} · Flashlight ${p.flash ? "on" : "off"}  ${label("run")} · Run  ${label("crouch")} · ${p.crouch ? "Stand" : "Crouch"}`;
 }
 $("#play").onclick = () => join();
 $("#private").onclick = () => join({ private: true });
@@ -272,13 +296,24 @@ $("#leave").onclick = leave;
 function help() {
   document.exitPointerLock?.();
   keys.clear();
+  capturing = null;
+  renderBindings();
   $("#help").showModal();
 }
 $("#guide").onclick = $("#helpMenu").onclick = help;
-$("#closeHelp").onclick = () => $("#help").close();
+$("#closeHelp").onclick = () => {
+  capturing = null;
+  $("#help").close();
+};
 $("#low").onchange = () => {
   view?.low($("#low").checked);
   localStorage.setItem("returned-low", $("#low").checked ? "1" : "0");
+};
+$("#brightness").value = localStorage.getItem("returned-brightness") || "1.2";
+$("#brightness").oninput = () => {
+  const value = Number($("#brightness").value);
+  view?.brightness(value);
+  localStorage.setItem("returned-brightness", String(value));
 };
 $("#sound").onchange = () =>
   localStorage.setItem("returned-sound", $("#sound").checked ? "1" : "0");
@@ -290,32 +325,74 @@ $("#beatButton").onpointerdown = (e) => {
   e.preventDefault();
   beat();
 };
+function invoke(name) {
+  const p = me();
+  if (!p) return;
+  if (name === "crouch") crouch = !crouch;
+  if (name === "interact") action("interact");
+  if (name === "primary") action(p.role === "monster" ? "mimic" : "flash");
+  if (name === "attack") action("attack");
+  if (name === "heartbeat") beat();
+  if (name === "camera") third = !third;
+  if (name === "cursor") document.exitPointerLock?.();
+  if (name === "sense" || name === "blackout") action(name);
+  if (name === "inspect" && p.role === "survivor") view?.hands.inspect(clock());
+}
+function renderBindings() {
+  const table = $("#bindings");
+  table.replaceChildren();
+  for (const [a, name] of Object.entries(BINDING_NAMES)) {
+    const row = document.createElement("div"),
+      text = document.createElement("span"),
+      button = document.createElement("button");
+    text.textContent = name;
+    button.textContent = capturing === a ? "Press a key…" : label(a);
+    button.onclick = () => {
+      capturing = a;
+      renderBindings();
+    };
+    row.append(text, button);
+    table.append(row);
+  }
+}
+function capture(code) {
+  if (!capturing) return false;
+  bindings = rebind(bindings, capturing, code);
+  capturing = null;
+  keys.clear();
+  localStorage.setItem("returned-bindings", JSON.stringify(bindings));
+  renderBindings();
+  return true;
+}
+$("#resetBindings").onclick = () => {
+  bindings = { ...DEFAULT_BINDINGS };
+  capturing = null;
+  localStorage.removeItem("returned-bindings");
+  renderBindings();
+};
+renderBindings();
 addEventListener("keydown", (e) => {
+  if (capturing) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code === "Escape") {
+      capturing = null;
+      renderBindings();
+    } else capture(e.code);
+    return;
+  }
   if (
     !state ||
     $("#help").open ||
     ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
   )
     return;
-  if (
-    [
-      "Space",
-      "Tab",
-      "ArrowUp",
-      "ArrowDown",
-      "ArrowLeft",
-      "ArrowRight",
-    ].includes(e.code)
-  )
+  if (Object.values(bindings).includes(e.code) || e.code.startsWith("Arrow"))
     e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
-  if (e.code === "KeyC") crouch = !crouch;
-  if (e.code === "KeyE") action("interact");
-  if (e.code === "KeyF") action(me()?.role === "monster" ? "mimic" : "flash");
-  if (e.code === "Space") beat();
-  if (e.code === "KeyV") third = !third;
-  if (e.code === "Tab") document.exitPointerLock?.();
+  const a = Object.keys(bindings).find((a) => bindings[a] === e.code);
+  if (a) invoke(a);
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => {
@@ -330,10 +407,27 @@ canvas.onclick = () => {
     canvas.requestPointerLock()?.catch(() => {});
   wakeAudio();
 };
+document.addEventListener(
+  "mousedown",
+  (e) => {
+    if (capturing) {
+      e.preventDefault();
+      e.stopPropagation();
+      capture("Mouse" + e.button);
+    }
+  },
+  true,
+);
 canvas.onmousedown = (e) => {
-  if (state && document.pointerLockElement === canvas && e.button === 0)
-    action("attack");
+  if (!state || document.pointerLockElement !== canvas || $("#help").open)
+    return;
+  e.preventDefault();
+  const code = "Mouse" + e.button;
+  keys.add(code);
+  const a = Object.keys(bindings).find((a) => bindings[a] === code);
+  if (a) invoke(a);
 };
+addEventListener("mouseup", (e) => keys.delete("Mouse" + e.button));
 canvas.oncontextmenu = (e) => e.preventDefault();
 document.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement === canvas) {
@@ -360,9 +454,10 @@ for (const b of document.querySelectorAll("[data-key]")) {
   b.onpointerdown = (e) => {
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
-    keys.add(b.dataset.key);
+    keys.add(b.dataset.key === "ShiftLeft" ? bindings.run : b.dataset.key);
   };
-  b.onpointerup = b.onpointercancel = () => keys.delete(b.dataset.key);
+  b.onpointerup = b.onpointercancel = () =>
+    keys.delete(b.dataset.key === "ShiftLeft" ? bindings.run : b.dataset.key);
 }
 for (const b of document.querySelectorAll("[data-action]"))
   b.onclick = () => {
@@ -431,12 +526,33 @@ function frame(now) {
     send({
       type: "input",
       x:
-        (has("KeyD", "ArrowRight") ? 1 : 0) -
-        (has("KeyA", "ArrowLeft") ? 1 : 0),
-      z: (has("KeyW", "ArrowUp") ? 1 : 0) - (has("KeyS", "ArrowDown") ? 1 : 0),
+        (has(
+          bindings.right,
+          fallback("ArrowRight", "right"),
+          touch ? "KeyD" : "",
+        )
+          ? 1
+          : 0) -
+        (has(bindings.left, fallback("ArrowLeft", "left"), touch ? "KeyA" : "")
+          ? 1
+          : 0),
+      z:
+        (has(
+          bindings.forward,
+          fallback("ArrowUp", "forward"),
+          touch ? "KeyW" : "",
+        )
+          ? 1
+          : 0) -
+        (has(bindings.back, fallback("ArrowDown", "back"), touch ? "KeyS" : "")
+          ? 1
+          : 0),
       yaw,
       pitch,
-      sprint: has("ShiftLeft", "ShiftRight"),
+      sprint: has(
+        bindings.run,
+        bindings.run === "ShiftLeft" ? "ShiftRight" : bindings.run,
+      ),
       crouch,
     });
   }
@@ -445,6 +561,12 @@ function frame(now) {
     $("#timer").textContent =
       `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
     $("#prompt").textContent = prompt(p);
+    $("#beatButton").textContent = `${label("heartbeat")} / TAP`;
+    if (p.role === "monster" && p.skills) {
+      $("#skills").classList.remove("hidden");
+      $("#skills").textContent =
+        `${label("sense")} · Listen ${Math.max(0, Math.ceil(p.skills.senseReady - t)) || "READY"}   ${label("blackout")} · Blackout ${Math.max(0, Math.ceil(p.skills.blackoutReady - t)) || "READY"}`;
+    } else $("#skills").classList.add("hidden");
     const search = state.search,
       checking = search?.yours && p.hidden;
     $("#heartbeat").classList.toggle("hidden", !checking);
@@ -545,6 +667,7 @@ try {
     localStorage.getItem("returned-low") === "1" ||
     (touch && localStorage.getItem("returned-low") === null);
   view.low($("#low").checked);
+  view.brightness(Number(localStorage.getItem("returned-brightness") || 1.2));
   for (const id of ["play", "private", "join"]) $("#" + id).disabled = false;
   $("#play").textContent = "Find expedition";
   requestAnimationFrame(frame);

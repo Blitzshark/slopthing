@@ -84,7 +84,7 @@ test("cells are carried, installed with uninterrupted channels, and open the sou
   }
   assert.equal(r.power, 3);
   p.x = 0;
-  p.z = 18.4;
+  p.z = r.map.exit.z;
   r.time = r.exitOpenAt + 1;
   r.interact(p);
   assert.equal(p.escaped, true);
@@ -108,14 +108,16 @@ test("moving cancels cell installation and downing a carrier drops a recoverable
   assert.equal(f.state, "ground");
   assert.equal(f.owner, null);
 });
-test("three claws down a survivor, allies can revive, and finishing/bleeding out eliminates", () => {
+test("four telegraphed claws down a survivor, allies can revive, and finishing/bleeding out eliminates", () => {
   const r = room(),
     m = monster(r),
     p = survivor(r);
   Object.assign(m, { x: 0, z: 5.3, yaw: 0 });
   Object.assign(p, { x: 0, z: 4 });
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     r.attack(m);
+    r.time += 0.3;
+    r.hit(m);
     r.time += 1.1;
   }
   assert.equal(p.down, true);
@@ -132,8 +134,10 @@ test("three claws down a survivor, allies can revive, and finishing/bleeding out
   assert.ok(p.safeUntil > r.time);
   r.time += 5;
   p.down = true;
-  p.downAt = r.time - 3;
+  p.downAt = r.time - 5;
   r.attack(m);
+  r.time += 0.3;
+  r.hit(m);
   assert.equal(p.alive, false);
 });
 test("mimic copies visible identity, hides monster role from survivors, and clawing breaks it", () => {
@@ -291,4 +295,59 @@ test("hiding lets a survivor recover sprint stamina", () => {
   r.tick(0.5);
   assert.ok(p.stamina > 20);
   assert.equal(p.hidden, r.map.lockers[0].id);
+});
+test("complex is 2.4 times the original footprint and expeditions allow ten minutes", () => {
+  const r = room();
+  assert.deepEqual(r.map.bounds, { x: 36, z: 32 });
+  assert.ok(r.map.rooms.length >= 10);
+  assert.equal(r.endsAt - r.startedAt, 600);
+  assert.equal(r.releaseAt - r.startedAt, 20);
+});
+test("claw wind-up allows movement to dodge before contact", () => {
+  const r = room(),
+    m = monster(r),
+    p = survivor(r);
+  Object.assign(m, { x: 0, z: 5.3, yaw: 0 });
+  Object.assign(p, { x: 0, z: 4 });
+  r.attack(m);
+  assert.equal(p.hp, 100);
+  p.x = 4;
+  r.time += 0.3;
+  r.hit(m);
+  assert.equal(p.hp, 100);
+  assert.equal(m.pendingAttack, null);
+});
+test("listening pulse only marks noisy moving survivors and is private, costly, and on cooldown", () => {
+  const r = room(),
+    m = monster(r),
+    p = survivor(r);
+  Object.assign(m, { x: 0, z: 0, stamina: 100 });
+  Object.assign(p, { x: 0, z: 8, noise: 8, crouch: false });
+  for (const q of r.players.values()) if (q !== m && q !== p) q.noise = 0;
+  r.ability(m, "sense");
+  assert.equal(m.pings.length, 1);
+  assert.equal(m.stamina, 75);
+  assert.equal(r.snapshot(p.id).pings.length, 0);
+  assert.equal(r.snapshot(m.id).pings.length, 1);
+  r.ability(m, "sense");
+  assert.equal(m.stamina, 75);
+  r.time += 23;
+  p.crouch = true;
+  r.ability(m, "sense");
+  assert.equal(m.pings.length, 0);
+});
+test("blackout is local and temporary, preserves survivor flashlights, and breaks disguise", () => {
+  const r = room(),
+    m = monster(r),
+    p = survivor(r);
+  Object.assign(m, { x: 0, z: 0, stamina: 100, mimic: { name: "Borrowed" } });
+  p.flash = true;
+  r.ability(m, "blackout");
+  assert.equal(m.stamina, 65);
+  assert.equal(m.mimic, null);
+  assert.equal(r.blackout.radius, 12);
+  assert.equal(p.flash, true);
+  r.time += 7;
+  r.tick(0.01);
+  assert.equal(r.blackout, null);
 });

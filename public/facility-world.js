@@ -1,21 +1,55 @@
-export const VERSION = "13.0.0";
+export const VERSION = "13.1.0";
 export const COLORS = ["#8bada6", "#b89778", "#8691af", "#b495a1"];
 export const ROOMS = [
-  { name: "STORAGE", x: -15, z: -13 },
+  { name: "ARCHIVE", x: -15, z: -13 },
   { name: "INFIRMARY", x: -15, z: 0 },
   { name: "DORMITORY", x: -15, z: 13 },
-  { name: "BIOLOGY", x: 15, z: -13 },
+  { name: "OBSERVATION", x: 15, z: -13 },
   { name: "SECURITY", x: 15, z: 0 },
-  { name: "ISOLATION", x: 15, z: 13 },
+  { name: "QUARANTINE", x: 15, z: 13 },
+  { name: "STORAGE", x: -30, z: -25 },
+  { name: "BIOLOGY", x: 30, z: -25 },
+  { name: "ISOLATION", x: 30, z: 25 },
+  { name: "MAINTENANCE", x: -30, z: 25 },
 ];
 export function facility() {
   const walls = [
-    { x: -24, z: 0, w: 0.6, d: 40, h: 3.6 },
-    { x: 24, z: 0, w: 0.6, d: 40, h: 3.6 },
-    { x: 0, z: -20, w: 48, d: 0.6, h: 3.6 },
-    { x: -13, z: 20, w: 22, d: 0.6, h: 3.6 },
-    { x: 13, z: 20, w: 22, d: 0.6, h: 3.6 },
+    { x: -36, z: 0, w: 0.6, d: 64, h: 3.6 },
+    { x: 36, z: 0, w: 0.6, d: 64, h: 3.6 },
+    { x: 0, z: -32, w: 72, d: 0.6, h: 3.6 },
+    { x: -19, z: 32, w: 34, d: 0.6, h: 3.6 },
+    { x: 19, z: 32, w: 34, d: 0.6, h: 3.6 },
   ];
+  for (const x of [-24, 24])
+    for (const [a, b] of [
+      [-20, -14],
+      [-10, -2],
+      [2, 10],
+      [14, 20],
+    ])
+      walls.push({ x, z: (a + b) / 2, w: 0.4, d: b - a, h: 3.6 });
+  for (const z of [-20, 20])
+    for (const [a, b] of [
+      [-24, -18],
+      [-14, -2],
+      [2, 14],
+      [18, 24],
+    ])
+      walls.push({ x: (a + b) / 2, z, w: b - a, d: 0.4, h: 3.6 });
+  for (const x of [-18, 18])
+    for (const side of [-1, 1])
+      for (const [a, b] of [
+        [20, 23],
+        [27, 32],
+      ])
+        walls.push({ x, z: (side * (a + b)) / 2, w: 0.4, d: b - a, h: 3.6 });
+  for (const z of [-7, 7])
+    for (const side of [-1, 1])
+      for (const [a, b] of [
+        [24, 28],
+        [32, 36],
+      ])
+        walls.push({ x: (side * (a + b)) / 2, z, w: b - a, d: 0.4, h: 3.6 });
   for (const x of [-7, 7])
     for (const [a, b] of [
       [-20, -14],
@@ -55,6 +89,19 @@ export function facility() {
   add(21, 13, 1.2, 8, 1.5, "shelf");
   add(13, 17, 5, 1.2, 1.1, "lab");
   add(-3, 3, 4, 1.1, 1.1, "reception");
+  for (const z of [-29, -24]) {
+    add(-34, z, 1.1, 2.4, 2.3, "shelf");
+    add(34, z, 1.1, 2.4, 1.1, "lab");
+  }
+  add(-29, -30, 5, 1.1, 2.3, "shelf");
+  add(29, -30, 5, 1.1, 1.1, "lab");
+  for (const z of [23, 28]) {
+    add(34, z, 1.1, 2.2, 1.1, "lab");
+    add(-34, z, 1.1, 2.2, 1.8, "shelf");
+  }
+  add(0, -29, 4, 1.1, 1.1, "console");
+  add(-10, 29, 5, 1.1, 1.1, "lab");
+  add(10, 29, 5, 1.1, 1.1, "lab");
   const lockers = [
     [-22, -5.7, Math.PI / 2],
     [-22, 5.7, Math.PI / 2],
@@ -64,6 +111,10 @@ export function facility() {
     [22, 5.8, -Math.PI / 2],
     [9, 14, Math.PI / 2],
     [9, -18, 0],
+    [-34, -18, Math.PI / 2],
+    [34, -18, -Math.PI / 2],
+    [-34, 18, Math.PI / 2],
+    [34, 18, -Math.PI / 2],
   ].map(([x, z, yaw], i) => ({
     id: "locker" + i,
     x,
@@ -79,15 +130,22 @@ export function facility() {
     for (const z of [-12, 0, 12]) doors.push({ x, z, yaw: Math.PI / 2 });
   for (const z of [-7, 7])
     for (const x of [-16, 0, 16]) doors.push({ x, z, yaw: 0 });
+  for (const x of [-24, 24])
+    for (const z of [-12, 0, 12]) doors.push({ x, z, yaw: Math.PI / 2 });
+  for (const z of [-20, 20])
+    for (const x of [-16, 0, 16]) doors.push({ x, z, yaw: 0 });
   const lights = [
     [-2, -15],
     [2, -5],
     [-2, 5],
     [2, 15],
     ...ROOMS.map((r) => [r.x, r.z]),
+    ...[-30, 30].flatMap((x) => [-18, -6, 6, 18].map((z) => [x, z])),
+    ...[-26, 26].flatMap((z) => [-12, 0, 12].map((x) => [x, z])),
   ].map(([x, z], i) => ({ x, z, id: i }));
   return {
-    name: "Harrow Research Annex",
+    name: "Harrow Research Complex",
+    bounds: { x: 36, z: 32 },
     walls,
     furniture,
     lockers,
@@ -95,11 +153,11 @@ export function facility() {
     lights,
     rooms: ROOMS,
     power: { x: -18, z: 1 },
-    exit: { x: 0, z: 18.4 },
+    exit: { x: 0, z: 30.4 },
     fuseSpawns: [
-      { x: -19, z: -16 },
-      { x: 19, z: -16 },
-      { x: 18, z: 16 },
+      { x: -29, z: -26 },
+      { x: 29, z: -26 },
+      { x: 29, z: 26 },
     ],
     waitingSpawns: [-4, -2, 0, 2, 4].map((x) => ({ x, z: 16 })),
     survivorSpawns: [
@@ -108,14 +166,14 @@ export function facility() {
       { x: -2, z: 12 },
       { x: 2, z: 12 },
     ],
-    monsterSpawn: { x: 0, z: -16 },
+    monsterSpawn: { x: 0, z: -26 },
   };
 }
 export function blocked(map, x, z, r = 0.32) {
   return (
-    Math.abs(x) > 23.4 ||
-    z < -19.4 ||
-    z > 19.4 ||
+    Math.abs(x) > map.bounds.x - 0.6 ||
+    z < -map.bounds.z + 0.6 ||
+    z > map.bounds.z - 0.6 ||
     map.walls.some(
       (b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r,
     )
@@ -167,37 +225,41 @@ export function front(l, offset = 1) {
 }
 const caches = new WeakMap();
 export function route(map, from, to) {
+  const bx = map.bounds.x,
+    bz = map.bounds.z,
+    w = bx * 2 + 1,
+    h = bz * 2 + 1;
   let grid = caches.get(map);
   if (!grid) {
     grid = Array.from(
-      { length: 49 * 41 },
-      (_, i) => !blocked(map, (i % 49) - 24, Math.floor(i / 49) - 20, 0.42),
+      { length: w * h },
+      (_, i) => !blocked(map, (i % w) - bx, Math.floor(i / w) - bz, 0.42),
     );
     caches.set(map, grid);
   }
   const node = (p) => {
-    const x = Math.max(0, Math.min(48, Math.round(p.x) + 24)),
-      z = Math.max(0, Math.min(40, Math.round(p.z) + 20));
+    const x = Math.max(0, Math.min(w - 1, Math.round(p.x) + bx)),
+      z = Math.max(0, Math.min(h - 1, Math.round(p.z) + bz));
     for (let r = 0; r < 5; r++)
       for (let dz = -r; dz <= r; dz++)
         for (let dx = -r; dx <= r; dx++) {
           const nx = x + dx,
             nz = z + dz;
-          if (nx >= 0 && nx < 49 && nz >= 0 && nz < 41 && grid[nz * 49 + nx])
-            return nz * 49 + nx;
+          if (nx >= 0 && nx < w && nz >= 0 && nz < h && grid[nz * w + nx])
+            return nz * w + nx;
         }
     return -1;
   };
-  const s = node(from),
-    e = node(to);
-  if (s < 0 || e < 0) return [];
-  const prev = new Int32Array(49 * 41).fill(-1),
-    q = [s];
-  prev[s] = s;
-  for (let h = 0; h < q.length && prev[e] < 0; h++) {
-    const i = q[h],
-      x = i % 49,
-      z = Math.floor(i / 49);
+  const start = node(from),
+    end = node(to);
+  if (start < 0 || end < 0) return [];
+  const prev = new Int32Array(w * h).fill(-1),
+    q = [start];
+  prev[start] = start;
+  for (let head = 0; head < q.length && prev[end] < 0; head++) {
+    const i = q[head],
+      x = i % w,
+      z = Math.floor(i / w);
     for (const [dx, dz] of [
       [1, 0],
       [-1, 0],
@@ -206,16 +268,16 @@ export function route(map, from, to) {
     ]) {
       const nx = x + dx,
         nz = z + dz,
-        n = nz * 49 + nx;
-      if (nx < 0 || nx >= 49 || nz < 0 || nz >= 41 || !grid[n] || prev[n] >= 0)
+        n = nz * w + nx;
+      if (nx < 0 || nx >= w || nz < 0 || nz >= h || !grid[n] || prev[n] >= 0)
         continue;
       prev[n] = i;
       q.push(n);
     }
   }
-  if (prev[e] < 0) return [];
+  if (prev[end] < 0) return [];
   const out = [];
-  for (let n = e; n !== s; n = prev[n])
-    out.push({ x: (n % 49) - 24, z: Math.floor(n / 49) - 20 });
+  for (let n = end; n !== start; n = prev[n])
+    out.push({ x: (n % w) - bx, z: Math.floor(n / w) - bz });
   return out.reverse();
 }

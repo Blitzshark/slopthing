@@ -7,11 +7,15 @@ const cache = new Map();
 export async function loadAssets() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (const [name, file] of [
-    ["survivor", "human_survivor"],
-    ["arms", "fps_arms"],
-    ["monster", "returned_monster"],
+    ["survivor", "returned_survivor_animated"],
+    ["hand", "returned_nouri_hand"],
+    ["monster", "returned_monster_animated"],
     ["locker", "returned_locker"],
-    ["flashlight", "returned_flashlight"],
+    ["flashlight", "kit_flashlight"],
+    ["kit_radio", "kit_radio"],
+    ["kit_padlock", "kit_padlock"],
+    ["kit_key", "kit_key"],
+    ["kit_knife", "kit_knife"],
     ["crate", "crate"],
     ["barrel", "barrel"],
   ]) {
@@ -66,5 +70,18 @@ export function model(name, w = 1, h = 1, d = 1) {
     d / Math.max(0.001, size.z),
   );
   for (const o of root.children) o.position.set(-c.x, -box.min.y, -c.z);
+  return root;
+}
+
+export function prop(name) {
+  const root = cache.get(name).scene.clone(true);
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.material = Array.isArray(o.material)
+        ? o.material.map((m) => m.clone())
+        : o.material.clone();
+      o.castShadow = o.receiveShadow = true;
+    }
+  });
   return root;
 }

@@ -1,31 +1,5 @@
 [
   {
-    "file": "human_survivor.glb",
-    "bytes": 1171260,
-    "sha256": "e620e769d4db11590335e1e4ec945d4bae0a506de80edb83e48626e5724d456d",
-    "creator": "J-Toastie",
-    "license": "User-supplied asset; retain original source terms",
-    "distribution": "Original user-uploaded Poly Pizza archive",
-    "source": {
-      "file": "assets/source/j-toastie/HumanTemplate.fbx",
-      "sha256": "27239e58b3a9d0d8e50f6d5f7b89459293e298c2edbec70cb23b57dddd386064"
-    },
-    "sourcePage": "https://poly.pizza/m/AZzoJo1FBm"
-  },
-  {
-    "file": "fps_arms.glb",
-    "bytes": 154168,
-    "sha256": "24a9eb6679e3b41980510b54bf1e01eb8d0793019e57d8c98f025ae99a07ff9e",
-    "creator": "J-Toastie",
-    "license": "User-supplied asset; retain original source terms",
-    "distribution": "Original user-uploaded Poly Pizza archive",
-    "source": {
-      "file": "assets/source/j-toastie/RiggedFpsArms.fbx",
-      "sha256": "9a717f075959546890fb2f4c7c5ed4172716dfdf774854f97c2daaa75c94f581"
-    },
-    "sourcePage": "https://poly.pizza/m/XdHWM8uSAO"
-  },
-  {
     "file": "crate.glb",
     "bytes": 23728,
     "sha256": "65ccc2829b6da1ca6b16155ad0558cb4391e1a8db9e6d4eb7f87113164ca57e2",
@@ -61,21 +35,93 @@
     "conversion": "Blender GLB. Monster has authored motion and a temporary material; texture archive could not transfer."
   },
   {
-    "file": "returned_flashlight.glb",
-    "bytes": 30504,
-    "sha256": "30606b14d65e16512486dcf3ea357104090dbe8bee0afe6e7d58ded65b58fa4f",
-    "source": "assets/source/returned/flashlight/model.obj",
-    "creator": "Bruno Oliveira",
-    "license": "User-supplied asset; retain original source terms",
-    "conversion": "Blender GLB. Monster has authored motion and a temporary material; texture archive could not transfer."
+    "file": "returned_nouri_hand.glb",
+    "bytes": 43984,
+    "sha256": "995a62e951ec9a208ff96ffe037bc1b988a6bfbe6b7d19a2c30dd563a11848cd",
+    "source": [
+      "assets/source/returned-hand/hand.obj",
+      "assets/source/returned-hand/hand.mtl"
+    ],
+    "creator": "Nouri Mohamed",
+    "license": "User-supplied asset; original terms apply",
+    "conversion": "scripts/import-hand-kit.py; original mesh/UV preserved, native embedded 512px textures for kit tools"
   },
   {
-    "file": "returned_monster.glb",
-    "bytes": 2459228,
-    "sha256": "fdd3c960917c07d4be7c26df9475c738bb4d9f9d9235b012fc395b6c4f1604f5",
+    "file": "kit_flashlight.glb",
+    "bytes": 117400,
+    "sha256": "3e2299f9740f369b8e41cc041971a35160245f44d47ae1343e9c6d45e52ddfa2",
+    "source": [
+      "assets/source/horror-kit/HorrorKit_3Dexter/Mesh/FBX/PSXHorrorKit_Default.fbx",
+      "assets/source/horror-kit/HorrorKit_3Dexter/Textures/Default/Flashlight/Flashlight_Tex_512.png"
+    ],
+    "creator": "3Dexter",
+    "license": "CC0-1.0, as stated in the included kit readme",
+    "conversion": "scripts/import-hand-kit.py; original mesh/UV preserved, native embedded 512px textures for kit tools"
+  },
+  {
+    "file": "kit_radio.glb",
+    "bytes": 171816,
+    "sha256": "eac27c447c2bfb1750b808717aed29a21cce2062d9dbcf37c1da88dadc4edbc1",
+    "source": [
+      "assets/source/horror-kit/HorrorKit_3Dexter/Mesh/FBX/PSXHorrorKit_Default.fbx",
+      "assets/source/horror-kit/HorrorKit_3Dexter/Textures/Default/Radio/Radio_Tex_512.png"
+    ],
+    "creator": "3Dexter",
+    "license": "CC0-1.0, as stated in the included kit readme",
+    "conversion": "scripts/import-hand-kit.py; original mesh/UV preserved, native embedded 512px textures for kit tools"
+  },
+  {
+    "file": "kit_padlock.glb",
+    "bytes": 302036,
+    "sha256": "a8b529872f137731aa578b69acf147f7bd71899a8687dc1376a36b8f700549cf",
+    "source": [
+      "assets/source/horror-kit/HorrorKit_3Dexter/Mesh/FBX/PSXHorrorKit_Default.fbx",
+      "assets/source/horror-kit/HorrorKit_3Dexter/Textures/Default/Lock&Key/LockAndKey_Tex_512.png"
+    ],
+    "creator": "3Dexter",
+    "license": "CC0-1.0, as stated in the included kit readme",
+    "conversion": "scripts/import-hand-kit.py; original mesh/UV preserved, native embedded 512px textures for kit tools"
+  },
+  {
+    "file": "kit_key.glb",
+    "bytes": 300596,
+    "sha256": "641de58ceab68670894aeb13a3df4ac12fa8c802a5af8b26363e53631961b05d",
+    "source": [
+      "assets/source/horror-kit/HorrorKit_3Dexter/Mesh/FBX/PSXHorrorKit_Default.fbx",
+      "assets/source/horror-kit/HorrorKit_3Dexter/Textures/Default/Lock&Key/LockAndKey_Tex_512.png"
+    ],
+    "creator": "3Dexter",
+    "license": "CC0-1.0, as stated in the included kit readme",
+    "conversion": "scripts/import-hand-kit.py; original mesh/UV preserved, native embedded 512px textures for kit tools"
+  },
+  {
+    "file": "kit_knife.glb",
+    "bytes": 166148,
+    "sha256": "1d8e4dd3ff15859d3cf705f06b9d747566ad07e6b98b71acaad13ea3d9b6abca",
+    "source": [
+      "assets/source/horror-kit/HorrorKit_3Dexter/Mesh/FBX/PSXHorrorKit_Default.fbx",
+      "assets/source/horror-kit/HorrorKit_3Dexter/Textures/Default/Knife/Knife_Tex_512.png"
+    ],
+    "creator": "3Dexter",
+    "license": "CC0-1.0, as stated in the included kit readme",
+    "conversion": "scripts/import-hand-kit.py; original mesh/UV preserved, native embedded 512px textures for kit tools"
+  },
+  {
+    "file": "returned_survivor_animated.glb",
+    "source": "assets/source/returned/survivor/HumanTemplate.fbx",
+    "creator": "J-Toastie",
+    "license": "User-supplied asset; original source terms apply",
+    "conversion": "Blender IK-authored locomotion and actions; scripts/animate-returned.py. Original mesh and skeleton retained.",
+    "bytes": 686688,
+    "sha256": "8b9d3ca5d077545e537581e1ed0588c85107e617c258a5c45fdfc6bae3206838"
+  },
+  {
+    "file": "returned_monster_animated.glb",
     "source": "assets/source/returned/monster/Monster_001.fbx",
-    "creator": "As supplied by the user",
-    "license": "User-supplied asset; retain original source terms",
-    "conversion": "Blender GLB. Monster has authored motion and a temporary material; texture archive could not transfer."
+    "creator": "User-supplied Monster_001",
+    "license": "User-supplied asset; original source terms apply",
+    "conversion": "Blender IK-authored locomotion and actions; scripts/animate-returned.py. Original mesh and skeleton retained.",
+    "bytes": 2938624,
+    "sha256": "e0fd3a216fbeba046377ef9928487a4647684b2c09d420edb67c623ca193320f"
   }
 ]

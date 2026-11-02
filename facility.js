@@ -34,6 +34,7 @@ export class Facility {
     this.adapt = { lockers: 0, light: 0, sprint: 0 };
     this.learned = { cracks: false, resistance: false, hearing: false };
     this.search = null;
+    this.blackout = null;
     this.fuses = this.map.fuseSpawns.map((p, i) => ({
       id: "fuse" + i,
       ...p,
@@ -98,6 +99,13 @@ export class Facility {
       input: {},
       lastInput: this.time,
       attackAt: -10,
+      attackSide: 0,
+      pendingAttack: null,
+      castAt: -10,
+      castKind: null,
+      senseReady: 0,
+      blackoutReady: 0,
+      pings: [],
       stunUntil: 0,
       safeUntil: this.time + 2,
       mimic: null,
@@ -200,8 +208,8 @@ export class Facility {
     for (const p of this.players.values())
       this.spawn(p, p === monster ? "monster" : "survivor");
     this.startedAt = this.time;
-    this.endsAt = this.time + 390;
-    this.releaseAt = this.time + 12;
+    this.endsAt = this.time + 600;
+    this.releaseAt = this.time + 20;
     this.emit("notice", {
       text: "Find three power cells. Restore the exit. Verify who is with you.",
     });
@@ -232,11 +240,18 @@ export class Facility {
     if (m.action === "interact") this.interact(p);
     if (m.action === "attack") this.attack(p);
     if (m.action === "mimic") this.mimic(p);
+    if (m.action === "sense" || m.action === "blackout")
+      this.ability(p, m.action);
     if (m.action === "cancel") p.channel = null;
   }
   interact(p) {
     if (p.role === "monster") {
-      if (this.time < this.releaseAt || this.search || this.time < p.stunUntil)
+      if (
+        this.time < this.releaseAt ||
+        this.search ||
+        this.time < p.stunUntil ||
+        this.time - p.castAt < 0.75
+      )
         return;
       const l = this.map.lockers
         .filter((l) => distance(p, front(l)) < 2.1)
@@ -378,12 +393,20 @@ export class Facility {
       p.role !== "monster" ||
       this.time < this.releaseAt ||
       this.time < p.stunUntil ||
-      this.time - p.attackAt < 1.05 ||
+      this.time - p.attackAt < 1.35 ||
+      this.time - p.castAt < 0.75 ||
       this.search
     )
       return;
     p.attackAt = this.time;
     p.mimic = null;
+    p.attackSide = 1 - p.attackSide;
+    p.pendingAttack = { at: this.time + 0.28, yaw: p.yaw };
+  }
+  hit(p) {
+    const swing = p.pendingAttack;
+    p.pendingAttack = null;
+    if (!swing || this.time < p.stunUntil || this.search) return;
     const targets = [...this.players.values()].filter(
       (q) =>
         q.role === "survivor" &&
@@ -397,16 +420,19 @@ export class Facility {
       const dx = q.x - p.x,
         dz = q.z - p.z,
         d = distance(q, p);
-      if (d > 0.2 && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d < 0.25)
+      if (
+        d > 0.2 &&
+        (-Math.sin(swing.yaw) * dx - Math.cos(swing.yaw) * dz) / d < 0.25
+      )
         continue;
       if (q.down) {
-        if (this.time - q.downAt > 2) {
+        if (this.time - q.downAt > 4) {
           q.alive = false;
           q.down = false;
           this.emit("death", { name: q.name });
         }
       } else {
-        q.hp = Math.max(0, q.hp - 40);
+        q.hp = Math.max(0, q.hp - 30);
         q.channel = null;
         p.lastVictim = q.id;
         this.emit("hurt", { id: q.id });
@@ -420,6 +446,50 @@ export class Facility {
       break;
     }
     this.check();
+  }
+  ability(p, kind) {
+    if (
+      p.role !== "monster" ||
+      this.time < this.releaseAt ||
+      this.time < p.stunUntil ||
+      this.search
+    )
+      return;
+    const cost = kind === "sense" ? 25 : 35,
+      ready = kind === "sense" ? "senseReady" : "blackoutReady";
+    if (this.time < p[ready] || p.stamina < cost) return;
+    p.stamina -= cost;
+    p.lastSprint = this.time;
+    p[ready] = this.time + (kind === "sense" ? 22 : 38);
+    p.castAt = this.time;
+    p.castKind = kind;
+    p.mimic = null;
+    p.pendingAttack = null;
+    if (kind === "sense") {
+      const radius = this.learned.hearing ? 30 : 24;
+      p.pings = [...this.players.values()]
+        .filter(
+          (q) =>
+            q.role === "survivor" &&
+            q.alive &&
+            !q.hidden &&
+            !q.down &&
+            !q.crouch &&
+            q.noise > 4 &&
+            distance(p, q) < radius,
+        )
+        .map((q) => ({
+          x: Math.round(q.x / 2) * 2,
+          z: Math.round(q.z / 2) * 2,
+          until: this.time + 3,
+        }));
+      this.emit("sense", { x: p.x, z: p.z });
+    } else {
+      this.blackout = { x: p.x, z: p.z, radius: 12, until: this.time + 6 };
+      this.emit("notice", {
+        text: "The creature disrupted nearby ceiling lights. Flashlights still work.",
+      });
+    }
   }
   mimic(p) {
     if (
@@ -555,10 +625,13 @@ export class Facility {
     this.learn();
     const monster = this.players.get(this.monster);
     if (monster?.mimic && this.time > monster.mimicUntil) monster.mimic = null;
+    if (this.blackout && this.time > this.blackout.until) this.blackout = null;
+    if (monster?.pendingAttack && this.time >= monster.pendingAttack.at)
+      this.hit(monster);
     for (const p of this.players.values()) {
       if (!p.alive) continue;
       if (p.down) {
-        if (this.time - p.downAt > 45) {
+        if (this.time - p.downAt > 75) {
           p.alive = false;
           p.down = false;
           this.emit("death", { name: p.name });
@@ -578,7 +651,10 @@ export class Facility {
       }
       const locked =
         p.role === "monster" &&
-        (this.time < this.releaseAt || this.search || this.time < p.stunUntil);
+        (this.time < this.releaseAt ||
+          this.search ||
+          this.time < p.stunUntil ||
+          this.time - p.castAt < 0.75);
       const i = p.input || {};
       p.crouch = p.role === "survivor" && !!i.crouch;
       p.sprint =
@@ -586,7 +662,15 @@ export class Facility {
       const length = Math.max(1, Math.hypot(i.x || 0, i.z || 0)),
         moving = Math.hypot(i.x || 0, i.z || 0) > 0.05;
       let speed =
-        p.role === "monster" ? (p.mimic ? 3.6 : 4.2) : p.crouch ? 1.65 : 3.5;
+        p.role === "monster"
+          ? p.mimic
+            ? 3.6
+            : p.bot
+              ? 3.8
+              : 4.2
+          : p.crouch
+            ? 1.65
+            : 3.5;
       if (p.sprint)
         speed = p.role === "monster" ? (this.learned.hearing ? 5.6 : 5.25) : 6;
       if (p.sprint && moving) {
@@ -722,14 +806,20 @@ export class Facility {
       if (
         this.time < this.releaseAt ||
         this.search ||
-        this.time < p.stunUntil
+        this.time < p.stunUntil ||
+        this.time - p.castAt < 0.75
       ) {
         p.input = {};
         return;
       }
       const b = p.brain,
         prey = [...this.players.values()].filter(
-          (q) => q.role === "survivor" && q.alive && !q.hidden && !q.escaped,
+          (q) =>
+            q.role === "survivor" &&
+            q.alive &&
+            !q.down &&
+            !q.hidden &&
+            !q.escaped,
         );
       const seen = prey
         .filter(
@@ -747,6 +837,16 @@ export class Facility {
           this.attack(p);
           return;
         }
+        if (
+          seen.flash &&
+          distance(p, seen) < 10 &&
+          this.time > p.blackoutReady &&
+          p.stamina > 50 &&
+          this.random() < dt * 0.08
+        ) {
+          this.ability(p, "blackout");
+          return;
+        }
         this.follow(p, seen);
         p.input.sprint = distance(p, seen) > 5 && p.stamina > 25;
         if (
@@ -757,6 +857,17 @@ export class Facility {
         )
           this.mimic(p);
         return;
+      }
+      if (
+        this.time > p.senseReady &&
+        p.stamina > 60 &&
+        this.random() < dt * 0.04
+      ) {
+        this.ability(p, "sense");
+        if (p.pings.length) {
+          b.target = p.pings[0];
+          b.seenUntil = this.time + 4;
+        }
       }
       const nearLocker = this.map.lockers.find(
         (l) =>
@@ -814,7 +925,7 @@ export class Facility {
       return;
     }
     const down = [...this.players.values()].find(
-      (q) => q !== p && q.alive && q.down && distance(p, q) < 10,
+      (q) => q !== p && q.alive && q.down && distance(p, q) < 16,
     );
     if (down) {
       if (distance(p, down) < 1.6) {
@@ -854,6 +965,8 @@ export class Facility {
       power: this.power,
       exitOpenAt: this.exitOpenAt,
       winner: this.winner,
+      blackout: this.blackout,
+      pings: ownMonster ? viewer.pings.filter((q) => q.until > this.time) : [],
       counts: {
         humans: [...this.players.values()].filter((p) => !p.bot).length,
         total: this.players.size,
@@ -906,6 +1019,15 @@ export class Facility {
             speed: p.speed || 0,
             flash: p.flash,
             attackAt: p.attackAt,
+            attackSide: p.attackSide,
+            castAt: p.castAt,
+            castKind: p.castKind,
+            activity: p.channel?.type,
+            wounded: p.hp < 40,
+            skills:
+              p.id === viewerId && ownMonster
+                ? { senseReady: p.senseReady, blackoutReady: p.blackoutReady }
+                : undefined,
             stunned: this.time < p.stunUntil,
             hidden: p.id === viewerId ? p.hidden : null,
             hp: p.id === viewerId ? p.hp : undefined,

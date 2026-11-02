@@ -34,7 +34,7 @@
       ><button id="play" class="primary" disabled>Preparing equipment…</button>
       <div class="row">
         <button id="private" disabled>Private expedition</button
-        ><button id="helpMenu">Field guide</button>
+        ><button id="helpMenu">Settings &amp; guide</button>
       </div>
       <div class="row">
         <input
@@ -55,7 +55,7 @@
       <header>
         <div><b id="phase">ASSEMBLING</b><small id="expedition"></small></div>
         <div id="objective">POWER <b id="power">0 / 3</b></div>
-        <strong id="timer">6:30</strong><button id="guide">Guide</button
+        <strong id="timer">10:00</strong><button id="guide">Settings</button
         ><button id="leave">Leave</button>
       </header>
       <div id="notice" role="status"></div>
@@ -92,6 +92,7 @@
         </div>
         <div id="inventory"></div>
         <div id="team"></div>
+        <div id="skills" class="hidden"></div>
       </footer>
       <div id="prompt"></div>
       <div id="touch">
@@ -108,12 +109,14 @@
           ><button data-action="flash">Light</button
           ><button data-action="interact">E · Use</button
           ><button data-action="attack">Claw</button
-          ><button data-action="mimic">Borrow face</button>
+          ><button data-action="mimic">Borrow face</button
+          ><button data-action="sense">Listen</button
+          ><button data-action="blackout">Blackout</button>
         </div>
       </div>
     </section>
     <dialog id="help">
-      <h2>Field guide</h2>
+      <h2>Settings &amp; field guide</h2>
       <p>
         <b>Survivors:</b> Find the cells in Storage, Biology, and Isolation.
         Bring each to the Infirmary power console. Restore all three, then use
@@ -138,9 +141,32 @@
         improves its hearing.
       </p>
       <p>
+        Q listens for moving survivors; crouch or stand still to avoid it. R
+        disrupts nearby ceiling lights for six seconds; flashlights and
+        emergency guides still work. Both skills cost stamina and reveal a
+        borrowed face.
+      </p>
+      <p>
         Downed teammates can be revived before they bleed out. The creature can
         finish them. Anyone who escapes can watch the remaining team.
       </p>
+      <h3>Key bindings</h3>
+      <p>
+        Select a control, then press a key or mouse button. Conflicting controls
+        swap. Escape cancels.
+      </p>
+      <div id="bindings"></div>
+      <button id="resetBindings">Reset controls</button
+      ><label
+        >Brightness
+        <input
+          id="brightness"
+          type="range"
+          min=".85"
+          max="1.65"
+          step=".05"
+          value="1.2"
+      /></label>
       <label><input id="low" type="checkbox" /> Low graphics</label
       ><label><input id="sound" type="checkbox" checked /> Sound</label
       ><button id="closeHelp">Close</button>

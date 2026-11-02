@@ -1,3 +1,13 @@
+# 11.0.0 — Ironbound
+
+- Replaced the possession sandbox with desktop medieval army combat: 16 soldiers per side, with human players replacing computer soldiers.
+- Added longsword/shield, greatsword, and axe loadouts with charged attacks, swept blade contact, blocks, parries, guard breaks, and stamina.
+- Added fireball, lightning, force push, articulated knockdowns, recovery, physical grabs and throws.
+- Imported licensed animated KayKit knights and castle assets; retained Quaternius Poly Pizza weapon sources and exact credits.
+- Added Castle Approach, army pathing/engagement, scoring, five-minute rounds, safe six-second respawns, and teammate spectating.
+- Added full-body first-person hand posing, team capes, magic/impact effects, low graphics, and touch combat controls.
+- Preserved a steady camera without walking bob, shake, or sprint FOV changes.
+
 # 10.0.0 — Borrowed Body
 
 - Replaced the asymmetric horror game with a multiplayer possession sandbox.

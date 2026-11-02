@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { Sandbox } from "./sandbox.js";
+import { Battle } from "./battle.js";
 const root = new URL(".", import.meta.url),
   manifest = JSON.parse(
-    readFileSync(new URL("public/assets/sandbox-manifest.json", root)),
+    readFileSync(new URL("public/assets/battle-manifest.json", root)),
   );
 export function createGameServer({ autoTick = true } = {}) {
   const rooms = new Map(),
@@ -22,12 +22,13 @@ export function createGameServer({ autoTick = true } = {}) {
         "camera.js",
         "bake.js",
         "world.js",
-        "catalog.js",
+        "combat.js",
+        "knight.js",
         "assets.js",
         "style.css",
       ].map((p) => ["/" + p, "public/" + p]),
-      ["/assets/manifest.json", "public/assets/sandbox-manifest.json"],
-      ["/assets/sandbox-sizes.json", "public/assets/sandbox-sizes.json"],
+      ["/assets/manifest.json", "public/assets/battle-manifest.json"],
+
       ["/vendor/three.js", "node_modules/three/build/three.module.js"],
       ["/vendor/three.core.js", "node_modules/three/build/three.core.js"],
     ]);
@@ -43,8 +44,8 @@ export function createGameServer({ autoTick = true } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Borrowed Body",
-          version: "10.0.0",
+          game: "Ironbound",
+          version: "11.0.0",
           rooms: rooms.size,
         }),
       );
@@ -91,7 +92,7 @@ export function createGameServer({ autoTick = true } = {}) {
   };
   const wss = new WebSocketServer({ server, maxPayload: 4096 });
   wss.on("connection", (ws) => {
-    if (clients.size >= 240) {
+    if (clients.size >= 64) {
       ws.close(1013);
       return;
     }
@@ -117,27 +118,28 @@ export function createGameServer({ autoTick = true } = {}) {
           if (m.room) {
             room = rooms.get(String(m.room).toUpperCase());
             if (!room)
-              throw Error(
-                "Room not found. Check the code or create a sandbox.",
-              );
+              throw Error("Room not found. Check the code or create a battle.");
           } else if (!m.private && !m.fresh)
             room = [...rooms.values()].find(
-              (r) => !r.private && r.players.size < 8,
+              (r) =>
+                !r.private &&
+                [...r.players.values()].filter((p) => !p.bot).length < 8,
             );
           if (!room) {
-            if (rooms.size >= 30)
+            if (rooms.size >= 8)
               throw Error("Servers are full. Try again shortly.");
-            room = new Sandbox(randomBytes(3).toString("hex").toUpperCase());
+            room = new Battle(randomBytes(3).toString("hex").toUpperCase());
             room.private = !!m.private;
             rooms.set(room.code, room);
           }
-          const p = room.join(s.id, m.name, m.avatar);
+          const p = room.join(s.id, m.name, m.team, m.weapon);
           s.room = room;
           send(ws, {
             type: "joined",
             id: s.id,
             code: room.code,
-            avatar: p.avatar,
+            team: p.team,
+            weapon: p.weapon,
           });
           send(ws, { type: "state", ...room.snapshot(), events: [] });
           return;
@@ -163,7 +165,8 @@ export function createGameServer({ autoTick = true } = {}) {
     ws.on("close", () => {
       if (s.room) {
         s.room.leave(s.id);
-        if (!s.room.players.size) rooms.delete(s.room.code);
+        if (![...s.room.players.values()].some((p) => !p.bot))
+          rooms.delete(s.room.code);
       }
       clients.delete(ws);
     });
@@ -197,6 +200,6 @@ export function createGameServer({ autoTick = true } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { server } = createGameServer();
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Borrowed Body listening"),
+    console.log("Ironbound listening"),
   );
 }

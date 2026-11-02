@@ -3,65 +3,60 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { WebSocket } from "ws";
 import { createGameServer } from "../server.js";
-async function connect(url, m) {
+async function connect(url, data) {
   const ws = new WebSocket(url);
   await once(ws, "open");
   const next = once(ws, "message");
-  ws.send(JSON.stringify(m));
+  ws.send(JSON.stringify(data));
   return { ws, data: JSON.parse((await next)[0]) };
 }
-test("sandbox HTTP assets, private rooms, and player input isolation", async () => {
+test("battlefield assets, army slots, private rooms, and own-player input isolation", async () => {
   const app = createGameServer({ autoTick: false });
   app.server.listen(0, "127.0.0.1");
   await once(app.server, "listening");
   const base = "http://127.0.0.1:" + app.server.address().port;
   try {
-    const health = await (await fetch(base + "/health")).json();
-    assert.equal(health.game, "Borrowed Body");
-    assert.equal(health.version, "10.0.0");
-    for (const path of [
+    assert.equal(
+      (await (await fetch(base + "/health")).json()).game,
+      "Ironbound",
+    );
+    for (const p of [
       "/",
       "/credits",
-      "/camera.js",
-      "/bake.js",
+      "/combat.js",
+      "/knight.js",
+      "/assets/iron-knight.glb",
+      "/vendor/utils/SkeletonUtils.js",
+    ])
+      assert.equal((await fetch(base + p)).status, 200, p);
+    for (const p of [
+      "/sandbox.js",
+      "/catalog.js",
       "/assets/bb_blob_bird.glb",
-      "/vendor/postprocessing/UnrealBloomPass.js",
-      "/vendor/geometries/RoundedBoxGeometry.js",
-    ])
-      assert.equal((await fetch(base + path)).status, 200, path);
-    for (const path of [
-      "/hunt.js",
-      "/hands.js",
-      "/assets/human_survivor.glb",
       "/assets/../../server.js",
-      "/vendor/../server.js",
-      "/assets/nope.glb",
     ])
-      assert.equal((await fetch(base + path)).status, 404, path);
+      assert.equal((await fetch(base + p)).status, 404, p);
     const a = await connect(base.replace("http", "ws"), {
       type: "join",
-      name: "Owner",
-      avatar: "blob_yeti",
+      team: "red",
+      weapon: "axe",
       private: true,
     });
-    assert.equal(a.data.type, "joined");
+    assert.equal(a.data.team, "red");
     const b = await connect(base.replace("http", "ws"), {
       type: "join",
       room: a.data.code,
-      name: "Friend",
-      avatar: "blob_alien",
+      team: "blue",
+      weapon: "sword",
     });
     assert.equal(b.data.code, a.data.code);
     const room = app.rooms.get(a.data.code);
-    assert.equal(room.players.size, 2);
-    assert.equal(room.players.get(a.data.id).avatar, "blob_yeti");
+    assert.equal(room.players.size, 32);
+    assert.equal([...room.players.values()].filter((p) => !p.bot).length, 2);
     b.ws.send(JSON.stringify({ type: "input", id: a.data.id, forward: 1 }));
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 20));
     assert.equal(room.players.get(a.data.id).input.forward, undefined);
     assert.equal(room.players.get(b.data.id).input.forward, 1);
-    app.tick();
-    app.tick();
-    assert.ok(room.items.size > 20);
     a.ws.close();
     b.ws.close();
   } finally {

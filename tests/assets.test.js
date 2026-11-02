@@ -6,10 +6,9 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { bakeGeometry } from "../public/bake.js";
-import { ITEMS, AVATARS } from "../public/catalog.js";
 const manifest = JSON.parse(
   readFileSync(
-    new URL("../public/assets/sandbox-manifest.json", import.meta.url),
+    new URL("../public/assets/battle-manifest.json", import.meta.url),
   ),
 );
 globalThis.self = globalThis;
@@ -19,56 +18,53 @@ globalThis.createImageBitmap = async () => ({
   close() {},
 });
 globalThis.ProgressEvent = class {};
-test("every sandbox model is a verified CC0 Poly Pizza asset", () => {
-  assert.equal(manifest.length, 23);
+test("battlefield art is licensed CC0 and matches the recorded provenance hashes", () => {
   for (const a of manifest) {
-    const b = readFileSync(
+    const bytes = readFileSync(
       new URL("../public/assets/" + a.file, import.meta.url),
     );
-    assert.equal(b.length, a.bytes);
-    assert.equal(createHash("sha256").update(b).digest("hex"), a.sha256);
-    assert.ok(a.sourcePage.startsWith("https://poly.pizza/m/"));
+    assert.equal(bytes.length, a.bytes);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), a.sha256);
     assert.equal(a.license, "CC0-1.0");
-    assert.ok(ITEMS[a.asset]);
+    assert.ok(a.creator);
+    assert.ok(a.sourcePage);
   }
-  for (const avatar of Object.keys(AVATARS))
-    assert.ok(avatar.startsWith("blob_"));
 });
-test("quantized Poly Pizza meshes bake to finite float geometry without corrupting shapes", async () => {
-  for (const asset of ["blob_bird", "tank", "frog", "coin"]) {
-    const bytes = readFileSync(
-        new URL("../public/assets/bb_" + asset + ".glb", import.meta.url),
-      ),
-      g = await new GLTFLoader()
-        .setMeshoptDecoder(MeshoptDecoder)
-        .parseAsync(
-          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
-          "",
-        );
-    const clip = g.animations.find((c) => /idle/i.test(c.name));
-    if (clip) {
-      const mix = new T.AnimationMixer(g.scene);
-      mix.clipAction(clip).play();
-      mix.setTime(0.01);
-    }
-    g.scene.updateMatrixWorld(true);
-    g.scene.traverse((o) => {
-      if (o.isSkinnedMesh) o.skeleton.update();
-    });
-    const combined = new T.Box3();
-    g.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      const baked = bakeGeometry(o);
-      assert.ok(baked.attributes.position.array instanceof Float32Array);
-      assert.ok([...baked.attributes.position.array].every(Number.isFinite));
-      combined.union(baked.boundingBox);
-    });
-    const size = combined.getSize(new T.Vector3());
-    assert.ok(size.x > 0.1 && size.y > 0.1);
-    if (asset === "tank")
-      assert.ok(
-        size.x > 10,
-        "large world coordinates must survive quantization conversion",
+test("knight has a real humanoid skeleton and authored movement, attack, and death clips", () => {
+  const bytes = readFileSync(
+      new URL("../public/assets/iron-knight.glb", import.meta.url),
+    ),
+    j = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+  assert.ok(j.skins[0].joints.length > 30);
+  for (const n of [
+    "Idle",
+    "Walking_A",
+    "Running_A",
+    "1H_Melee_Attack_Chop",
+    "Death_A",
+  ])
+    assert.ok(j.animations.some((a) => a.name === n));
+  for (const n of ["upperarm.l", "hand.r", "upperleg.l", "Knight_Helmet"])
+    assert.ok(j.nodes.some((a) => a.name === n));
+});
+test("compressed weapon meshes bake into correct finite float positions", async () => {
+  const bytes = readFileSync(
+      new URL("../public/assets/bb_greatsword.glb", import.meta.url),
+    ),
+    g = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+        "",
       );
-  }
+  g.scene.updateMatrixWorld(true);
+  const bounds = new T.Box3();
+  g.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const geo = bakeGeometry(o);
+    assert.ok(geo.attributes.position.array instanceof Float32Array);
+    assert.ok([...geo.attributes.position.array].every(Number.isFinite));
+    bounds.union(geo.boundingBox);
+  });
+  assert.ok(bounds.getSize(new T.Vector3()).y > 6);
 });

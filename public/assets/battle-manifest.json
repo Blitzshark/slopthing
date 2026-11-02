@@ -1,0 +1,113 @@
+[
+  {
+    "file": "bb_sword.glb",
+    "asset": "sword",
+    "bytes": 18492,
+    "sha256": "00d8447572722530f2ca1e56fc03eba19fa191d5ac070f8330504e44647b5dcc",
+    "creator": "Quaternius",
+    "license": "CC0-1.0",
+    "sourcePage": "https://poly.pizza/m/9lLmH8Et4K",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/65837148-8c3c-42d5-9ce7-c55f9295cc7e.glb",
+      "page": "https://poly.pizza/m/9lLmH8Et4K",
+      "sha256": "ebf6a37a1570d3c01822f3e65ae3dca76a76fcc1943ed33bdcd90dc75329218a"
+    },
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "description": "straight sword"
+  },
+  {
+    "file": "bb_axe.glb",
+    "asset": "axe",
+    "bytes": 26780,
+    "sha256": "31fc17e216afbf42e724c7ece11e43a95986249e02ffe3c8c773cc64fb30ff6f",
+    "creator": "Quaternius",
+    "license": "CC0-1.0",
+    "sourcePage": "https://poly.pizza/m/FkzZ6I1zjT",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/ce6585dc-980a-4fc5-a496-78a6fab47167.glb",
+      "page": "https://poly.pizza/m/FkzZ6I1zjT",
+      "sha256": "eb8d33717a7feb625b3ab17dc42421d2794c07aa27db786cb6525d601bda07b9"
+    },
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "description": "battle axe"
+  },
+  {
+    "file": "bb_greatsword.glb",
+    "asset": "greatsword",
+    "bytes": 20096,
+    "sha256": "b653b0e3315e98131d7f9cf7b6004f3e0a5d5b30c6380cb3a784353b058c42c9",
+    "creator": "Quaternius",
+    "license": "CC0-1.0",
+    "sourcePage": "https://poly.pizza/m/BBhN1O6TOL",
+    "source": {
+      "pack": "quaternius_poly_pizza",
+      "url": "https://static.poly.pizza/91388f84-ac26-48b5-9d7f-6c4b0181a830.glb",
+      "page": "https://poly.pizza/m/BBhN1O6TOL",
+      "sha256": "a3ea019a6ac39dfdffd90f115e480122deffea802a120a5a842c165085f5be89"
+    },
+    "distribution": "@netforge/asset-library-files@0.2.0",
+    "description": "two-handed greatsword"
+  },
+  {
+    "file": "iron-knight.glb",
+    "bytes": 623236,
+    "sha256": "056788856ad28c9d5d587308d75251763f4377f8aa3aae8681006990cf88ccb2",
+    "creator": "Kay Lousberg / KayKit",
+    "license": "CC0-1.0",
+    "distribution": "@waica/archetype-third-person@0.31.1",
+    "sourcePage": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+    "sourceNotice": "assets/licenses/KayKit-ATTRIBUTION.md"
+  },
+  {
+    "file": "iron-dungeon-wall.glb",
+    "bytes": 53132,
+    "sha256": "f2f343a7bdf2d45947e3f354494e16095a923485e05637e3804e3b81ce11d921",
+    "creator": "Kay Lousberg / KayKit",
+    "license": "CC0-1.0",
+    "distribution": "@waica/archetype-third-person@0.31.1",
+    "sourcePage": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "sourceNotice": "assets/licenses/KayKit-ATTRIBUTION.md"
+  },
+  {
+    "file": "iron-dungeon-floor.glb",
+    "bytes": 28100,
+    "sha256": "5b6bbbc683f6729d094732056f157a928435de97ec3cf94c341c7465907fe17b",
+    "creator": "Kay Lousberg / KayKit",
+    "license": "CC0-1.0",
+    "distribution": "@waica/archetype-third-person@0.31.1",
+    "sourcePage": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "sourceNotice": "assets/licenses/KayKit-ATTRIBUTION.md"
+  },
+  {
+    "file": "iron-dungeon-pillar.glb",
+    "bytes": 25552,
+    "sha256": "e31da496461921475384c62ce761cd23924892bd6f32aeea68bd913545caee33",
+    "creator": "Kay Lousberg / KayKit",
+    "license": "CC0-1.0",
+    "distribution": "@waica/archetype-third-person@0.31.1",
+    "sourcePage": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "sourceNotice": "assets/licenses/KayKit-ATTRIBUTION.md"
+  },
+  {
+    "file": "iron-dungeon-torch.glb",
+    "bytes": 33220,
+    "sha256": "a617c159e02932db48ca81ec46f1f100acc8904fb6ece43e919d2f93c13950e9",
+    "creator": "Kay Lousberg / KayKit",
+    "license": "CC0-1.0",
+    "distribution": "@waica/archetype-third-person@0.31.1",
+    "sourcePage": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "sourceNotice": "assets/licenses/KayKit-ATTRIBUTION.md"
+  },
+  {
+    "file": "iron-dungeon-banner.glb",
+    "bytes": 24216,
+    "sha256": "219995a647a17a506770f998b2194e882e3c078753cebe37e608e2b65ed14d5a",
+    "creator": "Kay Lousberg / KayKit",
+    "license": "CC0-1.0",
+    "distribution": "@waica/archetype-third-person@0.31.1",
+    "sourcePage": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "sourceNotice": "assets/licenses/KayKit-ATTRIBUTION.md"
+  }
+]

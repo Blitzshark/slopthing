@@ -36,6 +36,7 @@ export class Effects {
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.rings = [];
+    this.arcs = [];
   }
   burst(x, y, z, color = 0x8ae5ed, count = 45, power = 4) {
     const c = new T.Color(color);
@@ -81,33 +82,74 @@ export class Effects {
   }
   event(e) {
     const { x = 0, y = 0, z = 0 } = e;
-    if (e.type === "impact") {
+    if (e.type === "hit") this.burst(x, y, z, 0xb45548, 20, 2.5);
+    if (["block", "clash", "parry"].includes(e.type))
       this.burst(
         x,
         y,
         z,
-        0xffd3a0,
-        Math.min(45, 10 + e.power * 2),
-        Math.min(7, e.power * 0.4),
+        e.type === "parry" ? 0xffebaf : 0xffc17e,
+        e.type === "parry" ? 90 : 40,
+        5,
       );
+    if (e.type === "fireburst") {
+      this.burst(x, y, z, 0xff9d4f, 120, 7);
+      this.ring(x, y, z, 0xffbd75, 5);
     }
-    if (e.type === "possess") {
-      this.burst(x, y, z, 0x85fff2, 95, 5);
-      this.ring(x, y - 0.3, z, 0x85fff2, 3);
+    if (e.type === "force") {
+      this.burst(x, y, z, 0x9ad8ff, 100, 6);
+      this.ring(x, y, z, 0x8bc9fc, 6);
     }
-    if (e.type === "burst") {
-      this.burst(x, y, z, 0x95d7ff, 125, 7);
-      this.ring(x, y - 0.4, z, 0x8cdbff, 8);
+    if (e.type === "lightning" && e.to) {
+      const points = [];
+      for (let i = 0; i < 9; i++) {
+        const t = i / 8,
+          j = i === 0 || i === 8 ? 0 : 0.15;
+        points.push(
+          new T.Vector3(
+            x + (e.to[0] - x) * t + (Math.random() - 0.5) * j,
+            y + (e.to[1] - y) * t + (Math.random() - 0.5) * j,
+            z + (e.to[2] - z) * t + (Math.random() - 0.5) * j,
+          ),
+        );
+      }
+      const arc = new T.Mesh(
+        new T.TubeGeometry(new T.CatmullRomCurve3(points), 20, 0.025, 5, false),
+        new T.MeshBasicMaterial({
+          color: 0x8fd5ff,
+          transparent: true,
+          opacity: 1,
+          depthWrite: false,
+        }),
+      );
+      arc.material.color.multiplyScalar(2.5);
+      this.scene.add(arc);
+      this.arcs.push({ mesh: arc, life: 0.2 });
+      for (let i = 0; i < 22; i++) {
+        const t = i / 21;
+        this.burst(
+          x + (e.to[0] - x) * t + (Math.random() - 0.5) * 0.18,
+          y + (e.to[1] - y) * t + (Math.random() - 0.5) * 0.18,
+          z + (e.to[2] - z) * t,
+          0xa8ddff,
+          3,
+          1,
+        );
+      }
     }
-    if (e.type === "launch" || e.type === "respawn") {
-      this.burst(x, y + 0.2, z, 0xffc482, 80, 6);
-      this.ring(x, y + 0.05, z, 0xffd29b, 4);
-    }
-    if (e.type === "coins") this.burst(x, y, z, 0xffd76d, 100, 7);
-    if (e.type === "float") this.burst(x, y, z, 0x99d9ff, 75, 4);
-    if (e.type === "throw") this.burst(x, y, z, 0xe9dac5, 18, 2);
+    if (e.type === "knockdown") this.burst(x, y, z, 0xaea58c, 18, 2);
   }
   update(dt) {
+    for (const a of [...this.arcs]) {
+      a.life -= dt;
+      a.mesh.material.opacity = Math.max(0, a.life / 0.2);
+      if (a.life <= 0) {
+        a.mesh.removeFromParent();
+        a.mesh.geometry.dispose();
+        a.mesh.material.dispose();
+        this.arcs.splice(this.arcs.indexOf(a), 1);
+      }
+    }
     for (let i = 0; i < this.capacity; i++) {
       const p = this.particles[i];
       p.life -= dt;
@@ -137,6 +179,12 @@ export class Effects {
     this.material.uniforms.resolution.value = innerHeight;
   }
   clear() {
+    for (const a of this.arcs) {
+      a.mesh.removeFromParent();
+      a.mesh.geometry.dispose();
+      a.mesh.material.dispose();
+    }
+    this.arcs = [];
     for (const p of this.particles) p.life = 0;
     for (const r of this.rings) {
       r.mesh.removeFromParent();

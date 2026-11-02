@@ -2,12 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#ece7de" />
-    <title>Borrowed Body</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ironbound</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
@@ -15,23 +11,26 @@
     </script>
   </head>
   <body>
-    <canvas id="world" aria-label="Borrowed Body sandbox"></canvas>
+    <canvas id="world"></canvas>
     <main id="menu">
-      <div class="eyebrow">
-        <span class="dot"></span> A MULTIPLAYER PHYSICS SANDBOX
-      </div>
-      <h1>BORROWED<br /><span>BODY.</span></h1>
-      <p class="intro">
-        Be a little creature. Become something else.<br />Pick it up, throw it,
-        see what happens.
+      <div class="eyebrow">MEDIEVAL COMBAT · 16 VS 16</div>
+      <h1>IRONBOUND</h1>
+      <p>
+        Steel, shields, and sorcery.<br />Join the battle at Castle Approach.
       </p>
-      <div class="field-label">YOUR LITTLE GUY</div>
-      <div id="avatars" class="avatar-options"></div>
+      <label>ARMY</label>
+      <div class="choices">
+        <button id="blue" class="selected">Azure</button
+        ><button id="red">Crimson</button>
+      </div>
+      <label>WEAPON</label>
+      <div id="weapons" class="choices"></div>
+      <p id="weaponDescription"></p>
       <label
-        >DISPLAY NAME<input
+        >NAME<input
           id="name"
           maxlength="18"
-          placeholder="Player"
+          placeholder="Knight"
           autocomplete="nickname"
       /></label>
       <div class="join-row">
@@ -39,81 +38,61 @@
           >FRIEND ROOM<input
             id="room"
             maxlength="6"
-            placeholder="Optional code"
-            autocomplete="off" /></label
+            placeholder="Optional code" /></label
         ><label class="check"
-          ><input id="private" type="checkbox" /> Private room</label
+          ><input id="private" type="checkbox" /> Private battle</label
         >
       </div>
-      <button id="play" class="primary" disabled>Preparing objects…</button>
+      <button id="play" class="primary" disabled>Preparing battlefield…</button>
       <div id="notice" role="status"></div>
-      <div class="menu-foot">
+      <footer>
         <button id="graphics">Graphics · High</button
         ><button id="audio">Sound · On</button
-        ><a href="/credits" target="_blank" rel="noopener">Asset credits ↗</a>
-      </div>
-      <div class="version">
-        10.0 · Objects refresh every 80 seconds · Maps change every 4 minutes
-      </div>
+        ><a href="/credits" target="_blank">Credits ↗</a><span>11.0</span>
+      </footer>
     </main>
     <section id="hud" hidden>
       <header>
+        <div id="blueScore"></div>
         <div>
-          <span class="eyebrow">BORROWED BODY</span>
-          <div id="mapName"></div>
+          <div id="timer"></div>
+          <small id="round"></small>
         </div>
-        <div class="timers">
-          <span id="wave"></span><strong id="clearTimer"></strong
-          ><span id="mapTimer"></span>
-        </div>
-        <button id="roomCode" title="Copy friend room code"></button>
+        <div id="redScore"></div>
       </header>
       <div id="toast" role="status"></div>
-      <div id="crosshair">+</div>
-      <div id="targetPrompt"></div>
-      <div id="selfCard">
-        <div class="eyebrow">CURRENT BODY</div>
-        <strong id="bodyName"></strong><span id="bodyStatus"></span>
-        <div id="powerStatus"></div>
+      <div id="crosshair">·</div>
+      <div id="charge" hidden>
+        <span>ATTACK CHARGE</span
+        ><progress id="chargeBar" max="1" value="0"></progress>
       </div>
-      <div id="help">
-        <span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Run</span
-        ><span><kbd>Space</kbd> Jump</span
-        ><span><kbd>E</kbd> Possess / Exit</span
-        ><span><kbd>G</kbd> Grab / Drop</span
-        ><span><kbd>Click</kbd> Throw / Push</span
-        ><span><kbd>Q</kbd> Ability</span><span><kbd>R</kbd> Ragdoll</span
-        ><span><kbd>V</kbd> View</span><span><kbd>F</kbd> Home</span
-        ><span><kbd>Tab</kbd> Mouse</span>
+      <div id="condition"></div>
+      <div id="vitals"></div>
+      <div id="loadout"></div>
+      <div id="controls">
+        Hold / release LMB · Attack | RMB · Block / Parry | Alt+LMB · Overhead |
+        Shift · Sprint | F · Kick / Throw | G · Grab weakened enemy | Q · Spell
+        | Z · Change spell | R · Recover | V · Camera
       </div>
-      <div id="actions">
-        <button id="chatToggle">Chat <span id="unread" hidden>0</span></button
+      <div id="topActions">
+        <button id="roomCode"></button
         ><button id="settingsToggle">Settings</button
         ><button id="leave">Leave</button>
       </div>
-      <section id="chat" hidden>
-        <div id="messages" aria-live="polite"></div>
-        <form id="chatForm">
-          <input
-            id="chatInput"
-            maxlength="160"
-            placeholder="Message · Enter to send"
-            autocomplete="off"
-          /><button>Send</button>
-        </form>
-      </section>
       <section id="settings" hidden>
         <h2>Settings</h2>
         <button id="gameGraphics">Graphics · High</button
-        ><button id="gameAudio">Sound · On</button
-        ><button id="changeMap">Next random map</button>
+        ><button id="gameAudio">Sound · On</button>
         <p>
-          Walking camera stays steady. V switches first / third person. Escape
-          releases the mouse.
+          WASD / arrows move. Space jumps.<br />1 / 2 / 3 change weapon.<br />Tab
+          / Escape releases the mouse.<br />Walking has no camera bob or shake.
         </p>
-        <a href="/credits" target="_blank" rel="noopener"
-          >Poly Pizza model credits ↗</a
-        ><button id="closeSettings">Close</button>
+        <button id="closeSettings">Close</button>
+      </section>
+      <section id="results" hidden></section>
+      <section id="spectate" hidden>
+        <button id="previous">←</button><span id="watching"></span
+        ><button id="next">→</button>
       </section>
     </section>
     <div id="touch" hidden>
@@ -127,13 +106,15 @@
       <div id="touchActions">
         <button data-key="ShiftLeft">Run</button
         ><button data-key="Space">Jump</button
-        ><button data-key="KeyE">Possess</button
+        ><button data-key="KeyX">Weapon</button
+        ><button data-hold="attack">Attack</button
+        ><button data-hold="block">Block</button
+        ><button data-key="KeyQ">Spell</button
+        ><button data-key="KeyZ">Change spell</button
+        ><button data-key="KeyF">Kick</button
         ><button data-key="KeyG">Grab</button
-        ><button data-action="throw">Throw</button
-        ><button data-key="KeyQ">Ability</button
-        ><button data-key="KeyR">Ragdoll</button
-        ><button data-key="KeyV">View</button
-        ><button data-key="KeyF">Home</button>
+        ><button data-key="KeyR">Recover</button
+        ><button data-key="KeyV">View</button>
       </div>
     </div>
     <script type="module" src="/game.js"></script>

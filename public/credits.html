@@ -3,79 +3,74 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Borrowed Body — Asset Credits</title
+  /><title>Ironbound — Credits</title
   ><style>
     body {
-      max-width: 850px;
+      max-width: 820px;
       margin: 50px auto;
       padding: 24px;
-      background: #f5f1e8;
-      color: #263c43;
+      background: #1d282b;
+      color: #dedbcb;
       font: 15px/1.8 Arial;
     }
     h1 {
-      letter-spacing: -1px;
+      font: 36px Georgia;
     }
     a {
-      color: #537c70;
-    }
-    ul {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      padding: 0;
-      list-style: none;
-      gap: 12px;
+      color: #c7b68c;
     }
     li {
-      background: #fff8;
-      border-radius: 9px;
-      padding: 12px;
+      margin: 12px 0;
     }
     small {
-      color: #758278;
+      color: #9ca79c;
     }</style
-  ><a href="/">← Back to Borrowed Body</a>
-  <h1>Actual objects. Original creators.</h1>
+  ><a href="/">← Return to Ironbound</a>
+  <h1>Model and library credits</h1>
   <p>
-    The 23 creature and object models in Borrowed Body were created by
-    <a href="https://poly.pizza/u/Quaternius">Quaternius</a> and published on
-    Poly Pizza under CC0. Models are reused as physics props and possession
-    bodies. The maps, physics appendages, interface, and effects are built for
-    this game.
+    The knight, castle pieces, and weapons use licensed CC0 art. Original source
+    pages, distribution versions, file sizes, and SHA-256 checksums are
+    preserved in the <a href="/assets/manifest.json">asset manifest</a>.
   </p>
+  <ul>
+    <li>
+      <a
+        href="https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0"
+        >KayKit Adventurers — Kay Lousberg</a
+      >: knight mesh, skeleton, helmet, shield, and authored idle, walk, run,
+      jump, attack, dodge, and death animation clips.
+    </li>
+    <li>
+      <a
+        href="https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0"
+        >KayKit Dungeon Remastered — Kay Lousberg</a
+      >: stone walls, floors, pillars, torches, and banner asset.
+    </li>
+    <li>
+      <a href="https://poly.pizza/m/9lLmH8Et4K">Sword</a>,
+      <a href="https://poly.pizza/m/BBhN1O6TOL">Greatsword</a>, and
+      <a href="https://poly.pizza/m/FkzZ6I1zjT">Axe</a> — Quaternius, published
+      on Poly Pizza under CC0.
+    </li>
+  </ul>
   <p>
-    Copies come from the verified
-    <a href="https://www.npmjs.com/package/@netforge/asset-library-files"
-      >Netforge asset archive, version 0.2.0</a
-    >. The <a href="/assets/manifest.json">full manifest</a> records each Poly
-    Pizza source page, upstream model URL, creator, license, archive file size,
-    and SHA-256 checksum. Original legal notices are retained in the
-    repository's assets/licenses directory.
+    KayKit files came from the
+    <code>@waica/archetype-third-person@0.31.1</code> asset archive. The
+    retained attribution notice records original pack commits, source filenames,
+    checksums, and the knight's clip trimming. Quaternius files came from
+    <code>@netforge/asset-library-files@0.2.0</code>. Original notices are
+    retained in <code>assets/licenses</code>.
   </p>
-  <ul id="credits"></ul>
-  <h2>Runtime libraries</h2>
+  <h2>Runtime</h2>
   <p>
-    <a href="https://threejs.org/">Three.js</a> (MIT) renders the scene.
-    <a href="https://github.com/pmndrs/cannon-es">cannon-es</a> (MIT) simulates
-    rigid bodies, constraints, and collisions on the server.
+    <a href="https://threejs.org/">Three.js</a> renders the scene and skeletal
+    animation.
+    <a href="https://github.com/pmndrs/cannon-es">cannon-es</a> simulates world
+    collision, articulated ragdolls, grabs, and throws. Both use the MIT
+    license.
   </p>
-  <small>No human character or FPS hand models are used by this sandbox.</small>
-  <script>
-    fetch("/assets/manifest.json")
-      .then((r) => r.json())
-      .then((list) => {
-        for (const a of list) {
-          const li = document.createElement("li"),
-            link = document.createElement("a");
-          link.href = a.sourcePage;
-          link.textContent = a.asset.replaceAll("_", " ");
-          li.append(
-            link,
-            document.createElement("br"),
-            document.createTextNode("Quaternius · CC0"),
-          );
-          document.querySelector("#credits").append(li);
-        }
-      });
-  </script>
+  <small
+    >The game code, battle rules, desktop blade paths, hand posing, team colors,
+    terrain, interface, and spell effects are built for Ironbound.</small
+  >
 </html>

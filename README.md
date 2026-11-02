@@ -1,36 +1,35 @@
-# Borrowed Body
+# Ironbound
 
-A multiplayer physics sandbox. Choose a small non-human creature, possess random objects, grab and throw props or friends, and tumble through a playground. There are no killer roles, survivor tasks, weapons rounds, sign-in forms, or repair objectives.
+A desktop medieval battle game combining close-range sword fighting, shields, magic, grabs, and articulated ragdolls with **16-vs-16 army battles**. This replaces Borrowed Body.
 
-## What is playable
+## Playable build
 
-- Three non-human creature appearances: Pip, Orbit, and Mochi, using Quaternius Poly Pizza models.
-- 23 source-verified Poly Pizza object/creature models, including treasure chests, coins, crystals, tanks, frogs, crabs, jelly creatures, ghosts, and oversized toy swords.
-- Every 80 seconds, all old objects clear and 42 randomized objects spawn. Held objects release and possessed players eject before cleanup. The first wave includes every model; additional objects are sampled randomly.
-- Three maps: **Sunset Yard** (ramps, raised platforms, a water feature and stunt pads), **Skyworks** (floating islands, bridges and reduced gravity), and **After Hours** (an indoor motion lab, elevated tables and neon accents). A different random map is chosen every four minutes. Seeded obstacle placement varies each visit.
-- Each appearance has a main physical body and four constrained physical appendages. Manual ragdoll stays active until toggled off; hard impacts and being grabbed cause temporary ragdoll. Friends can pick each other up and throw each other. The suspended wrecking ball and launch pads are simulated on the server.
-- Possessed objects have real mass, collision, angular velocity, and category abilities: super hop, bounce, float, spin dash, shockwave, air cannon, or a temporary coin shower. Abilities use server cooldowns and push physical bodies rather than inflicting combat damage.
-- High graphics adds soft directional shadows and HDR bloom. Effects include pooled spark particles, possession bursts, launch trails, and expanding shockwave rings. Low disables shadows/bloom, caps pixel density, and reduces local lights. These are stylized real-time browser effects, not a photorealistic production asset pack.
+- **32 soldiers:** two armies of sixteen. Up to eight humans replace computer-controlled soldiers, with public matchmaking and private friend-room codes. New players deploy fresh at their army's spawn.
+- **Three weapon loadouts:** longsword and shield, greatsword with two-handed guard, or battle axe and shield. Weapon lengths, damage, charge time, recovery, and stamina costs differ. Greatswords can cleave up to three targets; one-handed cuts hit one target per swing.
+- **Desktop melee:** hold/release attack for charged cuts; mouse direction selects left/right slash, and Alt selects overhead. View pitch adjusts the strike's height. The server tests blade segments and their swept motion against enemies and static geometry. Walls stop swings. Guards require facing the attacker and contact near the shield or guarding blade. A timed block within 250 ms parries and staggers the attacker. Blocking costs stamina and guard breaks expose the defender.
+- **Sorcery:** fireballs travel and explode, lightning strikes nearby enemies, and force pushes knock soldiers into physics ragdolls. Spells consume mana and use server cooldowns. A few soldiers cast fireballs while closing with the enemy.
+- **Physical reactions:** eleven constrained rigid bodies drive the knight's skeleton during knockdowns. Recover after a short delay or automatically when the knockdown expires. Weakened/downed enemies and bodies can be grabbed and thrown. Respawns safely release grab constraints.
+- **Army skirmish:** Castle Approach has opposing gates, battlements, cover, elevated ruins, ramps, castle assets, and a central approach. Soldiers march, path around obstacles, close to their weapon's reach, attack, block, and respawn. First army to 75 kills wins, with a five-minute time limit and a ten-second result screen. Death returns a soldier after six seconds; dead humans can spectate teammates.
 
 ## Controls
 
-WASD/arrows move; Shift runs; Space jumps. **E** possesses the targeted nearby object, or exits your current object. **G** grabs/drops a nearby object or unpossessed friend; left click throws a held body or pushes the target. **Q** uses your borrowed object's ability. **R** toggles ragdoll (or tumbles the possessed object). **V** switches first/third person. **F** returns home. **Tab/Escape** releases mouse capture; click the world or press Tab to capture again. Right-drag also turns the free-mouse view. There is no resume popup when changing tabs.
+WASD/arrows move; Shift sprints; Space jumps. Hold and release **left mouse** to attack. Hold **right mouse** to guard; time the initial raise to parry. **Alt + left mouse** makes an overhead cut. **F** kicks, or throws a held body. **G** grabs/releases a nearby weakened or downed soldier. **R** recovers/breaks a grab after the short knockdown delay. **Q** casts the selected spell; **Z** cycles force/fire/lightning. **1 / 2 / 3** select longsword/greatsword/axe outside an attack. **V** switches first/third person. Tab/Escape releases mouse capture. Click the world to capture the mouse again. Changing tabs clears held input without opening a resume popup.
 
-The camera uses no walking sinusoid, sprint FOV kick, impact shake, or rigid-body roll. A height deadband filters small foot-contact solver corrections. Jumps and actual physics launches still move the camera through the world. Touch controls include movement, drag-to-look, possession, grabbing, throwing, abilities, ragdoll, jump, and camera mode.
+First person uses the actual knight body with its head and helmet hidden. Two-bone arm posing seats the weapon in the imported hand slot. The camera follows authoritative movement with no procedural walking bob, impact shake, rigid-body roll, or sprint FOV kick. Touch controls support movement, jumping, weapon switching, held attack/block, magic, kick, grab, recover, and camera switching.
 
-## Multiplayer
+High graphics enables soft shadows, HDR bloom, and SMAA. Low disables the postprocessing/shadows and caps pixel density. Melee sparks, hit bursts, force shockwaves, fire trails, and short lightning arcs are pooled or cleaned up after use.
 
-Up to eight players share a sandbox. Public sessions match players into available rooms. Private sessions generate a six-character room code; friends can enter the code, and the room button copies it. The first connected player may request the next random map from Settings, subject to a cooldown. Text chat has an unread count and a compact panel.
+## Architecture and assets
 
-The Node server owns cannon-es physics, constraints, movement, grabs, possession, abilities, waves, map rotation, and cleanup. Clients render interpolated snapshots and visual effects. There is no persistent account database. Rooms are in memory and disappear when their last player disconnects. Use one Railway service instance for the in-memory room directory.
+The Node server owns movement, health, stamina, mana, attacks, collision tests, guard/parry timing, damage, scoring, spells, ragdolls, grabs, army behavior, round results, and respawns. Physics uses cannon-es with two 1/60-second steps per server tick. Clients render interpolated state and skeletal animation. Desktop swings follow defined paths; this build uses keyboard/mouse controls.
 
-## Asset provenance
+Knight/castle art is **KayKit CC0 by Kay Lousberg**, from the Adventurers and Dungeon Remastered packs. The knight retains an imported skeleton and eight authored clips. The source archive is `@waica/archetype-third-person@0.31.1`; exact source repositories, commits, and clip trimming are recorded in `assets/licenses/KayKit-ATTRIBUTION.md`. Weapon models are **Quaternius CC0 models published on Poly Pizza**, distributed through `@netforge/asset-library-files@0.2.0`. `/credits` links original sources. `public/assets/battle-manifest.json` records all active files and hashes.
 
-All 23 active object and creature models are by **Quaternius**, published on **Poly Pizza under CC0**. Direct Poly Pizza access was blocked in the build environment; these are checksum-verified copies from `@netforge/asset-library-files@0.2.0`, with each original source page and upstream URL preserved in `public/assets/sandbox-manifest.json`. `/credits` links every original model page. The public manifest does not relabel Kenney or user-uploaded models as Poly Pizza objects. The previous human and FPS hand models are not loaded or served by this game.
+The previous user-uploaded art and source records remain under `assets/source` and legacy asset paths in the repository. The current server exposes only the active battle asset manifest. No legacy possession, horror, or shooter systems are active.
 
-The archive's CC0 dedication and notices remain in `assets/licenses`, alongside the cannon-es MIT license. The original user uploads are preserved under `assets/source` for future use. The sandbox's static model conversion bakes source idle poses into float geometry and recomputes bounds, preserving quantized model proportions. No third-party package executable code is needed for importing art.
+Rooms are in memory and disappear when their last human leaves. Use one Railway instance for room matching; no persistent volume or sign-in database is required. The service caps active rooms at eight and humans at eight per room.
 
-## Run
+## Run and verify
 
 Node 22.13+:
 
@@ -40,8 +39,8 @@ npm test
 npm start
 ```
 
-Port defaults to 3000; Railway supplies `PORT`. Start command: `npm start`. `/health` reports **Borrowed Body 10.0.0**.
+Port defaults to 3000; Railway supplies `PORT`. Start command: `npm start`. `/health` reports **Ironbound 11.0.0**.
 
-Tests cover possession exclusivity/range/obstruction, real grab constraints, friend flinging, ragdoll recovery, cooldowns, bounded temporary objects, safe wave/map cleanup, room isolation, model hashes/source provenance, quantized geometry conversion, and camera height stability. Physics stress checks run on all three maps.
+Tests cover charged and single-hit blade sweeps, view-pitch strike height, wall obstruction, frontal/back guards, timed parries, stamina gates, magic, ragdoll recovery, constrained grabs/throws, safe respawns, scoring/reset, army routes and actual combat, asset hashes/rigs, camera height stability, private rooms, and input isolation. The army stress check simulates a live 32-soldier fight and verifies finite physics state.
 
-To reimport the art from a local copy of the original distribution archive, run `npm run import:sandbox -- --archive /path/to/netforge-asset-library-files-0.2.0.tgz`. The importer verifies each file against the archive index and uses the committed upstream metadata in `assets/source/sandbox-poly-pizza.json`. All required runtime models are already checked in.
+Desktop Chromium checks verify charged hits, guarding, force knockdowns, recovery, and hand-to-hilt alignment. A touch viewport check verifies attacks, spells, weapon switching, and the 32-soldier roster without browser errors.

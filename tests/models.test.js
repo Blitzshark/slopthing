@@ -105,3 +105,18 @@ test("retired skins fall back to Default while Tung Tung remains forward-facing"
   assert.equal(king.children[0].rotation.y, Math.PI);
   assert.equal(piece("p", "w", "empress").userData.skin, "classic");
 });
+
+test("ADS hand transitions interpolate instead of snapping to the aiming position", () => {
+  const root = viewmodel("p", "w"),
+    camera = new T.PerspectiveCamera(55, 1, 0.025, 10);
+  root.userData.update(0.016, 30, camera, 0, -1, -10);
+  const start = root.position.clone();
+  root.userData.update(0.016, 30.016, camera, 1, -1, -10);
+  const first = root.position.clone();
+  for (let i = 0; i < 90; i++)
+    root.userData.update(0.016, 30.032 + i * 0.016, camera, 1, -1, -10);
+  assert.ok(first.distanceTo(start) > 0);
+  assert.ok(first.distanceTo(start) < root.position.distanceTo(start) * 0.5);
+  assert.ok(root.position.toArray().every(Number.isFinite));
+  root.userData.dispose();
+});

@@ -1,3 +1,13 @@
+# 5.5.0 — Combat, accounts, and match chat
+
+- Stopped shots and effects at cover, arena boundaries and the floor; shared wall-safe lean origins with camera and hit detection.
+- Nerfed shotgun pellet count/damage, magazine capacity, fire rate, range, spread and falloff.
+- Switched aiming to toggle and smoothed ADS, recoil, reload poses, magazine/bolt movement and FOV transitions.
+- Added accelerated stamina sprinting, crouch-entry slides, Q/E leaning/peeking and touch equivalents.
+- Added synchronized post-kill execution cinematics with cinematic framing, weapon timing, animated recoil and shattering chess pieces. Gameplay freezes and the capture resolves exactly once afterward.
+- Added native sign-up/sign-in forms, unique usernames, salted scrypt passwords, persistent HttpOnly sessions and sign-out. Account storage uses DATA_DIR and requires a Railway volume for deployment persistence.
+- Added room-only chat with server-attributed usernames, unread badges, literal-text rendering, spam limits, and typing input isolation.
+
 # 5.4.0 — Simplified skins and shooting keybinds
 
 - Removed all recolours and themed model skins; kept Default for all pieces and Tung Tung Tung Sahur for the king.

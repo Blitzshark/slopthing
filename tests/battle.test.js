@@ -116,8 +116,8 @@ test("each piece fires its own weapon with visible shot events and enforced fire
     p.ammo = PIECES[type].mag;
     m.duel.arena.cover = [];
     p.x = q.x = 8;
-    p.z = 10;
-    q.z = -10;
+    p.z = 7;
+    q.z = -7;
     p.yaw = 0;
     p.pitch = -0.025;
     m.shoot(p);

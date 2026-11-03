@@ -10,7 +10,16 @@ import { validSkins, SKINS } from "../public/rules.js";
 test("shooting bindings support keyboard and mouse, reject gameplay conflicts and persist without duplicate controls", () => {
   assert.equal(validShootingCode("KeyF"), true);
   assert.equal(validShootingCode("Mouse4"), true);
-  for (const code of ["KeyW", "KeyC", "KeyV", "Escape", "Mouse9", null])
+  for (const code of [
+    "KeyW",
+    "KeyC",
+    "KeyV",
+    "KeyQ",
+    "KeyE",
+    "Escape",
+    "Mouse9",
+    null,
+  ])
     assert.equal(validShootingCode(code), false);
   let b = bindShooting(DEFAULT_SHOOTING, "fire", "Mouse2");
   assert.equal(b.fire, "Mouse2");

@@ -97,24 +97,90 @@ export function createFPSHands(type) {
   model.traverse((o) => {
     if (o.isBone) rest.set(o, o.position.clone());
   });
-  let lastShot = -10;
+  const flash = new T.Mesh(
+    new T.ConeGeometry(0.035, 0.14, 7),
+    new T.MeshBasicMaterial({
+      color: 0xffd49b,
+      transparent: true,
+      opacity: 0.85,
+    }),
+  );
+  flash.rotation.x = -Math.PI / 2;
+  flash.position.set(
+    0,
+    handgun ? 0.11 : 0.095,
+    handgun
+      ? -0.29
+      : id === "sniper"
+        ? -0.635
+        : id === "shotgun"
+          ? -0.63
+          : -0.35,
+  );
+  if (staticModel?.userData.muzzle)
+    flash.position.fromArray(staticModel.userData.muzzle);
+  flash.visible = false;
+  root.add(flash);
+  let lastShot = -10,
+    aimBlend = 0,
+    poseReady = false;
+  const smoothHand = new T.Vector3(),
+    targetPosition = new T.Vector3(),
+    targetRotation = new T.Quaternion();
+  const payload = new T.Mesh(
+    id === "shotgun"
+      ? new T.CylinderGeometry(0.009, 0.009, 0.05, 10)
+      : new T.BoxGeometry(0.035, 0.09, 0.05),
+    new T.MeshStandardMaterial({
+      color: id === "shotgun" ? 0xa84c3b : 0x39414a,
+      roughness: 0.4,
+      metalness: 0.6,
+    }),
+  );
+  payload.visible = false;
+  root.add(payload);
   root.userData.originalFPS = true;
-  root.userData.update = (dt, now, camera, aim, reloadProgress, shotAt) => {
+  root.userData.update = (
+    dt,
+    now,
+    camera,
+    aim,
+    reloadProgress,
+    shotAt,
+    lean = 0,
+  ) => {
     mixer.update(dt);
+    aimBlend = T.MathUtils.damp(aimBlend, aim, id === "sniper" ? 10 : 14, dt);
     const rp = reloadPose(id, reloadProgress),
-      recoil = Math.max(0, 1 - (now - shotAt) / 0.2);
-    root.position.set(
-      T.MathUtils.lerp(profile.hip[0], -profile.sightX, aim) + rp.position[0],
-      T.MathUtils.lerp(profile.hip[1], -profile.sightY, aim) + rp.position[1],
-      T.MathUtils.lerp(profile.hip[2], profile.adsZ, aim) +
+      age = now - shotAt,
+      recoil = age >= 0 ? (1 - Math.exp(-age * 160)) * Math.exp(-age * 20) : 0;
+    flash.visible = age >= 0 && age < 0.045;
+    flash.scale.setScalar(0.8 + Math.max(0, 1 - age / 0.045) * 0.4);
+    smoothHand.lerp(new T.Vector3(...rp.hand), 1 - Math.exp(-20 * dt));
+    targetPosition.set(
+      T.MathUtils.lerp(profile.hip[0], -profile.sightX, aimBlend) +
+        rp.position[0],
+      T.MathUtils.lerp(profile.hip[1], -profile.sightY, aimBlend) +
+        rp.position[1],
+      T.MathUtils.lerp(profile.hip[2], profile.adsZ, aimBlend) +
         rp.position[2] +
         recoil * 0.025,
     );
-    root.rotation.set(
-      rp.rotation[0] + recoil * 0.06,
-      rp.rotation[1],
-      rp.rotation[2],
+    targetRotation.setFromEuler(
+      new T.Euler(
+        rp.rotation[0] + recoil * 0.08,
+        rp.rotation[1],
+        rp.rotation[2] - lean * 0.1,
+      ),
     );
+    if (!poseReady) {
+      root.position.copy(targetPosition);
+      root.quaternion.copy(targetRotation);
+      poseReady = true;
+    } else {
+      root.position.lerp(targetPosition, 1 - Math.exp(-20 * dt));
+      root.quaternion.slerp(targetRotation, 1 - Math.exp(-20 * dt));
+    }
     if (shotAt !== lastShot && id === "akm") {
       const a = actions.shoot;
       if (a) {
@@ -145,6 +211,35 @@ export function createFPSHands(type) {
         slide.position.add(delta);
       }
     }
+    function offsetBone(bone, shift) {
+      if (!bone) return;
+      root.updateMatrixWorld(true);
+      const delta = root
+        .localToWorld(shift)
+        .sub(root.localToWorld(new T.Vector3()))
+        .applyQuaternion(
+          bone.parent.getWorldQuaternion(new T.Quaternion()).invert(),
+        )
+        .divide(bone.parent.getWorldScale(new T.Vector3()));
+      bone.position.add(delta);
+    }
+    offsetBone(
+      model.getObjectByName("Magazine"),
+      new T.Vector3(0, -rp.magazine * 0.12, rp.magazine * 0.03),
+    );
+    offsetBone(
+      model.getObjectByName(handgun ? "Slide" : "Bolt"),
+      new T.Vector3(0, 0, rp.bolt * 0.025),
+    );
+    const pump = staticModel?.getObjectByName("pump");
+    if (pump) {
+      const cycle =
+        age > 0.18 && age < 0.65
+          ? Math.sin(((age - 0.18) / 0.47) * Math.PI) * 0.065
+          : 0;
+      pump.position.z = cycle + rp.pump * 0.045;
+    }
+    payload.visible = !!rp.payload;
     for (const [t, s] of pairs) {
       t.position.copy(s.position);
       t.quaternion.copy(s.quaternion);
@@ -163,16 +258,24 @@ export function createFPSHands(type) {
       if (j.side === "L" && reloadProgress >= 0 && reloadProgress < 1)
         wrist.add(
           root
-            .localToWorld(new T.Vector3(...rp.hand))
+            .localToWorld(smoothHand.clone())
             .sub(root.localToWorld(new T.Vector3())),
         );
       const q = j.hand.getWorldQuaternion(new T.Quaternion()),
         shoulder = camera.localToWorld(new T.Vector3(sign * 0.2, -0.35, -0.1)),
         pole = camera.localToWorld(new T.Vector3(sign * 0.43, -0.5, -0.03));
       solveArm(j.upper, j.lower, j.hand, shoulder, wrist, pole, q);
+      if (j.side === "L" && payload.visible) {
+        payload.position
+          .copy(root.worldToLocal(j.hand.getWorldPosition(new T.Vector3())))
+          .add(new T.Vector3(0, 0.02, -0.01));
+        payload.rotation.set(id === "shotgun" ? Math.PI / 2 : 0, 0, 0.1);
+      }
     }
   };
   root.userData.dispose = () => {
+    flash.geometry.dispose();
+    payload.geometry.dispose();
     root.traverse((o) => {
       if (o.isSkinnedMesh) o.skeleton.dispose();
       if (o.isMesh)

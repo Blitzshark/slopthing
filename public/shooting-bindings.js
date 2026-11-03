@@ -7,7 +7,9 @@ export function validShootingCode(code) {
   return (
     typeof code === "string" &&
     /^(Mouse[0-4]|Key[A-Z]|Digit[0-9])$/.test(code) &&
-    !["KeyW", "KeyA", "KeyS", "KeyD", "KeyC", "KeyV"].includes(code)
+    !["KeyW", "KeyA", "KeyS", "KeyD", "KeyC", "KeyV", "KeyQ", "KeyE"].includes(
+      code,
+    )
   );
 }
 export function normalizeShooting(raw) {

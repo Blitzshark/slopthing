@@ -24,13 +24,13 @@ Select your piece and click a highlighted legal destination. Ordinary moves happ
 - Touch: movement pad, drag to look, Fire, Reload and Jump buttons.
 - High/Low graphics toggles shadows and resolution.
 
-Ammo reserves are unlimited. Empty magazines reload automatically. Cover blocks bullets, and shooting, movement, hit detection, legal moves and capture outcomes are validated by the server. New Match is controlled by White and is available outside combat. Matches are in memory and end when both players leave; no accounts or persistent progression are required.
+Ammo reserves are unlimited. Empty magazines reload automatically. Cover blocks bullets, and shooting, movement, hit detection, legal moves and capture outcomes are validated by the server. New Match is controlled by White and is available outside combat. Matches are in memory and end when both players leave; guest play remains available without an account.
 
 ## Run and deploy
 
 Use Node 22.13 or newer. Run `npm ci`, `npm test`, then `npm start`. The server listens on `PORT` (default 3000), binds all interfaces, and serves both the browser game and WebSockets. Railway can deploy this private repository directly; keep its existing start command and `/health` check. A persistent volume is not required.
 
-The previous wizard game, spell systems, sign-in and shop are removed. Original uploaded source assets remain under `assets/source` for provenance and future reuse. The supplied Quaternius pistol and shotgun models are used in combat; the other four weapon silhouettes and chess pieces are built for this game. Source import metadata is retained in the normalized models. No external asset hosts or fonts are needed at runtime.
+The previous wizard game, spell systems and shop are removed; Checkfire has its own account system. Original uploaded source assets remain under `assets/source` for provenance and future reuse. The supplied Quaternius pistol and shotgun models are used in combat; the other four weapon silhouettes and chess pieces are built for this game. Source import metadata is retained in the normalized models. No external asset hosts or fonts are needed at runtime.
 
 ## Arenas and skins (5.1.0)
 
@@ -60,6 +60,30 @@ Both maps use the existing 36 × 44 metre bounds and seeded cover variations. St
 
 ## Shooting keybinds (5.4.0)
 
-Open **Controls** to rebind **Fire, Aim, and Reload** to a keyboard letter/number or mouse button. Defaults are left mouse, right mouse, and R. Hold the assigned fire/aim control; release stops it. Escape cancels capture. Movement keys, C and V stay reserved, and assigning an existing combat binding swaps the two actions. Controls save locally, the combat HUD shows current bindings, and Reset restores defaults. Touch fire/reload buttons remain independent. Opening Controls clears held combat input.
+Open **Controls** to rebind **Fire, Aim, and Reload** to a keyboard letter/number or mouse button. Defaults are left mouse, right mouse, and R. Hold Fire to shoot; press Aim once to toggle ADS on, and press again to leave ADS. Escape cancels capture. Movement keys, C, V, Q and E stay reserved, and assigning an existing combat binding swaps the two actions. Controls save locally, the combat HUD shows current bindings, and Reset restores defaults. Touch fire/reload buttons remain independent. Opening Controls clears held combat input.
 
 Only Default and the king's Tung Tung Sahur skin remain in the skin collection. The server also rejects removed cosmetics, so old browser saves or stale requests cannot equip them.
+
+## Combat and execution update (5.5.0)
+
+All weapon rays stop at solid cover, the arena perimeter and the floor. Leaning uses a shared, wall-clipped eye/firing position; the target hitbox follows the lean. Impact effects end at the obstruction. Alien rocks retain their rounded obstruction tests.
+
+The shotgun now fires six 7-damage pellets (42 maximum before falloff), every 1.05 seconds, with five rounds, a 2.35-second reload, wider spread, strong falloff and a 20-metre maximum range. Its former configuration was eight 10-damage pellets every 0.82 seconds with 28-metre range.
+
+**Aim is toggle**, including the remapped Aim binding and touch Aim button. ADS, recoil, reload hands, magazine/bolt movement and camera FOV interpolate smoothly using the recovered gun-game rigs. Sprint/reload/slide cancel ADS. Camera movement has no walking bob or impact shake.
+
+**Shift + movement** sprints with stamina. While already sprinting, press **C** to slide for 0.8 seconds (25 stamina, 1.6-second entry cooldown); holding C does not retrigger the slide. Jumping or a collision ends it. Hold **Q/E** to lean left/right; walls limit the peek offset. Movement accelerates/decelerates, and eye height transitions gradually. Touch includes Run, Crouch/Slide, Aim, and lean buttons.
+
+Lethal shots start a **server-synchronized 4.2-second execution cinematic** before the chess outcome resolves. Both players freeze and watch; inputs, rematches and cosmetic changes cannot skip or alter it. The director uses an establishing shot, winner close-up, then a low finishing angle with weapon-dependent timing/lens, recoil, tracer and non-graphic chess-piece fragments. Camera placement checks cover/boundaries/floor. This is a procedural chess-piece execution sequence, not a prerecorded or humanoid motion-capture animation. Timeouts resolve directly without an execution. The winner then captures/defends normally, once.
+
+## Accounts and match chat
+
+Use **Sign In** to sign in or create an account. Usernames are unique without regard to letter case and use 3–20 letters/numbers/underscores, starting with a letter. Passwords use 8–128 characters and are stored as individually salted scrypt hashes. Native forms use standard username/current-password/new-password autofill fields. Sign-in sets a 30-day HttpOnly, SameSite cookie; up to five active sessions per account are retained. Sign out revokes the current session. Guest play remains available, and account usernames appear in the match panel, duel HUD and chat. There is no email/password-recovery flow in this build.
+
+**Enter** or **Chat** opens the current match's chat. Messages are server-attributed, rate-limited, length-limited and rendered as literal text. Only players in that room receive them; bots do not chat. The last 50 messages remain in memory for the room's lifetime and are sent only when chat changes. Unread messages show a badge. Typing releases mouse capture and blocks gameplay inputs; chat hides during execution cinematics. Old chat is not persisted after the room/server closes.
+
+### Railway account persistence
+
+Accounts and session hashes are saved atomically to `accounts.json` under **DATA_DIR** (default: the repository's ignored `data/` directory). Existing stores are loaded at startup; failed sign-ins never recreate or overwrite accounts.
+
+**For Railway accounts to survive deployments, attach a persistent volume mounted at `/data` and set `DATA_DIR=/data` on the service.** The application can preserve accounts across process restarts and redeployments only when that directory is retained. This environment has no Railway administration access, so the volume/mount is not configured or verified here. Continue using a single application instance; simultaneous instances must not share this file store. No external database service or signing secret is required for this single-instance implementation. Do not commit the account store.

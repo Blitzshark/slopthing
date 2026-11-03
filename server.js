@@ -5,20 +5,34 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { validSkins } from "./public/rules.js";
+import { Accounts } from "./accounts.js";
 import { Match } from "./battle.js";
 const root = fileURLToPath(new URL(".", import.meta.url));
-export function createGameServer() {
+export function createGameServer({
+  dataDir = process.env.DATA_DIR || resolve(root, "data"),
+} = {}) {
+  const accounts = new Accounts(dataDir);
   const rooms = new Map(),
     clients = new Map();
   const server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
+    try {
+      if (await accounts.handle(req, res, path)) return;
+    } catch {
+      res.writeHead(503, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(JSON.stringify({ error: "account_store_unavailable" }));
+      return;
+    }
     if (path === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
         JSON.stringify({
           ok: true,
           game: "Checkfire",
-          version: "5.4.0",
+          version: "5.5.0",
           rooms: rooms.size,
         }),
       );
@@ -33,7 +47,7 @@ export function createGameServer() {
     let file = map[path];
     if (
       !file &&
-      /^\/(game\.js|shooting-bindings\.js|arena-environments\.js|models\.js|rules\.js|fps-hands\.js|rig-motion\.js|weapon-poses\.js|reloads\.js|style\.css)$/.test(
+      /^\/(game\.js|social\.js|combat\.js|execution\.js|shooting-bindings\.js|arena-environments\.js|models\.js|rules\.js|fps-hands\.js|rig-motion\.js|weapon-poses\.js|reloads\.js|style\.css)$/.test(
         path,
       )
     )
@@ -81,12 +95,23 @@ export function createGameServer() {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 500000)
       ws.send(JSON.stringify(data));
   };
-  wss.on("connection", (ws) => {
+  wss.on("connection", (ws, req) => {
+    if (!accounts.sameOrigin(req)) {
+      ws.close(1008, "Origin not allowed");
+      return;
+    }
     if (clients.size >= 200) {
       ws.close(1013);
       return;
     }
-    const session = { room: null, color: null, count: 0, at: Date.now() };
+    const session = {
+      room: null,
+      color: null,
+      count: 0,
+      at: Date.now(),
+      user: accounts.user(req.headers),
+      lastChatAt: -Infinity,
+    };
     clients.set(ws, session);
     ws.on("error", () => {});
     ws.on("message", (raw) => {
@@ -119,18 +144,47 @@ export function createGameServer() {
           session.color = room.people.w ? "b" : "w";
           session.room = room;
           room.people[session.color] = ws;
+          room.names[session.color] =
+            session.user?.username ||
+            "Guest " + (session.color === "w" ? "White" : "Black");
+          room.members[session.color] = session.user?.id || null;
           send(ws, { type: "joined", color: session.color, code: room.code });
         }
         const room = session.room;
         if (!room) return;
-        if (m.type === "skins" && room.phase !== "duel")
+        if (session.user && !accounts.user(req.headers)) {
+          session.user = null;
+          room.members[session.color] = null;
+          room.names[session.color] =
+            "Guest " + (session.color === "w" ? "White" : "Black");
+        }
+
+        if (m.type === "skins" && !["duel", "cinematic"].includes(room.phase))
           room.skins[session.color] = validSkins(m.skins);
         if (m.type === "move") room.move(session.color, m.from, m.to);
         if (m.type === "input") room.input(session.color, m);
+        if (m.type === "chat") {
+          if (Date.now() - session.lastChatAt < 900)
+            return send(ws, {
+              type: "error",
+              message: "Please wait a moment before sending another message.",
+            });
+          const text =
+            typeof m.text === "string"
+              ? m.text
+                  .replace(/[\x00-\x1f\x7f]/g, " ")
+                  .trim()
+                  .slice(0, 240)
+              : "";
+          if (!text) return;
+          session.lastChatAt = Date.now();
+          room.addChat(session.color, text);
+        }
+
         if (
           m.type === "rematch" &&
           session.color === "w" &&
-          room.phase !== "duel"
+          !["duel", "cinematic"].includes(room.phase)
         )
           room.start();
       } catch {
@@ -160,12 +214,13 @@ export function createGameServer() {
         for (const room of rooms.values()) {
           const events = room.events.splice(0);
           for (const color of ["w", "b"])
-            if (room.people[color])
-              send(room.people[color], {
-                type: "state",
-                ...room.snapshot(color),
-                events,
-              });
+            if (room.people[color]) {
+              const state = room.snapshot(color),
+                session = clients.get(room.people[color]);
+              if (session?.lastChatSeq === room.chatSequence) delete state.chat;
+              else if (session) session.lastChatSeq = room.chatSequence;
+              send(room.people[color], { type: "state", ...state, events });
+            }
         }
     }
   }, 8);

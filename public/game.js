@@ -1,4 +1,7 @@
 import * as T from "three";
+import { createSocial } from "./social.js";
+import { combatEye, clampCamera } from "./combat.js";
+import { ExecutionDirector } from "./execution.js";
 import {
   DEFAULT_SHOOTING,
   normalizeShooting,
@@ -8,7 +11,7 @@ import {
 } from "./shooting-bindings.js";
 import { buildCustomArena, disposeEnvironment } from "./arena-environments.js";
 import { loadFPSHands } from "./fps-hands.js";
-import { PIECES, SKINS, validSkins } from "./rules.js";
+import { PIECES, SKINS, validSkins, blocked } from "./rules.js";
 import { piece, weapon, viewmodel, loadWeapons, loadSkins } from "./models.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("world"),
@@ -88,6 +91,7 @@ for (const z of [-17, 17]) {
 const boardRoot = new T.Group(),
   arenaRoot = new T.Group();
 scene.add(boardRoot, arenaRoot);
+const executionDirector = new ExecutionDirector(arenaRoot);
 arenaRoot.visible = false;
 box(boardRoot, 0, 0.7, 0, 12.8, 1.4, 12.8, dark);
 box(boardRoot, 0, 1.43, 0, 12.5, 0.08, 12.5, brass);
@@ -308,6 +312,9 @@ let boardSignature = "",
   keys = {},
   fire = false,
   aim = false,
+  adsBlend = 0,
+  localLean = 0,
+  localEyeHeight = 1.5,
   yaw = 0,
   pitch = 0,
   wasDuel = false,
@@ -610,6 +617,13 @@ function legalMarkers() {
 function send(data) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
 }
+const social = createSocial({
+  send,
+  onOpen: () => {
+    clearCombatInput();
+    document.exitPointerLock?.();
+  },
+});
 function connect() {
   if (ws && ws.readyState < 2) return;
   $("play").disabled = true;
@@ -670,10 +684,12 @@ function connect() {
       )
         damageUntil = time + 0.45;
       for (const e of data.events || []) event(e);
+      social.update(state);
       hud();
     }
   };
   ws.onclose = () => {
+    social.disconnected();
     keys = {};
     fire = false;
     toast("Disconnected. Press Play to reconnect.");
@@ -690,6 +706,7 @@ function connect() {
 $("play").onclick = connect;
 $("camera").onclick = () => {
   view = view === "first" ? "third" : "first";
+  if (state?.phase === "cinematic") return;
   if (state?.phase !== "duel") {
     boardOrbit.pitch = view === "first" ? 0.3 : 0.67;
     boardOrbit.distance = view === "first" ? 11 : 21;
@@ -712,7 +729,7 @@ $("invite").onclick = async () => {
 };
 $("rematch").onclick = () => send({ type: "rematch" });
 function hud() {
-  const fight = state.phase === "duel";
+  const fight = state.phase === "duel" || state.phase === "cinematic";
   document.body.classList.toggle("fighting", fight);
   for (const id of ["combat", "crosshair", "duel-banner"])
     $(id).hidden = !fight;
@@ -737,7 +754,7 @@ function hud() {
           " · Choose a highlighted square."
         : "Select a piece, then a highlighted square. Captures are decided in the arena.";
   $("seats").textContent =
-    `WHITE / ${state.people.w}     BLACK / ${state.people.b}`;
+    `WHITE / ${state.names?.w || state.people.w}     BLACK / ${state.names?.b || state.people.b}`;
   $("history").replaceChildren(
     ...state.log.map((line) => {
       const d = document.createElement("div");
@@ -747,7 +764,7 @@ function hud() {
   );
   $("rematch").disabled = color !== "w" || fight;
   $("help").textContent = fight
-    ? `WASD MOVE · SHIFT SPRINT · SPACE JUMP · C CROUCH · ${shootingLabel(shooting.fire)} FIRE · ${shootingLabel(shooting.reload)} RELOAD · ${shootingLabel(shooting.aim)} AIM · V CAMERA`
+    ? `WASD MOVE · SHIFT SPRINT · SPACE JUMP · C CROUCH · ${shootingLabel(shooting.fire)} FIRE · ${shootingLabel(shooting.reload)} RELOAD · ${shootingLabel(shooting.aim)} TOGGLE AIM · SHIFT+C SLIDE · Q/E PEEK · V CAMERA`
     : "DRAG ORBIT · SCROLL / PINCH ZOOM · RIGHT DRAG PAN · CLICK PIECE → SQUARE";
   $("connection").textContent = fight
     ? "CAPTURE DUEL / LIVE"
@@ -765,9 +782,11 @@ function hud() {
       " → " +
       state.duel.move.to.toUpperCase() +
       " · " +
-      (state.duel.attacker === color ? "WIN TO CAPTURE" : "WIN TO HOLD");
+      (state.duel.attacker === color ? "WIN TO CAPTURE" : "WIN TO HOLD") +
+      " · VS " +
+      (state.names?.[color === "w" ? "b" : "w"] || "OPPONENT");
     $("piece-name").textContent =
-      (color === "w" ? "WHITE" : "BLACK") +
+      (state.names?.[color] || (color === "w" ? "WHITE" : "BLACK")) +
       " / " +
       PIECES[me.type].name.toUpperCase();
     $("health").textContent = Math.ceil(me.health) + " HP";
@@ -779,6 +798,10 @@ function hud() {
     const freshDuel = arenaId !== state.duel.arena.id;
     buildArena(state.duel.arena);
     if (!wasDuel || freshDuel) {
+      aim = false;
+      adsBlend = 0;
+      localLean = 0;
+      localEyeHeight = 1.5;
       if (!wasDuel) boardView = view;
       view = "first";
       $("camera").textContent = "FIRST PERSON · V";
@@ -795,7 +818,40 @@ function hud() {
         );
         root.scale.setScalar(1.1);
         const gun = weapon(p.type);
-        gun.position.set(0.3, 1, -0.4);
+        const gunHeight = p.type === "p" ? 0.65 : p.type === "n" ? 0.9 : 1;
+        gun.position.set(0.3, gunHeight, -0.4);
+        gun.userData.restPosition = gun.position.clone();
+        const mountMat = new T.MeshStandardMaterial({
+          color: p.color === "w" ? 0xbda36d : 0x58718b,
+          roughness: 0.3,
+          metalness: 0.7,
+        });
+        for (const [a, b] of [
+          [
+            [0.13, gunHeight - 0.2, 0],
+            [0.38, gunHeight - 0.25, -0.12],
+          ],
+          [
+            [0.38, gunHeight - 0.25, -0.12],
+            [0.3, gunHeight - 0.16, -0.35],
+          ],
+        ]) {
+          const av = new T.Vector3(...a),
+            bv = new T.Vector3(...b),
+            delta = bv.clone().sub(av),
+            mount = new T.Mesh(
+              new T.CylinderGeometry(0.035, 0.035, delta.length(), 10),
+              mountMat,
+            );
+          mount.position.copy(av).add(bv).multiplyScalar(0.5);
+          mount.quaternion.setFromUnitVectors(
+            new T.Vector3(0, 1, 0),
+            delta.normalize(),
+          );
+          root.add(mount);
+        }
+
+        gun.userData.executionGun = true;
         root.add(gun);
         arenaRoot.add(root);
         avatars.set(p.color, { root });
@@ -844,6 +900,15 @@ function event(e) {
     const line = new T.Line(g, m);
     arenaRoot.add(line);
     tracers.push({ line, until: time + 0.12 });
+    if (e.impact) {
+      const spark = new T.Mesh(
+        new T.IcosahedronGeometry(0.035, 0),
+        new T.MeshBasicMaterial({ color: 0xffcd84 }),
+      );
+      spark.position.set(e.end.x, e.end.y, e.end.z);
+      arenaRoot.add(spark);
+      tracers.push({ line: spark, until: time + 0.2 });
+    }
     if (e.color === color) {
       lastShot = time;
       if (e.hit) hitUntil = time + 0.17;
@@ -879,7 +944,8 @@ const ray = new T.Raycaster(),
 canvas.addEventListener("click", (e) => {
   if (performance.now() < boardDraggedUntil) return;
   if (!joined) return;
-  if (state?.phase === "duel") {
+  if (["duel", "cinematic"].includes(state?.phase)) {
+    if (state.phase === "cinematic") return;
     if (e.pointerType !== "touch") {
       try {
         const pending = canvas.requestPointerLock?.();
@@ -908,7 +974,7 @@ canvas.addEventListener("click", (e) => {
   legalMarkers();
 });
 canvas.addEventListener("pointerdown", (e) => {
-  if (state?.phase === "duel") return;
+  if (["duel", "cinematic"].includes(state?.phase)) return;
   boardPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   boardDrag = {
     id: e.pointerId,
@@ -920,7 +986,11 @@ canvas.addEventListener("pointerdown", (e) => {
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (state?.phase === "duel" || !boardPointers.has(e.pointerId)) return;
+  if (
+    ["duel", "cinematic"].includes(state?.phase) ||
+    !boardPointers.has(e.pointerId)
+  )
+    return;
   const prev = boardPointers.get(e.pointerId),
     dx = e.clientX - prev.x,
     dy = e.clientY - prev.y;
@@ -970,7 +1040,7 @@ canvas.addEventListener("pointercancel", endBoardDrag);
 canvas.addEventListener(
   "wheel",
   (e) => {
-    if (state?.phase === "duel") return;
+    if (["duel", "cinematic"].includes(state?.phase)) return;
     e.preventDefault();
     boardOrbit.distance = T.MathUtils.clamp(
       boardOrbit.distance + e.deltaY * 0.018,
@@ -1003,10 +1073,12 @@ canvas.addEventListener("mousedown", (e) => {
   if (
     state?.phase === "duel" &&
     !$("control-menu").open &&
-    !$("skin-menu").open
+    !$("skin-menu").open &&
+    !social.blocked
   ) {
     e.preventDefault();
     mouseHeld.add("Mouse" + e.button);
+    if ("Mouse" + e.button === shooting.aim) aim = !aim;
   }
 });
 window.addEventListener("mouseup", (e) => mouseHeld.delete("Mouse" + e.button));
@@ -1015,6 +1087,7 @@ window.onkeydown = (e) => {
   if (
     $("control-menu").open ||
     $("skin-menu").open ||
+    social.blocked ||
     e.target instanceof HTMLSelectElement ||
     e.target instanceof HTMLInputElement
   )
@@ -1025,6 +1098,13 @@ window.onkeydown = (e) => {
     )
   )
     e.preventDefault();
+  if (e.code === shooting.aim && !e.repeat && state?.phase === "duel")
+    aim = !aim;
+  if (e.code === "Enter" && joined && state?.phase !== "cinematic") {
+    e.preventDefault();
+    social.openChat();
+    return;
+  }
   keys[e.code] = true;
   if (e.code === "KeyV" && !e.repeat) $("camera").click();
 };
@@ -1058,6 +1138,9 @@ $("touch-fire").onpointerdown = (e) => {
 };
 $("touch-fire").onpointerup = $("touch-fire").onpointercancel = () =>
   (fire = false);
+$("touch-aim").onclick = () => {
+  if (state?.phase === "duel") aim = !aim;
+};
 $("touch-reload").onclick = () => {
   touchReloadUntil = performance.now() + 150;
 };
@@ -1110,48 +1193,91 @@ function frame(stamp) {
       retiredPieces.splice(i, 1);
     }
   }
-  const fight = joined && state?.phase === "duel";
+  const cinematic = joined && state?.phase === "cinematic";
+  const fight = joined && (state?.phase === "duel" || cinematic);
+  document.body.classList.toggle("cinematic", !!cinematic);
   arenaRoot.visible = fight;
   hall.visible = !fight;
   boardRoot.visible = !fight;
   const side = color === "w" ? 1 : -1;
   if (fight) {
-    const inputBlocked = $("control-menu").open || $("skin-menu").open;
-    aim = !inputBlocked && shootingHeld("aim");
+    const inputBlocked =
+      $("control-menu").open || $("skin-menu").open || social.blocked;
+    if (cinematic) clearCombatInput();
+    if (inputBlocked || cinematic || keys.ShiftLeft || keys.ShiftRight)
+      aim = false;
     const fireHeld = !inputBlocked && (fire || shootingHeld("fire"));
     const me = state.duel.players[color];
+    const simTime =
+      state.time + Math.min(0.15, Math.max(0, time - state.receivedAt));
+    const sliding = simTime < me.slideUntil;
+    if (sliding || me.reloadUntil > simTime) aim = false;
+    adsBlend = T.MathUtils.damp(adsBlend, aim ? 1 : 0, 12, dt);
     for (const [pcolor, avatar] of avatars) {
       const p = state.duel.players[pcolor];
+      const visibleEye = combatEye(p, state.duel.arena);
       avatar.root.position.lerp(
-        new T.Vector3(p.x, p.y, p.z),
+        new T.Vector3(
+          p.x + (visibleEye.x - p.x) * 0.5,
+          p.y,
+          p.z + (visibleEye.z - p.z) * 0.5,
+        ),
         1 - Math.exp(-22 * dt),
       );
       avatar.root.rotation.y = p.yaw;
-      avatar.root.scale.y = p.input.crouch ? 0.75 : 1.1;
+      avatar.root.scale.y = ((p.eyeHeight ?? 1.5) / 1.5) * 1.1;
+      avatar.root.rotation.z = -(p.lean || 0) * 0.2;
       avatar.root.visible = pcolor !== color || view === "third";
     }
-    const eyeHeight = keys.KeyC ? 1 : 1.5;
-    const target = new T.Vector3(me.x, me.y + eyeHeight, me.z);
+    localEyeHeight = T.MathUtils.damp(
+      localEyeHeight,
+      sliding ? 0.78 : keys.KeyC ? 1 : 1.5,
+      16,
+      dt,
+    );
+    localLean = T.MathUtils.damp(
+      localLean,
+      sliding || keys.ShiftLeft || keys.ShiftRight
+        ? 0
+        : (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0),
+      12,
+      dt,
+    );
+    const elapsed = Math.min(0.09, Math.max(0, time - state.receivedAt)),
+      pred = { ...me, yaw, eyeHeight: localEyeHeight, lean: localLean };
+    const px = me.x + (me.vx || 0) * elapsed,
+      pz = me.z + (me.vz || 0) * elapsed;
+    if (
+      !blocked(px, pz, 0.4, state.duel.arena.cover, state.duel.arena.bounds)
+    ) {
+      pred.x = px;
+      pred.z = pz;
+    }
+    const pose = combatEye(pred, state.duel.arena),
+      target = new T.Vector3(pose.x, pose.y, pose.z);
     if (view === "third") {
-      target.x += Math.sin(yaw) * 3.5;
-      target.z += Math.cos(yaw) * 3.5;
-      target.y += 1.8;
+      const wanted = target
+          .clone()
+          .add(new T.Vector3(Math.sin(yaw) * 3.5, 1.8, Math.cos(yaw) * 3.5)),
+        safe = clampCamera(wanted, target, state.duel.arena);
+      target.set(safe.x, safe.y, safe.z);
     }
     eye.lerp(target, 1 - Math.exp(-22 * dt));
     camera.position.copy(eye);
     camera.rotation.order = "YXZ";
-    camera.rotation.set(pitch, yaw, 0);
-    if (view === "third") {
-      const ahead = new T.Vector3(
-        -Math.sin(yaw) * Math.cos(pitch),
-        Math.sin(pitch),
-        -Math.cos(yaw) * Math.cos(pitch),
-      );
+    camera.rotation.set(pitch, yaw, -localLean * 0.12);
+    if (view === "third")
       camera.lookAt(
-        new T.Vector3(me.x, me.y + eyeHeight, me.z).addScaledVector(ahead, 25),
+        new T.Vector3(pose.x, pose.y, pose.z).addScaledVector(
+          new T.Vector3(
+            -Math.sin(yaw) * Math.cos(pitch),
+            Math.sin(pitch),
+            -Math.cos(yaw) * Math.cos(pitch),
+          ),
+          25,
+        ),
       );
-    }
-    const fov = aim ? (me.type === "b" ? 22 : 42) : 68;
+    const fov = T.MathUtils.lerp(68, me.type === "b" ? 22 : 42, adsBlend);
     camera.fov = T.MathUtils.damp(camera.fov, fov, 12, dt);
     camera.updateProjectionMatrix();
     handCamera.fov = camera.fov;
@@ -1169,16 +1295,18 @@ function frame(stamp) {
         )
       : 0;
     if (hand?.userData.originalFPS) {
-      const progress = reload
-        ? 1 - (me.reloadUntil - state.time) / PIECES[me.type].reload
-        : -1;
+      const progress =
+        me.reloadUntil > simTime
+          ? 1 - (me.reloadUntil - simTime) / PIECES[me.type].reload
+          : -1;
       hand.userData.update(
         dt,
         time,
         handCamera,
-        aim ? 1 : 0,
+        adsBlend,
         progress,
         lastShot,
+        localLean,
       );
     } else if (hand) {
       hand.position.set(
@@ -1194,7 +1322,7 @@ function frame(stamp) {
     $("countdown").textContent = prepare > 0 ? Math.ceil(prepare) : "";
     $("scope").hidden = !(aim && me.type === "b");
     $("crosshair").hidden = aim && me.type === "b";
-    if (time - sendAt > 0.04) {
+    if (!cinematic && time - sendAt > 0.04) {
       sendAt = time;
       send({
         type: "input",
@@ -1214,9 +1342,43 @@ function frame(stamp) {
         sprint: keys.ShiftLeft || keys.ShiftRight,
         crouch: keys.KeyC,
         aim,
+        lean: (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0),
       });
     }
+    $("touch-aim").setAttribute("aria-pressed", String(aim));
+    $("touch-aim").textContent = aim ? "AIM ON" : "AIM";
+    $("stamina").value = me.stamina ?? 100;
+    $("movement-state").textContent = sliding
+      ? "SLIDING"
+      : me.sprinting
+        ? "SPRINTING"
+        : Math.abs(localLean) > 0.3
+          ? "PEEKING"
+          : "";
+    if (cinematic) {
+      const shot = executionDirector.update(
+        state.duel,
+        avatars,
+        camera,
+        simTime,
+      );
+      $("execution-title").textContent = shot.title;
+      $("execution-caption").textContent =
+        (state.names?.[state.duel.execution.winner] || "WINNER") +
+        " · " +
+        shot.caption;
+      for (const id of [
+        "combat",
+        "crosshair",
+        "scope",
+        "countdown",
+        "duel-banner",
+        "touch",
+      ])
+        $(id).hidden = true;
+    } else if (executionDirector.current) executionDirector.clear();
   } else {
+    if (executionDirector.current) executionDirector.clear();
     const fit = Math.max(1, 1 / camera.aspect),
       distance = boardOrbit.distance * fit;
     const desired = boardOrbit.focus
@@ -1252,6 +1414,7 @@ function frame(stamp) {
   renderer.render(scene, camera);
   if (
     fight &&
+    !cinematic &&
     view === "first" &&
     hand &&
     !(aim && state.duel.players[color].type === "b")

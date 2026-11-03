@@ -705,3 +705,253 @@ body.fighting #match-panel {
 #reset-shooting {
   margin-bottom: 18px;
 }
+#stamina {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border: 0;
+  appearance: none;
+  background: #30434b;
+}
+#stamina::-webkit-progress-bar {
+  background: #30434b;
+}
+#stamina::-webkit-progress-value {
+  background: #98b6b6;
+}
+#movement-state {
+  margin-top: 5px;
+  color: #a6c0c2;
+}
+#execution-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+.cinematic #execution-overlay {
+  display: block;
+}
+.cinema-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #020508;
+}
+.cinema-bar.top {
+  top: 0;
+}
+.cinema-bar.bottom {
+  bottom: 0;
+}
+.execution-copy {
+  position: absolute;
+  bottom: 11vh;
+  left: 8%;
+  color: #f2e5c8;
+  text-shadow: 0 2px 15px #000;
+}
+.execution-copy small {
+  font-size: 10px;
+  letter-spacing: 4px;
+}
+.execution-copy h2 {
+  font-size: clamp(26px, 4vw, 56px);
+  letter-spacing: 4px;
+  font-weight: 400;
+  margin: 8px 0;
+}
+.cinematic header,
+.cinematic #help,
+.cinematic #match-panel,
+.cinematic #turn-panel,
+.cinematic .version,
+.cinematic #toast {
+  visibility: hidden;
+}
+.cinematic #scope,
+.cinematic #crosshair {
+  display: none !important;
+}
+@media (pointer: coarse) {
+  #touch {
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: 4px;
+  }
+  #touch button {
+    font-size: 9px;
+    padding: 9px;
+  }
+}
+.cinematic #combat,
+.cinematic #duel-banner,
+.cinematic #countdown,
+.cinematic #touch,
+.cinematic #damage,
+.cinematic #hitmarker {
+  display: none !important;
+}
+#account-menu {
+  width: min(480px, 92vw);
+  max-height: 90vh;
+  background: #17252d;
+  color: #e9dfc8;
+  border: 1px solid #8d7953;
+  padding: 28px;
+}
+#account-menu::backdrop {
+  background: #060d14bb;
+}
+#account-menu h2 {
+  font-size: 25px;
+  margin: 22px 0;
+}
+#close-account {
+  float: right;
+}
+.account-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+.account-tabs button {
+  flex: 1;
+}
+.account-tabs [aria-selected="true"] {
+  background: #bda36d;
+  color: #121c22;
+}
+#account-menu form {
+  display: grid;
+  gap: 16px;
+}
+#account-menu label {
+  display: grid;
+  gap: 7px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+#account-menu input {
+  width: 100%;
+  padding: 12px;
+  background: #24363f;
+  color: #ecdfc3;
+  border: 1px solid #526269;
+  font: inherit;
+  letter-spacing: normal;
+}
+#account-menu small,
+#account-menu p {
+  color: #a9b4b5;
+  font-size: 11px;
+  line-height: 1.6;
+}
+#account-error {
+  color: #e4a594;
+  font-size: 12px;
+  line-height: 1.6;
+}
+#account-error:empty {
+  display: none;
+}
+#chat-dock {
+  position: fixed;
+  left: 24px;
+  bottom: 56px;
+  z-index: 15;
+  font-size: 11px;
+}
+#chat-toggle {
+  background: #14232de8;
+  min-width: 90px;
+}
+#chat-unread {
+  background: #d2ac6b;
+  color: #15212a;
+  border-radius: 10px;
+  padding: 2px 6px;
+  margin-left: 6px;
+}
+#chat-panel {
+  position: absolute;
+  left: 0;
+  bottom: 48px;
+  width: 320px;
+  max-width: 85vw;
+  background: #13212aef;
+  border: 1px solid #53636a;
+  padding: 13px;
+  color: #e9dfc8;
+}
+.chat-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  letter-spacing: 2px;
+  font-size: 9px;
+}
+#close-chat {
+  border: 0;
+  padding: 3px 7px;
+}
+#chat-messages {
+  height: 190px;
+  max-height: 32vh;
+  overflow: auto;
+  margin: 12px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#chat-messages > div {
+  margin: 9px 0;
+}
+#chat-messages b {
+  display: block;
+  font-size: 9px;
+  color: #bda36d;
+}
+#chat-messages span {
+  white-space: pre-wrap;
+}
+#chat-form {
+  display: flex;
+  gap: 5px;
+}
+#chat-input {
+  width: 100%;
+  min-width: 0;
+  background: #25363f;
+  color: #e9dfc8;
+  border: 1px solid #53636a;
+  padding: 9px;
+  font: inherit;
+}
+#chat-form button {
+  font-size: 9px;
+  padding: 8px;
+}
+#chat-panel > small {
+  display: block;
+  color: #81959c;
+  font-size: 9px;
+  margin-top: 7px;
+}
+.cinematic #chat-dock {
+  display: none;
+}
+@media (max-width: 650px) {
+  #chat-dock {
+    left: 12px;
+    bottom: 45px;
+  }
+  #chat-panel {
+    width: 280px;
+  }
+  #account-menu {
+    padding: 20px;
+  }
+}

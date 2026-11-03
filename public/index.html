@@ -28,6 +28,7 @@
         >♜ <span>CHECK<span class="gold">FIRE</span></span></a
       ><span id="connection">CHESS / TACTICAL DUELS</span>
       <div class="actions">
+        <button id="account">SIGN IN</button>
         <button id="reset-camera" title="Reset board orbit and zoom">
           RESET VIEW</button
         ><button id="controls">CONTROLS</button
@@ -81,6 +82,8 @@
         <div>
           <small id="piece-name"></small><strong id="health"></strong>
           <div class="health-track"><i id="health-bar"></i></div>
+          <progress id="stamina" max="100" value="100"></progress
+          ><small id="movement-state"></small>
         </div>
         <div class="ammo">
           <small id="weapon-name"></small><strong id="ammo"></strong
@@ -93,24 +96,141 @@
           <button data-key="KeyW">↑</button><button data-key="KeyA">←</button
           ><button data-key="KeyS">↓</button><button data-key="KeyD">→</button>
         </div>
-        <button id="touch-fire">FIRE</button><button id="touch-reload">R</button
+        <button id="touch-aim">AIM</button
+        ><button data-key="ShiftLeft">RUN</button
+        ><button data-key="KeyC">CROUCH / SLIDE</button
+        ><button data-key="KeyQ">LEAN L</button
+        ><button data-key="KeyE">LEAN R</button
+        ><button id="touch-fire">FIRE</button
+        ><button id="touch-reload">R</button
         ><button id="touch-jump">JUMP</button>
       </div>
     </main>
+    <section id="chat-dock">
+      <button id="chat-toggle" disabled>
+        CHAT <span id="chat-unread" hidden>0</span>
+      </button>
+      <div id="chat-panel" hidden>
+        <div class="chat-heading">
+          MATCH CHAT <button id="close-chat" aria-label="Close chat">✕</button>
+        </div>
+        <div
+          id="chat-messages"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions text"
+        ></div>
+        <form id="chat-form">
+          <input
+            id="chat-input"
+            maxlength="240"
+            autocomplete="off"
+            aria-label="Message"
+            placeholder="Message your opponent…"
+          /><button type="submit">SEND</button>
+        </form>
+        <small>Enter to chat · Escape to close</small>
+      </div>
+    </section>
+    <dialog id="account-menu">
+      <button id="close-account">CLOSE ✕</button>
+      <div class="eyebrow">CHECKFIRE ACCOUNT</div>
+      <h2>Your name. Your matches.</h2>
+      <div id="account-error" role="alert"></div>
+      <div id="account-forms">
+        <div class="account-tabs" role="tablist">
+          <button data-auth-mode="login" role="tab" aria-selected="true">
+            SIGN IN</button
+          ><button data-auth-mode="register" role="tab" aria-selected="false">
+            CREATE ACCOUNT
+          </button>
+        </div>
+        <form data-account-form="login" method="post" action="/api/login">
+          <label
+            >Username<input
+              name="username"
+              autocomplete="username"
+              minlength="3"
+              maxlength="20"
+              required
+              pattern="[A-Za-z][A-Za-z0-9_]{2,19}" /></label
+          ><label
+            >Password<input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              minlength="8"
+              maxlength="128"
+              required /></label
+          ><input name="returnTo" type="hidden" value="/" /><button
+            class="primary"
+            type="submit"
+          >
+            SIGN IN →
+          </button>
+        </form>
+        <form
+          data-account-form="register"
+          method="post"
+          action="/api/register"
+          hidden
+        >
+          <label
+            >Username<input
+              name="username"
+              autocomplete="username"
+              minlength="3"
+              maxlength="20"
+              required
+              pattern="[A-Za-z][A-Za-z0-9_]{2,19}"
+            /><small
+              >3–20 letters, numbers or underscores; start with a letter.</small
+            ></label
+          ><label
+            >Password<input
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="128"
+              required
+            /><small>At least 8 characters.</small></label
+          ><input name="returnTo" type="hidden" value="/" /><button
+            class="primary"
+            type="submit"
+          >
+            CREATE ACCOUNT →
+          </button>
+        </form>
+        <p>You can also close this window and play as a guest.</p>
+      </div>
+      <div id="account-signed-in" hidden>
+        <p>Signed in as <strong id="account-name"></strong>.</p>
+        <form method="post" action="/api/logout">
+          <input name="returnTo" type="hidden" value="/" /><button
+            type="submit"
+          >
+            SIGN OUT
+          </button>
+        </form>
+      </div>
+    </dialog>
     <dialog id="control-menu">
       <button id="close-controls">CLOSE ✕</button>
       <div class="eyebrow">COMBAT CONTROLS</div>
       <h2>Shooting keybinds</h2>
       <p>
         Select a control, then press a keyboard key or mouse button. Hold the
-        assigned control to fire or aim. Escape cancels.
+        assigned control to fire; press Aim once to toggle it on or off. Escape
+        cancels.
       </p>
       <div id="shooting-bindings"></div>
       <button id="reset-shooting">RESET TO DEFAULT</button
       ><small
-        >Movement keys, C and V are reserved. A conflicting shooting binding
-        swaps with the previous one. Your controls save on this browser. Touch
-        buttons still work.</small
+        >Movement keys, C, V, Q and E are reserved. Sprint with Shift; press C
+        while sprinting to slide. Hold Q/E to lean left/right. A conflicting
+        shooting binding swaps with the previous one. Your controls save on this
+        browser. Touch buttons still work.</small
       >
     </dialog>
     <dialog id="skin-menu">
@@ -128,9 +248,17 @@
         skin is by CalinnHotCake. Skins do not change weapons or stats.</small
       >
     </dialog>
+    <div id="execution-overlay">
+      <div class="cinema-bar top"></div>
+      <div class="execution-copy">
+        <small id="execution-caption"></small>
+        <h2 id="execution-title"></h2>
+      </div>
+      <div class="cinema-bar bottom"></div>
+    </div>
     <div id="toast" role="status"></div>
     <div id="damage"></div>
-    <div class="version">CHECKFIRE / 5.4.0</div>
+    <div class="version">CHECKFIRE / 5.5.0</div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

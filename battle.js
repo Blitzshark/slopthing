@@ -1,10 +1,10 @@
 import { Chess } from "chess.js";
+import { shotDistance, combatEye } from "./public/combat.js";
 import {
   PIECES,
   createArena,
   validSkins,
   blocked,
-  wallDistance,
   direction,
   pathStep,
 } from "./public/rules.js";
@@ -13,6 +13,10 @@ export class Match {
     this.code = code;
     this.random = random;
     this.people = { w: null, b: null };
+    this.names = { w: "Guest White", b: "Guest Black" };
+    this.members = { w: null, b: null };
+    this.chat = [];
+    this.chatSequence = 0;
     this.chess = new Chess();
     this.phase = "board";
     this.time = 0;
@@ -24,6 +28,18 @@ export class Match {
     this.sequence = 0;
     this.arenaCount = 0;
     this.skins = { w: validSkins(), b: validSkins() };
+  }
+  addChat(color, text) {
+    const message = {
+      id: ++this.chatSequence,
+      color,
+      name: this.names[color],
+      verified: !!this.members[color],
+      text,
+      at: this.time,
+    };
+    this.chat.push(message);
+    if (this.chat.length > 50) this.chat.shift();
   }
   emit(type, data = {}) {
     this.events.push({ id: ++this.sequence, type, ...data });
@@ -69,6 +85,17 @@ export class Match {
           yaw: side === "w" ? 0 : Math.PI,
           pitch: 0,
           health: 100,
+          vx: 0,
+          vz: 0,
+          stamina: 100,
+          eyeHeight: 1.5,
+          lean: 0,
+          slideUntil: 0,
+          slideReady: 0,
+          slideX: 0,
+          slideZ: 0,
+          crouchHeld: false,
+          lastSprint: -10,
           ammo: PIECES[type].mag,
           reloadUntil: 0,
           nextFire: 0,
@@ -108,6 +135,7 @@ export class Match {
       sprint: !!input.sprint,
       aim: !!input.aim,
       crouch: !!input.crouch,
+      lean: Math.max(-1, Math.min(1, Number(input.lean) || 0)),
     };
     if (Number.isFinite(input.yaw)) p.yaw = input.yaw % (Math.PI * 2);
     if (Number.isFinite(input.pitch))
@@ -120,11 +148,11 @@ export class Match {
       dist = Math.hypot(dx, dz);
     const yaw = Math.atan2(-dx, -dz);
     const visible =
-      wallDistance(
-        { x: p.x, y: 1.4 + p.y, z: p.z },
+      shotDistance(
+        combatEye(p, this.duel.arena),
         direction(yaw, 0),
         dist,
-        this.duel.arena.cover,
+        this.duel.arena,
       ) >=
       dist - 0.6;
     let forward = dist > 12 ? 0.65 : dist < 7 ? -0.4 : 0;
@@ -170,30 +198,34 @@ export class Match {
     };
   }
   shoot(p) {
+    if (this.phase !== "duel" || p.health <= 0 || this.time < this.duel.start)
+      return;
     const gun = PIECES[p.type];
     if (this.time < p.nextFire || this.time < p.reloadUntil || p.ammo <= 0)
       return;
     p.ammo--;
     p.nextFire = this.time + gun.interval;
     const enemy = this.duel.players[p.color === "w" ? "b" : "w"];
-    const origin = { x: p.x, y: p.y + (p.input.crouch ? 1 : 1.5), z: p.z };
+    const origin = combatEye(p, this.duel.arena);
     for (let i = 0; i < gun.pellets; i++) {
-      const spread = gun.spread * (p.input.aim ? 0.45 : 1);
+      const spread =
+        gun.spread * (p.input.aim ? (p.type === "n" ? 0.65 : 0.45) : 1);
       const dir = direction(
         p.yaw + (this.random() - 0.5) * spread * 2,
         p.pitch + (this.random() - 0.5) * spread * 2,
       );
-      let length = wallDistance(origin, dir, gun.range, this.duel.arena.cover);
+      let length = shotDistance(origin, dir, gun.range, this.duel.arena);
+      const enemyEye = combatEye(enemy, this.duel.arena);
       const center = {
-        x: enemy.x,
-        y: enemy.y + (enemy.input.crouch ? 0.65 : 0.95),
-        z: enemy.z,
+        x: enemyEye.x,
+        y: enemy.y + ((enemy.eyeHeight ?? 1.5) < 1.2 ? 0.65 : 0.95),
+        z: enemyEye.z,
       };
       const ox = origin.x - center.x,
         oy = origin.y - center.y,
         oz = origin.z - center.z;
       const proj = -(ox * dir.x + oy * dir.y + oz * dir.z);
-      const radius = enemy.input.crouch ? 0.5 : 0.65;
+      const radius = (enemy.eyeHeight ?? 1.5) < 1.2 ? 0.5 : 0.65;
       let hit = false;
       if (
         proj > 0 &&
@@ -206,7 +238,7 @@ export class Match {
         length = proj;
         hit = true;
         const damage =
-          gun.damage * (p.type === "n" ? Math.max(0.3, 1 - proj / 50) : 1);
+          gun.damage * (p.type === "n" ? Math.max(0.12, 1 - proj / 22) : 1);
         enemy.health = Math.max(0, enemy.health - damage);
       }
       this.emit("shot", {
@@ -219,12 +251,29 @@ export class Match {
           z: origin.z + dir.z * length,
         },
         hit,
+        impact: !hit && length < gun.range,
       });
     }
-    if (enemy.health <= 0) this.resolve(p.color);
+    if (enemy.health <= 0) this.beginExecution(p.color);
+  }
+  beginExecution(winner) {
+    if (this.phase !== "duel") return;
+    this.phase = "cinematic";
+    this.duel.execution = {
+      winner,
+      loser: winner === "w" ? "b" : "w",
+      start: this.time,
+      end: this.time + 4.2,
+      style: this.duel.players[winner].type,
+    };
+    for (const p of Object.values(this.duel.players)) {
+      p.input = {};
+      p.vx = p.vz = 0;
+    }
+    this.emit("execution", { winner, style: this.duel.execution.style });
   }
   resolve(winner) {
-    if (this.phase !== "duel") return;
+    if (!["duel", "cinematic"].includes(this.phase)) return;
     const d = this.duel,
       attacker = d.attacker,
       piece = d.players[attacker];
@@ -275,6 +324,11 @@ export class Match {
         this.move(this.chess.turn(), m.from, m.to);
       }
     }
+    if (this.phase === "cinematic") {
+      if (this.time >= this.duel.execution.end)
+        this.resolve(this.duel.execution.winner);
+      return;
+    }
     if (this.phase !== "duel") return;
     const d = this.duel;
     if (this.time < d.start) return;
@@ -287,31 +341,76 @@ export class Match {
       let f = input.forward || 0,
         s = input.strafe || 0;
       const len = Math.max(1, Math.hypot(f, s));
-      const speed = input.crouch ? 2.4 : input.sprint ? 6.2 : 4.3;
-      let dx =
-          ((-Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) / len) * speed * dt,
-        dz = ((-Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) / len) * speed * dt;
+      const moving = Math.hypot(f, s) > 0.1,
+        wasSpeed = Math.hypot(p.vx, p.vz),
+        grounded = p.y <= 0.01;
       if (
-        !blocked(
-          p.x + dx,
-          p.z,
-          0.4,
-          this.duel.arena.cover,
-          this.duel.arena.bounds,
-        )
-      )
+        input.crouch &&
+        !p.crouchHeld &&
+        input.sprint &&
+        wasSpeed > 4.8 &&
+        grounded &&
+        p.stamina >= 25 &&
+        this.time >= p.slideReady
+      ) {
+        p.slideUntil = this.time + 0.8;
+        p.slideReady = this.time + 1.6;
+        p.slideX = p.vx / wasSpeed;
+        p.slideZ = p.vz / wasSpeed;
+        p.stamina -= 25;
+        this.emit("slide", { color: p.color });
+      }
+      p.crouchHeld = !!input.crouch;
+      const sliding = this.time < p.slideUntil,
+        sprinting =
+          input.sprint &&
+          !input.crouch &&
+          !input.aim &&
+          moving &&
+          p.stamina > 2 &&
+          !sliding;
+      if (sprinting) {
+        p.stamina = Math.max(0, p.stamina - 20 * dt);
+        p.lastSprint = this.time;
+      } else if (this.time - p.lastSprint > 0.6 && !sliding)
+        p.stamina = Math.min(100, p.stamina + 15 * dt);
+      let speed = input.crouch ? 2.4 : input.aim ? 2.8 : sprinting ? 6.8 : 4.3;
+      let targetX =
+          ((-Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) / len) * speed,
+        targetZ = ((-Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) / len) * speed;
+      if (sliding) {
+        const age = 1 - (p.slideUntil - this.time) / 0.8,
+          slideSpeed = 9.2 - age * 4.5;
+        targetX = p.slideX * slideSpeed;
+        targetZ = p.slideZ * slideSpeed;
+      }
+      const alpha = 1 - Math.exp(-(moving || sliding ? 14 : 20) * dt);
+      p.vx += (targetX - p.vx) * alpha;
+      p.vz += (targetZ - p.vz) * alpha;
+      const dx = p.vx * dt,
+        dz = p.vz * dt;
+      if (!blocked(p.x + dx, p.z, 0.4, d.arena.cover, d.arena.bounds))
         p.x += dx;
-      if (
-        !blocked(
-          p.x,
-          p.z + dz,
-          0.4,
-          this.duel.arena.cover,
-          this.duel.arena.bounds,
-        )
-      )
+      else {
+        p.vx = 0;
+        if (sliding) p.slideUntil = this.time;
+      }
+      if (!blocked(p.x, p.z + dz, 0.4, d.arena.cover, d.arena.bounds))
         p.z += dz;
-      if (input.jump && p.y <= 0) p.vy = 5.6;
+      else {
+        p.vz = 0;
+        if (sliding) p.slideUntil = this.time;
+      }
+      p.eyeHeight +=
+        ((sliding ? 0.78 : input.crouch ? 1 : 1.5) - p.eyeHeight) *
+        (1 - Math.exp(-16 * dt));
+      const targetLean = !sprinting && !sliding ? input.lean || 0 : 0;
+      p.lean += (targetLean - p.lean) * (1 - Math.exp(-12 * dt));
+      p.sprinting = !!sprinting;
+      if (input.jump && p.y <= 0) {
+        p.vy = 5.6;
+        p.slideUntil = this.time;
+      }
       p.vy -= 15 * dt;
       p.y = Math.max(0, p.y + p.vy * dt);
       if (p.y === 0) p.vy = 0;
@@ -353,6 +452,11 @@ export class Match {
       duel: this.duel,
       result: this.result,
       skins: this.skins,
+      names: {
+        w: this.people.w ? this.names.w : "BOT",
+        b: this.people.b ? this.names.b : "BOT",
+      },
+      chat: this.chat,
       people: {
         w: this.people.w ? "PLAYER" : "BOT",
         b: this.people.b ? "PLAYER" : "BOT",

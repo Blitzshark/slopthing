@@ -10,50 +10,50 @@ async function connect(url, data) {
   ws.send(JSON.stringify(data));
   return { ws, data: JSON.parse((await next)[0]) };
 }
-test("HTTP assets, shared public expeditions, private codes, and input ownership", async () => {
+test("Couch Combat assets, public matching, private codes, solo isolation and input ownership", async () => {
   const app = createGameServer({ autoTick: false });
   app.server.listen(0, "127.0.0.1");
   await once(app.server, "listening");
-  const base = "http://127.0.0.1:" + app.server.address().port;
+  const base = "http://127.0.0.1:" + app.server.address().port,
+    ws = base.replace("http", "ws");
   try {
     assert.equal(
       (await (await fetch(base + "/health")).json()).game,
-      "Returned",
+      "Couch Combat",
     );
     for (const path of [
       "/",
+      "/couch/game.js",
+      "/couch/view.js",
+      "/couch/shared.js",
+      "/vendor/three.js",
+    ])
+      assert.equal((await fetch(base + path)).status, 200);
+    for (const path of [
+      "/game.js",
       "/facility-world.js",
       "/assets/returned_monster_animated.glb",
-      "/assets/kit_flashlight.glb",
-      "/assets/returned_locker.glb",
+      "/../server.js",
     ])
-      assert.equal((await fetch(base + path)).status, 200, path);
-    for (const path of ["/hunt.js", "/hunt-world.js", "/assets/hunter_rpg.glb"])
-      assert.equal((await fetch(base + path)).status, 404, path);
-    const a = await connect(base.replace("http", "ws"), {
-        type: "join",
-        name: "A",
-      }),
-      b = await connect(base.replace("http", "ws"), {
-        type: "join",
-        name: "B",
-      });
+      assert.equal((await fetch(base + path)).status, 404);
+    const a = await connect(ws, { type: "join", name: "Alice" }),
+      b = await connect(ws, { type: "join", name: "Bob" });
     assert.equal(a.data.code, b.data.code);
-    const c = await connect(base.replace("http", "ws"), {
-      type: "join",
-      private: true,
-    });
+    const c = await connect(ws, { type: "join", private: true }),
+      d = await connect(ws, { type: "join", room: c.data.code });
+    assert.equal(c.data.code, d.data.code);
     assert.notEqual(a.data.code, c.data.code);
-    const r = app.rooms.get(a.data.code);
-    assert.equal(r.players.size, 5);
-    assert.equal([...r.players.values()].filter((p) => !p.bot).length, 2);
-    b.ws.send(JSON.stringify({ type: "input", id: a.data.id, x: 1 }));
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(r.players.get(a.data.id).input.x, undefined);
-    assert.equal(r.players.get(b.data.id).input.x, 1);
-    a.ws.close();
-    b.ws.close();
-    c.ws.close();
+    const s = await connect(ws, { type: "join", solo: true });
+    assert.notEqual(s.data.code, a.data.code);
+    assert.equal(app.rooms.get(s.data.code).players.size, 1);
+    const p = app.rooms.get(a.data.code).players.get(a.data.id),
+      other = app.rooms.get(a.data.code).players.get(b.data.id);
+    a.ws.send(
+      JSON.stringify({ type: "input", id: b.data.id, x: 1, z: 0, yaw: 0 }),
+    );
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(p.input.x, 1);
+    assert.equal(other.input.x, undefined);
   } finally {
     await app.close();
   }

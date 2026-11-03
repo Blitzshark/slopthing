@@ -1,38 +1,26 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { Facility } from "./facility.js";
-const root = new URL(".", import.meta.url),
-  manifest = JSON.parse(
-    readFileSync(new URL("public/assets/returned-manifest.json", root)),
-  );
+import { Couch } from "./couch.js";
+const root = new URL(".", import.meta.url);
 export function createGameServer({ autoTick = true } = {}) {
   const rooms = new Map(),
     clients = new Map(),
     files = new Map([
-      ["/", "public/index.html"],
-      ["/credits", "public/credits.html"],
-      ["/assets/manifest.json", "public/assets/returned-manifest.json"],
+      ["/", "public/couch/index.html"],
       ...[
         "game.js",
-        "bindings.js",
-        "scene.js",
-        "assets.js",
-        "rig.js",
-        "bake.js",
-        "hands.js",
-        "hand-viewmodel.js",
-        "facility-world.js",
+        "view.js",
+        "shared.js",
         "style.css",
-      ].map((f) => ["/" + f, "public/" + f]),
+        "heading.ttf",
+        "body.ttf",
+      ].map((f) => ["/couch/" + f, "public/couch/" + f]),
       ["/vendor/three.js", "node_modules/three/build/three.module.js"],
       ["/vendor/three.core.js", "node_modules/three/build/three.core.js"],
     ]);
-  for (const a of manifest)
-    files.set("/assets/" + a.file, "public/assets/" + a.file);
   const server = createServer(async (req, res) => {
     const path = req.url?.split("?")[0];
     if (path === "/favicon.ico") {
@@ -47,8 +35,8 @@ export function createGameServer({ autoTick = true } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Returned",
-          version: "13.1.0",
+          game: "Couch Combat",
+          version: "14.0.0",
           rooms: rooms.size,
         }),
       );
@@ -75,12 +63,16 @@ export function createGameServer({ autoTick = true } = {}) {
             ? "text/css"
             : file.endsWith(".json")
               ? "application/json"
-              : file.endsWith(".glb")
-                ? "model/gltf-binary"
-                : "text/javascript",
-        "Cache-Control": file.endsWith(".glb")
+              : file.endsWith(".ttf")
+                ? "font/ttf"
+                : file.endsWith(".glb")
+                  ? "model/gltf-binary"
+                  : "text/javascript",
+        "Cache-Control": file.endsWith(".ttf")
           ? "public, max-age=86400"
-          : "no-store",
+          : file.endsWith(".glb")
+            ? "public, max-age=86400"
+            : "no-store",
         "X-Content-Type-Options": "nosniff",
       });
       res.end(b);
@@ -112,32 +104,29 @@ export function createGameServer({ autoTick = true } = {}) {
         const m = JSON.parse(raw);
         if (m.type === "join" && !s.room) {
           let room;
-          if (m.room) {
+          if (m.room && !m.solo) {
             room = rooms.get(String(m.room).trim().toUpperCase());
-            if (!room)
-              throw Error("Room not found. Check the expedition code.");
+            if (!room) throw Error("Room not found. Check the room code.");
           } else if (!m.private) {
             const available = [...rooms.values()].filter(
               (r) =>
                 !r.private &&
-                [...r.players.values()].filter((p) => !p.bot).length < 5,
+                !r.solo &&
+                [...r.players.values()].filter((p) => !p.bot).length < 4,
             );
-            room =
-              available.find((r) => r.phase === "waiting") ||
-              available.find((r) =>
-                [...r.players.values()].some(
-                  (p) => p.bot && p.role === "survivor" && p.alive && !p.down,
-                ),
-              );
+            room = available.find((r) => r.phase === "waiting") || available[0];
           }
-          if (!room) {
+          if (!room || m.solo) {
             if (rooms.size >= 8)
-              throw Error("All expeditions are full. Try again shortly.");
-            room = new Facility(randomBytes(3).toString("hex").toUpperCase());
+              throw Error("All rooms are full. Try again shortly.");
+            room = new Couch(randomBytes(3).toString("hex").toUpperCase(), {
+              solo: !!m.solo,
+              map: m.map,
+            });
             room.private = !!m.private;
             rooms.set(room.code, room);
           }
-          room.join(s.id, m.name);
+          room.join(s.id, m.name, m.character);
           s.room = room;
           send(ws, { type: "joined", id: s.id, code: room.code });
           send(ws, { type: "state", ...room.snapshot(s.id), events: [] });
@@ -147,6 +136,7 @@ export function createGameServer({ autoTick = true } = {}) {
         const p = s.room.players.get(s.id);
         if (m.type === "input") s.room.input(p, m);
         if (m.type === "action") s.room.action(p, m);
+        if (m.type === "upgrade") s.room.choose(p, m.choice);
       } catch (e) {
         send(ws, { type: "error", message: e.message || "Request failed." });
       }
@@ -169,7 +159,7 @@ export function createGameServer({ autoTick = true } = {}) {
         for (const [ws, s] of clients)
           if (s.room === r) {
             const state = r.snapshot(s.id);
-            delete state.map;
+
             send(ws, {
               type: "state",
               ...state,
@@ -200,6 +190,6 @@ export function createGameServer({ autoTick = true } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const app = createGameServer();
   app.server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Returned listening"),
+    console.log("Couch Combat listening"),
   );
 }

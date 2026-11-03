@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1"
+    />
+    <meta name="theme-color" content="#eee9dd" />
+    <title>Couch Combat · The Living Room Brawler</title>
+    <link rel="stylesheet" href="/couch/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three.js" } }
+    </script>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="vignette"></div>
+    <section id="menu">
+      <header>
+        <a class="wordmark" href="/">CC<span>COUCH COMBAT</span></a
+        ><span class="edition">PROPERTY DAMAGE, PERSONALISED.</span
+        ><button id="settings">SETTINGS <span>↗</span></button>
+      </header>
+      <div class="hero">
+        <div class="eyebrow"><i></i> THE LIVING ROOM BRAWLER</div>
+        <h1>Make yourself<br />at <em>home.</em></h1>
+        <p>
+          Pick a fight. Pick up the furniture.<br />Try to finish before Mom
+          gets home.
+        </p>
+        <div class="select-label">01 / CHOOSE YOUR HOUSEHOLD MENACE</div>
+        <div id="characters"></div>
+        <div class="character-note" id="characterNote"></div>
+      </div>
+      <aside class="play-panel">
+        <div class="panel-top">
+          <span>TONIGHT’S ARENA</span><span>01 — 03</span>
+        </div>
+        <div class="room-picker">
+          <button id="previous" aria-label="Previous room">←</button>
+          <div>
+            <small id="mapTag"></small>
+            <h2 id="mapName"></h2>
+          </div>
+          <button id="next" aria-label="Next room">→</button>
+        </div>
+        <p id="mapDescription"></p>
+        <div class="rule"></div>
+        <label for="name">YOUR NAME</label
+        ><input
+          id="name"
+          maxlength="18"
+          placeholder="Enter a name"
+          autocomplete="nickname"
+        /><button class="main-button" id="play">
+          START A RUCKUS <span>↗</span>
+        </button>
+        <div class="secondary-row">
+          <button id="private">HOST FRIENDS</button
+          ><button id="solo">SOLO CAMPAIGN</button>
+        </div>
+        <div class="join">
+          <input
+            id="code"
+            placeholder="ROOM CODE"
+            maxlength="6"
+            aria-label="Room code"
+          /><button id="join">JOIN →</button>
+        </div>
+        <div class="panel-footer">
+          <i></i> UP TO 4 PLAYERS · BOTS FILL EMPTY SEATS
+        </div>
+      </aside>
+      <footer>
+        <span>EVERYTHING IS A WEAPON. <b>YES, THE CHAIR TOO.</b></span
+        ><button id="how">HOW TO PLAY ↓</button
+        ><span>VOL. 01 / HOUSE RULES</span>
+      </footer>
+    </section>
+    <section id="hud" class="hidden">
+      <div class="hud-top">
+        <div>
+          <span class="eyebrow" id="mode">HOUSE RULES</span>
+          <h2 id="roomTitle"></h2>
+          <button id="copy">ROOM <b id="roomCode"></b> ⧉</button>
+        </div>
+        <div class="time">
+          <small id="phaseLabel">ROUND 01</small
+          ><strong id="timer">2:00</strong>
+        </div>
+        <button id="leave">LEAVE ↗</button>
+      </div>
+      <div id="boss" class="hidden">
+        <div>FR1DG3 <span id="bossPhase"></span></div>
+        <progress id="bossHealth" max="500" value="500"></progress
+        ><small id="bossAttack"></small>
+      </div>
+      <div id="announcement"></div>
+      <div id="scoreboard"></div>
+      <div id="crosshair">+</div>
+      <div id="target"></div>
+      <div class="hud-bottom">
+        <div class="vitals">
+          <small id="playerName"></small>
+          <div class="health-label">HEALTH <b id="healthNumber">100</b></div>
+          <progress id="health" max="100" value="100"></progress
+          ><progress id="stamina" max="100" value="100"></progress
+          ><small id="suspicion"></small>
+        </div>
+        <div class="held">
+          <small id="heldName">EMPTY HANDS</small>
+          <div id="controls">E GRAB / DROP　 LMB THROW　 RMB SHOVE</div>
+          <progress id="charge" max="1" value="0"></progress>
+        </div>
+        <button id="inSettings">SETTINGS</button>
+      </div>
+      <div id="feed"></div>
+      <div id="touch">
+        <div class="dpad">
+          <button data-move="up">↑</button><button data-move="left">←</button
+          ><button data-move="down">↓</button
+          ><button data-move="right">→</button>
+        </div>
+        <div>
+          <button data-action="grab">GRAB</button
+          ><button data-action="throw">THROW</button
+          ><button data-action="shove">SHOVE</button
+          ><button data-action="jump">JUMP</button
+          ><button data-action="trap">TRAP</button>
+        </div>
+      </div>
+    </section>
+    <dialog id="help">
+      <button class="close">✕</button>
+      <div class="eyebrow">THE HOUSE RULES</div>
+      <h2>A little friendly destruction.</h2>
+      <p>
+        Move with WASD. Drag the scene or click to capture your mouse. Pick up
+        nearby objects, hold fire to charge a throw, and use furniture as cover.
+        A shove buys you space. Heavy objects hit harder but slow you down.
+      </p>
+      <p>
+        <b>Multiplayer:</b> rack up knockouts for two minutes, then survive
+        Mom’s inspection. Stay quiet, move away from her, and distract her with
+        throws. The last player caught wins; the knockout score breaks a timeout
+        tie.
+      </p>
+      <p>
+        <b>Solo:</b> clear two rooms of possessed appliances, choose an upgrade
+        between rooms, then defeat FR1DG3. Dodge groceries and throw at its
+        exposed coils when its doors open.
+      </p>
+      <h3>CONTROLS</h3>
+      <div id="bindings"></div>
+      <div class="setting">
+        <label>LOW GRAPHICS <input id="low" type="checkbox" /></label
+        ><label>SOUND <input id="sound" type="checkbox" checked /></label>
+      </div>
+      <button id="reset">RESET KEYBINDS</button>
+      <p class="fine">
+        Choose a binding, then press a key or mouse button. Escape cancels. V
+        switches first / third person. No walking screen shake.
+      </p>
+    </dialog>
+    <dialog id="upgrade">
+      <div class="eyebrow">ROOM CLEAR</div>
+      <h2>A questionable improvement.</h2>
+      <p>Choose one upgrade for the rest of this run.</p>
+      <div id="upgradeCards"></div>
+    </dialog>
+    <div id="error" role="alert"></div>
+    <script type="module" src="/couch/game.js"></script>
+  </body>
+</html>

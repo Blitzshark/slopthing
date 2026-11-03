@@ -1,6 +1,6 @@
 {
-  "name": "returned",
-  "version": "13.1.0",
+  "name": "couch-combat",
+  "version": "14.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
+    "cannon-es": "0.20.0",
     "three": "0.180.0",
     "ws": "8.22.0"
   }

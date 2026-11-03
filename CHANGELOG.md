@@ -1,3 +1,14 @@
+# 14.0.0 — Couch Combat
+
+- Replaced the active horror game with a multiplayer household physics brawler.
+- Added four characters with different weight, speed, throw strength, and passives.
+- Added public matching, private room codes, bot filling, charged throws, shoves, stamina, jumping/crouching, physical impact damage, breakable props, debris, and articulated knockout ragdolls.
+- Added kitchen, garage and backyard rooms with marked trap stations and slippery floor effects.
+- Added two-minute rounds, respawning knockouts, and Mom’s Home elimination with suspicion, cover, pursuit, and a shrinking safe area.
+- Added a three-room solo run, three appliance enemies, run upgrades, and a three-phase fridge boss.
+- Added a live 3D menu, local fonts, keyboard/mouse rebinding, first/third-person cameras, touch controls, low graphics and synthesized effects.
+- This first playable build uses stylised procedural assets and destructible movable props; structural surfaces remain stable.
+
 # 13.1.0 — Facility expansion and motion
 
 - Replaced the flashlight viewmodel with the supplied Nouri Mohamed forearm and an authored grip. Added the supplied 3Dexter flashlight, radios, key, padlock, and decorative knife with embedded textures.

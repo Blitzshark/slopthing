@@ -65,3 +65,30 @@ test("all six uploaded chess pieces and the king skin have finite, grounded geom
     }
   }
 });
+
+test("custom industrial and alien arenas lead a six-theme rotation without blocking spawn routes", () => {
+  const names = Array.from({ length: 6 }, (_, i) => createArena(i, 42).name);
+  assert.equal(names[0], "Dockyard 07");
+  assert.match(names[1], /Alien Badlands/);
+  assert.equal(new Set(names).size, 6);
+  const alien = createArena(1, 42);
+  assert.ok(alien.cover.every((c) => c[6] === "rock"));
+  assert.equal(alien.bounds.x * alien.bounds.z * 4, 1584);
+});
+test("alien boulders use rounded movement and ray collision instead of invisible box corners", () => {
+  const rocks = [[0, 0, 0, 4, 4, 4, "rock"]],
+    bounds = { x: 18, z: 22 };
+  assert.equal(blocked(0, 0, 0, rocks, bounds), true);
+  assert.equal(blocked(1.8, 1.8, 0, rocks, bounds), false);
+  const hit = wallDistance(
+    { x: 1.9, y: 2, z: 5 },
+    { x: 0, y: 0, z: -1 },
+    10,
+    rocks,
+  );
+  assert.ok(Math.abs(hit - (5 - Math.sqrt(4 - 1.9 ** 2))) < 1e-8);
+  assert.equal(
+    wallDistance({ x: 2.1, y: 2, z: 5 }, { x: 0, y: 0, z: -1 }, 10, rocks),
+    10,
+  );
+});

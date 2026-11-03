@@ -20,6 +20,7 @@ test("serves only the new chess game and synchronizes two authenticated-by-seat 
   for (const path of [
     "/",
     "/game.js",
+    "/arena-environments.js",
     "/fps-hands.js",
     "/vendor/skeleton.js",
     "/models/fps/arms.json",

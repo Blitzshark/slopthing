@@ -1,3 +1,11 @@
+# 5.3.0 — Industrial dockyard and alien badlands
+
+- Added original Dockyard 07 and Vesper / Alien Badlands arenas at the front of the six-theme rotation.
+- Added container lanes, cranes, industrial fixtures and skyline; authored alien rock materials, boulders, distant terrain, mineral veins, crystals and planets.
+- Added rounded collision and shot obstruction for alien boulders, with shared bot navigation and safe spawn routes.
+- Batched static geometry and cleaned up environment textures/materials between maps; Low reduces particles and disables shadows.
+- Supplied map archives and the CGTrader page remained inaccessible; these environments are custom replacements rather than imports.
+
 # 5.2.0 — Restored hands, moving pieces, and larger themed arenas
 
 - Corrected Tung Tung's facing and added five piece-specific model skins with armour, shields, halos, clockwork, and crystals.

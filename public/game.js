@@ -1,4 +1,5 @@
 import * as T from "three";
+import { buildCustomArena, disposeEnvironment } from "./arena-environments.js";
 import { loadFPSHands } from "./fps-hands.js";
 import { PIECES, SKINS, validSkins } from "./rules.js";
 import { piece, weapon, viewmodel, loadWeapons, loadSkins } from "./models.js";
@@ -136,17 +137,16 @@ let arenaId = null;
 function buildArena(arena) {
   if (!arena || arenaId === arena.id) return;
   arenaId = arena.id;
-  const skies = [0x7b938d, 0x252b35, 0x1c3e3a, 0x0c162e];
+  const skies = [0x7b938d, 0x252b35, 0x1c3e3a, 0x0c162e, 0x617079, 0x353148];
   scene.background.setHex(skies[arena.theme]);
   scene.fog.color.setHex(skies[arena.theme]);
   scene.fog.density = 0.009;
-  sun.color.setHex([0xfff2d7, 0xffd095, 0xd8f1df, 0xbed4ff][arena.theme]);
+  sun.color.setHex(
+    [0xfff2d7, 0xffd095, 0xd8f1df, 0xbed4ff, 0xf5d5a2, 0xe7c5e8][arena.theme],
+  );
   sun.intensity = arena.theme === 3 ? 2.4 : 4;
-  arenaCover.traverse((o) => {
-    o.geometry?.dispose();
-    if (o.isMesh) o.material.dispose();
-  });
-  arenaCover.clear();
+  disposeEnvironment(arenaCover);
+  if (buildCustomArena(arenaCover, arena, low)) return;
   const bx = arena.bounds.x,
     bz = arena.bounds.z;
   box(

@@ -49,3 +49,11 @@ Drag the chessboard to orbit, scroll/pinch to zoom, and right-drag or Shift-drag
 The duel arenas are now **36 × 44 metres**, about three times the original floor area, with farther spawn points, side routes and additional cover. Courtyard planters, foundry pipework, archive shelves/books, and moonlit crystals distinguish the environments; each theme also has its own sky and lighting. Collision, shots and bot routes continue to share the server layout.
 
 First-person combat restores the exact old gun-game JSON assets: J-Toastie's rigged arms, Glock and AKM, Quaternius's sniper, and J-Toastie's FPS-pack shotgun. Original skeletal cloning, bone retargeting, fixed-length arm IK, grip profiles, reload poses and pistol slide cycling are reused/adapted for chess loadouts. They load locally using the original compressed files. `assets/source/restored-fps-manifest.json` records byte hashes and original commit paths. No procedural capsule arms are used after the rig assets finish loading. Walking adds no camera shake or weapon bob.
+
+## Custom industrial and alien arenas (5.3.0)
+
+**Dockyard 07** and **Vesper / Alien Badlands** lead the six-theme duel rotation. These are original procedural environments: all three supplied map ZIPs exceeded the attachment transfer limit, and the CGTrader download page returned HTTP 403. Their geometry/textures could not be imported. No third-party map import is claimed.
+
+Dockyard 07 uses cargo-container lanes, loading markings, overhead crane beams/hooks, corrugated walls, pipes, lamps and an exterior factory skyline. Vesper uses original shader-based rock/dust materials, rounded boulder cover, displaced distant terrain, cliffs, mineral veins, crystals, drifting particles, a ringed planet and a moon. The flat combat shelf keeps movement and aiming stable; elevated terrain is scenery beyond the arena boundary. Boulder movement and shot obstruction use rounded ellipsoid collision, while industrial cover uses box collision. Layouts remain shared between players and bots.
+
+Both maps use the existing 36 × 44 metre bounds and seeded cover variations. Static meshes sharing materials are batched to reduce draw calls. Low graphics disables shadows and reduces particle counts. The environment module generates textures/material detail locally and releases geometry, materials and label textures when switching maps.

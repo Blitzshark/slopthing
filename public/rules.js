@@ -84,15 +84,38 @@ export function blocked(
   return (
     Math.abs(x) > bounds.x - r ||
     Math.abs(z) > bounds.z - r ||
-    cover.some(
-      ([cx, , cz, w, , d]) =>
-        Math.abs(x - cx) < w / 2 + r && Math.abs(z - cz) < d / 2 + r,
+    cover.some(([cx, , cz, w, , d, shape]) =>
+      shape === "rock"
+        ? ((x - cx) / (w / 2 + r)) ** 2 + ((z - cz) / (d / 2 + r)) ** 2 < 1
+        : Math.abs(x - cx) < w / 2 + r && Math.abs(z - cz) < d / 2 + r,
     )
   );
 }
 export function wallDistance(origin, dir, max = 100, cover = COVER) {
   let nearest = max;
-  for (const [cx, cy, cz, w, h, d] of cover) {
+  for (const [cx, cy, cz, w, h, d, shape] of cover) {
+    if (shape === "rock") {
+      const ox = (origin.x - cx) / (w / 2),
+        oy = (origin.y - cy - h / 2) / (h / 2),
+        oz = (origin.z - cz) / (d / 2),
+        dx = dir.x / (w / 2),
+        dy = dir.y / (h / 2),
+        dz = dir.z / (d / 2),
+        a = dx * dx + dy * dy + dz * dz,
+        b = 2 * (ox * dx + oy * dy + oz * dz),
+        c = ox * ox + oy * oy + oz * oz - 1,
+        disc = b * b - 4 * a * c;
+      if (c <= 0) {
+        nearest = 0;
+        continue;
+      }
+      if (a > 0 && disc >= 0) {
+        const t = (-b - Math.sqrt(disc)) / (2 * a);
+        if (t >= 0 && t <= max) nearest = Math.min(nearest, t);
+      }
+      continue;
+    }
+
     let lo = 0,
       hi = max;
     for (const [o, v, mn, mx] of [
@@ -288,8 +311,39 @@ export function createArena(index, seed) {
         [-7, 0, 1.4, 1.1, 3],
       ],
     },
+    {
+      name: "Dockyard 07",
+      floor: 0x61645d,
+      coverColor: 0x536b73,
+      accent: 0xd5aa50,
+      layout: [
+        [-5, -6, 5, 2.8, 2.2],
+        [5, 6, 5, 2.8, 2.2],
+        [-4, 3, 2.5, 1.2, 2],
+        [4, -3, 2.5, 1.2, 2],
+        [0, 0, 2.3, 2.7, 3],
+        [-7, -1, 1.4, 2.3, 3],
+        [7, 1, 1.4, 2.3, 3],
+      ],
+    },
+    {
+      name: "Vesper / Alien Badlands",
+      floor: 0x695d6c,
+      coverColor: 0x6f566a,
+      accent: 0x95e5db,
+      layout: [
+        [-5, -6, 3, 3, 3],
+        [5, 6, 3, 3, 3],
+        [-3, 3, 2.3, 1.25, 2.2],
+        [3, -3, 2.3, 1.25, 2.2],
+        [0, 0, 3, 2.8, 2.4],
+        [-7, 0, 1.8, 3.8, 2.6],
+        [7, 0, 1.8, 3.8, 2.6],
+      ],
+    },
   ];
-  const base = variants[index % variants.length];
+  const theme = [4, 5, 0, 1, 2, 3][index % variants.length];
+  const base = variants[theme];
   let n = seed >>> 0;
   const random = () => {
     n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
@@ -307,9 +361,10 @@ export function createArena(index, seed) {
   for (const side of [-1, 1])
     for (const z of [-12, -5, 5, 12])
       cover.push([side * 13.5, 0, z, 2.3, z === 5 ? 1.15 : 2.6, 3.8]);
+  if (theme === 5) for (const c of cover) c.push("rock");
   return {
     bounds: { x: 18, z: 22 },
-    theme: index % 4,
+    theme,
     id: index + "-" + seed,
     name: base.name,
     floor: base.floor,

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Match } from "../battle.js";
-import { PIECES, blocked } from "../public/rules.js";
+import { PIECES, blocked, COVER } from "../public/rules.js";
 const capture = () => {
   const m = new Match("TEST", () => 0.5);
   m.people = { w: true, b: true };
@@ -60,6 +60,7 @@ test("all six pieces have distinct loadouts; shots respect cover and magazines r
   m.time = m.duel.start;
   const p = m.duel.players.w,
     q = m.duel.players.b;
+  m.duel.arena.cover = COVER;
   p.x = q.x = 4;
   p.z = 10;
   q.z = -10;
@@ -86,7 +87,7 @@ test("movement is bounded and stale inputs expire; timeout favors the healthier 
     m.input("w", { forward: 1, strafe: 1, yaw: 0 });
     m.tick();
   }
-  assert.ok(!blocked(p.x, p.z));
+  assert.ok(!blocked(p.x, p.z, 0.4, m.duel.arena.cover, m.duel.arena.bounds));
   m.duel.players.w.health = 90;
   m.duel.players.b.health = 10;
   m.time = m.duel.end;
@@ -103,7 +104,7 @@ test("bot backfill plays board turns and moves around arena cover", () => {
   const d = capture();
   d.people.b = null;
   for (let i = 0; i < 350; i++) d.tick();
-  assert.ok(d.duel.players.b.z > -10);
+  assert.ok(d.duel.players.b.z > -18);
 });
 test("each piece fires its own weapon with visible shot events and enforced fire rate", () => {
   for (const type of Object.keys(PIECES)) {
@@ -113,6 +114,7 @@ test("each piece fires its own weapon with visible shot events and enforced fire
       q = m.duel.players.b;
     p.type = type;
     p.ammo = PIECES[type].mag;
+    m.duel.arena.cover = [];
     p.x = q.x = 8;
     p.z = 10;
     q.z = -10;

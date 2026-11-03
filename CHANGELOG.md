@@ -1,3 +1,12 @@
+# 5.2.0 — Restored hands, moving pieces, and larger themed arenas
+
+- Corrected Tung Tung's facing and added five piece-specific model skins with armour, shields, halos, clockwork, and crystals.
+- Restored original shooter hand/weapon assets and adapted its skeletal retargeting, arm IK, grip profiles, reload poses and pistol slide cycling.
+- Animated board moves, knight arcs, castling, and piece removal.
+- Added board orbit, pan, scroll/pinch zoom, Reset View, and drag-safe square selection.
+- Expanded duel arenas to 36 × 44 metres with extra cover/side routes and distinct courtyard, foundry, archive and moonlit scenery and lighting.
+- Kept original asset hashes/provenance and gzip transfers; skins remain cosmetic.
+
 # 5.1.0 — First-person duels, varied arenas, and piece skins
 
 - Gunfights now start in first person with weapon/hands visible and restore the board camera afterward. V remains available as a camera toggle.

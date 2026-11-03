@@ -64,7 +64,7 @@ export class Match {
           type,
           x: side === "w" ? -2 : 2,
           y: 0,
-          z: side === "w" ? 10 : -10,
+          z: side === "w" ? 18 : -18,
           vy: 0,
           yaw: side === "w" ? 0 : Math.PI,
           pitch: 0,
@@ -137,7 +137,14 @@ export class Match {
         !p.route ||
         Math.hypot(p.route.x - p.x, p.route.z - p.z) < 0.4
       ) {
-        p.route = pathStep(p.x, p.z, enemy.x, enemy.z, this.duel.arena.cover);
+        p.route = pathStep(
+          p.x,
+          p.z,
+          enemy.x,
+          enemy.z,
+          this.duel.arena.cover,
+          this.duel.arena.bounds,
+        );
         p.routeAt = this.time + 0.7;
       }
       if (p.route) {
@@ -284,8 +291,26 @@ export class Match {
       let dx =
           ((-Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) / len) * speed * dt,
         dz = ((-Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) / len) * speed * dt;
-      if (!blocked(p.x + dx, p.z, 0.4, this.duel.arena.cover)) p.x += dx;
-      if (!blocked(p.x, p.z + dz, 0.4, this.duel.arena.cover)) p.z += dz;
+      if (
+        !blocked(
+          p.x + dx,
+          p.z,
+          0.4,
+          this.duel.arena.cover,
+          this.duel.arena.bounds,
+        )
+      )
+        p.x += dx;
+      if (
+        !blocked(
+          p.x,
+          p.z + dz,
+          0.4,
+          this.duel.arena.cover,
+          this.duel.arena.bounds,
+        )
+      )
+        p.z += dz;
       if (input.jump && p.y <= 0) p.vy = 5.6;
       p.vy -= 15 * dt;
       p.y = Math.max(0, p.y + p.vy * dt);

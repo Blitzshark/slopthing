@@ -643,3 +643,24 @@ body.fighting #match-panel {
     grid-template-columns: 1fr;
   }
 }
+
+#skin-grid small {
+  font-size: 10px;
+  line-height: 1.5;
+  color: #aababc;
+  min-height: 30px;
+}
+@media (max-width: 650px) {
+  header .actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 220px;
+  }
+  header .brand {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  header {
+    padding: 14px 12px;
+  }
+}

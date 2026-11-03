@@ -13,18 +13,19 @@ import { Match } from "../battle.js";
 test("varied arenas keep spawn points clear, connected and consistent with shot collision", () => {
   for (let i = 0; i < 32; i++) {
     const a = createArena(i, i * 913 + 45);
-    assert.ok(!blocked(-2, 10, 0.4, a.cover));
-    assert.ok(!blocked(2, -10, 0.4, a.cover));
-    assert.ok(pathStep(-2, 10, 2, -10, a.cover));
+    assert.ok(!blocked(-2, 18, 0.4, a.cover, a.bounds));
+    assert.ok(!blocked(2, -18, 0.4, a.cover, a.bounds));
+    assert.ok(pathStep(-2, 18, 2, -18, a.cover, a.bounds));
     const [x, y, z, w, h, d] = a.cover[0];
-    assert.equal(
-      wallDistance(
-        { x, y: h / 2, z: z + d / 2 + 2 },
-        { x: 0, y: 0, z: -1 },
-        10,
-        a.cover,
-      ),
-      2,
+    assert.ok(
+      Math.abs(
+        wallDistance(
+          { x, y: h / 2, z: z + d / 2 + 2 },
+          { x: 0, y: 0, z: -1 },
+          10,
+          a.cover,
+        ) - 2,
+      ) < 1e-8,
     );
     assert.notEqual(a.name, createArena(i + 1, i).name);
   }

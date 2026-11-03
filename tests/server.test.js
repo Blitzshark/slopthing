@@ -20,12 +20,18 @@ test("serves only the new chess game and synchronizes two authenticated-by-seat 
   for (const path of [
     "/",
     "/game.js",
+    "/fps-hands.js",
+    "/vendor/skeleton.js",
+    "/models/fps/arms.json",
     "/models.js",
     "/rules.js",
     "/vendor/three.js",
     "/models/guns/pistol.json",
   ])
     assert.equal((await fetch(base + path)).status, 200);
+  const legacy = await fetch(base + "/models/fps/arms.json");
+  assert.equal(legacy.headers.get("content-encoding"), "gzip");
+  assert.equal((await legacy.json()).object.userData.author, "J-Toastie");
   for (const path of ["/gestures.js", "/api/signin", "/.env", "/../battle.js"])
     assert.equal((await fetch(base + path)).status, 404);
   assert.equal(

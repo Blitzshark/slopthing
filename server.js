@@ -18,7 +18,7 @@ export function createGameServer() {
         JSON.stringify({
           ok: true,
           game: "Checkfire",
-          version: "5.1.0",
+          version: "5.2.0",
           rooms: rooms.size,
         }),
       );
@@ -26,12 +26,24 @@ export function createGameServer() {
     const map = {
       "/": "public/index.html",
       "/vendor/three.js": "node_modules/three/build/three.module.js",
+      "/vendor/skeleton.js":
+        "node_modules/three/examples/jsm/utils/SkeletonUtils.js",
       "/vendor/three.core.js": "node_modules/three/build/three.core.js",
     };
     let file = map[path];
-    if (!file && /^\/(game\.js|models\.js|rules\.js|style\.css)$/.test(path))
+    if (
+      !file &&
+      /^\/(game\.js|models\.js|rules\.js|fps-hands\.js|rig-motion\.js|weapon-poses\.js|reloads\.js|style\.css)$/.test(
+        path,
+      )
+    )
       file = "public" + path;
     if (!file && /^\/models\/chess\/(p|n|b|r|q|k|sahur)\.json$/.test(path))
+      file = "public" + path;
+    if (
+      !file &&
+      /^\/models\/fps\/(arms|glock|akm|sniper|shotgun)\.json$/.test(path)
+    )
       file = "public" + path;
     if (!file && /^\/models\/guns\/(pistol|shotgun)\.json$/.test(path))
       file = "public" + path;
@@ -39,6 +51,10 @@ export function createGameServer() {
       res.writeHead(404);
       return res.end("Not found");
     }
+    const compressed =
+      file.startsWith("public/models/fps/") &&
+      String(req.headers["accept-encoding"] || "").includes("gzip");
+    if (compressed) file += ".gz";
     try {
       const bytes = await readFile(resolve(root, file));
       res.writeHead(200, {
@@ -47,7 +63,10 @@ export function createGameServer() {
           ".js": "text/javascript",
           ".json": "application/json",
           ".css": "text/css",
-        }[extname(file)],
+        }[extname(file.replace(/\.gz$/, ""))],
+        ...(compressed
+          ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" }
+          : {}),
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       });

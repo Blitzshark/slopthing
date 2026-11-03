@@ -30,3 +30,77 @@ test("all six chess pieces, guns and first-person hands have finite visible geom
       assert.ok(triangles >= 3);
     }
 });
+
+test("recovered gun-game viewmodels keep original skinned arms and finite IK through aim/reload", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { loadFPSHands } = await import("../public/fps-hands.js");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (path) => ({
+    ok: true,
+    json: async () =>
+      JSON.parse(readFileSync(new URL("../public" + path, import.meta.url))),
+  });
+  try {
+    await loadFPSHands();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  for (const type of Object.keys(PIECES)) {
+    const root = viewmodel(type, "w"),
+      camera = new T.PerspectiveCamera(55, 1, 0.025, 10);
+    assert.equal(root.userData.originalFPS, true);
+    for (const [aim, reload] of [
+      [0, -1],
+      [1, -1],
+      [0, 0.4],
+    ])
+      root.userData.update(0.016, 20, camera, aim, reload, 19.95);
+    root.updateMatrixWorld(true);
+    let bones = 0;
+    root.traverse((o) => {
+      if (o.isSkinnedMesh) {
+        bones += o.skeleton.bones.length;
+        o.skeleton.update();
+        o.computeBoundingBox();
+      }
+    });
+    assert.ok(bones > 20);
+    assert.ok(
+      new T.Box3()
+        .setFromObject(root)
+        .getSize(new T.Vector3())
+        .toArray()
+        .every(Number.isFinite),
+    );
+  }
+});
+
+test("piece-specific skins change geometry and Tung Tung faces the same forward direction as weapons", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { loadSkins } = await import("../public/models.js");
+  const old = globalThis.fetch;
+  globalThis.fetch = async (path) => ({
+    ok: true,
+    json: async () =>
+      JSON.parse(readFileSync(new URL("../public" + path, import.meta.url))),
+  });
+  try {
+    await loadSkins();
+  } finally {
+    globalThis.fetch = old;
+  }
+  for (const [type, id] of Object.entries({
+    p: "vanguard",
+    n: "charger",
+    b: "oracle",
+    r: "citadel",
+    q: "empress",
+  })) {
+    const base = piece(type, "w"),
+      skin = piece(type, "w", id);
+    assert.ok(skin.children.length > base.children.length, type);
+  }
+  const king = piece("k", "w", "sahur");
+  assert.equal(king.children[0].rotation.y, Math.PI);
+  assert.equal(piece("p", "w", "empress").userData.skin, "classic");
+});

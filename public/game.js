@@ -1,4 +1,5 @@
 import * as T from "three";
+import { loadFPSHands } from "./fps-hands.js";
 import { PIECES, SKINS, validSkins } from "./rules.js";
 import { piece, weapon, viewmodel, loadWeapons, loadSkins } from "./models.js";
 const $ = (id) => document.getElementById(id),
@@ -129,23 +130,41 @@ for (let i = 0; i < 8; i++) {
   label(String.fromCharCode(65 + i), (i - 3.5) * tileSize, 6.05);
   label(String(8 - i), -6.05, (i - 3.5) * tileSize);
 }
-box(arenaRoot, 0, -0.1, 0, 20, 0.2, 26, stone);
-for (const x of [-10.4, 10.4]) {
-  box(arenaRoot, x, 2, 0, 0.8, 4, 27, dark);
-  box(arenaRoot, x, 0.08, 0, 0.8, 0.12, 27, brass);
-}
-for (const z of [-13.4, 13.4]) box(arenaRoot, 0, 2, z, 21, 4, 0.8, dark);
 const arenaCover = new T.Group();
 arenaRoot.add(arenaCover);
 let arenaId = null;
 function buildArena(arena) {
   if (!arena || arenaId === arena.id) return;
   arenaId = arena.id;
+  const skies = [0x7b938d, 0x252b35, 0x1c3e3a, 0x0c162e];
+  scene.background.setHex(skies[arena.theme]);
+  scene.fog.color.setHex(skies[arena.theme]);
+  scene.fog.density = 0.009;
+  sun.color.setHex([0xfff2d7, 0xffd095, 0xd8f1df, 0xbed4ff][arena.theme]);
+  sun.intensity = arena.theme === 3 ? 2.4 : 4;
   arenaCover.traverse((o) => {
     o.geometry?.dispose();
     if (o.isMesh) o.material.dispose();
   });
   arenaCover.clear();
+  const bx = arena.bounds.x,
+    bz = arena.bounds.z;
+  box(
+    arenaCover,
+    0,
+    -0.12,
+    0,
+    bx * 2,
+    0.24,
+    bz * 2,
+    new T.MeshStandardMaterial({ color: arena.floor, roughness: 0.8 }),
+  );
+  for (const x of [-bx - 0.4, bx + 0.4]) {
+    box(arenaCover, x, 2.5, 0, 0.8, 5, bz * 2 + 1, dark.clone());
+    box(arenaCover, x, 0.1, 0, 0.85, 0.15, bz * 2 + 1, brass.clone());
+  }
+  for (const z of [-bz - 0.4, bz + 0.4])
+    box(arenaCover, 0, 2.5, z, bx * 2 + 1, 5, 0.8, dark.clone());
   const surface = new T.MeshStandardMaterial({
       color: arena.coverColor,
       roughness: 0.7,
@@ -157,6 +176,72 @@ function buildArena(arena) {
     });
   for (const [cx, cy, cz, w, h, d] of arena.cover) {
     box(arenaCover, cx, cy + h / 2, cz, w, h, d, surface.clone());
+    if (arena.theme === 0 && h > 2) {
+      for (const sign of [-1, 1])
+        box(
+          arenaCover,
+          cx + sign * w * 0.32,
+          h + 0.35,
+          cz,
+          w * 0.12,
+          0.7,
+          d * 0.8,
+          trim.clone(),
+        );
+      const foliage = new T.Mesh(
+        new T.SphereGeometry(0.5, 10, 8),
+        new T.MeshStandardMaterial({ color: 0x587c59, roughness: 1 }),
+      );
+      foliage.scale.set(w * 0.65, 0.65, d * 0.65);
+      foliage.position.set(cx, h + 0.3, cz);
+      arenaCover.add(foliage);
+    }
+    if (arena.theme === 1) {
+      for (const sign of [-1, 1]) {
+        const pipe = new T.Mesh(
+          new T.CylinderGeometry(0.1, 0.1, h, 12),
+          trim.clone(),
+        );
+        pipe.position.set(cx + sign * w * 0.28, h / 2, cz + d / 2 + 0.09);
+        arenaCover.add(pipe);
+      }
+      for (let z = -d * 0.35; z < d * 0.4; z += 0.6)
+        box(arenaCover, cx, h + 0.1, cz + z, w, 0.08, 0.05, trim.clone());
+    }
+    if (arena.theme === 2) {
+      for (let y = 0.35; y < h; y += 0.6) {
+        for (let j = 0; j < Math.max(2, Math.floor(w / 0.22)); j++)
+          box(
+            arenaCover,
+            cx - w * 0.4 + j * 0.2,
+            y,
+            cz + d / 2 + 0.035,
+            0.13,
+            0.4,
+            0.08,
+            new T.MeshStandardMaterial({
+              color: [0x627d78, 0xa1846a, 0x8180a1, 0xc0b090][j % 4],
+              roughness: 0.8,
+            }),
+          );
+      }
+    }
+    if (arena.theme === 3) {
+      for (const sign of [-1, 1]) {
+        const crystal = new T.Mesh(
+          new T.OctahedronGeometry(0.3),
+          new T.MeshStandardMaterial({
+            color: 0xa4c9df,
+            emissive: 0x355b80,
+            emissiveIntensity: 0.65,
+            roughness: 0.25,
+          }),
+        );
+        crystal.position.set(cx + sign * w * 0.25, h + 0.3, cz);
+        arenaCover.add(crystal);
+      }
+    }
+
     box(
       arenaCover,
       cx,
@@ -172,7 +257,6 @@ function buildArena(arena) {
   }
   surface.dispose();
   trim.dispose();
-  arenaRoot.children.find((o) => o.isMesh)?.material.color.setHex(arena.floor);
 }
 for (const x of [-8.8, 8.8])
   for (const z of [-10, -4, 2, 8]) {
@@ -251,21 +335,29 @@ function skinMenu() {
     row.textContent = data.name;
     const select = document.createElement("select");
     select.dataset.piece = type;
-    for (const skin of SKINS.filter((s) => !s.kingOnly || type === "k")) {
+    for (const skin of SKINS.filter(
+      (s) => (!s.kingOnly || type === "k") && (!s.piece || s.piece === type),
+    )) {
       const option = document.createElement("option");
       option.value = skin.id;
       option.textContent = skin.name;
       select.append(option);
     }
     select.value = localSkins[type];
+    const detail = document.createElement("small");
+    detail.textContent =
+      SKINS.find((s) => s.id === select.value)?.detail || "Cosmetic appearance";
     select.onchange = () => {
       localSkins[type] = select.value;
+      detail.textContent =
+        SKINS.find((s) => s.id === select.value)?.detail ||
+        "Cosmetic appearance";
       localStorage.setItem("checkfire-skins", JSON.stringify(localSkins));
       send({ type: "skins", skins: localSkins });
       boardSignature = "";
       updateBoard(state?.board || preview);
     };
-    row.append(select);
+    row.append(select, detail);
     grid.append(row);
   }
 }
@@ -278,6 +370,30 @@ $("skins").onclick = () => {
   $("skin-menu").showModal();
 };
 $("close-skins").onclick = () => $("skin-menu").close();
+const boardOrbit = {
+  yaw: 0.62,
+  pitch: 0.67,
+  distance: 21,
+  focus: new T.Vector3(0, 1.55, 0),
+};
+let boardDrag = null,
+  boardDraggedUntil = 0;
+const boardPointers = new Map();
+let boardPinch = 0;
+function resetBoardCamera() {
+  boardOrbit.yaw = 0.62 + (color === "b" ? Math.PI : 0);
+  boardOrbit.pitch = 0.67;
+  boardOrbit.distance = 21;
+  boardOrbit.focus.set(0, 1.55, 0);
+}
+const retiredPieces = [];
+function disposeBoardPiece(m) {
+  m.traverse((o) => {
+    o.geometry?.dispose();
+    if (o.isMesh && o.userData.ownedMaterial) o.material.dispose();
+  });
+  boardRoot.remove(m);
+}
 function updateBoard(pieces) {
   const signature = pieces
     .map(
@@ -290,24 +406,55 @@ function updateBoard(pieces) {
     .join();
   if (signature === boardSignature) return;
   boardSignature = signature;
-  for (const m of chessMeshes.values()) {
-    m.traverse((o) => o.geometry?.dispose());
-    boardRoot.remove(m);
-  }
-  chessMeshes.clear();
+  const old = new Map(chessMeshes),
+    next = new Map(),
+    pending = [];
+  const descriptor = (p) =>
+    p.type +
+    p.color +
+    (state?.skins?.[p.color]?.[p.type] || localSkins[p.type]);
   for (const p of pieces) {
-    const m = piece(
-        p.type,
-        p.color,
-        state?.skins?.[p.color]?.[p.type] || localSkins[p.type],
-      ),
-      pos = squarePosition(p.square);
-    m.position.set(pos.x, 1.6, pos.z);
-    m.rotation.y = p.color === "b" ? Math.PI : 0;
-    m.scale.setScalar(0.9);
-    boardRoot.add(m);
-    chessMeshes.set(p.square, m);
+    const m = old.get(p.square);
+    if (m && m.userData.descriptor === descriptor(p)) {
+      next.set(p.square, m);
+      old.delete(p.square);
+    } else pending.push(p);
   }
+  for (const p of pending) {
+    const skin = state?.skins?.[p.color]?.[p.type] || localSkins[p.type],
+      desc = descriptor(p);
+    let entry = [...old].find(([sq, m]) => m.userData.descriptor === desc);
+    let m = entry?.[1];
+    if (m) old.delete(entry[0]);
+    else {
+      m = piece(p.type, p.color, skin);
+      m.userData.descriptor = desc;
+      m.rotation.y = p.color === "b" ? Math.PI : 0;
+      m.scale.setScalar(0.9);
+      boardRoot.add(m);
+      const pos = squarePosition(p.square);
+      m.position.set(pos.x, 1.6, pos.z);
+    }
+    const pos = squarePosition(p.square),
+      target = new T.Vector3(pos.x, 1.6, pos.z);
+    if (entry)
+      m.userData.motion = {
+        from: m.position.clone(),
+        to: target,
+        start: performance.now() / 1000,
+        duration: p.type === "n" ? 0.65 : 0.52,
+        lift: p.type === "n" ? 0.8 : 0.16,
+      };
+    next.set(p.square, m);
+  }
+  for (const m of old.values())
+    retiredPieces.push({
+      root: m,
+      start: performance.now() / 1000,
+      scale: m.scale.x,
+    });
+  chessMeshes.clear();
+  for (const [sq, m] of next) chessMeshes.set(sq, m);
 }
 updateBoard(preview);
 function legalMarkers() {
@@ -370,6 +517,7 @@ function connect() {
     }
     if (data.type === "joined") {
       color = data.color;
+      resetBoardCamera();
       const side = color === "w" ? 1 : -1;
       const boardEye =
         view === "third"
@@ -429,6 +577,10 @@ function connect() {
 $("play").onclick = connect;
 $("camera").onclick = () => {
   view = view === "first" ? "third" : "first";
+  if (state?.phase !== "duel") {
+    boardOrbit.pitch = view === "first" ? 0.3 : 0.67;
+    boardOrbit.distance = view === "first" ? 11 : 21;
+  }
   $("camera").textContent = view.toUpperCase() + " PERSON · V";
 };
 $("quality").onclick = () => {
@@ -451,6 +603,7 @@ function hud() {
   document.body.classList.toggle("fighting", fight);
   for (const id of ["combat", "crosshair", "duel-banner"])
     $(id).hidden = !fight;
+  $("reset-camera").hidden = fight;
   $("touch").hidden = !fight || !matchMedia("(pointer:coarse)").matches;
   $("phase-label").textContent =
     state.phase === "finished" ? "MATCH COMPLETE" : "THE BOARD";
@@ -482,7 +635,7 @@ function hud() {
   $("rematch").disabled = color !== "w" || fight;
   $("help").textContent = fight
     ? "WASD MOVE · SHIFT SPRINT · SPACE JUMP · C CROUCH · CLICK FIRE · R RELOAD · RIGHT CLICK AIM · V CAMERA"
-    : "CLICK PIECE → SQUARE · V FIRST / THIRD PERSON · SHARE YOUR ROOM FOR MULTIPLAYER";
+    : "DRAG ORBIT · SCROLL / PINCH ZOOM · RIGHT DRAG PAN · CLICK PIECE → SQUARE";
   $("connection").textContent = fight
     ? "CAPTURE DUEL / LIVE"
     : "YOU PLAY " + (color === "w" ? "WHITE" : "BLACK");
@@ -535,14 +688,22 @@ function hud() {
         avatars.set(p.color, { root });
       }
       eye.set(me.x, me.y + 1.5, me.z);
-      if (hand) handScene.remove(hand);
+      if (hand) {
+        hand.userData.dispose?.();
+        handScene.remove(hand);
+      }
       hand = viewmodel(me.type, color);
-      hand.scale.setScalar(0.85);
+      hand.scale.setScalar(hand.userData.originalFPS ? 1 : 0.85);
       handScene.add(hand);
       handType = me.type;
       toast("Click the arena to lock your mouse.");
     }
   } else if (wasDuel) {
+    scene.background.setHex(0x111c24);
+    scene.fog.color.setHex(0x111c24);
+    scene.fog.density = 0.018;
+    sun.color.setHex(0xffe0a6);
+    sun.intensity = 4;
     view = boardView;
     $("camera").textContent = view.toUpperCase() + " PERSON · V";
     document.exitPointerLock?.();
@@ -603,6 +764,7 @@ function event(e) {
 const ray = new T.Raycaster(),
   mouse = new T.Vector2();
 canvas.addEventListener("click", (e) => {
+  if (performance.now() < boardDraggedUntil) return;
   if (!joined) return;
   if (state?.phase === "duel") {
     if (e.pointerType !== "touch") {
@@ -632,6 +794,80 @@ canvas.addEventListener("click", (e) => {
   }
   legalMarkers();
 });
+canvas.addEventListener("pointerdown", (e) => {
+  if (state?.phase === "duel") return;
+  boardPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  boardDrag = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    button: e.button,
+    total: 0,
+  };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (state?.phase === "duel" || !boardPointers.has(e.pointerId)) return;
+  const prev = boardPointers.get(e.pointerId),
+    dx = e.clientX - prev.x,
+    dy = e.clientY - prev.y;
+  boardPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (boardDrag) boardDrag.total += Math.abs(dx) + Math.abs(dy);
+  if (boardDrag?.total > 6) boardDraggedUntil = performance.now() + 350;
+  if (boardPointers.size === 2) {
+    const [a, b] = [...boardPointers.values()],
+      length = Math.hypot(a.x - b.x, a.y - b.y);
+    if (boardPinch)
+      boardOrbit.distance = T.MathUtils.clamp(
+        (boardOrbit.distance * boardPinch) / Math.max(1, length),
+        8,
+        35,
+      );
+    boardPinch = length;
+    boardDraggedUntil = performance.now() + 350;
+    return;
+  }
+  if (boardDrag?.button === 2 || e.shiftKey) {
+    boardOrbit.focus.x = T.MathUtils.clamp(
+      boardOrbit.focus.x - dx * 0.015,
+      -6,
+      6,
+    );
+    boardOrbit.focus.z = T.MathUtils.clamp(
+      boardOrbit.focus.z - dy * 0.015,
+      -6,
+      6,
+    );
+  } else {
+    boardOrbit.yaw -= dx * 0.006;
+    boardOrbit.pitch = T.MathUtils.clamp(
+      boardOrbit.pitch + dy * 0.005,
+      0.22,
+      1.4,
+    );
+  }
+});
+function endBoardDrag(e) {
+  boardPointers.delete(e.pointerId);
+  boardPinch = 0;
+  if (boardDrag?.id === e.pointerId) boardDrag = null;
+}
+canvas.addEventListener("pointerup", endBoardDrag);
+canvas.addEventListener("pointercancel", endBoardDrag);
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    if (state?.phase === "duel") return;
+    e.preventDefault();
+    boardOrbit.distance = T.MathUtils.clamp(
+      boardOrbit.distance + e.deltaY * 0.018,
+      8,
+      35,
+    );
+  },
+  { passive: false },
+);
+$("reset-camera").onclick = resetBoardCamera;
 document.addEventListener("pointerlockchange", () => {
   locked = document.pointerLockElement === canvas;
   if (locked) {
@@ -733,8 +969,27 @@ function frame(stamp) {
   time = stamp / 1000;
   const dt = Math.min(0.05, time - last);
   last = time;
+  for (const m of chessMeshes.values()) {
+    const motion = m.userData.motion;
+    if (!motion) continue;
+    const t = T.MathUtils.clamp((time - motion.start) / motion.duration, 0, 1),
+      u = t * t * (3 - 2 * t);
+    m.position.lerpVectors(motion.from, motion.to, u);
+    m.position.y += Math.sin(t * Math.PI) * motion.lift;
+    if (t === 1) delete m.userData.motion;
+  }
+  for (let i = retiredPieces.length - 1; i >= 0; i--) {
+    const r = retiredPieces[i],
+      t = (time - r.start) / 0.3;
+    r.root.scale.setScalar(r.scale * Math.max(0, 1 - t));
+    if (t >= 1) {
+      disposeBoardPiece(r.root);
+      retiredPieces.splice(i, 1);
+    }
+  }
   const fight = joined && state?.phase === "duel";
   arenaRoot.visible = fight;
+  hall.visible = !fight;
   boardRoot.visible = !fight;
   const side = color === "w" ? 1 : -1;
   if (fight) {
@@ -787,7 +1042,19 @@ function frame(stamp) {
           ) * Math.PI,
         )
       : 0;
-    if (hand) {
+    if (hand?.userData.originalFPS) {
+      const progress = reload
+        ? 1 - (me.reloadUntil - state.time) / PIECES[me.type].reload
+        : -1;
+      hand.userData.update(
+        dt,
+        time,
+        handCamera,
+        aim ? 1 : 0,
+        progress,
+        lastShot,
+      );
+    } else if (hand) {
       hand.position.set(
         aim ? 0 : 0.24,
         -0.22 - rp * 0.25 + (moving ? Math.sin(time * 12) * 0.012 : 0),
@@ -822,18 +1089,20 @@ function frame(stamp) {
       });
     }
   } else {
-    const desired =
-      view === "third"
-        ? new T.Vector3(10 * side, 13, 14 * side)
-        : new T.Vector3(0, 3.9, 9 * side);
+    const fit = Math.max(1, 1 / camera.aspect),
+      distance = boardOrbit.distance * fit;
+    const desired = boardOrbit.focus
+      .clone()
+      .add(
+        new T.Vector3(
+          Math.sin(boardOrbit.yaw) * Math.cos(boardOrbit.pitch) * distance,
+          Math.sin(boardOrbit.pitch) * distance,
+          Math.cos(boardOrbit.yaw) * Math.cos(boardOrbit.pitch) * distance,
+        ),
+      );
     if (!joined) desired.set(12, 11, 15);
-    const fit = Math.max(1, 1 / camera.aspect);
-    desired
-      .sub(new T.Vector3(0, 1.55, 0))
-      .multiplyScalar(fit)
-      .add(new T.Vector3(0, 1.55, 0));
-    camera.position.lerp(desired, 1 - Math.exp(-5 * dt));
-    camera.lookAt(!joined ? -1 : 0, 1.55, 0);
+    camera.position.lerp(desired, 1 - Math.exp(-10 * dt));
+    camera.lookAt(joined ? boardOrbit.focus : new T.Vector3(-1, 1.55, 0));
     camera.fov = T.MathUtils.damp(camera.fov, joined ? 52 : 48, 5, dt);
     camera.updateProjectionMatrix();
     $("scope").hidden = true;
@@ -872,9 +1141,20 @@ window.onresize = () => {
 };
 camera.position.set(12, 11, 15);
 loadWeapons();
+loadFPSHands()
+  .then(() => {
+    if (hand && state?.phase === "duel") {
+      hand.userData.dispose?.();
+      handScene.remove(hand);
+      hand = viewmodel(state.duel.players[color].type, color);
+      handScene.add(hand);
+    }
+  })
+  .catch((e) => toast(e.message));
 loadSkins()
   .then(() => {
     boardSignature = "";
+    for (const m of chessMeshes.values()) m.userData.descriptor = "";
     updateBoard(state?.board || preview);
   })
   .catch((e) => toast(e.message));

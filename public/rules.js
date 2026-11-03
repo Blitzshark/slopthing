@@ -74,10 +74,16 @@ export const COVER = [
   [-7, 0, 6, 1.4, 3.8, 1.4],
   [7, 0, -6, 1.4, 3.8, 1.4],
 ];
-export function blocked(x, z, r = 0.4, cover = COVER) {
+export function blocked(
+  x,
+  z,
+  r = 0.4,
+  cover = COVER,
+  bounds = { x: 10, z: 13 },
+) {
   return (
-    Math.abs(x) > 10 - r ||
-    Math.abs(z) > 13 - r ||
+    Math.abs(x) > bounds.x - r ||
+    Math.abs(z) > bounds.z - r ||
     cover.some(
       ([cx, , cz, w, , d]) =>
         Math.abs(x - cx) < w / 2 + r && Math.abs(z - cz) < d / 2 + r,
@@ -117,7 +123,14 @@ export const direction = (yaw, pitch) => ({
   z: -Math.cos(yaw) * Math.cos(pitch),
 });
 // A small navigation grid keeps bot routes away from the solid arena cover.
-export function pathStep(x, z, targetX, targetZ, cover = COVER) {
+export function pathStep(
+  x,
+  z,
+  targetX,
+  targetZ,
+  cover = COVER,
+  bounds = { x: 10, z: 13 },
+) {
   const start = [Math.round(x), Math.round(z)],
     goal = [Math.round(targetX), Math.round(targetZ)],
     key = (x, z) => x + "," + z;
@@ -138,7 +151,7 @@ export function pathStep(x, z, targetX, targetZ, cover = COVER) {
     ]) {
       const next = [node[0] + dx, node[1] + dz],
         id = key(...next);
-      if (!parent.has(id) && !blocked(...next, 0.5, cover)) {
+      if (!parent.has(id) && !blocked(...next, 0.5, cover, bounds)) {
         parent.set(id, node);
         queue.push(next);
       }
@@ -154,6 +167,41 @@ export function pathStep(x, z, targetX, targetZ, cover = COVER) {
 }
 
 export const SKINS = [
+  {
+    id: "vanguard",
+    name: "Vanguard Pawn",
+    color: "#588996",
+    piece: "p",
+    detail: "Armoured helmet, crest and shield",
+  },
+  {
+    id: "charger",
+    name: "Iron Charger",
+    color: "#727f92",
+    piece: "n",
+    detail: "Horse armour, mane plates and reins",
+  },
+  {
+    id: "oracle",
+    name: "Astral Oracle",
+    color: "#9682c6",
+    piece: "b",
+    detail: "Floating halo, orbiting stars and staff",
+  },
+  {
+    id: "citadel",
+    name: "Clockwork Citadel",
+    color: "#997644",
+    piece: "r",
+    detail: "Copper turret, clock face and gears",
+  },
+  {
+    id: "empress",
+    name: "Crystal Empress",
+    color: "#64b8b2",
+    piece: "q",
+    detail: "Crystal crown and orbiting gems",
+  },
   { id: "classic", name: "Pia • Classic", color: "#e9dfc8" },
   { id: "gilded", name: "Gilded", color: "#d1a444" },
   { id: "jade", name: "Jade", color: "#419f82" },
@@ -169,7 +217,12 @@ export const SKINS = [
 export function validSkins(raw = {}) {
   const out = {};
   for (const p of Object.keys(PIECES))
-    out[p] = SKINS.some((s) => s.id === raw?.[p] && (!s.kingOnly || p === "k"))
+    out[p] = SKINS.some(
+      (s) =>
+        s.id === raw?.[p] &&
+        (!s.kingOnly || p === "k") &&
+        (!s.piece || s.piece === p),
+    )
       ? raw[p]
       : "classic";
   return out;
@@ -244,14 +297,19 @@ export function createArena(index, seed) {
   };
   const mirror = random() < 0.5 ? -1 : 1;
   const cover = base.layout.map(([x, z, w, h, d]) => [
-    x * mirror + (random() - 0.5) * 0.5,
+    x * mirror * 1.65 + (random() - 0.5) * 0.8,
     0,
-    z + (random() - 0.5) * 0.5,
-    w,
-    h,
-    d,
+    z * 1.65 + (random() - 0.5) * 0.8,
+    w * 1.3,
+    h * 1.1,
+    d * 1.3,
   ]);
+  for (const side of [-1, 1])
+    for (const z of [-12, -5, 5, 12])
+      cover.push([side * 13.5, 0, z, 2.3, z === 5 ? 1.15 : 2.6, 3.8]);
   return {
+    bounds: { x: 18, z: 22 },
+    theme: index % 4,
     id: index + "-" + seed,
     name: base.name,
     floor: base.floor,

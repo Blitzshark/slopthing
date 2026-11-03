@@ -1,0 +1,47 @@
+[
+  {
+    "file": "public/models/fps/arms.json",
+    "sha256": "bc5d0dde90b6c12fe2d4f417ab317521b34ebc2599acbdeb5ed046fcbd39a08e",
+    "originalCommit": "c37ee68",
+    "originalPath": "public/assets/arms.json",
+    "author": "J-Toastie",
+    "source": "RiggedFpsArms.fbx",
+    "note": "Restored byte-for-byte from the original user-supplied gun-game asset; original source terms apply."
+  },
+  {
+    "file": "public/models/fps/glock.json",
+    "sha256": "9198a86c43697eda486e51c591d2bdbf5e40372cf84512d6a9548cea24ab2e20",
+    "originalCommit": "c37ee68",
+    "originalPath": "public/assets/glock.json",
+    "author": "J-Toastie",
+    "source": "FpsGlock.fbx",
+    "note": "Restored byte-for-byte from the original user-supplied gun-game asset; original source terms apply."
+  },
+  {
+    "file": "public/models/fps/akm.json",
+    "sha256": "a9fbfffdd35145593e572535302cf840a12878562df6ff0cb57d6a6c316c33eb",
+    "originalCommit": "c37ee68",
+    "originalPath": "public/assets/akm.json",
+    "author": "J-Toastie",
+    "source": "FpsAKM.fbx",
+    "note": "Restored byte-for-byte from the original user-supplied gun-game asset; original source terms apply."
+  },
+  {
+    "file": "public/models/fps/sniper.json",
+    "sha256": "f6f1fdfe04f30ec0afde0dee08b60d01d0f0a630863a284dd17a955e42aea83e",
+    "originalCommit": "c37ee68",
+    "originalPath": "public/assets/sniper.json",
+    "author": "Quaternius",
+    "source": "Quaternius-SniperRifle_1.fbx",
+    "note": "Restored byte-for-byte from the original user-supplied gun-game asset; original source terms apply."
+  },
+  {
+    "file": "public/models/fps/shotgun.json",
+    "sha256": "4782008872fcfe57e0807b341f97f797555a9301eea3b4f8686c801c31797390",
+    "originalCommit": "c37ee68",
+    "originalPath": "public/assets/shotgun.json",
+    "author": "J-Toastie",
+    "source": "fps-pack/Mossberg 590A1/Mossberg590A1.fbx",
+    "note": "Restored byte-for-byte from the original user-supplied gun-game asset; original source terms apply."
+  }
+]

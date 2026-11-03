@@ -1,4 +1,5 @@
 import * as T from "three";
+import { createFPSHands } from "./fps-hands.js";
 import { SKINS } from "./rules.js";
 const skinData = {};
 export async function loadSkins() {
@@ -42,10 +43,128 @@ function mesh(root, geo, mat, x = 0, y = 0, z = 0) {
   root.add(o);
   return o;
 }
+function decorateSkin(g, type, id) {
+  if (!["vanguard", "charger", "oracle", "citadel", "empress"].includes(id))
+    return;
+  const metal = new T.MeshStandardMaterial({
+      color: 0xc5a776,
+      metalness: 0.75,
+      roughness: 0.28,
+    }),
+    darkMetal = new T.MeshStandardMaterial({
+      color: 0x33444e,
+      metalness: 0.65,
+      roughness: 0.4,
+    }),
+    glow = new T.MeshStandardMaterial({
+      color: 0x9fdedb,
+      emissive: 0x467c9c,
+      emissiveIntensity: 0.65,
+      metalness: 0.35,
+      roughness: 0.2,
+    });
+  if (id === "vanguard") {
+    mesh(
+      g,
+      new T.SphereGeometry(0.23, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      darkMetal,
+      0,
+      0.72,
+    );
+    mesh(g, new T.BoxGeometry(0.38, 0.045, 0.18), metal, 0, 0.75, -0.14);
+    mesh(g, new T.ConeGeometry(0.055, 0.28, 5), metal, 0, 1.02);
+    mesh(g, new T.BoxGeometry(0.29, 0.34, 0.07), darkMetal, 0.22, 0.36, -0.18);
+    mesh(g, new T.BoxGeometry(0.04, 0.24, 0.08), metal, 0.22, 0.36, -0.22);
+  }
+  if (id === "charger") {
+    for (const x of [-0.22, 0.22])
+      mesh(g, new T.BoxGeometry(0.07, 0.42, 0.35), metal, x, 0.84, -0.04);
+    for (let j = 0; j < 4; j++)
+      mesh(
+        g,
+        new T.ConeGeometry(0.055, 0.18, 4),
+        darkMetal,
+        0,
+        0.87 + j * 0.09,
+        0.13 - j * 0.06,
+      );
+    mesh(g, new T.TorusGeometry(0.16, 0.018, 5, 20), metal, 0, 1, -0.18);
+  }
+  if (id === "oracle") {
+    const ring = mesh(g, new T.TorusGeometry(0.3, 0.03, 8, 32), glow, 0, 1.42);
+    ring.rotation.x = Math.PI / 2;
+    for (let j = 0; j < 5; j++) {
+      const a = (j * Math.PI * 2) / 5;
+      const star = mesh(
+        g,
+        new T.OctahedronGeometry(0.055),
+        metal,
+        Math.cos(a) * 0.3,
+        1.42,
+        Math.sin(a) * 0.3,
+      );
+      star.userData.orbit = true;
+    }
+    mesh(g, new T.CylinderGeometry(0.025, 0.025, 1, 10), metal, 0.3, 0.7, 0);
+    mesh(g, new T.OctahedronGeometry(0.11), glow, 0.3, 1.23, 0);
+  }
+  if (id === "citadel") {
+    mesh(g, new T.CylinderGeometry(0.38, 0.35, 0.16, 12), metal, 0, 1.17);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      mesh(
+        g,
+        new T.BoxGeometry(0.12, 0.22, 0.12),
+        darkMetal,
+        Math.cos(a) * 0.32,
+        1.32,
+        Math.sin(a) * 0.32,
+      );
+    }
+    const dial = mesh(
+      g,
+      new T.CylinderGeometry(0.17, 0.17, 0.055, 24),
+      metal,
+      0,
+      0.75,
+      -0.36,
+    );
+    dial.rotation.x = Math.PI / 2;
+    mesh(g, new T.BoxGeometry(0.025, 0.2, 0.03), darkMetal, 0, 0.78, -0.4);
+    mesh(g, new T.BoxGeometry(0.12, 0.025, 0.03), darkMetal, 0.055, 0.75, -0.4);
+  }
+  if (id === "empress") {
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7;
+      mesh(
+        g,
+        new T.OctahedronGeometry(0.1),
+        glow,
+        Math.cos(a) * 0.24,
+        1.36 + (i % 2) * 0.12,
+        Math.sin(a) * 0.24,
+      );
+    }
+    const ring = mesh(
+      g,
+      new T.TorusGeometry(0.4, 0.022, 8, 40),
+      metal,
+      0,
+      0.85,
+    );
+    ring.rotation.x = Math.PI / 2;
+    for (const x of [-0.42, 0.42])
+      mesh(g, new T.OctahedronGeometry(0.1), glow, x, 0.85, 0);
+  }
+}
 export function piece(type, color, skinId = "classic") {
   const skin =
-      SKINS.find((s) => s.id === skinId && (!s.kingOnly || type === "k")) ||
-      SKINS[0],
+      SKINS.find(
+        (s) =>
+          s.id === skinId &&
+          (!s.kingOnly || type === "k") &&
+          (!s.piece || s.piece === type),
+      ) || SKINS.find((s) => s.id === "classic"),
     data = skinData[skin.id === "sahur" ? "sahur" : type];
   if (data) {
     const root = new T.Group();
@@ -72,8 +191,10 @@ export function piece(type, color, skinId = "classic") {
       }
       const m = new T.Mesh(geo, material);
       m.castShadow = m.receiveShadow = true;
+      if (skin.id === "sahur") m.rotation.y = Math.PI;
       root.add(m);
     }
+    decorateSkin(root, type, skin.id);
     mesh(
       root,
       new T.CylinderGeometry(0.42, 0.45, 0.07, 32),
@@ -86,6 +207,9 @@ export function piece(type, color, skinId = "classic") {
       0.035,
       0,
     );
+    root.traverse((o) => {
+      if (o.isMesh) o.userData.ownedMaterial = true;
+    });
     return root;
   }
 
@@ -347,6 +471,8 @@ export function weapon(type) {
   return root;
 }
 export function viewmodel(type, color) {
+  const original = createFPSHands(type);
+  if (original) return original;
   const root = new T.Group();
   root.add(weapon(type));
   const glove = color === "w" ? ivory : obsidian;

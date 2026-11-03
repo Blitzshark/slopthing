@@ -36,7 +36,7 @@ The previous wizard game, spell systems, sign-in and shop are removed. Original 
 
 Every capture generates a fresh server-owned arena: Sunken Courtyard, Copper Foundry, Jade Archives, and Moonlit Terraces rotate without consecutive theme repeats. Seeded cover variations and mirroring change the layout. Both players receive the same layout, and movement, bullet obstruction, and bot navigation all use it. Spawns stay clear and arena routes remain connected.
 
-Open **Piece Skins** to equip a cosmetic separately for each piece. Pia Classic, Gilded, Jade, Cobalt, and Ember are available for all six pieces. The king also has the uploaded **Tung Tung Tung Sahur by CalinnHotCake**. Choices save in the browser and sync to opponents; changing cosmetics is disabled during duels. Team-coloured base rings distinguish White and Black. Skins do not change hitboxes, health, or weapons.
+Open **Piece Skins** to equip a cosmetic separately for each piece. Default is available for all six pieces. The king also has the uploaded **Tung Tung Tung Sahur by CalinnHotCake**. Choices save in the browser and sync to opponents; changing cosmetics is disabled during duels. Team-coloured base rings distinguish White and Black. Skins do not change hitboxes, health, or weapons.
 
 The uploaded **Chess Set by Pia Leung** supplies the six piece meshes; its decorative scene board is not used. The uploaded king FBX supplies the extra cosmetic. Source archives contained no license documents; original source terms apply. Source files and converted hashes are recorded in `assets/source/chess-skins-manifest.json`. Rebuild normalized models using `blender -b -t 2 --python scripts/import-chess-skins.py`. These models load locally without external CDNs.
 
@@ -44,7 +44,7 @@ The uploaded **Chess Set by Pia Leung** supplies the six piece meshes; its decor
 
 Drag the chessboard to orbit, scroll/pinch to zoom, and right-drag or Shift-drag to pan. **Reset View** restores the view for your side. Dragging suppresses square selection, while a short click still selects and moves pieces. Pieces animate between squares, knights arc higher, castling moves both pieces, and removed pieces shrink away. Combat does not reset the board orbit.
 
-**Piece Skins** now includes actual silhouette changes: Vanguard Pawn (helmet/shield), Iron Charger (horse armour), Astral Oracle (halo/staff), Clockwork Citadel (turret/clock), and Crystal Empress (crystal crown). These are piece-specific; the original finishes remain available. Tung Tung's imported mesh rotates to face the same local forward direction as the weapons. Team bases and all combat stats remain unchanged.
+**Piece Skins** currently offers Default for every piece and Tung Tung Tung Sahur for the king. The earlier themed geometry skins and recolours have been removed; old saved selections migrate to Default. Team bases and combat stats remain unchanged.
 
 The duel arenas are now **36 × 44 metres**, about three times the original floor area, with farther spawn points, side routes and additional cover. Courtyard planters, foundry pipework, archive shelves/books, and moonlit crystals distinguish the environments; each theme also has its own sky and lighting. Collision, shots and bot routes continue to share the server layout.
 
@@ -57,3 +57,9 @@ First-person combat restores the exact old gun-game JSON assets: J-Toastie's rig
 Dockyard 07 uses cargo-container lanes, loading markings, overhead crane beams/hooks, corrugated walls, pipes, lamps and an exterior factory skyline. Vesper uses original shader-based rock/dust materials, rounded boulder cover, displaced distant terrain, cliffs, mineral veins, crystals, drifting particles, a ringed planet and a moon. The flat combat shelf keeps movement and aiming stable; elevated terrain is scenery beyond the arena boundary. Boulder movement and shot obstruction use rounded ellipsoid collision, while industrial cover uses box collision. Layouts remain shared between players and bots.
 
 Both maps use the existing 36 × 44 metre bounds and seeded cover variations. Static meshes sharing materials are batched to reduce draw calls. Low graphics disables shadows and reduces particle counts. The environment module generates textures/material detail locally and releases geometry, materials and label textures when switching maps.
+
+## Shooting keybinds (5.4.0)
+
+Open **Controls** to rebind **Fire, Aim, and Reload** to a keyboard letter/number or mouse button. Defaults are left mouse, right mouse, and R. Hold the assigned fire/aim control; release stops it. Escape cancels capture. Movement keys, C and V stay reserved, and assigning an existing combat binding swaps the two actions. Controls save locally, the combat HUD shows current bindings, and Reset restores defaults. Touch fire/reload buttons remain independent. Opening Controls clears held combat input.
+
+Only Default and the king's Tung Tung Sahur skin remain in the skin collection. The server also rejects removed cosmetics, so old browser saves or stale requests cannot equip them.

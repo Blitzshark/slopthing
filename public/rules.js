@@ -190,46 +190,7 @@ export function pathStep(
 }
 
 export const SKINS = [
-  {
-    id: "vanguard",
-    name: "Vanguard Pawn",
-    color: "#588996",
-    piece: "p",
-    detail: "Armoured helmet, crest and shield",
-  },
-  {
-    id: "charger",
-    name: "Iron Charger",
-    color: "#727f92",
-    piece: "n",
-    detail: "Horse armour, mane plates and reins",
-  },
-  {
-    id: "oracle",
-    name: "Astral Oracle",
-    color: "#9682c6",
-    piece: "b",
-    detail: "Floating halo, orbiting stars and staff",
-  },
-  {
-    id: "citadel",
-    name: "Clockwork Citadel",
-    color: "#997644",
-    piece: "r",
-    detail: "Copper turret, clock face and gears",
-  },
-  {
-    id: "empress",
-    name: "Crystal Empress",
-    color: "#64b8b2",
-    piece: "q",
-    detail: "Crystal crown and orbiting gems",
-  },
-  { id: "classic", name: "Pia • Classic", color: "#e9dfc8" },
-  { id: "gilded", name: "Gilded", color: "#d1a444" },
-  { id: "jade", name: "Jade", color: "#419f82" },
-  { id: "cobalt", name: "Cobalt", color: "#4782c4" },
-  { id: "ember", name: "Ember", color: "#bd6448" },
+  { id: "classic", name: "Default", color: "#e9dfc8" },
   {
     id: "sahur",
     name: "Tung Tung Tung Sahur",

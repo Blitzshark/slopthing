@@ -30,6 +30,7 @@
       <div class="actions">
         <button id="reset-camera" title="Reset board orbit and zoom">
           RESET VIEW</button
+        ><button id="controls">CONTROLS</button
         ><button id="skins">PIECE SKINS</button
         ><button id="camera">THIRD PERSON · V</button
         ><button id="quality">HIGH GRAPHICS</button>
@@ -96,13 +97,30 @@
         ><button id="touch-jump">JUMP</button>
       </div>
     </main>
+    <dialog id="control-menu">
+      <button id="close-controls">CLOSE ✕</button>
+      <div class="eyebrow">COMBAT CONTROLS</div>
+      <h2>Shooting keybinds</h2>
+      <p>
+        Select a control, then press a keyboard key or mouse button. Hold the
+        assigned control to fire or aim. Escape cancels.
+      </p>
+      <div id="shooting-bindings"></div>
+      <button id="reset-shooting">RESET TO DEFAULT</button
+      ><small
+        >Movement keys, C and V are reserved. A conflicting shooting binding
+        swaps with the previous one. Your controls save on this browser. Touch
+        buttons still work.</small
+      >
+    </dialog>
     <dialog id="skin-menu">
       <button id="close-skins">CLOSE ✕</button>
       <div class="eyebrow">YOUR COLLECTION</div>
       <h2>Piece skins</h2>
       <p>
-        Choose a cosmetic for each piece. Your opponent sees your choices.
-        Team-coloured bases preserve White and Black.
+        Default is available for every piece. The king also has Tung Tung Tung
+        Sahur. Your opponent sees your choices. Team-coloured bases preserve
+        White and Black.
       </p>
       <div id="skin-grid"></div>
       <small
@@ -112,7 +130,7 @@
     </dialog>
     <div id="toast" role="status"></div>
     <div id="damage"></div>
-    <div class="version">CHECKFIRE / 5.3.0</div>
+    <div class="version">CHECKFIRE / 5.4.0</div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

@@ -664,3 +664,44 @@ body.fighting #match-panel {
     padding: 14px 12px;
   }
 }
+#control-menu {
+  width: min(500px, 92vw);
+  max-height: 85vh;
+  background: #17252d;
+  color: #e9dfc8;
+  border: 1px solid #8d7953;
+  padding: 28px;
+}
+#control-menu::backdrop {
+  background: #060d14bb;
+}
+#control-menu h2 {
+  font-size: 28px;
+  margin: 18px 0;
+}
+#control-menu p,
+#control-menu small {
+  line-height: 1.7;
+  color: #a9b4b5;
+}
+#close-controls {
+  float: right;
+}
+#shooting-bindings {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0;
+}
+#shooting-bindings > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid #42545b;
+}
+#shooting-bindings button {
+  min-width: 150px;
+}
+#reset-shooting {
+  margin-bottom: 18px;
+}

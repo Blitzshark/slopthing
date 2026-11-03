@@ -1,3 +1,10 @@
+# 5.4.0 — Simplified skins and shooting keybinds
+
+- Removed all recolours and themed model skins; kept Default for all pieces and Tung Tung Tung Sahur for the king.
+- Migrated removed saved cosmetics back to Default and enforced the reduced collection on the server.
+- Added a Controls menu for saved keyboard/mouse Fire, Aim and Reload bindings, conflict swapping, reset and live HUD labels.
+- Kept touch controls independent and cleared held inputs while editing bindings.
+
 # 5.3.0 — Industrial dockyard and alien badlands
 
 - Added original Dockyard 07 and Vesper / Alien Badlands arenas at the front of the six-theme rotation.

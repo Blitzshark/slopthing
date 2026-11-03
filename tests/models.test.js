@@ -75,7 +75,7 @@ test("recovered gun-game viewmodels keep original skinned arms and finite IK thr
   }
 });
 
-test("piece-specific skins change geometry and Tung Tung faces the same forward direction as weapons", async () => {
+test("retired skins fall back to Default while Tung Tung remains forward-facing", async () => {
   const { readFileSync } = await import("node:fs");
   const { loadSkins } = await import("../public/models.js");
   const old = globalThis.fetch;
@@ -98,7 +98,8 @@ test("piece-specific skins change geometry and Tung Tung faces the same forward 
   })) {
     const base = piece(type, "w"),
       skin = piece(type, "w", id);
-    assert.ok(skin.children.length > base.children.length, type);
+    assert.equal(skin.children.length, base.children.length, type);
+    assert.equal(skin.userData.skin, "classic");
   }
   const king = piece("k", "w", "sahur");
   assert.equal(king.children[0].rotation.y, Math.PI);

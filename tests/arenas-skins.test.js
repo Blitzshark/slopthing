@@ -45,7 +45,7 @@ test("skins are cosmetic, validated per piece and the uploaded king is king-only
   const s = validSkins({ p: "sahur", k: "sahur", q: "jade", r: "invalid" });
   assert.equal(s.p, "classic");
   assert.equal(s.k, "sahur");
-  assert.equal(s.q, "jade");
+  assert.equal(s.q, "classic");
   assert.equal(s.r, "classic");
   assert.deepEqual(Object.keys(s), Object.keys(PIECES));
 });

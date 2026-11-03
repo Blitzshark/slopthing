@@ -1,4 +1,11 @@
 import * as T from "three";
+import {
+  DEFAULT_SHOOTING,
+  normalizeShooting,
+  bindShooting,
+  validShootingCode,
+  shootingLabel,
+} from "./shooting-bindings.js";
 import { buildCustomArena, disposeEnvironment } from "./arena-environments.js";
 import { loadFPSHands } from "./fps-hands.js";
 import { PIECES, SKINS, validSkins } from "./rules.js";
@@ -327,6 +334,112 @@ try {
     JSON.parse(localStorage.getItem("checkfire-skins") || "{}"),
   );
 } catch {}
+localStorage.setItem("checkfire-skins", JSON.stringify(localSkins));
+let shooting = { ...DEFAULT_SHOOTING },
+  captureShooting = null,
+  ignoreBindingClickUntil = 0,
+  mouseHeld = new Set(),
+  touchReloadUntil = 0;
+try {
+  shooting = normalizeShooting(
+    JSON.parse(localStorage.getItem("checkfire-shooting") || "{}"),
+  );
+} catch {}
+function shootingUI() {
+  const root = $("shooting-bindings");
+  root.replaceChildren();
+  for (const [action, name] of Object.entries({
+    fire: "Fire",
+    aim: "Aim",
+    reload: "Reload",
+  })) {
+    const row = document.createElement("div"),
+      label = document.createElement("span"),
+      b = document.createElement("button");
+    label.textContent = name;
+    b.textContent =
+      captureShooting === action
+        ? "PRESS A KEY…"
+        : shootingLabel(shooting[action]);
+    b.onclick = () => {
+      captureShooting = action;
+      shootingUI();
+    };
+    row.append(label, b);
+    root.append(row);
+  }
+}
+function clearCombatInput() {
+  keys = {};
+  mouseHeld.clear();
+  fire = false;
+  aim = false;
+}
+function controlsOpen() {
+  clearCombatInput();
+  document.exitPointerLock?.();
+  shootingUI();
+  $("control-menu").showModal();
+}
+$("controls").onclick = controlsOpen;
+$("close-controls").onclick = () => $("control-menu").close();
+$("control-menu").addEventListener("close", () => {
+  captureShooting = null;
+  clearCombatInput();
+  shootingUI();
+});
+$("reset-shooting").onclick = () => {
+  shooting = { ...DEFAULT_SHOOTING };
+  localStorage.setItem("checkfire-shooting", JSON.stringify(shooting));
+  captureShooting = null;
+  clearCombatInput();
+  shootingUI();
+};
+function captureControl(code, e) {
+  if (!captureShooting) return false;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (code === "Escape") {
+    captureShooting = null;
+    shootingUI();
+    return true;
+  }
+  if (!validShootingCode(code)) {
+    toast(
+      "Choose a letter, number, or mouse button. Movement keys, C and V are reserved.",
+    );
+    return true;
+  }
+  if (code.startsWith("Mouse"))
+    ignoreBindingClickUntil = performance.now() + 300;
+  shooting = bindShooting(shooting, captureShooting, code);
+  localStorage.setItem("checkfire-shooting", JSON.stringify(shooting));
+  captureShooting = null;
+  clearCombatInput();
+  shootingUI();
+  return true;
+}
+window.addEventListener(
+  "click",
+  (e) => {
+    if (performance.now() < ignoreBindingClickUntil) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  },
+  true,
+);
+$("control-menu").addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("keydown", (e) => captureControl(e.code, e), true);
+window.addEventListener(
+  "mousedown",
+  (e) => captureControl("Mouse" + e.button, e),
+  true,
+);
+const shootingHeld = (action) => {
+  const c = shooting[action];
+  return c.startsWith("Mouse") ? mouseHeld.has(c) : !!keys[c];
+};
 function skinMenu() {
   const grid = $("skin-grid");
   grid.replaceChildren();
@@ -634,7 +747,7 @@ function hud() {
   );
   $("rematch").disabled = color !== "w" || fight;
   $("help").textContent = fight
-    ? "WASD MOVE · SHIFT SPRINT · SPACE JUMP · C CROUCH · CLICK FIRE · R RELOAD · RIGHT CLICK AIM · V CAMERA"
+    ? `WASD MOVE · SHIFT SPRINT · SPACE JUMP · C CROUCH · ${shootingLabel(shooting.fire)} FIRE · ${shootingLabel(shooting.reload)} RELOAD · ${shootingLabel(shooting.aim)} AIM · V CAMERA`
     : "DRAG ORBIT · SCROLL / PINCH ZOOM · RIGHT DRAG PAN · CLICK PIECE → SQUARE";
   $("connection").textContent = fight
     ? "CAPTURE DUEL / LIVE"
@@ -875,6 +988,7 @@ document.addEventListener("pointerlockchange", () => {
     lastTouch = null;
   }
   if (!locked) {
+    mouseHeld.clear();
     fire = false;
     keys = {};
   }
@@ -886,17 +1000,25 @@ document.addEventListener("mousemove", (e) => {
   }
 });
 canvas.addEventListener("mousedown", (e) => {
-  if (state?.phase === "duel") {
-    if (e.button === 0) fire = true;
-    if (e.button === 2) aim = true;
+  if (
+    state?.phase === "duel" &&
+    !$("control-menu").open &&
+    !$("skin-menu").open
+  ) {
+    e.preventDefault();
+    mouseHeld.add("Mouse" + e.button);
   }
 });
-window.addEventListener("mouseup", (e) => {
-  if (e.button === 0) fire = false;
-  if (e.button === 2) aim = false;
-});
+window.addEventListener("mouseup", (e) => mouseHeld.delete("Mouse" + e.button));
 canvas.oncontextmenu = (e) => e.preventDefault();
 window.onkeydown = (e) => {
+  if (
+    $("control-menu").open ||
+    $("skin-menu").open ||
+    e.target instanceof HTMLSelectElement ||
+    e.target instanceof HTMLInputElement
+  )
+    return;
   if (
     ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
       e.code,
@@ -908,12 +1030,14 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => (keys[e.code] = false);
 window.onblur = () => {
+  mouseHeld.clear();
   keys = {};
   fire = false;
   aim = false;
 };
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    mouseHeld.clear();
     keys = {};
     fire = false;
   }
@@ -935,8 +1059,7 @@ $("touch-fire").onpointerdown = (e) => {
 $("touch-fire").onpointerup = $("touch-fire").onpointercancel = () =>
   (fire = false);
 $("touch-reload").onclick = () => {
-  keys.KeyR = true;
-  setTimeout(() => (keys.KeyR = false), 120);
+  touchReloadUntil = performance.now() + 150;
 };
 $("touch-jump").onclick = () => {
   keys.Space = true;
@@ -993,6 +1116,9 @@ function frame(stamp) {
   boardRoot.visible = !fight;
   const side = color === "w" ? 1 : -1;
   if (fight) {
+    const inputBlocked = $("control-menu").open || $("skin-menu").open;
+    aim = !inputBlocked && shootingHeld("aim");
+    const fireHeld = !inputBlocked && (fire || shootingHeld("fire"));
     const me = state.duel.players[color];
     for (const [pcolor, avatar] of avatars) {
       const p = state.duel.players[pcolor];
@@ -1080,8 +1206,10 @@ function frame(stamp) {
           (keys.KeyA || keys.ArrowLeft ? 1 : 0),
         yaw,
         pitch,
-        fire,
-        reload: keys.KeyR,
+        fire: fireHeld,
+        reload:
+          !inputBlocked &&
+          (shootingHeld("reload") || performance.now() < touchReloadUntil),
         jump: keys.Space,
         sprint: keys.ShiftLeft || keys.ShiftRight,
         crouch: keys.KeyC,

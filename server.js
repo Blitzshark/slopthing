@@ -18,7 +18,7 @@ export function createGameServer() {
         JSON.stringify({
           ok: true,
           game: "Checkfire",
-          version: "5.3.0",
+          version: "5.4.0",
           rooms: rooms.size,
         }),
       );
@@ -33,7 +33,7 @@ export function createGameServer() {
     let file = map[path];
     if (
       !file &&
-      /^\/(game\.js|arena-environments\.js|models\.js|rules\.js|fps-hands\.js|rig-motion\.js|weapon-poses\.js|reloads\.js|style\.css)$/.test(
+      /^\/(game\.js|shooting-bindings\.js|arena-environments\.js|models\.js|rules\.js|fps-hands\.js|rig-motion\.js|weapon-poses\.js|reloads\.js|style\.css)$/.test(
         path,
       )
     )

@@ -1,3 +1,9 @@
+# 5.5.1 — Bot takeover and rematch fix
+
+- Allowed the remaining Black player to start a new match when White disconnects; server and button permissions now use the same rule.
+- Centralized disconnect cleanup and immediate bot takeover, including board turns and live duels, while keeping execution outcomes intact.
+- Added a takeover notice and restored normal rematch ownership when another human joins.
+
 # 5.5.0 — Combat, accounts, and match chat
 
 - Stopped shots and effects at cover, arena boundaries and the floor; shared wall-safe lean origins with camera and hit detection.

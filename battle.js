@@ -29,6 +29,28 @@ export class Match {
     this.arenaCount = 0;
     this.skins = { w: validSkins(), b: validSkins() };
   }
+  canRematch(color) {
+    return (
+      (color === "w" || color === "b") &&
+      !!this.people[color] &&
+      ["board", "finished"].includes(this.phase) &&
+      (color === "w" || !this.people.w)
+    );
+  }
+  leave(color, connection) {
+    if (this.people[color] !== connection) return;
+    this.people[color] = null;
+    this.members[color] = null;
+    this.names[color] = "Guest " + (color === "w" ? "White" : "Black");
+    const p = this.duel?.players[color];
+    if (p) {
+      p.input = {};
+      p.lastInput = this.time;
+    }
+    if (this.phase === "board" && this.chess.turn() === color)
+      this.botAt = this.time;
+    this.emit("opponent-left", { color });
+  }
   addChat(color, text) {
     const message = {
       id: ++this.chatSequence,
@@ -437,6 +459,7 @@ export class Match {
   snapshot(color) {
     return {
       code: this.code,
+      canRematch: this.canRematch(color),
       time: this.time,
       phase: this.phase,
       fen: this.chess.fen(),

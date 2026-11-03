@@ -762,7 +762,7 @@ function hud() {
       return d;
     }),
   );
-  $("rematch").disabled = color !== "w" || fight;
+  $("rematch").disabled = !state.canRematch;
   $("help").textContent = fight
     ? `WASD MOVE · SHIFT SPRINT · SPACE JUMP · C CROUCH · ${shootingLabel(shooting.fire)} FIRE · ${shootingLabel(shooting.reload)} RELOAD · ${shootingLabel(shooting.aim)} TOGGLE AIM · SHIFT+C SLIDE · Q/E PEEK · V CAMERA`
     : "DRAG ORBIT · SCROLL / PINCH ZOOM · RIGHT DRAG PAN · CLICK PIECE → SQUARE";
@@ -887,6 +887,10 @@ function hud() {
 const tracers = [];
 let audio;
 function event(e) {
+  if (e.type === "opponent-left" && e.color !== color)
+    toast("Opponent left. A bot has taken over.");
+  if (e.type === "player-joined" && e.color !== color)
+    toast("An opponent joined the match.");
   if (e.type === "shot") {
     const g = new T.BufferGeometry().setFromPoints([
         new T.Vector3(e.origin.x, e.origin.y, e.origin.z),

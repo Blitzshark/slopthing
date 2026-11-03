@@ -32,7 +32,7 @@ export function createGameServer({
         JSON.stringify({
           ok: true,
           game: "Checkfire",
-          version: "5.5.0",
+          version: "5.5.1",
           rooms: rooms.size,
         }),
       );
@@ -141,6 +141,7 @@ export function createGameServer({
             room = new Match(code);
             rooms.set(code, room);
           }
+          const replacingBot = !!(room.people.w || room.people.b);
           session.color = room.people.w ? "b" : "w";
           session.room = room;
           room.people[session.color] = ws;
@@ -148,6 +149,8 @@ export function createGameServer({
             session.user?.username ||
             "Guest " + (session.color === "w" ? "White" : "Black");
           room.members[session.color] = session.user?.id || null;
+          if (replacingBot)
+            room.emit("player-joined", { color: session.color });
           send(ws, { type: "joined", color: session.color, code: room.code });
         }
         const room = session.room;
@@ -181,11 +184,7 @@ export function createGameServer({
           room.addChat(session.color, text);
         }
 
-        if (
-          m.type === "rematch" &&
-          session.color === "w" &&
-          !["duel", "cinematic"].includes(room.phase)
-        )
+        if (m.type === "rematch" && room.canRematch(session.color))
           room.start();
       } catch {
         send(ws, { type: "error", message: "Invalid request." });
@@ -194,7 +193,7 @@ export function createGameServer({
     ws.on("close", () => {
       const room = session.room;
       if (room) {
-        room.people[session.color] = null;
+        room.leave(session.color, ws);
         if (!room.people.w && !room.people.b) rooms.delete(room.code);
       }
       clients.delete(ws);

@@ -110,3 +110,20 @@ test("a lethal shot freezes a shared execution and resolves chess exactly once a
   assert.equal(m.chess.get("e4"), undefined);
   assert.equal(m.log.length, 3);
 });
+
+test("disconnecting during a duel transfers that seat to a bot without resetting combat or skipping executions", () => {
+  const { m, p, q } = duel();
+  const old = m.people.b;
+  m.leave("b", old);
+  assert.equal(m.phase, "duel");
+  assert.equal(m.people.b, null);
+  const z = q.z;
+  step(m, 0.7, { forward: 0 });
+  assert.notEqual(q.z, z);
+  assert.equal(m.canRematch("w"), false);
+  m.beginExecution("w");
+  m.leave("w", m.people.w);
+  assert.equal(m.phase, "cinematic");
+  step(m, 2);
+  assert.equal(m.phase, "cinematic");
+});

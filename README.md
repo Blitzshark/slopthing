@@ -24,7 +24,7 @@ Select your piece and click a highlighted legal destination. Ordinary moves happ
 - Touch: movement pad, drag to look, Fire, Reload and Jump buttons.
 - High/Low graphics toggles shadows and resolution.
 
-Ammo reserves are unlimited. Empty magazines reload automatically. Cover blocks bullets, and shooting, movement, hit detection, legal moves and capture outcomes are validated by the server. New Match is controlled by White and is available outside combat. Matches are in memory and end when both players leave; guest play remains available without an account.
+Ammo reserves are unlimited. Empty magazines reload automatically. Cover blocks bullets, and shooting, movement, hit detection, legal moves and capture outcomes are validated by the server. New Match is controlled by White while both players are present; if White leaves, the remaining Black player can start a new match. It is available outside combat/cinematics. Matches are in memory and end when both players leave; guest play remains available without an account.
 
 ## Run and deploy
 
@@ -87,3 +87,7 @@ Use **Sign In** to sign in or create an account. Usernames are unique without re
 Accounts and session hashes are saved atomically to `accounts.json` under **DATA_DIR** (default: the repository's ignored `data/` directory). Existing stores are loaded at startup; failed sign-ins never recreate or overwrite accounts.
 
 **For Railway accounts to survive deployments, attach a persistent volume mounted at `/data` and set `DATA_DIR=/data` on the service.** The application can preserve accounts across process restarts and redeployments only when that directory is retained. This environment has no Railway administration access, so the volume/mount is not configured or verified here. Continue using a single application instance; simultaneous instances must not share this file store. No external database service or signing secret is required for this single-instance implementation. Do not commit the account store.
+
+## Disconnects and bot takeover (5.5.1)
+
+A departing player is immediately replaced by a bot in the same seat. Board turns resume automatically and live duels continue without resetting health or positions. Execution cinematics still finish normally. The remaining human may start a new match from the board/results screen, including when playing Black. If a new human joins the bot seat, normal White-controlled rematch permissions return. The room closes only when neither human remains.

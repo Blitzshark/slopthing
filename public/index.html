@@ -6,171 +6,95 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1"
     />
-    <title>Returned</title>
+    <link rel="icon" href="data:," />
+    <title>Checkfire — Chess. Contested.</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
       {
-        "imports": { "three": "/vendor/three.js", "three/addons/": "/vendor/" }
+        "imports": {
+          "three": "/vendor/three.js",
+          "three/webgpu": "/vendor/three.js",
+          "three/tsl": "/vendor/three.js"
+        }
       }
     </script>
   </head>
   <body>
-    <canvas id="world"></canvas>
+    <canvas id="world" aria-label="Chessboard and capture arena"></canvas>
     <div id="shade"></div>
-    <section id="menu">
-      <div class="eyebrow">HARROW RESEARCH ANNEX</div>
-      <h1>RETURNED</h1>
-      <p class="tagline">Someone came back different.</p>
-      <p class="intro">
-        Retrieve three power cells. Restore the exit.<br />Stay together. Check
-        who is following you.
+    <header>
+      <a class="brand" href="/"
+        >♜ <span>CHECK<span class="gold">FIRE</span></span></a
+      ><span id="connection">CHESS / TACTICAL DUELS</span>
+      <div class="actions">
+        <button id="camera">THIRD PERSON · V</button
+        ><button id="quality">HIGH GRAPHICS</button>
+      </div>
+    </header>
+    <section id="welcome">
+      <div class="eyebrow">EVERY SQUARE IS EARNED</div>
+      <h1>Make your move.<br /><em>Fight for the capture.</em></h1>
+      <p>
+        Chess on the board. A gunfight for every capture.<br />Become your
+        piece. Win the duel. Keep the square.
       </p>
-      <label
-        >Call sign<input
-          id="name"
-          maxlength="20"
-          autocomplete="nickname"
-          placeholder="Survivor" /></label
-      ><button id="play" class="primary" disabled>Preparing equipment…</button>
-      <div class="row">
-        <button id="private" disabled>Private expedition</button
-        ><button id="helpMenu">Settings &amp; guide</button>
-      </div>
-      <div class="row">
-        <input
-          id="code"
-          placeholder="Expedition code"
-          maxlength="6"
-          aria-label="Expedition code"
-        /><button id="join" disabled>Join</button>
-      </div>
-      <p id="error" role="status"></p>
-      <small class="foot"
-        >1 CREATURE · 4 SURVIVORS<br />Public expeditions group players. Bots
-        fill empty roles.<br />Alone, you play a survivor against the
-        creature.</small
+      <button id="play" class="primary">PLAY NOW <span>→</span></button
+      ><small
+        >A bot fills the empty seat. Share your room to challenge a
+        friend.</small
       >
-    </section>
-    <section id="hud" class="hidden">
-      <header>
-        <div><b id="phase">ASSEMBLING</b><small id="expedition"></small></div>
-        <div id="objective">POWER <b id="power">0 / 3</b></div>
-        <strong id="timer">10:00</strong><button id="guide">Settings</button
-        ><button id="leave">Leave</button>
-      </header>
-      <div id="notice" role="status"></div>
-      <div id="names"></div>
-      <div id="crosshair">·</div>
-      <div id="lockerMask" class="hidden"></div>
-      <div id="heartbeat" class="hidden">
-        <small>KEEP YOUR HEARTBEAT STEADY</small>
-        <h2 id="beatLabel">Listen.</h2>
-        <div class="track">
-          <div id="beatWindow"></div>
-          <i id="needle"></i>
-        </div>
-        <div id="beatDots"><i></i><i></i><i></i></div>
-        <button id="beatButton">SPACE / TAP</button>
-      </div>
-      <div id="channel" class="hidden">
-        <span id="channelLabel"></span>
-        <div><i id="channelBar"></i></div>
-      </div>
-      <div id="result" class="hidden"></div>
-      <aside id="evolution"></aside>
-      <footer>
-        <div id="vitals">
-          <small id="role"></small>
-          <div class="vital">
-            HEALTH <b id="healthText">100</b>
-            <div><i id="healthBar"></i></div>
-          </div>
-          <div class="vital">
-            STAMINA <b id="staminaText">100</b>
-            <div><i id="staminaBar"></i></div>
-          </div>
-        </div>
-        <div id="inventory"></div>
-        <div id="team"></div>
-        <div id="skills" class="hidden"></div>
-      </footer>
-      <div id="prompt"></div>
-      <div id="touch">
-        <div class="pad">
-          <button data-key="KeyW">▲</button>
-          <div>
-            <button data-key="KeyA">◀</button><button data-key="KeyS">▼</button
-            ><button data-key="KeyD">▶</button>
-          </div>
-        </div>
-        <div class="actions">
-          <button data-key="ShiftLeft">Run</button
-          ><button data-action="crouch">Crouch</button
-          ><button data-action="flash">Light</button
-          ><button data-action="interact">E · Use</button
-          ><button data-action="attack">Claw</button
-          ><button data-action="mimic">Borrow face</button
-          ><button data-action="sense">Listen</button
-          ><button data-action="blackout">Blackout</button>
-        </div>
+      <div class="loadouts">
+        <span>♟<b>PAWN</b>Pistol</span><span>♞<b>KNIGHT</b>Shotgun</span
+        ><span>♝<b>BISHOP</b>Sniper</span><span>♜<b>ROOK</b>Machine gun</span
+        ><span>♛<b>QUEEN</b>Rifle</span><span>♚<b>KING</b>Hand cannon</span>
       </div>
     </section>
-    <dialog id="help">
-      <h2>Settings &amp; field guide</h2>
-      <p>
-        <b>Survivors:</b> Find the cells in Storage, Biology, and Isolation.
-        Bring each to the Infirmary power console. Restore all three, then use
-        the south exit. Press E once to begin installing or reviving; moving
-        interrupts it.
-      </p>
-      <p>
-        <b>Creature:</b> Left click claws. F borrows a visible survivor’s face
-        and call sign for 22 seconds. Attacking reveals you. E searches nearby
-        lockers after Crack Sight develops.
-      </p>
-      <p>
-        <b>Controls:</b> WASD/arrows move · Shift runs · C toggles crouch · F
-        toggles flashlight / borrows a face · E interacts · Space times a
-        heartbeat · V changes survivor camera · Tab/Escape frees the mouse.
-      </p>
-      <p>
-        Repeated locker hiding teaches Crack Sight. Keep three heartbeats inside
-        the band to survive an inspection. A successful check has a 10% chance
-        of being pulled out anyway, costing health rather than instantly killing
-        you. Repeated light repels build light resistance; sustained running
-        improves its hearing.
-      </p>
-      <p>
-        Q listens for moving survivors; crouch or stand still to avoid it. R
-        disrupts nearby ceiling lights for six seconds; flashlights and
-        emergency guides still work. Both skills cost stamina and reveal a
-        borrowed face.
-      </p>
-      <p>
-        Downed teammates can be revived before they bleed out. The creature can
-        finish them. Anyone who escapes can watch the remaining team.
-      </p>
-      <h3>Key bindings</h3>
-      <p>
-        Select a control, then press a key or mouse button. Conflicting controls
-        swap. Escape cancels.
-      </p>
-      <div id="bindings"></div>
-      <button id="resetBindings">Reset controls</button
-      ><label
-        >Brightness
-        <input
-          id="brightness"
-          type="range"
-          min=".85"
-          max="1.65"
-          step=".05"
-          value="1.2"
-      /></label>
-      <label><input id="low" type="checkbox" /> Low graphics</label
-      ><label><input id="sound" type="checkbox" checked /> Sound</label
-      ><button id="closeHelp">Close</button>
-    </dialog>
+    <main id="hud" hidden>
+      <div id="turn-panel">
+        <span id="phase-label">THE BOARD</span>
+        <h2 id="status"></h2>
+        <p id="instruction"></p>
+      </div>
+      <aside id="match-panel">
+        <div class="panel-label">
+          MATCH ROOM <button id="invite">COPY LINK →</button>
+        </div>
+        <strong id="room-code"></strong>
+        <p id="seats"></p>
+        <div id="history"></div>
+        <button id="rematch">NEW MATCH</button>
+      </aside>
+      <div id="duel-banner" hidden>
+        <span>CAPTURE CONTESTED</span><strong id="duel-title"></strong
+        ><small id="duel-detail"></small>
+      </div>
+      <div id="countdown" hidden></div>
+      <div id="crosshair" hidden><i></i><i></i></div>
+      <div id="scope" hidden><div></div></div>
+      <div id="hitmarker" hidden>×</div>
+      <div id="combat" hidden>
+        <div>
+          <small id="piece-name"></small><strong id="health"></strong>
+          <div class="health-track"><i id="health-bar"></i></div>
+        </div>
+        <div class="ammo">
+          <small id="weapon-name"></small><strong id="ammo"></strong
+          ><span id="reload-status"></span>
+        </div>
+      </div>
+      <footer id="help"></footer>
+      <div id="touch" hidden>
+        <div class="dpad">
+          <button data-key="KeyW">↑</button><button data-key="KeyA">←</button
+          ><button data-key="KeyS">↓</button><button data-key="KeyD">→</button>
+        </div>
+        <button id="touch-fire">FIRE</button><button id="touch-reload">R</button
+        ><button id="touch-jump">JUMP</button>
+      </div>
+    </main>
+    <div id="toast" role="status"></div>
+    <div id="damage"></div>
+    <div class="version">CHECKFIRE / 5.0.0</div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

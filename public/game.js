@@ -1,677 +1,774 @@
-import {
-  DEFAULT_BINDINGS,
-  BINDING_NAMES,
-  normalizeBindings,
-  rebind,
-  keyLabel,
-} from "./bindings.js";
-import { loadAssets } from "./assets.js";
-import { SceneView } from "./scene.js";
-import { distance, front, visible } from "./facility-world.js";
-const $ = (s) => document.querySelector(s),
-  keys = new Set(),
-  canvas = $("#world");
-let view,
-  ws,
-  state,
-  id,
-  arrived = 0,
-  last = performance.now(),
-  inputAt = 0,
-  noticeUntil = 0,
-  yaw = 0,
-  pitch = 0,
-  crouch = false,
-  third = false,
-  drag = null,
-  touch = matchMedia("(pointer:coarse)").matches;
-let bindings = normalizeBindings(
-    (() => {
-      try {
-        return JSON.parse(localStorage.getItem("returned-bindings"));
-      } catch {
-        return null;
-      }
-    })(),
-  ),
-  capturing = null;
-const label = (a) => keyLabel(bindings[a]);
-const fallback = (code, action) =>
-  Object.entries(bindings).some(([a, c]) => a !== action && c === code)
-    ? ""
-    : code;
-if (touch) document.body.classList.add("touch");
-$("#name").value = localStorage.getItem("returned-name") || "";
-const me = () => state?.players.find((p) => p.id === id),
-  clock = () =>
-    state
-      ? state.time + Math.min(0.3, (performance.now() - arrived) / 1000)
-      : performance.now() / 1000;
-const send = (m) => {
-  if (ws?.readyState === 1) ws.send(JSON.stringify(m));
-};
-const action = (name, extra = {}) => {
-  wakeAudio();
-  send({ type: "action", action: name, yaw, pitch, ...extra });
-};
-function notice(text) {
-  $("#notice").textContent = text;
-  noticeUntil = performance.now() + 6000;
+import * as T from "three";
+import { PIECES, COVER } from "./rules.js";
+import { piece, weapon, viewmodel, loadWeapons } from "./models.js";
+const $ = (id) => document.getElementById(id),
+  canvas = $("world"),
+  renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+const scene = new T.Scene();
+scene.background = new T.Color(0x111c24);
+scene.fog = new T.FogExp2(0x111c24, 0.018);
+const camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 150),
+  handCamera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.025, 10),
+  handScene = new T.Scene();
+scene.add(new T.HemisphereLight(0xe9f2fa, 0x292218, 2.2));
+handScene.add(new T.HemisphereLight(0xe9f2fa, 0x292218, 3));
+const handLight = new T.DirectionalLight(0xffe8c2, 5);
+handLight.position.set(-2, 3, 2);
+handScene.add(handLight);
+const sun = new T.DirectionalLight(0xffe0a6, 4);
+sun.position.set(9, 20, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {
+  left: -23,
+  right: 23,
+  top: 23,
+  bottom: -23,
+  far: 70,
+});
+sun.shadow.normalBias = 0.04;
+scene.add(sun);
+const rim = new T.DirectionalLight(0x75aace, 2.5);
+rim.position.set(-12, 10, -14);
+scene.add(rim);
+const stone = new T.MeshStandardMaterial({ color: 0x3d494f, roughness: 0.78 }),
+  dark = new T.MeshStandardMaterial({
+    color: 0x192329,
+    roughness: 0.65,
+    metalness: 0.2,
+  }),
+  brass = new T.MeshStandardMaterial({
+    color: 0x957849,
+    roughness: 0.3,
+    metalness: 0.65,
+  }),
+  white = new T.MeshStandardMaterial({ color: 0xd5ccba, roughness: 0.42 }),
+  black = new T.MeshStandardMaterial({ color: 0x26343c, roughness: 0.4 });
+function box(root, x, y, z, w, h, d, mat) {
+  const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  root.add(m);
+  return m;
 }
-function leave() {
-  const s = ws;
-  ws = null;
-  s?.close();
-  state = null;
-  id = null;
-  keys.clear();
-  crouch = false;
-  document.exitPointerLock?.();
-  $("#hud").classList.add("hidden");
-  $("#menu").classList.remove("hidden");
-  $("#shade").classList.remove("hidden");
-  $("#names").replaceChildren();
-  if (view) {
-    view.state = null;
-    for (const a of view.actors.values()) {
-      a.active = false;
-      a.root.visible = false;
-    }
+const hall = new T.Group();
+scene.add(hall);
+box(hall, 0, -0.22, 0, 70, 0.4, 70, dark);
+for (const z of [-21, 21]) {
+  box(hall, 0, 6, z, 48, 12, 1, dark);
+  for (let i = -3; i <= 3; i++) {
+    box(hall, i * 6, 5, z + (z > 0 ? -0.6 : 0.6), 0.12, 9, 0.1, brass);
+    box(hall, i * 6 + 2.7, 7, z + (z > 0 ? -0.6 : 0.6), 3.5, 6, 0.07, stone);
   }
 }
-function join(options = {}) {
-  if (!view) return;
-  wakeAudio();
-  $("#error").textContent = "";
-  ws?.close();
-  state = null;
-  keys.clear();
-  const socket = new WebSocket(
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`,
+for (const x of [-22, 22])
+  for (let z = -16; z <= 16; z += 8) {
+    box(hall, x, 5, z, 1.4, 10, 1.4, stone);
+    box(hall, x, 10, z, 2, 0.35, 2, brass);
+  }
+for (const z of [-17, 17]) {
+  const line = box(hall, 0, 0.015, z, 38, 0.015, 0.05, brass);
+  line.receiveShadow = false;
+}
+const boardRoot = new T.Group(),
+  arenaRoot = new T.Group();
+scene.add(boardRoot, arenaRoot);
+arenaRoot.visible = false;
+box(boardRoot, 0, 0.7, 0, 12.8, 1.4, 12.8, dark);
+box(boardRoot, 0, 1.43, 0, 12.5, 0.08, 12.5, brass);
+const tiles = [],
+  tileSize = 1.45;
+const squarePosition = (s) => ({
+  x: (s.charCodeAt(0) - 97 - 3.5) * tileSize,
+  z: (3.5 - (Number(s[1]) - 1)) * tileSize,
+});
+for (let file = 0; file < 8; file++)
+  for (let rank = 0; rank < 8; rank++) {
+    const sq = String.fromCharCode(97 + file) + (rank + 1),
+      p = squarePosition(sq);
+    const m = box(
+      boardRoot,
+      p.x,
+      1.52,
+      p.z,
+      tileSize,
+      0.12,
+      tileSize,
+      (file + rank) % 2 ? white : black,
+    );
+    m.userData.square = sq;
+    tiles.push(m);
+  }
+function label(text, x, z, rotation = 0) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#c6ad7f";
+  ctx.font = "28px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText(text, 32, 42);
+  const m = new T.Mesh(
+    new T.PlaneGeometry(0.4, 0.4),
+    new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(c),
+      transparent: true,
+      depthWrite: false,
+    }),
   );
-  ws = socket;
-  socket.onopen = () => {
-    if (ws === socket)
-      send({ type: "join", name: $("#name").value, ...options });
-  };
-  socket.onmessage = (e) => {
-    if (ws !== socket) return;
-    const m = JSON.parse(e.data);
-    if (m.type === "error") {
-      $("#error").textContent = m.message;
-      notice(m.message);
-      if (!state) socket.close();
+  m.rotation.set(-Math.PI / 2, 0, rotation);
+  m.position.set(x, 1.59, z);
+  boardRoot.add(m);
+}
+for (let i = 0; i < 8; i++) {
+  label(String.fromCharCode(65 + i), (i - 3.5) * tileSize, 6.05);
+  label(String(8 - i), -6.05, (i - 3.5) * tileSize);
+}
+box(arenaRoot, 0, -0.1, 0, 20, 0.2, 26, stone);
+for (const x of [-10.4, 10.4]) {
+  box(arenaRoot, x, 2, 0, 0.8, 4, 27, dark);
+  box(arenaRoot, x, 0.08, 0, 0.8, 0.12, 27, brass);
+}
+for (const z of [-13.4, 13.4]) box(arenaRoot, 0, 2, z, 21, 4, 0.8, dark);
+for (const [cx, cy, cz, w, h, d] of COVER) {
+  box(arenaRoot, cx, cy + h / 2, cz, w, h, d, stone);
+  box(arenaRoot, cx, cy + h + 0.035, cz, w + 0.03, 0.07, d + 0.03, brass);
+  for (let y = 0.4; y < h; y += 0.55)
+    box(arenaRoot, cx, y, cz + d / 2 + 0.007, w, 0.015, 0.02, dark);
+}
+for (const x of [-8.8, 8.8])
+  for (const z of [-10, -4, 2, 8]) {
+    const strip = new T.Mesh(
+      new T.PlaneGeometry(0.08, 3),
+      new T.MeshBasicMaterial({ color: 0xc8ae77 }),
+    );
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(x, 0.012, z);
+    arenaRoot.add(strip);
+  }
+const preview = [];
+const start = "rnbqkbnr";
+for (const color of ["w", "b"])
+  for (let i = 0; i < 8; i++) {
+    preview.push(
+      {
+        square: String.fromCharCode(97 + i) + (color === "w" ? 1 : 8),
+        type: start[i],
+        color,
+      },
+      {
+        square: String.fromCharCode(97 + i) + (color === "w" ? 2 : 7),
+        type: "p",
+        color,
+      },
+    );
+  }
+const chessMeshes = new Map(),
+  avatars = new Map(),
+  markers = new T.Group();
+boardRoot.add(markers);
+let boardSignature = "",
+  selected = null,
+  state = null,
+  color = "w",
+  joined = false,
+  view = "third",
+  low = false,
+  ws,
+  keys = {},
+  fire = false,
+  aim = false,
+  yaw = 0,
+  pitch = 0,
+  wasDuel = false,
+  hand = null,
+  handType = "",
+  lastShot = -10,
+  hitUntil = 0,
+  damageUntil = 0,
+  toastUntil = 0,
+  time = 0,
+  last = performance.now() / 1000,
+  sendAt = 0,
+  eye = new T.Vector3(),
+  locked = false,
+  touchPointer = null,
+  lastTouch = null;
+function toast(message) {
+  $("toast").textContent = message;
+  toastUntil = time + 4;
+}
+function updateBoard(pieces) {
+  const signature = pieces.map((p) => p.square + p.type + p.color).join();
+  if (signature === boardSignature) return;
+  boardSignature = signature;
+  for (const m of chessMeshes.values()) {
+    m.traverse((o) => o.geometry?.dispose());
+    boardRoot.remove(m);
+  }
+  chessMeshes.clear();
+  for (const p of pieces) {
+    const m = piece(p.type, p.color),
+      pos = squarePosition(p.square);
+    m.position.set(pos.x, 1.6, pos.z);
+    m.rotation.y = p.color === "b" ? Math.PI : 0;
+    m.scale.setScalar(0.9);
+    boardRoot.add(m);
+    chessMeshes.set(p.square, m);
+  }
+}
+updateBoard(preview);
+function legalMarkers() {
+  for (const m of markers.children) {
+    m.geometry?.dispose();
+    m.material?.dispose();
+  }
+  markers.clear();
+  if (!selected || !state) return;
+  const chosen = state.board.find((p) => p.square === selected);
+  if (chosen)
+    $("instruction").textContent =
+      PIECES[chosen.type].name +
+      " on " +
+      selected.toUpperCase() +
+      " · Choose a highlighted square.";
+  for (const move of state.moves.filter((m) => m.from === selected)) {
+    const p = squarePosition(move.to),
+      m = new T.Mesh(
+        new T.RingGeometry(
+          move.capture ? 0.4 : 0.1,
+          move.capture ? 0.47 : 0.17,
+          32,
+        ),
+        new T.MeshBasicMaterial({ color: 0xe4bd71, side: T.DoubleSide }),
+      );
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(p.x, 1.595, p.z);
+    markers.add(m);
+  }
+  const p = squarePosition(selected);
+  const m = new T.Mesh(
+    new T.RingGeometry(0.51, 0.54, 40),
+    new T.MeshBasicMaterial({ color: 0xe4bd71, side: T.DoubleSide }),
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(p.x, 1.597, p.z);
+  markers.add(m);
+}
+function send(data) {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+}
+function connect() {
+  if (ws && ws.readyState < 2) return;
+  $("play").disabled = true;
+  ws = new WebSocket(
+    (location.protocol === "https:" ? "wss://" : "ws://") + location.host,
+  );
+  ws.onopen = () =>
+    send({
+      type: "join",
+      room: new URLSearchParams(location.search).get("room") || "",
+    });
+  ws.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === "error") {
+      toast(data.message);
+      $("play").disabled = false;
       return;
     }
-    if (m.type === "joined") {
-      id = m.id;
-      $("#menu").classList.add("hidden");
-      $("#hud").classList.remove("hidden");
-      $("#shade").classList.add("hidden");
-      localStorage.setItem("returned-name", $("#name").value);
-      return;
+    if (data.type === "joined") {
+      color = data.color;
+      const side = color === "w" ? 1 : -1;
+      const boardEye =
+        view === "third"
+          ? new T.Vector3(10 * side, 13, 14 * side)
+          : new T.Vector3(0, 3.9, 9 * side);
+      camera.position.copy(
+        boardEye
+          .sub(new T.Vector3(0, 1.55, 0))
+          .multiplyScalar(Math.max(1, 1 / camera.aspect))
+          .add(new T.Vector3(0, 1.55, 0)),
+      );
+      camera.lookAt(0, 1.55, 0);
+      camera.fov = 52;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      joined = true;
+      $("welcome").hidden = true;
+      $("hud").hidden = false;
+      document.body.classList.add("joined");
+      $("room-code").textContent = data.code;
+      history.replaceState(null, "", "?room=" + data.code);
+      toast("You play " + (color === "w" ? "White" : "Black") + ".");
     }
-    if (m.type === "state") {
-      const phase = state?.phase;
-      m.map ||= state?.map;
-      state = m;
-      arrived = performance.now();
-      if (m.phase === "active" && phase !== "active") {
-        const self = m.players.find((p) => p.id === id);
-        yaw = self?.yaw || 0;
-        pitch = 0;
-        crouch = false;
-        third = false;
+    if (data.type === "state") {
+      const oldHealth = state?.duel?.players[color]?.health;
+      state = data;
+      state.receivedAt = time;
+      updateBoard(data.board);
+      if (selected && !data.moves.some((m) => m.from === selected)) {
+        selected = null;
+        legalMarkers();
       }
-      view.stateUpdate(m, id);
-      for (const event of m.events || []) {
-        if (event.type === "notice") notice(event.text);
-        if (event.type === "personal" && event.id === id) notice(event.text);
-        if (event.type === "adapt") {
-          notice(event.text);
-          tone(80, 0.5, 0.05);
-        }
-        if (event.type === "hurt" && event.id === id) {
-          notice("You are hurt. Break its line of sight.");
-          tone(55, 0.22, 0.08);
-        }
-        if (event.type === "pull" && event.id === id) {
-          notice(
-            event.unlucky
-              ? "It found you despite your steady heartbeat. Run."
-              : "It dragged you out. Run.",
-          );
-          tone(45, 0.4, 0.09);
-        }
-        if (event.type === "escape") notice(`${event.name} reached the exit.`);
-        if (event.type === "death") notice(`${event.name} was lost.`);
-        if (event.type === "revive")
-          notice(`${event.name} is back on their feet.`);
-        if (event.type === "repel") tone(160, 0.3, 0.06);
-        if (event.type === "beat" && event.id === id)
-          tone(event.good ? 270 : 65, 0.09, 0.045);
-      }
+      if (
+        oldHealth !== undefined &&
+        data.duel?.players[color]?.health < oldHealth
+      )
+        damageUntil = time + 0.45;
+      for (const e of data.events || []) event(e);
       hud();
     }
   };
-  socket.onclose = () => {
-    if (ws !== socket) return;
-    const had = !!state;
-    leave();
-    $("#error").textContent = had
-      ? "Connection lost. Rejoin an expedition."
-      : $("#error").textContent || "Could not join. Try again.";
+  ws.onclose = () => {
+    keys = {};
+    fire = false;
+    toast("Disconnected. Press Play to reconnect.");
+    joined = false;
+    $("welcome").hidden = false;
+    $("hud").hidden = true;
+    $("play").disabled = false;
+    $("play").textContent = "RECONNECT ↗";
+    document.body.classList.remove("joined", "fighting");
+    state = null;
   };
-  socket.onerror = () =>
-    ($("#error").textContent = "Could not reach the expedition server.");
+  ws.onerror = () => toast("Cannot reach the server.");
 }
+$("play").onclick = connect;
+$("camera").onclick = () => {
+  view = view === "first" ? "third" : "first";
+  $("camera").textContent = view.toUpperCase() + " PERSON · V";
+};
+$("quality").onclick = () => {
+  low = !low;
+  renderer.shadowMap.enabled = !low;
+  renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.6));
+  $("quality").textContent = low ? "LOW GRAPHICS" : "HIGH GRAPHICS";
+};
+$("invite").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    toast("Room link copied.");
+  } catch {
+    toast("Share room " + state.code + " or copy this page address.");
+  }
+};
+$("rematch").onclick = () => send({ type: "rematch" });
 function hud() {
-  const p = me();
-  if (!p) return;
-  $("#phase").textContent =
-    state.phase === "waiting"
-      ? "ASSEMBLING"
-      : state.phase === "results"
-        ? "EXPEDITION ENDED"
-        : p.role === "monster"
-          ? "THE CREATURE"
-          : "ESCAPE THE ANNEX";
-  $("#expedition").textContent =
-    `${state.code} · ${state.counts.humans} players / ${state.counts.total - state.counts.humans} bots`;
-  $("#power").textContent = `${state.power} / 3`;
-  $("#role").textContent = !p.alive
-    ? p.escaped
-      ? "ESCAPED · SPECTATING"
-      : "LOST · SPECTATING"
-    : p.down
-      ? "DOWNED · CALL FOR HELP"
-      : p.role === "monster"
-        ? "CREATURE"
-        : p.name.toUpperCase();
-  $("#healthText").textContent = Math.ceil(p.hp || 0);
-  $("#healthBar").style.width = `${p.hp || 0}%`;
-  $("#staminaText").textContent = Math.ceil(p.stamina || 0);
-  $("#staminaBar").style.width = `${p.stamina || 0}%`;
-  $("#vitals").style.opacity = p.alive ? 1 : 0.4;
-  $("#team").textContent =
-    `${state.counts.alive} still inside · ${state.counts.escaped} escaped`;
-  $("#inventory").textContent =
-    state.phase === "waiting"
-      ? "Roles are assigned when the expedition begins."
-      : p.role === "monster"
-        ? p.mimicking
-          ? `Borrowed face · ${label("attack")} reveals you`
-          : `${label("primary")} · Borrow a face${p.mimicReady > state.time ? " · " + Math.ceil(p.mimicReady - state.time) + "s" : ""}`
-        : p.carrying
-          ? "POWER CELL · Bring it to the Infirmary console"
-          : state.power === 3
-            ? "SOUTH EXIT · Leave together"
-            : "Find cells: Storage · Biology · Isolation";
-  $("#lockerMask").classList.toggle("hidden", !p.hidden);
-  $("#crosshair").classList.toggle("hidden", !!p.hidden || !p.alive);
-  $("#result").classList.toggle("hidden", state.phase !== "results");
-  $("#result").textContent =
-    state.winner === "survivors" ? "SOMEONE MADE IT OUT" : "NO ONE CAME BACK";
-  $("#evolution").replaceChildren();
-  const learned = Object.entries(state.adapt).filter(([, v]) => v);
-  if (learned.length) {
-    const title = document.createElement("b");
-    title.textContent = "IT IS LEARNING";
-    $("#evolution").append(title);
-    for (const [k] of learned) {
-      const line = document.createElement("div");
-      line.textContent = {
-        cracks: "Crack sight · Lockers are unsafe",
-        resistance: "Light resistance · Hold the beam",
-        hearing: "Keen hearing · Running carries farther",
-      }[k];
-      $("#evolution").append(line);
+  const fight = state.phase === "duel";
+  document.body.classList.toggle("fighting", fight);
+  for (const id of ["combat", "crosshair", "duel-banner"])
+    $(id).hidden = !fight;
+  $("touch").hidden = !fight || !matchMedia("(pointer:coarse)").matches;
+  $("phase-label").textContent =
+    state.phase === "finished" ? "MATCH COMPLETE" : "THE BOARD";
+  $("status").textContent =
+    state.phase === "finished"
+      ? state.result
+      : state.turn === color
+        ? "Your move" + (state.check ? " · CHECK" : "")
+        : (state.turn === "w" ? "White" : "Black") +
+          " to move" +
+          (state.check ? " · CHECK" : "");
+  $("instruction").textContent =
+    state.phase === "finished"
+      ? "Start a new match to play again."
+      : selected
+        ? "Selected " +
+          selected.toUpperCase() +
+          " · Choose a highlighted square."
+        : "Select a piece, then a highlighted square. Captures are decided in the arena.";
+  $("seats").textContent =
+    `WHITE / ${state.people.w}     BLACK / ${state.people.b}`;
+  $("history").replaceChildren(
+    ...state.log.map((line) => {
+      const d = document.createElement("div");
+      d.textContent = line;
+      return d;
+    }),
+  );
+  $("rematch").disabled = color !== "w" || fight;
+  $("help").textContent = fight
+    ? "WASD MOVE · SHIFT SPRINT · SPACE JUMP · C CROUCH · CLICK FIRE · R RELOAD · RIGHT CLICK AIM · V CAMERA"
+    : "CLICK PIECE → SQUARE · V FIRST / THIRD PERSON · SHARE YOUR ROOM FOR MULTIPLAYER";
+  $("connection").textContent = fight
+    ? "CAPTURE DUEL / LIVE"
+    : "YOU PLAY " + (color === "w" ? "WHITE" : "BLACK");
+  if (fight) {
+    const me = state.duel.players[color],
+      enemy = state.duel.players[color === "w" ? "b" : "w"];
+    $("duel-title").textContent =
+      PIECES[me.type].name.toUpperCase() +
+      " / " +
+      PIECES[enemy.type].name.toUpperCase();
+    $("duel-detail").textContent =
+      state.duel.move.from.toUpperCase() +
+      " → " +
+      state.duel.move.to.toUpperCase() +
+      " · " +
+      (state.duel.attacker === color ? "WIN TO CAPTURE" : "WIN TO HOLD");
+    $("piece-name").textContent =
+      (color === "w" ? "WHITE" : "BLACK") +
+      " / " +
+      PIECES[me.type].name.toUpperCase();
+    $("health").textContent = Math.ceil(me.health) + " HP";
+    $("health-bar").style.width = me.health + "%";
+    $("weapon-name").textContent = PIECES[me.type].gun;
+    $("ammo").textContent = me.ammo + " / " + PIECES[me.type].mag;
+    $("reload-status").textContent =
+      me.reloadUntil > state.time ? "RELOADING" : "INFINITE RESERVE";
+    if (!wasDuel) {
+      yaw = color === "w" ? 0 : Math.PI;
+      pitch = 0;
+      for (const m of avatars.values()) arenaRoot.remove(m.root);
+      avatars.clear();
+      for (const p of Object.values(state.duel.players)) {
+        const root = piece(p.type, p.color);
+        root.scale.setScalar(1.1);
+        const gun = weapon(p.type);
+        gun.position.set(0.3, 1, -0.4);
+        root.add(gun);
+        arenaRoot.add(root);
+        avatars.set(p.color, { root });
+      }
+      eye.set(me.x, me.y + 1.5, me.z);
+      if (hand) handScene.remove(hand);
+      hand = viewmodel(me.type, color);
+      hand.scale.setScalar(0.85);
+      handScene.add(hand);
+      handType = me.type;
+      toast("Click the arena to lock your mouse.");
     }
+  } else if (wasDuel) {
+    document.exitPointerLock?.();
+    keys = {};
+    fire = false;
+    aim = false;
+    selected = null;
+    legalMarkers();
   }
-  for (const b of document.querySelectorAll("[data-action]")) {
-    const monster = p.role === "monster";
-    b.style.display = monster
-      ? ["attack", "mimic", "interact", "sense", "blackout"].includes(
-          b.dataset.action,
-        )
-        ? ""
-        : "none"
-      : ["attack", "mimic", "sense", "blackout"].includes(b.dataset.action)
-        ? "none"
-        : "";
-  }
+  wasDuel = fight;
 }
-function prompt(p) {
-  if (!p.alive) return "Watching the remaining crew · V changes camera";
-  if (p.down) return "A teammate can revive you. Stay alive.";
-  if (state.phase === "waiting")
-    return "Waiting for other players · Empty roles fill with bots";
-  if (p.hidden)
-    return state.search?.yours
-      ? `${label("heartbeat")} / Tap · Keep your heartbeat in the band`
-      : `${label("interact")} · Leave locker`;
-  if (p.role === "monster") {
-    if (clock() < state.releaseAt)
-      return `Containment opens in ${Math.ceil(state.releaseAt - clock())}s`;
-    const l = state.map.lockers.find((l) => distance(p, front(l)) < 2.1);
-    if (l)
-      return state.adapt.cracks
-        ? `${label("interact")} · Look through the locker crack`
-        : "Repeated hiding will teach you how to search lockers";
-    return `${label("attack")} · Claw  ${label("primary")} · Borrow face  ${label("sense")} · Listen  ${label("blackout")} · Blackout`;
+const tracers = [];
+let audio;
+function event(e) {
+  if (e.type === "shot") {
+    const g = new T.BufferGeometry().setFromPoints([
+        new T.Vector3(e.origin.x, e.origin.y, e.origin.z),
+        new T.Vector3(e.end.x, e.end.y, e.end.z),
+      ]),
+      m = new T.LineBasicMaterial({
+        color: e.color === color ? 0xffe1a0 : 0xff8068,
+        transparent: true,
+        opacity: 0.9,
+      });
+    const line = new T.Line(g, m);
+    arenaRoot.add(line);
+    tracers.push({ line, until: time + 0.12 });
+    if (e.color === color) {
+      lastShot = time;
+      if (e.hit) hitUntil = time + 0.17;
+    }
+    try {
+      audio ??= new AudioContext();
+      audio.resume();
+      const o = audio.createOscillator(),
+        gain = audio.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(
+        e.piece === "b" ? 130 : 190,
+        audio.currentTime,
+      );
+      o.frequency.exponentialRampToValueAtTime(40, audio.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.035, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.12);
+      o.connect(gain).connect(audio.destination);
+      o.start();
+      o.stop(audio.currentTime + 0.13);
+    } catch {}
   }
-  if (p.channel) return "Moving interrupts the action";
+  if (e.type === "resolved")
+    toast(
+      (e.winner === color ? "Duel won. " : "Duel lost. ") +
+        (e.winner === e.attacker
+          ? "The capture stands."
+          : "The defender holds the square."),
+    );
+}
+const ray = new T.Raycaster(),
+  mouse = new T.Vector2();
+canvas.addEventListener("click", (e) => {
+  if (!joined) return;
+  if (state?.phase === "duel") {
+    if (e.pointerType !== "touch") {
+      try {
+        const pending = canvas.requestPointerLock?.();
+        pending?.catch?.(() => toast("Drag the arena to look around."));
+      } catch {}
+    }
+    return;
+  }
+  if (state?.phase !== "board" || state.turn !== color) return;
+  mouse.set(
+    (e.clientX / innerWidth) * 2 - 1,
+    1 - (e.clientY / innerHeight) * 2,
+  );
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(tiles)[0];
+  if (!hit) return;
+  const sq = hit.object.userData.square;
+  if (selected && state.moves.some((m) => m.from === selected && m.to === sq)) {
+    send({ type: "move", from: selected, to: sq });
+    selected = null;
+  } else {
+    selected = state.board.find((p) => p.square === sq && p.color === color)
+      ? sq
+      : null;
+  }
+  legalMarkers();
+});
+document.addEventListener("pointerlockchange", () => {
+  locked = document.pointerLockElement === canvas;
+  if (locked) {
+    touchPointer = null;
+    lastTouch = null;
+  }
+  if (!locked) {
+    fire = false;
+    keys = {};
+  }
+});
+document.addEventListener("mousemove", (e) => {
+  if (locked && state?.phase === "duel") {
+    yaw -= e.movementX * 0.0022;
+    pitch = T.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.3, 1.3);
+  }
+});
+canvas.addEventListener("mousedown", (e) => {
+  if (state?.phase === "duel") {
+    if (e.button === 0) fire = true;
+    if (e.button === 2) aim = true;
+  }
+});
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 0) fire = false;
+  if (e.button === 2) aim = false;
+});
+canvas.oncontextmenu = (e) => e.preventDefault();
+window.onkeydown = (e) => {
   if (
-    state.players.some(
-      (q) => q.id !== id && q.down && q.alive && distance(p, q) < 1.8,
+    ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
+      e.code,
     )
   )
-    return `${label("interact")} · Revive teammate`;
-  if (state.map.lockers.some((l) => distance(p, front(l)) < 1.7))
-    return `${label("interact")} · Hide in locker`;
-  if (
-    !p.carrying &&
-    state.fuses.some((f) => f.state === "ground" && distance(p, f) < 1.7)
-  )
-    return `${label("interact")} · Pick up power cell`;
-  if (p.carrying && distance(p, state.map.power) < 2)
-    return `${label("interact")} · Install power cell`;
-  if (state.power === 3 && distance(p, state.map.exit) < 2.2)
-    return clock() >= state.exitOpenAt
-      ? `${label("interact")} · Escape`
-      : "Wait for the exit to open";
-  return `${label("primary")} · Flashlight ${p.flash ? "on" : "off"}  ${label("run")} · Run  ${label("crouch")} · ${p.crouch ? "Stand" : "Crouch"}`;
-}
-$("#play").onclick = () => join();
-$("#private").onclick = () => join({ private: true });
-$("#join").onclick = () => {
-  const room = $("#code").value.trim();
-  if (!room) {
-    $("#error").textContent = "Enter an expedition code.";
-    return;
-  }
-  join({ room });
-};
-$("#leave").onclick = leave;
-function help() {
-  document.exitPointerLock?.();
-  keys.clear();
-  capturing = null;
-  renderBindings();
-  $("#help").showModal();
-}
-$("#guide").onclick = $("#helpMenu").onclick = help;
-$("#closeHelp").onclick = () => {
-  capturing = null;
-  $("#help").close();
-};
-$("#low").onchange = () => {
-  view?.low($("#low").checked);
-  localStorage.setItem("returned-low", $("#low").checked ? "1" : "0");
-};
-$("#brightness").value = localStorage.getItem("returned-brightness") || "1.2";
-$("#brightness").oninput = () => {
-  const value = Number($("#brightness").value);
-  view?.brightness(value);
-  localStorage.setItem("returned-brightness", String(value));
-};
-$("#sound").onchange = () =>
-  localStorage.setItem("returned-sound", $("#sound").checked ? "1" : "0");
-$("#sound").checked = localStorage.getItem("returned-sound") !== "0";
-const beat = () => {
-  if (state?.search?.yours) action("beat", { at: clock() });
-};
-$("#beatButton").onpointerdown = (e) => {
-  e.preventDefault();
-  beat();
-};
-function invoke(name) {
-  const p = me();
-  if (!p) return;
-  if (name === "crouch") crouch = !crouch;
-  if (name === "interact") action("interact");
-  if (name === "primary") action(p.role === "monster" ? "mimic" : "flash");
-  if (name === "attack") action("attack");
-  if (name === "heartbeat") beat();
-  if (name === "camera") third = !third;
-  if (name === "cursor") document.exitPointerLock?.();
-  if (name === "sense" || name === "blackout") action(name);
-  if (name === "inspect" && p.role === "survivor") view?.hands.inspect(clock());
-}
-function renderBindings() {
-  const table = $("#bindings");
-  table.replaceChildren();
-  for (const [a, name] of Object.entries(BINDING_NAMES)) {
-    const row = document.createElement("div"),
-      text = document.createElement("span"),
-      button = document.createElement("button");
-    text.textContent = name;
-    button.textContent = capturing === a ? "Press a key…" : label(a);
-    button.onclick = () => {
-      capturing = a;
-      renderBindings();
-    };
-    row.append(text, button);
-    table.append(row);
-  }
-}
-function capture(code) {
-  if (!capturing) return false;
-  bindings = rebind(bindings, capturing, code);
-  capturing = null;
-  keys.clear();
-  localStorage.setItem("returned-bindings", JSON.stringify(bindings));
-  renderBindings();
-  return true;
-}
-$("#resetBindings").onclick = () => {
-  bindings = { ...DEFAULT_BINDINGS };
-  capturing = null;
-  localStorage.removeItem("returned-bindings");
-  renderBindings();
-};
-renderBindings();
-addEventListener("keydown", (e) => {
-  if (capturing) {
     e.preventDefault();
-    e.stopPropagation();
-    if (e.code === "Escape") {
-      capturing = null;
-      renderBindings();
-    } else capture(e.code);
-    return;
-  }
-  if (
-    !state ||
-    $("#help").open ||
-    ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
-  )
-    return;
-  if (Object.values(bindings).includes(e.code) || e.code.startsWith("Arrow"))
-    e.preventDefault();
-  keys.add(e.code);
-  if (e.repeat) return;
-  const a = Object.keys(bindings).find((a) => bindings[a] === e.code);
-  if (a) invoke(a);
-});
-addEventListener("keyup", (e) => keys.delete(e.code));
-addEventListener("blur", () => {
-  keys.clear();
-  drag = null;
-});
+  keys[e.code] = true;
+  if (e.code === "KeyV" && !e.repeat) $("camera").click();
+};
+window.onkeyup = (e) => (keys[e.code] = false);
+window.onblur = () => {
+  keys = {};
+  fire = false;
+  aim = false;
+};
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) keys.clear();
-});
-canvas.onclick = () => {
-  if (state && !touch && document.pointerLockElement !== canvas)
-    canvas.requestPointerLock()?.catch(() => {});
-  wakeAudio();
-};
-document.addEventListener(
-  "mousedown",
-  (e) => {
-    if (capturing) {
-      e.preventDefault();
-      e.stopPropagation();
-      capture("Mouse" + e.button);
-    }
-  },
-  true,
-);
-canvas.onmousedown = (e) => {
-  if (!state || document.pointerLockElement !== canvas || $("#help").open)
-    return;
-  e.preventDefault();
-  const code = "Mouse" + e.button;
-  keys.add(code);
-  const a = Object.keys(bindings).find((a) => bindings[a] === code);
-  if (a) invoke(a);
-};
-addEventListener("mouseup", (e) => keys.delete("Mouse" + e.button));
-canvas.oncontextmenu = (e) => e.preventDefault();
-document.addEventListener("mousemove", (e) => {
-  if (document.pointerLockElement === canvas) {
-    yaw -= e.movementX * 0.002;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.002));
+  if (document.hidden) {
+    keys = {};
+    fire = false;
   }
 });
-canvas.onpointerdown = (e) => {
-  if (touch && state) {
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    canvas.setPointerCapture(e.pointerId);
-    wakeAudio();
-  }
-};
-canvas.onpointermove = (e) => {
-  if (drag?.id !== e.pointerId) return;
-  yaw -= (e.clientX - drag.x) * 0.006;
-  pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY - drag.y) * 0.006));
-  drag.x = e.clientX;
-  drag.y = e.clientY;
-};
-canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
-for (const b of document.querySelectorAll("[data-key]")) {
-  b.onpointerdown = (e) => {
+for (const button of document.querySelectorAll("[data-key]")) {
+  button.onpointerdown = (e) => {
     e.preventDefault();
-    b.setPointerCapture(e.pointerId);
-    keys.add(b.dataset.key === "ShiftLeft" ? bindings.run : b.dataset.key);
+    button.setPointerCapture(e.pointerId);
+    keys[button.dataset.key] = true;
   };
-  b.onpointerup = b.onpointercancel = () =>
-    keys.delete(b.dataset.key === "ShiftLeft" ? bindings.run : b.dataset.key);
+  button.onpointerup = button.onpointercancel = () =>
+    (keys[button.dataset.key] = false);
 }
-for (const b of document.querySelectorAll("[data-action]"))
-  b.onclick = () => {
-    if (b.dataset.action === "crouch") crouch = !crouch;
-    else action(b.dataset.action);
-  };
-let audio,
-  ambient,
-  lastPulse = -1;
-function wakeAudio() {
-  if (!$("#sound").checked) return;
-  try {
-    audio ||= new AudioContext();
-    audio.resume();
-    if (!ambient) {
-      const buffer = audio.createBuffer(
-          1,
-          audio.sampleRate * 4,
-          audio.sampleRate,
-        ),
-        d = buffer.getChannelData(0);
-      let prev = 0;
-      for (let i = 0; i < d.length; i++) {
-        prev = (prev + (Math.random() * 2 - 1) * 0.035) / 1.025;
-        d[i] = prev;
-      }
-      const source = audio.createBufferSource(),
-        filter = audio.createBiquadFilter(),
-        gain = audio.createGain();
-      source.buffer = buffer;
-      source.loop = true;
-      filter.type = "lowpass";
-      filter.frequency.value = 180;
-      gain.gain.value = 0.025;
-      source.connect(filter).connect(gain).connect(audio.destination);
-      source.start();
-      ambient = gain;
-    }
-  } catch {}
-}
-function tone(hz, duration = 0.1, volume = 0.03) {
-  if (!audio || !$("#sound").checked || document.hidden) return;
-  const o = audio.createOscillator(),
-    g = audio.createGain();
-  o.type = "sine";
-  o.frequency.setValueAtTime(hz, audio.currentTime);
-  o.frequency.exponentialRampToValueAtTime(
-    Math.max(20, hz * 0.55),
-    audio.currentTime + duration,
-  );
-  g.gain.setValueAtTime(volume, audio.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
-  o.connect(g).connect(audio.destination);
-  o.start();
-  o.stop(audio.currentTime + duration);
-}
-let stepAt = 0;
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  const p = me(),
-    t = clock();
-  if (state && now - inputAt > 50) {
-    inputAt = now;
-    const has = (...k) => k.some((k) => keys.has(k));
-    send({
-      type: "input",
-      x:
-        (has(
-          bindings.right,
-          fallback("ArrowRight", "right"),
-          touch ? "KeyD" : "",
-        )
-          ? 1
-          : 0) -
-        (has(bindings.left, fallback("ArrowLeft", "left"), touch ? "KeyA" : "")
-          ? 1
-          : 0),
-      z:
-        (has(
-          bindings.forward,
-          fallback("ArrowUp", "forward"),
-          touch ? "KeyW" : "",
-        )
-          ? 1
-          : 0) -
-        (has(bindings.back, fallback("ArrowDown", "back"), touch ? "KeyS" : "")
-          ? 1
-          : 0),
-      yaw,
-      pitch,
-      sprint: has(
-        bindings.run,
-        bindings.run === "ShiftLeft" ? "ShiftRight" : bindings.run,
-      ),
-      crouch,
-    });
+$("touch-fire").onpointerdown = (e) => {
+  e.preventDefault();
+  e.currentTarget.setPointerCapture(e.pointerId);
+  fire = true;
+};
+$("touch-fire").onpointerup = $("touch-fire").onpointercancel = () =>
+  (fire = false);
+$("touch-reload").onclick = () => {
+  keys.KeyR = true;
+  setTimeout(() => (keys.KeyR = false), 120);
+};
+$("touch-jump").onclick = () => {
+  keys.Space = true;
+  setTimeout(() => (keys.Space = false), 120);
+};
+canvas.addEventListener("pointerdown", (e) => {
+  if (!locked && state?.phase === "duel") {
+    touchPointer = e.pointerId;
+    lastTouch = [e.clientX, e.clientY];
+    canvas.setPointerCapture(e.pointerId);
   }
-  if (p) {
-    const seconds = Math.max(0, Math.ceil(state.endsAt - t));
-    $("#timer").textContent =
-      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    $("#prompt").textContent = prompt(p);
-    $("#beatButton").textContent = `${label("heartbeat")} / TAP`;
-    if (p.role === "monster" && p.skills) {
-      $("#skills").classList.remove("hidden");
-      $("#skills").textContent =
-        `${label("sense")} · Listen ${Math.max(0, Math.ceil(p.skills.senseReady - t)) || "READY"}   ${label("blackout")} · Blackout ${Math.max(0, Math.ceil(p.skills.blackoutReady - t)) || "READY"}`;
-    } else $("#skills").classList.add("hidden");
-    const search = state.search,
-      checking = search?.yours && p.hidden;
-    $("#heartbeat").classList.toggle("hidden", !checking);
-    if (checking) {
-      $("#beatWindow").style.width = `${(search.window / 1.6) * 200}%`;
-      $("#beatWindow").style.left = `${50 - (search.window / 1.6) * 100}%`;
-      const age = t - search.start,
-        idx = Math.floor(age / 1.6),
-        fraction = Math.max(0, (age % 1.6) / 1.6);
-      $("#needle").style.left = `${fraction * 100}%`;
-      $("#beatLabel").textContent =
-        age < 0
-          ? "Listen."
-          : idx > 2
-            ? "Hold still."
-            : `Heartbeat ${idx + 1} / 3`;
-      for (let i = 0; i < 3; i++)
-        $("#beatDots").children[i].className =
-          search.hits[i] === true
-            ? "good"
-            : search.hits[i] === false
-              ? "bad"
-              : "";
-      const pulse = Math.floor((age - 0.8) / 1.6);
-      if (age >= 0 && pulse !== lastPulse && pulse >= 0 && pulse < 3) {
-        lastPulse = pulse;
-        tone(70, 0.16, 0.08);
-        setTimeout(() => tone(55, 0.13, 0.05), 130);
-      }
-    }
-    $("#channel").classList.toggle("hidden", !p.channel);
-    if (p.channel) {
-      $("#channelLabel").textContent =
-        p.channel.type === "power"
-          ? "Installing power cell"
-          : "Reviving teammate";
-      $("#channelBar").style.width =
-        `${Math.min(100, ((t - p.channel.start) / p.channel.duration) * 100)}%`;
-    }
-    if (!checking) lastPulse = -1;
-  }
-  if (state && p?.alive && !p.hidden && t > stepAt) {
-    const threat = state.players.find(
-      (q) =>
-        q.kind === "monster" && q.alive && q.speed > 0.1 && distance(p, q) < 14,
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerId === touchPointer && lastTouch) {
+    yaw -= (e.clientX - lastTouch[0]) * 0.005;
+    pitch = T.MathUtils.clamp(
+      pitch - (e.clientY - lastTouch[1]) * 0.005,
+      -1.3,
+      1.3,
     );
-    if (threat) {
-      tone(38, 0.16, Math.max(0.006, (1 - distance(p, threat) / 15) * 0.055));
-      stepAt = t + 0.42;
-    } else if (p.speed > 0.1) {
-      tone(90, 0.055, p.crouch ? 0.004 : 0.012);
-      stepAt = t + (p.sprint ? 0.3 : 0.5);
-    }
+    lastTouch = [e.clientX, e.clientY];
   }
-  if (ambient)
-    ambient.gain.value =
-      $("#sound").checked && state && !document.hidden ? 0.025 : 0;
-  if (now > noticeUntil) $("#notice").textContent = "";
-  view?.update(dt, yaw, pitch, third, t);
-  if (state && view) {
-    $("#names").replaceChildren();
-    for (const q of state.players) {
-      if (
-        q.id === id ||
-        q.kind !== "survivor" ||
-        !q.alive ||
-        q.hidden ||
-        !p ||
-        distance(p, q) > 8 ||
-        !visible(state.map, p, q)
-      )
-        continue;
-      const point = new view.camera.position.constructor(
-        q.x,
-        1.95,
-        q.z,
-      ).project(view.camera);
-      if (
-        point.z < 0 ||
-        point.z > 1 ||
-        Math.abs(point.x) > 1 ||
-        Math.abs(point.y) > 1
-      )
-        continue;
-      const span = document.createElement("span");
-      span.textContent = q.name;
-      span.style.left = `${(point.x * 0.5 + 0.5) * innerWidth}px`;
-      span.style.top = `${(-point.y * 0.5 + 0.5) * innerHeight}px`;
-      $("#names").append(span);
+});
+canvas.addEventListener("pointerup", () => {
+  touchPointer = null;
+  lastTouch = null;
+});
+function frame(stamp) {
+  requestAnimationFrame(frame);
+  time = stamp / 1000;
+  const dt = Math.min(0.05, time - last);
+  last = time;
+  const fight = joined && state?.phase === "duel";
+  arenaRoot.visible = fight;
+  boardRoot.visible = !fight;
+  const side = color === "w" ? 1 : -1;
+  if (fight) {
+    const me = state.duel.players[color];
+    for (const [pcolor, avatar] of avatars) {
+      const p = state.duel.players[pcolor];
+      avatar.root.position.lerp(
+        new T.Vector3(p.x, p.y, p.z),
+        1 - Math.exp(-22 * dt),
+      );
+      avatar.root.rotation.y = p.yaw;
+      avatar.root.scale.y = p.input.crouch ? 0.75 : 1.1;
+      avatar.root.visible = pcolor !== color || view === "third";
     }
+    const eyeHeight = keys.KeyC ? 1 : 1.5;
+    const target = new T.Vector3(me.x, me.y + eyeHeight, me.z);
+    if (view === "third") {
+      target.x += Math.sin(yaw) * 3.5;
+      target.z += Math.cos(yaw) * 3.5;
+      target.y += 1.8;
+    }
+    eye.lerp(target, 1 - Math.exp(-22 * dt));
+    camera.position.copy(eye);
+    camera.rotation.order = "YXZ";
+    camera.rotation.set(pitch, yaw, 0);
+    if (view === "third") {
+      const ahead = new T.Vector3(
+        -Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(yaw) * Math.cos(pitch),
+      );
+      camera.lookAt(
+        new T.Vector3(me.x, me.y + eyeHeight, me.z).addScaledVector(ahead, 25),
+      );
+    }
+    const fov = aim ? (me.type === "b" ? 22 : 42) : 68;
+    camera.fov = T.MathUtils.damp(camera.fov, fov, 12, dt);
+    camera.updateProjectionMatrix();
+    handCamera.fov = camera.fov;
+    handCamera.updateProjectionMatrix();
+    const moving = !!(keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD),
+      recoil = Math.max(0, 1 - (time - lastShot) / 0.2),
+      reload = me.reloadUntil > state.time;
+    const rp = reload
+      ? Math.sin(
+          Math.min(
+            1,
+            (PIECES[me.type].reload - (me.reloadUntil - state.time)) /
+              PIECES[me.type].reload,
+          ) * Math.PI,
+        )
+      : 0;
+    if (hand) {
+      hand.position.set(
+        aim ? 0 : 0.24,
+        -0.22 - rp * 0.25 + (moving ? Math.sin(time * 12) * 0.012 : 0),
+        -0.85 + recoil * 0.06,
+      );
+      hand.rotation.set(recoil * 0.13 + rp * 0.15, 0, -rp * 0.3);
+    }
+    const localTime = state.time + (time - (state.receivedAt || time));
+    const prepare = Math.max(0, state.duel.start - localTime);
+    $("countdown").hidden = prepare <= 0;
+    $("countdown").textContent = prepare > 0 ? Math.ceil(prepare) : "";
+    $("scope").hidden = !(aim && me.type === "b");
+    $("crosshair").hidden = aim && me.type === "b";
+    if (time - sendAt > 0.04) {
+      sendAt = time;
+      send({
+        type: "input",
+        forward:
+          (keys.KeyW || keys.ArrowUp ? 1 : 0) -
+          (keys.KeyS || keys.ArrowDown ? 1 : 0),
+        strafe:
+          (keys.KeyD || keys.ArrowRight ? 1 : 0) -
+          (keys.KeyA || keys.ArrowLeft ? 1 : 0),
+        yaw,
+        pitch,
+        fire,
+        reload: keys.KeyR,
+        jump: keys.Space,
+        sprint: keys.ShiftLeft || keys.ShiftRight,
+        crouch: keys.KeyC,
+        aim,
+      });
+    }
+  } else {
+    const desired =
+      view === "third"
+        ? new T.Vector3(10 * side, 13, 14 * side)
+        : new T.Vector3(0, 3.9, 9 * side);
+    if (!joined) desired.set(12, 11, 15);
+    const fit = Math.max(1, 1 / camera.aspect);
+    desired
+      .sub(new T.Vector3(0, 1.55, 0))
+      .multiplyScalar(fit)
+      .add(new T.Vector3(0, 1.55, 0));
+    camera.position.lerp(desired, 1 - Math.exp(-5 * dt));
+    camera.lookAt(!joined ? -1 : 0, 1.55, 0);
+    camera.fov = T.MathUtils.damp(camera.fov, joined ? 52 : 48, 5, dt);
+    camera.updateProjectionMatrix();
+    $("scope").hidden = true;
+    $("crosshair").hidden = true;
+    $("countdown").hidden = true;
   }
-  requestAnimationFrame(frame);
+  for (let i = tracers.length - 1; i >= 0; i--)
+    if (time > tracers[i].until) {
+      const { line } = tracers[i];
+      arenaRoot.remove(line);
+      line.geometry.dispose();
+      line.material.dispose();
+      tracers.splice(i, 1);
+    }
+  $("toast").style.opacity = time < toastUntil ? 1 : 0;
+  $("damage").style.opacity = Math.max(0, (damageUntil - time) * 1.6);
+  $("hitmarker").hidden = time > hitUntil;
+  renderer.autoClear = true;
+  renderer.render(scene, camera);
+  if (
+    fight &&
+    view === "first" &&
+    hand &&
+    !(aim && state.duel.players[color].type === "b")
+  ) {
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(handScene, handCamera);
+  }
 }
-try {
-  await loadAssets();
-  view = new SceneView(canvas);
-  $("#low").checked =
-    localStorage.getItem("returned-low") === "1" ||
-    (touch && localStorage.getItem("returned-low") === null);
-  view.low($("#low").checked);
-  view.brightness(Number(localStorage.getItem("returned-brightness") || 1.2));
-  for (const id of ["play", "private", "join"]) $("#" + id).disabled = false;
-  $("#play").textContent = "Find expedition";
-  requestAnimationFrame(frame);
-} catch (e) {
-  console.error(e);
-  $("#error").textContent = "Equipment could not load. Refresh to retry.";
-}
+window.onresize = () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = handCamera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  handCamera.updateProjectionMatrix();
+};
+camera.position.set(12, 11, 15);
+loadWeapons();
+requestAnimationFrame(frame);

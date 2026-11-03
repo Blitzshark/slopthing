@@ -74,19 +74,19 @@ export const COVER = [
   [-7, 0, 6, 1.4, 3.8, 1.4],
   [7, 0, -6, 1.4, 3.8, 1.4],
 ];
-export function blocked(x, z, r = 0.4) {
+export function blocked(x, z, r = 0.4, cover = COVER) {
   return (
     Math.abs(x) > 10 - r ||
     Math.abs(z) > 13 - r ||
-    COVER.some(
+    cover.some(
       ([cx, , cz, w, , d]) =>
         Math.abs(x - cx) < w / 2 + r && Math.abs(z - cz) < d / 2 + r,
     )
   );
 }
-export function wallDistance(origin, dir, max = 100) {
+export function wallDistance(origin, dir, max = 100, cover = COVER) {
   let nearest = max;
-  for (const [cx, cy, cz, w, h, d] of COVER) {
+  for (const [cx, cy, cz, w, h, d] of cover) {
     let lo = 0,
       hi = max;
     for (const [o, v, mn, mx] of [
@@ -117,7 +117,7 @@ export const direction = (yaw, pitch) => ({
   z: -Math.cos(yaw) * Math.cos(pitch),
 });
 // A small navigation grid keeps bot routes away from the solid arena cover.
-export function pathStep(x, z, targetX, targetZ) {
+export function pathStep(x, z, targetX, targetZ, cover = COVER) {
   const start = [Math.round(x), Math.round(z)],
     goal = [Math.round(targetX), Math.round(targetZ)],
     key = (x, z) => x + "," + z;
@@ -138,7 +138,7 @@ export function pathStep(x, z, targetX, targetZ) {
     ]) {
       const next = [node[0] + dx, node[1] + dz],
         id = key(...next);
-      if (!parent.has(id) && !blocked(...next, 0.5)) {
+      if (!parent.has(id) && !blocked(...next, 0.5, cover)) {
         parent.set(id, node);
         queue.push(next);
       }
@@ -151,4 +151,112 @@ export function pathStep(x, z, targetX, targetZ) {
   )
     end = parent.get(key(...end));
   return { x: end[0], z: end[1] };
+}
+
+export const SKINS = [
+  { id: "classic", name: "Pia • Classic", color: "#e9dfc8" },
+  { id: "gilded", name: "Gilded", color: "#d1a444" },
+  { id: "jade", name: "Jade", color: "#419f82" },
+  { id: "cobalt", name: "Cobalt", color: "#4782c4" },
+  { id: "ember", name: "Ember", color: "#bd6448" },
+  {
+    id: "sahur",
+    name: "Tung Tung Tung Sahur",
+    color: "#9c6d3d",
+    kingOnly: true,
+  },
+];
+export function validSkins(raw = {}) {
+  const out = {};
+  for (const p of Object.keys(PIECES))
+    out[p] = SKINS.some((s) => s.id === raw?.[p] && (!s.kingOnly || p === "k"))
+      ? raw[p]
+      : "classic";
+  return out;
+}
+export function createArena(index, seed) {
+  const variants = [
+    {
+      name: "Sunken Courtyard",
+      floor: 0x8b806e,
+      coverColor: 0xb3a087,
+      accent: 0xe6bd77,
+      layout: [
+        [-5, -4, 2.4, 2.5, 3],
+        [5, 4, 2.4, 2.5, 3],
+        [-3, 4, 2, 1.1, 2],
+        [3, -4, 2, 1.1, 2],
+        [0, 0, 2, 2.7, 2],
+        [-7, 1, 1.5, 3.2, 1.5],
+        [7, -1, 1.5, 3.2, 1.5],
+      ],
+    },
+    {
+      name: "Copper Foundry",
+      floor: 0x465256,
+      coverColor: 0x697b7e,
+      accent: 0xe89958,
+      layout: [
+        [-5, 0, 2.5, 2.4, 5],
+        [5, 0, 2.5, 2.4, 5],
+        [0, -5, 3, 1.15, 2],
+        [0, 5, 3, 1.15, 2],
+        [-7, -6, 2, 2.8, 2],
+        [7, 6, 2, 2.8, 2],
+      ],
+    },
+    {
+      name: "Jade Archives",
+      floor: 0x364f4a,
+      coverColor: 0x759386,
+      accent: 0xc9ce9b,
+      layout: [
+        [-6, -4, 1.5, 3.3, 4],
+        [0, -3, 1.5, 2.4, 4],
+        [6, -2, 1.5, 3.3, 4],
+        [-6, 4, 1.5, 3.3, 4],
+        [0, 5, 1.5, 2.4, 2],
+        [6, 5, 1.5, 3.3, 3],
+      ],
+    },
+    {
+      name: "Moonlit Terraces",
+      floor: 0x43546a,
+      coverColor: 0x8b9aaa,
+      accent: 0xa9cbe8,
+      layout: [
+        [-5, -5, 4, 1.2, 2],
+        [4, -4, 2, 3, 2],
+        [-4, 4, 2, 3, 2],
+        [5, 5, 4, 1.2, 2],
+        [-2, 0, 1.4, 2.5, 1.4],
+        [2, 0, 1.4, 2.5, 1.4],
+        [7, 0, 1.4, 1.1, 3],
+        [-7, 0, 1.4, 1.1, 3],
+      ],
+    },
+  ];
+  const base = variants[index % variants.length];
+  let n = seed >>> 0;
+  const random = () => {
+    n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+    return n / 4294967296;
+  };
+  const mirror = random() < 0.5 ? -1 : 1;
+  const cover = base.layout.map(([x, z, w, h, d]) => [
+    x * mirror + (random() - 0.5) * 0.5,
+    0,
+    z + (random() - 0.5) * 0.5,
+    w,
+    h,
+    d,
+  ]);
+  return {
+    id: index + "-" + seed,
+    name: base.name,
+    floor: base.floor,
+    coverColor: base.coverColor,
+    accent: base.accent,
+    cover,
+  };
 }

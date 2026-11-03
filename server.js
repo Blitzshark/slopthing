@@ -4,6 +4,7 @@ import { resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
+import { validSkins } from "./public/rules.js";
 import { Match } from "./battle.js";
 const root = fileURLToPath(new URL(".", import.meta.url));
 export function createGameServer() {
@@ -17,7 +18,7 @@ export function createGameServer() {
         JSON.stringify({
           ok: true,
           game: "Checkfire",
-          version: "5.0.0",
+          version: "5.1.0",
           rooms: rooms.size,
         }),
       );
@@ -29,6 +30,8 @@ export function createGameServer() {
     };
     let file = map[path];
     if (!file && /^\/(game\.js|models\.js|rules\.js|style\.css)$/.test(path))
+      file = "public" + path;
+    if (!file && /^\/models\/chess\/(p|n|b|r|q|k|sahur)\.json$/.test(path))
       file = "public" + path;
     if (!file && /^\/models\/guns\/(pistol|shotgun)\.json$/.test(path))
       file = "public" + path;
@@ -101,6 +104,8 @@ export function createGameServer() {
         }
         const room = session.room;
         if (!room) return;
+        if (m.type === "skins" && room.phase !== "duel")
+          room.skins[session.color] = validSkins(m.skins);
         if (m.type === "move") room.move(session.color, m.from, m.to);
         if (m.type === "input") room.input(session.color, m);
         if (

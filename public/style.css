@@ -586,3 +586,60 @@ body.fighting #match-panel {
     width: 120px;
   }
 }
+#skin-menu {
+  width: min(520px, 92vw);
+  max-height: 85vh;
+  background: #17252d;
+  color: #e9dfc8;
+  border: 1px solid #8d7953;
+  padding: 28px;
+  box-shadow: 0 20px 100px #0009;
+}
+#skin-menu::backdrop {
+  background: #060d14bb;
+}
+#skin-menu h2 {
+  font-size: 30px;
+  margin: 15px 0;
+}
+#skin-menu p,
+#skin-menu small {
+  line-height: 1.7;
+  color: #a9b4b5;
+}
+#close-skins {
+  float: right;
+}
+#skin-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 22px 0;
+}
+#skin-grid label {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+}
+#skin-grid select {
+  background: #24363f;
+  color: #ecdfc3;
+  border: 1px solid #526269;
+  padding: 10px;
+  max-width: 100%;
+}
+@media (max-width: 650px) {
+  header {
+    gap: 5px;
+  }
+  .actions {
+    gap: 4px;
+  }
+  .actions button {
+    font-size: 8px;
+    padding: 7px;
+  }
+  #skin-grid {
+    grid-template-columns: 1fr;
+  }
+}

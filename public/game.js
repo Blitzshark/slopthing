@@ -1,6 +1,6 @@
 import * as T from "three";
-import { PIECES, COVER } from "./rules.js";
-import { piece, weapon, viewmodel, loadWeapons } from "./models.js";
+import { PIECES, SKINS, validSkins } from "./rules.js";
+import { piece, weapon, viewmodel, loadWeapons, loadSkins } from "./models.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("world"),
   renderer = new T.WebGLRenderer({ canvas, antialias: true });
@@ -135,11 +135,44 @@ for (const x of [-10.4, 10.4]) {
   box(arenaRoot, x, 0.08, 0, 0.8, 0.12, 27, brass);
 }
 for (const z of [-13.4, 13.4]) box(arenaRoot, 0, 2, z, 21, 4, 0.8, dark);
-for (const [cx, cy, cz, w, h, d] of COVER) {
-  box(arenaRoot, cx, cy + h / 2, cz, w, h, d, stone);
-  box(arenaRoot, cx, cy + h + 0.035, cz, w + 0.03, 0.07, d + 0.03, brass);
-  for (let y = 0.4; y < h; y += 0.55)
-    box(arenaRoot, cx, y, cz + d / 2 + 0.007, w, 0.015, 0.02, dark);
+const arenaCover = new T.Group();
+arenaRoot.add(arenaCover);
+let arenaId = null;
+function buildArena(arena) {
+  if (!arena || arenaId === arena.id) return;
+  arenaId = arena.id;
+  arenaCover.traverse((o) => {
+    o.geometry?.dispose();
+    if (o.isMesh) o.material.dispose();
+  });
+  arenaCover.clear();
+  const surface = new T.MeshStandardMaterial({
+      color: arena.coverColor,
+      roughness: 0.7,
+    }),
+    trim = new T.MeshStandardMaterial({
+      color: arena.accent,
+      roughness: 0.3,
+      metalness: 0.5,
+    });
+  for (const [cx, cy, cz, w, h, d] of arena.cover) {
+    box(arenaCover, cx, cy + h / 2, cz, w, h, d, surface.clone());
+    box(
+      arenaCover,
+      cx,
+      cy + h + 0.035,
+      cz,
+      w + 0.03,
+      0.07,
+      d + 0.03,
+      trim.clone(),
+    );
+    for (let y = 0.4; y < h; y += 0.55)
+      box(arenaCover, cx, y, cz + d / 2 + 0.007, w, 0.015, 0.02, dark.clone());
+  }
+  surface.dispose();
+  trim.dispose();
+  arenaRoot.children.find((o) => o.isMesh)?.material.color.setHex(arena.floor);
 }
 for (const x of [-8.8, 8.8])
   for (const z of [-10, -4, 2, 8]) {
@@ -178,6 +211,7 @@ let boardSignature = "",
   color = "w",
   joined = false,
   view = "third",
+  boardView = "third",
   low = false,
   ws,
   keys = {},
@@ -203,8 +237,57 @@ function toast(message) {
   $("toast").textContent = message;
   toastUntil = time + 4;
 }
+let localSkins = validSkins();
+try {
+  localSkins = validSkins(
+    JSON.parse(localStorage.getItem("checkfire-skins") || "{}"),
+  );
+} catch {}
+function skinMenu() {
+  const grid = $("skin-grid");
+  grid.replaceChildren();
+  for (const [type, data] of Object.entries(PIECES)) {
+    const row = document.createElement("label");
+    row.textContent = data.name;
+    const select = document.createElement("select");
+    select.dataset.piece = type;
+    for (const skin of SKINS.filter((s) => !s.kingOnly || type === "k")) {
+      const option = document.createElement("option");
+      option.value = skin.id;
+      option.textContent = skin.name;
+      select.append(option);
+    }
+    select.value = localSkins[type];
+    select.onchange = () => {
+      localSkins[type] = select.value;
+      localStorage.setItem("checkfire-skins", JSON.stringify(localSkins));
+      send({ type: "skins", skins: localSkins });
+      boardSignature = "";
+      updateBoard(state?.board || preview);
+    };
+    row.append(select);
+    grid.append(row);
+  }
+}
+$("skins").onclick = () => {
+  if (state?.phase === "duel") {
+    toast("Change skins between gunfights.");
+    return;
+  }
+  skinMenu();
+  $("skin-menu").showModal();
+};
+$("close-skins").onclick = () => $("skin-menu").close();
 function updateBoard(pieces) {
-  const signature = pieces.map((p) => p.square + p.type + p.color).join();
+  const signature = pieces
+    .map(
+      (p) =>
+        p.square +
+        p.type +
+        p.color +
+        (state?.skins?.[p.color]?.[p.type] || localSkins[p.type]),
+    )
+    .join();
   if (signature === boardSignature) return;
   boardSignature = signature;
   for (const m of chessMeshes.values()) {
@@ -213,7 +296,11 @@ function updateBoard(pieces) {
   }
   chessMeshes.clear();
   for (const p of pieces) {
-    const m = piece(p.type, p.color),
+    const m = piece(
+        p.type,
+        p.color,
+        state?.skins?.[p.color]?.[p.type] || localSkins[p.type],
+      ),
       pos = squarePosition(p.square);
     m.position.set(pos.x, 1.6, pos.z);
     m.rotation.y = p.color === "b" ? Math.PI : 0;
@@ -304,6 +391,7 @@ function connect() {
       document.body.classList.add("joined");
       $("room-code").textContent = data.code;
       history.replaceState(null, "", "?room=" + data.code);
+      send({ type: "skins", skins: localSkins });
       toast("You play " + (color === "w" ? "White" : "Black") + ".");
     }
     if (data.type === "state") {
@@ -401,6 +489,7 @@ function hud() {
   if (fight) {
     const me = state.duel.players[color],
       enemy = state.duel.players[color === "w" ? "b" : "w"];
+    $("phase-label").textContent = state.duel.arena.name.toUpperCase();
     $("duel-title").textContent =
       PIECES[me.type].name.toUpperCase() +
       " / " +
@@ -421,13 +510,23 @@ function hud() {
     $("ammo").textContent = me.ammo + " / " + PIECES[me.type].mag;
     $("reload-status").textContent =
       me.reloadUntil > state.time ? "RELOADING" : "INFINITE RESERVE";
-    if (!wasDuel) {
+    const freshDuel = arenaId !== state.duel.arena.id;
+    buildArena(state.duel.arena);
+    if (!wasDuel || freshDuel) {
+      if (!wasDuel) boardView = view;
+      view = "first";
+      $("camera").textContent = "FIRST PERSON · V";
+      buildArena(state.duel.arena);
       yaw = color === "w" ? 0 : Math.PI;
       pitch = 0;
       for (const m of avatars.values()) arenaRoot.remove(m.root);
       avatars.clear();
       for (const p of Object.values(state.duel.players)) {
-        const root = piece(p.type, p.color);
+        const root = piece(
+          p.type,
+          p.color,
+          state?.skins?.[p.color]?.[p.type] || localSkins[p.type],
+        );
         root.scale.setScalar(1.1);
         const gun = weapon(p.type);
         gun.position.set(0.3, 1, -0.4);
@@ -444,6 +543,8 @@ function hud() {
       toast("Click the arena to lock your mouse.");
     }
   } else if (wasDuel) {
+    view = boardView;
+    $("camera").textContent = view.toUpperCase() + " PERSON · V";
     document.exitPointerLock?.();
     keys = {};
     fire = false;
@@ -771,4 +872,10 @@ window.onresize = () => {
 };
 camera.position.set(12, 11, 15);
 loadWeapons();
+loadSkins()
+  .then(() => {
+    boardSignature = "";
+    updateBoard(state?.board || preview);
+  })
+  .catch((e) => toast(e.message));
 requestAnimationFrame(frame);

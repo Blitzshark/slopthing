@@ -1,6 +1,6 @@
 # Checkfire
 
-A multiplayer 3D chess game where captures are decided in a gunfight. Play as the attacking or defending piece in a compact arena, then return to the board. Switch between first and third person with **V**. An empty seat is filled by a bot; share the room link to play a friend.
+A multiplayer 3D chess game where captures are decided in a gunfight. Play as the attacking or defending piece in a compact arena, then return to the board. Gunfights start in **first person** with the weapon/hand viewmodel. **V** can still toggle cameras; your board camera is restored afterward. An empty seat is filled by a bot; share the room link to play a friend.
 
 Each piece has its own loadout:
 
@@ -31,3 +31,11 @@ Ammo reserves are unlimited. Empty magazines reload automatically. Cover blocks 
 Use Node 22.13 or newer. Run `npm ci`, `npm test`, then `npm start`. The server listens on `PORT` (default 3000), binds all interfaces, and serves both the browser game and WebSockets. Railway can deploy this private repository directly; keep its existing start command and `/health` check. A persistent volume is not required.
 
 The previous wizard game, spell systems, sign-in and shop are removed. Original uploaded source assets remain under `assets/source` for provenance and future reuse. The supplied Quaternius pistol and shotgun models are used in combat; the other four weapon silhouettes and chess pieces are built for this game. Source import metadata is retained in the normalized models. No external asset hosts or fonts are needed at runtime.
+
+## Arenas and skins (5.1.0)
+
+Every capture generates a fresh server-owned arena: Sunken Courtyard, Copper Foundry, Jade Archives, and Moonlit Terraces rotate without consecutive theme repeats. Seeded cover variations and mirroring change the layout. Both players receive the same layout, and movement, bullet obstruction, and bot navigation all use it. Spawns stay clear and arena routes remain connected.
+
+Open **Piece Skins** to equip a cosmetic separately for each piece. Pia Classic, Gilded, Jade, Cobalt, and Ember are available for all six pieces. The king also has the uploaded **Tung Tung Tung Sahur by CalinnHotCake**. Choices save in the browser and sync to opponents; changing cosmetics is disabled during duels. Team-coloured base rings distinguish White and Black. Skins do not change hitboxes, health, or weapons.
+
+The uploaded **Chess Set by Pia Leung** supplies the six piece meshes; its decorative scene board is not used. The uploaded king FBX supplies the extra cosmetic. Source archives contained no license documents; original source terms apply. Source files and converted hashes are recorded in `assets/source/chess-skins-manifest.json`. Rebuild normalized models using `blender -b -t 2 --python scripts/import-chess-skins.py`. These models load locally without external CDNs.

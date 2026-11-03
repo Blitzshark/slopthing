@@ -46,6 +46,16 @@ test("serves only the new chess game and synchronizes two authenticated-by-seat 
   assert.equal(a.joined.color, "w");
   assert.equal(b.joined.color, "b");
   const room = g.rooms.get(a.joined.code);
+  a.ws.send(
+    JSON.stringify({
+      type: "skins",
+      skins: { k: "sahur", p: "jade" },
+      color: "b",
+    }),
+  );
+  await until(() => room.skins.w.k === "sahur");
+  assert.equal(room.skins.b.k, "classic");
+  await until(() => b.events.some((e) => e.skins?.w?.k === "sahur"));
   b.ws.send(JSON.stringify({ type: "move", from: "e2", to: "e4", color: "w" }));
   await wait(70);
   assert.equal(room.chess.turn(), "w");

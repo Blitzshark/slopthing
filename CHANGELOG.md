@@ -1,3 +1,10 @@
+# 5.1.0 — First-person duels, varied arenas, and piece skins
+
+- Gunfights now start in first person with weapon/hands visible and restore the board camera afterward. V remains available as a camera toggle.
+- Added four arena themes with seeded cover variation and mirroring for each capture. Server collision, bullet blocking, and bot routes use the same arena sent to both players.
+- Integrated all six uploaded Pia Leung chess pieces and the supplied CalinnHotCake Tung Tung Tung Sahur king skin.
+- Added independently equipped skins for every piece, browser persistence, per-seat multiplayer synchronization, and team-coloured bases. Cosmetics do not affect combat stats.
+
 # Changelog
 
 ## 5.0.0 — Checkfire

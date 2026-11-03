@@ -1,6 +1,8 @@
 import { Chess } from "chess.js";
 import {
   PIECES,
+  createArena,
+  validSkins,
   blocked,
   wallDistance,
   direction,
@@ -20,6 +22,8 @@ export class Match {
     this.log = [];
     this.botAt = 1.5;
     this.sequence = 0;
+    this.arenaCount = 0;
+    this.skins = { w: validSkins(), b: validSkins() };
   }
   emit(type, data = {}) {
     this.events.push({ id: ++this.sequence, type, ...data });
@@ -48,6 +52,10 @@ export class Match {
         start: this.time + 2.5,
         end: this.time + 47.5,
         players: {},
+        arena: createArena(
+          this.arenaCount++,
+          Math.floor(this.random() * 4294967295),
+        ),
       };
       for (const side of ["w", "b"]) {
         const type = side === color ? move.piece : move.captured;
@@ -112,7 +120,12 @@ export class Match {
       dist = Math.hypot(dx, dz);
     const yaw = Math.atan2(-dx, -dz);
     const visible =
-      wallDistance({ x: p.x, y: 1.4 + p.y, z: p.z }, direction(yaw, 0), dist) >=
+      wallDistance(
+        { x: p.x, y: 1.4 + p.y, z: p.z },
+        direction(yaw, 0),
+        dist,
+        this.duel.arena.cover,
+      ) >=
       dist - 0.6;
     let forward = dist > 12 ? 0.65 : dist < 7 ? -0.4 : 0;
     let strafe = Math.sin(this.time * 0.7) > 0 ? 0.7 : -0.7;
@@ -124,7 +137,7 @@ export class Match {
         !p.route ||
         Math.hypot(p.route.x - p.x, p.route.z - p.z) < 0.4
       ) {
-        p.route = pathStep(p.x, p.z, enemy.x, enemy.z);
+        p.route = pathStep(p.x, p.z, enemy.x, enemy.z, this.duel.arena.cover);
         p.routeAt = this.time + 0.7;
       }
       if (p.route) {
@@ -163,7 +176,7 @@ export class Match {
         p.yaw + (this.random() - 0.5) * spread * 2,
         p.pitch + (this.random() - 0.5) * spread * 2,
       );
-      let length = wallDistance(origin, dir, gun.range);
+      let length = wallDistance(origin, dir, gun.range, this.duel.arena.cover);
       const center = {
         x: enemy.x,
         y: enemy.y + (enemy.input.crouch ? 0.65 : 0.95),
@@ -271,8 +284,8 @@ export class Match {
       let dx =
           ((-Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) / len) * speed * dt,
         dz = ((-Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) / len) * speed * dt;
-      if (!blocked(p.x + dx, p.z)) p.x += dx;
-      if (!blocked(p.x, p.z + dz)) p.z += dz;
+      if (!blocked(p.x + dx, p.z, 0.4, this.duel.arena.cover)) p.x += dx;
+      if (!blocked(p.x, p.z + dz, 0.4, this.duel.arena.cover)) p.z += dz;
       if (input.jump && p.y <= 0) p.vy = 5.6;
       p.vy -= 15 * dt;
       p.y = Math.max(0, p.y + p.vy * dt);
@@ -314,6 +327,7 @@ export class Match {
           : [],
       duel: this.duel,
       result: this.result,
+      skins: this.skins,
       people: {
         w: this.people.w ? "PLAYER" : "BOT",
         b: this.people.b ? "PLAYER" : "BOT",

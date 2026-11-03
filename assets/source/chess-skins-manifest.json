@@ -1,0 +1,58 @@
+[
+  {
+    "file": "public/models/chess/p.json",
+    "creator": "Pia Leung",
+    "source": "assets/source/chess-set/4.88_chess_scene.obj",
+    "sha256": "0b26bd092d006edd121120ab975f6f6383945d3ca7c337337d454dd8f50e4dd3",
+    "license": "User-supplied asset; original source terms apply. No license document included.",
+    "conversion": "scripts/import-chess-skins.py; original mesh and normals, normalized and grounded. Cosmetic only."
+  },
+  {
+    "file": "public/models/chess/n.json",
+    "creator": "Pia Leung",
+    "source": "assets/source/chess-set/4.88_chess_scene.obj",
+    "sha256": "bb45ddb5c662cb76457ff0963c12692ea18ceda537ba2d251e32d12b41fe1512",
+    "license": "User-supplied asset; original source terms apply. No license document included.",
+    "conversion": "scripts/import-chess-skins.py; original mesh and normals, normalized and grounded. Cosmetic only."
+  },
+  {
+    "file": "public/models/chess/b.json",
+    "creator": "Pia Leung",
+    "source": "assets/source/chess-set/4.88_chess_scene.obj",
+    "sha256": "36a811ac2a837e9e31ab6a315752cf1166770a83fcfe17f7e9ba0420ec987840",
+    "license": "User-supplied asset; original source terms apply. No license document included.",
+    "conversion": "scripts/import-chess-skins.py; original mesh and normals, normalized and grounded. Cosmetic only."
+  },
+  {
+    "file": "public/models/chess/r.json",
+    "creator": "Pia Leung",
+    "source": "assets/source/chess-set/4.88_chess_scene.obj",
+    "sha256": "c7a9ca86a18999d7990825ee784c0395df083d7a03d5ded62cadab54ff70e2f3",
+    "license": "User-supplied asset; original source terms apply. No license document included.",
+    "conversion": "scripts/import-chess-skins.py; original mesh and normals, normalized and grounded. Cosmetic only."
+  },
+  {
+    "file": "public/models/chess/q.json",
+    "creator": "Pia Leung",
+    "source": "assets/source/chess-set/4.88_chess_scene.obj",
+    "sha256": "ac41f843af22ca20859572758a10b45a2f63c0091c74f426920e9e737c74a641",
+    "license": "User-supplied asset; original source terms apply. No license document included.",
+    "conversion": "scripts/import-chess-skins.py; original mesh and normals, normalized and grounded. Cosmetic only."
+  },
+  {
+    "file": "public/models/chess/k.json",
+    "creator": "Pia Leung",
+    "source": "assets/source/chess-set/4.88_chess_scene.obj",
+    "sha256": "98f8316dd8154616f3ab5d2afa7c24f27c5a3675d36ba3bf86c51e95e81916f3",
+    "license": "User-supplied asset; original source terms apply. No license document included.",
+    "conversion": "scripts/import-chess-skins.py; original mesh and normals, normalized and grounded. Cosmetic only."
+  },
+  {
+    "file": "public/models/chess/sahur.json",
+    "creator": "CalinnHotCake",
+    "source": "assets/source/king-sahur/Tung.fbx",
+    "sha256": "a6ec1ea147f199a03c2b634fc21a954e3aee4ccb23f719d677e667f6484ac4ef",
+    "license": "User-supplied asset; original source terms apply. No license document included.",
+    "conversion": "scripts/import-chess-skins.py; original mesh and normals, normalized and grounded. Cosmetic only."
+  }
+]

@@ -27,7 +27,8 @@
         >♜ <span>CHECK<span class="gold">FIRE</span></span></a
       ><span id="connection">CHESS / TACTICAL DUELS</span>
       <div class="actions">
-        <button id="camera">THIRD PERSON · V</button
+        <button id="skins">PIECE SKINS</button
+        ><button id="camera">THIRD PERSON · V</button
         ><button id="quality">HIGH GRAPHICS</button>
       </div>
     </header>
@@ -92,9 +93,23 @@
         ><button id="touch-jump">JUMP</button>
       </div>
     </main>
+    <dialog id="skin-menu">
+      <button id="close-skins">CLOSE ✕</button>
+      <div class="eyebrow">YOUR COLLECTION</div>
+      <h2>Piece skins</h2>
+      <p>
+        Choose a cosmetic for each piece. Your opponent sees your choices.
+        Team-coloured bases preserve White and Black.
+      </p>
+      <div id="skin-grid"></div>
+      <small
+        >The supplied chess set is by Pia Leung. The king’s Tung Tung Tung Sahur
+        skin is by CalinnHotCake. Skins do not change weapons or stats.</small
+      >
+    </dialog>
     <div id="toast" role="status"></div>
     <div id="damage"></div>
-    <div class="version">CHECKFIRE / 5.0.0</div>
+    <div class="version">CHECKFIRE / 5.1.0</div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

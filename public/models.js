@@ -1,4 +1,18 @@
 import * as T from "three";
+import { SKINS } from "./rules.js";
+const skinData = {};
+export async function loadSkins() {
+  await Promise.all(
+    [...Object.keys({ p: 1, n: 1, b: 1, r: 1, q: 1, k: 1 }), "sahur"].map(
+      async (id) => {
+        const r = await fetch("/models/chess/" + id + ".json");
+        if (!r.ok) throw Error("Could not load chess skin " + id);
+        skinData[id] = await r.json();
+      },
+    ),
+  );
+}
+
 const ivory = new T.MeshStandardMaterial({
     color: 0xe9dfc8,
     roughness: 0.27,
@@ -28,7 +42,53 @@ function mesh(root, geo, mat, x = 0, y = 0, z = 0) {
   root.add(o);
   return o;
 }
-export function piece(type, color) {
+export function piece(type, color, skinId = "classic") {
+  const skin =
+      SKINS.find((s) => s.id === skinId && (!s.kingOnly || type === "k")) ||
+      SKINS[0],
+    data = skinData[skin.id === "sahur" ? "sahur" : type];
+  if (data) {
+    const root = new T.Group();
+    root.userData.type = type;
+    root.userData.skin = skin.id;
+    for (const d of data.meshes) {
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute(d.position, 3));
+      geo.setAttribute("normal", new T.Float32BufferAttribute(d.normal, 3));
+      const material = new T.MeshStandardMaterial({
+        color:
+          skin.id === "classic"
+            ? color === "w"
+              ? 0xe9dfc8
+              : 0x263039
+            : skin.color,
+        roughness: skin.id === "gilded" ? 0.2 : 0.4,
+        metalness: skin.id === "gilded" ? 0.8 : 0.2,
+      });
+      if (skin.id === "sahur") {
+        geo.setAttribute("color", new T.Float32BufferAttribute(d.color, 3));
+        material.color.set(0xffffff);
+        material.vertexColors = true;
+      }
+      const m = new T.Mesh(geo, material);
+      m.castShadow = m.receiveShadow = true;
+      root.add(m);
+    }
+    mesh(
+      root,
+      new T.CylinderGeometry(0.42, 0.45, 0.07, 32),
+      new T.MeshStandardMaterial({
+        color: color === "w" ? 0xf7e9c5 : 0x253d5f,
+        roughness: 0.3,
+        metalness: 0.5,
+      }),
+      0,
+      0.035,
+      0,
+    );
+    return root;
+  }
+
   const g = new T.Group(),
     mat = color === "w" ? ivory : obsidian;
   g.userData.type = type;

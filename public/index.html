@@ -4,274 +4,167 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width,initial-scale=1,maximum-scale=1"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <link rel="icon" href="data:," />
-    <title>Checkfire — Chess. Contested.</title>
+    <meta name="theme-color" content="#10191d" />
+    <title>TAG / After Hours</title>
     <link rel="stylesheet" href="/style.css" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "/vendor/three.js",
-          "three/webgpu": "/vendor/three.js",
-          "three/addons/utils/SkeletonUtils.js": "/vendor/skeleton.js",
-          "three/tsl": "/vendor/three.js"
-        }
-      }
-    </script>
   </head>
   <body>
-    <canvas id="world" aria-label="Chessboard and capture arena"></canvas>
-    <div id="shade"></div>
+    <canvas id="world" aria-label="Multiplayer tag arena"></canvas>
+    <div id="vignette"></div>
     <header>
-      <a class="brand" href="/"
-        >♜ <span>CHECK<span class="gold">FIRE</span></span></a
-      ><span id="connection">CHESS / TACTICAL DUELS</span>
-      <div class="actions">
-        <button id="account">SIGN IN</button>
-        <button id="reset-camera" title="Reset board orbit and zoom">
-          RESET VIEW</button
-        ><button id="controls">CONTROLS</button
-        ><button id="skins">PIECE SKINS</button
-        ><button id="camera">THIRD PERSON · V</button
-        ><button id="quality">HIGH GRAPHICS</button>
-      </div>
-    </header>
-    <section id="welcome">
-      <div class="eyebrow">EVERY SQUARE IS EARNED</div>
-      <h1>Make your move.<br /><em>Fight for the capture.</em></h1>
-      <p>
-        Chess on the board. A gunfight for every capture.<br />Become your
-        piece. Win the duel. Keep the square.
-      </p>
-      <button id="play" class="primary">PLAY NOW <span>→</span></button
-      ><small
-        >A bot fills the empty seat. Share your room to challenge a
-        friend.</small
+      <a class="brand" href="/" aria-label="Tag After Hours"
+        ><span class="brand-icon">t.</span
+        ><span>TAG<span class="brand-sub">AFTER HOURS</span></span></a
       >
-      <div class="loadouts">
-        <span>♟<b>PAWN</b>Pistol</span><span>♞<b>KNIGHT</b>Shotgun</span
-        ><span>♝<b>BISHOP</b>Sniper</span><span>♜<b>ROOK</b>Machine gun</span
-        ><span>♛<b>QUEEN</b>Rifle</span><span>♚<b>KING</b>Hand cannon</span>
+      <div class="location">
+        <span class="live-dot"></span><span id="map-name">CONNECTING</span
+        ><span class="location-divider">/</span
+        ><span id="round-label">ONE SHARED LOBBY</span>
       </div>
-    </section>
-    <main id="hud" hidden>
-      <div id="turn-panel">
-        <span id="phase-label">THE BOARD</span>
-        <h2 id="status"></h2>
-        <p id="instruction"></p>
-      </div>
-      <aside id="match-panel">
-        <div class="panel-label">
-          MATCH ROOM <button id="invite">COPY LINK →</button>
-        </div>
-        <strong id="room-code"></strong>
-        <p id="seats"></p>
-        <div id="history"></div>
-        <button id="rematch">NEW MATCH</button>
-      </aside>
-      <div id="duel-banner" hidden>
-        <span>CAPTURE CONTESTED</span><strong id="duel-title"></strong
-        ><small id="duel-detail"></small>
-      </div>
-      <div id="countdown" hidden></div>
-      <div id="crosshair" hidden><i></i><i></i></div>
-      <div id="scope" hidden><div></div></div>
-      <div id="hitmarker" hidden>×</div>
-      <div id="combat" hidden>
-        <div>
-          <small id="piece-name"></small><strong id="health"></strong>
-          <div class="health-track"><i id="health-bar"></i></div>
-          <progress id="stamina" max="100" value="100"></progress
-          ><small id="movement-state"></small>
-        </div>
-        <div class="ammo">
-          <small id="weapon-name"></small><strong id="ammo"></strong
-          ><span id="reload-status"></span>
-        </div>
-      </div>
-      <footer id="help"></footer>
-      <div id="touch" hidden>
-        <div class="dpad">
-          <button data-key="KeyW">↑</button><button data-key="KeyA">←</button
-          ><button data-key="KeyS">↓</button><button data-key="KeyD">→</button>
-        </div>
-        <div class="touch-actions">
-          <button id="touch-aim">AIM</button
-          ><button data-key="ShiftLeft">RUN</button
-          ><button data-key="KeyC">CROUCH / SLIDE</button
-          ><button data-key="KeyQ">LEAN L</button
-          ><button data-key="KeyE">LEAN R</button
-          ><button id="touch-fire">FIRE</button
-          ><button id="touch-reload">R</button
-          ><button id="touch-jump">JUMP</button>
-        </div>
-      </div>
-    </main>
-    <section id="chat-dock">
-      <button id="chat-toggle" disabled>
-        CHAT <span id="chat-unread" hidden>0</span>
+      <button id="settings-open" class="icon-button" aria-label="Open settings">
+        ⚙ <span>SETTINGS</span>
       </button>
-      <div id="chat-panel" hidden>
-        <div class="chat-heading">
-          MATCH CHAT <button id="close-chat" aria-label="Close chat">✕</button>
-        </div>
-        <div
-          id="chat-messages"
-          role="log"
-          aria-live="polite"
-          aria-relevant="additions text"
-        ></div>
-        <form id="chat-form">
-          <input
-            id="chat-input"
-            maxlength="240"
-            autocomplete="off"
-            aria-label="Message"
-            placeholder="Message your opponent…"
-          /><button type="submit">SEND</button>
-        </form>
-        <small>Enter to chat · Escape to close</small>
-      </div>
-    </section>
-    <dialog id="account-menu">
-      <button id="close-account">CLOSE ✕</button>
-      <div class="eyebrow">CHECKFIRE ACCOUNT</div>
-      <h2>Your name. Your matches.</h2>
-      <div id="account-error" role="alert"></div>
-      <p id="storage-notice" hidden>
-        Account storage is not persistent on this server yet. Accounts can
-        disappear after server updates until the host connects a data volume.
-      </p>
-      <div id="account-forms">
-        <div class="account-tabs" role="tablist">
-          <button data-auth-mode="login" role="tab" aria-selected="true">
-            SIGN IN</button
-          ><button data-auth-mode="register" role="tab" aria-selected="false">
-            CREATE ACCOUNT
-          </button>
-        </div>
-        <form data-account-form="login" method="post" action="/api/login">
-          <label
-            >Username<input
-              name="username"
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              minlength="3"
-              maxlength="20"
-              required
-              pattern="[A-Za-z][A-Za-z0-9_]{2,19}" /></label
-          ><label
-            >Password<input
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              minlength="8"
-              maxlength="128"
-              required /></label
-          ><input name="returnTo" type="hidden" value="/" /><button
-            class="primary"
-            type="submit"
-          >
-            SIGN IN →
-          </button>
-        </form>
-        <form
-          data-account-form="register"
-          method="post"
-          action="/api/register"
-          hidden
-        >
-          <label
-            >Username<input
-              name="username"
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              minlength="3"
-              maxlength="20"
-              required
-              pattern="[A-Za-z][A-Za-z0-9_]{2,19}"
-            /><small
-              >3–20 letters, numbers or underscores; start with a letter.</small
-            ></label
-          ><label
-            >Password<input
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              minlength="8"
-              maxlength="128"
-              required
-            /><small>At least 8 characters.</small></label
-          ><input name="returnTo" type="hidden" value="/" /><button
-            class="primary"
-            type="submit"
-          >
-            CREATE ACCOUNT →
-          </button>
-        </form>
-        <p>You can also close this window and play as a guest.</p>
-      </div>
-      <div id="account-signed-in" hidden>
-        <p>Signed in as <strong id="account-name"></strong>.</p>
-        <form method="post" action="/api/logout">
-          <input name="returnTo" type="hidden" value="/" /><button
-            type="submit"
-          >
-            SIGN OUT
-          </button>
-        </form>
-      </div>
-    </dialog>
-    <dialog id="control-menu">
-      <button id="close-controls">CLOSE ✕</button>
-      <div class="eyebrow">COMBAT CONTROLS</div>
-      <h2>Shooting keybinds</h2>
-      <label class="mobile-setting"
-        ><input id="mobile-mode" type="checkbox" /> MOBILE CONTROLS</label
-      >
-      <p>
-        Select a control, then press a keyboard key or mouse button. Hold the
-        assigned control to fire; press Aim once to toggle it on or off. Escape
-        cancels.
-      </p>
-      <div id="shooting-bindings"></div>
-      <button id="reset-shooting">RESET TO DEFAULT</button
-      ><small
-        >Movement keys, C, V, Q and E are reserved. Sprint with Shift; press C
-        while sprinting to slide. Hold Q/E to lean left/right. A conflicting
-        shooting binding swaps with the previous one. Your controls save on this
-        browser. Touch buttons still work.</small
-      >
-    </dialog>
-    <dialog id="skin-menu">
-      <button id="close-skins">CLOSE ✕</button>
-      <div class="eyebrow">YOUR COLLECTION</div>
-      <h2>Piece skins</h2>
-      <p>
-        Default is available for every piece. The king also has Tung Tung Tung
-        Sahur. Your opponent sees your choices. Team-coloured bases preserve
-        White and Black.
-      </p>
-      <div id="skin-grid"></div>
-      <small
-        >The supplied chess set is by Pia Leung. The king’s Tung Tung Tung Sahur
-        skin is by CalinnHotCake. Skins do not change weapons or stats.</small
-      >
-    </dialog>
-    <div id="execution-overlay">
-      <div class="cinema-bar top"></div>
-      <div class="execution-copy">
-        <small id="execution-caption"></small>
-        <h2 id="execution-title"></h2>
-      </div>
-      <div class="cinema-bar bottom"></div>
+    </header>
+    <div class="connection" id="connection" role="status">
+      Connecting to the lobby…
     </div>
-    <div id="toast" role="status"></div>
-    <div id="damage"></div>
-    <div class="version">CHECKFIRE / 5.6.0</div>
+    <section class="round-hud">
+      <div class="eyebrow" id="phase-label">NEXT TAG IN YOUR HANDS</div>
+      <div class="timer" id="timer">1:30</div>
+      <div class="round-pips"><i></i><i></i><i></i><i></i><i></i></div>
+    </section>
+    <aside class="roster">
+      <div class="panel-heading">
+        THE LOBBY <span id="population">0 ONLINE</span>
+      </div>
+      <div id="leader-preview"></div>
+      <button id="scores-open" class="text-button">
+        VIEW STANDINGS <kbd>Tab</kbd>
+      </button>
+    </aside>
+    <div id="announcement" class="announcement" role="status"></div>
+    <div id="tag-status" class="tag-status">
+      <span class="status-dot"></span><strong>STAY UNCAUGHT</strong
+      ><span>Keep moving. Use your surroundings.</span>
+    </div>
+    <aside class="map-hud">
+      <canvas
+        id="minimap"
+        width="208"
+        height="140"
+        aria-label="Arena minimap"
+      ></canvas>
+      <div>
+        <span id="district">EXPLORE THE DISTRICT</span
+        ><span id="ping">— ms</span>
+      </div>
+    </aside>
+    <footer>
+      <div class="identity">
+        <div id="avatar-preview"></div>
+        <div>
+          <strong id="your-name">Runner</strong
+          ><span id="personal-score">0 POINTS</span>
+        </div>
+        <button id="customize-open" aria-label="Customize your runner">
+          EDIT
+        </button>
+      </div>
+      <div class="power-slot" id="power-slot">
+        <div id="power-icon" class="power-icon">＋</div>
+        <div>
+          <span class="eyebrow">PICK UP A POWER</span
+          ><strong id="power-name">Find your advantage</strong
+          ><small id="power-description"
+            >Collect the glowing tokens around the map.</small
+          >
+        </div>
+        <kbd id="power-key">SPACE</kbd>
+      </div>
+      <div class="controls-hint">
+        <span><kbd>W A S D</kbd> MOVE</span
+        ><span><kbd id="ability-hint">SPACE</kbd> USE POWER</span>
+      </div>
+    </footer>
+    <div class="round-powers">
+      <span>THIS ROUND</span>
+      <div id="round-powers"></div>
+    </div>
+    <div class="touch" id="touch" hidden>
+      <div id="joystick"><div id="stick"></div></div>
+      <button id="touch-power">USE<br />POWER</button>
+    </div>
+    <dialog id="settings">
+      <form method="dialog">
+        <div class="modal-top">
+          <div>
+            <span class="eyebrow">MAKE YOURSELF AT HOME</span>
+            <h1>Your runner.</h1>
+          </div>
+          <button class="close-button" aria-label="Close settings">×</button>
+        </div>
+      </form>
+      <div class="settings-layout">
+        <section>
+          <h2>IDENTITY</h2>
+          <label class="field-label" for="nickname">Display name</label
+          ><input
+            id="nickname"
+            maxlength="18"
+            autocomplete="nickname"
+            placeholder="Runner"
+          />
+          <h2>COLOR</h2>
+          <div id="colors" class="color-options"></div>
+          <h2>COSMETIC</h2>
+          <div id="cosmetics" class="cosmetic-options"></div>
+          <p class="muted">All looks are free. All runners play the same.</p>
+        </section>
+        <section>
+          <h2>CONTROLS</h2>
+          <div id="keybinds"></div>
+          <p class="muted" id="binding-note">
+            Click a key, then press its replacement.
+          </p>
+          <button id="reset-keys" class="subtle-button">Reset bindings</button>
+          <h2>DISPLAY & SOUND</h2>
+          <label class="toggle"
+            >Mobile controls <input id="mobile" type="checkbox" /></label
+          ><label class="toggle"
+            >Low graphics <input id="low" type="checkbox" /></label
+          ><label class="toggle"
+            >Sound effects <input id="sound" type="checkbox"
+          /></label>
+          <p class="muted">
+            Settings save on this device. The match keeps going while this panel
+            is open.
+          </p>
+        </section>
+      </div>
+      <button id="settings-done" class="primary-button">
+        BACK TO THE CHASE <span>↗</span>
+      </button>
+    </dialog>
+    <dialog id="scores">
+      <form method="dialog">
+        <div class="modal-top">
+          <div>
+            <span class="eyebrow">AFTER HOURS / LIVE</span>
+            <h1>The standings.</h1>
+          </div>
+          <button class="close-button" aria-label="Close standings">×</button>
+        </div>
+      </form>
+      <p class="muted">
+        1 point per second untagged · 25 points for passing the tag
+      </p>
+      <div class="score-head">
+        <span>RUNNER</span><span>TAGS</span><span>POINTS</span>
+      </div>
+      <div id="score-list"></div>
+    </dialog>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

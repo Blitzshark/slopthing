@@ -1,3 +1,11 @@
+# 6.4.0 — Side-view platform fighting
+
+- Battle is a side-view platform fighter: A/D moves, W/Up jumps and S/Down drops through platforms.
+- Added gravity, one-way landing, grounded spawns, jump buffering, ledge grace and a solid floor.
+- Added dedicated touch Jump/Drop buttons; aiming remains independent of movement.
+- Bots traverse platforms, and shield charges/knockback respect the side-view physics.
+- Tag and Lights Out retain their existing top-down movement and mode-specific loadouts.
+
 # 6.3.0 — Separate mode loadouts
 
 - Battle uses a flat, open 2D court with a solid outer boundary.

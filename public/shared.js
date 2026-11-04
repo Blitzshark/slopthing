@@ -157,14 +157,43 @@ export function makeMap(seed, mode = "tag") {
     lamps = [];
   const wall = (x, y, w, h, kind = 1) => walls.push({ x, y, w, h, kind });
   if (mode === "battle") {
-    zones.push({
-      x: 40,
-      y: 40,
-      w: WIDTH - 80,
-      h: HEIGHT - 80,
-      label: "ARENA",
-      kind: "court",
-    });
+    const shift = Math.floor(rng() * 3) * 30;
+    const platforms = [
+      { id: "p0", x: 130, y: 1300, w: 480 },
+      { id: "p1", x: 880, y: 1300, w: 550 },
+      { id: "p2", x: 1720, y: 1300, w: 540 },
+      { id: "p3", x: 390 + shift, y: 1120, w: 470 },
+      { id: "p4", x: 1140 - shift, y: 1120, w: 470 },
+      { id: "p5", x: 1850, y: 1120, w: 360 },
+      { id: "p6", x: 130, y: 940, w: 480 },
+      { id: "p7", x: 870, y: 940, w: 550 },
+      { id: "p8", x: 1670, y: 940, w: 540 },
+      { id: "p9", x: 420 + shift, y: 760, w: 530 },
+      { id: "p10", x: 1250 - shift, y: 760, w: 530 },
+      { id: "p11", x: 910, y: 580, w: 580 },
+    ];
+    wall(0, 1480, WIDTH, 120, 5);
+    wall(0, 0, 24, 1480, 5);
+    wall(WIDTH - 24, 0, 24, 1480, 5);
+    const spots = [];
+    for (const platform of [
+      ...platforms,
+      { id: "floor", x: 30, y: 1480, w: WIDTH - 60 },
+    ])
+      for (let x = platform.x + 65; x < platform.x + platform.w - 45; x += 130)
+        spots.push({ x, y: platform.y - RADIUS, platformId: platform.id });
+    return {
+      seed,
+      theme,
+      walls,
+      zones: [],
+      lamps: [],
+      spots,
+      generators: [],
+      platforms,
+      platformer: true,
+      mode,
+    };
   } else if (mode === "lights") {
     const labels = [
       "WORKSHOP",
@@ -311,11 +340,87 @@ export function move(p, dx, dy, map) {
     if (!solid(p.x, ny, map.walls)) p.y = ny;
   }
 }
+export function platformStep(p, input, dt, map, speed) {
+  p.vy = Number.isFinite(p.vy) ? p.vy : 0;
+  const jump = !!input.jump,
+    drop = !!input.drop;
+  p.jumpBuffer = Math.max(0, (p.jumpBuffer || 0) - dt);
+  p.coyote = Math.max(0, (p.coyote || 0) - dt);
+  p.dropTime = Math.max(0, (p.dropTime || 0) - dt);
+  if (p.grounded) p.coyote = 0.1;
+  if (jump && !p.jumpHeld) p.jumpBuffer = 0.12;
+  if (drop && !p.dropHeld && p.grounded && p.groundId !== "floor") {
+    p.dropTime = 0.3;
+    p.dropId = p.groundId;
+    p.grounded = false;
+    p.coyote = 0;
+    p.jumpBuffer = 0;
+    p.y += 3;
+    p.vy = 100;
+  }
+  if (p.jumpBuffer > 0 && p.coyote > 0 && !drop) {
+    p.vy = -900;
+    p.grounded = false;
+    p.coyote = 0;
+    p.jumpBuffer = 0;
+  }
+  p.jumpHeld = jump;
+  p.dropHeld = drop;
+  let dx = Math.max(-1, Math.min(1, Number(input.x) || 0)) * speed * dt;
+  if (p.chargeTime > 0) {
+    dx = (p.chargeX || 0) * 920 * dt;
+    p.chargeTime = Math.max(0, p.chargeTime - dt);
+  }
+  const knock = (p.knockX || 0) * dt,
+    beforeX = p.x;
+  move(p, dx + knock, 0, map);
+  if (Math.abs(p.x - beforeX) < Math.abs(dx + knock) * 0.65) {
+    if (Math.abs(knock) > 1) p.wallImpact = true;
+    p.knockX = 0;
+    p.chargeTime = 0;
+  }
+  p.knockX = (p.knockX || 0) * Math.exp(-5 * dt);
+  p.knockY = 0;
+  const beforeY = p.y;
+  p.vy = Math.min(1100, p.vy + 2100 * dt);
+  let nextY = p.y + p.vy * dt;
+  p.grounded = false;
+  if (p.vy >= 0) {
+    let landing = null;
+    for (const platform of [
+      ...map.platforms,
+      { id: "floor", x: 0, y: 1480, w: WIDTH },
+    ]) {
+      if (platform.id === p.dropId && p.dropTime > 0) continue;
+      if (
+        p.x + RADIUS * 0.65 > platform.x &&
+        p.x - RADIUS * 0.65 < platform.x + platform.w &&
+        beforeY + RADIUS <= platform.y + 2 &&
+        nextY + RADIUS >= platform.y &&
+        (!landing || platform.y < landing.y)
+      )
+        landing = platform;
+    }
+    if (landing) {
+      nextY = landing.y - RADIUS;
+      p.vy = 0;
+      p.grounded = true;
+      p.groundId = landing.id;
+    }
+  }
+  p.y = Math.max(RADIUS, Math.min(1480 - RADIUS, nextY));
+  if (p.y >= 1480 - RADIUS) {
+    p.grounded = true;
+    p.groundId = "floor";
+    p.vy = 0;
+  }
+  if (p.y <= RADIUS && p.vy < 0) p.vy = 0;
+}
 export function simulate(p, input, dt, map) {
   let x = Number(input.x) || 0,
     y = Number(input.y) || 0;
   const length = Math.hypot(x, y);
-  if (length > 1) {
+  if (length > 1 && !map.platformer) {
     x /= length;
     y /= length;
   }
@@ -346,7 +451,8 @@ export function simulate(p, input, dt, map) {
     (p.dash > 0 ? 1.55 : 1) *
     (p.slow > 0 ? 0.55 : 1) *
     (p.tetherSlow > 0 ? 0.72 : 1);
-  if (!p.dead) {
+  if (!p.dead && map.platformer) platformStep(p, input, dt, map, speed);
+  if (!p.dead && !map.platformer) {
     if (p.chargeTime > 0) {
       const before = { x: p.x, y: p.y };
       move(p, (p.chargeX || 0) * 920 * dt, (p.chargeY || 0) * 920 * dt, map);
@@ -355,7 +461,11 @@ export function simulate(p, input, dt, map) {
         p.chargeTime = 0;
     } else move(p, x * speed * dt, y * speed * dt, map);
   }
-  if (!p.dead && Math.hypot(p.knockX || 0, p.knockY || 0) > 2) {
+  if (
+    !p.dead &&
+    !map.platformer &&
+    Math.hypot(p.knockX || 0, p.knockY || 0) > 2
+  ) {
     const before = { x: p.x, y: p.y },
       dx = (p.knockX || 0) * dt,
       dy = (p.knockY || 0) * dt;

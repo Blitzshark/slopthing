@@ -53,7 +53,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "TAG",
-          version: "6.3.0",
+          version: "6.4.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );

@@ -108,7 +108,7 @@ test("navigation plans around walls and through doors instead of walking into th
 });
 function duel(mode = "tag") {
   const a = new Arena({ bots: 0, seed: 123, mode });
-  a.map = { ...makeMap(1, mode), walls: [] };
+  a.map = { ...makeMap(1, mode), walls: [], platformer: false };
   a.nav = new Navigation(a.map);
   const p = a.add({ name: "Hunter" }),
     q = a.add({ name: "Runner" });
@@ -568,13 +568,18 @@ test("riot shield blocks frontal projectiles but leaves the back exposed", () =>
   assert.equal(p.hp, hp - 24);
 });
 
-test("battle uses an open flat court while other modes retain obstacle layouts", () => {
+test("battle creates side-view platforms with safe grounded spawns", () => {
   for (let seed = 1; seed <= 6; seed++) {
     const m = makeMap(seed, "battle");
-    assert.equal(m.walls.length, 0);
-    assert.equal(m.zones[0].kind, "court");
-    assert.ok(makeMap(seed, "tag").walls.length > 0);
-    assert.ok(makeMap(seed, "lights").walls.length > 0);
+    assert.equal(m.platformer, true);
+    assert.ok(m.platforms.length >= 10);
+    for (const spot of m.spots) {
+      const platform = m.platforms.find((p) => p.id === spot.platformId) || {
+        y: 1480,
+      };
+      assert.equal(spot.y + 18, platform.y);
+      assert.equal(solid(spot.x, spot.y, m.walls), false);
+    }
   }
 });
 test("classes are unavailable outside battle, including forged class requests on game actions", () => {
@@ -617,4 +622,51 @@ test("tag pickups are selected per round, collected once, consumed and respawned
   a.tick();
   assert.equal(a.pickups[0].respawn, 0);
   assert.ok(a.powers.includes(a.pickups[0].type));
+});
+
+test("platform physics supports jumping, gravity, one-way landing and dropping without falling through the floor", () => {
+  const map = makeMap(7, "battle"),
+    platform = map.platforms[0],
+    p = {
+      x: platform.x + 120,
+      y: platform.y - 18,
+      vy: 0,
+      grounded: true,
+      groundId: platform.id,
+      stamina: 100,
+    };
+  simulate(p, { x: 0, jump: true }, TICK, map);
+  assert.ok(p.vy < 0);
+  const top = p.y;
+  for (let i = 0; i < 8; i++) simulate(p, { x: 0, jump: true }, TICK, map);
+  assert.ok(p.y < top);
+  for (let i = 0; i < 70; i++) simulate(p, { x: 0, jump: true }, TICK, map);
+  assert.ok(p.grounded);
+  assert.equal(p.y, platform.y - 18);
+  simulate(p, { drop: true }, TICK, map);
+  assert.ok(p.y > platform.y - 18);
+  assert.equal(p.grounded, false);
+  for (let i = 0; i < 100; i++) simulate(p, { x: 0 }, TICK, map);
+  assert.equal(p.groundId, "floor");
+  const y = p.y;
+  simulate(p, { drop: true }, TICK, map);
+  assert.equal(p.y, y);
+});
+test("platform jump edges prevent automatic bouncing and movement does not become flight", () => {
+  const map = makeMap(4, "battle"),
+    p = {
+      x: 100,
+      y: 1462,
+      grounded: true,
+      groundId: "floor",
+      vy: 0,
+      stamina: 100,
+    };
+  for (let i = 0; i < 100; i++)
+    simulate(p, { jump: true, y: -1, x: 0 }, TICK, map);
+  assert.equal(p.grounded, true);
+  assert.equal(p.y, 1462);
+  simulate(p, { jump: false }, TICK, map);
+  simulate(p, { jump: true }, TICK, map);
+  assert.ok(p.vy < 0);
 });

@@ -130,7 +130,7 @@ for (const button of document.querySelectorAll("[data-mode]"))
       b.classList.toggle("selected", b === button);
     $("mode-description").textContent =
       mode === "battle"
-        ? "Mouse aim / right aim stick. Fight with your class. First to 10 eliminations, or most eliminations after 2 minutes."
+        ? "A/D move, W jumps, S drops through platforms. Aim independently with the mouse or right stick. First to 10 eliminations or most after 2 minutes."
         : mode === "tag"
           ? "Collect random powers and avoid the tagger. Powers change every round."
           : "Survivors: sprint, repair five generators and reach the exit. Creature: hunt survivors using two abilities. Your role is assigned each round.";

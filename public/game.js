@@ -81,6 +81,8 @@ let ws,
   aim = { x: 1, y: 0 },
   mouseAim = false,
   fireHeld = false,
+  jumpQueued = false,
+  dropQueued = false,
   cursor = { x: innerWidth / 2 + 100, y: innerHeight / 2 },
   touchSprint = false,
   phase = "playing",
@@ -130,6 +132,7 @@ function label(code) {
 }
 function clearInput() {
   keys.clear();
+  jumpQueued = dropQueued = false;
   fireHeld = false;
   touchSprint = false;
   aimPointerActive = false;
@@ -438,8 +441,10 @@ function input() {
     aim.y = y / d;
   }
   return {
-    x: d > 1 ? x / d : x,
-    y: d > 1 ? y / d : y,
+    x: mode === "battle" ? Math.max(-1, Math.min(1, x)) : d > 1 ? x / d : x,
+    y: mode === "battle" ? 0 : d > 1 ? y / d : y,
+    jump: mode === "battle" && (jumpQueued || y < -0.4),
+    drop: mode === "battle" && (dropQueued || y > 0.4),
     sprint: keys.has(binds.sprint) || touchSprint,
     ax: aim.x,
     ay: aim.y,
@@ -456,6 +461,7 @@ function step() {
   if (!connected || !local || !map) return;
   const i = { type: "input", seq: ++seq, ...input() };
   send(i);
+  jumpQueued = dropQueued = false;
   pending.push(i);
   if (pending.length > 120) pending.shift();
   if (phase === "playing") simulate(local, i, TICK, map);
@@ -487,26 +493,36 @@ function buildMap() {
   background.height = HEIGHT;
   const b = background.getContext("2d");
   if (mode === "battle") {
-    b.fillStyle = ["#24383d", "#36323f", "#223b49"][map.theme];
+    const sky = b.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, ["#152533", "#282538", "#193645"][map.theme]);
+    sky.addColorStop(1, "#354851");
+    b.fillStyle = sky;
     b.fillRect(0, 0, WIDTH, HEIGHT);
-    b.strokeStyle = "#d7e4d626";
-    b.lineWidth = 3;
-    b.strokeRect(35, 35, WIDTH - 70, HEIGHT - 70);
-    b.beginPath();
-    b.moveTo(WIDTH / 2, 35);
-    b.lineTo(WIDTH / 2, HEIGHT - 35);
-    b.stroke();
-    b.beginPath();
-    b.arc(WIDTH / 2, HEIGHT / 2, 220, 0, Math.PI * 2);
-    b.stroke();
-    for (let x = 160; x < WIDTH; x += 160)
-      for (let y = 160; y < HEIGHT; y += 160) {
-        b.fillStyle = "#ffffff0b";
-        b.fillRect(x - 2, y - 2, 4, 4);
-      }
-    b.strokeRect(35, HEIGHT / 2 - 250, 250, 500);
-    b.strokeRect(WIDTH - 285, HEIGHT / 2 - 250, 250, 500);
-    $("map-name").textContent = "BATTLE ARENA";
+    for (let i = 0; i < 90; i++) {
+      b.fillStyle = "#d8e8e744";
+      b.fillRect(rng() * WIDTH, rng() * 1250, 2, 2);
+    }
+    b.fillStyle = "#101f2933";
+    for (let i = 0; i < 20; i++) {
+      const h = 100 + rng() * 500;
+      b.fillRect(i * 130, 1480 - h, 95, h);
+    }
+    for (const platform of map.platforms || []) {
+      fillRound(b, platform.x, platform.y, platform.w, 14, 4, "#41616b");
+      b.fillStyle = t.accent;
+      b.fillRect(platform.x + 3, platform.y, platform.w - 6, 3);
+      b.fillStyle = "#a4c4c644";
+      for (let x = platform.x + 12; x < platform.x + platform.w; x += 25)
+        b.fillRect(x, platform.y + 7, 12, 2);
+    }
+    b.fillStyle = "#21343c";
+    b.fillRect(0, 1480, WIDTH, 120);
+    b.fillStyle = t.accent;
+    b.fillRect(24, 1480, WIDTH - 48, 4);
+    b.fillStyle = "#627e8655";
+    b.fillRect(0, 0, 24, 1480);
+    b.fillRect(WIDTH - 24, 0, 24, 1480);
+    $("map-name").textContent = "BATTLE PLATFORMS";
     $("district").textContent = "BATTLE";
     return;
   }
@@ -917,7 +933,7 @@ function remoteAt(h, t) {
 }
 function draw(dt, now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#14252c";
+  ctx.fillStyle = mode === "battle" ? "#21343c" : "#14252c";
   ctx.fillRect(0, 0, screenW, screenH);
   if (!map || !background) return;
   const t = now / 1000;
@@ -935,6 +951,11 @@ function draw(dt, now) {
   }
   const halfW = screenW / zoom / 2,
     halfH = screenH / zoom / 2;
+  if (mode === "battle")
+    camera.x =
+      halfW > WIDTH / 2
+        ? WIDTH / 2
+        : Math.max(halfW, Math.min(WIDTH - halfW, camera.x));
   if (mode === "tag") {
     camera.x =
       halfW > WIDTH / 2
@@ -1057,6 +1078,10 @@ function minimap() {
   mini.fillStyle = THEMES[map.theme].wall;
   for (const w of map.walls)
     mini.fillRect(w.x * sx, w.y * sy, w.w * sx, w.h * sy);
+  for (const platform of map.platforms || []) {
+    mini.fillStyle = THEMES[map.theme].accent;
+    mini.fillRect(platform.x * sx, platform.y * sy, platform.w * sx, 1.5);
+  }
   for (const p of players) {
     mini.fillStyle = p.tagged
       ? "#ff9879"
@@ -1242,6 +1267,8 @@ function hud(now) {
   if (self?.monster)
     $("touch-ability").textContent = info?.attack?.toUpperCase() || "ABILITY";
   $("touch-sprint").hidden = !!self?.monster;
+  $("touch-jump").hidden = mode !== "battle";
+  $("touch-drop").hidden = mode !== "battle";
   if (mode === "lights") {
     const count = (state.generators || []).filter(
       (g) => g.progress >= 100,
@@ -1389,8 +1416,8 @@ function renderKeys() {
       el.className = "key-row";
       const text = document.createElement("span");
       text.textContent = {
-        up: "Move up",
-        down: "Move down",
+        up: "Up / Battle jump",
+        down: "Down / Battle drop",
         left: "Move left",
         right: "Move right",
         power: "Attack",
@@ -1471,6 +1498,18 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
   if (modalOpen()) return;
   keys.add(e.code);
+  if (mode === "battle" && !e.repeat) {
+    if (
+      e.code === binds.up ||
+      (e.code === "ArrowUp" && !Object.values(binds).includes("ArrowUp"))
+    )
+      jumpQueued = true;
+    if (
+      e.code === binds.down ||
+      (e.code === "ArrowDown" && !Object.values(binds).includes("ArrowDown"))
+    )
+      dropQueued = true;
+  }
   if (e.code === binds.power && !e.repeat) usePower();
   if (e.code === binds.ultimate && !e.repeat) useUltimate();
   if (e.code === binds.interact && !e.repeat) interact();
@@ -1866,3 +1905,19 @@ aimPad.onpointercancel = releaseAim;
 addEventListener("pointerup", (e) => {
   if (e.button === 0) fireHeld = false;
 });
+
+for (const [id, action] of [
+  ["touch-jump", "up"],
+  ["touch-drop", "down"],
+]) {
+  const button = $(id);
+  button.onpointerdown = (e) => {
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    keys.add(binds[action]);
+    if (action === "up") jumpQueued = true;
+    else dropQueued = true;
+  };
+  button.onpointerup = () => keys.delete(binds[action]);
+  button.onpointercancel = () => keys.delete(binds[action]);
+}

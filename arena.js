@@ -44,6 +44,15 @@ export class Arena {
     Object.assign(p, {
       x: spot.x,
       y: spot.y,
+      vy: 0,
+      grounded: this.mode === "battle",
+      groundId: spot.platformId || "floor",
+      jumpHeld: false,
+      dropHeld: false,
+      jumpBuffer: 0,
+      coyote: 0,
+      dropTime: 0,
+      dropId: null,
       fx: 1,
       fy: 0,
       ax: 1,
@@ -258,6 +267,8 @@ export class Arena {
       ax: Number.isFinite(m.ax) ? Math.max(-1, Math.min(1, m.ax)) : 0,
       ay: Number.isFinite(m.ay) ? Math.max(-1, Math.min(1, m.ay)) : 0,
       sprint: !!m.sprint,
+      jump: !!m.jump,
+      drop: !!m.drop,
     });
     p.lastInput = this.time;
   }
@@ -402,6 +413,10 @@ export class Arena {
         p.chargeHits.push(q.id);
         q.knockX = p.chargeX * 1250;
         q.knockY = p.chargeY * 1250;
+        if (this.map.platformer) {
+          q.vy = -360;
+          q.grounded = false;
+        }
         q.knockFrom = p.id;
         q.wallBonusPending = this.enemy(p, q);
         q.wallImpact = false;
@@ -474,7 +489,8 @@ export class Arena {
     } else if (p.classId === "guard") {
       p.chargeTime = 1.05;
       p.chargeX = p.ax ?? p.fx;
-      p.chargeY = p.ay ?? p.fy;
+      p.chargeY = this.map.platformer ? 0 : (p.ay ?? p.fy);
+      if (this.map.platformer) p.chargeX = (p.ax ?? p.fx) < 0 ? -1 : 1;
       p.chargeHits = [];
     } else {
       p.dash = 5;
@@ -609,8 +625,100 @@ export class Arena {
       this.emit("exit");
     }
   }
+  platformBot(p, dt) {
+    const enemy =
+      this.decoys.find(
+        (d) => d.owner !== p.id && Math.hypot(d.x - p.x, d.y - p.y) < 300,
+      ) ||
+      [...this.players.values()]
+        .filter((q) => this.enemy(p, q))
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - p.x, (a.y - p.y) * 1.3) -
+            Math.hypot(b.x - p.x, (b.y - p.y) * 1.3),
+        )[0];
+    if (!enemy) {
+      simulate(p, { x: 0 }, dt, this.map);
+      return;
+    }
+    const platforms = [
+        ...this.map.platforms,
+        { id: "floor", x: 0, y: 1480, w: 2400 },
+      ],
+      current = platforms.find((q) => q.id === p.groundId) || platforms.at(-1);
+    const goal =
+      platforms
+        .filter((q) => q.y >= enemy.y + 16)
+        .sort(
+          (a, b) =>
+            Math.abs(a.y - enemy.y - 18) +
+            Math.max(0, a.x - enemy.x, enemy.x - a.x - a.w) -
+            Math.abs(b.y - enemy.y - 18) -
+            Math.max(0, b.x - enemy.x, enemy.x - b.x - b.w),
+        )[0] || platforms.at(-1);
+    const queue = [current],
+      came = new Map([[current.id, null]]);
+    for (let i = 0; i < queue.length && !came.has(goal.id); i++) {
+      const a = queue[i];
+      for (const b of platforms) {
+        if (came.has(b.id)) continue;
+        const gap = Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w);
+        if (
+          (b.y < a.y && a.y - b.y <= 205 && gap <= 190) ||
+          (b.y > a.y && gap <= 160)
+        ) {
+          came.set(b.id, a.id);
+          queue.push(b);
+        }
+      }
+    }
+    let next = goal;
+    if (came.has(goal.id)) {
+      let key = goal.id;
+      while (came.get(key) && came.get(key) !== current.id) key = came.get(key);
+      next = platforms.find((q) => q.id === key) || goal;
+    }
+    const targetX =
+      next.id === current.id
+        ? enemy.x
+        : Math.max(next.x + 40, Math.min(next.x + next.w - 40, p.x));
+    const dx = enemy.x - p.x,
+      dy = enemy.y - p.y,
+      d = Math.hypot(dx, dy) || 1;
+    const jump =
+      !!p.grounded &&
+      !p.jumpHeld &&
+      next.y < current.y &&
+      Math.abs(targetX - p.x) < 170;
+    const input = {
+      x:
+        Math.abs(targetX - p.x) > 35
+          ? Math.sign(targetX - p.x)
+          : next.id === current.id && Math.abs(dx) > 250
+            ? Math.sign(dx)
+            : 0,
+      y: 0,
+      jump,
+      drop: !!p.grounded && next.y > current.y && current.id !== "floor",
+      ax: dx / d,
+      ay: dy / d,
+      sprint: Math.abs(dx) > 450,
+    };
+    p.input = input;
+    simulate(p, input, dt, this.map);
+    if (d < 480 && lineClear(p, enemy, this.map) && this.rng() < dt * 2.3)
+      this.attack(p.id);
+    if (Math.abs(dx) < 300 && Math.abs(dy) < 65 && p.ultimate >= 100)
+      this.ultimate(p.id);
+    if (p.classId === "courier" && d < 350 && this.rng() < dt * 0.3)
+      this.ability(p.id);
+  }
   bot(p, dt) {
     if (p.dead) return;
+    if (this.mode === "battle" && this.map.platformer) {
+      this.platformBot(p, dt);
+      return;
+    }
     if (this.mode === "tag" && p.power) {
       const opponent = [...this.players.values()].find(
         (q) => q !== p && q.tagged !== p.tagged,
@@ -947,7 +1055,9 @@ export class Arena {
     this.fields = this.fields.filter((f) => f.life > 0);
     for (const d of this.decoys) {
       d.life -= dt;
-      move(d, d.fx * 250 * dt, d.fy * 250 * dt, this.map);
+      if (this.map.platformer)
+        simulate(d, { x: d.fx < 0 ? -1 : 1 }, dt, this.map);
+      else move(d, d.fx * 250 * dt, d.fy * 250 * dt, this.map);
     }
     this.decoys = this.decoys.filter((d) => d.life > 0);
     for (const [id, c] of this.checks) {

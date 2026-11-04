@@ -1595,3 +1595,135 @@ body.lights-mode .roster {
     display: none;
   }
 }
+.mode-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.battle-art {
+  background:
+    radial-gradient(circle at 45% 50%, #64717d44, transparent 60%),
+    repeating-linear-gradient(45deg, #29434a 0 25px, #263d45 26px 51px);
+}
+.battle-art i {
+  position: absolute;
+  width: 24px;
+  height: 26px;
+  border: 2px solid #ffffff66;
+  border-radius: 8px;
+  background: #74c7ff;
+  left: 24%;
+  top: 65px;
+}
+.battle-art i:nth-child(2) {
+  background: #ff8fbb;
+  left: 70%;
+  top: 35px;
+}
+.battle-art i:nth-child(3) {
+  height: 3px;
+  width: 85px;
+  background: #d4eeff;
+  left: 34%;
+  top: 64px;
+  transform: rotate(-25deg);
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 0 0 15px #74c7ff;
+}
+.touch {
+  align-items: flex-end;
+}
+.touch-actions {
+  position: absolute;
+  right: 0;
+  bottom: 128px;
+}
+#aim-joystick {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  border: 1px solid #8ac7ff77;
+  background: #132c3955;
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+}
+#aim-stick {
+  position: absolute;
+  left: 35px;
+  top: 35px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #a0d6f766;
+  border: 1px solid #d4e7d344;
+  pointer-events: none;
+}
+#aim-joystick > span {
+  position: absolute;
+  bottom: 12px;
+  width: 100%;
+  text-align: center;
+  letter-spacing: 1px;
+  font-size: 7px;
+  color: #a6c7cd;
+  pointer-events: none;
+}
+#world {
+  cursor: crosshair;
+}
+.power-slot small {
+  max-width: 330px;
+  line-height: 1.5;
+}
+body.in-menu #world {
+  cursor: default;
+}
+@media (max-width: 620px) {
+  .mode-grid {
+    grid-template-columns: 1fr;
+  }
+  .mode-card {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    padding: 0;
+    column-gap: 0;
+  }
+  .mode-art {
+    height: 110px;
+    grid-row: span 3;
+  }
+  .mode-card > strong {
+    margin: 14px 12px 5px;
+  }
+  .mode-card > span:not(.mode-art) {
+    margin: 0 12px 4px;
+  }
+  .mode-card > small {
+    margin: 0 12px 12px;
+  }
+  .touch-actions {
+    bottom: 113px;
+    grid-template-columns: repeat(3, 43px);
+  }
+  .touch-actions button,
+  #touch-power {
+    width: 43px;
+    height: 36px;
+  }
+  #aim-joystick {
+    width: 100px;
+    height: 100px;
+  }
+  #aim-stick {
+    left: 30px;
+    top: 30px;
+  }
+  .touch,
+  .mobile-on .touch {
+    bottom: 177px;
+  }
+  #objective ~ .touch #touch-ability {
+    grid-column: auto;
+    width: 43px;
+  }
+}

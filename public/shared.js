@@ -23,9 +23,9 @@ export const CLASSES = {
     attack: "Taser",
     description: "Fire a tether that slows its target and you for 2.2 seconds.",
     cooldown: 7,
-    ultimate: "Containment Field",
+    ultimate: "Riot Shield Charge",
     ultimateDescription:
-      "Create a field for 5 seconds that slows opponents inside it.",
+      "Charge with a riot shield, push enemies back and deal extra damage on wall impacts.",
   },
   courier: {
     name: "Courier",
@@ -300,7 +300,31 @@ export function simulate(p, input, dt, map) {
     (p.dash > 0 ? 1.55 : 1) *
     (p.slow > 0 ? 0.55 : 1) *
     (p.tetherSlow > 0 ? 0.72 : 1);
-  if (!p.dead) move(p, x * speed * dt, y * speed * dt, map);
+  if (!p.dead) {
+    if (p.chargeTime > 0) {
+      const before = { x: p.x, y: p.y };
+      move(p, (p.chargeX || 0) * 920 * dt, (p.chargeY || 0) * 920 * dt, map);
+      p.chargeTime = Math.max(0, p.chargeTime - dt);
+      if (Math.hypot(p.x - before.x, p.y - before.y) < 920 * dt * 0.4)
+        p.chargeTime = 0;
+    } else move(p, x * speed * dt, y * speed * dt, map);
+  }
+  if (!p.dead && Math.hypot(p.knockX || 0, p.knockY || 0) > 2) {
+    const before = { x: p.x, y: p.y },
+      dx = (p.knockX || 0) * dt,
+      dy = (p.knockY || 0) * dt;
+    move(p, dx, dy, map);
+    if (
+      Math.hypot(p.x - before.x, p.y - before.y) <
+      Math.hypot(dx, dy) * 0.65
+    ) {
+      p.wallImpact = true;
+      p.knockX = 0;
+      p.knockY = 0;
+    }
+    p.knockX *= Math.exp(-5 * dt);
+    p.knockY *= Math.exp(-5 * dt);
+  }
   if (Number.isFinite(input.ax) && Number.isFinite(input.ay)) {
     const d = Math.hypot(input.ax, input.ay);
     if (d > 0.01) {
@@ -317,6 +341,7 @@ export function simulate(p, input, dt, map) {
     "tetherSlow",
     "cooldown",
     "attackCd",
+    "abilityCd",
   ])
     p[key] = Math.max(0, (p[key] || 0) - dt);
 }

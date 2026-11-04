@@ -202,10 +202,12 @@ test("class ultimates require charge and decoys are real moving entities", () =>
   p.ultimate = 100;
   a.ultimate(p.id);
   assert.equal(p.ultimate, 0);
-  assert.equal(a.fields.length, 1);
+  assert.ok(p.chargeTime > 0);
+  q.x = p.x + 60;
   a.tick();
   assert.ok(q.slow > 0);
   p.classId = "courier";
+  p.chargeTime = 0;
   p.cooldown = 0;
   a.attack(p.id);
   assert.equal(a.decoys.length, 1);
@@ -511,4 +513,57 @@ test("menu connections do not spawn; clients join shared modes, select unlocked 
   assert.equal((await pong).at, 123);
   a.close();
   b.close();
+});
+
+test("battle damages, eliminates, respawns and ends at ten eliminations", () => {
+  const { a, p, q } = duel("battle");
+  p.immune = q.immune = 0;
+  q.hp = 18;
+  a.attack(p.id);
+  for (let i = 0; i < 9; i++) a.tick();
+  assert.equal(q.dead, true);
+  assert.equal(p.kills, 1);
+  assert.equal(q.deaths, 1);
+  for (let i = 0; i < 190; i++) a.tick();
+  assert.equal(q.dead, false);
+  assert.equal(q.hp, 100);
+  assert.ok(q.immune > 0);
+  p.kills = 9;
+  q.immune = 0;
+  a.damage(p, q, 100, "projectile");
+  assert.equal(a.phase, "results");
+  assert.equal(a.winners[0].name, p.name);
+});
+test("riot shield charge pushes smoothly, deals one contact hit plus wall damage and stops at cover", () => {
+  const { a, p, q } = duel("battle");
+  a.map.walls = [{ x: 320, y: 30, w: 30, h: 400 }];
+  p.immune = q.immune = 0;
+  q.x = 160;
+  p.ultimate = 100;
+  a.ultimate(p.id);
+  a.tick();
+  assert.equal(q.hp, 55);
+  assert.ok(q.knockX > 0);
+  const start = q.x;
+  for (let i = 0; i < 40; i++) a.tick();
+  assert.ok(q.x > start);
+  assert.equal(q.hp, 25);
+  assert.ok(q.x <= 302.01);
+  assert.ok(p.x <= 302.01);
+  assert.equal(
+    a.events.filter((e) => e.type === "shieldhit" && e.slam).length,
+    1,
+  );
+});
+test("riot shield blocks frontal projectiles but leaves the back exposed", () => {
+  const { a, p, q } = duel("battle");
+  p.immune = q.immune = 0;
+  p.ultimate = 100;
+  a.ultimate(p.id);
+  const hp = p.hp;
+  a.damage(q, p, 24, "projectile");
+  assert.equal(p.hp, hp);
+  q.x = p.x - 100;
+  a.damage(q, p, 24, "projectile");
+  assert.equal(p.hp, hp - 24);
 });

@@ -1,6 +1,6 @@
 import { CLASSES } from "./shared.js";
 const $ = (id) => document.getElementById(id);
-let mode = "tag",
+let mode = "battle",
   progress = { credits: 100, unlocked: ["guard"], classId: "guard" },
   user = null,
   ready = false;
@@ -25,7 +25,12 @@ function render() {
       const title = document.createElement("strong");
       title.textContent = c.name;
       const attack = document.createElement("span");
-      attack.textContent = c.attack + " · " + c.description;
+      attack.textContent =
+        mode === "battle"
+          ? id === "guard"
+            ? "Taser · Ranged damage with a slowing tether."
+            : "Pulse shot · Ranged damage. Q deploys a moving decoy."
+          : c.attack + " · " + c.description;
       const ultimate = document.createElement("span");
       ultimate.textContent = c.ultimate + " · " + c.ultimateDescription;
       const status = document.createElement("b");
@@ -41,7 +46,11 @@ function render() {
   );
   $("play-button").disabled = !ready;
   $("play-button").firstChild.textContent =
-    mode === "tag" ? "PLAY TAG " : "PLAY LIGHTS OUT ";
+    mode === "battle"
+      ? "PLAY BATTLE "
+      : mode === "tag"
+        ? "PLAY TAG "
+        : "PLAY LIGHTS OUT ";
 }
 function show() {
   document.body.classList.add("in-menu");
@@ -118,9 +127,11 @@ for (const button of document.querySelectorAll("[data-mode]"))
     for (const b of document.querySelectorAll("[data-mode]"))
       b.classList.toggle("selected", b === button);
     $("mode-description").textContent =
-      mode === "tag"
-        ? "Contact transfers the tag. Use your class abilities to escape or catch runners."
-        : "Survivors: sprint, repair five generators and reach the exit. Creature: hunt survivors using two abilities. Your role is assigned each round.";
+      mode === "battle"
+        ? "Mouse aim / right aim stick. Fight with your class. First to 10 eliminations, or most eliminations after 2 minutes."
+        : mode === "tag"
+          ? "Contact transfers the tag. Use your class abilities to escape or catch runners."
+          : "Survivors: sprint, repair five generators and reach the exit. Creature: hunt survivors using two abilities. Your role is assigned each round.";
     render();
   };
 addEventListener("menu-state", ({ detail: m }) => {

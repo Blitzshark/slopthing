@@ -26,7 +26,8 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
     } else if (c) c.guest.credits += amount;
   };
   const arenas = {
-    tag: new Arena({ bots, onReward: reward }),
+    battle: new Arena({ bots, mode: "battle", onReward: reward }),
+    tag: new Arena({ bots, mode: "tag", onReward: reward }),
     lights: new Arena({ bots, mode: "lights", onReward: reward }),
   };
   const server = createServer(async (req, res) => {
@@ -52,7 +53,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "TAG",
-          version: "6.1.0",
+          version: "6.2.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
@@ -146,7 +147,9 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       if (!m || typeof m !== "object") return;
       if (m.type === "join") {
         if (c.id) return;
-        const mode = m.mode === "lights" ? "lights" : "tag";
+        const mode = ["battle", "tag", "lights"].includes(m.mode)
+          ? m.mode
+          : "battle";
         if (
           [...clients.values()].filter((c) => c.id && c.mode === mode).length >=
           40
@@ -256,7 +259,11 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
   let previous = performance.now(),
     acc = 0,
     broadcast = 0;
-  const rounds = { tag: arenas.tag.round, lights: arenas.lights.round };
+  const rounds = {
+    battle: arenas.battle.round,
+    tag: arenas.tag.round,
+    lights: arenas.lights.round,
+  };
   const loop = setInterval(() => {
     const now = performance.now();
     acc += Math.min(0.1, (now - previous) / 1000);

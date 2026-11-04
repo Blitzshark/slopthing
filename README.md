@@ -1,20 +1,20 @@
 # TAG
 
-Canvas 2D multiplayer with a main menu, unlockable classes, accounts, classic tag and team-based **Lights Out**. One shared lobby per mode; humans replace bot fillers up to six total characters. A lobby supports up to 40 connected humans on one server instance. Matches wait while empty, and the first player returning to an empty mode starts a fresh round.
+Canvas 2D multiplayer with a main menu, unlockable classes, accounts, free-for-all **Battle**, classic tag and team-based **Lights Out**. One shared lobby per mode; humans replace bot fillers up to six total characters. A lobby supports up to 40 connected humans on one server instance. Matches wait while empty, and the first player returning to an empty mode starts a fresh round.
 
 ## Controls
 
-| Action                           | Default                            |
-| -------------------------------- | ---------------------------------- |
-| Move                             | WASD / arrows                      |
-| Aim                              | Mouse; movement direction on touch |
-| Basic attack                     | Click / Space                      |
-| Sprint                           | Shift                              |
-| Interact / generator skill check | E                                  |
-| Ultimate                         | F                                  |
-| Creature ability                 | Q                                  |
-| Standings                        | Tab                                |
-| Spectate next teammate           | V                                  |
+| Action                           | Default                                 |
+| -------------------------------- | --------------------------------------- |
+| Move                             | WASD / arrows                           |
+| Aim                              | Mouse cursor / separate right aim stick |
+| Basic attack                     | Click / Space                           |
+| Sprint                           | Shift                                   |
+| Interact / generator skill check | E                                       |
+| Ultimate                         | F                                       |
+| Creature ability                 | Q                                       |
+| Standings                        | Tab                                     |
+| Spectate next teammate           | V                                       |
 
 Keyboard controls are rebindable in Settings. Touch controls provide movement, sprint, attack, interact, ultimate and the creature ability. Name, color, cosmetic, graphics, sound and controls save on the device. Account usernames override guest display names.
 
@@ -22,14 +22,22 @@ Keyboard controls are rebindable in Settings. Touch controls provide movement, s
 
 Power pickups have been removed. Choose and unlock a class in the menu; selection applies when entering a match. Security Guard is free. New accounts receive 100 credits, enough to unlock Courier. Finishing a round after participating for at least 10 seconds awards 30 credits; escaping Lights Out adds 20. Credits, unlocked classes and the selected class save to the account. Guest progression lasts for the current connection only. Cosmetics remain free and do not affect stats.
 
-| Class          | Basic attack                                                                                                                                                                                                                  | Ultimate                                                                                                        |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Security Guard | **Taser:** a travelling shot, blocked by walls. A successful tether slows the target to 55% speed and the guard to 72% for up to 2.2 seconds. Neither is stunned. Break the tether with cover or distance. 7-second cooldown. | **Containment Field:** a 185-pixel field lasting 5 seconds that slows opponents inside it.                      |
-| Courier        | **Decoy:** a moving copy follows your aim for 5 seconds and can distract hunter bots. 10-second cooldown.                                                                                                                     | **Slipstream:** a 5-second speed boost without stamina cost and 1.5 seconds of protection against contact tags. |
+| Class          | Basic attack                                                                                                                                                                                                                  | Ultimate                                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Security Guard | **Taser:** a travelling shot, blocked by walls. A successful tether slows the target to 55% speed and the guard to 72% for up to 2.2 seconds. Neither is stunned. Break the tether with cover or distance. 7-second cooldown. | **Riot Shield Charge:** rush with a large shield, pushing players back and dealing extra Battle damage on wall impacts. |
+| Courier        | **Decoy:** a moving copy follows your aim for 5 seconds and can distract hunter bots. 10-second cooldown.                                                                                                                     | **Slipstream:** a 5-second speed boost without stamina cost and 1.5 seconds of protection against contact tags.         |
 
 Ultimates charge over roughly 44 seconds, with bonus charge for tags, taser hits and successful repairs. Survivor sprint uses stamina, which recovers when not sprinting; exhaustion requires recovery before sprinting again.
 
 ## Modes
+
+### Battle (default)
+
+Free-for-all class combat. Every fighter has 100 health; eliminations award 100 points and victims respawn after three seconds with brief spawn protection. First to 10 eliminations wins, or the most eliminations after two minutes. There is no persistent leaderboard panel or runner-tip banner. Standings remain available on demand with Tab.
+
+Desktop aim tracks the cursor continuously, independently of movement. Hold left mouse or the Attack binding to fire while strafing or retreating. Mobile has separate movement and aim/fire sticks; the last aim direction remains after releasing the aim stick.
+
+Security Guard fires an 18-damage taser every 0.75 seconds, applying a short tether that slows both players. Courier fires 24-damage pulse shots every 0.65 seconds; Q deploys its decoy in Battle. The Security Guard ultimate is **Riot Shield Charge**: a one-second forward rush, frontal projectile protection, 45 contact damage, smooth knockback and 30 additional damage on a real wall impact. Each charge hits a given target once. Cover stops the charger and knockback. In Tag and Lights Out, the shield retains its mobility and knockback without adding Battle's health rules.
 
 ### Tag
 

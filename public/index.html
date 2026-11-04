@@ -35,20 +35,7 @@
       <div class="timer" id="timer">1:30</div>
       <div class="round-pips"><i></i><i></i><i></i><i></i><i></i></div>
     </section>
-    <aside class="roster">
-      <div class="panel-heading">
-        THE LOBBY <span id="population">0 ONLINE</span>
-      </div>
-      <div id="leader-preview"></div>
-      <button id="scores-open" class="text-button">
-        VIEW STANDINGS <kbd>Tab</kbd>
-      </button>
-    </aside>
     <div id="announcement" class="announcement" role="status"></div>
-    <div id="tag-status" class="tag-status">
-      <span class="status-dot"></span><strong>RUNNER</strong
-      ><span>Avoid the tagger.</span>
-    </div>
     <aside class="map-hud">
       <canvas
         id="minimap"
@@ -112,6 +99,10 @@
     <button id="menu-return">MENU</button>
     <div class="touch" id="touch" hidden>
       <div id="joystick"><div id="stick"></div></div>
+      <div id="aim-joystick" aria-label="Aim and fire">
+        <div id="aim-stick"></div>
+        <span>AIM / FIRE</span>
+      </div>
       <div class="touch-actions">
         <button id="touch-sprint">SPRINT</button
         ><button id="touch-interact">E</button
@@ -191,7 +182,7 @@
     </dialog>
     <section id="main-menu">
       <div class="menu-nav">
-        <div class="menu-brand">TAG<span>6.1</span></div>
+        <div class="menu-brand">TAG<span>6.2</span></div>
         <div>
           <span id="account-name">Guest</span
           ><button id="account-open">LOG IN</button
@@ -206,7 +197,13 @@
           <span id="menu-status">Connecting…</span>
         </div>
         <div class="mode-grid">
-          <button class="mode-card selected" data-mode="tag">
+          <button class="mode-card selected" data-mode="battle">
+            <span class="mode-art battle-art"><i></i><i></i><i></i></span
+            ><strong>Battle</strong
+            ><span>Fight with your class. First to 10 eliminations.</span
+            ><small>FREE-FOR-ALL · 2 MINUTES</small>
+          </button>
+          <button class="mode-card" data-mode="tag">
             <span class="mode-art tag-art"><i></i><i></i><i></i></span
             ><strong>Tag</strong
             ><span>Pass the tag. Stay untagged to score.</span
@@ -225,11 +222,11 @@
         <div id="class-cards"></div>
         <div class="menu-bottom">
           <p id="mode-description">
-            Contact transfers the tag. Use your class abilities to escape or
-            catch runners.
+            Aim independently of movement. Fight with your class and respawn
+            after eliminations.
           </p>
           <button id="play-button" class="primary-button" disabled>
-            PLAY TAG <span>→</span>
+            PLAY BATTLE <span>→</span>
           </button>
         </div>
         <p id="storage-warning" class="storage-warning" hidden>

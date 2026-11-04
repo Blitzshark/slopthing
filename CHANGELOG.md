@@ -1,3 +1,12 @@
+# 6.2.0 — Battle and independent aim
+
+- Added default free-for-all Battle: health, class projectiles, eliminations, three-second respawns, and two-minute/10-elimination matches.
+- Kept Tag and Lights Out as selectable modes.
+- Removed the persistent in-game leaderboard panel and runner-tip banner.
+- Desktop aiming tracks the cursor independently of movement; mobile now has a separate aim/fire stick. Holding attack repeats fire on cooldown.
+- Replaced Security Guard's field ultimate with Riot Shield Charge: frontal protection, a forward rush, smooth knockback, contact damage and additional damage on actual wall collisions.
+- Courier uses pulse shots in Battle and deploys a decoy with Q.
+
 # 6.1.0 — Classes, accounts and Lights Out
 
 - Added a main menu with Tag/Lights Out selection, class unlocks, credits, settings, separate signup/login forms and persistent account sessions.

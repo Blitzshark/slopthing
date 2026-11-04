@@ -52,7 +52,21 @@ export class Arena {
       creature: null,
       dead: false,
       escaped: false,
-      hp: 3,
+      hp: this.mode === "battle" ? 100 : 3,
+      maxHp: this.mode === "battle" ? 100 : 3,
+      kills: p.kills || 0,
+      deaths: p.deaths || 0,
+      chargeTime: 0,
+      chargeX: 0,
+      chargeY: 0,
+      chargeHits: [],
+      knockX: 0,
+      knockY: 0,
+      wallImpact: false,
+      wallBonusPending: false,
+      knockFrom: null,
+      abilityCd: 0,
+      respawnAt: 0,
       power: null,
       dash: 0,
       shield: 0,
@@ -144,7 +158,10 @@ export class Arena {
     }
   }
   chooseTagger() {
-    const list = [...this.players.values()].filter((p) => !p.dead);
+    const list =
+      this.mode === "battle"
+        ? []
+        : [...this.players.values()].filter((p) => !p.dead);
     for (const p of this.players.values()) {
       p.tagged = false;
       p.monster = false;
@@ -166,7 +183,12 @@ export class Arena {
     this.round++;
     this.map = makeMap(Math.floor(this.rng() * 0xffffffff), this.mode);
     this.nav = new Navigation(this.map);
-    this.remaining = this.mode === "lights" ? 240 : ROUND_SECONDS;
+    this.remaining =
+      this.mode === "lights"
+        ? 240
+        : this.mode === "battle"
+          ? 120
+          : ROUND_SECONDS;
     this.phase = "playing";
     this.startedAt = this.time;
     this.projectiles = [];
@@ -183,6 +205,8 @@ export class Arena {
     this.exit = { x: 1200, y: 1510 };
     for (const p of this.players.values()) {
       this.reset(p, this.spawn());
+      p.kills = 0;
+      p.deaths = 0;
       p.spectator = false;
     }
     this.chooseTagger();
@@ -214,7 +238,11 @@ export class Arena {
     return (
       p !== q &&
       !q.dead &&
-      (this.mode === "tag" ? p.tagged !== q.tagged : p.monster !== q.monster)
+      (this.mode === "battle"
+        ? true
+        : this.mode === "tag"
+          ? p.tagged !== q.tagged
+          : p.monster !== q.monster)
     );
   }
   attack(id) {
@@ -247,8 +275,13 @@ export class Arena {
     }
     if (p.cooldown > 0) return;
     const cls = CLASSES[p.classId];
-    p.cooldown = cls.cooldown;
-    if (p.classId === "guard") {
+    p.cooldown =
+      this.mode === "battle"
+        ? p.classId === "guard"
+          ? 0.75
+          : 0.65
+        : cls.cooldown;
+    if (p.classId === "guard" || this.mode === "battle") {
       this.projectiles.push({
         id: this.id(),
         from: id,
@@ -256,7 +289,9 @@ export class Arena {
         y: p.y + (p.ay ?? p.fy) * 24,
         vx: (p.ax ?? p.fx) * 760,
         vy: (p.ay ?? p.fy) * 760,
-        life: 0.45,
+        life: this.mode === "battle" ? 0.65 : 0.45,
+        damage: p.classId === "guard" ? 18 : 24,
+        kind: p.classId === "guard" ? "taser" : "pulse",
       });
       this.emit("shot", { x: p.x, y: p.y, player: id });
     } else {
@@ -275,6 +310,82 @@ export class Arena {
       this.emit("decoy", { x: p.x, y: p.y, player: id });
     }
   }
+  damage(from, target, amount, kind) {
+    if (
+      this.phase !== "playing" ||
+      this.mode !== "battle" ||
+      !from ||
+      target.dead ||
+      target.immune > 0
+    )
+      return;
+    if (target.chargeTime > 0 && kind === "projectile") {
+      const dx = from.x - target.x,
+        dy = from.y - target.y,
+        d = Math.hypot(dx, dy) || 1;
+      if ((dx * target.chargeX + dy * target.chargeY) / d > 0.2) {
+        this.emit("block", { x: target.x, y: target.y });
+        return;
+      }
+    }
+    target.hp = Math.max(0, target.hp - amount);
+    from.ultimate = Math.min(100, from.ultimate + amount * 0.15);
+    this.emit("hit", {
+      x: target.x,
+      y: target.y,
+      player: target.id,
+      hp: target.hp,
+      damage: amount,
+    });
+    if (target.hp <= 0) {
+      target.dead = true;
+      target.deaths++;
+      target.respawnAt = this.time + 3;
+      from.kills++;
+      from.score += 100;
+      this.tethers = this.tethers.filter(
+        (t) => t.from !== target.id && t.to !== target.id,
+      );
+      this.emit("elimination", {
+        player: from.id,
+        target: target.id,
+        name: from.name,
+        victim: target.name,
+        x: target.x,
+        y: target.y,
+      });
+      if (from.kills >= 10) this.finish("Match complete");
+    }
+  }
+  shieldContacts(p) {
+    if (p.chargeTime <= 0 || p.dead) return;
+    for (const q of this.players.values())
+      if (
+        q !== p &&
+        !q.dead &&
+        !p.chargeHits.includes(q.id) &&
+        Math.hypot(q.x - p.x, q.y - p.y) < 74 &&
+        lineClear(p, q, this.map, 8)
+      ) {
+        p.chargeHits.push(q.id);
+        q.knockX = p.chargeX * 1250;
+        q.knockY = p.chargeY * 1250;
+        q.knockFrom = p.id;
+        q.wallBonusPending = this.enemy(p, q);
+        q.wallImpact = false;
+        if (this.enemy(p, q)) this.damage(p, q, 45, "shield");
+        const slam = false;
+        q.slow = 0.4;
+        this.emit("shieldhit", {
+          x: q.x,
+          y: q.y,
+          player: p.id,
+          target: q.id,
+          slam,
+          damage: 45,
+        });
+      }
+  }
   use(id) {
     return this.attack(id);
   }
@@ -286,16 +397,12 @@ export class Arena {
       if (p.creature === "wraith") this.blackout = 6;
       if (p.creature === "brute") p.dash = 3;
       if (p.creature === "stalker") this.reveal = 6;
-    } else if (p.classId === "guard")
-      this.fields.push({
-        id: this.id(),
-        from: id,
-        x: p.x,
-        y: p.y,
-        life: 5,
-        radius: 185,
-      });
-    else {
+    } else if (p.classId === "guard") {
+      p.chargeTime = 1.05;
+      p.chargeX = p.ax ?? p.fx;
+      p.chargeY = p.ay ?? p.fy;
+      p.chargeHits = [];
+    } else {
       p.dash = 5;
       p.stamina = 100;
       p.ghost = 1.5;
@@ -309,6 +416,30 @@ export class Arena {
   }
   ability(id) {
     const p = this.players.get(id);
+    if (
+      p &&
+      this.mode === "battle" &&
+      !p.monster &&
+      p.classId === "courier" &&
+      !p.dead &&
+      p.abilityCd <= 0 &&
+      this.phase === "playing"
+    ) {
+      p.abilityCd = 10;
+      this.decoys.push({
+        id: this.id(),
+        owner: id,
+        x: p.x,
+        y: p.y,
+        fx: p.ax,
+        fy: p.ay,
+        color: p.color,
+        name: p.name,
+        cosmetic: p.cosmetic,
+        life: 5,
+      });
+      return;
+    }
     if (
       !p ||
       !p.monster ||
@@ -417,7 +548,7 @@ export class Arena {
       (this.mode === "tag" ||
         lineClear(hunter, p, this.map) ||
         Math.hypot(hunter.x - p.x, hunter.y - p.y) < 110);
-    if (p.monster || p.tagged) {
+    if (p.monster || p.tagged || this.mode === "battle") {
       let candidates = all.filter(
         (q) =>
           this.enemy(p, q) &&
@@ -527,7 +658,7 @@ export class Arena {
       input.ay = (enemy.y - p.y) / d;
       if (d < 300 && lineClear(p, enemy, this.map) && this.rng() < dt * 1.2)
         this.attack(p.id);
-      if (d < 240 && p.ultimate >= 100) this.ultimate(p.id);
+      if (d < 360 && p.ultimate >= 100) this.ultimate(p.id);
       if (p.monster && d < 220 && this.rng() < dt * 0.5) this.ability(p.id);
     }
     p.input = input;
@@ -554,12 +685,18 @@ export class Arena {
     this.result = result;
     this.winners = [...this.players.values()]
       .filter((p) => !p.monster)
-      .sort((a, b) => b.survived - a.survived)
+      .sort((a, b) =>
+        this.mode === "battle"
+          ? b.kills - a.kills || a.deaths - b.deaths
+          : b.survived - a.survived,
+      )
       .slice(0, 3)
       .map((p) => ({
         name: p.name,
         color: p.color,
         time: Math.floor(p.survived),
+        kills: p.kills,
+        deaths: p.deaths,
       }));
     for (const p of this.players.values())
       if (!p.bot && this.time - p.joined > 10)
@@ -588,11 +725,42 @@ export class Arena {
       }
       if (!p.dead) {
         p.ultimate = Math.min(100, p.ultimate + dt * 2.3);
-        if (!p.tagged && !p.monster) {
+        if (this.mode !== "battle" && !p.tagged && !p.monster) {
           p.survived += dt;
           p.score += dt;
         }
       }
+    }
+    if (this.mode === "battle")
+      for (const p of this.players.values())
+        if (p.dead && this.time >= p.respawnAt) {
+          const kills = p.kills,
+            deaths = p.deaths,
+            ult = p.ultimate;
+          this.reset(p, this.spawn());
+          p.kills = kills;
+          p.deaths = deaths;
+          p.ultimate = ult;
+          p.immune = 1.5;
+        }
+    for (const p of this.players.values()) {
+      if (p.wallImpact && p.wallBonusPending) {
+        p.wallBonusPending = false;
+        p.wallImpact = false;
+        const from = this.players.get(p.knockFrom);
+        this.damage(from, p, 30, "wall");
+        this.emit("shieldhit", {
+          x: p.x,
+          y: p.y,
+          player: p.knockFrom,
+          target: p.id,
+          slam: true,
+          damage: 30,
+        });
+      }
+      if (Math.hypot(p.knockX || 0, p.knockY || 0) < 3)
+        p.wallBonusPending = false;
+      this.shieldContacts(p);
     }
     for (const bolt of this.projectiles) {
       const from = this.players.get(bolt.from),
@@ -607,7 +775,24 @@ export class Arena {
             this.enemy(from, q) &&
             Math.hypot(q.x - bolt.x, q.y - bolt.y) < 24
           ) {
-            this.tethers.push({ from: from.id, to: q.id, life: 2.2 });
+            const distance = Math.hypot(from.x - q.x, from.y - q.y) || 1;
+            if (
+              q.chargeTime > 0 &&
+              ((from.x - q.x) * q.chargeX + (from.y - q.y) * q.chargeY) /
+                distance >
+                0.2
+            ) {
+              bolt.life = 0;
+              this.emit("block", { x: q.x, y: q.y });
+              break;
+            }
+            if (bolt.kind !== "pulse")
+              this.tethers.push({
+                from: from.id,
+                to: q.id,
+                life: this.mode === "battle" ? 0.7 : 2.2,
+              });
+            this.damage(from, q, bolt.damage || 18, "projectile");
             from.ultimate = Math.min(100, from.ultimate + 8);
             bolt.life = 0;
             this.emit("tether", {
@@ -688,7 +873,7 @@ export class Arena {
             this.emit("tag", { from: hunter.id, to: p.id, x: p.x, y: p.y });
             break;
           }
-    } else {
+    } else if (this.mode === "lights") {
       const alive = [...this.players.values()].filter(
         (p) => !p.monster && !p.dead,
       );
@@ -727,8 +912,17 @@ export class Arena {
       (!p.dead && Math.hypot(p.x - focus.x, p.y - focus.y) < vision + 35) ||
       (viewer?.monster && this.reveal > 0);
     const players = [...this.players.values()].filter(visible).map((p) => {
-      const { queue, input, path, goal, fleeGoal, lastSeen, patrol, ...safe } =
-        p;
+      const {
+        queue,
+        input,
+        path,
+        goal,
+        fleeGoal,
+        lastSeen,
+        patrol,
+        chargeHits,
+        ...safe
+      } = p;
       delete safe.nextPath;
       delete safe.goalUntil;
       delete safe.fleeUntil;
@@ -752,7 +946,19 @@ export class Arena {
       winners: this.winners || [],
       players,
       roster: [...this.players.values()].map(
-        ({ id, name, color, score, tags, bot, monster, dead, tagged }) => ({
+        ({
+          id,
+          name,
+          color,
+          score,
+          tags,
+          bot,
+          monster,
+          dead,
+          tagged,
+          kills,
+          deaths,
+        }) => ({
           id,
           name,
           color,
@@ -762,6 +968,8 @@ export class Arena {
           monster,
           dead,
           tagged,
+          kills,
+          deaths,
         }),
       ),
       projectiles: this.projectiles.filter(visible),

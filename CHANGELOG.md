@@ -1,3 +1,13 @@
+# 8.0.0 — Lights Out
+
+- Replaced the 2D modes with a single first-person 3D impostor game and nine-room facility.
+- Restored the gun-game human, rigged arms and pistol. Added holstering and a recoverable dropped sheriff pistol with preserved ammunition.
+- Imported the supplied generator, throwable knife and animated demon. Added human-disguise splitting during emergence.
+- Added independent mouse look, sprint stamina, crouching, remappable controls, mobile input and low graphics.
+- Preserved accounts and password-saving forms; removed class unlocks and old mode selection.
+- Added disguised monster bot mingling, fake tasks, isolated-target hunting and witness-driven sheriff behavior.
+- Kept long generator tasks with four challenge types, sabotage, disguises and no voting.
+
 # 7.0.0 — Platform Tag classes and hidden-impostor Lights Out
 
 - Removed Battle. Tag now uses side-view platform movement, full 360-degree aim, and no HP or damage eliminations.

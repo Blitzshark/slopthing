@@ -1,6 +1,6 @@
 {
-  "name": "tag-after-hours",
-  "version": "7.0.0",
+  "name": "lights-out",
+  "version": "8.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
+    "three": "^0.180.0",
     "ws": "8.22.0"
   }
 }

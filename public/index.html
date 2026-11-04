@@ -6,91 +6,72 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#10191d" />
-    <title>TAG</title>
+    <meta name="theme-color" content="#101820" />
+    <title>Lights Out</title>
     <link rel="stylesheet" href="/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three.js",
+          "three/addons/": "/vendor/addons/"
+        }
+      }
+    </script>
   </head>
   <body class="in-menu">
-    <canvas id="world" aria-label="Multiplayer tag arena"></canvas>
+    <canvas id="world" aria-label="3D first-person facility"></canvas>
     <div id="vignette"></div>
-    <header>
-      <a class="brand" href="/" aria-label="Tag"
-        ><span class="brand-icon">t.</span
-        ><span>TAG<span class="brand-sub">MULTIPLAYER</span></span></a
-      >
-      <div class="location">
-        <span class="live-dot"></span><span id="map-name">CONNECTING</span
-        ><span class="location-divider">/</span
-        ><span id="round-label">LOBBY</span>
+    <header id="hud">
+      <div class="hud-left">
+        <span class="brand">LIGHTS OUT</span
+        ><span id="role-badge">SURVIVOR</span
+        ><small id="room-label">FACILITY</small>
       </div>
-      <button id="settings-open" class="icon-button" aria-label="Open settings">
-        ⚙ <span>SETTINGS</span>
-      </button>
+      <div class="round-clock">
+        <span id="round-label">ROUND 1</span><strong id="timer">8:00</strong>
+      </div>
+      <div class="hud-right">
+        <strong id="objective-label">GENERATORS 0 / 5</strong
+        ><span id="ping">— ms</span><button id="settings-open">SETTINGS</button
+        ><button id="menu-return">MENU</button>
+      </div>
     </header>
-    <div class="connection" id="connection" role="status">
-      Connecting to the lobby…
+    <div id="connection" hidden role="status">Reconnecting…</div>
+    <div id="announcement" role="status"></div>
+    <div id="crosshair">+</div>
+    <div id="interact-prompt"></div>
+    <div id="bottom-hud">
+      <div class="status-panel">
+        <strong id="your-name">Survivor</strong
+        ><span id="personal-status">ALIVE</span>
+        <div id="stamina"><i></i></div>
+        <small id="stamina-label">SPRINT ENERGY · SHIFT</small>
+      </div>
+      <div class="equipment-panel">
+        <strong id="equipment-name">FLASHLIGHT</strong
+        ><span id="equipment-detail">L · Toggle flashlight</span
+        ><small id="weapon-hint"></small>
+      </div>
     </div>
-    <section class="round-hud">
-      <div class="eyebrow" id="phase-label">TAG</div>
-      <div class="timer" id="timer">1:30</div>
-      <div class="round-pips"><i></i><i></i><i></i><i></i><i></i></div>
-    </section>
-    <div id="announcement" class="announcement" role="status"></div>
-    <aside class="map-hud">
-      <canvas
-        id="minimap"
-        width="208"
-        height="140"
-        aria-label="Arena minimap"
-      ></canvas>
-      <div><span id="district">MAP</span><span id="ping">— ms</span></div>
-    </aside>
-    <footer>
-      <div class="identity">
-        <div id="avatar-preview"></div>
-        <div>
-          <strong id="your-name">Runner</strong
-          ><span id="personal-score">0 POINTS</span>
-        </div>
-        <button id="customize-open" aria-label="Customize your runner">
-          EDIT
-        </button>
+    <div id="impostor-controls" hidden>
+      <strong>IMPOSTOR</strong>
+      <div>
+        <button id="sabotage-lights">LIGHTS</button
+        ><button id="sabotage-generators">JAM TASKS</button
+        ><button id="disguise-open">DISGUISE</button
+        ><button id="reveal-button">REVEAL</button>
       </div>
-      <div class="power-slot" id="power-slot">
-        <div id="power-icon" class="power-icon">＋</div>
-        <div>
-          <span class="eyebrow">SECURITY GUARD</span
-          ><strong id="power-name">Taser</strong
-          ><small id="power-description"
-            >Slows your target and you while connected.</small
-          >
-        </div>
-        <kbd id="power-key">SPACE</kbd>
-      </div>
-      <div class="controls-hint">
-        <span><kbd>W A S D</kbd> MOVE</span
-        ><span><kbd id="ability-hint">SPACE</kbd> ATTACK</span>
-      </div>
-    </footer>
-    <div class="round-powers">
-      <span id="class-label">CLASS</span>
-      <div id="round-powers"></div>
-    </div>
-    <div id="ability-bar">
-      <button id="ultimate-button">
-        <kbd id="ultimate-key">F</kbd
-        ><span id="ultimate-name">Containment Field</span
-        ><b id="ultimate-percent">0%</b><i id="ultimate-fill"></i>
+      <small id="sabotage-cooldown"></small><small id="creature-ability"></small
+      ><button id="ultimate-button">
+        <span id="ultimate-name">ULTIMATE</span><b id="ultimate-percent">0%</b
+        ><i id="ultimate-fill"></i>
       </button>
-      <div id="stamina"><i></i></div>
-      <span id="stamina-label">SPRINT · SHIFT</span>
-    </div>
-    <div id="objective" hidden>
-      <strong id="objective-label">GENERATORS 0 / 5</strong
-      ><span id="interaction-hint"></span>
     </div>
     <div id="skill-check" hidden>
-      <div><strong>SKILL CHECK</strong><kbd id="skill-key">E</kbd></div>
+      <div class="task-top">
+        <strong>REPAIRING</strong><kbd id="skill-key">E</kbd
+        ><button id="task-cancel" aria-label="Cancel task">×</button>
+      </div>
       <div class="skill-track">
         <i id="skill-zone"></i><b id="skill-cursor"></b>
       </div>
@@ -102,152 +83,91 @@
         ><button data-choice="2">3 · ◆</button
         ><button data-choice="3">4 · ■</button>
       </div>
-      <small id="task-hint"
-        >Press interact when the marker enters the highlighted zone.</small
-      >
+      <small id="task-hint"></small>
     </div>
-    <div id="impostor-controls" hidden>
-      <strong>IMPOSTOR</strong><button id="sabotage-lights">LIGHTS</button
-      ><button id="sabotage-generators">JAM TASKS</button
-      ><button id="disguise-open">DISGUISE</button
-      ><small id="sabotage-cooldown"></small>
-    </div>
-    <button id="menu-return">MENU</button>
-    <div class="touch" id="touch" hidden>
+    <div id="touch" hidden>
       <div id="joystick"><div id="stick"></div></div>
-      <div id="aim-joystick" aria-label="Aim and fire">
-        <div id="aim-stick"></div>
-        <span>AIM / FIRE</span>
-      </div>
-      <div class="touch-actions">
-        <button id="touch-jump" hidden>JUMP</button
-        ><button id="touch-drop" hidden>DROP</button
-        ><button id="touch-sprint">SPRINT</button
+      <div id="touch-actions">
+        <button id="touch-sprint">RUN</button
+        ><button id="touch-crouch">CROUCH</button
         ><button id="touch-interact">E</button
-        ><button id="touch-ultimate">ULT</button
-        ><button id="touch-power">ATTACK</button
-        ><button id="touch-ability">ABILITY</button>
+        ><button id="touch-equip">EQUIP</button
+        ><button id="touch-fire">USE</button
+        ><button id="touch-throw">THROW</button
+        ><button id="touch-ability">Q</button
+        ><button id="touch-reveal">REVEAL</button>
       </div>
     </div>
-    <dialog id="settings">
-      <form method="dialog">
-        <div class="modal-top">
-          <div>
-            <span class="eyebrow">SETTINGS</span>
-            <h1>Settings</h1>
-          </div>
-          <button class="close-button" aria-label="Close settings">×</button>
-        </div>
-      </form>
-      <div class="settings-layout">
-        <section>
-          <h2>IDENTITY</h2>
-          <label class="field-label" for="nickname">Display name</label
-          ><input
-            id="nickname"
-            maxlength="18"
-            autocomplete="nickname"
-            placeholder="Runner"
-          />
-          <h2>COLOR</h2>
-          <div id="colors" class="color-options"></div>
-          <h2>COSMETIC</h2>
-          <div id="cosmetics" class="cosmetic-options"></div>
-          <p class="muted">Cosmetics do not affect stats.</p>
-        </section>
-        <section>
-          <h2>CONTROLS</h2>
-          <div id="keybinds"></div>
-          <p class="muted" id="binding-note">
-            Click a key, then press its replacement.
-          </p>
-          <button id="reset-keys" class="subtle-button">Reset bindings</button>
-          <h2>DISPLAY & SOUND</h2>
-          <label class="toggle"
-            >Mobile controls <input id="mobile" type="checkbox" /></label
-          ><label class="toggle"
-            >Low graphics <input id="low" type="checkbox" /></label
-          ><label class="toggle"
-            >Sound effects <input id="sound" type="checkbox"
-          /></label>
-          <p class="muted">
-            Settings save on this device. The match keeps going while this panel
-            is open.
-          </p>
-        </section>
-      </div>
-      <button id="settings-done" class="primary-button">
-        CLOSE <span>↗</span>
-      </button>
-    </dialog>
-    <dialog id="scores">
-      <form method="dialog">
-        <div class="modal-top">
-          <div>
-            <span class="eyebrow">LOBBY</span>
-            <h1>Standings</h1>
-          </div>
-          <button class="close-button" aria-label="Close standings">×</button>
-        </div>
-      </form>
-      <p class="muted">
-        1 point per second untagged · 25 points for passing the tag
-      </p>
-      <div class="score-head">
-        <span>RUNNER</span><span>TAGS</span><span>POINTS</span>
-      </div>
-      <div id="score-list"></div>
-    </dialog>
     <section id="main-menu">
-      <div class="menu-nav">
-        <div class="menu-brand">TAG<span>7.0</span></div>
+      <nav>
+        <span class="wordmark">LIGHTS OUT <small>8.0</small></span>
         <div>
           <span id="account-name">Guest</span
           ><button id="account-open">LOG IN</button
           ><button id="account-logout" hidden>LOG OUT</button
           ><button id="menu-settings">SETTINGS</button>
         </div>
-      </div>
-      <div class="menu-content">
-        <div class="menu-heading">
-          <p>PLAY</p>
-          <h1>TAG</h1>
-          <span id="menu-status">Connecting…</span>
+      </nav>
+      <div class="menu-card">
+        <p class="eyebrow">FIRST-PERSON MULTIPLAYER</p>
+        <h1>LIGHTS<br />OUT<span>.</span></h1>
+        <div class="roles">
+          <div><b>CREW</b><span>Complete tasks and escape.</span></div>
+          <div>
+            <b>SHERIFF</b
+            ><span>One shot. Hitting an innocent loses the round.</span>
+          </div>
+          <div><b>IMPOSTOR</b><span>Disguise, sabotage and hunt.</span></div>
         </div>
-        <div class="mode-grid">
-          <button class="mode-card selected" data-mode="tag">
-            <span class="mode-art tag-art"><i></i><i></i><i></i></span
-            ><strong>Tag</strong
-            ><span>Platform tag with classes and random pickups.</span
-            ><small>90 SECOND ROUNDS</small></button
-          ><button class="mode-card" data-mode="lights">
-            <span class="mode-art lights-art"><i></i><i></i></span
-            ><strong>Lights Out</strong
-            ><span>Repair generators. Uncover the disguised impostor.</span
-            ><small>HIDDEN IMPOSTOR · ONE SHERIFF</small>
-          </button>
-        </div>
-        <div class="class-heading">
-          <h2>CLASSES</h2>
-          <span id="credits">100 CREDITS</span>
-        </div>
-        <div id="class-cards"></div>
-        <div class="menu-bottom">
-          <p id="mode-description">
-            A/D move, W jumps, S drops through platforms. Space uses your class,
-            Q uses pickups, and F uses your ultimate.
-          </p>
-          <button id="play-button" class="primary-button" disabled>
-            PLAY TAG <span>→</span>
-          </button>
-        </div>
-        <p id="storage-warning" class="storage-warning" hidden>
-          Accounts are using temporary server storage. The host must attach a
-          persistent volume to keep accounts after deployments.
-        </p>
+        <button id="play-button" class="primary-button" disabled>
+          PLAY <span>→</span>
+        </button>
+        <p id="menu-status">Connecting…</p>
         <p id="menu-message" role="status"></p>
+        <p id="storage-warning" hidden>
+          Accounts are using temporary server storage. A persistent volume is
+          needed to retain them after deployments.
+        </p>
       </div>
     </section>
+    <dialog id="settings">
+      <form method="dialog">
+        <div class="modal-top">
+          <h1>Settings</h1>
+          <button class="close-button" aria-label="Close settings">×</button>
+        </div>
+      </form>
+      <div class="settings-grid">
+        <section>
+          <label for="nickname">Display name</label
+          ><input id="nickname" maxlength="18" autocomplete="nickname" />
+          <h2>COLOR</h2>
+          <div id="colors" class="color-options"></div>
+          <h2>ACCESSORY</h2>
+          <div id="cosmetics" class="cosmetic-options"></div>
+          <label class="toggle"
+            >Mobile controls <input id="mobile" type="checkbox" /></label
+          ><label class="toggle"
+            >Low graphics <input id="low" type="checkbox" /></label
+          ><label class="toggle"
+            >Sound effects <input id="sound" type="checkbox" /></label
+          ><label for="sensitivity">Mouse sensitivity</label
+          ><input id="sensitivity" type="range" min="0.5" max="2" step="0.1" />
+          <p class="muted">
+            Settings save on this device. The match keeps running.
+          </p>
+        </section>
+        <section>
+          <h2>KEYBINDS</h2>
+          <div id="keybinds"></div>
+          <p id="binding-note" class="muted">
+            Click a key and press its replacement.
+          </p>
+          <button id="reset-keys" class="subtle-button">RESET KEYS</button>
+        </section>
+      </div>
+      <button id="settings-done" class="primary-button">CLOSE</button>
+    </dialog>
     <dialog id="auth-dialog">
       <form method="dialog">
         <div class="modal-top">
@@ -304,16 +224,11 @@
           required
           minlength="8"
           maxlength="128"
-        />
-        <p class="muted">
-          3–20 letters, numbers or underscores. Password: at least 8 characters.
-        </p>
-        <button class="primary-button" type="submit">CREATE ACCOUNT</button>
+        /><button class="primary-button" type="submit">CREATE ACCOUNT</button>
       </form>
       <p id="auth-error" role="alert"></p>
       <p class="muted">
-        Your browser can save your password. Password saving depends on your
-        browser settings.
+        Your browser can save your password. Prompts depend on browser settings.
       </p>
     </dialog>
     <dialog id="disguise-dialog">
@@ -323,14 +238,14 @@
           <button class="close-button" aria-label="Close disguise">×</button>
         </div>
       </form>
-      <label class="field-label" for="disguise-name">Displayed name</label
+      <label for="disguise-name">Displayed name</label
       ><input id="disguise-name" maxlength="18" autocomplete="off" />
       <h2>COLOR</h2>
       <div id="disguise-colors" class="color-options"></div>
       <p class="muted">
-        Other players see this name and color. Disguise cooldown: 8 seconds.
+        Name and color change in-game. Account details stay the same.
       </p>
-      <button id="disguise-apply" class="primary-button">APPLY DISGUISE</button>
+      <button id="disguise-apply" class="primary-button">APPLY</button>
     </dialog>
     <script type="module" src="/game.js"></script>
   </body>

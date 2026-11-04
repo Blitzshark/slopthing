@@ -14,7 +14,6 @@ import {
   copyFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
-import { CLASSES } from "./public/shared.js";
 const scrypt = promisify(scryptCallback),
   hash = (s) => createHash("sha256").update(s).digest("hex"),
   DAYS = 30 * 86400000;
@@ -97,15 +96,7 @@ export class Accounts {
       : null;
   }
   public(u) {
-    return u
-      ? {
-          id: u.id,
-          name: u.name,
-          credits: u.credits ?? 100,
-          unlocked: u.unlocked || ["guard"],
-          classId: u.classId || "guard",
-        }
-      : null;
+    return u ? { id: u.id, name: u.name } : null;
   }
   session(res, u, req) {
     const token = randomBytes(32).toString("hex");
@@ -145,13 +136,7 @@ export class Accounts {
         storageWarning: this.railway && !this.persistent,
       });
     if (
-      ![
-        "/api/login",
-        "/api/register",
-        "/api/logout",
-        "/api/unlock",
-        "/api/class",
-      ].includes(path) ||
+      !["/api/login", "/api/register", "/api/logout"].includes(path) ||
       req.method !== "POST"
     )
       return json(404, { error: "Not found" });
@@ -211,26 +196,6 @@ export class Accounts {
         return true;
       }
       return json(200, { ok: true });
-    }
-    if (path === "/api/unlock" || path === "/api/class") {
-      const u = this.user(req);
-      if (!u) return fail(401, "Sign in required");
-      const c = Object.hasOwn(CLASSES, data.classId)
-        ? CLASSES[data.classId]
-        : null;
-      if (!c) return fail(400, "Unknown class");
-      u.unlocked ??= ["guard"];
-      u.credits ??= 100;
-      if (path === "/api/unlock" && !u.unlocked.includes(data.classId)) {
-        if (u.credits < c.cost) return fail(400, "Not enough credits");
-        u.credits -= c.cost;
-        u.unlocked.push(data.classId);
-      }
-      if (!u.unlocked.includes(data.classId))
-        return fail(403, "Class is locked");
-      u.classId = data.classId;
-      this.save();
-      return json(200, { user: this.public(u) });
     }
     const key = req.socket.remoteAddress || "local",
       now = Date.now();

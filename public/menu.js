@@ -1,58 +1,32 @@
-import { CLASSES } from "./shared.js";
 const $ = (id) => document.getElementById(id);
-let mode = "tag",
-  progress = { credits: 100, unlocked: ["guard"], classId: "guard" },
-  user = null,
-  ready = false;
+let ready = false,
+  user = null;
 function action(type, data = {}) {
   dispatchEvent(new CustomEvent("menu-action", { detail: { type, ...data } }));
-}
-function render() {
-  $("class-cards").hidden = mode !== "tag";
-  document.querySelector(".class-heading").hidden = mode !== "tag";
-  $("nickname").disabled = !!user;
-  if (user) $("nickname").value = user.name;
-  $("credits").textContent = `${progress.credits ?? 100} CREDITS`;
-  $("account-name").textContent = user?.name || "Guest";
-  $("account-open").hidden = !!user;
-  $("account-logout").hidden = !user;
-  $("class-cards").replaceChildren(
-    ...Object.entries(CLASSES).map(([id, c]) => {
-      const card = document.createElement("button"),
-        owned = progress.unlocked?.includes(id),
-        selected = progress.classId === id;
-      card.className = "class-card" + (selected ? " selected" : "");
-      card.style.setProperty("--class-color", c.color);
-      card.disabled = !ready;
-      const title = document.createElement("strong");
-      title.textContent = c.name;
-      const rarity = document.createElement("small");
-      rarity.className = "rarity";
-      rarity.textContent = c.rarity;
-      rarity.style.color = c.color;
-      const attack = document.createElement("span");
-      attack.textContent = c.attack + " · " + c.description;
-      const ultimate = document.createElement("span");
-      ultimate.textContent = c.ultimate + " · " + c.ultimateDescription;
-      const status = document.createElement("b");
-      status.textContent = selected
-        ? "SELECTED"
-        : owned
-          ? "SELECT"
-          : `UNLOCK · ${c.cost} CREDITS`;
-      card.append(rarity, title, attack, ultimate, status);
-      card.onclick = () => action(owned ? "class" : "unlock", { classId: id });
-      return card;
-    }),
-  );
-  $("play-button").disabled = !ready;
-  $("play-button").firstChild.textContent =
-    mode === "tag" ? "PLAY TAG " : "PLAY LIGHTS OUT ";
 }
 function show() {
   document.body.classList.add("in-menu");
   $("main-menu").hidden = false;
 }
+function render() {
+  $("account-name").textContent = user?.name || "Guest";
+  $("account-open").hidden = !!user;
+  $("account-logout").hidden = !user;
+  $("play-button").disabled = !ready;
+  $("nickname").disabled = !!user;
+  if (user) $("nickname").value = user.name;
+}
+$("play-button").onclick = () => {
+  if (!ready) return;
+  document.body.classList.remove("in-menu");
+  $("main-menu").hidden = true;
+  action("join");
+};
+$("menu-return").onclick = () => {
+  show();
+  action("leave");
+};
+$("menu-settings").onclick = () => action("settings");
 function authTab(register) {
   $("login-form").hidden = register;
   $("register-form").hidden = !register;
@@ -78,22 +52,21 @@ $("account-logout").onclick = async () => {
     $("menu-message").textContent = "Connection error. Try again.";
   }
 };
-for (const form of [$("login-form"), $("register-form")]) {
-  // Native form submission remains the fallback for browsers without Credential Management.
+for (const form of [$("login-form"), $("register-form")])
   form.addEventListener("submit", async (e) => {
     if (!window.PasswordCredential || !navigator.credentials?.store) return;
     e.preventDefault();
-    const submit = form.querySelector("[type=submit]");
-    submit.disabled = true;
+    const button = form.querySelector("[type=submit]");
+    button.disabled = true;
     $("auth-error").textContent = "";
     try {
-      const response = await fetch(form.action, {
+      const r = await fetch(form.action, {
           method: "POST",
           body: new URLSearchParams(new FormData(form)),
           headers: { Accept: "application/json" },
         }),
-        data = await response.json();
-      if (!response.ok) throw Error(data.error || "Unable to sign in.");
+        data = await r.json();
+      if (!r.ok) throw Error(data.error || "Unable to sign in.");
       try {
         await Promise.race([
           navigator.credentials.store(new PasswordCredential(form)),
@@ -103,44 +76,17 @@ for (const form of [$("login-form"), $("register-form")]) {
       location.replace("/");
     } catch (error) {
       $("auth-error").textContent = error.message;
-      submit.disabled = false;
+      button.disabled = false;
     }
   });
-}
-$("menu-settings").onclick = () => action("settings");
-$("play-button").onclick = () => {
-  if (!ready) return;
-  document.body.classList.remove("in-menu");
-  $("main-menu").hidden = true;
-  action("join", { mode });
-};
-$("menu-return").onclick = () => {
-  show();
-  action("leave");
-};
-for (const button of document.querySelectorAll("[data-mode]"))
-  button.onclick = () => {
-    mode = button.dataset.mode;
-    for (const b of document.querySelectorAll("[data-mode]"))
-      b.classList.toggle("selected", b === button);
-    $("mode-description").textContent =
-      mode === "tag"
-        ? "A/D move, W jumps, S drops through platforms. Tag opponents to pass it on. Space uses your class; Q uses pickups; F uses your ultimate."
-        : "Long generator tasks, a disguised impostor, and one sheriff with one shot. Shooting an innocent loses the round. No voting.";
-    render();
-  };
 addEventListener("menu-state", ({ detail: m }) => {
   if (m.type === "menu") {
-    progress = m.progress || progress;
-    user = m.user;
     ready = true;
+    user = m.user;
     $("menu-status").textContent = "Online";
     show();
   }
-  if (m.type === "progress") progress = m.progress;
-  if (m.type === "error") {
-    $("menu-message").textContent = m.message;
-  }
+  if (m.type === "error") $("menu-message").textContent = m.message;
   if (m.type === "disconnected") {
     ready = false;
     $("menu-status").textContent = "Reconnecting…";
@@ -151,13 +97,12 @@ fetch("/api/me")
   .then((r) => r.json())
   .then((data) => {
     user = data.user;
-    if (user) progress = user;
     $("storage-warning").hidden = !data.storageWarning;
     render();
   })
   .catch(() => {
     $("menu-message").textContent =
-      "Account service unavailable. Guest play is available.";
+      "Accounts unavailable. Guest play remains available.";
   });
 const error = new URLSearchParams(location.search).get("authError");
 if (error) {

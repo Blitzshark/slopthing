@@ -4,10 +4,7 @@ import {
   move,
   simulate,
   profile,
-  CLASSES,
-  POWERS,
   CREATURES,
-  ROUND_SECONDS,
   RADIUS,
   random,
   lineClear,
@@ -18,10 +15,10 @@ export class Arena {
   constructor({
     bots = 6,
     seed = Date.now() >>> 0,
-    mode = "tag",
+    mode = "lights",
     onReward = () => {},
   } = {}) {
-    this.mode = mode;
+    this.mode = "lights";
     this.players = new Map();
     this.botTarget = bots;
     this.round = 0;
@@ -44,22 +41,23 @@ export class Arena {
     Object.assign(p, {
       x: spot.x,
       y: spot.y,
-      vy: 0,
-      grounded: this.mode === "tag",
-      groundId: spot.platformId || "floor",
-      jumpHeld: false,
-      dropHeld: false,
-      jumpBuffer: 0,
-      coyote: 0,
-      dropTime: 0,
-      dropId: null,
       fx: 1,
       fy: 0,
       ax: 1,
       ay: 0,
-      tagged: false,
+      aimPitch: 0,
+      crouched: false,
+      flashlight: true,
       sheriff: false,
       sheriffAmmo: 0,
+      gunEquipped: false,
+      knifeEquipped: false,
+      knifeReadyAt: 0,
+      revealed: false,
+      transforming: 0,
+      revealCd: 0,
+      nextHuntAt: 0,
+      fakeTaskUntil: 0,
       suspect: null,
       sabotageCd: 0,
       disguiseCd: 0,
@@ -68,22 +66,8 @@ export class Arena {
       dead: false,
       escaped: false,
       hp: 3,
-      maxHp: 3,
-      knockX: 0,
-      knockY: 0,
-      wallImpact: false,
-      abilityCd: 0,
-      power: null,
-      stun: 0,
-      temporalHaste: 0,
-      stolenAbility: null,
-      stolenUltimates: [],
-      anchor: null,
       dash: 0,
-      shield: 0,
-      ghost: 0,
       slow: 0,
-      tetherSlow: 0,
       immune: 3,
       cooldown: 0,
       attackCd: 0,
@@ -108,12 +92,6 @@ export class Arena {
         ...profile(data),
         realName: profile(data).name,
         realColor: profile(data).color,
-        classId:
-          this.mode === "tag"
-            ? Object.hasOwn(CLASSES, data.classId)
-              ? data.classId
-              : "guard"
-            : null,
         bot,
         score: 0,
         tags: 0,
@@ -123,8 +101,7 @@ export class Arena {
       };
     this.reset(p, this.spawn());
     this.players.set(id, p);
-    if (![...this.players.values()].some((q) => q.tagged || q.monster))
-      this.chooseTagger();
+    if (![...this.players.values()].some((q) => q.monster)) this.assignRoles();
     this.ensureSheriff();
     return p;
   }
@@ -133,11 +110,11 @@ export class Arena {
   }
   remove(id) {
     const p = this.players.get(id),
-      was = p?.tagged || p?.monster;
+      was = p?.monster;
+    if (p?.sheriff && !p.dead) this.dropGun(p);
     this.players.delete(id);
     this.checks.delete(id);
-    this.tethers = this.tethers.filter((t) => t.from !== id && t.to !== id);
-    if (was) this.chooseTagger();
+    if (was) this.assignRoles();
     this.fillBots();
     this.ensureSheriff();
   }
@@ -147,9 +124,9 @@ export class Arena {
       need = Math.max(0, this.botTarget - humans);
     while (bots.length > need) {
       const p = bots.pop(),
-        was = p.tagged || p.monster;
+        was = p.monster;
       this.players.delete(p.id);
-      if (was) this.chooseTagger();
+      if (was) this.assignRoles();
     }
     const names = ["Miso", "Pebble", "Juno", "Basil", "Clover", "Echo"];
     while (bots.length < need) {
@@ -168,7 +145,6 @@ export class Arena {
             cosmetic: ["cap", "sprout", "halo", "classic", "orbit", "crown"][
               n % 6
             ],
-            classId: ["guard", "mimic", "chronos"][n % 3],
           },
           true,
         );
@@ -181,6 +157,7 @@ export class Arena {
   ensureSheriff() {
     if (
       this.mode !== "lights" ||
+      !!this.gunDrop ||
       [...this.players.values()].some((p) => p.sheriff)
     )
       return;
@@ -193,14 +170,14 @@ export class Arena {
       p.sheriffAmmo = this.sheriffSpent ? 0 : 1;
     }
   }
-  chooseTagger() {
+  assignRoles() {
     const list = [...this.players.values()].filter((p) => !p.dead);
     for (const p of this.players.values()) {
-      p.tagged = false;
       p.monster = false;
       p.creature = null;
       p.sheriff = false;
       p.sheriffAmmo = 0;
+      p.gunEquipped = false;
     }
     if (list.length) {
       const p = list[Math.floor(this.rng() * list.length)];
@@ -212,46 +189,26 @@ export class Arena {
         p.ultimate = 0;
         p.hp = 3;
         p.attackCd = 12;
-      } else p.tagged = true;
+        p.nextHuntAt = this.time + 18 + this.rng() * 12;
+      }
     }
     this.ensureSheriff();
   }
   newRound() {
     this.round++;
-    this.map = makeMap(Math.floor(this.rng() * 0xffffffff), this.mode);
+    this.map = makeMap(Math.floor(this.rng() * 0xffffffff));
     this.nav = new Navigation(this.map);
-    this.remaining = this.mode === "lights" ? 480 : ROUND_SECONDS;
+    this.remaining = 480;
     this.phase = "playing";
     this.startedAt = this.time;
-    const powerKeys = Object.keys(POWERS);
-    for (let i = powerKeys.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
-      [powerKeys[i], powerKeys[j]] = [powerKeys[j], powerKeys[i]];
-    }
-    this.powers = this.mode === "tag" ? powerKeys.slice(0, 3) : [];
-    this.pickups = [];
-    if (this.mode === "tag")
-      for (let i = 0; i < 16; i++) {
-        let spot = this.spawn();
-        if (
-          this.pickups.some((p) => Math.hypot(p.x - spot.x, p.y - spot.y) < 65)
-        )
-          continue;
-        this.pickups.push({
-          id: this.id(),
-          ...spot,
-          type: this.powers[Math.floor(this.rng() * this.powers.length)],
-          respawn: 0,
-        });
-      }
+
+    this.gunDrop = null;
     this.sheriffSpent = false;
     this.bodies = [];
     this.jammed = 0;
-    this.traps = [];
+
     this.projectiles = [];
     this.tethers = [];
-    this.fields = [];
-    this.decoys = [];
     this.checks = new Map();
     this.blackout = 0;
     this.reveal = 0;
@@ -269,7 +226,7 @@ export class Arena {
       p.color = p.realColor || p.color;
       p.spectator = false;
     }
-    this.chooseTagger();
+    this.assignRoles();
     this.emit("round", { round: this.round });
   }
   input(id, m) {
@@ -291,19 +248,17 @@ export class Arena {
       ax: Number.isFinite(m.ax) ? Math.max(-1, Math.min(1, m.ax)) : 0,
       ay: Number.isFinite(m.ay) ? Math.max(-1, Math.min(1, m.ay)) : 0,
       sprint: !!m.sprint,
-      jump: !!m.jump,
-      drop: !!m.drop,
+      crouch: !!m.crouch,
+      light: m.light !== false,
     });
     p.lastInput = this.time;
   }
   enemy(p, q) {
-    return (
-      p !== q &&
-      !q.dead &&
-      (this.mode === "tag" ? p.tagged !== q.tagged : p.monster !== q.monster)
-    );
+    return p !== q && !q.dead && p.monster !== q.monster;
   }
   setAim(p, data) {
+    if (Number.isFinite(data?.pitch))
+      p.aimPitch = Math.max(-1.3, Math.min(1.3, data.pitch));
     if (!data || !Number.isFinite(data.ax) || !Number.isFinite(data.ay)) return;
     const d = Math.hypot(data.ax, data.ay);
     if (d > 0.00001) {
@@ -316,23 +271,29 @@ export class Arena {
     if (!p || p.dead || p.stun > 0 || this.phase !== "playing") return;
     this.setAim(p, aimData);
     if (this.mode === "lights" && p.sheriff) {
-      if (p.sheriffAmmo <= 0) return;
+      if (p.sheriffAmmo <= 0 || !p.gunEquipped || p.transforming > 0) return;
       p.sheriffAmmo = 0;
+      p.gunEquipped = false;
       this.sheriffSpent = true;
       this.projectiles.push({
         id: this.id(),
         from: id,
         x: p.x + (p.ax ?? 1) * 25,
         y: p.y + (p.ay ?? 0) * 25,
-        vx: (p.ax ?? 1) * 1100,
-        vy: (p.ay ?? 0) * 1100,
-        life: 0.7,
+        vx: (p.ax ?? 1) * 1100 * Math.cos(p.aimPitch || 0),
+        vy: (p.ay ?? 0) * 1100 * Math.cos(p.aimPitch || 0),
+        elevation: p.crouched ? 60 : 92,
+        elevationV: Math.sin(p.aimPitch || 0) * 1100,
+        life: 1.2,
         kind: "sheriff",
       });
       this.emit("shot", { player: id, x: p.x, y: p.y });
       return;
     }
     if (p.monster) {
+      if (p.transforming > 0 || this.time < p.knifeReadyAt) return;
+      p.knifeEquipped = true;
+      this.emit("stab", { x: p.x, y: p.y, player: id });
       if (p.attackCd > 0) return;
       const q = [...this.players.values()].find(
         (q) =>
@@ -343,215 +304,138 @@ export class Arena {
       );
       if (!q) return;
       p.attackCd = 18;
-      q.hp = 0;
-      q.dead = true;
-      this.checks.delete(q.id);
-      this.bodies.push({
-        id: q.id,
-        name: q.name,
-        color: q.color,
-        x: q.x,
-        y: q.y,
-      });
-      for (const witness of this.players.values())
-        if (
-          witness !== p &&
-          !witness.dead &&
-          Math.hypot(witness.x - p.x, witness.y - p.y) < 300 &&
-          lineClear(witness, p, this.map)
-        )
-          witness.suspect = p.id;
-      this.emit("claw", { x: p.x, y: p.y, player: id });
-      this.emit("down", { player: q.id, name: q.name, x: q.x, y: q.y });
+      this.kill(p, q);
       return;
     }
-    if (this.mode !== "tag") return;
-    if (p.classId === "mimic") {
-      if (!p.stolenAbility) return;
-      const copied = p.stolenAbility;
-      p.stolenAbility = null;
-      this.castNormal(p, copied, true);
-      return;
-    }
-    this.castNormal(p, p.classId, false);
   }
-  castNormal(p, type, copied = false) {
-    if (type === "chronos" && p.anchor) {
-      const a = p.anchor;
-      p.anchor = null;
-      if (this.time < a.until && !solid(a.x, a.y, this.map.walls)) {
-        p.x = a.x;
-        p.y = a.y;
-        p.vy = 0;
-        p.stamina = 100;
-        p.grounded = false;
-        this.emit("rewind", { x: p.x, y: p.y, player: p.id });
-        return;
-      }
-    }
-    if (!copied && p.cooldown > 0) return;
-    if (type === "guard") {
-      if (!copied) p.cooldown = 7;
-      this.projectiles.push({
-        id: this.id(),
-        from: p.id,
-        x: p.x + (p.ax || 0) * 24,
-        y: p.y + (p.ay || 0) * 24,
-        vx: (p.ax ?? 1) * 760,
-        vy: (p.ay ?? 0) * 760,
-        life: 0.45,
-        kind: "taser",
-      });
-      this.emit("shot", { x: p.x, y: p.y, player: p.id });
-    } else if (type === "chronos") {
-      if (!copied) p.cooldown = 10;
-      // A copied anchor resolves automatically after 2 seconds, so it remains one activation.
-      p.anchor = {
-        x: p.x,
-        y: p.y,
-        until: this.time + (copied ? 2 : 6),
-        automatic: copied,
-      };
-      this.emit("anchor", { x: p.x, y: p.y, player: p.id });
-    }
+  dropGun(p) {
+    if (!p.sheriff) return;
+    this.gunDrop = {
+      id: this.id(),
+      x: p.x,
+      y: p.y,
+      ammo: p.sheriffAmmo,
+      droppedAt: this.time,
+    };
+    p.sheriff = false;
+    p.sheriffAmmo = 0;
+    p.gunEquipped = false;
+    this.emit("gunDrop", { x: p.x, y: p.y });
   }
-  usePower(id) {
+  kill(killer, victim) {
+    if (victim.dead) return;
+    victim.dead = true;
+    victim.hp = 0;
+    this.checks.delete(victim.id);
+    this.dropGun(victim);
+    this.bodies.push({
+      id: victim.id,
+      name: victim.name,
+      color: victim.color,
+      x: victim.x,
+      y: victim.y,
+    });
+    for (const witness of this.players.values())
+      if (
+        witness !== killer &&
+        !witness.dead &&
+        Math.hypot(witness.x - killer.x, witness.y - killer.y) < 300 &&
+        lineClear(witness, killer, this.map)
+      )
+        witness.suspect = killer.id;
+    this.emit("down", {
+      player: victim.id,
+      name: victim.name,
+      x: victim.x,
+      y: victim.y,
+    });
+    killer.nextHuntAt = this.time + 24 + this.rng() * 8;
+  }
+  equipment(id) {
+    const p = this.players.get(id);
+    if (!p || p.dead || this.phase !== "playing") return;
+    if (p.sheriff) p.gunEquipped = !p.gunEquipped;
+    else if (p.monster) p.knifeEquipped = !p.knifeEquipped;
+  }
+  throwKnife(id, aimData) {
     const p = this.players.get(id);
     if (
-      this.mode !== "tag" ||
       !p ||
-      !p.power ||
       p.dead ||
-      p.stun > 0 ||
+      !p.monster ||
+      this.time < p.knifeReadyAt ||
+      p.attackCd > 0 ||
+      p.transforming > 0 ||
       this.phase !== "playing"
     )
       return;
-    const type = p.power;
-    p.power = null;
-    if (type === "dash") p.dash = 2;
-    if (type === "shield") p.shield = 3;
-    if (type === "ghost") p.ghost = 1.8;
-    if (type === "blink")
-      move(p, (p.ax ?? p.fx) * 240, (p.ay ?? p.fy) * 240, this.map);
-    if (type === "pulse" || type === "frost")
-      for (const q of this.players.values())
-        if (
-          q !== p &&
-          !q.dead &&
-          q.shield <= 0 &&
-          Math.hypot(q.x - p.x, q.y - p.y) < 220 &&
-          lineClear(p, q, this.map)
-        ) {
-          if (type === "frost") q.slow = 2.5;
-          else {
-            const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
-            q.knockX = ((q.x - p.x) / d) * 950;
-            q.knockY = ((q.y - p.y) / d) * 950;
-          }
-        }
-    this.emit("power", { player: id, power: type, x: p.x, y: p.y });
+    this.setAim(p, aimData);
+    p.knifeEquipped = true;
+    p.knifeReadyAt = this.time + 5;
+    p.attackCd = 5;
+    this.projectiles.push({
+      id: this.id(),
+      from: id,
+      x: p.x + (p.ax ?? 1) * 28,
+      y: p.y + (p.ay ?? 0) * 28,
+      vx: (p.ax ?? 1) * 1000 * Math.cos(p.aimPitch || 0),
+      vy: (p.ay ?? 0) * 1000 * Math.cos(p.aimPitch || 0),
+      elevation: p.crouched ? 60 : 90,
+      elevationV: Math.sin(p.aimPitch || 0) * 1000,
+      life: 1.15,
+      kind: "knife",
+    });
+    this.emit("throw", { player: id, x: p.x, y: p.y });
   }
-  use(id) {
-    return this.attack(id);
+  revealForm(id) {
+    const p = this.players.get(id);
+    if (
+      !p ||
+      !p.monster ||
+      p.dead ||
+      p.revealCd > 0 ||
+      this.phase !== "playing"
+    )
+      return;
+    p.revealed = !p.revealed;
+    p.transforming = p.revealed ? 1.8 : 1;
+    p.revealCd = 8;
+    p.knifeEquipped = false;
+    this.emit("transform", {
+      player: id,
+      x: p.x,
+      y: p.y,
+      revealed: p.revealed,
+    });
   }
   ultimate(id, aimData) {
     const p = this.players.get(id);
-    if (!p || p.dead || p.stun > 0 || this.phase !== "playing") return;
+    if (
+      !p ||
+      p.dead ||
+      !p.monster ||
+      p.ultimate < 100 ||
+      this.phase !== "playing"
+    )
+      return;
     this.setAim(p, aimData);
-    if (p.monster) {
-      if (p.ultimate < 100) return;
-      p.ultimate = 0;
-      if (p.creature === "wraith") this.blackout = 6;
-      if (p.creature === "brute") p.dash = 3;
-      if (p.creature === "stalker") this.reveal = 6;
-      this.emit("ultimate", { x: p.x, y: p.y, player: id, kind: p.creature });
-      return;
-    }
-    if (this.mode !== "tag") return;
-    if (p.classId === "mimic" && p.stolenUltimates.length) {
-      this.castUltimate(p, p.stolenUltimates.shift());
-      return;
-    }
-    if (p.ultimate < 100) return;
-    if (p.classId === "mimic") {
-      const targets = [...this.players.values()].filter(
-        (q) =>
-          q !== p &&
-          !q.dead &&
-          q.classId &&
-          (q.classId !== "mimic" || q.stolenUltimates.length),
-      );
-      for (let i = targets.length - 1; i > 0; i--) {
-        const j = Math.floor(this.rng() * (i + 1));
-        [targets[i], targets[j]] = [targets[j], targets[i]];
-      }
-      p.stolenUltimates = targets
-        .slice(0, 3)
-        .map((q) => (q.classId === "mimic" ? q.stolenUltimates[0] : q.classId));
-      if (!p.stolenUltimates.length) return;
-      p.ultimate = 0;
-      this.emit("theft", {
-        player: id,
-        count: p.stolenUltimates.length,
-        x: p.x,
-        y: p.y,
-      });
-      return;
-    }
     p.ultimate = 0;
-    this.castUltimate(p, p.classId);
-  }
-  castUltimate(p, type) {
-    if (type === "guard") {
-      const candidates = [...this.map.spots].filter(
-        (s) =>
-          Math.hypot(s.x - p.x, s.y - p.y) > 120 &&
-          !this.traps.some((t) => Math.hypot(t.x - s.x, t.y - (s.y + 14)) < 90),
-      );
-      let added = 0;
-      while (candidates.length && added < 3) {
-        const i = Math.floor(this.rng() * candidates.length),
-          spot = candidates.splice(i, 1)[0];
-        this.traps.push({
-          id: this.id(),
-          owner: p.id,
-          x: spot.x,
-          y: spot.y + 14,
-          life: 45,
-          armAt: this.time + 0.75,
-        });
-        added++;
-      }
-      const owned = this.traps.filter((t) => t.owner === p.id);
-      while (owned.length > 18) {
-        const oldest = owned.shift();
-        this.traps = this.traps.filter((t) => t !== oldest);
-      }
-    } else if (type === "chronos") {
-      p.dash = 5;
-      p.temporalHaste = 5;
-      p.stamina = 100;
-      for (const q of this.players.values())
-        if (
-          q !== p &&
-          !q.dead &&
-          q.shield <= 0 &&
-          Math.hypot(p.x - q.x, p.y - q.y) < 460 &&
-          lineClear(p, q, this.map)
-        )
-          q.slow = 4;
-    }
-    this.emit("ultimate", { x: p.x, y: p.y, player: p.id, kind: type });
+    if (p.creature === "wraith") this.blackout = 6;
+    if (p.creature === "brute") p.dash = 3;
+    if (p.creature === "stalker") this.reveal = 6;
+    this.emit("ultimate", { x: p.x, y: p.y, player: id, kind: p.creature });
   }
   ability(id, aimData) {
     const p = this.players.get(id);
-    if (!p || p.dead || p.stun > 0 || this.phase !== "playing") return;
-    this.setAim(p, aimData);
-    if (this.mode === "tag") {
-      this.usePower(id);
+    if (
+      !p ||
+      p.dead ||
+      !p.monster ||
+      p.cooldown > 0 ||
+      this.phase !== "playing"
+    )
       return;
-    }
-    if (!p.monster || p.cooldown > 0) return;
+    this.setAim(p, aimData);
     p.cooldown = p.creature === "brute" ? 10 : 8;
     if (p.creature === "brute") {
       for (const q of this.players.values())
@@ -564,24 +448,11 @@ export class Arena {
     } else
       move(
         p,
-        (p.ax ?? p.fx) * (p.creature === "stalker" ? 240 : 140),
-        (p.ay ?? p.fy) * (p.creature === "stalker" ? 240 : 140),
+        (p.ax ?? 1) * (p.creature === "stalker" ? 240 : 140),
+        (p.ay ?? 0) * (p.creature === "stalker" ? 240 : 140),
         this.map,
       );
     this.emit("creature", { x: p.x, y: p.y, player: id, kind: p.creature });
-  }
-  transferTag(hunter, p) {
-    if (hunter.classId === "mimic")
-      hunter.stolenAbility =
-        p.classId === "mimic" ? p.stolenAbility : p.classId;
-    hunter.tagged = false;
-    hunter.immune = 2;
-    p.tagged = true;
-    p.immune = 1;
-    hunter.tags++;
-    hunter.score += 25;
-    hunter.ultimate = Math.min(100, hunter.ultimate + 15);
-    this.emit("tag", { from: hunter.id, to: p.id, x: p.x, y: p.y });
   }
   sabotage(id, kind) {
     const p = this.players.get(id);
@@ -610,6 +481,7 @@ export class Arena {
       !p?.monster ||
       p.dead ||
       p.disguiseCd > 0 ||
+      p.revealed ||
       this.phase !== "playing"
     )
       return;
@@ -627,10 +499,20 @@ export class Arena {
       p.monster ||
       this.phase !== "playing" ||
       this.mode !== "lights" ||
-      this.jammed > 0 ||
       this.checks.has(id)
     )
       return;
+    if (
+      this.gunDrop &&
+      Math.hypot(p.x - this.gunDrop.x, p.y - this.gunDrop.y) < 85
+    ) {
+      p.sheriff = true;
+      p.sheriffAmmo = this.gunDrop.ammo;
+      p.gunEquipped = false;
+      this.gunDrop = null;
+      this.emit("gunPickup", { player: id, x: p.x, y: p.y });
+      return;
+    }
     if (
       this.exitOpen &&
       Math.hypot(p.x - this.exit.x, p.y - this.exit.y) < 95 &&
@@ -642,6 +524,7 @@ export class Arena {
       this.emit("escaped", { player: id, name: p.name });
       return;
     }
+    if (this.jammed > 0) return;
     const g = this.generators.find(
       (g) =>
         g.progress < 100 &&
@@ -744,91 +627,6 @@ export class Arena {
     c.step++;
     if (c.step >= c.pattern.length) this.finishCheck(id, true);
   }
-  platformBot(p, dt) {
-    const hunter = [...this.players.values()].find((q) => q.tagged),
-      target = p.tagged
-        ? [...this.players.values()]
-            .filter((q) => q !== p && !q.dead)
-            .sort(
-              (a, b) =>
-                Math.hypot(a.x - p.x, a.y - p.y) -
-                Math.hypot(b.x - p.x, b.y - p.y),
-            )[0]
-        : hunter;
-    if (!target) {
-      simulate(p, { x: 0 }, dt, this.map);
-      return;
-    }
-    const platforms = [
-        ...this.map.platforms,
-        { id: "floor", x: 0, y: 1480, w: 2400 },
-      ],
-      current = platforms.find((q) => q.id === p.groundId) || platforms.at(-1);
-    let goal =
-        platforms.find((q) => q.id === target.groundId) || platforms.at(-1),
-      targetX = target.x;
-    if (!p.tagged && Math.hypot(p.x - target.x, p.y - target.y) < 500) {
-      const choices = platforms.filter(
-        (q) =>
-          q.id !== current.id &&
-          Math.abs(q.y - current.y) <= 200 &&
-          Math.max(0, q.x - current.x - current.w, current.x - q.x - q.w) < 160,
-      );
-      goal =
-        choices.sort(
-          (a, b) =>
-            Math.hypot(b.x + b.w / 2 - target.x, b.y - target.y) -
-            Math.hypot(a.x + a.w / 2 - target.x, a.y - target.y),
-        )[0] || current;
-      targetX = p.x < target.x ? current.x + 35 : current.x + current.w - 35;
-    }
-    const queue = [current],
-      came = new Map([[current.id, null]]);
-    for (let i = 0; i < queue.length && !came.has(goal.id); i++) {
-      const a = queue[i];
-      for (const b of platforms) {
-        if (came.has(b.id)) continue;
-        const gap = Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w);
-        if (
-          (b.y < a.y && a.y - b.y <= 205 && gap <= 160) ||
-          (b.y > a.y && gap <= 150)
-        ) {
-          came.set(b.id, a.id);
-          queue.push(b);
-        }
-      }
-    }
-    let next = goal;
-    if (came.has(goal.id)) {
-      let key = goal.id;
-      while (came.get(key) && came.get(key) !== current.id) key = came.get(key);
-      next = platforms.find((q) => q.id === key) || goal;
-    }
-    if (next.id !== current.id)
-      targetX = Math.max(next.x + 35, Math.min(next.x + next.w - 35, p.x));
-    const dx = target.x - p.x,
-      dy = target.y - p.y,
-      d = Math.hypot(dx, dy) || 1;
-    const input = {
-      x: Math.abs(targetX - p.x) > 25 ? Math.sign(targetX - p.x) : 0,
-      jump:
-        !!p.grounded &&
-        !p.jumpHeld &&
-        next.y < current.y &&
-        Math.abs(targetX - p.x) < 155,
-      drop: !!p.grounded && next.y > current.y && current.id !== "floor",
-      ax: dx / d,
-      ay: dy / d,
-      sprint: p.stamina > 20,
-    };
-    p.input = input;
-    simulate(p, input, dt, this.map);
-    if (d < 340 && this.rng() < dt * 0.8) this.attack(p.id);
-    if (p.ultimate >= 100 || p.stolenUltimates.length) {
-      if (this.rng() < dt * 0.5) this.ultimate(p.id);
-    }
-    if (p.power && d < 300 && this.rng() < dt) this.usePower(p.id);
-  }
   clearSheriffLine(p, target) {
     const dx = target.x - p.x,
       dy = target.y - p.y,
@@ -842,21 +640,7 @@ export class Arena {
   }
   bot(p, dt) {
     if (p.dead) return;
-    if (this.mode === "tag" && this.map.platformer) {
-      this.platformBot(p, dt);
-      return;
-    }
-    if (this.mode === "tag" && p.power) {
-      const opponent = [...this.players.values()].find(
-        (q) => q !== p && q.tagged !== p.tagged,
-      );
-      if (
-        opponent &&
-        Math.hypot(p.x - opponent.x, p.y - opponent.y) < 300 &&
-        this.rng() < dt * 1.4
-      )
-        this.usePower(p.id);
-    }
+
     if (p.monster && p.bot) {
       if (p.sabotageCd <= 0 && this.rng() < dt * 0.015)
         this.sabotage(p.id, this.rng() < 0.5 ? "jam" : "blackout");
@@ -871,17 +655,73 @@ export class Arena {
         this.disguise(p.id, { name: visible.name, color: visible.color });
     }
     const all = [...this.players.values()],
-      hunter = all.find((q) => q.tagged || (q.monster && p.suspect === q.id));
+      hunter = all.find((q) => q.monster && p.suspect === q.id);
     let goal;
     const threatening =
       hunter &&
       hunter !== p &&
       Math.hypot(hunter.x - p.x, hunter.y - p.y) <
         (this.mode === "lights" && this.blackout > 0 ? 180 : 420) &&
-      (this.mode === "tag" ||
-        lineClear(hunter, p, this.map) ||
+      (lineClear(hunter, p, this.map) ||
         Math.hypot(hunter.x - p.x, hunter.y - p.y) < 110);
-    if (p.monster || p.tagged) {
+    p.aiHuntTarget = null;
+    if (p.monster && !p.revealed) {
+      const isolated = all
+        .filter(
+          (q) =>
+            this.enemy(p, q) &&
+            Math.hypot(p.x - q.x, p.y - q.y) < 430 &&
+            lineClear(p, q, this.map) &&
+            !all.some(
+              (w) =>
+                w !== p &&
+                w !== q &&
+                !w.dead &&
+                Math.hypot(w.x - q.x, w.y - q.y) < 330 &&
+                lineClear(w, q, this.map),
+            ),
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
+        )[0];
+      const exposed = all.some(
+        (q) => q.suspect === p.id && Math.hypot(q.x - p.x, q.y - p.y) < 300,
+      );
+      if (exposed && p.revealCd <= 0) this.revealForm(p.id);
+      if (!p.revealed && (this.time < p.nextHuntAt || !isolated)) {
+        p.knifeEquipped = false;
+        let g = p.goalUntil > this.time && p.goal ? p.goal : null;
+        if (!g) {
+          const choices = this.generators.filter(
+            (g) => g.id !== p.lastFakeGenerator && g.progress < 100,
+          );
+          g = (choices.length ? choices : this.generators)[
+            Math.floor(this.rng() * (choices.length || this.generators.length))
+          ];
+          p.goal = g;
+          p.goalUntil = this.time + 14;
+        }
+        if (g && Math.hypot(p.x - g.x, p.y - g.y) < 90) {
+          if (!p.fakeTaskUntil)
+            p.fakeTaskUntil = this.time + 3 + this.rng() * 2;
+          if (this.time < p.fakeTaskUntil) {
+            p.input = { x: 0, ax: 0, ay: 1 };
+            simulate(p, p.input, dt, this.map);
+            return;
+          }
+          p.lastFakeGenerator = g.id;
+          p.fakeTaskUntil = 0;
+          p.goalUntil = 0;
+          p.goal = null;
+        }
+        goal = g || this.spawn();
+      } else if (isolated) {
+        goal = isolated;
+        p.aiHuntTarget = isolated.id;
+      }
+    }
+    if (p.monster && !goal) {
       let candidates = all.filter(
         (q) =>
           this.enemy(p, q) &&
@@ -891,15 +731,11 @@ export class Arena {
             (Math.hypot(q.x - p.x, q.y - p.y) < 430 &&
               lineClear(p, q, this.map))),
       );
-      const decoy = this.decoys.find(
-        (d) => d.owner !== p.id && Math.hypot(d.x - p.x, d.y - p.y) < 340,
-      );
       const q = candidates.sort(
         (a, b) =>
           Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
       )[0];
-      if (decoy && lineClear(p, decoy, this.map)) goal = decoy;
-      else if (q) {
+      if (q) {
         const predicted = {
           x: q.x + (q.input?.x || 0) * 60,
           y: q.y + (q.input?.y || 0) * 60,
@@ -949,6 +785,13 @@ export class Arena {
                 Math.hypot(b.x - p.x, b.y - p.y),
             )[0];
     }
+    if (
+      !p.monster &&
+      this.gunDrop &&
+      this.time - this.gunDrop.droppedAt > 2 &&
+      Math.hypot(p.x - this.gunDrop.x, p.y - this.gunDrop.y) < 600
+    )
+      goal = this.gunDrop;
     if (!goal) {
       if (
         !p.goal ||
@@ -983,7 +826,10 @@ export class Arena {
       .filter(
         (q) =>
           this.enemy(p, q) &&
-          (this.mode !== "lights" || p.monster || p.suspect === q.id),
+          (this.mode !== "lights" ||
+            (p.monster
+              ? p.revealed || p.aiHuntTarget === q.id
+              : p.suspect === q.id)),
       )
       .sort(
         (a, b) =>
@@ -993,7 +839,9 @@ export class Arena {
       const d = Math.hypot(enemy.x - p.x, enemy.y - p.y) || 1;
       input.ax = (enemy.x - p.x) / d;
       input.ay = (enemy.y - p.y) / d;
+      if (p.sheriff && p.suspect === enemy.id) p.gunEquipped = true;
       if (
+        (!p.monster || p.revealed || this.time >= p.nextHuntAt) &&
         d < (p.sheriff ? 550 : 300) &&
         lineClear(p, enemy, this.map) &&
         this.rng() < dt * 1.2 &&
@@ -1076,83 +924,23 @@ export class Arena {
       }
       p.sabotageCd = Math.max(0, (p.sabotageCd || 0) - dt);
       p.disguiseCd = Math.max(0, (p.disguiseCd || 0) - dt);
+      p.revealCd = Math.max(0, (p.revealCd || 0) - dt);
       if (!p.dead) {
-        if (this.mode === "tag" || p.monster)
-          p.ultimate = Math.min(100, p.ultimate + dt * 2.3);
-        if (!p.tagged && !p.monster) {
+        if (p.monster) p.ultimate = Math.min(100, p.ultimate + dt * 2.3);
+        if (!p.monster) {
           p.survived += dt;
           p.score += dt;
         }
       }
     }
-    if (this.mode === "tag") {
-      for (const item of this.pickups) {
-        if (item.respawn > 0) {
-          item.respawn = Math.max(0, item.respawn - dt);
-          if (!item.respawn)
-            item.type =
-              this.powers[Math.floor(this.rng() * this.powers.length)];
-        }
-      }
-      for (const p of this.players.values())
-        if (!p.power && !p.dead)
-          for (const item of this.pickups)
-            if (!item.respawn && Math.hypot(p.x - item.x, p.y - item.y) < 35) {
-              p.power = item.type;
-              item.respawn = 9;
-              this.emit("pickup", {
-                player: p.id,
-                power: item.type,
-                x: item.x,
-                y: item.y,
-              });
-              break;
-            }
-    }
-    for (const p of this.players.values())
-      if (p.anchor && this.time >= p.anchor.until) {
-        const a = p.anchor;
-        p.anchor = null;
-        if (a.automatic && !solid(a.x, a.y, this.map.walls)) {
-          p.x = a.x;
-          p.y = a.y;
-          p.vy = 0;
-          p.stamina = 100;
-          this.emit("rewind", { player: p.id, x: p.x, y: p.y });
-        }
-      }
-    for (const trap of this.traps) {
-      trap.life -= dt;
-      if (this.time < trap.armAt) continue;
-      for (const p of this.players.values())
-        if (
-          p.id !== trap.owner &&
-          !p.dead &&
-          p.immune <= 0 &&
-          p.shield <= 0 &&
-          Math.abs(p.x - trap.x) < 32 &&
-          Math.abs(p.y + 14 - trap.y) < 35
-        ) {
-          p.stun = 5;
-          p.knockX = 0;
-          p.knockY = 0;
-          trap.life = 0;
-          this.emit("trap", {
-            x: trap.x,
-            y: trap.y,
-            player: p.id,
-            owner: trap.owner,
-          });
-          break;
-        }
-    }
-    this.traps = this.traps.filter((t) => t.life > 0);
     for (const bolt of this.projectiles) {
       const from = this.players.get(bolt.from),
         old = { x: bolt.x, y: bolt.y };
       bolt.x += bolt.vx * dt;
       bolt.y += bolt.vy * dt;
       bolt.life -= dt;
+      bolt.elevation += bolt.elevationV * dt;
+      if (bolt.elevation < 0 || bolt.elevation > 215) bolt.life = 0;
       if (!lineClear(old, bolt, this.map, 4)) bolt.life = 0;
       if (bolt.life > 0 && from)
         for (const q of this.players.values())
@@ -1160,12 +948,19 @@ export class Arena {
             (bolt.kind === "sheriff"
               ? q !== from && !q.dead
               : this.enemy(from, q)) &&
-            Math.hypot(q.x - bolt.x, q.y - bolt.y) < 24
+            Math.hypot(q.x - bolt.x, q.y - bolt.y) < 24 &&
+            bolt.elevation > 10 &&
+            bolt.elevation < (q.crouched ? 78 : 115)
           ) {
+            if (bolt.kind === "knife") {
+              bolt.life = 0;
+              from.attackCd = Math.max(from.attackCd, 18);
+              this.kill(from, q);
+              break;
+            }
             if (bolt.kind === "sheriff") {
               bolt.life = 0;
-              q.dead = true;
-              q.hp = 0;
+              this.kill(from, q);
               this.emit("hit", { player: q.id, x: q.x, y: q.y });
               this.finish(
                 q.monster
@@ -1174,62 +969,9 @@ export class Arena {
               );
               break;
             }
-            if (bolt.kind !== "pulse")
-              this.tethers.push({
-                from: from.id,
-                to: q.id,
-                life: 2.2,
-              });
-
-            from.ultimate = Math.min(100, from.ultimate + 8);
-            bolt.life = 0;
-            this.emit("tether", {
-              player: from.id,
-              target: q.id,
-              x: q.x,
-              y: q.y,
-            });
-            break;
           }
     }
     this.projectiles = this.projectiles.filter((b) => b.life > 0);
-    this.tethers = this.tethers.filter((t) => {
-      t.life -= dt;
-      const a = this.players.get(t.from),
-        b = this.players.get(t.to);
-      if (
-        !a ||
-        !b ||
-        a.dead ||
-        b.dead ||
-        t.life <= 0 ||
-        Math.hypot(a.x - b.x, a.y - b.y) > 370 ||
-        !lineClear(a, b, this.map)
-      )
-        return false;
-      a.tetherSlow = 0.08;
-      b.slow = 0.08;
-      return true;
-    });
-    for (const f of this.fields) {
-      f.life -= dt;
-      const from = this.players.get(f.from);
-      if (from)
-        for (const p of this.players.values())
-          if (
-            this.enemy(from, p) &&
-            Math.hypot(p.x - f.x, p.y - f.y) < f.radius
-          )
-            p.slow = 0.08;
-    }
-    this.fields = this.fields.filter((f) => f.life > 0);
-    for (const d of this.decoys) {
-      d.life -= dt;
-      if (this.map.platformer)
-        simulate(d, { x: d.fx < 0 ? -1 : 1 }, dt, this.map);
-      else move(d, d.fx * 250 * dt, d.fy * 250 * dt, this.map);
-    }
-    this.decoys = this.decoys.filter((d) => d.life > 0);
     for (const [id, c] of this.checks) {
       const p = this.players.get(id),
         g = this.generators.find((g) => g.id === c.generator);
@@ -1239,29 +981,11 @@ export class Arena {
         this.finishCheck(id, false);
       }
     }
-    if (this.mode === "tag") {
-      const hunter = [...this.players.values()].find((p) => p.tagged);
-      if (hunter && hunter.immune <= 0 && hunter.stun <= 0)
-        for (const p of this.players.values())
-          if (
-            p !== hunter &&
-            !p.dead &&
-            p.immune <= 0 &&
-            p.ghost <= 0 &&
-            p.shield <= 0 &&
-            Math.hypot(p.x - hunter.x, p.y - hunter.y) < RADIUS * 2 + 3 &&
-            lineClear(p, hunter, this.map, 8)
-          ) {
-            this.transferTag(hunter, p);
-            break;
-          }
-    } else if (this.mode === "lights") {
-      const alive = [...this.players.values()].filter(
-        (p) => !p.monster && !p.dead,
-      );
-      if (!alive.length && this.players.size > 1)
-        this.finish(this.escaped ? "Survivors escaped" : "Impostor wins");
-    }
+    const alive = [...this.players.values()].filter(
+      (p) => !p.monster && !p.dead,
+    );
+    if (!alive.length && this.players.size > 1)
+      this.finish(this.escaped ? "Survivors escaped" : "Impostor wins");
     if (this.remaining <= 0)
       this.finish(
         this.mode === "lights"
@@ -1302,6 +1026,18 @@ export class Arena {
         fleeGoal,
         lastSeen,
         patrol,
+        lastFakeGenerator,
+        botGoal,
+        botGoalUntil,
+        botTarget,
+        lastBotCheck,
+        lastBotX,
+        lastBotY,
+        recoveryUntil,
+        recoveryDir,
+        escapeFrom,
+        noTagBackId,
+        noTagBackUntil,
         realName,
         realColor,
         suspect,
@@ -1317,8 +1053,8 @@ export class Arena {
         delete safe.deaths;
       }
       if (this.mode === "lights" && p.id !== viewerId) {
-        safe.monster = false;
-        safe.creature = null;
+        safe.monster = !!p.revealed;
+        safe.creature = p.revealed ? p.creature : null;
         safe.sheriff = false;
         safe.sheriffAmmo = 0;
         safe.sabotageCd = 0;
@@ -1330,11 +1066,17 @@ export class Arena {
         safe.survived = 0;
         safe.tags = 0;
         safe.nextRepair = 0;
+        safe.nextHuntAt = 0;
+        safe.fakeTaskUntil = 0;
+        safe.revealCd = 0;
+        safe.knifeReadyAt = 0;
+        delete safe.aiHuntTarget;
         safe.hp = p.dead ? 0 : 3;
       }
 
       return {
         ...safe,
+        working: this.checks.has(p.id) || p.fakeTaskUntil > this.time,
         x: Math.round(p.x * 10) / 10,
         y: Math.round(p.y * 10) / 10,
         score:
@@ -1355,12 +1097,7 @@ export class Arena {
       phase: this.phase,
       result: this.result,
       winners: this.winners || [],
-      powers: this.powers,
-      traps: this.traps,
-      pickups: this.pickups.map((p) => ({
-        ...p,
-        respawn: Math.ceil(p.respawn),
-      })),
+
       players,
       roster: [...this.players.values()].map((p) => ({
         id: p.id,
@@ -1375,15 +1112,9 @@ export class Arena {
         sheriff: p.id === viewerId && p.sheriff,
       })),
       bodies: this.bodies.filter(visible),
+      gunDrop: this.gunDrop && visible(this.gunDrop) ? this.gunDrop : null,
       jammed: this.jammed,
       projectiles: this.projectiles.filter(visible),
-      tethers: this.tethers.filter(
-        (t) =>
-          players.some((p) => p.id === t.from) &&
-          players.some((p) => p.id === t.to),
-      ),
-      fields: this.fields.filter(visible),
-      decoys: this.decoys.filter(visible),
       generators: this.generators,
       exit: this.exitOpen ? this.exit : null,
       vision,

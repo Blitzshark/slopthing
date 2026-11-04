@@ -3,32 +3,36 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 import { Arena } from "./arena.js";
-import { profile, CLASSES } from "./public/shared.js";
+import { profile } from "./public/shared.js";
 import { Accounts } from "./accounts.js";
 const files = {
-  "/": ["index.html", "text/html"],
-  "/game.js": ["game.js", "text/javascript"],
-  "/menu.js": ["menu.js", "text/javascript"],
-  "/shared.js": ["shared.js", "text/javascript"],
-  "/style.css": ["style.css", "text/css"],
+  "/": ["public/index.html", "text/html"],
+  "/game.js": ["public/game.js", "text/javascript"],
+  "/scene.js": ["public/scene.js", "text/javascript"],
+  "/menu.js": ["public/menu.js", "text/javascript"],
+  "/shared.js": ["public/shared.js", "text/javascript"],
+  "/style.css": ["public/style.css", "text/css"],
+  "/fps-hands.js": ["public/fps-hands.js", "text/javascript"],
+  "/rig-motion.js": ["public/rig-motion.js", "text/javascript"],
+  "/weapon-poses.js": ["public/weapon-poses.js", "text/javascript"],
+  "/reloads.js": ["public/reloads.js", "text/javascript"],
+  "/vendor/three.js": [
+    "node_modules/three/build/three.module.js",
+    "text/javascript",
+  ],
+  "/vendor/three.core.js": [
+    "node_modules/three/build/three.core.js",
+    "text/javascript",
+  ],
+  "/models/human.glb": ["public/models/human.glb", "model/gltf-binary"],
+  "/models/generator.glb": ["public/models/generator.glb", "model/gltf-binary"],
+  "/models/knife.glb": ["public/models/knife.glb", "model/gltf-binary"],
+  "/models/demon.glb": ["public/models/demon.glb", "model/gltf-binary"],
 };
 export function createGameServer({ bots = 6, dataDir } = {}) {
   const accounts = new Accounts(dataDir),
+    arena = new Arena({ bots }),
     clients = new Map();
-  const reward = (p, amount) => {
-    const c = [...clients.values()].find((c) => c.id === p.id);
-    if (c?.userId) {
-      try {
-        accounts.reward(c.userId, amount);
-      } catch (error) {
-        console.error("Could not persist round reward:", error.message);
-      }
-    } else if (c) c.guest.credits += amount;
-  };
-  const arenas = {
-    tag: new Arena({ bots, mode: "tag", onReward: reward }),
-    lights: new Arena({ bots, mode: "lights", onReward: reward }),
-  };
   const server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
     try {
@@ -51,32 +55,50 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "TAG",
-          version: "7.0.0",
+          game: "Lights Out",
+          version: "8.0.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
     }
-    const file = files[path];
-    if (!file) {
+    if (path === "/favicon.ico") {
+      res.writeHead(204);
+      return res.end();
+    }
+    let entry = files[path];
+    if (!entry && /^\/vendor\/addons\/[A-Za-z0-9_\/-]+\.js$/.test(path))
+      entry = [
+        "node_modules/three/examples/jsm/" +
+          path.slice("/vendor/addons/".length),
+        "text/javascript",
+      ];
+    if (/^\/models\/fps\/(arms|glock)\.json$/.test(path))
+      entry = ["public" + path, "application/json"];
+    if (!entry) {
       res.writeHead(404);
       return res.end("Not found");
     }
     try {
-      const bytes = await readFile(
-        new URL("./public/" + file[0], import.meta.url),
-      );
+      let file = entry[0],
+        compressed =
+          file.endsWith(".json") &&
+          String(req.headers["accept-encoding"] || "").includes("gzip");
+      if (compressed) file += ".gz";
+      const bytes = await readFile(new URL("./" + file, import.meta.url));
       res.writeHead(200, {
-        "Content-Type": file[1] + "; charset=utf-8",
+        "Content-Type": entry[1],
         "Cache-Control": "no-cache",
         "X-Content-Type-Options": "nosniff",
+        ...(compressed
+          ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" }
+          : {}),
         "Content-Security-Policy":
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
       });
       res.end(bytes);
     } catch {
-      res.writeHead(500);
-      res.end("Unable to load game");
+      res.writeHead(404);
+      res.end("Not found");
     }
   });
   const wss = new WebSocketServer({
@@ -88,11 +110,9 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536)
       ws.send(JSON.stringify(m));
   };
-  const progress = (c) =>
-    c.userId ? accounts.db.users.find((u) => u.id === c.userId) : c.guest;
   const leave = (c) => {
     if (c.id) {
-      arenas[c.mode].remove(c.id);
+      arena.remove(c.id);
       c.id = null;
     }
   };
@@ -115,20 +135,14 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
     const user = accounts.user(req),
       c = {
         id: null,
-        mode: "tag",
-        userId: user?.id,
+        user,
         alive: true,
         budget: 0,
         reset: Date.now(),
         lastProfile: 0,
-        guest: { credits: 100, unlocked: ["guard"], classId: "guard" },
       };
     clients.set(ws, c);
-    send(ws, {
-      type: "menu",
-      user: accounts.public(user),
-      progress: accounts.public(user) || c.guest,
-    });
+    send(ws, { type: "menu", user: accounts.public(user), version: "8.0.0" });
     ws.on("pong", () => (c.alive = true));
     ws.on("message", (bytes) => {
       const now = Date.now();
@@ -146,107 +160,53 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       if (!m || typeof m !== "object") return;
       if (m.type === "join") {
         if (c.id) return;
-        if (m.mode !== undefined && !["tag", "lights"].includes(m.mode)) {
-          send(ws, { type: "error", message: "Mode unavailable" });
+        if (m.mode !== undefined && m.mode !== "lights") {
+          send(ws, { type: "error", message: "Only Lights Out is available" });
           return;
         }
-        const mode = m.mode === "lights" ? "lights" : "tag";
-        if (
-          [...clients.values()].filter((c) => c.id && c.mode === mode).length >=
-          40
-        ) {
+        if ([...clients.values()].filter((c) => c.id).length >= 40) {
           send(ws, { type: "error", message: "Lobby full" });
           return;
         }
-        c.mode = mode;
-        const a = arenas[mode],
-          owned = progress(c),
-          classId = mode === "tag" ? owned?.classId || "guard" : null;
-        if (![...a.players.values()].some((p) => !p.bot) && a.time > 0)
-          a.newRound();
-        const p = a.add({ ...m, name: user?.name || m.name, classId });
+        if (![...arena.players.values()].some((p) => !p.bot) && arena.time > 0)
+          arena.newRound();
+        const firstHuman = ![...arena.players.values()].some((p) => !p.bot);
+        const p = arena.add({ ...m, name: user?.name || m.name });
         c.id = p.id;
-        a.fillBots();
+        arena.fillBots();
+        if (firstHuman) arena.assignRoles();
         send(ws, {
           type: "welcome",
           id: p.id,
-          map: a.map,
-          round: a.round,
-          mode,
-          tickRate: 60,
-          snapshotRate: 30,
+          map: arena.map,
+          round: arena.round,
+          version: "8.0.0",
         });
-        send(ws, a.snapshot(p.id));
+        send(ws, arena.snapshot(p.id));
       }
       if (m.type === "leave") {
         leave(c);
-        send(ws, {
-          type: "menu",
-          user: accounts.public(user),
-          progress: c.userId ? accounts.public(progress(c)) : c.guest,
-        });
-      }
-      if (m.type === "unlock" || m.type === "class") {
-        if (c.id) {
-          send(ws, {
-            type: "error",
-            message: "Return to the menu to change class.",
-          });
-          return;
-        }
-        const owned = progress(c),
-          cls = Object.hasOwn(CLASSES, m.classId) ? CLASSES[m.classId] : null;
-        if (!cls) return;
-        const previous = {
-          credits: owned.credits,
-          unlocked: [...(owned.unlocked || ["guard"])],
-          classId: owned.classId,
-        };
-        owned.unlocked ??= ["guard"];
-        owned.credits ??= 100;
-        if (m.type === "unlock" && !owned.unlocked.includes(m.classId)) {
-          if (owned.credits < cls.cost) {
-            send(ws, { type: "error", message: "Not enough credits" });
-            return;
-          }
-          owned.credits -= cls.cost;
-          owned.unlocked.push(m.classId);
-        }
-        if (!owned.unlocked.includes(m.classId)) return;
-        owned.classId = m.classId;
-        if (c.userId) {
-          try {
-            accounts.save();
-          } catch {
-            Object.assign(owned, previous);
-            send(ws, {
-              type: "error",
-              message: "Could not save class. Try again.",
-            });
-            return;
-          }
-        }
-        send(ws, {
-          type: "progress",
-          progress: accounts.public(c.userId ? owned : null) || owned,
-        });
+        send(ws, { type: "menu", user: accounts.public(user) });
       }
       if (c.id) {
-        const a = arenas[c.mode],
-          p = a.players.get(c.id);
-        if (m.type === "input") a.input(c.id, m);
-        if (m.type === "use") a.attack(c.id, m);
-        if (m.type === "ultimate") a.ultimate(c.id, m);
-        if (m.type === "ability") a.ability(c.id, m);
-        if (m.type === "interact") a.interact(c.id);
+        const p = arena.players.get(c.id);
+        if (m.type === "input") arena.input(c.id, m);
+        if (m.type === "use") arena.attack(c.id, m);
+        if (m.type === "equipment") arena.equipment(c.id);
+        if (m.type === "throw") arena.throwKnife(c.id, m);
+        if (m.type === "reveal") arena.revealForm(c.id);
+        if (m.type === "cancelTask") arena.checks.delete(c.id);
+        if (m.type === "ultimate") arena.ultimate(c.id, m);
+        if (m.type === "ability") arena.ability(c.id, m);
+        if (m.type === "interact") arena.interact(c.id);
         if (
           m.type === "skill" &&
-          m.checkId === a.checks.get(c.id)?.id &&
-          m.step === a.checks.get(c.id)?.step
+          m.checkId === arena.checks.get(c.id)?.id &&
+          m.step === arena.checks.get(c.id)?.step
         )
-          a.skill(c.id, m.choice, m.checkId);
-        if (m.type === "sabotage") a.sabotage(c.id, m.kind);
-        if (m.type === "disguise") a.disguise(c.id, m);
+          arena.skill(c.id, m.choice, m.checkId);
+        if (m.type === "sabotage") arena.sabotage(c.id, m.kind);
+        if (m.type === "disguise") arena.disguise(c.id, m);
         if (m.type === "spectate" && p?.dead)
           p.spectateIndex = (p.spectateIndex || 0) + 1;
         if (m.type === "profile" && now - c.lastProfile > 500) {
@@ -270,18 +230,14 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
   });
   let previous = performance.now(),
     acc = 0,
-    broadcast = 0;
-  const rounds = {
-    tag: arenas.tag.round,
-    lights: arenas.lights.round,
-  };
+    broadcast = 0,
+    lastRound = arena.round;
   const loop = setInterval(() => {
     const now = performance.now();
     acc += Math.min(0.1, (now - previous) / 1000);
     previous = now;
     while (acc >= 1 / 60) {
-      for (const a of Object.values(arenas))
-        if ([...a.players.values()].some((p) => !p.bot)) a.tick(1 / 60);
+      if ([...arena.players.values()].some((p) => !p.bot)) arena.tick(1 / 60);
       acc -= 1 / 60;
       broadcast++;
     }
@@ -289,12 +245,11 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       broadcast %= 2;
       for (const [ws, c] of clients) {
         if (!c.id) continue;
-        const a = arenas[c.mode];
-        if (rounds[c.mode] !== a.round)
-          send(ws, { type: "map", map: a.map, round: a.round });
-        send(ws, a.snapshot(c.id));
+        if (lastRound !== arena.round)
+          send(ws, { type: "map", map: arena.map, round: arena.round });
+        send(ws, arena.snapshot(c.id));
       }
-      for (const k in arenas) rounds[k] = arenas[k].round;
+      lastRound = arena.round;
     }
   }, 8);
   const heartbeat = setInterval(() => {
@@ -315,7 +270,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       wss.close();
       server.close(resolve);
     });
-  return { server, arena: arenas.tag, arenas, accounts, wss, close };
+  return { server, arena, accounts, wss, close };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const game = createGameServer(),
@@ -334,6 +289,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.once("SIGTERM", () => shutdown("SIGTERM"));
   process.once("SIGINT", () => shutdown("SIGINT"));
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("TAG listening on " + server.address().port),
+    console.log("Lights Out listening on " + server.address().port),
   );
 }

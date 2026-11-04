@@ -18,24 +18,41 @@ export const COSMETICS = ["classic", "halo", "cap", "crown", "orbit", "sprout"];
 export const CLASSES = {
   guard: {
     name: "Security Guard",
+    rarity: "Uncommon",
     cost: 0,
-    color: "#79c9ff",
+    color: "#8ed78f",
     attack: "Taser",
-    description: "Fire a tether that slows its target and you for 2.2 seconds.",
+    description: "A ranged tether slows its target and you for 2.2 seconds.",
     cooldown: 7,
-    ultimate: "Riot Shield Charge",
+    ultimate: "Bear Traps",
     ultimateDescription:
-      "Charge with a riot shield, push enemies back and deal extra damage on wall impacts.",
+      "Place three random bear traps. Each trap stuns an opponent for 5 seconds.",
   },
-  courier: {
-    name: "Courier",
+  mimic: {
+    name: "Mimic",
+    rarity: "Epic",
     cost: 100,
-    color: "#b4ee85",
-    attack: "Decoy",
-    description: "Send a moving decoy toward your aim for 5 seconds.",
+    color: "#c49bff",
+    attack: "Copy Ability",
+    description:
+      "Tag a player to copy their normal ability. One use per successful tag.",
+    cooldown: 0,
+    ultimate: "Ultimate Theft",
+    ultimateDescription:
+      "Steal up to three players’ ultimates. Press ultimate again for each stored cast, with no cooldown.",
+  },
+  chronos: {
+    name: "Chronomancer",
+    rarity: "Legendary",
+    cost: 250,
+    color: "#ffd276",
+    attack: "Time Anchor",
+    description:
+      "Place a time anchor. Use again within 6 seconds to return and refill stamina.",
     cooldown: 10,
-    ultimate: "Slipstream",
-    ultimateDescription: "Move faster for 5 seconds without spending stamina.",
+    ultimate: "Time Fracture",
+    ultimateDescription:
+      "Slow nearby opponents for 4 seconds and accelerate yourself for 5 seconds.",
   },
 };
 export const POWERS = {
@@ -156,7 +173,7 @@ export function makeMap(seed, mode = "tag") {
     zones = [],
     lamps = [];
   const wall = (x, y, w, h, kind = 1) => walls.push({ x, y, w, h, kind });
-  if (mode === "battle") {
+  if (mode === "tag") {
     const shift = Math.floor(rng() * 3) * 30;
     const platforms = [
       { id: "p0", x: 130, y: 1300, w: 480 },
@@ -196,43 +213,35 @@ export function makeMap(seed, mode = "tag") {
     };
   } else if (mode === "lights") {
     const labels = [
-      "WORKSHOP",
-      "ARCHIVE",
+      "CAFETERIA",
+      "REACTOR",
+      "MED BAY",
+      "SECURITY",
       "STORAGE",
-      "LAB",
-      "CONTROL",
-      "SERVICE",
+      "ELECTRICAL",
+      "ARCHIVE",
+      "WORKSHOP",
+      "EXIT HALL",
     ];
-    for (let row = 0; row < 2; row++)
+    for (let row = 0; row < 3; row++)
       for (let col = 0; col < 3; col++) {
-        const x = 130 + col * 760,
-          y = 180 + row * 720,
-          w = 600,
-          h = 520;
+        const x = 130 + col * 1160,
+          y = 150 + row * 740,
+          w = 900,
+          h = 590;
         zones.push({ x, y, w, h, label: labels[row * 3 + col], kind: "room" });
         wall(x, y, w, 20, 3);
-        wall(x, y + h - 20, 220, 20, 3);
-        wall(x + 360, y + h - 20, w - 360, 20, 3);
-        wall(x, y, 20, 200, 3);
-        wall(x, y + 340, 20, h - 340, 3);
-        wall(x + w - 20, y, 20, 200, 3);
-        wall(x + w - 20, y + 340, 20, h - 340, 3);
-        wall(
-          x + 80 + Math.floor(rng() * 60),
-          y + 105 + Math.floor(rng() * 30),
-          160,
-          55,
-          4,
-        );
-        wall(
-          x + 340 + Math.floor(rng() * 50),
-          y + 100,
-          95,
-          90 + Math.floor(rng() * 40),
-          4,
-        );
-        wall(x + 110 + Math.floor(rng() * 80), y + 355, 110, 55, 4);
-        lamps.push({ x: x + 300, y: y + 270 });
+        wall(x, y + h - 20, 365, 20, 3);
+        wall(x + 535, y + h - 20, w - 535, 20, 3);
+        wall(x, y, 20, 215, 3);
+        wall(x, y + 375, 20, h - 375, 3);
+        wall(x + w - 20, y, 20, 215, 3);
+        wall(x + w - 20, y + 375, 20, h - 375, 3);
+        wall(x + 110 + rng() * 60, y + 110, 180, 60, 4);
+        wall(x + 570, y + 100, 110, 110, 4);
+        wall(x + 160, y + 400, 150, 55, 4);
+        wall(x + 580, y + 400, 160, 55, 4);
+        lamps.push({ x: x + 450, y: y + 300 });
       }
   } else {
     // Distinct blocks around a central plaza; doors through buildings and wide side alleys.
@@ -283,16 +292,18 @@ export function makeMap(seed, mode = "tag") {
         lamps.push({ x: x + w + 50, y: y + h / 2 });
       }
   }
+  const width = mode === "lights" ? 3600 : WIDTH,
+    height = mode === "lights" ? 2400 : HEIGHT;
   const spots = [];
-  for (let y = 80; y < HEIGHT - 50; y += 80)
-    for (let x = 80; x < WIDTH - 50; x += 80)
-      if (!solid(x, y, walls, 30)) spots.push({ x, y });
+  for (let y = 80; y < height - 50; y += 80)
+    for (let x = 80; x < width - 50; x += 80)
+      if (!solid(x, y, walls, 30, { width, height })) spots.push({ x, y });
   const wanted = [
-    { x: 430, y: 450 },
-    { x: 1190, y: 450 },
-    { x: 1950, y: 450 },
-    { x: 430, y: 1170 },
-    { x: 1950, y: 1170 },
+    { x: 580, y: 450 },
+    { x: 2900, y: 450 },
+    { x: 1740, y: 1190 },
+    { x: 580, y: 1930 },
+    { x: 2900, y: 1930 },
   ];
   const generators =
     mode === "lights"
@@ -306,7 +317,18 @@ export function makeMap(seed, mode = "tag") {
           progress: 0,
         }))
       : [];
-  return { seed, theme, walls, spots, zones, lamps, generators, mode };
+  return {
+    seed,
+    theme,
+    walls,
+    spots,
+    zones,
+    lamps,
+    generators,
+    mode,
+    width,
+    height,
+  };
 }
 export function lineClear(a, b, map, r = 4) {
   const d = Math.hypot(b.x - a.x, b.y - a.y),
@@ -318,13 +340,20 @@ export function lineClear(a, b, map, r = 4) {
         a.y + ((b.y - a.y) * i) / n,
         map.walls,
         r,
+        map,
       )
     )
       return false;
   return true;
 }
-export function solid(x, y, walls, r = RADIUS) {
-  if (x < r || y < r || x > WIDTH - r || y > HEIGHT - r) return true;
+export function solid(x, y, walls, r = RADIUS, bounds = {}) {
+  if (
+    x < r ||
+    y < r ||
+    x > (bounds.width || WIDTH) - r ||
+    y > (bounds.height || HEIGHT) - r
+  )
+    return true;
   return walls.some((w) => {
     const cx = Math.max(w.x, Math.min(x, w.x + w.w)),
       cy = Math.max(w.y, Math.min(y, w.y + w.h));
@@ -334,10 +363,16 @@ export function solid(x, y, walls, r = RADIUS) {
 export function move(p, dx, dy, map) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
   for (let i = 0; i < steps; i++) {
-    const nx = Math.max(RADIUS, Math.min(WIDTH - RADIUS, p.x + dx / steps));
-    if (!solid(nx, p.y, map.walls)) p.x = nx;
-    const ny = Math.max(RADIUS, Math.min(HEIGHT - RADIUS, p.y + dy / steps));
-    if (!solid(p.x, ny, map.walls)) p.y = ny;
+    const nx = Math.max(
+      RADIUS,
+      Math.min((map.width || WIDTH) - RADIUS, p.x + dx / steps),
+    );
+    if (!solid(nx, p.y, map.walls, RADIUS, map)) p.x = nx;
+    const ny = Math.max(
+      RADIUS,
+      Math.min((map.height || HEIGHT) - RADIUS, p.y + dy / steps),
+    );
+    if (!solid(p.x, ny, map.walls, RADIUS, map)) p.y = ny;
   }
 }
 export function platformStep(p, input, dt, map, speed) {
@@ -367,17 +402,12 @@ export function platformStep(p, input, dt, map, speed) {
   p.jumpHeld = jump;
   p.dropHeld = drop;
   let dx = Math.max(-1, Math.min(1, Number(input.x) || 0)) * speed * dt;
-  if (p.chargeTime > 0) {
-    dx = (p.chargeX || 0) * 920 * dt;
-    p.chargeTime = Math.max(0, p.chargeTime - dt);
-  }
   const knock = (p.knockX || 0) * dt,
     beforeX = p.x;
   move(p, dx + knock, 0, map);
   if (Math.abs(p.x - beforeX) < Math.abs(dx + knock) * 0.65) {
     if (Math.abs(knock) > 1) p.wallImpact = true;
     p.knockX = 0;
-    p.chargeTime = 0;
   }
   p.knockX = (p.knockX || 0) * Math.exp(-5 * dt);
   p.knockY = 0;
@@ -430,15 +460,16 @@ export function simulate(p, input, dt, map) {
   }
   if ((p.stamina ?? 100) <= 0) p.exhausted = true;
   if ((p.stamina ?? 100) >= 20) p.exhausted = false;
-  const slipstream = p.classId === "courier" && p.dash > 0 && !p.monster;
+  const slipstream = p.temporalHaste > 0 && !p.monster;
   const sprint =
     !!input.sprint &&
     !p.exhausted &&
     !slipstream &&
     (p.stamina ?? 100) > 0 &&
     length > 0.1 &&
-    !p.monster &&
-    !p.dead;
+    (!p.monster || map.mode === "lights") &&
+    !p.dead &&
+    !(p.stun > 0);
   p.sprinting = sprint || slipstream;
   p.stamina = Math.max(
     0,
@@ -446,21 +477,20 @@ export function simulate(p, input, dt, map) {
   );
   const speed =
     SPEED *
-    (p.monster ? 1.06 : p.tagged ? 1.07 : 1) *
+    (p.monster && map.mode !== "lights" ? 1.06 : p.tagged ? 1.07 : 1) *
     (sprint ? 1.45 : 1) *
     (p.dash > 0 ? 1.55 : 1) *
     (p.slow > 0 ? 0.55 : 1) *
     (p.tetherSlow > 0 ? 0.72 : 1);
-  if (!p.dead && map.platformer) platformStep(p, input, dt, map, speed);
-  if (!p.dead && !map.platformer) {
-    if (p.chargeTime > 0) {
-      const before = { x: p.x, y: p.y };
-      move(p, (p.chargeX || 0) * 920 * dt, (p.chargeY || 0) * 920 * dt, map);
-      p.chargeTime = Math.max(0, p.chargeTime - dt);
-      if (Math.hypot(p.x - before.x, p.y - before.y) < 920 * dt * 0.4)
-        p.chargeTime = 0;
-    } else move(p, x * speed * dt, y * speed * dt, map);
+  if (p.stun > 0) {
+    x = 0;
+    y = 0;
+    input = { ...input, x: 0, y: 0, jump: false, drop: false };
+    p.knockX = 0;
+    p.knockY = 0;
   }
+  if (!p.dead && map.platformer) platformStep(p, input, dt, map, speed);
+  if (!p.dead && !map.platformer) move(p, x * speed * dt, y * speed * dt, map);
   if (
     !p.dead &&
     !map.platformer &&
@@ -498,6 +528,8 @@ export function simulate(p, input, dt, map) {
     "cooldown",
     "attackCd",
     "abilityCd",
+    "stun",
+    "temporalHaste",
   ])
     p[key] = Math.max(0, (p[key] || 0) - dt);
 }

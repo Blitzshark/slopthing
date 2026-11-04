@@ -3,13 +3,13 @@ export class Navigation {
   constructor(map) {
     this.map = map;
     this.step = 60;
-    this.cols = Math.floor(WIDTH / 60);
-    this.rows = Math.floor(HEIGHT / 60);
+    this.cols = Math.floor((map.width || WIDTH) / 60);
+    this.rows = Math.floor((map.height || HEIGHT) / 60);
     this.nodes = new Map();
     for (let y = 1; y < this.rows; y++)
       for (let x = 1; x < this.cols; x++) {
         const p = { x: x * 60, y: y * 60, key: y * this.cols + x, links: [] };
-        if (!solid(p.x, p.y, map.walls, 23)) this.nodes.set(p.key, p);
+        if (!solid(p.x, p.y, map.walls, 23, map)) this.nodes.set(p.key, p);
       }
     for (const n of this.nodes.values())
       for (const [dx, dy] of [

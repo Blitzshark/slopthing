@@ -1727,3 +1727,120 @@ body.in-menu #world {
     width: 43px;
   }
 }
+.mode-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+.rarity {
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.class-card small.rarity {
+  margin-bottom: -3px;
+}
+#class-cards {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 620px) {
+  .mode-grid,
+  #class-cards {
+    grid-template-columns: 1fr;
+  }
+}
+#impostor-controls {
+  position: fixed;
+  right: 28px;
+  top: 180px;
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid #b985b83b;
+  background: #172630e8;
+  border-radius: 10px;
+}
+#impostor-controls strong {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #e5b5f3;
+}
+#impostor-controls button {
+  font-size: 9px;
+  padding: 9px;
+  background: #3a2e48;
+  border: 1px solid #ba9cff44;
+  border-radius: 6px;
+}
+#impostor-controls small {
+  font-size: 8px;
+  color: #bfaac8;
+}
+.in-menu #impostor-controls {
+  display: none !important;
+}
+#disguise-dialog {
+  width: 400px;
+}
+#task-instructions {
+  font-size: 11px;
+  color: #b7cebf;
+  margin-top: 12px;
+}
+#task-pattern {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 0;
+  min-height: 35px;
+  font-size: 24px;
+  color: #e0d4ab;
+}
+#task-pattern .done {
+  color: #b4ee85;
+  opacity: 0.55;
+}
+#task-pattern .current {
+  color: #b4ee85;
+  text-decoration: underline;
+}
+#task-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#task-buttons button {
+  padding: 12px 4px;
+  background: #233e44;
+  border: 1px solid #8ba98a66;
+  border-radius: 6px;
+  font-size: 15px;
+}
+#task-buttons button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#skill-check {
+  width: 370px;
+  max-width: calc(100vw - 28px);
+}
+@media (max-width: 620px) {
+  #impostor-controls {
+    top: 220px;
+    right: 12px;
+    width: 125px;
+    padding: 9px;
+  }
+  #impostor-controls button {
+    font-size: 8px;
+    padding: 7px;
+  }
+  #skill-check {
+    bottom: 260px;
+    padding: 14px;
+  }
+  #task-pattern {
+    font-size: 20px;
+  }
+}

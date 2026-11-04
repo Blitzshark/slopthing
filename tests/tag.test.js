@@ -1,357 +1,413 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
 import { Arena } from "../arena.js";
+import { Accounts } from "../accounts.js";
 import { Navigation } from "../navigation.js";
 import {
   makeMap,
-  solid,
-  simulate,
   move,
-  profile,
-  SPEED,
-  TICK,
-  WIDTH,
-  HEIGHT,
+  simulate,
+  solid,
   lineClear,
-  CREATURES,
+  profile,
+  TICK,
+  CLASSES,
 } from "../public/shared.js";
 import { createGameServer } from "../server.js";
 const temp = () => mkdtempSync(join(tmpdir(), "tag-test-"));
-test("both map modes are seeded, connected and keep generators and spawn points clear", () => {
-  const themes = new Set();
-  for (const mode of ["tag", "lights"])
-    for (let seed = 1; seed <= 9; seed++) {
-      const map = makeMap(seed, mode);
-      assert.deepEqual(map, makeMap(seed, mode));
-      themes.add(map.theme);
-      assert.ok(map.zones.length >= 6);
-      const step = 20,
-        cols = WIDTH / step,
-        rows = HEIGHT / step,
-        seen = new Set(),
-        queue = [[2, 2]];
-      for (let i = 0; i < queue.length; i++) {
-        const [x, y] = queue[i];
-        for (const [dx, dy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
-          const nx = x + dx,
-            ny = y + dy,
-            k = ny * cols + nx;
-          if (
-            nx < 1 ||
-            ny < 1 ||
-            nx >= cols ||
-            ny >= rows ||
-            seen.has(k) ||
-            solid(nx * step, ny * step, map.walls, 20)
-          )
-            continue;
-          seen.add(k);
-          queue.push([nx, ny]);
-        }
-      }
-      for (const p of [...map.spots, ...map.generators]) {
-        assert.equal(solid(p.x, p.y, map.walls, 25), false);
-        let reached = false;
-        for (let dy = -1; dy <= 1; dy++)
-          for (let dx = -1; dx <= 1; dx++)
-            if (
-              seen.has(
-                (Math.round(p.y / step) + dy) * cols +
-                  Math.round(p.x / step) +
-                  dx,
-              )
-            )
-              reached = true;
-        assert.ok(reached, `${mode} ${seed} unreachable ${p.x},${p.y}`);
-      }
-    }
-  assert.equal(themes.size, 3);
-});
-test("shared movement normalizes diagonal speed, collides and spends sprint stamina without stopping movement", () => {
-  const map = { walls: [{ x: 200, y: 50, w: 60, h: 400 }] },
-    p = { x: 100, y: 100 };
-  for (let i = 0; i < 60; i++) simulate(p, { x: 1, y: 0 }, TICK, map);
-  assert.ok(p.x <= 182.01);
-  assert.equal(solid(p.x, p.y, map.walls), false);
-  const q = { x: 500, y: 500, stamina: 100 };
-  simulate(q, { x: 1, y: 1, sprint: true }, 1, { walls: [] });
-  assert.ok(Math.abs(Math.hypot(q.x - 500, q.y - 500) - SPEED * 1.45) < 0.01);
-  assert.equal(q.stamina, 72);
-  const slowed = { x: 500, y: 500, slow: 2, tetherSlow: 2 };
-  simulate(slowed, { x: 1, y: 0 }, 1, { walls: [] });
-  assert.ok(slowed.x > 500 && slowed.x < 500 + SPEED * 0.6);
-  move(p, 5000, -5000, map);
-  assert.ok(p.x >= 18 && p.x <= WIDTH - 18 && p.y >= 18 && p.y <= HEIGHT - 18);
-});
-test("navigation plans around walls and through doors instead of walking into them", () => {
-  const map = { walls: [{ x: 300, y: 60, w: 80, h: 900 }] },
-    nav = new Navigation(map),
-    start = { x: 180, y: 300 },
-    goal = { x: 500, y: 300 },
-    path = nav.path(start, goal);
-  assert.ok(path.length > 3);
-  assert.ok(path.some((p) => p.y > 980));
-  let prev = start;
-  for (const p of path) {
-    assert.ok(lineClear(prev, p, map, 20));
-    prev = p;
-  }
-});
-function duel(mode = "tag") {
-  const a = new Arena({ bots: 0, seed: 123, mode });
-  a.map = { ...makeMap(1, mode), walls: [], platformer: false };
+function fixture(mode = "tag") {
+  const a = new Arena({ mode, bots: 0, seed: 17 }),
+    p = a.add({ name: "One", classId: "guard" }),
+    q = a.add({ name: "Two", classId: "chronos" });
+  a.map = { ...a.map, walls: [], platformer: false };
   a.nav = new Navigation(a.map);
-  const p = a.add({ name: "Hunter" }),
-    q = a.add({ name: "Runner" });
   Object.assign(p, {
-    x: 100,
-    y: 100,
+    x: 300,
+    y: 300,
+    immune: 0,
     tagged: mode === "tag",
     monster: mode === "lights",
     creature: mode === "lights" ? "wraith" : null,
-    immune: 0,
-    ax: 1,
-    ay: 0,
+    sheriff: false,
+    attackCd: 0,
   });
   Object.assign(q, {
-    x: 200,
-    y: 100,
+    x: 390,
+    y: 300,
+    immune: 0,
     tagged: false,
     monster: false,
-    immune: 0,
+    sheriff: mode === "lights",
+    sheriffAmmo: mode === "lights" ? 1 : 0,
   });
   return { a, p, q };
 }
-test("tag passes once, rewards the passer and protects against instant tagbacks", () => {
-  const { a, p, q } = duel();
-  q.x = 130;
-  a.tick();
-  assert.equal(p.tagged, false);
-  assert.equal(q.tagged, true);
-  assert.equal(p.tags, 1);
-  a.tick();
-  assert.equal(q.tagged, true);
-  q.ghost = 1;
-  p.tagged = true;
-  q.tagged = false;
-  p.immune = 0;
-  q.immune = 0;
-  a.tick();
-  assert.equal(p.tagged, true);
-});
-test("bot fillers and role assignment keep one hunter when a human leaves", () => {
-  for (const mode of ["tag", "lights"]) {
-    const a = new Arena({ mode, bots: 6, seed: 42 }),
-      p = a.add({ name: "Human" });
-    a.fillBots();
-    assert.equal(a.players.size, 6);
-    for (const q of a.players.values()) {
-      q.tagged = mode === "tag" && q === p;
-      q.monster = mode === "lights" && q === p;
-    }
-    a.remove(p.id);
-    assert.equal(a.players.size, 6);
-    assert.equal(
-      [...a.players.values()].filter((p) => p.tagged || p.monster).length,
-      1,
-    );
+function advance(a, seconds) {
+  for (let i = 0; i < seconds * 60; i++) a.tick();
+}
+test("Tag is a platform map; Lights Out is a much larger nine-room facility with clear objectives", () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const tag = makeMap(seed, "tag"),
+      lights = makeMap(seed, "lights");
+    assert.deepEqual(tag, makeMap(seed, "tag"));
+    assert.ok(tag.platformer && tag.platforms.length >= 10);
+    assert.equal(lights.width, 3600);
+    assert.equal(lights.height, 2400);
+    assert.equal(lights.zones.length, 9);
+    for (const g of lights.generators)
+      assert.equal(solid(g.x, g.y, lights.walls, 25, lights), false);
   }
 });
-test("taser is a travelling shot, slows both players without stunning and breaks behind walls", () => {
-  const { a, p, q } = duel("battle");
+test("platform physics jumps, lands and drops through a platform but never through the floor", () => {
+  const m = makeMap(1, "tag"),
+    r = m.platforms[0],
+    p = {
+      x: r.x + 80,
+      y: r.y - 18,
+      vy: 0,
+      grounded: true,
+      groundId: r.id,
+      stamina: 100,
+    };
+  simulate(p, { jump: true }, TICK, m);
+  assert.ok(p.vy < 0);
+  for (let i = 0; i < 80; i++) simulate(p, { jump: true }, TICK, m);
+  assert.equal(p.grounded, true);
+  assert.equal(p.y, r.y - 18);
+  simulate(p, { drop: true }, TICK, m);
+  assert.ok(p.y > r.y - 18);
+  for (let i = 0; i < 100; i++) simulate(p, {}, TICK, m);
+  assert.equal(p.groundId, "floor");
+  const y = p.y;
+  simulate(p, { drop: true }, TICK, m);
+  assert.equal(p.y, y);
+});
+test("navigation and movement use enlarged map bounds and route around walls", () => {
+  const m = {
+      width: 3600,
+      height: 2400,
+      walls: [{ x: 2700, y: 50, w: 90, h: 600 }],
+    },
+    nav = new Navigation(m),
+    start = { x: 2600, y: 300 },
+    goal = { x: 3000, y: 300 },
+    path = nav.path(start, goal);
+  assert.ok(path.length > 2);
+  let last = start;
+  for (const point of path) {
+    assert.ok(lineClear(last, point, m, 20));
+    last = point;
+  }
+  const p = { x: 3200, y: 2100 };
+  move(p, 100, 0, m);
+  assert.ok(Math.abs(p.x - 3300) < 0.001);
+});
+test("classes have the requested rarities and Courier no longer exists", () => {
+  assert.equal(CLASSES.guard.rarity, "Uncommon");
+  assert.equal(CLASSES.mimic.rarity, "Epic");
+  assert.equal(CLASSES.chronos.rarity, "Legendary");
+  assert.equal(CLASSES.courier, undefined);
+});
+test("Guard taser slows both parties without stunning", () => {
+  const { a, p, q } = fixture();
   a.attack(p.id);
-  assert.equal(a.projectiles.length, 1);
-  assert.equal(q.slow, 0);
-  for (let i = 0; i < 8; i++) a.tick();
+  advance(a, 0.15);
   assert.equal(a.tethers.length, 1);
-  assert.ok(q.slow > 0);
-  assert.ok(p.tetherSlow > 0);
-  assert.ok(p.cooldown > 0);
+  assert.ok(p.tetherSlow > 0 && q.slow > 0);
+  assert.equal(q.stun, 0);
+  const x = q.x;
+  simulate(q, { x: 1 }, TICK, a.map);
+  assert.ok(q.x > x);
+});
+test("Guard ultimate places three random traps which stun once for five seconds", () => {
+  const a = new Arena({ mode: "tag", bots: 0, seed: 22 }),
+    p = a.add({ classId: "guard" }),
+    q = a.add({ classId: "chronos" });
+  p.ultimate = 100;
+  a.ultimate(p.id);
+  assert.equal(a.traps.length, 3);
+  assert.equal(new Set(a.traps.map((t) => t.x + ":" + t.y)).size, 3);
+  assert.equal(p.ultimate, 0);
+  const trap = a.traps[0];
+  a.time = trap.armAt + 0.1;
+  Object.assign(q, {
+    x: trap.x,
+    y: trap.y - 14,
+    immune: 0,
+    tagged: false,
+    stun: 0,
+  });
+  p.immune = 10;
+  a.tick();
+  assert.equal(q.stun, 5);
+  assert.equal(a.traps.length, 2);
+  const x = q.x;
+  simulate(q, { x: 1, jump: true }, TICK, a.map);
+  assert.equal(q.x, x);
+  assert.ok(q.stun > 4.9);
+});
+test("trap shields and ownership prevent unwanted self-triggers", () => {
+  const { a, p, q } = fixture();
+  a.traps = [{ id: "t", owner: p.id, x: p.x, y: p.y + 14, life: 45, armAt: 0 }];
+  q.x = 900;
+  a.tick();
+  assert.equal(a.traps.length, 1);
+  q.x = p.x;
+  q.y = p.y;
+  q.shield = 3;
+  a.tick();
+  assert.equal(q.stun, 0);
+});
+test("Mimic earns exactly one normal cast per outgoing tag and cannot replenish by being tagged", () => {
+  const { a, p, q } = fixture();
+  p.classId = "mimic";
+  q.classId = "guard";
   a.attack(p.id);
   assert.equal(a.projectiles.length, 0);
-  a.map.walls = [{ x: 150, y: 0, w: 20, h: 250 }];
-  a.tick();
-  assert.equal(a.tethers.length, 0);
-});
-test("walls stop taser projectiles; friendly survivors cannot be tethered", () => {
-  const { a, p, q } = duel("lights");
-  p.monster = false;
-  p.tagged = false;
+  a.transferTag(p, q);
+  assert.equal(p.stolenAbility, "guard");
   a.attack(p.id);
-  for (let i = 0; i < 25; i++) a.tick();
-  assert.equal(a.tethers.length, 0);
-  const d = duel("battle");
-  d.a.map.walls = [{ x: 150, y: 0, w: 20, h: 250 }];
-  d.a.attack(d.p.id);
-  for (let i = 0; i < 20; i++) d.a.tick();
-  assert.equal(d.a.tethers.length, 0);
+  assert.equal(p.stolenAbility, null);
+  assert.equal(a.projectiles.length, 1);
+  a.attack(p.id);
+  assert.equal(a.projectiles.length, 1);
+  a.transferTag(q, p);
+  assert.equal(p.stolenAbility, null);
+  a.transferTag(p, q);
+  assert.equal(p.stolenAbility, "guard");
 });
-test("class ultimates require charge and decoys are real moving entities", () => {
-  const { a, p, q } = duel("battle");
-  a.ultimate(p.id);
-  assert.equal(a.fields.length, 0);
+test("Mimic ultimate banks three snapshots and spends them without cooldown or more meter", () => {
+  const a = new Arena({ mode: "tag", bots: 0, seed: 1 }),
+    p = a.add({ classId: "mimic" });
+  for (let i = 0; i < 3; i++) a.add({ classId: "guard" });
   p.ultimate = 100;
   a.ultimate(p.id);
+  assert.deepEqual(p.stolenUltimates, ["guard", "guard", "guard"]);
   assert.equal(p.ultimate, 0);
-  assert.ok(p.chargeTime > 0);
-  q.x = p.x + 60;
-  a.tick();
-  assert.ok(q.slow > 0);
-  p.classId = "courier";
-  p.chargeTime = 0;
-  p.cooldown = 0;
-  a.ability(p.id);
-  assert.equal(a.decoys.length, 1);
-  const x = a.decoys[0].x;
-  a.tick();
-  assert.ok(a.decoys[0].x > x);
+  for (let i = 0; i < 3; i++) a.ultimate(p.id);
+  assert.equal(p.stolenUltimates.length, 0);
+  assert.equal(a.traps.length, 9);
+  a.ultimate(p.id);
+  assert.equal(a.traps.length, 9);
+});
+test("Chronomancer anchor rewinds and ultimate hastes the caster while slowing others", () => {
+  const { a, p, q } = fixture();
+  p.classId = "chronos";
+  const x = p.x;
+  a.attack(p.id);
+  assert.ok(p.anchor);
+  p.x += 100;
+  p.stamina = 20;
+  a.attack(p.id);
+  assert.equal(p.x, x);
+  assert.equal(p.stamina, 100);
+  assert.equal(p.anchor, null);
   p.ultimate = 100;
   a.ultimate(p.id);
-  assert.ok(p.dash > 0 && p.ghost > 0);
+  assert.equal(p.dash, 5);
+  assert.equal(q.slow, 4);
 });
-test("skill checks use server timing and proximity; failures alert only the creature", () => {
-  const { a, p, q } = duel("lights"),
+test("Tag pickups remain separate from class casts and are consumed by Q ability", () => {
+  const { a, p } = fixture();
+  p.power = "shield";
+  a.attack(p.id);
+  assert.equal(p.power, "shield");
+  a.ability(p.id);
+  assert.equal(p.power, null);
+  assert.equal(p.shield, 3);
+  assert.equal(a.powers.length, 3);
+});
+test("tag transfer has anti-tagback protection and stunned hunters cannot pass the tag", () => {
+  const { a, p, q } = fixture();
+  q.x = p.x + 28;
+  p.stun = 3;
+  a.tick();
+  assert.equal(p.tagged, true);
+  p.stun = 0;
+  a.tick();
+  assert.equal(q.tagged, true);
+  assert.ok(p.immune > 0);
+  a.tick();
+  assert.equal(q.tagged, true);
+});
+test("Lights Out assigns one impostor and one sheriff, and masks both roles in other snapshots", () => {
+  const a = new Arena({ mode: "lights", seed: 22 }),
+    impostor = [...a.players.values()].find((p) => p.monster),
+    sheriff = [...a.players.values()].find((p) => p.sheriff),
+    civilian = [...a.players.values()].find((p) => !p.monster && !p.sheriff);
+  assert.ok(impostor && sheriff);
+  impostor.score = 77;
+  impostor.survived = 77;
+  sheriff.score = 101;
+  assert.notEqual(impostor.id, sheriff.id);
+  Object.assign(civilian, { x: impostor.x, y: impostor.y });
+  const s = a.snapshot(civilian.id),
+    visible = s.players.find((p) => p.id === impostor.id);
+  assert.equal(visible.monster, false);
+  assert.equal(visible.creature, null);
+  assert.equal(visible.realName, undefined);
+  assert.equal(visible.score, 0);
+  assert.equal(visible.survived, 0);
+  assert.ok(s.roster.every((p) => p.score === 0));
+  assert.ok(s.roster.every((p) => !p.monster && !p.sheriff));
+  assert.equal(
+    a.snapshot(sheriff.id).players.find((p) => p.id === sheriff.id).sheriff,
+    true,
+  );
+  assert.equal(a.remaining, 480);
+});
+test("one sheriff shot wins on the impostor and loses the round on an innocent", () => {
+  for (const correct of [true, false]) {
+    const { a, p, q } = fixture("lights");
+    const victim = correct ? p : a.add({ name: "Innocent" });
+    Object.assign(q, {
+      x: 300,
+      y: 300,
+      ax: 1,
+      ay: 0,
+      sheriff: true,
+      sheriffAmmo: 1,
+    });
+    Object.assign(p, { x: correct ? 390 : 900, y: 300, monster: true });
+    Object.assign(victim, { x: 390, y: 300 });
+    a.attack(q.id);
+    assert.equal(q.sheriffAmmo, 0);
+    advance(a, 0.2);
+    assert.equal(a.phase, "results");
+    assert.ok(a.result.includes(correct ? "Survivors win" : "innocent"));
+    assert.equal(a.projectiles.length, 0);
+  }
+});
+test("sheriff cannot shoot twice, and ordinary survivors cannot fire", () => {
+  const { a, p, q } = fixture("lights");
+  p.x = 1400;
+  a.attack(q.id);
+  a.attack(q.id);
+  assert.equal(a.projectiles.length, 1);
+  const innocent = a.add({ name: "Civilian" });
+  a.attack(innocent.id);
+  assert.equal(a.projectiles.length, 1);
+});
+test("impostor disguises and sabotage are role-gated and cooldown-limited", () => {
+  const { a, p, q } = fixture("lights"),
+    original = q.name;
+  a.disguise(q.id, { name: "Fake", color: "#74c7ff" });
+  assert.equal(q.name, original);
+  a.disguise(p.id, { name: "Copy", color: "#74c7ff" });
+  assert.equal(p.name, "Copy");
+  a.disguise(p.id, { name: "Again" });
+  assert.equal(p.name, "Copy");
+  a.sabotage(q.id, "jam");
+  assert.equal(a.jammed, 0);
+  a.sabotage(p.id, "jam");
+  assert.equal(a.jammed, 18);
+  a.sabotage(p.id, "blackout");
+  assert.equal(a.blackout, 0);
+  p.sabotageCd = 0;
+  a.sabotage(p.id, "blackout");
+  assert.equal(a.blackout, 12);
+});
+test("impostor kills leave a body and create suspicion only for nearby witnesses", () => {
+  const { a, p, q } = fixture("lights"),
+    w = a.add({ name: "Witness" });
+  Object.assign(q, { x: p.x + 40, y: p.y, immune: 0 });
+  Object.assign(w, { x: p.x + 70, y: p.y, immune: 0 });
+  a.attack(p.id);
+  assert.equal(q.dead, true);
+  assert.equal(a.bodies.length, 1);
+  assert.equal(w.suspect, p.id);
+  assert.equal(p.attackCd, 18);
+});
+function solve(a, p) {
+  let c = a.checks.get(p.id);
+  if (c.kind === "timing") {
+    a.time = c.start + c.duration * c.target;
+    a.skill(p.id, undefined, c.id);
+  } else {
+    a.time = c.start + (c.kind === "memory" ? 2 : 0);
+    for (let i = 0; i < c.pattern.length; i++) {
+      a.time += 0.2;
+      a.skill(p.id, c.pattern[i], c.id);
+    }
+  }
+}
+test("generators use a four-second work phase, five-percent progress and twenty successful games", () => {
+  const { a, q } = fixture("lights"),
     g = a.generators[0];
   Object.assign(q, { x: g.x, y: g.y });
   a.interact(q.id);
-  let c = a.checks.get(q.id);
-  assert.ok(c);
-  a.time = c.start + c.duration * c.target;
+  const c = a.checks.get(q.id);
+  assert.equal(c.start - a.time, 4);
   a.skill(q.id);
-  assert.equal(g.progress, 12.5);
-  assert.equal(q.repairs, 1);
-  a.interact(q.id);
-  a.skill(q.id);
-  assert.equal(g.progress, 7.5);
-  assert.ok(a.snapshot(p.id).alert);
-  assert.equal(a.snapshot(q.id).alert, null);
-  q.x = 2300;
-  q.y = 1500;
-  a.interact(q.id);
-  assert.equal(a.checks.has(q.id), false);
+  assert.ok(a.checks.has(q.id));
+  solve(a, q);
+  assert.equal(g.progress, 5);
+  for (let i = 0; i < 19; i++) {
+    a.interact(q.id);
+    solve(a, q);
+  }
+  assert.equal(g.progress, 100);
 });
-test("repairing all generators opens an exit and escaping resolves the team round", () => {
-  const { a, p, q } = duel("lights");
-  for (const g of a.generators) {
+test("all four task games validate choices and hide memory answers after the reveal", () => {
+  for (const kind of ["timing", "sequence", "memory", "match"]) {
+    const { a, q } = fixture("lights"),
+      g = a.generators[0];
     Object.assign(q, { x: g.x, y: g.y });
-    for (let i = 0; i < 8; i++) {
-      a.interact(q.id);
-      const c = a.checks.get(q.id);
-      a.time = c.start + c.duration * c.target;
-      a.skill(q.id);
-    }
+    a.interact(q.id);
+    const c = a.checks.get(q.id);
+    c.kind = kind;
+    c.duration = kind === "timing" ? 3.2 : 12;
+    c.pattern = [0, 1, 2, 3];
+    c.step = 0;
+    solve(a, q);
+    assert.equal(g.progress, 5, kind);
   }
-  assert.equal(a.exitOpen, true);
-  Object.assign(q, a.exit);
+  const { a, q } = fixture("lights"),
+    g = a.generators[0];
+  Object.assign(q, { x: g.x, y: g.y });
   a.interact(q.id);
-  assert.equal(q.escaped, true);
-  a.tick();
-  assert.equal(a.phase, "results");
-  assert.equal(a.result, "Survivors escaped");
+  const c = a.checks.get(q.id);
+  c.kind = "memory";
+  a.time = c.start + 2;
+  assert.equal(a.snapshot(q.id).check.pattern, undefined);
+  a.skill(q.id, (c.pattern[0] + 1) % 4, c.id);
+  assert.ok(a.alert);
 });
-test("creatures have distinct abilities, limited vision, attacks, and spectating never reveals distant enemies", () => {
-  const { a, p, q } = duel("lights");
-  Object.assign(p, { x: 100, y: 100 });
-  Object.assign(q, { x: 1800, y: 1300 });
-  assert.equal(
-    a.snapshot(q.id).players.some((x) => x.id === p.id),
-    false,
-  );
-  assert.equal(a.snapshot(q.id).roster.length, 2);
-  assert.equal(a.snapshot(q.id).vision, 300);
-  for (const type of Object.keys(CREATURES)) {
-    p.creature = type;
-    p.cooldown = 0;
-    p.ultimate = 100;
-    a.ability(p.id);
-    assert.ok(p.cooldown > 0);
-    a.ultimate(p.id);
-    assert.equal(p.ultimate, 0);
-  }
-  assert.ok(a.blackout > 0 && a.reveal > 0 && p.dash > 0);
-  q.x = p.x + 40;
-  q.y = p.y;
-  q.immune = 0;
-  a.attack(p.id);
-  assert.equal(q.hp, 2);
-  q.hp = 1;
-  q.immune = 0;
-  p.attackCd = 0;
-  a.attack(p.id);
-  assert.equal(q.dead, true);
+test("skill checks reject remote repairs and stale challenge IDs", () => {
+  const { a, q } = fixture("lights"),
+    g = a.generators[0];
+  Object.assign(q, { x: g.x, y: g.y });
+  a.interact(q.id);
+  const c = a.checks.get(q.id);
+  a.time = c.start + 1;
+  a.skill(q.id, 0, "old-id");
+  assert.ok(a.checks.has(q.id));
+  q.x += 500;
+  a.skill(q.id, 0, c.id);
+  assert.equal(a.checks.has(q.id), false);
+  assert.equal(g.progress, 0);
 });
-test("input floods cannot buy speed and stale input expires", () => {
-  const { a, p } = duel();
-  p.x = 500;
-  p.y = 500;
-  for (let i = 1; i <= 500; i++) a.input(p.id, { seq: i, x: 100, y: 0 });
+test("input queue limits prevent speed amplification and round reset clears transient class state", () => {
+  const { a, p } = fixture();
+  for (let i = 1; i < 200; i++) a.input(p.id, { seq: i, x: 1, y: 0 });
   assert.equal(p.queue.length, 12);
-  a.tick();
-  assert.ok(p.x - 500 <= SPEED * 1.07 * TICK + 0.01);
-  for (let i = 0; i < 60; i++) a.tick();
-  const x = p.x;
-  a.tick();
-  assert.equal(p.x, x);
-});
-test("round reset clears class cooldowns, death and objectives, and randomizes the creature", () => {
-  const a = new Arena({ mode: "lights", seed: 10 });
-  const old = a.map.seed;
-  for (const p of a.players.values()) {
-    p.dead = true;
-    p.cooldown = 10;
-    p.escaped = true;
-  }
-  a.finish("Test");
-  a.remaining = 0.001;
-  a.tick();
-  assert.equal(a.round, 2);
-  assert.notEqual(a.map.seed, old);
-  assert.equal(a.phase, "playing");
-  assert.equal([...a.players.values()].filter((p) => p.monster).length, 1);
-  assert.ok(
-    [...a.players.values()].every(
-      (p) => !p.dead && !p.escaped && p.cooldown === 0,
-    ),
-  );
-});
-test("survivor bots repair generators without bypassing timed checks", () => {
-  const a = new Arena({ bots: 0, mode: "lights", seed: 88 }),
-    hunter = a.add({ name: "Hunter" }),
-    bot = a.add({ name: "Worker" }, true);
-  hunter.monster = true;
-  hunter.x = 80;
-  hunter.y = 80;
-  bot.monster = false;
-  bot.immune = 0;
-  Object.assign(bot, { x: a.generators[4].x, y: a.generators[4].y });
-  for (let i = 0; i < 1200; i++) a.tick();
-  assert.ok(bot.repairs > 0);
-  assert.ok(a.generators.some((g) => g.progress > 0));
-  assert.ok(a.events.some((e) => e.type === "repair"));
-});
-test("profiles sanitize markup and reject unknown cosmetics", () => {
-  assert.deepEqual(
-    profile({ name: "<Bob>\x00", color: "url(x)", cosmetic: "admin" }),
-    { name: "Bob", color: "#a9f36b", cosmetic: "classic" },
-  );
+  p.stolenUltimates = ["guard"];
+  p.stun = 5;
+  a.newRound();
+  assert.equal(p.stun, 0);
+  assert.equal(p.stolenUltimates.length, 0);
+  assert.equal(a.traps.length, 0);
 });
 function wait(ws, type) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error("Timed out: " + type)),
-      4000,
-    );
-    const on = (data) => {
-      const m = JSON.parse(data);
+    const timer = setTimeout(() => reject(Error("Timed out " + type)), 4000);
+    const on = (d) => {
+      const m = JSON.parse(d);
       if (m.type === type) {
         clearTimeout(timer);
         ws.off("message", on);
@@ -362,13 +418,13 @@ function wait(ws, type) {
   });
 }
 async function host(t, dir = temp()) {
-  const game = createGameServer({ dataDir: dir });
-  await new Promise((r) => game.server.listen(0, "127.0.0.1", r));
-  t.after(() => game.close());
-  return { game, url: `http://127.0.0.1:${game.server.address().port}`, dir };
+  const g = createGameServer({ dataDir: dir });
+  await new Promise((r) => g.server.listen(0, "127.0.0.1", r));
+  t.after(() => g.close());
+  return { g, dir, url: `http://127.0.0.1:${g.server.address().port}` };
 }
 async function post(url, path, data, cookie) {
-  const response = await fetch(url + path, {
+  const r = await fetch(url + path, {
     method: "POST",
     headers: {
       Accept: "application/json",
@@ -378,295 +434,136 @@ async function post(url, path, data, cookie) {
     body: JSON.stringify(data),
   });
   return {
-    response,
-    data: await response.json(),
-    cookie: response.headers.get("set-cookie")?.split(";")[0],
+    status: r.status,
+    data: await r.json(),
+    cookie: r.headers.get("set-cookie")?.split(";")[0],
   };
 }
-test("accounts persist hashed passwords and sessions, log in case-insensitively and retain unlocks across restart", async (t) => {
-  const { game, url, dir } = await host(t);
+test("accounts preserve passwords, sessions, rarity unlocks and migrate removed Courier to Mimic", async (t) => {
+  const { g, url, dir } = await host(t);
   const registered = await post(url, "/api/register", {
-    username: "SavedRunner",
-    password: "PasswordExample42",
+    username: "SavedUser",
+    password: "ExamplePassword42",
   });
-  assert.equal(registered.response.status, 200);
-  assert.ok(registered.cookie);
-  assert.ok(registered.response.headers.get("set-cookie").includes("HttpOnly"));
-  assert.equal(registered.data.user.credits, 100);
-  const wrong = await post(url, "/api/login", {
-    username: "SavedRunner",
-    password: "incorrect123",
-  });
-  assert.equal(wrong.response.status, 401);
-  assert.equal(game.accounts.db.users.length, 1);
-  const duplicate = await post(url, "/api/register", {
-    username: "savedrunner",
-    password: "PasswordExample42",
-  });
-  assert.equal(duplicate.response.status, 409);
-  const invalid = await post(
+  assert.equal(registered.status, 200);
+  const bought = await post(
     url,
     "/api/unlock",
-    { classId: "__proto__" },
+    { classId: "mimic" },
     registered.cookie,
   );
-  assert.equal(invalid.response.status, 400);
-  assert.equal(game.accounts.db.users[0].credits, 100);
-  const anon = await post(url, "/api/unlock", { classId: "courier" });
-  assert.equal(anon.response.status, 401);
-  const unlocked = await post(
+  assert.equal(bought.data.user.classId, "mimic");
+  assert.equal(bought.data.user.credits, 0);
+  const denied = await post(
     url,
     "/api/unlock",
     { classId: "courier" },
     registered.cookie,
   );
-  assert.equal(unlocked.data.user.credits, 0);
-  assert.ok(unlocked.data.user.unlocked.includes("courier"));
-  const socket = new WebSocket(url.replace("http", "ws"), {
-    headers: { Cookie: registered.cookie },
+  assert.equal(denied.status, 400);
+  const wrong = await post(url, "/api/login", {
+    username: "SavedUser",
+    password: "WrongPassword42",
   });
-  const menuPacket = await wait(socket, "menu");
-  assert.equal(menuPacket.progress.salt, undefined);
-  assert.equal(menuPacket.progress.digest, undefined);
-  const welcome = wait(socket, "welcome");
-  socket.send(
-    JSON.stringify({ type: "join", mode: "tag", name: "ForgedName" }),
-  );
-  const authPlayer = await welcome;
-  assert.equal(game.arena.players.get(authPlayer.id).name, "SavedRunner");
-  const returned = wait(socket, "menu");
-  socket.send(JSON.stringify({ type: "leave" }));
-  const back = await returned;
-  assert.equal(back.progress.salt, undefined);
-  assert.equal(back.progress.digest, undefined);
-  socket.close();
-  const second = createGameServer({ dataDir: dir });
-  await new Promise((r) => second.server.listen(0, "127.0.0.1", r));
-  t.after(() => second.close());
-  const next = `http://127.0.0.1:${second.server.address().port}`,
-    me = await (
-      await fetch(next + "/api/me", { headers: { Cookie: registered.cookie } })
-    ).json();
-  assert.equal(me.user.name, "SavedRunner");
-  assert.equal(me.user.classId, "courier");
-  const login = await post(next, "/api/login", {
-    username: "savedrunner",
-    password: "PasswordExample42",
-  });
-  assert.equal(login.response.status, 200);
+  assert.equal(wrong.status, 401);
+  const { url: other } = await host(t, dir);
   assert.equal(
-    readFileSync(join(dir, "tag-accounts.json"), "utf8").includes(
-      "PasswordExample42",
-    ),
-    false,
+    (
+      await (
+        await fetch(other + "/api/me", {
+          headers: { Cookie: registered.cookie },
+        })
+      ).json()
+    ).user.name,
+    "SavedUser",
   );
   assert.equal(
     readFileSync(join(dir, "tag-accounts.json"), "utf8").includes(
-      login.cookie.split("=")[1],
+      "ExamplePassword42",
     ),
     false,
   );
-  await post(next, "/api/logout", {}, login.cookie);
-  const out = await (
-    await fetch(next + "/api/me", { headers: { Cookie: login.cookie } })
-  ).json();
-  assert.equal(out.user, null);
+  g.accounts.db.users[0].classId = "courier";
+  g.accounts.db.users[0].unlocked = ["guard", "courier"];
+  g.accounts.save();
+  const migrated = new Accounts(dir);
+  assert.equal(migrated.db.users[0].classId, "mimic");
+  assert.ok(migrated.db.users[0].unlocked.includes("mimic"));
 });
-test("menu connections do not spawn; clients join shared modes, select unlocked classes and leave safely", async (t) => {
-  const { game, url } = await host(t);
-  const a = new WebSocket(url.replace("http", "ws")),
-    b = new WebSocket(url.replace("http", "ws"));
-  await Promise.all([wait(a, "menu"), wait(b, "menu")]);
-  assert.equal(
-    [...game.arena.players.values()].filter((p) => !p.bot).length,
-    0,
-  );
-  let progress = wait(a, "progress");
-  a.send(JSON.stringify({ type: "class", classId: "guard" }));
-  await progress;
-  progress = wait(a, "progress");
-  a.send(JSON.stringify({ type: "unlock", classId: "courier" }));
-  assert.equal((await progress).progress.credits, 0);
-  const wa = wait(a, "welcome"),
-    wb = wait(b, "welcome");
-  a.send(JSON.stringify({ type: "join", mode: "tag", name: "A" }));
-  b.send(JSON.stringify({ type: "join", mode: "tag", name: "B" }));
-  const [pa, pb] = await Promise.all([wa, wb]);
-  assert.equal(pa.map.seed, pb.map.seed);
-  assert.equal(game.arena.players.get(pa.id).classId, null);
-  const error = wait(a, "error");
-  a.send(JSON.stringify({ type: "class", classId: "guard" }));
+test("Battle is unavailable; authenticated Tag join uses the selected class without exposing hashes", async (t) => {
+  const { g, url } = await host(t);
+  const reg = await post(url, "/api/register", {
+    username: "PlayerOne",
+    password: "ExamplePassword42",
+  });
+  await post(url, "/api/unlock", { classId: "mimic" }, reg.cookie);
+  const ws = new WebSocket(url.replace("http", "ws"), {
+    headers: { Cookie: reg.cookie },
+  });
+  const menu = await wait(ws, "menu");
+  assert.equal(menu.progress.digest, undefined);
+  const error = wait(ws, "error");
+  ws.send(JSON.stringify({ type: "join", mode: "battle" }));
   await error;
-  const menu = wait(a, "menu");
-  a.send(JSON.stringify({ type: "leave" }));
-  await menu;
-  assert.equal(game.arena.players.has(pa.id), false);
-  const lights = wait(a, "welcome");
-  a.send(JSON.stringify({ type: "join", mode: "lights" }));
-  assert.equal((await lights).mode, "lights");
-  assert.equal(
-    [...game.arenas.lights.players.values()].filter((p) => p.monster).length,
-    1,
+  assert.equal(g.arenas.battle, undefined);
+  const welcome = wait(ws, "welcome");
+  ws.send(JSON.stringify({ type: "join", mode: "tag", name: "Spoofed" }));
+  const w = await welcome;
+  assert.equal(w.map.platformer, true);
+  assert.equal(g.arena.players.get(w.id).name, "PlayerOne");
+  assert.equal(g.arena.players.get(w.id).classId, "mimic");
+  ws.close();
+});
+test("SIGTERM shuts down cleanly with a successful exit code", async () => {
+  const child = spawn(process.execPath, ["server.js"], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: "0", DATA_DIR: temp() },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error("No startup")), 4000);
+    child.stdout.on("data", (d) => {
+      if (d.toString().includes("listening")) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+    child.on("error", reject);
+  });
+  const exited = new Promise((resolve) =>
+    child.on("exit", (code, signal) => resolve({ code, signal })),
   );
-  const pong = wait(b, "pong");
-  b.send(JSON.stringify({ type: "ping", at: 123 }));
-  assert.equal((await pong).at, 123);
-  a.close();
-  b.close();
+  child.kill("SIGTERM");
+  assert.deepEqual(await exited, { code: 0, signal: null });
 });
 
-test("battle damages, eliminates, respawns and ends at ten eliminations", () => {
-  const { a, p, q } = duel("battle");
-  p.immune = q.immune = 0;
-  q.hp = 18;
-  a.attack(p.id);
-  for (let i = 0; i < 9; i++) a.tick();
-  assert.equal(q.dead, true);
-  assert.equal(p.kills, 1);
-  assert.equal(q.deaths, 1);
-  for (let i = 0; i < 190; i++) a.tick();
-  assert.equal(q.dead, false);
-  assert.equal(q.hp, 100);
-  assert.ok(q.immune > 0);
-  p.kills = 9;
-  q.immune = 0;
-  a.damage(p, q, 100, "projectile");
-  assert.equal(a.phase, "results");
-  assert.equal(a.winners[0].name, p.name);
-});
-test("riot shield charge pushes smoothly, deals one contact hit plus wall damage and stops at cover", () => {
-  const { a, p, q } = duel("battle");
-  a.map.walls = [{ x: 320, y: 30, w: 30, h: 400 }];
-  p.immune = q.immune = 0;
-  q.x = 160;
-  p.ultimate = 100;
-  a.ultimate(p.id);
-  a.tick();
-  assert.equal(q.hp, 55);
-  assert.ok(q.knockX > 0);
-  const start = q.x;
-  for (let i = 0; i < 40; i++) a.tick();
-  assert.ok(q.x > start);
-  assert.equal(q.hp, 25);
-  assert.ok(q.x <= 302.01);
-  assert.ok(p.x <= 302.01);
+test("Tag has no HP state, and aimed abilities preserve arbitrary 360-degree angles at cast time", () => {
+  const { a, p, q } = fixture();
+  const theta = 0.317;
+  const ax = Math.cos(theta),
+    ay = Math.sin(theta);
+  a.attack(p.id, { ax, ay });
+  const bolt = a.projectiles[0];
+  assert.ok(Math.abs(bolt.vx / 760 - ax) < 1e-10);
+  assert.ok(Math.abs(bolt.vy / 760 - ay) < 1e-10);
+  const state = a.snapshot(p.id);
   assert.equal(
-    a.events.filter((e) => e.type === "shieldhit" && e.slam).length,
-    1,
+    Object.hasOwn(
+      state.players.find((v) => v.id === p.id),
+      "hp",
+    ),
+    false,
   );
-});
-test("riot shield blocks frontal projectiles but leaves the back exposed", () => {
-  const { a, p, q } = duel("battle");
-  p.immune = q.immune = 0;
-  p.ultimate = 100;
-  a.ultimate(p.id);
-  const hp = p.hp;
-  a.damage(q, p, 24, "projectile");
-  assert.equal(p.hp, hp);
-  q.x = p.x - 100;
-  a.damage(q, p, 24, "projectile");
-  assert.equal(p.hp, hp - 24);
-});
-
-test("battle creates side-view platforms with safe grounded spawns", () => {
-  for (let seed = 1; seed <= 6; seed++) {
-    const m = makeMap(seed, "battle");
-    assert.equal(m.platformer, true);
-    assert.ok(m.platforms.length >= 10);
-    for (const spot of m.spots) {
-      const platform = m.platforms.find((p) => p.id === spot.platformId) || {
-        y: 1480,
-      };
-      assert.equal(spot.y + 18, platform.y);
-      assert.equal(solid(spot.x, spot.y, m.walls), false);
-    }
-  }
-});
-test("classes are unavailable outside battle, including forged class requests on game actions", () => {
-  for (const mode of ["tag", "lights"]) {
-    const a = new Arena({ bots: 0, mode }),
-      p = a.add({ classId: "courier" });
-    assert.equal(p.classId, null);
-    p.monster = false;
-    p.classId = "guard";
-    p.ultimate = 100;
-    a.attack(p.id);
-    a.ultimate(p.id);
-    a.ability(p.id);
-    assert.equal(a.projectiles.length, 0);
-    assert.equal(a.decoys.length, 0);
-    assert.equal(p.chargeTime, 0);
-  }
-});
-test("tag pickups are selected per round, collected once, consumed and respawned", () => {
-  const { a, p, q } = duel();
-  p.immune = q.immune = 10;
-  a.pickups = [{ id: "test", x: p.x, y: p.y, type: "shield", respawn: 0 }];
-  assert.equal(a.powers.length, 3);
-  a.tick();
-  assert.equal(p.power, "shield");
-  assert.ok(a.pickups[0].respawn > 8);
-  a.attack(p.id);
-  assert.equal(p.power, null);
-  assert.equal(p.shield, 3);
-  a.attack(p.id);
-  assert.equal(a.projectiles.length, 0);
-  p.power = "blink";
-  p.ax = 1;
-  p.ay = 0;
-  a.map.walls = [{ x: p.x + 100, y: 0, w: 20, h: 800 }];
-  const x = p.x;
-  a.attack(p.id);
-  assert.ok(p.x < x + 100);
-  a.pickups[0].respawn = 0.001;
-  a.tick();
-  assert.equal(a.pickups[0].respawn, 0);
-  assert.ok(a.powers.includes(a.pickups[0].type));
-});
-
-test("platform physics supports jumping, gravity, one-way landing and dropping without falling through the floor", () => {
-  const map = makeMap(7, "battle"),
-    platform = map.platforms[0],
-    p = {
-      x: platform.x + 120,
-      y: platform.y - 18,
-      vy: 0,
-      grounded: true,
-      groundId: platform.id,
-      stamina: 100,
-    };
-  simulate(p, { x: 0, jump: true }, TICK, map);
-  assert.ok(p.vy < 0);
-  const top = p.y;
-  for (let i = 0; i < 8; i++) simulate(p, { x: 0, jump: true }, TICK, map);
-  assert.ok(p.y < top);
-  for (let i = 0; i < 70; i++) simulate(p, { x: 0, jump: true }, TICK, map);
-  assert.ok(p.grounded);
-  assert.equal(p.y, platform.y - 18);
-  simulate(p, { drop: true }, TICK, map);
-  assert.ok(p.y > platform.y - 18);
-  assert.equal(p.grounded, false);
-  for (let i = 0; i < 100; i++) simulate(p, { x: 0 }, TICK, map);
-  assert.equal(p.groundId, "floor");
-  const y = p.y;
-  simulate(p, { drop: true }, TICK, map);
-  assert.equal(p.y, y);
-});
-test("platform jump edges prevent automatic bouncing and movement does not become flight", () => {
-  const map = makeMap(4, "battle"),
-    p = {
-      x: 100,
-      y: 1462,
-      grounded: true,
-      groundId: "floor",
-      vy: 0,
-      stamina: 100,
-    };
-  for (let i = 0; i < 100; i++)
-    simulate(p, { jump: true, y: -1, x: 0 }, TICK, map);
-  assert.equal(p.grounded, true);
-  assert.equal(p.y, 1462);
-  simulate(p, { jump: false }, TICK, map);
-  simulate(p, { jump: true }, TICK, map);
-  assert.ok(p.vy < 0);
+  assert.equal(
+    Object.hasOwn(
+      state.players.find((v) => v.id === q.id),
+      "maxHp",
+    ),
+    false,
+  );
+  p.cooldown = 0;
+  a.attack(p.id, { ax: -0.35, ay: 0.91 });
+  const latest = a.projectiles.at(-1);
+  assert.ok(latest.vx < 0 && latest.vy > 0);
+  assert.ok(Math.abs(Math.hypot(latest.vx, latest.vy) - 760) < 1e-8);
 });

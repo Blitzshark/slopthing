@@ -61,6 +61,20 @@ export class Accounts {
         throw Error("Invalid account store");
       this.db = db;
     }
+    let migrated = false;
+    for (const u of this.db.users) {
+      if (u.classId === "courier") {
+        u.classId = "mimic";
+        migrated = true;
+      }
+      if (u.unlocked?.includes("courier")) {
+        u.unlocked = [
+          ...new Set(u.unlocked.map((c) => (c === "courier" ? "mimic" : c))),
+        ];
+        migrated = true;
+      }
+    }
+    if (migrated) this.save();
     this.attempts = new Map();
   }
   save() {

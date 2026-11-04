@@ -1,6 +1,6 @@
 import { CLASSES } from "./shared.js";
 const $ = (id) => document.getElementById(id);
-let mode = "battle",
+let mode = "tag",
   progress = { credits: 100, unlocked: ["guard"], classId: "guard" },
   user = null,
   ready = false;
@@ -8,8 +8,8 @@ function action(type, data = {}) {
   dispatchEvent(new CustomEvent("menu-action", { detail: { type, ...data } }));
 }
 function render() {
-  $("class-cards").hidden = mode !== "battle";
-  document.querySelector(".class-heading").hidden = mode !== "battle";
+  $("class-cards").hidden = mode !== "tag";
+  document.querySelector(".class-heading").hidden = mode !== "tag";
   $("nickname").disabled = !!user;
   if (user) $("nickname").value = user.name;
   $("credits").textContent = `${progress.credits ?? 100} CREDITS`;
@@ -26,13 +26,12 @@ function render() {
       card.disabled = !ready;
       const title = document.createElement("strong");
       title.textContent = c.name;
+      const rarity = document.createElement("small");
+      rarity.className = "rarity";
+      rarity.textContent = c.rarity;
+      rarity.style.color = c.color;
       const attack = document.createElement("span");
-      attack.textContent =
-        mode === "battle"
-          ? id === "guard"
-            ? "Taser · Ranged damage with a slowing tether."
-            : "Pulse shot · Ranged damage. Q deploys a moving decoy."
-          : c.attack + " · " + c.description;
+      attack.textContent = c.attack + " · " + c.description;
       const ultimate = document.createElement("span");
       ultimate.textContent = c.ultimate + " · " + c.ultimateDescription;
       const status = document.createElement("b");
@@ -41,18 +40,14 @@ function render() {
         : owned
           ? "SELECT"
           : `UNLOCK · ${c.cost} CREDITS`;
-      card.append(title, attack, ultimate, status);
+      card.append(rarity, title, attack, ultimate, status);
       card.onclick = () => action(owned ? "class" : "unlock", { classId: id });
       return card;
     }),
   );
   $("play-button").disabled = !ready;
   $("play-button").firstChild.textContent =
-    mode === "battle"
-      ? "PLAY BATTLE "
-      : mode === "tag"
-        ? "PLAY TAG "
-        : "PLAY LIGHTS OUT ";
+    mode === "tag" ? "PLAY TAG " : "PLAY LIGHTS OUT ";
 }
 function show() {
   document.body.classList.add("in-menu");
@@ -129,11 +124,9 @@ for (const button of document.querySelectorAll("[data-mode]"))
     for (const b of document.querySelectorAll("[data-mode]"))
       b.classList.toggle("selected", b === button);
     $("mode-description").textContent =
-      mode === "battle"
-        ? "A/D move, W jumps, S drops through platforms. Aim independently with the mouse or right stick. First to 10 eliminations or most after 2 minutes."
-        : mode === "tag"
-          ? "Collect random powers and avoid the tagger. Powers change every round."
-          : "Survivors: sprint, repair five generators and reach the exit. Creature: hunt survivors using two abilities. Your role is assigned each round.";
+      mode === "tag"
+        ? "A/D move, W jumps, S drops through platforms. Tag opponents to pass it on. Space uses your class; Q uses pickups; F uses your ultimate."
+        : "Long generator tasks, a disguised impostor, and one sheriff with one shot. Shooting an innocent loses the round. No voting.";
     render();
   };
 addEventListener("menu-state", ({ detail: m }) => {

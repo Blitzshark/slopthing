@@ -26,7 +26,6 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
     } else if (c) c.guest.credits += amount;
   };
   const arenas = {
-    battle: new Arena({ bots, mode: "battle", onReward: reward }),
     tag: new Arena({ bots, mode: "tag", onReward: reward }),
     lights: new Arena({ bots, mode: "lights", onReward: reward }),
   };
@@ -53,7 +52,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "TAG",
-          version: "6.4.0",
+          version: "7.0.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
@@ -147,9 +146,11 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       if (!m || typeof m !== "object") return;
       if (m.type === "join") {
         if (c.id) return;
-        const mode = ["battle", "tag", "lights"].includes(m.mode)
-          ? m.mode
-          : "battle";
+        if (m.mode !== undefined && !["tag", "lights"].includes(m.mode)) {
+          send(ws, { type: "error", message: "Mode unavailable" });
+          return;
+        }
+        const mode = m.mode === "lights" ? "lights" : "tag";
         if (
           [...clients.values()].filter((c) => c.id && c.mode === mode).length >=
           40
@@ -160,7 +161,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         c.mode = mode;
         const a = arenas[mode],
           owned = progress(c),
-          classId = mode === "battle" ? owned?.classId || "guard" : null;
+          classId = mode === "tag" ? owned?.classId || "guard" : null;
         if (![...a.players.values()].some((p) => !p.bot) && a.time > 0)
           a.newRound();
         const p = a.add({ ...m, name: user?.name || m.name, classId });
@@ -234,17 +235,28 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         const a = arenas[c.mode],
           p = a.players.get(c.id);
         if (m.type === "input") a.input(c.id, m);
-        if (m.type === "use") a.attack(c.id);
-        if (m.type === "ultimate") a.ultimate(c.id);
-        if (m.type === "ability") a.ability(c.id);
+        if (m.type === "use") a.attack(c.id, m);
+        if (m.type === "ultimate") a.ultimate(c.id, m);
+        if (m.type === "ability") a.ability(c.id, m);
         if (m.type === "interact") a.interact(c.id);
-        if (m.type === "skill") a.skill(c.id);
+        if (
+          m.type === "skill" &&
+          m.checkId === a.checks.get(c.id)?.id &&
+          m.step === a.checks.get(c.id)?.step
+        )
+          a.skill(c.id, m.choice, m.checkId);
+        if (m.type === "sabotage") a.sabotage(c.id, m.kind);
+        if (m.type === "disguise") a.disguise(c.id, m);
         if (m.type === "spectate" && p?.dead)
           p.spectateIndex = (p.spectateIndex || 0) + 1;
         if (m.type === "profile" && now - c.lastProfile > 500) {
           c.lastProfile = now;
-          if (p)
-            Object.assign(p, profile({ ...m, name: user?.name || m.name }));
+          if (p) {
+            const looks = profile({ ...m, name: user?.name || m.name });
+            Object.assign(p, looks);
+            p.realName = looks.name;
+            p.realColor = looks.color;
+          }
         }
       }
       if (m.type === "ping" && Number.isFinite(m.at))
@@ -260,7 +272,6 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
     acc = 0,
     broadcast = 0;
   const rounds = {
-    battle: arenas.battle.round,
     tag: arenas.tag.round,
     lights: arenas.lights.round,
   };
@@ -307,7 +318,21 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
   return { server, arena: arenas.tag, arenas, accounts, wss, close };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { server } = createGameServer();
+  const game = createGameServer(),
+    { server } = game;
+  let stopping = false;
+  const shutdown = async (signal) => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`Received ${signal}; closing server.`);
+    const deadline = setTimeout(() => process.exit(0), 5000);
+    deadline.unref();
+    await game.close();
+    clearTimeout(deadline);
+    process.exit(0);
+  };
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
     console.log("TAG listening on " + server.address().port),
   );

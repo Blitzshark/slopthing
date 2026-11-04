@@ -94,7 +94,23 @@
       <div class="skill-track">
         <i id="skill-zone"></i><b id="skill-cursor"></b>
       </div>
-      <small>Press interact when the marker enters the highlighted zone.</small>
+      <div id="task-instructions"></div>
+      <div id="task-pattern"></div>
+      <div id="task-buttons">
+        <button data-choice="0">1 · ●</button
+        ><button data-choice="1">2 · ▲</button
+        ><button data-choice="2">3 · ◆</button
+        ><button data-choice="3">4 · ■</button>
+      </div>
+      <small id="task-hint"
+        >Press interact when the marker enters the highlighted zone.</small
+      >
+    </div>
+    <div id="impostor-controls" hidden>
+      <strong>IMPOSTOR</strong><button id="sabotage-lights">LIGHTS</button
+      ><button id="sabotage-generators">JAM TASKS</button
+      ><button id="disguise-open">DISGUISE</button
+      ><small id="sabotage-cooldown"></small>
     </div>
     <button id="menu-return">MENU</button>
     <div class="touch" id="touch" hidden>
@@ -184,7 +200,7 @@
     </dialog>
     <section id="main-menu">
       <div class="menu-nav">
-        <div class="menu-brand">TAG<span>6.4</span></div>
+        <div class="menu-brand">TAG<span>7.0</span></div>
         <div>
           <span id="account-name">Guest</span
           ><button id="account-open">LOG IN</button
@@ -199,22 +215,16 @@
           <span id="menu-status">Connecting…</span>
         </div>
         <div class="mode-grid">
-          <button class="mode-card selected" data-mode="battle">
-            <span class="mode-art battle-art"><i></i><i></i><i></i></span
-            ><strong>Battle</strong
-            ><span>Jump, drop through platforms and fight.</span
-            ><small>PLATFORM FIGHTER · 2 MINUTES</small>
-          </button>
-          <button class="mode-card" data-mode="tag">
+          <button class="mode-card selected" data-mode="tag">
             <span class="mode-art tag-art"><i></i><i></i><i></i></span
             ><strong>Tag</strong
-            ><span>Random power pickups. Pass the tag to survive.</span
+            ><span>Platform tag with classes and random pickups.</span
             ><small>90 SECOND ROUNDS</small></button
           ><button class="mode-card" data-mode="lights">
             <span class="mode-art lights-art"><i></i><i></i></span
             ><strong>Lights Out</strong
-            ><span>Repair generators. Escape the creature.</span
-            ><small>TEAM SURVIVAL · LIMITED VISION</small>
+            ><span>Repair generators. Uncover the disguised impostor.</span
+            ><small>HIDDEN IMPOSTOR · ONE SHERIFF</small>
           </button>
         </div>
         <div class="class-heading">
@@ -224,11 +234,11 @@
         <div id="class-cards"></div>
         <div class="menu-bottom">
           <p id="mode-description">
-            Aim independently of movement. Fight with your class and respawn
-            after eliminations.
+            A/D move, W jumps, S drops through platforms. Space uses your class,
+            Q uses pickups, and F uses your ultimate.
           </p>
           <button id="play-button" class="primary-button" disabled>
-            PLAY BATTLE <span>→</span>
+            PLAY TAG <span>→</span>
           </button>
         </div>
         <p id="storage-warning" class="storage-warning" hidden>
@@ -305,6 +315,22 @@
         Your browser can save your password. Password saving depends on your
         browser settings.
       </p>
+    </dialog>
+    <dialog id="disguise-dialog">
+      <form method="dialog">
+        <div class="modal-top">
+          <h1>Disguise</h1>
+          <button class="close-button" aria-label="Close disguise">×</button>
+        </div>
+      </form>
+      <label class="field-label" for="disguise-name">Displayed name</label
+      ><input id="disguise-name" maxlength="18" autocomplete="off" />
+      <h2>COLOR</h2>
+      <div id="disguise-colors" class="color-options"></div>
+      <p class="muted">
+        Other players see this name and color. Disguise cooldown: 8 seconds.
+      </p>
+      <button id="disguise-apply" class="primary-button">APPLY DISGUISE</button>
     </dialog>
     <script type="module" src="/game.js"></script>
   </body>

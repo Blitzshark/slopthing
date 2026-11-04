@@ -76,7 +76,7 @@ let ws,
   players = [],
   roster = [],
   state = {},
-  mode = "battle",
+  mode = "tag",
   playing = false,
   aim = { x: 1, y: 0 },
   mouseAim = false,
@@ -142,7 +142,11 @@ function clearInput() {
 }
 function modalOpen() {
   return (
-    !playing || $("settings").open || $("scores").open || $("auth-dialog").open
+    !playing ||
+    $("settings").open ||
+    $("scores").open ||
+    $("auth-dialog").open ||
+    $("disguise-dialog").open
   );
 }
 function send(m) {
@@ -206,9 +210,7 @@ function connect() {
       reconnect = 0;
       buildMap();
       $("connection").hidden = true;
-      announce(
-        mode === "lights" ? "Lights Out" : mode === "battle" ? "Battle" : "Tag",
-      );
+      announce(mode === "lights" ? "Lights Out" : "Tag");
     }
     if (m.type === "map") {
       map = m.map;
@@ -291,6 +293,19 @@ function connect() {
   ws.onerror = () => ws.close();
 }
 function event(e) {
+  if (e.type === "sabotage")
+    announce(e.kind === "jam" ? "Generator sabotage" : "Lights sabotaged");
+  if (e.type === "trap") {
+    burst(e.x, e.y, "#ffad72", 20);
+    if (e.player === id) announce("Bear trap · 5 seconds");
+  }
+  if (e.type === "theft" && e.player === id)
+    announce(
+      `${e.count} ultimates stored · Press ${label(binds.ultimate)} to cast`,
+    );
+  if (e.type === "rewind" || e.type === "anchor")
+    burst(e.x, e.y, "#ffd276", 18);
+
   if (e.type === "pickup" && e.player === id) {
     tone(700, 0.08);
     burst(e.x, e.y, POWERS[e.power].color, 10);
@@ -371,17 +386,9 @@ function event(e) {
   if (e.type === "escaped") announce(e.name + " escaped");
   if (e.type === "results")
     announce(
-      mode === "battle"
-        ? (e.winners[0]?.name || "Player") +
-            " · " +
-            (e.winners[0]?.kills || 0) +
-            " eliminations"
-        : mode === "lights"
-          ? e.result
-          : (e.winners[0]?.name || "Runner") +
-            " · " +
-            (e.winners[0]?.time || 0) +
-            "s untagged",
+      mode === "lights"
+        ? e.result
+        : `${e.winners[0]?.name || "Runner"} · ${e.winners[0]?.time || 0}s untagged`,
     );
 }
 let audio;
@@ -408,15 +415,37 @@ function tone(hz, duration) {
 function usePower() {
   if (!local || local.dead || phase !== "playing" || modalOpen() || !connected)
     return;
-  send({ type: "use" });
+  local.ax = aim.x;
+  local.ay = aim.y;
+  send({ type: "use", ax: aim.x, ay: aim.y });
 }
 function interact() {
   if (!local || modalOpen()) return;
-  send({ type: state.check ? "skill" : "interact" });
+  if (state.check) {
+    if (state.check.kind === "timing") submitTask();
+  } else send({ type: "interact" });
+}
+let pendingTaskChoice = null,
+  lastTaskSentAt = -Infinity;
+function submitTask(choice) {
+  const c = state.check;
+  if (!c || modalOpen()) return;
+  const elapsed =
+    serverTime +
+    (performance.now() - receivedAt) / 1000 +
+    latency / 1000 -
+    c.start;
+  if (elapsed < 0 || (c.kind === "memory" && elapsed < 1.8)) return;
+  const age = performance.now() - lastTaskSentAt;
+  if (age < 160 || (pendingTaskChoice === c.id + ":" + c.step && age < 400))
+    return;
+  pendingTaskChoice = c.id + ":" + c.step;
+  lastTaskSentAt = performance.now();
+  send({ type: "skill", choice, checkId: c.id, step: c.step });
 }
 function useUltimate() {
   if (!local || local.dead || modalOpen()) return;
-  send({ type: "ultimate" });
+  send({ type: "ultimate", ax: aim.x, ay: aim.y });
 }
 function input() {
   if (modalOpen() || document.hidden)
@@ -441,10 +470,10 @@ function input() {
     aim.y = y / d;
   }
   return {
-    x: mode === "battle" ? Math.max(-1, Math.min(1, x)) : d > 1 ? x / d : x,
-    y: mode === "battle" ? 0 : d > 1 ? y / d : y,
-    jump: mode === "battle" && (jumpQueued || y < -0.4),
-    drop: mode === "battle" && (dropQueued || y > 0.4),
+    x: mode === "tag" ? Math.max(-1, Math.min(1, x)) : d > 1 ? x / d : x,
+    y: mode === "tag" ? 0 : d > 1 ? y / d : y,
+    jump: mode === "tag" && (jumpQueued || y < -0.4),
+    drop: mode === "tag" && (dropQueued || y > 0.4),
     sprint: keys.has(binds.sprint) || touchSprint,
     ax: aim.x,
     ay: aim.y,
@@ -453,6 +482,8 @@ function input() {
 function step() {
   if (
     (aimPointerActive || fireHeld || keys.has(binds.power)) &&
+    (local?.classId === "guard" ||
+      (local?.classId === "mimic" && local?.stolenAbility === "guard")) &&
     performance.now() - lastAimFire > 180
   ) {
     lastAimFire = performance.now();
@@ -486,21 +517,23 @@ function fillRound(c, x, y, w, h, r, color) {
   c.fill();
 }
 function buildMap() {
+  const width = map.width || WIDTH,
+    height = map.height || HEIGHT;
   const t = THEMES[map.theme],
     rng = random(map.seed ^ 98627);
   background = document.createElement("canvas");
-  background.width = WIDTH;
-  background.height = HEIGHT;
+  background.width = width;
+  background.height = height;
   const b = background.getContext("2d");
-  if (mode === "battle") {
-    const sky = b.createLinearGradient(0, 0, 0, HEIGHT);
+  if (mode === "tag") {
+    const sky = b.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, ["#152533", "#282538", "#193645"][map.theme]);
     sky.addColorStop(1, "#354851");
     b.fillStyle = sky;
-    b.fillRect(0, 0, WIDTH, HEIGHT);
+    b.fillRect(0, 0, width, height);
     for (let i = 0; i < 90; i++) {
       b.fillStyle = "#d8e8e744";
-      b.fillRect(rng() * WIDTH, rng() * 1250, 2, 2);
+      b.fillRect(rng() * width, rng() * 1250, 2, 2);
     }
     b.fillStyle = "#101f2933";
     for (let i = 0; i < 20; i++) {
@@ -516,40 +549,40 @@ function buildMap() {
         b.fillRect(x, platform.y + 7, 12, 2);
     }
     b.fillStyle = "#21343c";
-    b.fillRect(0, 1480, WIDTH, 120);
+    b.fillRect(0, 1480, width, 120);
     b.fillStyle = t.accent;
-    b.fillRect(24, 1480, WIDTH - 48, 4);
+    b.fillRect(24, 1480, width - 48, 4);
     b.fillStyle = "#627e8655";
     b.fillRect(0, 0, 24, 1480);
-    b.fillRect(WIDTH - 24, 0, 24, 1480);
-    $("map-name").textContent = "BATTLE PLATFORMS";
-    $("district").textContent = "BATTLE";
+    b.fillRect(width - 24, 0, 24, 1480);
+    $("map-name").textContent = "TAG PLATFORMS";
+    $("district").textContent = "TAG";
     return;
   }
   b.fillStyle = mode === "lights" ? "#182327" : t.ground;
-  b.fillRect(0, 0, WIDTH, HEIGHT);
+  b.fillRect(0, 0, width, height);
   b.fillStyle = mode === "lights" ? "#243135" : t.path;
   if (mode === "lights") {
-    b.fillRect(40, 725, WIDTH - 80, 130);
-    for (let x = 745; x < WIDTH; x += 760) b.fillRect(x, 60, 130, HEIGHT - 120);
+    b.fillRect(40, 725, width - 80, 130);
+    for (let x = 745; x < width; x += 760) b.fillRect(x, 60, 130, height - 120);
   } else {
-    for (let x = 65; x < WIDTH; x += 570)
-      b.fillRect(x - 30, 35, 100, HEIGHT - 70);
-    for (let y = 65; y < HEIGHT; y += 480)
-      b.fillRect(35, y - 30, WIDTH - 70, 100);
+    for (let x = 65; x < width; x += 570)
+      b.fillRect(x - 30, 35, 100, height - 70);
+    for (let y = 65; y < height; y += 480)
+      b.fillRect(35, y - 30, width - 70, 100);
   }
   b.strokeStyle = "#ffffff05";
   b.lineWidth = 1;
-  for (let x = 0; x < WIDTH; x += 40) {
+  for (let x = 0; x < width; x += 40) {
     b.beginPath();
     b.moveTo(x, 0);
-    b.lineTo(x, HEIGHT);
+    b.lineTo(x, height);
     b.stroke();
   }
-  for (let y = 0; y < HEIGHT; y += 40) {
+  for (let y = 0; y < height; y += 40) {
     b.beginPath();
     b.moveTo(0, y);
-    b.lineTo(WIDTH, y);
+    b.lineTo(width, y);
     b.stroke();
   }
   for (const z of map.zones || []) {
@@ -661,11 +694,11 @@ function buildMap() {
   }
   b.strokeStyle = t.edge + "55";
   b.lineWidth = 3;
-  rounded(b, 15, 15, WIDTH - 30, HEIGHT - 30, 18);
+  rounded(b, 15, 15, width - 30, height - 30, 18);
   b.stroke();
   for (let i = 0; i < 500; i++) {
     b.fillStyle = i % 3 ? "#ffffff06" : "#00000016";
-    b.fillRect(rng() * WIDTH, rng() * HEIGHT, 2 + rng() * 4, 2 + rng() * 3);
+    b.fillRect(rng() * width, rng() * height, 2 + rng() * 4, 2 + rng() * 3);
   }
   $("map-name").textContent =
     mode === "lights"
@@ -695,7 +728,7 @@ function burst(x, y, color, count) {
 function avatar(p, x, y, time, isMe = false) {
   const c = ctx;
   if (p.dead) return;
-  if (p.monster) {
+  if (p.monster && mode !== "lights") {
     c.fillStyle = "#03070caa";
     c.beginPath();
     c.ellipse(x, y + 16, 30, 13, 0, 0, Math.PI * 2);
@@ -778,38 +811,6 @@ function avatar(p, x, y, time, isMe = false) {
   c.beginPath();
   c.roundRect(x - 18, y - 19, 36, 36, 13);
   c.stroke();
-  if (p.chargeTime > 0) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(Math.atan2(p.chargeY, p.chargeX));
-    c.shadowColor = "#8bd8ff";
-    c.shadowBlur = 16;
-    fillRound(c, 19, -35, 14, 70, 5, "#84b8cb");
-    fillRound(c, 21, -28, 9, 56, 3, "#213f52");
-    c.strokeStyle = "#def5ff";
-    c.lineWidth = 2;
-    rounded(c, 19, -35, 14, 70, 5);
-    c.stroke();
-    c.shadowBlur = 0;
-    c.fillStyle = "#e4f5fa";
-    c.font = "bold 7px system-ui";
-    c.textAlign = "center";
-    c.rotate(-Math.PI / 2);
-    c.fillText("POLICE", 0, 29);
-    c.restore();
-  }
-  if (mode === "battle") {
-    fillRound(c, x - 20, y - 37, 40, 4, 2, "#0b1e27");
-    fillRound(
-      c,
-      x - 20,
-      y - 37,
-      (40 * Math.max(0, p.hp)) / 100,
-      4,
-      2,
-      p.hp < 30 ? "#ff8177" : "#b4ee85",
-    );
-  }
   // Visor follows the aim, independently of walking.
   const fx = p.ax ?? p.fx ?? 0,
     fy = p.ay ?? p.fy ?? 0,
@@ -888,13 +889,47 @@ function avatar(p, x, y, time, isMe = false) {
   fillRound(c, x - tw / 2 - 6, y + 32, tw + 12, 19, 5, "#0b2026bb");
   c.fillStyle = isMe ? "#edf5df" : "#b8cdc1";
   c.fillText(name, x, y + 45);
+  if (p.stun > 0) {
+    c.font = "bold 12px system-ui";
+    c.fillStyle = "#ffd276";
+    c.textAlign = "center";
+    c.fillText(`✳ ${p.stun.toFixed(1)}s`, x, y - 57);
+  }
+  if (p.classId === "chronos") {
+    c.strokeStyle = "#ffd276";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, y - 27, 8, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(x, y - 27);
+    c.lineTo(x + Math.cos(time * 2) * 6, y - 27 + Math.sin(time * 2) * 6);
+    c.stroke();
+  }
+  if (p.classId === "mimic") {
+    c.strokeStyle = "#c49bff";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x - 17, y - 14);
+    c.lineTo(x - 21, y - 30);
+    c.lineTo(x - 9, y - 19);
+    c.moveTo(x + 17, y - 14);
+    c.lineTo(x + 21, y - 30);
+    c.lineTo(x + 9, y - 19);
+    c.stroke();
+  }
   if (p.tagged) {
     c.font = "bold 8px system-ui";
     c.fillStyle = "#ffb2a3";
     c.font = "bold 13px system-ui";
     c.fillText("▼ TAGGER", x, y - 46);
   }
-  if (mode === "battle" && !p.monster) {
+  if (
+    (mode === "tag" &&
+      (p.classId === "guard" ||
+        (p.classId === "mimic" && p.stolenAbility === "guard"))) ||
+    (mode === "lights" && p.sheriff)
+  ) {
     const ax = p.ax ?? p.fx ?? 1,
       ay = p.ay ?? p.fy ?? 0;
     c.strokeStyle = p.classId === "guard" ? "#9bdcff" : "#d3e5a6";
@@ -933,7 +968,7 @@ function remoteAt(h, t) {
 }
 function draw(dt, now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = mode === "battle" ? "#21343c" : "#14252c";
+  ctx.fillStyle = mode === "tag" ? "#21343c" : "#14252c";
   ctx.fillRect(0, 0, screenW, screenH);
   if (!map || !background) return;
   const t = now / 1000;
@@ -951,21 +986,11 @@ function draw(dt, now) {
   }
   const halfW = screenW / zoom / 2,
     halfH = screenH / zoom / 2;
-  if (mode === "battle")
+  if (mode === "tag")
     camera.x =
       halfW > WIDTH / 2
         ? WIDTH / 2
         : Math.max(halfW, Math.min(WIDTH - halfW, camera.x));
-  if (mode === "tag") {
-    camera.x =
-      halfW > WIDTH / 2
-        ? WIDTH / 2
-        : Math.max(halfW, Math.min(WIDTH - halfW, camera.x));
-    camera.y =
-      halfH > HEIGHT / 2
-        ? HEIGHT / 2
-        : Math.max(halfH, Math.min(HEIGHT - halfH, camera.y));
-  }
   ctx.translate(screenW / 2, screenH / 2);
   ctx.scale(zoom, zoom);
   ctx.translate(-camera.x, -camera.y);
@@ -1029,21 +1054,6 @@ function draw(dt, now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (mode === "lights") drawDarkness(followed || local);
   else if (mode === "tag") drawTaggerArrow();
-  if (mode === "battle" && local?.dead && phase === "playing") {
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#f0f2df";
-    ctx.font = "600 22px system-ui";
-    ctx.fillText(
-      "Respawning in " +
-        Math.max(
-          0,
-          Math.ceil(local.respawnAt - serverTime - (now - receivedAt) / 1000),
-        ) +
-        "s",
-      screenW / 2,
-      screenH / 2 - 70,
-    );
-  }
   drawSkill(now);
   if (phase === "results") {
     ctx.fillStyle = "#091c2490";
@@ -1127,26 +1137,23 @@ function row(p, full = false) {
     tags.textContent =
       mode === "lights"
         ? p.monster
-          ? "CREATURE"
+          ? "IMPOSTOR"
           : p.dead
             ? "OUT"
             : "ALIVE"
-        : mode === "battle"
-          ? p.kills
-          : p.tags;
+        : p.tags;
     el.append(tags);
   }
   const value = document.createElement("span");
   value.className = (p.tagged || p.monster) && !full ? "tag-label" : "value";
   value.textContent =
-    !full && p.tagged ? "TAGGER" : !full && p.monster ? "CREATURE" : p.score;
+    !full && p.tagged ? "TAGGER" : !full && p.monster ? "IMPOSTOR" : p.score;
   el.append(value);
   return el;
 }
 function hud(now) {
   if (!playing) return;
   const self = players.find((p) => p.id === id),
-    humans = roster.filter((p) => !p.bot).length,
     seconds = Math.max(
       0,
       Math.ceil(
@@ -1160,122 +1167,160 @@ function hud(now) {
       ? "NEXT ROUND"
       : mode === "lights"
         ? "LIGHTS OUT"
-        : mode === "battle"
-          ? "BATTLE"
-          : "TAG";
+        : "TAG";
   $("round-label").textContent = `ROUND ${round}`;
-
   $("ping").textContent = `${latency || "—"} ms`;
   document.querySelector(".score-head").children[1].textContent =
-    mode === "lights" ? "STATUS" : mode === "battle" ? "ELIMS" : "TAGS";
-  const sorted = [...roster].sort((a, b) => b.score - a.score);
+    mode === "lights" ? "STATUS" : "TAGS";
   if ($("scores").open)
-    $("score-list").replaceChildren(...sorted.map((p) => row(p, true)));
-  $("round-powers").replaceChildren();
+    $("score-list").replaceChildren(
+      ...[...roster].sort((a, b) => b.score - a.score).map((p) => row(p, true)),
+    );
+  const info = self?.monster
+    ? CREATURES[self.creature]
+    : CLASSES[self?.classId || "guard"];
   $("class-label").textContent = self?.monster
-    ? "CREATURE"
+    ? "IMPOSTOR · " + info?.name.toUpperCase()
     : mode === "tag"
-      ? "RANDOM POWERS"
-      : mode === "lights"
-        ? "SURVIVOR"
-        : CLASSES[self?.classId]?.name.toUpperCase() || "CLASS";
+      ? `${info.rarity.toUpperCase()} · ${info.name.toUpperCase()}`
+      : self?.sheriff
+        ? "SHERIFF"
+        : "SURVIVOR";
   if (self) {
     $("your-name").textContent = self.name;
     $("personal-score").textContent =
-      mode === "battle"
-        ? `${self.hp} HP · ${self.kills || 0} ELIMS`
-        : mode === "lights"
-          ? self.dead
-            ? "SPECTATING"
-            : self.monster
-              ? "CREATURE"
-              : `${self.hp} / 3 HEALTH`
-          : `${self.score} POINTS`;
+      mode === "tag"
+        ? `${self.score} POINTS`
+        : self.dead
+          ? "SPECTATING"
+          : self.monster
+            ? "IMPOSTOR"
+            : self.sheriff
+              ? `SHERIFF · ${self.sheriffAmmo} SHOT`
+              : "ALIVE";
     $("avatar-preview").style.background = self.color;
   }
-  const info = self?.monster
-      ? CREATURES[self.creature]
-      : CLASSES[self?.classId || "guard"],
-    cd = self?.monster ? self.attackCd : self?.cooldown;
-  $("power-name").textContent = self?.monster
-    ? "Claw"
-    : mode === "battle" && self?.classId === "courier"
-      ? "Pulse shot"
-      : info?.attack || "Taser";
+  let attack = self?.monster
+      ? "Claw"
+      : self?.sheriff
+        ? "Sheriff shot"
+        : info.attack,
+    description = self?.sheriff
+      ? `${self.sheriffAmmo} shot remaining. Shooting an innocent loses the round.`
+      : info.description,
+    ready = true;
+  if (self?.classId === "mimic") {
+    const copied = CLASSES[self.stolenAbility];
+    attack = copied ? `Copied ${copied.attack}` : "No copied ability";
+    description = copied
+      ? "One use. Tag again to copy another."
+      : "Successfully tag a player to copy their normal ability.";
+    ready = !!copied;
+  }
+  if (self?.anchor) {
+    attack = self.anchor.automatic ? "Echo anchor" : "Return to anchor";
+    description = self.anchor.automatic
+      ? "Returns automatically after 2 seconds."
+      : "Press class ability again to return.";
+  }
+  const cd = self?.monster ? self.attackCd : self?.cooldown || 0;
+  $("power-name").textContent = attack;
   $("power-description").textContent =
-    cd > 0
-      ? `Ready in ${cd.toFixed(1)}s`
-      : self?.monster
-        ? info?.description
-        : mode === "battle"
-          ? self?.classId === "courier"
-            ? "24 damage · Q deploys a decoy"
-            : "18 damage · Slowing tether"
-          : info?.description;
+    self?.stun > 0
+      ? `Trapped · ${self.stun.toFixed(1)}s`
+      : cd > 0 && !self?.anchor
+        ? `Ready in ${cd.toFixed(1)}s`
+        : description;
   $("power-icon").textContent = self?.monster
     ? "×"
-    : self?.classId === "courier"
+    : self?.classId === "mimic"
       ? "◇"
-      : "ϟ";
+      : self?.classId === "chronos"
+        ? "◷"
+        : "ϟ";
   $("power-slot").querySelector(".eyebrow").textContent =
-    cd > 0 ? "COOLDOWN" : "READY";
+    self?.stun > 0
+      ? "STUNNED"
+      : !ready
+        ? "TAG TO COPY"
+        : cd > 0 && !self?.anchor
+          ? "COOLDOWN"
+          : "CLASS ABILITY";
   $("power-key").textContent = prefs.mobile ? "TAP" : label(binds.power);
   $("ability-hint").textContent = label(binds.power);
-  const ult = Math.floor(self?.ultimate || 0);
-  $("ultimate-name").textContent = info?.ultimate || "Ultimate";
-  $("ultimate-percent").textContent = ult >= 100 ? "READY" : ult + "%";
-  $("ultimate-fill").style.width = ult + "%";
+  document.querySelector(".controls-hint").firstElementChild.textContent =
+    mode === "tag"
+      ? `${label(binds.left)}/${label(binds.right)} MOVE · ${label(binds.up)} JUMP · ${label(binds.down)} DROP`
+      : "WASD MOVE";
+  const bank = self?.stolenUltimates || [],
+    ult = Math.floor(self?.ultimate || 0);
+  $("ultimate-name").textContent = bank.length
+    ? `Stolen ${CLASSES[bank[0]].ultimate}`
+    : info?.ultimate || "Ultimate";
+  $("ultimate-percent").textContent = bank.length
+    ? `${bank.length} CASTS`
+    : ult >= 100
+      ? "READY"
+      : ult + "%";
+  $("ultimate-fill").style.width = bank.length ? "100%" : ult + "%";
   $("ultimate-key").textContent = label(binds.ultimate);
-  $("ultimate-button").disabled = ult < 100 || self?.dead;
+  $("ultimate-button").disabled =
+    (!bank.length && ult < 100) || self?.dead || self?.stun > 0;
+  $("impostor-controls").hidden =
+    mode !== "lights" || !self?.monster || self?.dead;
+  $("sabotage-cooldown").textContent =
+    self?.sabotageCd > 0
+      ? `Sabotage · ${Math.ceil(self.sabotageCd)}s`
+      : "Sabotage ready";
+  $("sabotage-lights").disabled = self?.sabotageCd > 0;
+  $("sabotage-generators").disabled = self?.sabotageCd > 0;
+  $("disguise-open").disabled = self?.disguiseCd > 0;
+  $("ultimate-button").hidden = mode !== "tag" && !self?.monster;
+  $("power-slot").hidden =
+    mode === "lights" && !self?.monster && !self?.sheriff;
+  $("touch-ultimate").hidden = mode !== "tag" && !self?.monster;
+  $("touch-power").hidden =
+    mode === "lights" && !self?.monster && !self?.sheriff;
+  $("aim-joystick").hidden =
+    mode === "lights" && !self?.monster && !self?.sheriff;
+  $("touch-power").textContent = "CLASS";
   $("stamina").firstElementChild.style.width = (self?.stamina || 0) + "%";
   $("stamina-label").textContent = self?.monster
-    ? `${label(binds.ability)} · ${info?.attack || "ABILITY"}`
-    : `SPRINT · ${label(binds.sprint)}`;
-  $("ultimate-button").hidden = mode !== "battle" && !self?.monster;
-  $("power-slot").hidden = mode === "lights" && !self?.monster;
-  $("touch-ultimate").hidden = mode !== "battle" && !self?.monster;
-  $("touch-power").hidden = mode === "lights" && !self?.monster;
-  $("aim-joystick").hidden = mode === "lights" && !self?.monster;
-  $("touch-power").textContent = mode === "tag" ? "POWER" : "ATTACK";
+    ? `${label(binds.ability)} · ${info.attack}`
+    : `SPRINT ENERGY · ${label(binds.sprint)}`;
+  $("round-powers").replaceChildren();
+  if (mode === "tag") {
+    const power = POWERS[self?.power],
+      chip = document.createElement("div");
+    chip.className = "round-power";
+    chip.textContent = `${label(binds.ability)} · ${power ? power.name : "No pickup"}`;
+    chip.title = power?.description || "Collect a random power pickup";
+    $("round-powers").append(chip);
+  }
+  $("touch-ability").hidden = mode !== "tag" && !self?.monster;
+  $("touch-ability").textContent = self?.monster
+    ? info.attack.toUpperCase()
+    : self?.power
+      ? "POWER"
+      : "Q";
+  $("touch-interact").hidden = mode !== "lights" || !!self?.monster;
+  $("touch-sprint").hidden = false;
+  $("touch-jump").hidden = mode !== "tag";
+  $("touch-drop").hidden = mode !== "tag";
   document.querySelector(
     ".controls-hint",
-  ).lastElementChild.lastChild.textContent =
-    mode === "tag" ? " USE POWER" : " ATTACK";
-  if (mode === "tag") {
-    const power = POWERS[local?.power];
-    $("power-name").textContent = power?.name || "No power";
-    $("power-description").textContent =
-      power?.description || "Collect a glowing pickup.";
-    $("power-icon").textContent = power?.icon || "+";
-    $("power-slot").querySelector(".eyebrow").textContent = power
-      ? "READY"
-      : "POWER PICKUP";
-    for (const key of state.powers || []) {
-      const el = document.createElement("div");
-      el.className = "round-power";
-      el.textContent = POWERS[key].icon + " " + POWERS[key].name;
-      el.title = POWERS[key].description;
-      $("round-powers").append(el);
-    }
-  }
+  ).lastElementChild.lastChild.textContent = " CLASS ABILITY";
   $("objective").hidden = mode !== "lights";
-  $("touch-ability").hidden =
-    !self?.monster && !(mode === "battle" && self?.classId === "courier");
-  if (mode === "battle" && self?.classId === "courier")
-    $("touch-ability").textContent = "DECOY";
-  $("touch-interact").hidden = mode !== "lights" || !!self?.monster;
-  if (self?.monster)
-    $("touch-ability").textContent = info?.attack?.toUpperCase() || "ABILITY";
-  $("touch-sprint").hidden = !!self?.monster;
-  $("touch-jump").hidden = mode !== "battle";
-  $("touch-drop").hidden = mode !== "battle";
   if (mode === "lights") {
     const count = (state.generators || []).filter(
       (g) => g.progress >= 100,
     ).length;
-    $("objective-label").textContent = state.exit
-      ? "EXIT OPEN"
-      : `GENERATORS ${count} / 5`;
+    $("objective-label").textContent =
+      state.jammed > 0
+        ? `TASKS JAMMED · ${Math.ceil(state.jammed)}s`
+        : state.exit
+          ? "EXIT OPEN"
+          : `GENERATORS ${count} / 5`;
     const near = (state.generators || []).find(
         (g) =>
           g.progress < 100 &&
@@ -1291,7 +1336,7 @@ function hud(now) {
       : self?.monster
         ? state.alert
           ? "Failed repair detected"
-          : "Hunt the survivors"
+          : "Hunt survivors"
         : atExit
           ? `${label(binds.interact)} · Escape`
           : near
@@ -1335,7 +1380,7 @@ function openSettings() {
 $("settings-open").onclick = openSettings;
 $("customize-open").onclick = openSettings;
 $("settings-done").onclick = () => $("settings").close();
-for (const dialog of [$("settings"), $("scores")]) {
+for (const dialog of [$("settings"), $("scores"), $("disguise-dialog")]) {
   dialog.addEventListener("close", () => {
     binding = null;
     clearInput();
@@ -1416,8 +1461,8 @@ function renderKeys() {
       el.className = "key-row";
       const text = document.createElement("span");
       text.textContent = {
-        up: "Up / Battle jump",
-        down: "Down / Battle drop",
+        up: "Up / Tag jump",
+        down: "Down / Tag drop",
         left: "Move left",
         right: "Move right",
         power: "Attack",
@@ -1484,6 +1529,11 @@ addEventListener("keydown", (e) => {
   }
   if (e.target instanceof HTMLInputElement) return;
   if (!playing && !$("settings").open) return;
+  if (state.check && !modalOpen() && /^Digit[1-4]$/.test(e.code)) {
+    e.preventDefault();
+    if (!e.repeat) submitTask(Number(e.code.slice(-1)) - 1);
+    return;
+  }
   if (e.code === binds.scores) {
     e.preventDefault();
     if (!e.repeat) {
@@ -1498,7 +1548,7 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
   if (modalOpen()) return;
   keys.add(e.code);
-  if (mode === "battle" && !e.repeat) {
+  if (mode === "tag" && !e.repeat) {
     if (
       e.code === binds.up ||
       (e.code === "ArrowUp" && !Object.values(binds).includes("ArrowUp"))
@@ -1513,7 +1563,8 @@ addEventListener("keydown", (e) => {
   if (e.code === binds.power && !e.repeat) usePower();
   if (e.code === binds.ultimate && !e.repeat) useUltimate();
   if (e.code === binds.interact && !e.repeat) interact();
-  if (e.code === binds.ability && !e.repeat) send({ type: "ability" });
+  if (e.code === binds.ability && !e.repeat)
+    send({ type: "ability", ax: aim.x, ay: aim.y });
   if (e.code === binds.spectate && !e.repeat && local?.dead)
     send({ type: "spectate" });
 });
@@ -1619,7 +1670,7 @@ $("touch-interact").onpointerdown = (e) => {
 };
 $("touch-ability").onpointerdown = (e) => {
   e.preventDefault();
-  send({ type: "ability" });
+  send({ type: "ability", ax: aim.x, ay: aim.y });
 };
 $("touch-sprint").onpointerdown = (e) => {
   e.preventDefault();
@@ -1632,6 +1683,57 @@ applyPrefs();
 connect();
 requestAnimationFrame(frame);
 function drawObjects(t) {
+  for (const body of state.bodies || []) {
+    ctx.save();
+    ctx.globalAlpha = 0.65;
+    fillRound(ctx, body.x - 20, body.y - 8, 40, 16, 7, body.color);
+    ctx.strokeStyle = "#13222b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(body.x - 6, body.y - 4);
+    ctx.lineTo(body.x + 6, body.y + 4);
+    ctx.moveTo(body.x + 6, body.y - 4);
+    ctx.lineTo(body.x - 6, body.y + 4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const trap of state.traps || []) {
+    const owner = players.find((p) => p.id === trap.owner),
+      color = owner?.color || "#c7d6ce";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = "#25323e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(trap.x, trap.y, 17, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(trap.x + i * 9 - 4, trap.y - 2);
+      ctx.lineTo(trap.x + i * 9, trap.y - 12);
+      ctx.lineTo(trap.x + i * 9 + 4, trap.y - 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ffad72";
+    ctx.fillRect(trap.x - 3, trap.y - 3, 6, 3);
+  }
+  for (const p of players)
+    if (p.anchor) {
+      ctx.strokeStyle = "#ffd276aa";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.anchor.x, p.anchor.y, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.anchor.x, p.anchor.y);
+      ctx.lineTo(
+        p.anchor.x + Math.cos(t * 3) * 18,
+        p.anchor.y + Math.sin(t * 3) * 18,
+      );
+      ctx.stroke();
+    }
+
   for (const item of state.pickups || []) {
     if (item.respawn > 0) continue;
     const info = POWERS[item.type],
@@ -1855,17 +1957,78 @@ function drawTaggerArrow() {
 function drawSkill(now) {
   const c = state.check;
   if (!c) return;
-  const f = Math.max(
-    0,
-    Math.min(
-      1,
-      (serverTime + (now - receivedAt) / 1000 + latency / 1000 - c.start) /
-        c.duration,
-    ),
-  );
-  $("skill-zone").style.left = (c.target - c.width / 2) * 100 + "%";
-  $("skill-zone").style.width = c.width * 100 + "%";
-  $("skill-cursor").style.left = f * 100 + "%";
+  const nowServer = serverTime + (now - receivedAt) / 1000 + latency / 1000,
+    elapsed = nowServer - c.start,
+    working = elapsed < 0,
+    symbols = ["●", "▲", "◆", "■"],
+    titles = {
+      timing: "PRESSURE TIMING",
+      sequence: "CIRCUIT SEQUENCE",
+      memory: "MEMORY MATRIX",
+      match: "SYMBOL MATCH",
+    };
+  $("skill-check").querySelector("strong").textContent = working
+    ? "REPAIRING"
+    : titles[c.kind];
+  $("skill-key").textContent =
+    c.kind === "timing" ? label(binds.interact) : "1–4";
+  const track = document.querySelector(".skill-track");
+  track.hidden = !working && c.kind !== "timing";
+  $("task-buttons").hidden =
+    working || c.kind === "timing" || (c.kind === "memory" && elapsed < 1.8);
+  $("task-instructions").textContent = working
+    ? `Keep close · ${Math.ceil(-elapsed)}s`
+    : c.kind === "timing"
+      ? "Hit the highlighted window"
+      : c.kind === "sequence"
+        ? "Repeat the circuit sequence"
+        : c.kind === "memory"
+          ? elapsed < 1.8
+            ? "Remember the pattern"
+            : "Repeat the hidden pattern"
+          : "Match the displayed symbol";
+  $("task-pattern").replaceChildren();
+  if (!working && c.kind !== "timing") {
+    const pattern =
+      c.kind === "sequence"
+        ? c.pattern
+        : c.kind === "memory" && elapsed < 1.8
+          ? c.pattern
+          : c.kind === "match"
+            ? [c.symbol]
+            : [];
+    for (let i = 0; i < (pattern || []).length; i++) {
+      const span = document.createElement("span");
+      span.textContent = symbols[pattern[i]];
+      span.className =
+        c.kind === "sequence" && i < c.step
+          ? "done"
+          : c.kind === "sequence" && i === c.step
+            ? "current"
+            : "";
+      $("task-pattern").append(span);
+    }
+    if (c.kind === "memory" && elapsed >= 1.8)
+      $("task-pattern").textContent = `${c.step} / ${c.length}`;
+  }
+  const fraction = working
+    ? 1 + elapsed / (c.work || 4)
+    : Math.max(0, Math.min(1, elapsed / c.duration));
+  $("skill-zone").style.left = working
+    ? "0%"
+    : (c.target - c.width / 2) * 100 + "%";
+  $("skill-zone").style.width = working ? "100%" : c.width * 100 + "%";
+  $("skill-cursor").style.left = Math.max(0, Math.min(1, fraction)) * 100 + "%";
+  $("task-hint").textContent = working
+    ? "Moving away cancels this task."
+    : c.kind === "timing"
+      ? `Press ${label(binds.interact)} in the zone · ${Math.max(0, c.duration - elapsed).toFixed(1)}s`
+      : `${c.step}/${c.length} complete · ${Math.max(0, Math.ceil(c.duration - elapsed))}s · Keys 1–4 or tap`;
+  for (const button of document.querySelectorAll("[data-choice]"))
+    button.disabled =
+      (pendingTaskChoice === c.id + ":" + c.step &&
+        performance.now() - lastTaskSentAt < 400) ||
+      performance.now() - lastTaskSentAt < 160;
 }
 
 const aimPad = $("aim-joystick"),
@@ -1921,3 +2084,42 @@ for (const [id, action] of [
   button.onpointerup = () => keys.delete(binds[action]);
   button.onpointercancel = () => keys.delete(binds[action]);
 }
+
+for (const button of document.querySelectorAll("[data-choice]"))
+  button.onclick = () => submitTask(Number(button.dataset.choice));
+$("sabotage-lights").onclick = () =>
+  send({ type: "sabotage", kind: "blackout" });
+$("sabotage-generators").onclick = () =>
+  send({ type: "sabotage", kind: "jam" });
+let disguiseColor = COLORS[0];
+$("disguise-open").onclick = () => {
+  clearInput();
+  $("disguise-name").value = local?.name || "Runner";
+  disguiseColor = local?.color || COLORS[0];
+  $("disguise-dialog").showModal();
+  renderDisguiseColors();
+};
+function renderDisguiseColors() {
+  $("disguise-colors").replaceChildren(
+    ...COLORS.map((color) => {
+      const b = document.createElement("button");
+      b.className =
+        "color-option" + (color === disguiseColor ? " selected" : "");
+      b.style.setProperty("--swatch", color);
+      b.setAttribute("aria-label", "Disguise color " + color);
+      b.onclick = () => {
+        disguiseColor = color;
+        renderDisguiseColors();
+      };
+      return b;
+    }),
+  );
+}
+$("disguise-apply").onclick = () => {
+  send({
+    type: "disguise",
+    name: $("disguise-name").value,
+    color: disguiseColor,
+  });
+  $("disguise-dialog").close();
+};

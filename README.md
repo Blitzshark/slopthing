@@ -1,69 +1,51 @@
 # TAG
 
-Canvas 2D multiplayer with a main menu, unlockable classes, accounts, free-for-all **Battle**, classic tag and team-based **Lights Out**. One shared lobby per mode; humans replace bot fillers up to six total characters. A lobby supports up to 40 connected humans on one server instance. Matches wait while empty, and the first player returning to an empty mode starts a fresh round.
+A multiplayer side-view platform tag game, plus a separate **Lights Out** hidden-impostor mode. Battle and Courier have been removed. Each mode has one shared lobby, with bots filling up to six characters; each lobby supports up to 40 humans on one server instance.
 
-## Controls
+## Tag
 
-| Action                           | Default                                 |
-| -------------------------------- | --------------------------------------- |
-| Move                             | WASD / arrows                           |
-| Aim                              | Mouse cursor / separate right aim stick |
-| Basic attack                     | Click / Space                           |
-| Sprint                           | Shift                                   |
-| Interact / generator skill check | E                                       |
-| Ultimate                         | F                                       |
-| Creature ability                 | Q                                       |
-| Standings                        | Tab                                     |
-| Spectate next teammate           | V                                       |
+A/D or Left/Right moves, W/Up jumps, and S/Down drops through one-way platforms. The solid floor cannot be dropped through. Mouse aiming and the mobile right aim stick use continuous 360-degree directions independently of movement. Cast packets include the current aim so the first shot does not wait for a movement update. Touch provides Jump/Drop, sprint, class, pickup and ultimate controls.
 
-Keyboard controls are rebindable in Settings. Touch controls provide movement, sprint, attack, interact, ultimate and the creature ability. Name, color, cosmetic, graphics, sound and controls save on the device. Account usernames override guest display names.
+**Tag has no HP bar or damage eliminations.** Contact passes the tag, with short anti-tagback protection. The red marker and direction indicator identify the tagger. The green HUD bar is labelled Sprint Energy. Rounds last 90 seconds; untagged survival earns points, and passing a tag earns 25. The persistent leaderboard panel and runner-tip banner remain removed; optional standings use Tab.
 
-## Classes and progression
+### Classes
 
-Classes are exclusive to Battle. Choose and unlock a class in the Battle menu; selection applies when entering that mode. Tag uses random power pickups instead, and Lights Out survivors have sprint and repair actions without classes. Security Guard is free. New accounts receive 100 credits, enough to unlock Courier. Finishing a round after participating for at least 10 seconds awards 30 credits; escaping Lights Out adds 20. Credits, unlocked classes and the selected class save to the account. Guest progression lasts for the current connection only. Cosmetics remain free and do not affect stats.
+Classes are selected/unlocked in the Tag menu. Security Guard is free, Mimic costs 100 credits and Chronomancer costs 250. New accounts start with 100 credits; finishing a round after at least 10 seconds of participation awards 30. Classes have rarity labels, not randomized paid drops.
 
-| Class          | Basic attack                                                                                                                                                                                                                                | Ultimate                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Security Guard | **Taser:** a travelling shot, blocked by walls. In Battle, a hit deals 18 damage and slows the target to 55% speed and the guard to 72% for 0.7 seconds. Neither is stunned. Break the tether with cover or distance. 0.75-second cooldown. | **Riot Shield Charge:** rush with a large shield, pushing players back and dealing extra Battle damage on wall impacts. |
-| Courier        | **Pulse shot:** 24 damage every 0.65 seconds. Q sends a moving decoy toward your aim for 5 seconds, on a 10-second cooldown.                                                                                                                | **Slipstream:** a 5-second speed boost without stamina cost with a brief translucent visual effect.                     |
+| Class          | Rarity    | Space / click                                                                                                                                                                                                                                                                                             | F ultimate                                                                                                                                                                                                                                                           |
+| -------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Security Guard | Uncommon  | Taser: full-angle projectile, blocked by walls, slowing the target to 55% and guard to 72% while attached for up to 2.2 seconds. 7-second cooldown. No damage.                                                                                                                                            | Place **three random bear traps**, arming after 0.75 seconds and lasting up to 45 seconds. Each trap is consumed on use and stuns another player for **5 seconds**. The owner and shielded players cannot trigger it.                                                |
+| Mimic          | Epic      | A successful **outgoing tag** copies that player's normal ability for one use. It cannot be used again until another successful tag. Copying another Mimic resolves their stored normal ability, if any. A copied time anchor rewinds automatically after 2 seconds, preserving one-activation semantics. | Store ultimates from up to **three different eligible players**. Press F for each stored cast: no additional cooldown or ultimate charge is required. Stored Mimic casts resolve to existing concrete copied ultimates; empty Mimics do not create recursive copies. |
+| Chronomancer   | Legendary | Place a **Time Anchor**; press again within 6 seconds to return and restore stamina. 10-second cooldown from placement.                                                                                                                                                                                   | **Time Fracture:** slow nearby opponents for 4 seconds and accelerate yourself for 5 seconds without spending stamina.                                                                                                                                               |
 
-Ultimates charge over roughly 44 seconds, with bonus charge for tags, taser hits and successful repairs. Survivor sprint uses stamina, which recovers when not sprinting; exhaustion requires recovery before sprinting again.
+Ultimates charge over roughly 44 seconds, with bonuses for tags and taser hits. Stuns block movement and class casts. Gravity continues normally. Traps and copied abilities reset between rounds. Existing Courier unlocks/selections migrate to Mimic without resetting accounts or sessions.
 
-## Modes
+Random power pickups remain separate from classes: three types are selected each round from Speed boost, Bubble, Blink, Repulsor, Cold snap and Phase. Carry one pickup and use **Q**. Pickups refill after nine seconds. Classes use Space/click, ultimates use F, sprint uses Shift. Controls are rebindable; settings and free cosmetics save locally.
 
-### Battle (default)
+## Lights Out
 
-A side-view 2D platform arena with gravity, jump-through platforms and a solid floor. A/D or Left/Right moves sideways; W/Up jumps; S/Down drops through your current platform. The solid floor cannot be dropped through. Jumping is edge-triggered, with a short input buffer and ledge grace period. Touch has dedicated Jump/Drop buttons in addition to the movement and aim sticks. Free-for-all class combat. Every fighter has 100 health; eliminations award 100 points and victims respawn after three seconds with brief spawn protection. First to 10 eliminations wins, or the most eliminations after two minutes. There is no persistent leaderboard panel or runner-tip banner. Standings remain available on demand with Tab.
+A **3600 × 2400** facility with nine named rooms, local circular vision, five generators, an escape exit, and an eight-minute maximum round. This is social-deduction survival with **no voting**.
 
-Battle uses the same platform physics on the server and in client prediction. Bots jump between reachable platforms and drop toward opponents. Desktop aim tracks the cursor continuously, independently of movement. Hold left mouse or the Attack binding to fire while strafing or retreating. Mobile has separate movement and aim/fire sticks; the last aim direction remains after releasing the aim stick.
+- One character is a monster **disguised as a normal player**. It can kill nearby survivors, sabotage lights, jam repairs, and change its displayed name/color. Disguise changes are game appearances only; they do not change the underlying account. Creature types and their Q/F abilities remain randomized each round.
+- One survivor is the **sheriff**, with **one projectile shot**. Hitting the impostor wins for survivors. Hitting an innocent immediately loses the round for survivors. A miss spends the shot. Roles and private evidence are masked in other players' snapshots; remote survivors outside vision are not sent.
+- Other survivors sprint and repair generators, then escape. Dead players can spectate living teammates with V. Bodies remain visible locally. Bots only become suspicious after witnessing a kill; sheriff bots do not use hidden-role knowledge to shoot.
 
-Security Guard fires an 18-damage taser every 0.75 seconds, applying a short tether that slows both players. Courier fires 24-damage pulse shots every 0.65 seconds; Q deploys its decoy in Battle. The Security Guard ultimate is **Riot Shield Charge**: a one-second forward rush, frontal projectile protection, 45 contact damage, smooth knockback and 30 additional damage on a real wall impact. Each charge hits a given target once. Cover stops the charger and knockback. Class weapons and ultimates are disabled in Tag and Lights Out.
+### Generator tasks
 
-### Tag
+Each generator requires **20 successful games** at 5% progress each. Every attempt begins with a **4-second work phase** while staying nearby, followed by one of four original task types:
 
-Three power types are randomly selected each round. Collect a glowing pickup, carry one power, and activate it with Attack (click/Space or the touch power button). Pickups refill after nine seconds. Available powers are Speed boost, Bubble, Blink, Repulsor, Cold snap and Phase. Bots also collect and use them. No class weapons or ultimates apply in this mode.
+| Task             | Input                                                                            |
+| ---------------- | -------------------------------------------------------------------------------- |
+| Pressure Timing  | Press Interact/E inside a narrow 8% target window on a 3.2-second track          |
+| Circuit Sequence | Repeat a six-symbol circuit using keys 1–4 or touch buttons                      |
+| Memory Matrix    | Memorize four symbols during a 1.8-second reveal, then repeat the hidden pattern |
+| Symbol Match     | Match five successive symbols before the timer expires                           |
 
-90-second rounds. The red-ringed **TAGGER** passes the tag by contact, with brief anti-tagback protection. A direction marker points to an off-screen tagger. Walls, Bubble and Phase block contact tags. One point per second untagged and 25 per passed tag; the longest untagged survival time wins the round.
+Sequence, memory and matching use 9–12 second deadlines. Wrong answers and timeouts remove 7% progress and alert the impostor for seven seconds. Leaving range cancels the attempt. Checks validate task ID, timing, choices, range and walls on the server. Memory answers disappear from snapshots after the reveal. Bot attempts have input pacing, mistakes, and the same timing/progress rules.
 
-Tag maps include enterable pavilions, connected alleys, planted courtyards, benches, loading areas and distinct district palettes. Seeded cover changes each round. Server movement, taser shots, contact tags and bot routes share the same collision geometry.
+The impostor's **Lights** sabotage reduces survivor vision for 12 seconds. **Jam Tasks** interrupts current checks and blocks new starts for 18 seconds. Sabotage has a shared 30-second cooldown; disguises have an 8-second cooldown. Nearby witnesses can see attacks, but ordinary snapshots never identify the impostor or sheriff automatically.
 
-### Lights Out
-
-A four-minute maximum team round. One character is the creature; other players/bots are survivors. Everyone has circular local vision; distant enemy positions are omitted from survivor snapshots and the minimap is disabled. Players caught by the creature can cycle through living teammates as spectators.
-
-Repair **five generators**, then interact with the unlocked exit to escape. Press Interact near a generator to start a timed skill check, then press again inside the highlighted window. Each success adds 12.5% progress. A miss removes 5% and alerts the creature for seven seconds. Server timing, distance and walls validate checks. Objective arrows guide survivors through the indoor map. Survivors have three health; creature claws respect cover, attack cooldowns and a short damage-protection window.
-
-The creature is randomly assigned each round:
-
-| Creature | Q ability                   | Ultimate                                                |
-| -------- | --------------------------- | ------------------------------------------------------- |
-| Wraith   | Short lunge                 | Blackout: reduce survivor vision for 6 seconds          |
-| Brute    | Roar: slow nearby survivors | Charge: 3-second speed burst                            |
-| Stalker  | Longer shadow step          | Hunt: reveal survivor direction/positions for 6 seconds |
-
-Bots use a shared navigation graph with obstacle-aware path planning, movement prediction, fleeing, stamina use, class abilities and generator repairs. Creature bots investigate failed repairs and remember recent sightings; decoys can divert them. Survivor bots can miss skill checks and create alerts.
-
-## Accounts and deployment
+## Run and deploy
 
 Use Node 22.13 or newer:
 
@@ -73,18 +55,16 @@ npm test
 npm start
 ```
 
-The HTTP/WebSocket server binds `0.0.0.0` on `PORT` (default 3000). Railway uses the existing start command and `/health` check. **Run one replica** so each mode has a single shared lobby.
+The HTTP/WebSocket service binds `0.0.0.0` on `PORT` (default 3000), using the existing Railway start command and `/health` check. **Run one replica** for shared lobbies. Empty modes pause and restart fresh when the first human returns. Inputs use a 60 Hz authoritative simulation, 30 Hz personalized snapshots, immediate local prediction and reconciliation, bounded interpolation, and automatic reconnects. Network latency still depends on connection and server region.
 
-Sign up and Log in are separate, standard password forms with username/current-password/new-password autocomplete. Compatible browsers also receive a Credential Management save request after successful authentication; native form submission is the fallback. Password-save prompts are controlled by browser settings. Passwords are never placed in local storage. Case-insensitive usernames are unique, passwords use per-user salted scrypt hashes, and 30-day HttpOnly SameSite session cookies hold random tokens whose hashes are stored on the server. Sign-out revokes the current session. Authentication is rate-limited. No password-recovery flow is provided.
+`SIGTERM` is a process-stop signal, commonly sent during Railway restarts/deployments; that log line alone does not show an application exception. The server now handles SIGTERM/SIGINT with a bounded graceful shutdown and successful exit. This does not prevent Railway from stopping a service or establish why it sent the signal.
 
-**A persistent Railway volume is required to retain accounts across deployments.** Storage uses `DATA_DIR`, then `RAILWAY_VOLUME_MOUNT_PATH`, then an actual `/data` mount, then the ignored local `data/` directory. Mount a volume at `/data`; setting `DATA_DIR=/data` explicitly is also supported. An existing `tag-accounts.json` in the local fallback directory is copied to a newly selected volume only when no destination store exists. Stores are written atomically. The menu shows a warning on Railway when no retained volume is detected. This workspace has no Railway administration access, so the production mount has not been configured or verified here. Already deleted account files cannot be reconstructed without a backup. Do not share this file store across replicas or commit it to Git.
+### Accounts
 
-## Networking and rendering
+Signup/login use username and current/new-password autofill forms, native submission fallback, and a Credential Management save request on compatible browsers. Browser settings control save prompts. Passwords are salted scrypt hashes; random session tokens are hashed in storage and set in 30-day HttpOnly SameSite cookies. Passwords never enter local storage or state snapshots. Accounts, credits, unlocks, and sessions persist in an atomic `tag-accounts.json` store.
 
-Server simulation runs at 60 ticks/second, with 30 personalized state broadcasts/second. Local movement uses the same physics immediately, then reconciles acknowledged inputs. Remote characters use a one-snapshot interpolation buffer and bounded extrapolation. Inputs, purchases, class changes, cooldowns, charge, repairs and round outcomes are validated by the server. Snapshot buffering, input queues, particles and payload sizes are bounded. Unresponsive connections are removed and clients reconnect automatically.
+**Railway needs a persistent volume to retain accounts across deployments.** Storage selection is `DATA_DIR`, then `RAILWAY_VOLUME_MOUNT_PATH`, then a detected `/data` mount, then ignored local `data/`. Mount a volume at `/data`, optionally set `DATA_DIR=/data`, and keep one replica. An existing local store migrates only when no destination store exists. The menu warns on Railway if retained storage is not detected. This workspace has no Railway admin access, so the production volume is not verified here. Deleted account files require a backup. Do not commit account data. No password recovery flow is provided.
 
-Real network delay depends on distance, routing, device performance and server region. Displayed ping measures round-trip time; zero internet latency cannot be guaranteed. Place Railway near your players.
+## Validation
 
-Canvas rendering caches map scenery, caps high-graphics pixel ratio at 2 and uses one low-resolution darkness mask. Low graphics reduces resolution and particles. Camera movement has no walking shake. Hidden tabs clear movement without a resume popup.
-
-`npm test` covers map connectivity, navigation, collisions, taser/ultimate behavior, generator timing and alerts, escape outcomes, creature abilities/visibility, round resets, input flooding, account persistence and multiplayer menu/mode joins. Desktop/mobile browser checks cover menu/class selection, gameplay, skill checks, sign-up/login and saved sessions.
+`npm test` checks platform physics, large-map collision/navigation, rarity/class behavior, trap stun, one-use Mimic copies, cooldown-free stolen ultimate charges, time anchors, tag protection, hidden-role snapshots, sheriff outcomes, sabotage/disguise validation, all four task games, account migration, multiplayer mode joins, graceful shutdown and arbitrary-angle casting without Tag health state. Browser checks cover desktop/mobile menus, class theft, task UIs, role controls, disguise and sabotage.

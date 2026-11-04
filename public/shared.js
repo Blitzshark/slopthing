@@ -15,48 +15,54 @@ export const COLORS = [
   "#f0f2e8",
 ];
 export const COSMETICS = ["classic", "halo", "cap", "crown", "orbit", "sprout"];
-export const POWERS = {
-  dash: {
-    name: "Overdrive",
-    icon: "»",
-    color: "#a9f36b",
-    description: "A burst of speed for 2 seconds.",
-    duration: 2,
+export const CLASSES = {
+  guard: {
+    name: "Security Guard",
+    cost: 0,
+    color: "#79c9ff",
+    attack: "Taser",
+    description: "Fire a tether that slows its target and you for 2.2 seconds.",
+    cooldown: 7,
+    ultimate: "Containment Field",
+    ultimateDescription:
+      "Create a field for 5 seconds that slows opponents inside it.",
   },
-  shield: {
-    name: "Bubble",
-    icon: "◈",
-    color: "#74c7ff",
-    description: "Block tags and pulses for 3 seconds.",
-    duration: 3,
+  courier: {
+    name: "Courier",
+    cost: 100,
+    color: "#b4ee85",
+    attack: "Decoy",
+    description: "Send a moving decoy toward your aim for 5 seconds.",
+    cooldown: 10,
+    ultimate: "Slipstream",
+    ultimateDescription:
+      "Move faster for 5 seconds without spending stamina. Brief tag protection.",
   },
-  blink: {
-    name: "Blink",
-    icon: "↗",
+};
+export const CREATURES = {
+  wraith: {
+    name: "Wraith",
     color: "#ba9cff",
-    description: "Jump 240 pixels in your movement direction.",
-    duration: 0,
+    attack: "Lunge",
+    ultimate: "Blackout",
+    description:
+      "Lunge forward. Blackout reduces survivor vision for 6 seconds.",
   },
-  pulse: {
-    name: "Repulsor",
-    icon: "◎",
+  brute: {
+    name: "Brute",
     color: "#ff9879",
-    description: "Push nearby players away. Break the chase.",
-    duration: 0,
+    attack: "Roar",
+    ultimate: "Charge",
+    description:
+      "Roar slows nearby survivors. Charge grants a short speed burst.",
   },
-  frost: {
-    name: "Cold snap",
-    icon: "✳",
-    color: "#69e4d3",
-    description: "Slow nearby opponents for 2.5 seconds.",
-    duration: 0,
-  },
-  ghost: {
-    name: "Phase",
-    icon: "◇",
-    color: "#ff8fbb",
-    description: "Become untaggable for 1.8 seconds.",
-    duration: 1.8,
+  stalker: {
+    name: "Stalker",
+    color: "#ff83b5",
+    attack: "Shadow step",
+    ultimate: "Hunt",
+    description:
+      "Step toward your aim. Hunt reveals survivor positions to you for 6 seconds.",
   },
 };
 export const THEMES = [
@@ -106,40 +112,141 @@ export function random(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-export function makeMap(seed) {
+export function makeMap(seed, mode = "tag") {
   const rng = random(seed),
     theme = Math.floor(rng() * THEMES.length),
-    walls = [];
-  // Blocks occupy cells, leaving generous connected avenues in both directions.
-  for (let row = 0; row < 4; row++)
-    for (let col = 0; col < 6; col++) {
-      if (rng() < 0.12) continue;
-      const x = 160 + col * 360 + rng() * 32,
-        y = 145 + row * 340 + rng() * 25;
-      const w = 155 + rng() * 55,
-        h = 105 + rng() * 65;
-      walls.push({
-        x: Math.round(x),
-        y: Math.round(y),
-        w: Math.round(w),
-        h: Math.round(h),
-        kind: Math.floor(rng() * 3),
-      });
-      if (rng() < 0.5)
-        walls.push({
-          x: Math.round(x + w + 24),
-          y: Math.round(y + 20),
-          w: 40,
-          h: Math.round(h - 40),
-          kind: 2,
-        });
-    }
+    walls = [],
+    zones = [],
+    lamps = [];
+  const wall = (x, y, w, h, kind = 1) => walls.push({ x, y, w, h, kind });
+  if (mode === "lights") {
+    const labels = [
+      "WORKSHOP",
+      "ARCHIVE",
+      "STORAGE",
+      "LAB",
+      "CONTROL",
+      "SERVICE",
+    ];
+    for (let row = 0; row < 2; row++)
+      for (let col = 0; col < 3; col++) {
+        const x = 130 + col * 760,
+          y = 180 + row * 720,
+          w = 600,
+          h = 520;
+        zones.push({ x, y, w, h, label: labels[row * 3 + col], kind: "room" });
+        wall(x, y, w, 20, 3);
+        wall(x, y + h - 20, 220, 20, 3);
+        wall(x + 360, y + h - 20, w - 360, 20, 3);
+        wall(x, y, 20, 200, 3);
+        wall(x, y + 340, 20, h - 340, 3);
+        wall(x + w - 20, y, 20, 200, 3);
+        wall(x + w - 20, y + 340, 20, h - 340, 3);
+        wall(
+          x + 80 + Math.floor(rng() * 60),
+          y + 105 + Math.floor(rng() * 30),
+          160,
+          55,
+          4,
+        );
+        wall(
+          x + 340 + Math.floor(rng() * 50),
+          y + 100,
+          95,
+          90 + Math.floor(rng() * 40),
+          4,
+        );
+        wall(x + 110 + Math.floor(rng() * 80), y + 355, 110, 55, 4);
+        lamps.push({ x: x + 300, y: y + 270 });
+      }
+  } else {
+    // Distinct blocks around a central plaza; doors through buildings and wide side alleys.
+    for (let row = 0; row < 3; row++)
+      for (let col = 0; col < 4; col++) {
+        const x = 130 + col * 570,
+          y = 130 + row * 480,
+          w = 340 + Math.floor(rng() * 55),
+          h = 265 + Math.floor(rng() * 45);
+        const type = (row + col + theme) % 3;
+        if (type === 0) {
+          zones.push({
+            x,
+            y,
+            w,
+            h,
+            label:
+              theme === 0 ? "CONSERVATORY" : theme === 1 ? "MARKET" : "DEPOT",
+            kind: "room",
+          });
+          wall(x, y, 110, 18, 3);
+          wall(x + 240, y, w - 240, 18, 3);
+          wall(x, y + h - 18, 110, 18, 3);
+          wall(x + 240, y + h - 18, w - 240, 18, 3);
+          wall(x, y, 18, h, 3);
+          wall(x + w - 18, y, 18, h, 3);
+          wall(x + 60, y + 80, 65, 75, 0);
+          wall(x + w - 120, y + h - 120, 65, 65, 0);
+        } else if (type === 1) {
+          zones.push({
+            x,
+            y,
+            w,
+            h,
+            label: theme === 0 ? "GARDEN" : theme === 1 ? "COURT" : "DOCK",
+            kind: "plaza",
+          });
+          wall(x + 25, y + 25, 90, 65, 0);
+          wall(x + w - 115, y + h - 90, 90, 65, 0);
+          wall(x + 25, y + h - 75, 120, 24, 2);
+          wall(x + w - 145, y + 50, 120, 24, 2);
+        } else {
+          wall(x, y, w * 0.45, h * 0.55, 1);
+          wall(x + w * 0.6, y + h * 0.55, w * 0.4, h * 0.45, 1);
+          wall(x + 20, y + h - 35, 90, 24, 2);
+          zones.push({ x, y, w, h, label: "LOADING", kind: "yard" });
+        }
+        lamps.push({ x: x + w + 50, y: y + h / 2 });
+      }
+  }
   const spots = [];
-  for (let y = 90; y < HEIGHT - 50; y += 170)
-    for (let x = 85; x < WIDTH - 50; x += 180) {
-      if (!solid(x, y, walls, 36)) spots.push({ x, y });
-    }
-  return { seed, theme, walls, spots };
+  for (let y = 80; y < HEIGHT - 50; y += 80)
+    for (let x = 80; x < WIDTH - 50; x += 80)
+      if (!solid(x, y, walls, 30)) spots.push({ x, y });
+  const wanted = [
+    { x: 430, y: 450 },
+    { x: 1190, y: 450 },
+    { x: 1950, y: 450 },
+    { x: 430, y: 1170 },
+    { x: 1950, y: 1170 },
+  ];
+  const generators =
+    mode === "lights"
+      ? wanted.map((p, i) => ({
+          id: i,
+          ...spots.reduce((a, b) =>
+            Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y)
+              ? b
+              : a,
+          ),
+          progress: 0,
+        }))
+      : [];
+  return { seed, theme, walls, spots, zones, lamps, generators, mode };
+}
+export function lineClear(a, b, map, r = 4) {
+  const d = Math.hypot(b.x - a.x, b.y - a.y),
+    n = Math.ceil(d / 10);
+  for (let i = 1; i <= n; i++)
+    if (
+      solid(
+        a.x + ((b.x - a.x) * i) / n,
+        a.y + ((b.y - a.y) * i) / n,
+        map.walls,
+        r,
+      )
+    )
+      return false;
+  return true;
 }
 export function solid(x, y, walls, r = RADIUS) {
   if (x < r || y < r || x > WIDTH - r || y > HEIGHT - r) return true;
@@ -170,15 +277,50 @@ export function simulate(p, input, dt, map) {
     p.fx = x / (Math.hypot(x, y) || 1);
     p.fy = y / (Math.hypot(x, y) || 1);
   }
+  if ((p.stamina ?? 100) <= 0) p.exhausted = true;
+  if ((p.stamina ?? 100) >= 20) p.exhausted = false;
+  const slipstream = p.classId === "courier" && p.dash > 0 && !p.monster;
+  const sprint =
+    !!input.sprint &&
+    !p.exhausted &&
+    !slipstream &&
+    (p.stamina ?? 100) > 0 &&
+    length > 0.1 &&
+    !p.monster &&
+    !p.dead;
+  p.sprinting = sprint || slipstream;
+  p.stamina = Math.max(
+    0,
+    Math.min(100, (p.stamina ?? 100) + (sprint ? -28 : 18) * dt),
+  );
   const speed =
     SPEED *
-    (p.tagged ? 1.035 : 1) *
-    (p.dash > 0 ? 1.8 : 1) *
-    (p.slow > 0 ? 0.55 : 1);
-  move(p, x * speed * dt, y * speed * dt, map);
-  for (const key of ["dash", "shield", "ghost", "slow", "immune"])
+    (p.monster ? 1.06 : p.tagged ? 1.07 : 1) *
+    (sprint ? 1.45 : 1) *
+    (p.dash > 0 ? 1.55 : 1) *
+    (p.slow > 0 ? 0.55 : 1) *
+    (p.tetherSlow > 0 ? 0.72 : 1);
+  if (!p.dead) move(p, x * speed * dt, y * speed * dt, map);
+  if (Number.isFinite(input.ax) && Number.isFinite(input.ay)) {
+    const d = Math.hypot(input.ax, input.ay);
+    if (d > 0.01) {
+      p.ax = input.ax / d;
+      p.ay = input.ay / d;
+    }
+  }
+  for (const key of [
+    "dash",
+    "shield",
+    "ghost",
+    "slow",
+    "immune",
+    "tetherSlow",
+    "cooldown",
+    "attackCd",
+  ])
     p[key] = Math.max(0, (p[key] || 0) - dt);
 }
+
 export function profile(data = {}) {
   const name =
     typeof data.name === "string"

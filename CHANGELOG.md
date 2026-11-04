@@ -1,12 +1,16 @@
-# 6.0.0 — TAG / After Hours
+# 6.1.0 — Classes, accounts and Lights Out
 
-Replaces the previous chess/shooter with a standalone 2D shared-lobby tag game.
+- Added a main menu with Tag/Lights Out selection, class unlocks, credits, settings, separate signup/login forms and persistent account sessions.
+- Added browser password-manager integration with native form fallback. Accounts require retained server storage across deployments.
+- Removed collectible powers and slogan-style interface copy.
+- Added Security Guard: ranged slowing taser tether and Containment Field ultimate.
+- Added Courier: moving decoy and Slipstream ultimate.
+- Added sprint stamina, charge meters, rebindable actions and touch controls.
+- Added Lights Out: circular vision, five generators, timed skill checks, failure alerts, escape gate, creature combat and teammate spectating.
+- Added randomized Wraith, Brute and Stalker roles, each with a basic claw, a unique ability and an ultimate.
+- Rebuilt maps with interiors, courtyards and connected paths; added graph navigation, fleeing, pursuit, repair behavior and decoy responses for bots.
+- Made the tagger visible with a red aura, label and off-screen indicator. Empty modes no longer advance without players.
 
-- Server-authoritative 60 Hz movement and contact tags, with local prediction and reconciliation.
-- Randomized districts, 90-second rounds, survival results, and new power selections each round.
-- Six powers: Overdrive, Bubble, Blink, Repulsor, Cold snap, and Phase.
-- Bot fillers, automatic reconnects, lobby standings, minimap and measured ping.
-- Free color/cosmetic customization, saved keybinds, mobile controls, sound and Low graphics.
-- Cached Canvas 2D scenery and bounded visual effects; removed the old 3D engine, models, account UI and chess systems.
+# 6.0.0 — 2D tag
 
-Network travel time still applies; there is no zero-latency guarantee. Run one server replica for a single shared lobby.
+Replaced the chess/shooter game with shared-lobby multiplayer tag, responsive predicted movement, randomized maps, bot fillers and customization.

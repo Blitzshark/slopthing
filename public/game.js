@@ -5,12 +5,14 @@ import {
   TICK,
   COLORS,
   COSMETICS,
-  POWERS,
+  CLASSES,
+  CREATURES,
   THEMES,
   simulate,
   move,
   random,
 } from "./shared.js";
+import "./menu.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("world"),
   ctx = canvas.getContext("2d", { alpha: false }),
@@ -22,6 +24,11 @@ const defaults = {
   right: "KeyD",
   power: "Space",
   scores: "Tab",
+  ultimate: "KeyF",
+  interact: "KeyE",
+  sprint: "ShiftLeft",
+  ability: "KeyQ",
+  spectate: "KeyV",
 };
 let prefs;
 try {
@@ -47,12 +54,14 @@ const validKey = (k) =>
     k,
   );
 let binds = { ...defaults };
-if (
-  prefs.binds &&
-  Object.keys(defaults).every((k) => validKey(prefs.binds[k])) &&
-  new Set(Object.values(prefs.binds)).size === 6
-)
-  binds = { ...prefs.binds };
+if (prefs.binds && typeof prefs.binds === "object") {
+  for (const [action, code] of Object.entries(prefs.binds)) {
+    if (!Object.hasOwn(defaults, action) || !validKey(code)) continue;
+    const other = Object.keys(binds).find((k) => binds[k] === code);
+    if (other) binds[other] = binds[action];
+    binds[action] = code;
+  }
+}
 const save = () => {
   prefs.binds = binds;
   try {
@@ -64,11 +73,16 @@ let ws,
   map,
   local,
   players = [],
-  pickups = [],
+  roster = [],
+  state = {},
+  mode = "tag",
+  playing = false,
+  aim = { x: 1, y: 0 },
+  mouseAim = false,
+  touchSprint = false,
   phase = "playing",
   remaining = 90,
   round = 0,
-  roundPowers = [],
   serverTime = 0,
   receivedAt = 0,
   connected = false,
@@ -85,7 +99,6 @@ let ws,
   latency = 0,
   binding = null,
   announcementTimer,
-  hadWelcome = false,
   eventsPrimed = false;
 const remotes = new Map(),
   keys = new Set(),
@@ -114,11 +127,15 @@ function label(code) {
 }
 function clearInput() {
   keys.clear();
+  touchSprint = false;
+  $("touch-sprint").style.borderColor = "";
   stick.x = stick.y = 0;
   $("stick").style.transform = "";
 }
 function modalOpen() {
-  return $("settings").open || $("scores").open;
+  return (
+    !playing || $("settings").open || $("scores").open || $("auth-dialog").open
+  );
 }
 function send(m) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
@@ -140,14 +157,7 @@ function connect() {
   ws = new WebSocket(
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`,
   );
-  ws.onopen = () => {
-    send({
-      type: "profile",
-      name: prefs.name,
-      color: prefs.color,
-      cosmetic: prefs.cosmetic,
-    });
-  };
+  ws.onopen = () => {};
   ws.onmessage = ({ data }) => {
     let m;
     try {
@@ -155,8 +165,27 @@ function connect() {
     } catch {
       return;
     }
+    if (m.type === "menu") {
+      if (playing) {
+        send({
+          type: "join",
+          mode,
+          name: prefs.name,
+          color: prefs.color,
+          cosmetic: prefs.cosmetic,
+        });
+      } else dispatchEvent(new CustomEvent("menu-state", { detail: m }));
+      return;
+    }
+    if (m.type === "progress" || m.type === "error") {
+      dispatchEvent(new CustomEvent("menu-state", { detail: m }));
+      if (m.type === "error") announce(m.message);
+      return;
+    }
     if (m.type === "welcome") {
       id = m.id;
+      mode = m.mode;
+      document.body.classList.toggle("lights-mode", mode === "lights");
       map = m.map;
       round = m.round;
       seq = 0;
@@ -169,10 +198,7 @@ function connect() {
       reconnect = 0;
       buildMap();
       $("connection").hidden = true;
-      if (!hadWelcome) {
-        announce("Welcome to the chase. Don’t stay tagged.");
-        hadWelcome = true;
-      }
+      announce(mode === "lights" ? "Lights Out" : "Tag");
     }
     if (m.type === "map") {
       map = m.map;
@@ -183,19 +209,19 @@ function connect() {
       particles = [];
       effects = [];
       buildMap();
-      announce("New district. New powers. Go.");
+      announce("Round " + round);
     }
     if (m.type === "pong") {
       latency = Math.round(performance.now() - m.at);
       return;
     }
     if (m.type === "state") {
+      state = m;
       players = m.players;
-      pickups = m.pickups;
+      roster = m.roster;
       phase = m.phase;
       remaining = m.remaining;
       round = m.round;
-      roundPowers = m.powers;
       serverTime = m.time;
       receivedAt = performance.now();
       const authoritative = players.find((p) => p.id === id);
@@ -239,6 +265,9 @@ function connect() {
   };
   ws.onclose = (e) => {
     connected = false;
+    dispatchEvent(
+      new CustomEvent("menu-state", { detail: { type: "disconnected" } }),
+    );
     local = null;
     pending = [];
     clearInput();
@@ -256,42 +285,63 @@ function event(e) {
     effects.push({
       x: e.x,
       y: e.y,
-      color: "#ff9879",
+      color: "#ff655f",
       age: 0,
-      duration: 0.6,
-      radius: 95,
+      duration: 0.7,
+      radius: 110,
     });
-    burst(e.x, e.y, "#ff9879", 22);
-    const mine = e.to === id || e.from === id;
-    if (e.to === id) announce("YOU’RE IT. Pass it on.");
-    else if (e.from === id) announce("TAG PASSED. Make some distance.");
-    if (mine) tone(e.to === id ? 180 : 520, 0.12);
+    burst(e.x, e.y, "#ff655f", 24);
+    if (e.to === id) announce("You are the tagger");
+    else if (e.from === id) announce("Tag passed");
+    if (e.to === id || e.from === id) tone(e.to === id ? 180 : 520, 0.12);
   }
-  if (e.type === "pickup") {
-    if (e.player === id) {
-      tone(780, 0.07);
-      burst(e.x, e.y, POWERS[e.power].color, 10);
-    }
-  }
-  if (e.type === "power") {
-    const p = POWERS[e.power];
-    burst(e.x, e.y, p.color, 18);
+  if (
+    [
+      "shot",
+      "tether",
+      "ultimate",
+      "creature",
+      "claw",
+      "hit",
+      "repair",
+    ].includes(e.type)
+  ) {
+    const color =
+      e.type === "repair"
+        ? e.success
+          ? "#b4ee85"
+          : "#ff655f"
+        : e.type === "tether"
+          ? "#79c9ff"
+          : e.type === "claw"
+            ? "#ff83b5"
+            : "#ba9cff";
+    burst(e.x, e.y, color, e.type === "ultimate" ? 30 : 10);
     effects.push({
       x: e.x,
       y: e.y,
-      color: p.color,
+      color,
       age: 0,
-      duration: 0.6,
-      radius: e.power === "pulse" || e.power === "frost" ? 220 : 75,
+      duration: 0.5,
+      radius: e.type === "ultimate" ? 185 : 55,
     });
-    if (e.player === id) tone(e.power === "pulse" ? 160 : 440, 0.16);
+    if (e.player === id)
+      tone(e.type === "repair" && !e.success ? 180 : 500, 0.1);
   }
-  if (e.type === "results") {
+  if (e.type === "repair" && e.player === id)
+    announce(e.success ? "Repair successful" : "Skill check failed");
+  if (e.type === "exit") announce("Generators complete. Reach the exit.");
+  if (e.type === "down") announce(e.name + " was caught");
+  if (e.type === "escaped") announce(e.name + " escaped");
+  if (e.type === "results")
     announce(
-      `${e.winners[0]?.name || "The lobby"} wins · ${e.winners[0]?.time || 0}s untagged`,
+      mode === "lights"
+        ? e.result
+        : (e.winners[0]?.name || "Runner") +
+            " · " +
+            (e.winners[0]?.time || 0) +
+            "s untagged",
     );
-    tone(660, 0.25);
-  }
 }
 let audio;
 function tone(hz, duration) {
@@ -315,17 +365,21 @@ function tone(hz, duration) {
   } catch {}
 }
 function usePower() {
-  if (!local?.power || phase !== "playing" || modalOpen() || !connected) return;
+  if (!local || local.dead || phase !== "playing" || modalOpen() || !connected)
+    return;
   send({ type: "use" });
-  const p = local.power;
-  local.power = null;
-  if (p === "dash") local.dash = 2;
-  if (p === "shield") local.shield = 3;
-  if (p === "ghost") local.ghost = 1.8;
-  if (p === "blink") move(local, local.fx * 240, local.fy * 240, map);
+}
+function interact() {
+  if (!local || modalOpen()) return;
+  send({ type: state.check ? "skill" : "interact" });
+}
+function useUltimate() {
+  if (!local || local.dead || modalOpen()) return;
+  send({ type: "ultimate" });
 }
 function input() {
-  if (modalOpen() || document.hidden) return { x: 0, y: 0 };
+  if (modalOpen() || document.hidden)
+    return { x: 0, y: 0, sprint: false, ax: aim.x, ay: aim.y };
   const down = (code) => keys.has(code);
   let x = (down(binds.right) ? 1 : 0) - (down(binds.left) ? 1 : 0) + stick.x,
     y = (down(binds.down) ? 1 : 0) - (down(binds.up) ? 1 : 0) + stick.y;
@@ -335,7 +389,17 @@ function input() {
   if (!Object.values(binds).includes("ArrowDown") && down("ArrowDown")) y++;
   if (!Object.values(binds).includes("ArrowUp") && down("ArrowUp")) y--;
   const d = Math.hypot(x, y);
-  return { x: d > 1 ? x / d : x, y: d > 1 ? y / d : y };
+  if (!mouseAim && d > 0.1) {
+    aim.x = x / d;
+    aim.y = y / d;
+  }
+  return {
+    x: d > 1 ? x / d : x,
+    y: d > 1 ? y / d : y,
+    sprint: keys.has(binds.sprint) || touchSprint,
+    ax: aim.x,
+    ay: aim.y,
+  };
 }
 function step() {
   if (!connected || !local || !map) return;
@@ -371,15 +435,19 @@ function buildMap() {
   background.width = WIDTH;
   background.height = HEIGHT;
   const b = background.getContext("2d");
-  b.fillStyle = t.ground;
+  b.fillStyle = mode === "lights" ? "#182327" : t.ground;
   b.fillRect(0, 0, WIDTH, HEIGHT);
-  // Broad paved lanes join every district. Fine tilework is cached once per round.
-  b.fillStyle = t.path;
-  for (let x = 70; x < WIDTH; x += 360)
-    b.fillRect(x - 48, 40, 105, HEIGHT - 80);
-  for (let y = 75; y < HEIGHT; y += 340)
-    b.fillRect(40, y - 45, WIDTH - 80, 100);
-  b.strokeStyle = t.grid;
+  b.fillStyle = mode === "lights" ? "#243135" : t.path;
+  if (mode === "lights") {
+    b.fillRect(40, 725, WIDTH - 80, 130);
+    for (let x = 745; x < WIDTH; x += 760) b.fillRect(x, 60, 130, HEIGHT - 120);
+  } else {
+    for (let x = 65; x < WIDTH; x += 570)
+      b.fillRect(x - 30, 35, 100, HEIGHT - 70);
+    for (let y = 65; y < HEIGHT; y += 480)
+      b.fillRect(35, y - 30, WIDTH - 70, 100);
+  }
+  b.strokeStyle = "#ffffff05";
   b.lineWidth = 1;
   for (let x = 0; x < WIDTH; x += 40) {
     b.beginPath();
@@ -393,156 +461,127 @@ function buildMap() {
     b.lineTo(WIDTH, y);
     b.stroke();
   }
-  for (let i = 0; i < 600; i++) {
-    const x = rng() * WIDTH,
-      y = rng() * HEIGHT;
-    b.fillStyle = i % 3 ? "#ffffff04" : "#00000012";
-    b.fillRect(x, y, 2 + rng() * 4, 2 + rng() * 3);
-  }
-  // Ground murals mark junctions and help players learn the district.
-  for (let row = 0; row < 4; row++)
-    for (let col = 0; col < 6; col++) {
-      const x = 70 + col * 360,
-        y = 75 + row * 340;
-      b.save();
-      b.translate(x, y);
-      b.strokeStyle = t.accent + "18";
+  for (const z of map.zones || []) {
+    fillRound(
+      b,
+      z.x + 10,
+      z.y + 10,
+      z.w - 20,
+      z.h - 20,
+      8,
+      z.kind === "room"
+        ? mode === "lights"
+          ? "#2a3436"
+          : t.ground
+        : t.path + "99",
+    );
+    b.strokeStyle = t.edge + "22";
+    b.setLineDash([4, 8]);
+    rounded(b, z.x + 25, z.y + 25, z.w - 50, z.h - 50, 8);
+    b.stroke();
+    b.setLineDash([]);
+    b.fillStyle = t.edge + "66";
+    b.font = "600 12px ui-monospace,monospace";
+    b.fillText(z.label, z.x + 45, z.y + z.h / 2);
+    if (z.kind === "plaza") {
+      b.strokeStyle = t.edge + "44";
       b.lineWidth = 2;
       b.beginPath();
-      b.arc(0, 0, 36, 0, Math.PI * 2);
+      b.arc(z.x + z.w / 2, z.y + z.h / 2, 65, 0, Math.PI * 2);
       b.stroke();
-      b.fillStyle = t.edge + "66";
-      b.font = "600 9px ui-monospace,monospace";
-      b.textAlign = "center";
-      b.fillText(String.fromCharCode(65 + row) + (col + 1), 0, 4);
-      if ((col + row) % 3 === 0) {
-        b.strokeStyle = t.edge + "33";
-        for (let i = -2; i <= 2; i++) {
-          b.beginPath();
-          b.moveTo(45 + i * 8, -16);
-          b.lineTo(45 + i * 8, 16);
-          b.stroke();
-        }
-      }
-      b.restore();
-    }
-  for (const w of map.walls) {
-    fillRound(b, w.x + 7, w.y + 13, w.w, w.h, 10, "#07161b66");
-    if (w.kind === 0) {
-      // Raised planted gardens / ornamental trees, all inside collision.
-      fillRound(b, w.x, w.y, w.w, w.h, 10, t.wall);
-      fillRound(
-        b,
-        w.x + 6,
-        w.y + 5,
-        w.w - 12,
-        w.h - 12,
-        7,
-        t.decor === "garden"
-          ? "#233e37"
-          : t.decor === "coast"
-            ? "#2e535b"
-            : "#4d4650",
-      );
-      const count = Math.floor(w.w / 45);
-      for (let i = 0; i < count; i++) {
-        const x = w.x + 24 + (i * (w.w - 44)) / Math.max(1, count - 1),
-          y = w.y + w.h / 2;
-        for (let j = 0; j < 3; j++) {
-          b.beginPath();
-          b.fillStyle = ["#2e5147", "#426452", "#52755a"][j];
-          b.ellipse(
-            x + j * 3,
-            y - j * 6,
-            22 - j * 3,
-            32 - j * 5,
-            0.3,
-            0,
-            Math.PI * 2,
-          );
-          b.fill();
-        }
-        b.fillStyle = t.accent;
-        for (let j = 0; j < 3; j++)
-          b.fillRect(x - 8 + j * 8, y + 12 - j * 7, 3, 3);
-      }
-      b.strokeStyle = t.edge + "55";
-      b.lineWidth = 2;
-      rounded(b, w.x, w.y, w.w, w.h, 10);
+      b.beginPath();
+      b.arc(z.x + z.w / 2, z.y + z.h / 2, 50, 0, Math.PI * 2);
       b.stroke();
-    } else if (w.kind === 1) {
-      // Rooftop pavilions, vents, skylights and awnings.
-      fillRound(b, w.x, w.y, w.w, w.h, 7, t.wall);
-      fillRound(b, w.x + 8, w.y + 7, w.w - 16, w.h - 18, 4, t.ground);
-      b.fillStyle = t.edge + "99";
-      b.fillRect(w.x + 7, w.y + 4, w.w - 14, 3);
-      for (let j = 0; j < 3; j++)
-        fillRound(b, w.x + 16 + j * 30, w.y + 18, 23, 35, 3, t.water);
-      fillRound(b, w.x + w.w - 51, w.y + w.h - 49, 33, 30, 4, t.wall);
-      for (let j = 0; j < 4; j++) {
-        b.fillStyle = "#ffffff20";
-        b.fillRect(w.x + w.w - 45, w.y + w.h - 43 + j * 5, 21, 2);
-      }
-      b.fillStyle = t.accent;
-      b.fillRect(w.x + 10, w.y + w.h - 8, w.w - 20, 3);
-      b.font = "bold 10px ui-monospace,monospace";
-      b.fillStyle = t.edge;
-      b.fillText(
-        t.decor === "garden"
-          ? "BOTANICA"
-          : t.decor === "city"
-            ? "AFTER / " +
-              Math.floor(rng() * 99)
-                .toString()
-                .padStart(2, "0")
-            : "TIDAL WORKS",
-        w.x + 15,
-        w.y + w.h - 25,
-      );
-    } else {
-      // Glowing water planters and long benches.
-      fillRound(b, w.x, w.y, w.w, w.h, 7, t.wall);
-      fillRound(b, w.x + 5, w.y + 5, w.w - 10, w.h - 10, 4, t.water);
-      b.strokeStyle = t.edge + "55";
-      b.lineWidth = 1;
-      for (let yy = w.y + 15; yy < w.y + w.h - 6; yy += 12) {
-        b.beginPath();
-        b.moveTo(w.x + 8, yy);
-        b.lineTo(w.x + w.w - 8, yy);
-        b.stroke();
-      }
-      b.fillStyle = t.accent;
-      b.fillRect(w.x + 8, w.y + 6, 4, 4);
     }
   }
-  // Border, lane markings, lamps: decorative, never invisible obstacles.
-  b.strokeStyle = t.edge + "44";
+  for (const w of map.walls) {
+    fillRound(
+      b,
+      w.x + 5,
+      w.y + 8,
+      w.w,
+      w.h,
+      Math.min(7, w.w / 3, w.h / 3),
+      "#06151c77",
+    );
+    if (w.kind === 3) {
+      fillRound(
+        b,
+        w.x,
+        w.y,
+        w.w,
+        w.h,
+        3,
+        mode === "lights" ? "#566462" : t.wall,
+      );
+      b.fillStyle = t.edge + "77";
+      b.fillRect(w.x + 2, w.y + 1, w.w - 4, 2);
+    } else if (w.kind === 4) {
+      fillRound(b, w.x, w.y, w.w, w.h, 5, "#42504f");
+      fillRound(b, w.x + 5, w.y + 5, w.w - 10, w.h - 10, 3, "#253a3e");
+      b.fillStyle = "#a9c98e";
+      b.fillRect(w.x + 9, w.y + 9, 20, 6);
+      for (let j = 0; j < 3; j++) {
+        b.fillStyle = "#789a9b55";
+        b.fillRect(w.x + w.w - 27, w.y + 12 + j * 9, 16, 3);
+      }
+    } else if (w.kind === 0) {
+      fillRound(b, w.x, w.y, w.w, w.h, 8, t.wall);
+      fillRound(b, w.x + 5, w.y + 5, w.w - 10, w.h - 10, 6, "#29483e");
+      for (let i = 0; i < Math.max(1, w.w / 38); i++) {
+        const x = w.x + 20 + i * 34,
+          y = w.y + w.h / 2;
+        b.fillStyle = "#41674d";
+        b.beginPath();
+        b.ellipse(x, y, 18, Math.max(12, w.h / 2 - 9), 0.2, 0, Math.PI * 2);
+        b.fill();
+        b.fillStyle = "#80a86a";
+        b.beginPath();
+        b.ellipse(
+          x - 3,
+          y - 5,
+          11,
+          Math.max(8, w.h / 3 - 6),
+          0.2,
+          0,
+          Math.PI * 2,
+        );
+        b.fill();
+      }
+    } else {
+      fillRound(b, w.x, w.y, w.w, w.h, 6, t.wall);
+      fillRound(b, w.x + 5, w.y + 5, w.w - 10, w.h - 10, 4, t.ground);
+      b.fillStyle = t.edge + "77";
+      b.fillRect(w.x + 6, w.y + 4, w.w - 12, 3);
+      for (let yy = w.y + 14; yy < w.y + w.h - 8; yy += 13) {
+        b.fillStyle = t.edge + "22";
+        b.fillRect(w.x + 9, yy, w.w - 18, 3);
+      }
+    }
+  }
+  for (const lamp of map.lamps || []) {
+    if (mode === "lights") continue;
+    const g = b.createRadialGradient(lamp.x, lamp.y, 2, lamp.x, lamp.y, 55);
+    g.addColorStop(0, t.accent + "22");
+    g.addColorStop(1, t.accent + "00");
+    b.fillStyle = g;
+    b.fillRect(lamp.x - 55, lamp.y - 55, 110, 110);
+    fillRound(b, lamp.x - 4, lamp.y - 4, 8, 8, 3, t.accent);
+  }
+  b.strokeStyle = t.edge + "55";
   b.lineWidth = 3;
   rounded(b, 15, 15, WIDTH - 30, HEIGHT - 30, 18);
   b.stroke();
-  b.setLineDash([7, 11]);
-  b.strokeStyle = t.edge + "25";
-  b.lineWidth = 1;
-  rounded(b, 32, 32, WIDTH - 64, HEIGHT - 64, 10);
-  b.stroke();
-  b.setLineDash([]);
-  for (let y = 75; y < HEIGHT; y += 340)
-    for (let x = 70; x < WIDTH; x += 360) {
-      b.fillStyle = t.edge + "33";
-      b.beginPath();
-      b.arc(x, y, 15, 0, Math.PI * 2);
-      b.fill();
-      b.strokeStyle = t.accent + "44";
-      b.beginPath();
-      b.arc(x, y, 8, 0, Math.PI * 2);
-      b.stroke();
-    }
-  for (let x = 140; x < WIDTH - 80; x += 360) {
-    fillRound(b, x, 40, 46, 7, 2, t.edge + "88");
-    fillRound(b, x, HEIGHT - 47, 46, 7, 2, t.edge + "88");
+  for (let i = 0; i < 500; i++) {
+    b.fillStyle = i % 3 ? "#ffffff06" : "#00000016";
+    b.fillRect(rng() * WIDTH, rng() * HEIGHT, 2 + rng() * 4, 2 + rng() * 3);
   }
-  $("map-name").textContent = t.name;
-  $("district").textContent = t.label.toUpperCase();
+  $("map-name").textContent =
+    mode === "lights"
+      ? ["RESEARCH FACILITY", "SERVICE WING", "POWER STATION"][map.theme]
+      : t.name;
+  $("district").textContent =
+    mode === "lights" ? "LIGHTS OUT" : t.label.toUpperCase();
   document.documentElement.style.setProperty("--lime", t.accent);
 }
 function burst(x, y, color, count) {
@@ -564,6 +603,50 @@ function burst(x, y, color, count) {
 }
 function avatar(p, x, y, time, isMe = false) {
   const c = ctx;
+  if (p.dead) return;
+  if (p.monster) {
+    c.fillStyle = "#03070caa";
+    c.beginPath();
+    c.ellipse(x, y + 16, 30, 13, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = CREATURES[p.creature]?.color || "#ba9cff";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, y, 32, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = "#12121d";
+    c.lineWidth = 11;
+    c.lineCap = "round";
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(x + side * 13, y);
+      c.lineTo(x + side * 31, y + 17 + Math.sin(time * 6) * 4);
+      c.lineTo(x + side * 36, y + 32);
+      c.stroke();
+    }
+    fillRound(c, x - 21, y - 28, 42, 52, 16, "#0d101a");
+    c.fillStyle = CREATURES[p.creature]?.color || "#ff83b5";
+    c.shadowColor = c.fillStyle;
+    c.shadowBlur = 12;
+    c.fillRect(x - 13, y - 12, 8, 4);
+    c.fillRect(x + 5, y - 12, 8, 4);
+    c.shadowBlur = 0;
+    c.font = "bold 10px system-ui";
+    c.textAlign = "center";
+    c.fillStyle = "#e0c7ef";
+    c.fillText(
+      CREATURES[p.creature]?.name.toUpperCase() || "CREATURE",
+      x,
+      y - 42,
+    );
+    return;
+  }
+  if (p.tagged) {
+    c.fillStyle = "#ff655f22";
+    c.beginPath();
+    c.arc(x, y, 37 + Math.sin(time * 4) * 3, 0, Math.PI * 2);
+    c.fill();
+  }
   let alpha = p.ghost > 0 ? 0.35 : 1;
   c.globalAlpha = alpha;
   c.fillStyle = "#07151966";
@@ -685,7 +768,26 @@ function avatar(p, x, y, time, isMe = false) {
   if (p.tagged) {
     c.font = "bold 8px system-ui";
     c.fillStyle = "#ffb2a3";
-    c.fillText("IT", x, y - 42);
+    c.font = "bold 13px system-ui";
+    c.fillText("▼ TAGGER", x, y - 46);
+  }
+  if (!p.monster) {
+    const ax = p.ax ?? p.fx ?? 1,
+      ay = p.ay ?? p.fy ?? 0;
+    c.strokeStyle = p.classId === "guard" ? "#9bdcff" : "#d3e5a6";
+    c.lineWidth = 5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x + ax * 17, y + ay * 17);
+    c.lineTo(x + ax * 29, y + ay * 29);
+    c.stroke();
+    if (isMe) {
+      c.strokeStyle = "#d9edc855";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(x + ax * 62, y + ay * 62, 4, 0, Math.PI * 2);
+      c.stroke();
+    }
   }
   c.globalAlpha = 1;
 }
@@ -712,47 +814,35 @@ function draw(dt, now) {
   ctx.fillRect(0, 0, screenW, screenH);
   if (!map || !background) return;
   const t = now / 1000;
-  if (local) {
+  const followed = local?.dead
+    ? players.find((p) => p.id === state.focusId)
+    : local;
+  if (followed) {
     const follow = 1 - Math.exp(-dt * 15);
-    camera.x += (local.x + correction.x - camera.x) * follow;
-    camera.y += (local.y + correction.y - camera.y) * follow;
+    camera.x +=
+      (followed.x + (followed === local ? correction.x : 0) - camera.x) *
+      follow;
+    camera.y +=
+      (followed.y + (followed === local ? correction.y : 0) - camera.y) *
+      follow;
   }
   const halfW = screenW / zoom / 2,
     halfH = screenH / zoom / 2;
-  camera.x =
-    halfW > WIDTH / 2
-      ? WIDTH / 2
-      : Math.max(halfW, Math.min(WIDTH - halfW, camera.x));
-  camera.y =
-    halfH > HEIGHT / 2
-      ? HEIGHT / 2
-      : Math.max(halfH, Math.min(HEIGHT - halfH, camera.y));
+  if (mode !== "lights") {
+    camera.x =
+      halfW > WIDTH / 2
+        ? WIDTH / 2
+        : Math.max(halfW, Math.min(WIDTH - halfW, camera.x));
+    camera.y =
+      halfH > HEIGHT / 2
+        ? HEIGHT / 2
+        : Math.max(halfH, Math.min(HEIGHT - halfH, camera.y));
+  }
   ctx.translate(screenW / 2, screenH / 2);
   ctx.scale(zoom, zoom);
   ctx.translate(-camera.x, -camera.y);
   ctx.drawImage(background, 0, 0);
-  for (const p of pickups) {
-    if (p.respawn > 0) continue;
-    const color = POWERS[p.type].color,
-      y = p.y + Math.sin(t * 2 + p.x) * 4;
-    ctx.fillStyle = color + "14";
-    ctx.beginPath();
-    ctx.arc(p.x, y, 29, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.save();
-    ctx.translate(p.x, y);
-    ctx.rotate(Math.PI / 4);
-    fillRound(ctx, -14, -14, 28, 28, 6, color + "33");
-    ctx.strokeStyle = color + "99";
-    ctx.lineWidth = 1.3;
-    rounded(ctx, -14, -14, 28, 28, 6);
-    ctx.stroke();
-    ctx.restore();
-    ctx.textAlign = "center";
-    ctx.fillStyle = color;
-    ctx.font = "bold 22px system-ui";
-    ctx.fillText(POWERS[p.type].icon, p.x, y + 7);
-  }
+  drawObjects(t);
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
     e.age += dt;
@@ -809,6 +899,9 @@ function draw(dt, now) {
     ctx.globalAlpha = 1;
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (mode === "lights") drawDarkness(followed || local);
+  else drawTaggerArrow();
+  drawSkill(now);
   if (phase === "results") {
     ctx.fillStyle = "#091c2490";
     ctx.fillRect(0, 0, screenW, screenH);
@@ -818,11 +911,15 @@ function draw(dt, now) {
     ctx.fillText("ROUND COMPLETE", screenW / 2, screenH / 2 - 56);
     ctx.fillStyle = "#f0f2df";
     ctx.font = `600 ${screenW < 600 ? 27 : 42}px system-ui`;
-    ctx.fillText("Catch your breath.", screenW / 2, screenH / 2 - 5);
+    ctx.fillText(
+      state.result || "Round complete",
+      screenW / 2,
+      screenH / 2 - 5,
+    );
     ctx.fillStyle = "#b8cbbb";
     ctx.font = "12px system-ui";
     ctx.fillText(
-      `Fresh map & powers in ${Math.ceil(remaining)}s`,
+      `Next round in ${Math.ceil(remaining)}s`,
       screenW / 2,
       screenH / 2 + 30,
     );
@@ -880,76 +977,158 @@ function row(p, full = false) {
   el.append(name);
   if (full) {
     const tags = document.createElement("span");
-    tags.textContent = p.tags;
+    tags.textContent =
+      mode === "lights"
+        ? p.monster
+          ? "CREATURE"
+          : p.dead
+            ? "OUT"
+            : "ALIVE"
+        : p.tags;
     el.append(tags);
   }
   const value = document.createElement("span");
-  value.className = p.tagged && !full ? "tag-label" : "value";
-  value.textContent = p.tagged && !full ? "IT" : p.score;
+  value.className = (p.tagged || p.monster) && !full ? "tag-label" : "value";
+  value.textContent =
+    !full && p.tagged ? "TAGGER" : !full && p.monster ? "CREATURE" : p.score;
   el.append(value);
   return el;
 }
 function hud(now) {
+  if (!playing) return;
   const self = players.find((p) => p.id === id),
-    humans = players.filter((p) => !p.bot).length;
-  const seconds = Math.max(
-    0,
-    Math.ceil(
-      remaining - (phase === "playing" ? (now - receivedAt) / 1000 : 0),
-    ),
-  );
+    humans = roster.filter((p) => !p.bot).length,
+    seconds = Math.max(
+      0,
+      Math.ceil(
+        remaining - (phase === "playing" ? (now - receivedAt) / 1000 : 0),
+      ),
+    );
   $("timer").textContent =
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   $("phase-label").textContent =
-    phase === "results" ? "NEXT ROUND" : "PASS THE TAG. KEEP YOUR COOL.";
-  $("round-label").textContent = `ROUND ${String(round).padStart(2, "0")}`;
+    phase === "results"
+      ? "NEXT ROUND"
+      : mode === "lights"
+        ? "LIGHTS OUT"
+        : "TAG";
+  $("round-label").textContent = `ROUND ${round}`;
   $("population").textContent =
-    `${humans} ONLINE · ${players.length - humans} BOTS`;
+    `${humans} ONLINE · ${roster.length - humans} BOTS`;
   $("ping").textContent = `${latency || "—"} ms`;
-  const sorted = [...players].sort((a, b) => b.score - a.score);
+  document.querySelector(".score-head").children[1].textContent =
+    mode === "lights" ? "STATUS" : "TAGS";
+  const sorted = [...roster].sort((a, b) => b.score - a.score);
   $("leader-preview").replaceChildren(...sorted.slice(0, 4).map((p) => row(p)));
   if ($("scores").open)
     $("score-list").replaceChildren(...sorted.map((p) => row(p, true)));
-  $("round-powers").replaceChildren(
-    ...roundPowers.map((k) => {
-      const e = document.createElement("div");
-      e.className = "round-power";
-      e.style.setProperty("--power", POWERS[k].color);
-      const b = document.createElement("b");
-      b.textContent = POWERS[k].icon;
-      const s = document.createElement("span");
-      s.textContent = POWERS[k].name;
-      e.append(b, s);
-      e.title = POWERS[k].description;
-      return e;
-    }),
-  );
+  $("round-powers").replaceChildren();
+  $("class-label").textContent = self?.monster
+    ? "CREATURE"
+    : CLASSES[self?.classId]?.name.toUpperCase() || "CLASS";
   if (self) {
     $("your-name").textContent = self.name;
-    $("personal-score").textContent = `${self.score} POINTS`;
+    $("personal-score").textContent =
+      mode === "lights"
+        ? self.dead
+          ? "SPECTATING"
+          : self.monster
+            ? "CREATURE"
+            : `${self.hp} / 3 HEALTH`
+        : `${self.score} POINTS`;
     $("avatar-preview").style.background = self.color;
-    const tagged = self.tagged;
-    $("tag-status").classList.toggle("it", tagged);
-    $("tag-status").querySelector("strong").textContent = tagged
-      ? "YOU’RE IT"
-      : "STAY UNCAUGHT";
-    $("tag-status").lastElementChild.textContent = tagged
-      ? "Touch another runner to pass it on."
-      : "Keep moving. Use your surroundings.";
+    $("tag-status").classList.toggle("it", self.tagged || self.monster);
+    $("tag-status").querySelector("strong").textContent = self.dead
+      ? "SPECTATING"
+      : self.monster
+        ? CREATURES[self.creature]?.name.toUpperCase()
+        : self.tagged
+          ? "YOU ARE THE TAGGER"
+          : mode === "lights"
+            ? "SURVIVOR"
+            : "RUNNER";
+    $("tag-status").lastElementChild.textContent = self.dead
+      ? `${label(binds.spectate)} · Next teammate`
+      : self.monster
+        ? "Catch the survivors"
+        : mode === "lights"
+          ? "Repair generators and escape"
+          : self.tagged
+            ? "Touch another runner"
+            : "Avoid the tagger";
   }
-  const power = local?.power,
-    info = POWERS[power];
-  $("power-name").textContent = info?.name || "Find your advantage";
+  const info = self?.monster
+      ? CREATURES[self.creature]
+      : CLASSES[self?.classId || "guard"],
+    cd = self?.monster ? self.attackCd : self?.cooldown;
+  $("power-name").textContent = self?.monster
+    ? "Claw"
+    : info?.attack || "Taser";
   $("power-description").textContent =
-    info?.description || "Collect the glowing tokens around the map.";
-  $("power-icon").textContent = info?.icon || "＋";
-  $("power-icon").style.color = info?.color || "";
-  $("power-slot").querySelector(".eyebrow").textContent = info
-    ? "READY WHEN YOU ARE"
-    : "PICK UP A POWER";
+    cd > 0
+      ? `Ready in ${cd.toFixed(1)}s`
+      : self?.monster
+        ? info?.description
+        : info?.description;
+  $("power-icon").textContent = self?.monster
+    ? "×"
+    : self?.classId === "courier"
+      ? "◇"
+      : "ϟ";
+  $("power-slot").querySelector(".eyebrow").textContent =
+    cd > 0 ? "COOLDOWN" : "READY";
   $("power-key").textContent = prefs.mobile ? "TAP" : label(binds.power);
   $("ability-hint").textContent = label(binds.power);
-  $("touch-power").style.opacity = power ? "1" : ".4";
+  const ult = Math.floor(self?.ultimate || 0);
+  $("ultimate-name").textContent = info?.ultimate || "Ultimate";
+  $("ultimate-percent").textContent = ult >= 100 ? "READY" : ult + "%";
+  $("ultimate-fill").style.width = ult + "%";
+  $("ultimate-key").textContent = label(binds.ultimate);
+  $("ultimate-button").disabled = ult < 100 || self?.dead;
+  $("stamina").firstElementChild.style.width = (self?.stamina || 0) + "%";
+  $("stamina-label").textContent = self?.monster
+    ? `${label(binds.ability)} · ${info?.attack || "ABILITY"}`
+    : `SPRINT · ${label(binds.sprint)}`;
+  $("objective").hidden = mode !== "lights";
+  $("touch-ability").hidden = !self?.monster;
+  $("touch-interact").hidden = mode !== "lights" || !!self?.monster;
+  if (self?.monster)
+    $("touch-ability").textContent = info?.attack?.toUpperCase() || "ABILITY";
+  $("touch-sprint").hidden = !!self?.monster;
+  if (mode === "lights") {
+    const count = (state.generators || []).filter(
+      (g) => g.progress >= 100,
+    ).length;
+    $("objective-label").textContent = state.exit
+      ? "EXIT OPEN"
+      : `GENERATORS ${count} / 5`;
+    const near = (state.generators || []).find(
+        (g) =>
+          g.progress < 100 &&
+          local &&
+          Math.hypot(g.x - local.x, g.y - local.y) < 95,
+      ),
+      atExit =
+        state.exit &&
+        local &&
+        Math.hypot(state.exit.x - local.x, state.exit.y - local.y) < 95;
+    $("interaction-hint").textContent = self?.dead
+      ? `${label(binds.spectate)} · Next teammate`
+      : self?.monster
+        ? state.alert
+          ? "Failed repair detected"
+          : "Hunt the survivors"
+        : atExit
+          ? `${label(binds.interact)} · Escape`
+          : near
+            ? `${label(binds.interact)} · Repair (${Math.floor(near.progress)}%)`
+            : "Find generators";
+  }
+  $("skill-check").hidden = !state.check;
+  $("skill-key").textContent = label(binds.interact);
+  $("touch-interact").textContent = state.check
+    ? "CHECK"
+    : label(binds.interact);
   minimap();
 }
 function frame(now) {
@@ -1071,7 +1250,12 @@ function renderKeys() {
         down: "Move down",
         left: "Move left",
         right: "Move right",
-        power: "Use power",
+        power: "Attack",
+        ultimate: "Ultimate",
+        interact: "Interact / Skill check",
+        sprint: "Sprint",
+        ability: "Creature ability",
+        spectate: "Next teammate",
         scores: "Standings",
       }[k];
       const b = document.createElement("button");
@@ -1129,6 +1313,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (e.target instanceof HTMLInputElement) return;
+  if (!playing && !$("settings").open) return;
   if (e.code === binds.scores) {
     e.preventDefault();
     if (!e.repeat) {
@@ -1144,6 +1329,11 @@ addEventListener("keydown", (e) => {
   if (modalOpen()) return;
   keys.add(e.code);
   if (e.code === binds.power && !e.repeat) usePower();
+  if (e.code === binds.ultimate && !e.repeat) useUltimate();
+  if (e.code === binds.interact && !e.repeat) interact();
+  if (e.code === binds.ability && !e.repeat) send({ type: "ability" });
+  if (e.code === binds.spectate && !e.repeat && local?.dead)
+    send({ type: "spectate" });
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", clearInput);
@@ -1161,6 +1351,7 @@ function updateStick(e) {
     dy = e.clientY - r.top - r.height / 2,
     d = Math.hypot(dx, dy),
     scale = d > radius ? radius / d : 1;
+  mouseAim = false;
   stick.x = (dx * scale) / radius;
   stick.y = (dy * scale) / radius;
   $("stick").style.transform = `translate(${dx * scale}px,${dy * scale}px)`;
@@ -1184,8 +1375,289 @@ $("touch-power").onpointerdown = (e) => {
   e.preventDefault();
   usePower();
 };
+addEventListener("menu-action", ({ detail: m }) => {
+  if (m.type === "settings") {
+    openSettings();
+    return;
+  }
+  if (m.type === "join") {
+    playing = true;
+    mode = m.mode;
+    clearInput();
+    send({
+      ...m,
+      name: prefs.name,
+      color: prefs.color,
+      cosmetic: prefs.cosmetic,
+    });
+    return;
+  }
+  if (m.type === "leave") {
+    playing = false;
+    connected = false;
+    local = null;
+    players = [];
+    roster = [];
+    state = {};
+    clearInput();
+    $("skill-check").hidden = true;
+    send(m);
+    return;
+  }
+  send(m);
+});
+addEventListener("pointermove", (e) => {
+  if (prefs.mobile || !local || modalOpen()) return;
+  const x = (e.clientX - screenW / 2) / zoom + camera.x - local.x,
+    y = (e.clientY - screenH / 2) / zoom + camera.y - local.y,
+    d = Math.hypot(x, y);
+  if (d > 2) {
+    aim = { x: x / d, y: y / d };
+    mouseAim = true;
+  }
+});
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button === 0) usePower();
+});
+$("ultimate-button").onclick = useUltimate;
+$("touch-ultimate").onpointerdown = (e) => {
+  e.preventDefault();
+  useUltimate();
+};
+$("touch-interact").onpointerdown = (e) => {
+  e.preventDefault();
+  interact();
+};
+$("touch-ability").onpointerdown = (e) => {
+  e.preventDefault();
+  send({ type: "ability" });
+};
+$("touch-sprint").onpointerdown = (e) => {
+  e.preventDefault();
+  touchSprint = !touchSprint;
+  $("touch-sprint").style.borderColor = touchSprint ? "#b4ee85" : "";
+};
 renderLooks();
 renderKeys();
 applyPrefs();
 connect();
 requestAnimationFrame(frame);
+function drawObjects(t) {
+  for (const g of state.generators || []) {
+    const done = g.progress >= 100,
+      color = done ? "#b4ee85" : "#ffd16d";
+    fillRound(ctx, g.x - 25, g.y - 23, 50, 46, 7, "#42534f");
+    fillRound(ctx, g.x - 20, g.y - 18, 40, 30, 4, "#13252b");
+    ctx.fillStyle = color;
+    ctx.fillRect(g.x - 13, g.y - 11, (26 * g.progress) / 100, 8);
+    ctx.strokeStyle = color + "77";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(g.x - 13, g.y - 11, 26, 8);
+    ctx.fillStyle = done ? "#b4ee85" : "#ffd16d";
+    ctx.beginPath();
+    ctx.arc(g.x + 17, g.y + 16, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = "bold 10px ui-monospace,monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(done ? "ONLINE" : Math.floor(g.progress) + "%", g.x, g.y + 39);
+  }
+  if (state.exit) {
+    const e = state.exit;
+    ctx.strokeStyle = "#b4ee85";
+    ctx.lineWidth = 3;
+    rounded(ctx, e.x - 50, e.y - 38, 100, 76, 8);
+    ctx.stroke();
+    ctx.fillStyle = "#b4ee8522";
+    ctx.fill();
+    ctx.fillStyle = "#b4ee85";
+    ctx.font = "bold 15px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("EXIT", e.x, e.y + 5);
+  }
+  for (const f of state.fields || []) {
+    ctx.fillStyle = "#79c9ff14";
+    ctx.strokeStyle = "#79c9ff99";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  for (const d of state.decoys || []) {
+    ctx.globalAlpha = 0.5;
+    avatar(d, d.x, d.y, t);
+    ctx.globalAlpha = 1;
+  }
+  for (const b of state.projectiles || []) {
+    ctx.strokeStyle = "#79c9ff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.fillStyle = "#e3f4ff";
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const tether of state.tethers || []) {
+    const a = players.find((p) => p.id === tether.from),
+      b = players.find((p) => p.id === tether.to);
+    if (!a || !b) continue;
+    ctx.strokeStyle = "#92ddff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    for (let i = 1; i < 9; i++) {
+      const f = i / 9;
+      ctx.lineTo(
+        a.x + (b.x - a.x) * f + Math.sin(t * 36 + i * 7) * 5,
+        a.y + (b.y - a.y) * f + Math.cos(t * 32 + i * 3) * 5,
+      );
+    }
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  if (state.alert && local?.monster) {
+    ctx.strokeStyle = "#ff655f";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(
+      state.alert.x,
+      state.alert.y,
+      45 + Math.sin(t * 8) * 8,
+      0,
+      Math.PI * 2,
+    );
+    ctx.stroke();
+  }
+}
+const darkness = document.createElement("canvas"),
+  dark = darkness.getContext("2d");
+function drawDarkness(focus) {
+  if (
+    darkness.width !== Math.round(screenW) ||
+    darkness.height !== Math.round(screenH)
+  ) {
+    darkness.width = Math.round(screenW);
+    darkness.height = Math.round(screenH);
+  }
+  dark.globalCompositeOperation = "source-over";
+  dark.fillStyle = "#050b10";
+  dark.fillRect(0, 0, screenW, screenH);
+  if (focus) {
+    const x = (focus.x - camera.x) * zoom + screenW / 2,
+      y = (focus.y - camera.y) * zoom + screenH / 2,
+      r = (state.vision || 300) * zoom;
+    const gradient = dark.createRadialGradient(x, y, r * 0.45, x, y, r);
+    gradient.addColorStop(0, "#000");
+    gradient.addColorStop(0.65, "#000e");
+    gradient.addColorStop(1, "#0000");
+    dark.globalCompositeOperation = "destination-out";
+    dark.fillStyle = gradient;
+    dark.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  dark.globalCompositeOperation = "source-over";
+  ctx.drawImage(darkness, 0, 0);
+  if (focus) {
+    let targets = [];
+    if (local?.monster && state.alert)
+      targets.push({ ...state.alert, label: "REPAIR", color: "#ff8177" });
+    if (local?.monster && state.hunt)
+      targets.push(
+        ...players
+          .filter((p) => !p.monster && !p.dead)
+          .map((p) => ({ ...p, label: p.name, color: "#ff83b5" })),
+      );
+    if (!local?.monster && !local?.dead) {
+      const target =
+        state.exit ||
+        [...(state.generators || [])]
+          .filter((g) => g.progress < 100)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - focus.x, a.y - focus.y) -
+              Math.hypot(b.x - focus.x, b.y - focus.y),
+          )[0];
+      if (target)
+        targets.push({
+          ...target,
+          label: state.exit ? "EXIT" : "GEN " + (target.id + 1),
+          color: state.exit ? "#b4ee85" : "#ffd16d",
+        });
+    }
+    for (const target of targets) {
+      const dx = target.x - focus.x,
+        dy = target.y - focus.y,
+        d = Math.hypot(dx, dy);
+      if (d < 100) continue;
+      const radius = Math.min(d, (state.vision || 300) * 0.78) * zoom,
+        x = (focus.x - camera.x) * zoom + screenW / 2 + (dx / d) * radius,
+        y = (focus.y - camera.y) * zoom + screenH / 2 + (dy / d) * radius;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(dy, dx));
+      ctx.fillStyle = target.color;
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-5, -5);
+      ctx.lineTo(-5, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = target.color;
+      ctx.font = "600 8px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(target.label, x, y + 16);
+    }
+  }
+}
+function drawTaggerArrow() {
+  if (!local) return;
+  const p = players.find((p) => p.tagged && p.id !== id);
+  if (!p) return;
+  const dx = (p.x - camera.x) * zoom,
+    dy = (p.y - camera.y) * zoom,
+    maxX = screenW / 2 - 60,
+    maxY = screenH / 2 - 105;
+  if (Math.abs(dx) < maxX && Math.abs(dy) < maxY) return;
+  const f = Math.min(
+      maxX / Math.max(1, Math.abs(dx)),
+      maxY / Math.max(1, Math.abs(dy)),
+    ),
+    x = screenW / 2 + dx * f,
+    y = screenH / 2 + dy * f;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.fillStyle = "#ff766e";
+  ctx.beginPath();
+  ctx.moveTo(12, 0);
+  ctx.lineTo(-8, -9);
+  ctx.lineTo(-4, 0);
+  ctx.lineTo(-8, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.font = "bold 9px system-ui";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffaaa0";
+  ctx.fillText("TAGGER", x, y + 23);
+}
+function drawSkill(now) {
+  const c = state.check;
+  if (!c) return;
+  const f = Math.max(
+    0,
+    Math.min(
+      1,
+      (serverTime + (now - receivedAt) / 1000 + latency / 1000 - c.start) /
+        c.duration,
+    ),
+  );
+  $("skill-zone").style.left = (c.target - c.width / 2) * 100 + "%";
+  $("skill-zone").style.width = c.width * 100 + "%";
+  $("skill-cursor").style.left = f * 100 + "%";
+}

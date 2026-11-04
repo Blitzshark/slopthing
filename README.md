@@ -1,30 +1,59 @@
-# TAG / After Hours
+# TAG
 
-A lightweight, top-down 2D multiplayer tag game. Everyone on the server joins the same live arena immediately. No accounts, loading screen, room codes, chess, gunfights, or asset downloads. Bots fill empty spaces up to six total runners; humans replace bot slots automatically. The lobby supports up to 40 connected humans on a single server instance.
+Canvas 2D multiplayer with a main menu, unlockable classes, accounts, classic tag and team-based **Lights Out**. One shared lobby per mode; humans replace bot fillers up to six total characters. A lobby supports up to 40 connected humans on one server instance. Matches wait while empty, and the first player returning to an empty mode starts a fresh round.
 
-## Play
+## Controls
 
-- Move with WASD or arrows. Touch devices get a joystick and power button.
-- One runner is **IT**. Touch another runner to pass the tag. A short protection window prevents instant tagbacks; walls, Bubble, and Phase block tags.
-- Walk over a glowing token to collect a power, then press **Space** to activate. Carry one at a time. Tokens replenish after nine seconds.
-- Every 90 seconds, the round ends. The longest untagged survival time wins; after a seven-second results break, everyone gets a new map and a new selection of three powers.
-- Points accumulate during the session: one per untagged second and 25 for passing the tag. **Tab** opens standings.
-- Settings lets you change your name, color, cosmetic, keybinds, mobile controls, graphics, and sound. All cosmetics are free. Preferences save locally, without accounts. Settings does not pause the live match.
+| Action                           | Default                            |
+| -------------------------------- | ---------------------------------- |
+| Move                             | WASD / arrows                      |
+| Aim                              | Mouse; movement direction on touch |
+| Basic attack                     | Click / Space                      |
+| Sprint                           | Shift                              |
+| Interact / generator skill check | E                                  |
+| Ultimate                         | F                                  |
+| Creature ability                 | Q                                  |
+| Standings                        | Tab                                |
+| Spectate next teammate           | V                                  |
 
-### Powers
+Keyboard controls are rebindable in Settings. Touch controls provide movement, sprint, attack, interact, ultimate and the creature ability. Name, color, cosmetic, graphics, sound and controls save on the device. Account usernames override guest display names.
 
-| Power     | Effect                                                 |
-| --------- | ------------------------------------------------------ |
-| Overdrive | 2-second speed burst                                   |
-| Bubble    | 3 seconds of protection from tags and offensive powers |
-| Blink     | Move up to 240 pixels ahead, stopping at walls         |
-| Repulsor  | Push nearby runners away                               |
-| Cold snap | Slow nearby opponents for 2.5 seconds                  |
-| Phase     | Become translucent and untaggable for 1.8 seconds      |
+## Classes and progression
 
-Midnight Garden, Sunset Block, and Tidal Station have distinct palettes, paved intersections, raised planters, rooftop structures, water features, signage and seeded cover. Connected avenues provide routes around every block. The minimap shows the district and current tagger.
+Power pickups have been removed. Choose and unlock a class in the menu; selection applies when entering a match. Security Guard is free. New accounts receive 100 credits, enough to unlock Courier. Finishing a round after participating for at least 10 seconds awards 30 credits; escaping Lights Out adds 20. Credits, unlocked classes and the selected class save to the account. Guest progression lasts for the current connection only. Cosmetics remain free and do not affect stats.
 
-## Run and deploy
+| Class          | Basic attack                                                                                                                                                                                                                  | Ultimate                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Security Guard | **Taser:** a travelling shot, blocked by walls. A successful tether slows the target to 55% speed and the guard to 72% for up to 2.2 seconds. Neither is stunned. Break the tether with cover or distance. 7-second cooldown. | **Containment Field:** a 185-pixel field lasting 5 seconds that slows opponents inside it.                      |
+| Courier        | **Decoy:** a moving copy follows your aim for 5 seconds and can distract hunter bots. 10-second cooldown.                                                                                                                     | **Slipstream:** a 5-second speed boost without stamina cost and 1.5 seconds of protection against contact tags. |
+
+Ultimates charge over roughly 44 seconds, with bonus charge for tags, taser hits and successful repairs. Survivor sprint uses stamina, which recovers when not sprinting; exhaustion requires recovery before sprinting again.
+
+## Modes
+
+### Tag
+
+90-second rounds. The red-ringed **TAGGER** passes the tag by contact, with brief anti-tagback protection. A direction marker points to an off-screen tagger. Walls and Courier's brief protection block contact tags. One point per second untagged and 25 per passed tag; the longest untagged survival time wins the round.
+
+Maps include enterable pavilions, connected alleys, planted courtyards, benches, loading areas and distinct district palettes. Seeded cover changes each round. Server movement, taser shots, contact tags and bot routes share the same collision geometry.
+
+### Lights Out
+
+A four-minute maximum team round. One character is the creature; other players/bots are survivors. Everyone has circular local vision; distant enemy positions are omitted from survivor snapshots and the minimap is disabled. Players caught by the creature can cycle through living teammates as spectators.
+
+Repair **five generators**, then interact with the unlocked exit to escape. Press Interact near a generator to start a timed skill check, then press again inside the highlighted window. Each success adds 12.5% progress. A miss removes 5% and alerts the creature for seven seconds. Server timing, distance and walls validate checks. Objective arrows guide survivors through the indoor map. Survivors have three health; creature claws respect cover, attack cooldowns and a short damage-protection window.
+
+The creature is randomly assigned each round:
+
+| Creature | Q ability                   | Ultimate                                                |
+| -------- | --------------------------- | ------------------------------------------------------- |
+| Wraith   | Short lunge                 | Blackout: reduce survivor vision for 6 seconds          |
+| Brute    | Roar: slow nearby survivors | Charge: 3-second speed burst                            |
+| Stalker  | Longer shadow step          | Hunt: reveal survivor direction/positions for 6 seconds |
+
+Bots use a shared navigation graph with obstacle-aware path planning, movement prediction, fleeing, stamina use, class abilities and generator repairs. Creature bots investigate failed repairs and remember recent sightings; decoys can divert them. Survivor bots can miss skill checks and create alerts.
+
+## Accounts and deployment
 
 Use Node 22.13 or newer:
 
@@ -34,18 +63,18 @@ npm test
 npm start
 ```
 
-The HTTP and WebSocket server binds `0.0.0.0` on `PORT` (default 3000). Railway uses the existing `railway.json` start command and `/health` check. Use **one application replica** for one shared lobby. Players on separate instances would not share a simulation. No database, persistent volume, external API keys or downloaded models are needed. Previous account files are no longer read or served.
+The HTTP/WebSocket server binds `0.0.0.0` on `PORT` (default 3000). Railway uses the existing start command and `/health` check. **Run one replica** so each mode has a single shared lobby.
 
-## Responsiveness and performance
+Sign up and Log in are separate, standard password forms with username/current-password/new-password autocomplete. Compatible browsers also receive a Credential Management save request after successful authentication; native form submission is the fallback. Password-save prompts are controlled by browser settings. Passwords are never placed in local storage. Case-insensitive usernames are unique, passwords use per-user salted scrypt hashes, and 30-day HttpOnly SameSite session cookies hold random tokens whose hashes are stored on the server. Sign-out revokes the current session. Authentication is rate-limited. No password-recovery flow is provided.
 
-The authoritative server runs at 60 ticks/second with 30 state broadcasts/second. Local movement uses the same fixed-step physics immediately, followed by acknowledgement-based reconciliation. Other runners use a one-snapshot interpolation buffer with at most 50 ms of bounded extrapolation. Power activation is predicted locally where possible; the server validates consumption, collisions and tags. Bounded input queues and one movement step per tick prevent input flooding from increasing speed. Missing input expires after 200 ms. Unresponsive sockets are removed, reconnects rejoin the shared lobby, and overloaded connections do not accumulate snapshots.
+**A persistent Railway volume is required to retain accounts across deployments.** Storage uses `DATA_DIR`, then `RAILWAY_VOLUME_MOUNT_PATH`, then an actual `/data` mount, then the ignored local `data/` directory. Mount a volume at `/data`; setting `DATA_DIR=/data` explicitly is also supported. An existing `tag-accounts.json` in the local fallback directory is copied to a newly selected volume only when no destination store exists. Stores are written atomically. The menu shows a warning on Railway when no retained volume is detected. This workspace has no Railway administration access, so the production mount has not been configured or verified here. Already deleted account files cannot be reconstructed without a backup. Do not share this file store across replicas or commit it to Git.
 
-Zero network latency is impossible: ping depends on distance, routing, device performance and the Railway region. Put the server near your players. The displayed ping is measured round-trip latency, not a guarantee. Local browser testing is not an internet latency benchmark.
+## Networking and rendering
 
-Rendering uses Canvas 2D with a cached map layer, bounded particles and no 3D engine or postprocessing. High graphics caps pixel ratio at 2; Low uses pixel ratio 1 and fewer effects. Camera tracking has no walking shake. Hidden tabs clear movement and do not accumulate catch-up simulation.
+Server simulation runs at 60 ticks/second, with 30 personalized state broadcasts/second. Local movement uses the same physics immediately, then reconciles acknowledged inputs. Remote characters use a one-snapshot interpolation buffer and bounded extrapolation. Inputs, purchases, class changes, cooldowns, charge, repairs and round outcomes are validated by the server. Snapshot buffering, input queues, particles and payload sizes are bounded. Unresponsive connections are removed and clients reconnect automatically.
 
-## Validation
+Real network delay depends on distance, routing, device performance and server region. Displayed ping measures round-trip time; zero internet latency cannot be guaranteed. Place Railway near your players.
 
-`npm test` exercises seeded map connectivity, fixed-step collision, tag protection, powers, bot replacement, input flooding, round changes, profile validation and two real WebSocket clients sharing the server. Desktop/mobile browser checks cover movement, power rebinding, saved customization, touch controls and round transitions.
+Canvas rendering caches map scenery, caps high-graphics pixel ratio at 2 and uses one low-resolution darkness mask. Low graphics reduces resolution and particles. Camera movement has no walking shake. Hidden tabs clear movement without a resume popup.
 
-The previous game and its source/model assets have been removed from this version. Its history remains in Git.
+`npm test` covers map connectivity, navigation, collisions, taser/ultimate behavior, generator timing and alerts, escape outcomes, creature abilities/visibility, round resets, input flooding, account persistence and multiplayer menu/mode joins. Desktop/mobile browser checks cover menu/class selection, gameplay, skill checks, sign-up/login and saved sessions.

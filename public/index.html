@@ -7,21 +7,21 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#10191d" />
-    <title>TAG / After Hours</title>
+    <title>TAG</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
-  <body>
+  <body class="in-menu">
     <canvas id="world" aria-label="Multiplayer tag arena"></canvas>
     <div id="vignette"></div>
     <header>
-      <a class="brand" href="/" aria-label="Tag After Hours"
+      <a class="brand" href="/" aria-label="Tag"
         ><span class="brand-icon">t.</span
-        ><span>TAG<span class="brand-sub">AFTER HOURS</span></span></a
+        ><span>TAG<span class="brand-sub">MULTIPLAYER</span></span></a
       >
       <div class="location">
         <span class="live-dot"></span><span id="map-name">CONNECTING</span
         ><span class="location-divider">/</span
-        ><span id="round-label">ONE SHARED LOBBY</span>
+        ><span id="round-label">LOBBY</span>
       </div>
       <button id="settings-open" class="icon-button" aria-label="Open settings">
         ⚙ <span>SETTINGS</span>
@@ -31,7 +31,7 @@
       Connecting to the lobby…
     </div>
     <section class="round-hud">
-      <div class="eyebrow" id="phase-label">NEXT TAG IN YOUR HANDS</div>
+      <div class="eyebrow" id="phase-label">TAG</div>
       <div class="timer" id="timer">1:30</div>
       <div class="round-pips"><i></i><i></i><i></i><i></i><i></i></div>
     </section>
@@ -46,8 +46,8 @@
     </aside>
     <div id="announcement" class="announcement" role="status"></div>
     <div id="tag-status" class="tag-status">
-      <span class="status-dot"></span><strong>STAY UNCAUGHT</strong
-      ><span>Keep moving. Use your surroundings.</span>
+      <span class="status-dot"></span><strong>RUNNER</strong
+      ><span>Avoid the tagger.</span>
     </div>
     <aside class="map-hud">
       <canvas
@@ -56,10 +56,7 @@
         height="140"
         aria-label="Arena minimap"
       ></canvas>
-      <div>
-        <span id="district">EXPLORE THE DISTRICT</span
-        ><span id="ping">— ms</span>
-      </div>
+      <div><span id="district">MAP</span><span id="ping">— ms</span></div>
     </aside>
     <footer>
       <div class="identity">
@@ -75,33 +72,60 @@
       <div class="power-slot" id="power-slot">
         <div id="power-icon" class="power-icon">＋</div>
         <div>
-          <span class="eyebrow">PICK UP A POWER</span
-          ><strong id="power-name">Find your advantage</strong
+          <span class="eyebrow">SECURITY GUARD</span
+          ><strong id="power-name">Taser</strong
           ><small id="power-description"
-            >Collect the glowing tokens around the map.</small
+            >Slows your target and you while connected.</small
           >
         </div>
         <kbd id="power-key">SPACE</kbd>
       </div>
       <div class="controls-hint">
         <span><kbd>W A S D</kbd> MOVE</span
-        ><span><kbd id="ability-hint">SPACE</kbd> USE POWER</span>
+        ><span><kbd id="ability-hint">SPACE</kbd> ATTACK</span>
       </div>
     </footer>
     <div class="round-powers">
-      <span>THIS ROUND</span>
+      <span id="class-label">CLASS</span>
       <div id="round-powers"></div>
     </div>
+    <div id="ability-bar">
+      <button id="ultimate-button">
+        <kbd id="ultimate-key">F</kbd
+        ><span id="ultimate-name">Containment Field</span
+        ><b id="ultimate-percent">0%</b><i id="ultimate-fill"></i>
+      </button>
+      <div id="stamina"><i></i></div>
+      <span id="stamina-label">SPRINT · SHIFT</span>
+    </div>
+    <div id="objective" hidden>
+      <strong id="objective-label">GENERATORS 0 / 5</strong
+      ><span id="interaction-hint"></span>
+    </div>
+    <div id="skill-check" hidden>
+      <div><strong>SKILL CHECK</strong><kbd id="skill-key">E</kbd></div>
+      <div class="skill-track">
+        <i id="skill-zone"></i><b id="skill-cursor"></b>
+      </div>
+      <small>Press interact when the marker enters the highlighted zone.</small>
+    </div>
+    <button id="menu-return">MENU</button>
     <div class="touch" id="touch" hidden>
       <div id="joystick"><div id="stick"></div></div>
-      <button id="touch-power">USE<br />POWER</button>
+      <div class="touch-actions">
+        <button id="touch-sprint">SPRINT</button
+        ><button id="touch-interact">E</button
+        ><button id="touch-ultimate">ULT</button
+        ><button id="touch-power">ATTACK</button
+        ><button id="touch-ability">ABILITY</button>
+      </div>
     </div>
     <dialog id="settings">
       <form method="dialog">
         <div class="modal-top">
           <div>
-            <span class="eyebrow">MAKE YOURSELF AT HOME</span>
-            <h1>Your runner.</h1>
+            <span class="eyebrow">SETTINGS</span>
+            <h1>Settings</h1>
           </div>
           <button class="close-button" aria-label="Close settings">×</button>
         </div>
@@ -120,7 +144,7 @@
           <div id="colors" class="color-options"></div>
           <h2>COSMETIC</h2>
           <div id="cosmetics" class="cosmetic-options"></div>
-          <p class="muted">All looks are free. All runners play the same.</p>
+          <p class="muted">Cosmetics do not affect stats.</p>
         </section>
         <section>
           <h2>CONTROLS</h2>
@@ -144,15 +168,15 @@
         </section>
       </div>
       <button id="settings-done" class="primary-button">
-        BACK TO THE CHASE <span>↗</span>
+        CLOSE <span>↗</span>
       </button>
     </dialog>
     <dialog id="scores">
       <form method="dialog">
         <div class="modal-top">
           <div>
-            <span class="eyebrow">AFTER HOURS / LIVE</span>
-            <h1>The standings.</h1>
+            <span class="eyebrow">LOBBY</span>
+            <h1>Standings</h1>
           </div>
           <button class="close-button" aria-label="Close standings">×</button>
         </div>
@@ -164,6 +188,124 @@
         <span>RUNNER</span><span>TAGS</span><span>POINTS</span>
       </div>
       <div id="score-list"></div>
+    </dialog>
+    <section id="main-menu">
+      <div class="menu-nav">
+        <div class="menu-brand">TAG<span>6.1</span></div>
+        <div>
+          <span id="account-name">Guest</span
+          ><button id="account-open">LOG IN</button
+          ><button id="account-logout" hidden>LOG OUT</button
+          ><button id="menu-settings">SETTINGS</button>
+        </div>
+      </div>
+      <div class="menu-content">
+        <div class="menu-heading">
+          <p>PLAY</p>
+          <h1>TAG</h1>
+          <span id="menu-status">Connecting…</span>
+        </div>
+        <div class="mode-grid">
+          <button class="mode-card selected" data-mode="tag">
+            <span class="mode-art tag-art"><i></i><i></i><i></i></span
+            ><strong>Tag</strong
+            ><span>Pass the tag. Stay untagged to score.</span
+            ><small>90 SECOND ROUNDS</small></button
+          ><button class="mode-card" data-mode="lights">
+            <span class="mode-art lights-art"><i></i><i></i></span
+            ><strong>Lights Out</strong
+            ><span>Repair generators. Escape the creature.</span
+            ><small>TEAM SURVIVAL · LIMITED VISION</small>
+          </button>
+        </div>
+        <div class="class-heading">
+          <h2>CLASSES</h2>
+          <span id="credits">100 CREDITS</span>
+        </div>
+        <div id="class-cards"></div>
+        <div class="menu-bottom">
+          <p id="mode-description">
+            Contact transfers the tag. Use your class abilities to escape or
+            catch runners.
+          </p>
+          <button id="play-button" class="primary-button" disabled>
+            PLAY TAG <span>→</span>
+          </button>
+        </div>
+        <p id="storage-warning" class="storage-warning" hidden>
+          Accounts are using temporary server storage. The host must attach a
+          persistent volume to keep accounts after deployments.
+        </p>
+        <p id="menu-message" role="status"></p>
+      </div>
+    </section>
+    <dialog id="auth-dialog">
+      <form method="dialog">
+        <div class="modal-top">
+          <h1 id="auth-title">Log in</h1>
+          <button class="close-button" aria-label="Close account dialog">
+            ×
+          </button>
+        </div>
+      </form>
+      <div class="auth-tabs">
+        <button id="login-tab" class="selected">LOG IN</button
+        ><button id="register-tab">SIGN UP</button>
+      </div>
+      <form id="login-form" action="/api/login" method="post">
+        <label for="login-user">Username</label
+        ><input
+          id="login-user"
+          name="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          minlength="3"
+          maxlength="20"
+        /><label for="login-password">Password</label
+        ><input
+          id="login-password"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          required
+          minlength="8"
+          maxlength="128"
+        /><button class="primary-button" type="submit">LOG IN</button>
+      </form>
+      <form id="register-form" action="/api/register" method="post" hidden>
+        <label for="register-user">Username</label
+        ><input
+          id="register-user"
+          name="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          pattern="[A-Za-z][A-Za-z0-9_]{2,19}"
+          minlength="3"
+          maxlength="20"
+        /><label for="register-password">Password</label
+        ><input
+          id="register-password"
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          required
+          minlength="8"
+          maxlength="128"
+        />
+        <p class="muted">
+          3–20 letters, numbers or underscores. Password: at least 8 characters.
+        </p>
+        <button class="primary-button" type="submit">CREATE ACCOUNT</button>
+      </form>
+      <p id="auth-error" role="alert"></p>
+      <p class="muted">
+        Your browser can save your password. Password saving depends on your
+        browser settings.
+      </p>
     </dialog>
     <script type="module" src="/game.js"></script>
   </body>

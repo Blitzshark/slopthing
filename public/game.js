@@ -6,6 +6,7 @@ import {
   COLORS,
   COSMETICS,
   CLASSES,
+  POWERS,
   CREATURES,
   THEMES,
   simulate,
@@ -287,6 +288,16 @@ function connect() {
   ws.onerror = () => ws.close();
 }
 function event(e) {
+  if (e.type === "pickup" && e.player === id) {
+    tone(700, 0.08);
+    burst(e.x, e.y, POWERS[e.power].color, 10);
+  }
+  if (e.type === "power") {
+    const color = POWERS[e.power].color;
+    burst(e.x, e.y, color, 20);
+    effects.push({ x: e.x, y: e.y, color, age: 0, duration: 0.5, radius: 100 });
+  }
+
   if (e.type === "elimination") {
     if (e.player === id) announce("Eliminated " + e.victim);
     if (e.target === id) announce("Eliminated by " + e.name);
@@ -475,6 +486,30 @@ function buildMap() {
   background.width = WIDTH;
   background.height = HEIGHT;
   const b = background.getContext("2d");
+  if (mode === "battle") {
+    b.fillStyle = ["#24383d", "#36323f", "#223b49"][map.theme];
+    b.fillRect(0, 0, WIDTH, HEIGHT);
+    b.strokeStyle = "#d7e4d626";
+    b.lineWidth = 3;
+    b.strokeRect(35, 35, WIDTH - 70, HEIGHT - 70);
+    b.beginPath();
+    b.moveTo(WIDTH / 2, 35);
+    b.lineTo(WIDTH / 2, HEIGHT - 35);
+    b.stroke();
+    b.beginPath();
+    b.arc(WIDTH / 2, HEIGHT / 2, 220, 0, Math.PI * 2);
+    b.stroke();
+    for (let x = 160; x < WIDTH; x += 160)
+      for (let y = 160; y < HEIGHT; y += 160) {
+        b.fillStyle = "#ffffff0b";
+        b.fillRect(x - 2, y - 2, 4, 4);
+      }
+    b.strokeRect(35, HEIGHT / 2 - 250, 250, 500);
+    b.strokeRect(WIDTH - 285, HEIGHT / 2 - 250, 250, 500);
+    $("map-name").textContent = "BATTLE ARENA";
+    $("district").textContent = "BATTLE";
+    return;
+  }
   b.fillStyle = mode === "lights" ? "#182327" : t.ground;
   b.fillRect(0, 0, WIDTH, HEIGHT);
   b.fillStyle = mode === "lights" ? "#243135" : t.path;
@@ -843,7 +878,7 @@ function avatar(p, x, y, time, isMe = false) {
     c.font = "bold 13px system-ui";
     c.fillText("▼ TAGGER", x, y - 46);
   }
-  if (!p.monster) {
+  if (mode === "battle" && !p.monster) {
     const ax = p.ax ?? p.fx ?? 1,
       ay = p.ay ?? p.fy ?? 0;
     c.strokeStyle = p.classId === "guard" ? "#9bdcff" : "#d3e5a6";
@@ -1114,7 +1149,11 @@ function hud(now) {
   $("round-powers").replaceChildren();
   $("class-label").textContent = self?.monster
     ? "CREATURE"
-    : CLASSES[self?.classId]?.name.toUpperCase() || "CLASS";
+    : mode === "tag"
+      ? "RANDOM POWERS"
+      : mode === "lights"
+        ? "SURVIVOR"
+        : CLASSES[self?.classId]?.name.toUpperCase() || "CLASS";
   if (self) {
     $("your-name").textContent = self.name;
     $("personal-score").textContent =
@@ -1167,6 +1206,33 @@ function hud(now) {
   $("stamina-label").textContent = self?.monster
     ? `${label(binds.ability)} · ${info?.attack || "ABILITY"}`
     : `SPRINT · ${label(binds.sprint)}`;
+  $("ultimate-button").hidden = mode !== "battle" && !self?.monster;
+  $("power-slot").hidden = mode === "lights" && !self?.monster;
+  $("touch-ultimate").hidden = mode !== "battle" && !self?.monster;
+  $("touch-power").hidden = mode === "lights" && !self?.monster;
+  $("aim-joystick").hidden = mode === "lights" && !self?.monster;
+  $("touch-power").textContent = mode === "tag" ? "POWER" : "ATTACK";
+  document.querySelector(
+    ".controls-hint",
+  ).lastElementChild.lastChild.textContent =
+    mode === "tag" ? " USE POWER" : " ATTACK";
+  if (mode === "tag") {
+    const power = POWERS[local?.power];
+    $("power-name").textContent = power?.name || "No power";
+    $("power-description").textContent =
+      power?.description || "Collect a glowing pickup.";
+    $("power-icon").textContent = power?.icon || "+";
+    $("power-slot").querySelector(".eyebrow").textContent = power
+      ? "READY"
+      : "POWER PICKUP";
+    for (const key of state.powers || []) {
+      const el = document.createElement("div");
+      el.className = "round-power";
+      el.textContent = POWERS[key].icon + " " + POWERS[key].name;
+      el.title = POWERS[key].description;
+      $("round-powers").append(el);
+    }
+  }
   $("objective").hidden = mode !== "lights";
   $("touch-ability").hidden =
     !self?.monster && !(mode === "battle" && self?.classId === "courier");
@@ -1527,6 +1593,23 @@ applyPrefs();
 connect();
 requestAnimationFrame(frame);
 function drawObjects(t) {
+  for (const item of state.pickups || []) {
+    if (item.respawn > 0) continue;
+    const info = POWERS[item.type],
+      y = item.y + Math.sin(t * 2 + item.x) * 4;
+    ctx.fillStyle = info.color + "22";
+    ctx.strokeStyle = info.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(item.x, y, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = info.color;
+    ctx.font = "bold 23px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(info.icon, item.x, y + 7);
+  }
+
   for (const g of state.generators || []) {
     const done = g.progress >= 100,
       color = done ? "#b4ee85" : "#ffd16d";

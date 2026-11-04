@@ -1,3 +1,10 @@
+# 6.3.0 — Separate mode loadouts
+
+- Battle uses a flat, open 2D court with a solid outer boundary.
+- Classes, weapons and class ultimates are exclusive to Battle, enforced by the server and reflected in the menu/HUD.
+- Tag restores randomly selected round powers and collectible pickups: Speed boost, Bubble, Blink, Repulsor, Cold snap and Phase.
+- Lights Out survivors retain sprinting and generator repairs without Battle classes; creature abilities remain.
+
 # 6.2.0 — Battle and independent aim
 
 - Added default free-for-all Battle: health, class projectiles, eliminations, three-second respawns, and two-minute/10-elimination matches.

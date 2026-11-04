@@ -8,6 +8,8 @@ function action(type, data = {}) {
   dispatchEvent(new CustomEvent("menu-action", { detail: { type, ...data } }));
 }
 function render() {
+  $("class-cards").hidden = mode !== "battle";
+  document.querySelector(".class-heading").hidden = mode !== "battle";
   $("nickname").disabled = !!user;
   if (user) $("nickname").value = user.name;
   $("credits").textContent = `${progress.credits ?? 100} CREDITS`;
@@ -130,7 +132,7 @@ for (const button of document.querySelectorAll("[data-mode]"))
       mode === "battle"
         ? "Mouse aim / right aim stick. Fight with your class. First to 10 eliminations, or most eliminations after 2 minutes."
         : mode === "tag"
-          ? "Contact transfers the tag. Use your class abilities to escape or catch runners."
+          ? "Collect random powers and avoid the tagger. Powers change every round."
           : "Survivors: sprint, repair five generators and reach the exit. Creature: hunt survivors using two abilities. Your role is assigned each round.";
     render();
   };

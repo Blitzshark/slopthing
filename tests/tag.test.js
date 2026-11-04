@@ -167,7 +167,7 @@ test("bot fillers and role assignment keep one hunter when a human leaves", () =
   }
 });
 test("taser is a travelling shot, slows both players without stunning and breaks behind walls", () => {
-  const { a, p, q } = duel();
+  const { a, p, q } = duel("battle");
   a.attack(p.id);
   assert.equal(a.projectiles.length, 1);
   assert.equal(q.slow, 0);
@@ -189,14 +189,14 @@ test("walls stop taser projectiles; friendly survivors cannot be tethered", () =
   a.attack(p.id);
   for (let i = 0; i < 25; i++) a.tick();
   assert.equal(a.tethers.length, 0);
-  const d = duel();
+  const d = duel("battle");
   d.a.map.walls = [{ x: 150, y: 0, w: 20, h: 250 }];
   d.a.attack(d.p.id);
   for (let i = 0; i < 20; i++) d.a.tick();
   assert.equal(d.a.tethers.length, 0);
 });
 test("class ultimates require charge and decoys are real moving entities", () => {
-  const { a, p, q } = duel();
+  const { a, p, q } = duel("battle");
   a.ultimate(p.id);
   assert.equal(a.fields.length, 0);
   p.ultimate = 100;
@@ -209,7 +209,7 @@ test("class ultimates require charge and decoys are real moving entities", () =>
   p.classId = "courier";
   p.chargeTime = 0;
   p.cooldown = 0;
-  a.attack(p.id);
+  a.ability(p.id);
   assert.equal(a.decoys.length, 1);
   const x = a.decoys[0].x;
   a.tick();
@@ -493,7 +493,7 @@ test("menu connections do not spawn; clients join shared modes, select unlocked 
   b.send(JSON.stringify({ type: "join", mode: "tag", name: "B" }));
   const [pa, pb] = await Promise.all([wa, wb]);
   assert.equal(pa.map.seed, pb.map.seed);
-  assert.equal(game.arena.players.get(pa.id).classId, "courier");
+  assert.equal(game.arena.players.get(pa.id).classId, null);
   const error = wait(a, "error");
   a.send(JSON.stringify({ type: "class", classId: "guard" }));
   await error;
@@ -566,4 +566,55 @@ test("riot shield blocks frontal projectiles but leaves the back exposed", () =>
   q.x = p.x - 100;
   a.damage(q, p, 24, "projectile");
   assert.equal(p.hp, hp - 24);
+});
+
+test("battle uses an open flat court while other modes retain obstacle layouts", () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const m = makeMap(seed, "battle");
+    assert.equal(m.walls.length, 0);
+    assert.equal(m.zones[0].kind, "court");
+    assert.ok(makeMap(seed, "tag").walls.length > 0);
+    assert.ok(makeMap(seed, "lights").walls.length > 0);
+  }
+});
+test("classes are unavailable outside battle, including forged class requests on game actions", () => {
+  for (const mode of ["tag", "lights"]) {
+    const a = new Arena({ bots: 0, mode }),
+      p = a.add({ classId: "courier" });
+    assert.equal(p.classId, null);
+    p.monster = false;
+    p.classId = "guard";
+    p.ultimate = 100;
+    a.attack(p.id);
+    a.ultimate(p.id);
+    a.ability(p.id);
+    assert.equal(a.projectiles.length, 0);
+    assert.equal(a.decoys.length, 0);
+    assert.equal(p.chargeTime, 0);
+  }
+});
+test("tag pickups are selected per round, collected once, consumed and respawned", () => {
+  const { a, p, q } = duel();
+  p.immune = q.immune = 10;
+  a.pickups = [{ id: "test", x: p.x, y: p.y, type: "shield", respawn: 0 }];
+  assert.equal(a.powers.length, 3);
+  a.tick();
+  assert.equal(p.power, "shield");
+  assert.ok(a.pickups[0].respawn > 8);
+  a.attack(p.id);
+  assert.equal(p.power, null);
+  assert.equal(p.shield, 3);
+  a.attack(p.id);
+  assert.equal(a.projectiles.length, 0);
+  p.power = "blink";
+  p.ax = 1;
+  p.ay = 0;
+  a.map.walls = [{ x: p.x + 100, y: 0, w: 20, h: 800 }];
+  const x = p.x;
+  a.attack(p.id);
+  assert.ok(p.x < x + 100);
+  a.pickups[0].respawn = 0.001;
+  a.tick();
+  assert.equal(a.pickups[0].respawn, 0);
+  assert.ok(a.powers.includes(a.pickups[0].type));
 });

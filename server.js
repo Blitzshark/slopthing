@@ -53,7 +53,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "TAG",
-          version: "6.2.0",
+          version: "6.3.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
@@ -160,7 +160,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         c.mode = mode;
         const a = arenas[mode],
           owned = progress(c),
-          classId = owned?.classId || "guard";
+          classId = mode === "battle" ? owned?.classId || "guard" : null;
         if (![...a.players.values()].some((p) => !p.bot) && a.time > 0)
           a.newRound();
         const p = a.add({ ...m, name: user?.name || m.name, classId });

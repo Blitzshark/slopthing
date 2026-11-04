@@ -35,8 +35,45 @@ export const CLASSES = {
     description: "Send a moving decoy toward your aim for 5 seconds.",
     cooldown: 10,
     ultimate: "Slipstream",
-    ultimateDescription:
-      "Move faster for 5 seconds without spending stamina. Brief tag protection.",
+    ultimateDescription: "Move faster for 5 seconds without spending stamina.",
+  },
+};
+export const POWERS = {
+  dash: {
+    name: "Speed boost",
+    icon: "»",
+    color: "#b4ee85",
+    description: "Move faster for 2 seconds.",
+  },
+  shield: {
+    name: "Bubble",
+    icon: "◈",
+    color: "#74c7ff",
+    description: "Block contact tags for 3 seconds.",
+  },
+  blink: {
+    name: "Blink",
+    icon: "↗",
+    color: "#ba9cff",
+    description: "Move forward up to 240 pixels. Walls block travel.",
+  },
+  pulse: {
+    name: "Repulsor",
+    icon: "◎",
+    color: "#ff9879",
+    description: "Push nearby runners away.",
+  },
+  frost: {
+    name: "Cold snap",
+    icon: "✳",
+    color: "#69e4d3",
+    description: "Slow nearby runners for 2.5 seconds.",
+  },
+  ghost: {
+    name: "Phase",
+    icon: "◇",
+    color: "#ff8fbb",
+    description: "Become untaggable for 1.8 seconds.",
   },
 };
 export const CREATURES = {
@@ -119,7 +156,16 @@ export function makeMap(seed, mode = "tag") {
     zones = [],
     lamps = [];
   const wall = (x, y, w, h, kind = 1) => walls.push({ x, y, w, h, kind });
-  if (mode === "lights") {
+  if (mode === "battle") {
+    zones.push({
+      x: 40,
+      y: 40,
+      w: WIDTH - 80,
+      h: HEIGHT - 80,
+      label: "ARENA",
+      kind: "court",
+    });
+  } else if (mode === "lights") {
     const labels = [
       "WORKSHOP",
       "ARCHIVE",

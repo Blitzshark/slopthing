@@ -5,6 +5,7 @@ import {
   simulate,
   profile,
   CLASSES,
+  POWERS,
   CREATURES,
   ROUND_SECONDS,
   RADIUS,
@@ -95,7 +96,12 @@ export class Arena {
       p = {
         id,
         ...profile(data),
-        classId: Object.hasOwn(CLASSES, data.classId) ? data.classId : "guard",
+        classId:
+          this.mode === "battle"
+            ? Object.hasOwn(CLASSES, data.classId)
+              ? data.classId
+              : "guard"
+            : null,
         bot,
         score: 0,
         tags: 0,
@@ -191,6 +197,27 @@ export class Arena {
           : ROUND_SECONDS;
     this.phase = "playing";
     this.startedAt = this.time;
+    const powerKeys = Object.keys(POWERS);
+    for (let i = powerKeys.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [powerKeys[i], powerKeys[j]] = [powerKeys[j], powerKeys[i]];
+    }
+    this.powers = this.mode === "tag" ? powerKeys.slice(0, 3) : [];
+    this.pickups = [];
+    if (this.mode === "tag")
+      for (let i = 0; i < 16; i++) {
+        let spot = this.spawn();
+        if (
+          this.pickups.some((p) => Math.hypot(p.x - spot.x, p.y - spot.y) < 65)
+        )
+          continue;
+        this.pickups.push({
+          id: this.id(),
+          ...spot,
+          type: this.powers[Math.floor(this.rng() * this.powers.length)],
+          respawn: 0,
+        });
+      }
     this.projectiles = [];
     this.tethers = [];
     this.fields = [];
@@ -248,6 +275,11 @@ export class Arena {
   attack(id) {
     const p = this.players.get(id);
     if (!p || p.dead || this.phase !== "playing") return;
+    if (this.mode === "tag") {
+      this.usePower(id);
+      return;
+    }
+    if (this.mode === "lights" && !p.monster) return;
     if (p.monster) {
       if (p.attackCd > 0) return;
       p.attackCd = 0.95;
@@ -386,12 +418,54 @@ export class Arena {
         });
       }
   }
+  usePower(id) {
+    const p = this.players.get(id);
+    if (
+      this.mode !== "tag" ||
+      !p ||
+      !p.power ||
+      p.dead ||
+      this.phase !== "playing"
+    )
+      return;
+    const type = p.power;
+    p.power = null;
+    if (type === "dash") p.dash = 2;
+    if (type === "shield") p.shield = 3;
+    if (type === "ghost") p.ghost = 1.8;
+    if (type === "blink")
+      move(p, (p.ax ?? p.fx) * 240, (p.ay ?? p.fy) * 240, this.map);
+    if (type === "pulse" || type === "frost")
+      for (const q of this.players.values())
+        if (
+          q !== p &&
+          !q.dead &&
+          q.shield <= 0 &&
+          Math.hypot(q.x - p.x, q.y - p.y) < 220 &&
+          lineClear(p, q, this.map)
+        ) {
+          if (type === "frost") q.slow = 2.5;
+          else {
+            const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+            q.knockX = ((q.x - p.x) / d) * 950;
+            q.knockY = ((q.y - p.y) / d) * 950;
+          }
+        }
+    this.emit("power", { player: id, power: type, x: p.x, y: p.y });
+  }
   use(id) {
     return this.attack(id);
   }
   ultimate(id) {
     const p = this.players.get(id);
-    if (!p || p.dead || p.ultimate < 100 || this.phase !== "playing") return;
+    if (
+      !p ||
+      p.dead ||
+      p.ultimate < 100 ||
+      this.phase !== "playing" ||
+      (this.mode !== "battle" && !p.monster)
+    )
+      return;
     p.ultimate = 0;
     if (p.monster) {
       if (p.creature === "wraith") this.blackout = 6;
@@ -523,7 +597,7 @@ export class Arena {
       g.progress = Math.min(100, g.progress + 12.5);
       p.score += 15;
       p.repairs++;
-      p.ultimate = Math.min(100, p.ultimate + 10);
+
       this.emit("repair", { x: g.x, y: g.y, player: id, success: true });
     } else {
       g.progress = Math.max(0, g.progress - 5);
@@ -537,6 +611,17 @@ export class Arena {
   }
   bot(p, dt) {
     if (p.dead) return;
+    if (this.mode === "tag" && p.power) {
+      const opponent = [...this.players.values()].find(
+        (q) => q !== p && q.tagged !== p.tagged,
+      );
+      if (
+        opponent &&
+        Math.hypot(p.x - opponent.x, p.y - opponent.y) < 300 &&
+        this.rng() < dt * 1.4
+      )
+        this.usePower(p.id);
+    }
     const all = [...this.players.values()],
       hunter = all.find((q) => q.monster || q.tagged);
     let goal;
@@ -724,12 +809,37 @@ export class Arena {
         simulate(p, p.input, dt, this.map);
       }
       if (!p.dead) {
-        p.ultimate = Math.min(100, p.ultimate + dt * 2.3);
+        if (this.mode === "battle" || p.monster)
+          p.ultimate = Math.min(100, p.ultimate + dt * 2.3);
         if (this.mode !== "battle" && !p.tagged && !p.monster) {
           p.survived += dt;
           p.score += dt;
         }
       }
+    }
+    if (this.mode === "tag") {
+      for (const item of this.pickups) {
+        if (item.respawn > 0) {
+          item.respawn = Math.max(0, item.respawn - dt);
+          if (!item.respawn)
+            item.type =
+              this.powers[Math.floor(this.rng() * this.powers.length)];
+        }
+      }
+      for (const p of this.players.values())
+        if (!p.power && !p.dead)
+          for (const item of this.pickups)
+            if (!item.respawn && Math.hypot(p.x - item.x, p.y - item.y) < 35) {
+              p.power = item.type;
+              item.respawn = 9;
+              this.emit("pickup", {
+                player: p.id,
+                power: item.type,
+                x: item.x,
+                y: item.y,
+              });
+              break;
+            }
     }
     if (this.mode === "battle")
       for (const p of this.players.values())
@@ -860,6 +970,7 @@ export class Arena {
             !p.dead &&
             p.immune <= 0 &&
             p.ghost <= 0 &&
+            p.shield <= 0 &&
             Math.hypot(p.x - hunter.x, p.y - hunter.y) < RADIUS * 2 + 3 &&
             lineClear(p, hunter, this.map, 8)
           ) {
@@ -869,7 +980,7 @@ export class Arena {
             p.immune = 1;
             hunter.tags++;
             hunter.score += 25;
-            hunter.ultimate = Math.min(100, hunter.ultimate + 15);
+
             this.emit("tag", { from: hunter.id, to: p.id, x: p.x, y: p.y });
             break;
           }
@@ -944,6 +1055,11 @@ export class Arena {
       phase: this.phase,
       result: this.result,
       winners: this.winners || [],
+      powers: this.powers,
+      pickups: this.pickups.map((p) => ({
+        ...p,
+        respawn: Math.ceil(p.respawn),
+      })),
       players,
       roster: [...this.players.values()].map(
         ({

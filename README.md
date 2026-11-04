@@ -20,12 +20,12 @@ Keyboard controls are rebindable in Settings. Touch controls provide movement, s
 
 ## Classes and progression
 
-Power pickups have been removed. Choose and unlock a class in the menu; selection applies when entering a match. Security Guard is free. New accounts receive 100 credits, enough to unlock Courier. Finishing a round after participating for at least 10 seconds awards 30 credits; escaping Lights Out adds 20. Credits, unlocked classes and the selected class save to the account. Guest progression lasts for the current connection only. Cosmetics remain free and do not affect stats.
+Classes are exclusive to Battle. Choose and unlock a class in the Battle menu; selection applies when entering that mode. Tag uses random power pickups instead, and Lights Out survivors have sprint and repair actions without classes. Security Guard is free. New accounts receive 100 credits, enough to unlock Courier. Finishing a round after participating for at least 10 seconds awards 30 credits; escaping Lights Out adds 20. Credits, unlocked classes and the selected class save to the account. Guest progression lasts for the current connection only. Cosmetics remain free and do not affect stats.
 
-| Class          | Basic attack                                                                                                                                                                                                                  | Ultimate                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Security Guard | **Taser:** a travelling shot, blocked by walls. A successful tether slows the target to 55% speed and the guard to 72% for up to 2.2 seconds. Neither is stunned. Break the tether with cover or distance. 7-second cooldown. | **Riot Shield Charge:** rush with a large shield, pushing players back and dealing extra Battle damage on wall impacts. |
-| Courier        | **Decoy:** a moving copy follows your aim for 5 seconds and can distract hunter bots. 10-second cooldown.                                                                                                                     | **Slipstream:** a 5-second speed boost without stamina cost and 1.5 seconds of protection against contact tags.         |
+| Class          | Basic attack                                                                                                                                                                                                                                | Ultimate                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Security Guard | **Taser:** a travelling shot, blocked by walls. In Battle, a hit deals 18 damage and slows the target to 55% speed and the guard to 72% for 0.7 seconds. Neither is stunned. Break the tether with cover or distance. 0.75-second cooldown. | **Riot Shield Charge:** rush with a large shield, pushing players back and dealing extra Battle damage on wall impacts. |
+| Courier        | **Pulse shot:** 24 damage every 0.65 seconds. Q sends a moving decoy toward your aim for 5 seconds, on a 10-second cooldown.                                                                                                                | **Slipstream:** a 5-second speed boost without stamina cost with a brief translucent visual effect.                     |
 
 Ultimates charge over roughly 44 seconds, with bonus charge for tags, taser hits and successful repairs. Survivor sprint uses stamina, which recovers when not sprinting; exhaustion requires recovery before sprinting again.
 
@@ -33,17 +33,19 @@ Ultimates charge over roughly 44 seconds, with bonus charge for tags, taser hits
 
 ### Battle (default)
 
-Free-for-all class combat. Every fighter has 100 health; eliminations award 100 points and victims respawn after three seconds with brief spawn protection. First to 10 eliminations wins, or the most eliminations after two minutes. There is no persistent leaderboard panel or runner-tip banner. Standings remain available on demand with Tab.
+A flat, open top-down 2D court with no buildings or interior obstacles; the outer arena boundary remains solid. Free-for-all class combat. Every fighter has 100 health; eliminations award 100 points and victims respawn after three seconds with brief spawn protection. First to 10 eliminations wins, or the most eliminations after two minutes. There is no persistent leaderboard panel or runner-tip banner. Standings remain available on demand with Tab.
 
 Desktop aim tracks the cursor continuously, independently of movement. Hold left mouse or the Attack binding to fire while strafing or retreating. Mobile has separate movement and aim/fire sticks; the last aim direction remains after releasing the aim stick.
 
-Security Guard fires an 18-damage taser every 0.75 seconds, applying a short tether that slows both players. Courier fires 24-damage pulse shots every 0.65 seconds; Q deploys its decoy in Battle. The Security Guard ultimate is **Riot Shield Charge**: a one-second forward rush, frontal projectile protection, 45 contact damage, smooth knockback and 30 additional damage on a real wall impact. Each charge hits a given target once. Cover stops the charger and knockback. In Tag and Lights Out, the shield retains its mobility and knockback without adding Battle's health rules.
+Security Guard fires an 18-damage taser every 0.75 seconds, applying a short tether that slows both players. Courier fires 24-damage pulse shots every 0.65 seconds; Q deploys its decoy in Battle. The Security Guard ultimate is **Riot Shield Charge**: a one-second forward rush, frontal projectile protection, 45 contact damage, smooth knockback and 30 additional damage on a real wall impact. Each charge hits a given target once. Cover stops the charger and knockback. Class weapons and ultimates are disabled in Tag and Lights Out.
 
 ### Tag
 
-90-second rounds. The red-ringed **TAGGER** passes the tag by contact, with brief anti-tagback protection. A direction marker points to an off-screen tagger. Walls and Courier's brief protection block contact tags. One point per second untagged and 25 per passed tag; the longest untagged survival time wins the round.
+Three power types are randomly selected each round. Collect a glowing pickup, carry one power, and activate it with Attack (click/Space or the touch power button). Pickups refill after nine seconds. Available powers are Speed boost, Bubble, Blink, Repulsor, Cold snap and Phase. Bots also collect and use them. No class weapons or ultimates apply in this mode.
 
-Maps include enterable pavilions, connected alleys, planted courtyards, benches, loading areas and distinct district palettes. Seeded cover changes each round. Server movement, taser shots, contact tags and bot routes share the same collision geometry.
+90-second rounds. The red-ringed **TAGGER** passes the tag by contact, with brief anti-tagback protection. A direction marker points to an off-screen tagger. Walls, Bubble and Phase block contact tags. One point per second untagged and 25 per passed tag; the longest untagged survival time wins the round.
+
+Tag maps include enterable pavilions, connected alleys, planted courtyards, benches, loading areas and distinct district palettes. Seeded cover changes each round. Server movement, taser shots, contact tags and bot routes share the same collision geometry.
 
 ### Lights Out
 

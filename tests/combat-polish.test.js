@@ -104,7 +104,7 @@ test("a lethal shot freezes a shared execution and resolves chess exactly once a
   assert.equal(p.ammo, ammo);
   assert.equal(p.z, z);
   assert.equal(m.phase, "cinematic");
-  step(m, 2.3);
+  step(m, 3.7);
   assert.equal(m.phase, "board");
   assert.equal(m.chess.get("d5").color, "w");
   assert.equal(m.chess.get("e4"), undefined);

@@ -1,3 +1,4 @@
+import { EXECUTION_SECONDS } from "./public/execution-timing.js";
 import { Chess } from "chess.js";
 import { shotDistance, combatEye } from "./public/combat.js";
 import {
@@ -46,6 +47,8 @@ export class Match {
     if (p) {
       p.input = {};
       p.lastInput = this.time;
+      p.botSightAt = null;
+      p.botAimAt = 0;
     }
     if (this.phase === "board" && this.chess.turn() === color)
       this.botAt = this.time;
@@ -164,7 +167,7 @@ export class Match {
       p.pitch = Math.max(-1.35, Math.min(1.35, input.pitch));
     p.lastInput = this.time;
   }
-  bot(p, enemy) {
+  bot(p, enemy, dt = 1 / 60) {
     const dx = enemy.x - p.x,
       dz = enemy.z - p.z,
       dist = Math.hypot(dx, dz);
@@ -179,7 +182,17 @@ export class Match {
       dist - 0.6;
     let forward = dist > 12 ? 0.65 : dist < 7 ? -0.4 : 0;
     let strafe = Math.sin(this.time * 0.7) > 0 ? 0.7 : -0.7;
-    p.yaw = yaw + (this.random() - 0.5) * 0.1;
+    if (!p.botAimAt || this.time >= p.botAimAt) {
+      p.botAimAt = this.time + 0.28 + this.random() * 0.2;
+      p.botYawError = (this.random() - 0.5) * (0.12 + dist * 0.004);
+      p.botPitchError = (this.random() - 0.5) * 0.13;
+    }
+    const desiredYaw = yaw + (p.botYawError || 0),
+      angle = Math.atan2(
+        Math.sin(desiredYaw - p.yaw),
+        Math.cos(desiredYaw - p.yaw),
+      );
+    p.yaw += Math.max(-2.4 * dt, Math.min(2.4 * dt, angle));
     if (!visible || dist > 12) {
       if (
         !p.routeAt ||
@@ -205,16 +218,19 @@ export class Match {
         strafe = (Math.cos(p.yaw) * rx - Math.sin(p.yaw) * rz) / l;
       }
     }
-    p.pitch =
-      Math.atan2(enemy.y - p.y, Math.max(1, dist)) +
-      (this.random() - 0.5) * 0.04;
+    const desiredPitch =
+      Math.atan2(enemy.y - p.y - 0.35, Math.max(1, dist)) +
+      (p.botPitchError || 0);
+    p.pitch += (desiredPitch - p.pitch) * (1 - Math.exp(-6 * dt));
+    if (visible) {
+      if (p.botSightAt == null) p.botSightAt = this.time;
+    } else p.botSightAt = null;
+    const since = p.botSightAt == null ? -1 : this.time - p.botSightAt - 0.95,
+      burst = since >= 0 && since % 1.8 < 0.5;
     p.input = {
       forward,
       strafe,
-      fire:
-        visible &&
-        this.time > this.duel.start + 0.8 &&
-        Math.sin(this.time * 1.4) > 0.05,
+      fire: visible && burst && Math.abs(angle) < 0.18,
       reload: p.ammo === 0,
       sprint: !visible,
     };
@@ -226,7 +242,9 @@ export class Match {
     if (this.time < p.nextFire || this.time < p.reloadUntil || p.ammo <= 0)
       return;
     p.ammo--;
-    p.nextFire = this.time + gun.interval;
+    p.nextFire =
+      this.time +
+      (this.people[p.color] ? gun.interval : Math.max(0.45, gun.interval));
     const enemy = this.duel.players[p.color === "w" ? "b" : "w"];
     const origin = combatEye(p, this.duel.arena);
     for (let i = 0; i < gun.pellets; i++) {
@@ -260,8 +278,18 @@ export class Match {
         length = proj;
         hit = true;
         const damage =
-          gun.damage * (p.type === "n" ? Math.max(0.12, 1 - proj / 22) : 1);
+          gun.damage *
+          (p.type === "n" ? Math.max(0.12, 1 - proj / 22) : 1) *
+          (this.people[p.color] ? 1 : 0.7);
         enemy.health = Math.max(0, enemy.health - damage);
+        this.duel.lastHit = {
+          origin: { ...origin },
+          end: {
+            x: origin.x + dir.x * length,
+            y: origin.y + dir.y * length,
+            z: origin.z + dir.z * length,
+          },
+        };
       }
       this.emit("shot", {
         color: p.color,
@@ -285,7 +313,8 @@ export class Match {
       winner,
       loser: winner === "w" ? "b" : "w",
       start: this.time,
-      end: this.time + 4.2,
+      end: this.time + EXECUTION_SECONDS,
+      shot: this.duel.lastHit || null,
       style: this.duel.players[winner].type,
     };
     for (const p of Object.values(this.duel.players)) {
@@ -357,7 +386,7 @@ export class Match {
     for (const p of Object.values(d.players)) {
       if (this.phase !== "duel") break;
       const enemy = d.players[p.color === "w" ? "b" : "w"];
-      if (!this.people[p.color]) this.bot(p, enemy);
+      if (!this.people[p.color]) this.bot(p, enemy, dt);
       else if (this.time - p.lastInput > 0.5) p.input = {};
       const input = p.input;
       let f = input.forward || 0,

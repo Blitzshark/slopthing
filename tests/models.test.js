@@ -120,3 +120,22 @@ test("ADS hand transitions interpolate instead of snapping to the aiming positio
   assert.ok(root.position.toArray().every(Number.isFinite));
   root.userData.dispose();
 });
+
+test("fallback and recovered hand materials use a neutral palette for both chess colours", () => {
+  for (const side of ["w", "b"]) {
+    const root = viewmodel("p", side);
+    let count = 0;
+    root.traverse((o) => {
+      if (o.userData.handSurface) {
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          assert.notEqual(m.color.getHex(), 0xffffff);
+          assert.notEqual(m.color.getHex(), 0x000000);
+          assert.equal(m.metalness, 0);
+          count++;
+        }
+      }
+    });
+    assert.ok(count >= 3);
+    root.userData.dispose?.();
+  }
+});

@@ -14,7 +14,11 @@ const derive = promisify(scrypt),
   AGE = 30 * 86400;
 const publicUser = (u) => (u ? { id: u.id, username: u.username } : null);
 export class Accounts {
-  constructor(dir) {
+  constructor(dir, storage = {}) {
+    this.storage = {
+      persistentVolume: !!storage.persistentVolume,
+      railway: !!storage.railway,
+    };
     this.dir = dir;
     this.file = join(dir, "accounts.json");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -129,7 +133,7 @@ export class Accounts {
       res.end(JSON.stringify(data));
     };
     if (path === "/api/me" && req.method === "GET") {
-      json(200, { user: this.user(req.headers) });
+      json(200, { user: this.user(req.headers), storage: this.storage });
       return true;
     }
     if (!["/api/login", "/api/register", "/api/logout"].includes(path)) {
@@ -263,7 +267,9 @@ export class Accounts {
           ),
           correct = u && timingSafeEqual(result, Buffer.from(u.hash, "hex"));
         if (!correct) {
-          reply(401, { error: "invalid_credentials" });
+          reply(401, {
+            error: u ? "invalid_credentials" : "account_not_found",
+          });
           return true;
         }
         const session = this.session(u);

@@ -361,7 +361,18 @@ export function viewmodel(type, color) {
   if (original) return original;
   const root = new T.Group();
   root.add(weapon(type));
-  const glove = color === "w" ? ivory : obsidian;
+  const glove = new T.MeshStandardMaterial({
+    name: "Glove",
+    color: 0x778b86,
+    roughness: 0.9,
+    metalness: 0,
+  });
+  const cloth = new T.MeshStandardMaterial({
+    name: "Shirt",
+    color: 0x384956,
+    roughness: 0.95,
+    metalness: 0,
+  });
   for (const [x, z] of [
     [0.025, 0.035],
     [-0.045, -0.34],
@@ -369,7 +380,7 @@ export function viewmodel(type, color) {
     const arm = mesh(
       root,
       new T.CapsuleGeometry(0.065, 0.45, 6, 12),
-      black,
+      cloth,
       x,
       -0.32,
       z + 0.23,

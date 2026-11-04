@@ -29,8 +29,8 @@ const camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 150),
   handCamera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.025, 10),
   handScene = new T.Scene();
 scene.add(new T.HemisphereLight(0xe9f2fa, 0x292218, 2.2));
-handScene.add(new T.HemisphereLight(0xe9f2fa, 0x292218, 3));
-const handLight = new T.DirectionalLight(0xffe8c2, 5);
+handScene.add(new T.HemisphereLight(0xe9f2fa, 0x292218, 2));
+const handLight = new T.DirectionalLight(0xffe8c2, 3);
 handLight.position.set(-2, 3, 2);
 handScene.add(handLight);
 const sun = new T.DirectionalLight(0xffe0a6, 4);
@@ -352,6 +352,25 @@ try {
     JSON.parse(localStorage.getItem("checkfire-shooting") || "{}"),
   );
 } catch {}
+let mobileControls;
+try {
+  const saved = localStorage.getItem("checkfire-mobile");
+  mobileControls =
+    saved === null
+      ? matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0
+      : saved === "1";
+} catch {
+  mobileControls = matchMedia("(pointer:coarse)").matches;
+}
+document.body.classList.toggle("mobile-controls", mobileControls);
+$("mobile-mode").checked = mobileControls;
+$("mobile-mode").onchange = (e) => {
+  mobileControls = e.target.checked;
+  document.body.classList.toggle("mobile-controls", mobileControls);
+  localStorage.setItem("checkfire-mobile", mobileControls ? "1" : "0");
+  clearCombatInput();
+  if (state) hud();
+};
 function shootingUI() {
   const root = $("shooting-bindings");
   root.replaceChildren();
@@ -630,6 +649,7 @@ function connect() {
   ws = new WebSocket(
     (location.protocol === "https:" ? "wss://" : "ws://") + location.host,
   );
+  let recoveredRoom = false;
   ws.onopen = () =>
     send({
       type: "join",
@@ -638,6 +658,13 @@ function connect() {
   ws.onmessage = (e) => {
     const data = JSON.parse(e.data);
     if (data.type === "error") {
+      if (data.code === "room_missing" && !recoveredRoom) {
+        recoveredRoom = true;
+        history.replaceState(null, "", "/");
+        send({ type: "join", fresh: true });
+        toast("That room ended. Starting a new match with a bot.");
+        return;
+      }
       toast(data.message);
       $("play").disabled = false;
       return;
@@ -734,7 +761,7 @@ function hud() {
   for (const id of ["combat", "crosshair", "duel-banner"])
     $(id).hidden = !fight;
   $("reset-camera").hidden = fight;
-  $("touch").hidden = !fight || !matchMedia("(pointer:coarse)").matches;
+  $("touch").hidden = !fight || !mobileControls || state.phase === "cinematic";
   $("phase-label").textContent =
     state.phase === "finished" ? "MATCH COMPLETE" : "THE BOARD";
   $("status").textContent =
@@ -1416,6 +1443,11 @@ function frame(stamp) {
   $("hitmarker").hidden = time > hitUntil;
   renderer.autoClear = true;
   renderer.render(scene, camera);
+  if (cinematic && executionDirector.drawHands) {
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(executionDirector.handScene, executionDirector.handCamera);
+  }
   if (
     fight &&
     !cinematic &&

@@ -1,3 +1,12 @@
+# 5.6.0 — Sign-in recovery and combat presentation
+
+- Recover expired room links into a fresh bot match after sign-in.
+- Detect mounted account storage, safely migrate an existing store, distinguish missing accounts, and integrate browser password saving with native form fallback. Deleted account files cannot be recovered without backups.
+- Keep hand materials independent of team color. Add an explicit, saved mobile-controls switch.
+- Reduce bot reaction speed, tracking, firing cadence and damage.
+- Extend synchronized executions with weapon-specific first-person shots, bullet cameras, shells and impact fragments.
+- Map import remains blocked by attachment size limits and inaccessible CGTrader downloads; no supplied map import is claimed.
+
 # 5.5.1 — Bot takeover and rematch fix
 
 - Allowed the remaining Black player to start a new match when White disconnects; server and button permissions now use the same rule.

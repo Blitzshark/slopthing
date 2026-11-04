@@ -5,13 +5,15 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { validSkins } from "./public/rules.js";
+import { accountStorage, migrateAccountStore } from "./storage.js";
 import { Accounts } from "./accounts.js";
 import { Match } from "./battle.js";
 const root = fileURLToPath(new URL(".", import.meta.url));
-export function createGameServer({
-  dataDir = process.env.DATA_DIR || resolve(root, "data"),
-} = {}) {
-  const accounts = new Accounts(dataDir);
+export function createGameServer({ dataDir } = {}) {
+  const storage = accountStorage(root);
+  if (dataDir) storage.dir = resolve(dataDir);
+  if (!dataDir) migrateAccountStore(storage.oldDir, storage.dir);
+  const accounts = new Accounts(storage.dir, storage);
   const rooms = new Map(),
     clients = new Map();
   const server = createServer(async (req, res) => {
@@ -32,7 +34,7 @@ export function createGameServer({
         JSON.stringify({
           ok: true,
           game: "Checkfire",
-          version: "5.5.1",
+          version: "5.6.0",
           rooms: rooms.size,
         }),
       );
@@ -47,7 +49,7 @@ export function createGameServer({
     let file = map[path];
     if (
       !file &&
-      /^\/(game\.js|social\.js|combat\.js|execution\.js|shooting-bindings\.js|arena-environments\.js|models\.js|rules\.js|fps-hands\.js|rig-motion\.js|weapon-poses\.js|reloads\.js|style\.css)$/.test(
+      /^\/(game\.js|social\.js|combat\.js|execution\.js|execution-timing\.js|shooting-bindings\.js|arena-environments\.js|models\.js|rules\.js|fps-hands\.js|rig-motion\.js|weapon-poses\.js|reloads\.js|style\.css)$/.test(
         path,
       )
     )
@@ -127,16 +129,24 @@ export function createGameServer({
           if (m.room) {
             room = rooms.get(String(m.room).toUpperCase());
             if (!room)
-              return send(ws, { type: "error", message: "Room not found." });
+              return send(ws, {
+                type: "error",
+                code: "room_missing",
+                message: "This room has ended.",
+              });
             if (room.people.w && room.people.b)
               return send(ws, {
                 type: "error",
                 message: "This match is full.",
               });
-          } else
+          } else if (!m.fresh)
             room = [...rooms.values()].find((r) => !r.people.w || !r.people.b);
           if (!room) {
-            if (rooms.size >= 100) return;
+            if (rooms.size >= 100)
+              return send(ws, {
+                type: "error",
+                message: "All matches are full. Please try again shortly.",
+              });
             const code = randomBytes(3).toString("hex").toUpperCase();
             room = new Match(code);
             rooms.set(code, room);
@@ -145,6 +155,11 @@ export function createGameServer({
           session.color = room.people.w ? "b" : "w";
           session.room = room;
           room.people[session.color] = ws;
+          const pawn = room.duel?.players[session.color];
+          if (pawn) {
+            pawn.input = {};
+            pawn.lastInput = room.time;
+          }
           room.names[session.color] =
             session.user?.username ||
             "Guest " + (session.color === "w" ? "White" : "Black");

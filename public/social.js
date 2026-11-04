@@ -38,6 +38,62 @@ export function createSocial({ send, onOpen }) {
     $("account-signed-in").hidden = !user;
     $("account-name").textContent = user?.username || "";
   }
+  const authMessages = {
+    invalid_credentials: "That password does not match this account.",
+    account_not_found:
+      "This account is not in the server’s saved data. If you used it before an update, the account storage needs to be restored.",
+    invalid_credentials_format:
+      "Use a 3–20 character username and an 8–128 character password.",
+    username_unavailable: "That username is already taken.",
+    too_many_attempts: "Too many attempts. Please try again later.",
+    account_store_unavailable:
+      "Sign-in is temporarily unavailable. Please try again.",
+  };
+  const loginName = document.querySelector(
+    "[data-account-form=login] [name=username]",
+  );
+  loginName.value = localStorage.getItem("checkfire-username") || "";
+  for (const form of document.querySelectorAll("[data-account-form]")) {
+    form.addEventListener("submit", async (e) => {
+      const username = form.elements.username.value.trim();
+      localStorage.setItem("checkfire-username", username);
+      if (
+        typeof window.PasswordCredential !== "function" ||
+        !navigator.credentials?.store
+      )
+        return;
+      e.preventDefault();
+      const button = form.querySelector("[type=submit]");
+      button.disabled = true;
+      $("account-error").textContent = "";
+      try {
+        const response = await fetch(form.action, {
+            method: "POST",
+            headers: { Accept: "application/json" },
+            body: new URLSearchParams(new FormData(form)),
+          }),
+          data = await response.json();
+        if (!response.ok) {
+          $("account-error").textContent =
+            authMessages[data.error] ||
+            "Could not complete sign-in. Please try again.";
+          return;
+        }
+        try {
+          await Promise.race([
+            navigator.credentials.store(new PasswordCredential(form)),
+            new Promise((r) => setTimeout(r, 1200)),
+          ]);
+        } catch {}
+        location.replace(form.elements.returnTo.value || "/");
+      } catch {
+        $("account-error").textContent =
+          "Could not reach the server. Please try again.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
   fetch("/api/me", { cache: "no-store" })
     .then((r) => {
       if (!r.ok) throw Error();
@@ -45,20 +101,15 @@ export function createSocial({ send, onOpen }) {
     })
     .then((data) => {
       setProfile(data.user);
+      $("storage-notice").hidden = !(
+        data.storage?.railway && !data.storage?.persistentVolume
+      );
       const url = new URL(location.href),
         error = url.searchParams.get("authError");
       if (error) {
-        const messages = {
-          invalid_credentials: "Username or password is incorrect.",
-          invalid_credentials_format:
-            "Use a 3–20 character username starting with a letter, and an 8–128 character password.",
-          username_unavailable: "That username is already taken.",
-          too_many_attempts: "Too many attempts. Please try again later.",
-          account_store_unavailable:
-            "Sign-in is temporarily unavailable. Please try again.",
-        };
         $("account-error").textContent =
-          messages[error] || "Could not complete sign-in. Please try again.";
+          authMessages[error] ||
+          "Could not complete sign-in. Please try again.";
         mode(
           url.searchParams.get("authMode") === "register"
             ? "register"

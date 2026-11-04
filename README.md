@@ -28,7 +28,7 @@ Ammo reserves are unlimited. Empty magazines reload automatically. Cover blocks 
 
 ## Run and deploy
 
-Use Node 22.13 or newer. Run `npm ci`, `npm test`, then `npm start`. The server listens on `PORT` (default 3000), binds all interfaces, and serves both the browser game and WebSockets. Railway can deploy this private repository directly; keep its existing start command and `/health` check. A persistent volume is not required.
+Use Node 22.13 or newer. Run `npm ci`, `npm test`, then `npm start`. The server listens on `PORT` (default 3000), binds all interfaces, and serves both the browser game and WebSockets. Railway can deploy this private repository directly; keep its existing start command and `/health` check. Guest matches need no persistent volume; accounts need retained storage as described below.
 
 The previous wizard game, spell systems and shop are removed; Checkfire has its own account system. Original uploaded source assets remain under `assets/source` for provenance and future reuse. The supplied Quaternius pistol and shotgun models are used in combat; the other four weapon silhouettes and chess pieces are built for this game. Source import metadata is retained in the normalized models. No external asset hosts or fonts are needed at runtime.
 
@@ -74,7 +74,7 @@ The shotgun now fires six 7-damage pellets (42 maximum before falloff), every 1.
 
 **Shift + movement** sprints with stamina. While already sprinting, press **C** to slide for 0.8 seconds (25 stamina, 1.6-second entry cooldown); holding C does not retrigger the slide. Jumping or a collision ends it. Hold **Q/E** to lean left/right; walls limit the peek offset. Movement accelerates/decelerates, and eye height transitions gradually. Touch includes Run, Crouch/Slide, Aim, and lean buttons.
 
-Lethal shots start a **server-synchronized 4.2-second execution cinematic** before the chess outcome resolves. Both players freeze and watch; inputs, rematches and cosmetic changes cannot skip or alter it. The director uses an establishing shot, winner close-up, then a low finishing angle with weapon-dependent timing/lens, recoil, tracer and non-graphic chess-piece fragments. Camera placement checks cover/boundaries/floor. This is a procedural chess-piece execution sequence, not a prerecorded or humanoid motion-capture animation. Timeouts resolve directly without an execution. The winner then captures/defends normally, once.
+Lethal shots start a **server-synchronized 5.6-second execution cinematic** before the chess outcome resolves. Both players freeze and watch; inputs, rematches and cosmetic changes cannot skip or alter it. The director uses an establishing shot, winner close-up, then a low finishing angle with weapon-dependent timing/lens, recoil, tracer and non-graphic chess-piece fragments. Camera placement checks cover/boundaries/floor. This is a procedural chess-piece execution sequence, not a prerecorded or humanoid motion-capture animation. Timeouts resolve directly without an execution. The winner then captures/defends normally, once.
 
 ## Accounts and match chat
 
@@ -84,10 +84,20 @@ Use **Sign In** to sign in or create an account. Usernames are unique without re
 
 ### Railway account persistence
 
-Accounts and session hashes are saved atomically to `accounts.json` under **DATA_DIR** (default: the repository's ignored `data/` directory). Existing stores are loaded at startup; failed sign-ins never recreate or overwrite accounts.
+Accounts and session hashes are saved atomically to `accounts.json`. Storage selection uses **DATA_DIR**, then **RAILWAY_VOLUME_MOUNT_PATH**, then an actual `/data` mount, then the repository's ignored `data/` directory. When changing directories, an existing valid account store is copied only if the destination has no store; existing destination accounts are never overwritten. Existing stores are loaded at startup; failed sign-ins never recreate or overwrite accounts.
 
-**For Railway accounts to survive deployments, attach a persistent volume mounted at `/data` and set `DATA_DIR=/data` on the service.** The application can preserve accounts across process restarts and redeployments only when that directory is retained. This environment has no Railway administration access, so the volume/mount is not configured or verified here. Continue using a single application instance; simultaneous instances must not share this file store. No external database service or signing secret is required for this single-instance implementation. Do not commit the account store.
+**For Railway accounts to survive deployments, attach a persistent volume mounted at `/data` and optionally set `DATA_DIR=/data` on the service (the Railway volume path is also detected automatically).** The application can preserve accounts across process restarts and redeployments only when that directory is retained. This environment has no Railway administration access, so the volume/mount is not configured or verified here. Continue using a single application instance; simultaneous instances must not share this file store. No external database service or signing secret is required for this single-instance implementation. Do not commit the account store.
 
 ## Disconnects and bot takeover (5.5.1)
 
 A departing player is immediately replaced by a bot in the same seat. Board turns resume automatically and live duels continue without resetting health or positions. Execution cinematics still finish normally. The remaining human may start a new match from the board/results screen, including when playing Black. If a new human joins the bot seat, normal White-controlled rematch permissions return. The room closes only when neither human remains.
+
+## Sign-in and presentation fixes (5.6.0)
+
+Signing in from an expired room link recovers into a fresh bot match. Missing accounts are distinguished from incorrect passwords; neither error recreates the account. Compatible browsers receive a Password Credential save request after successful authentication, with native form submission as fallback. Browser settings control password-save prompts. Only the username is remembered locally. Railway installations without a detected retained volume show a storage notice; already deleted accounts still require a backup.
+
+Controls includes a saved **Mobile Controls** switch. Touch buttons appear only when enabled and in combat; touch devices default to enabled on their first visit. Loaded and fallback hands use neutral skin, glove and sleeve colors for both teams.
+
+Bots wait 0.95 seconds before firing after acquiring sight, track more slowly, use short bursts, shoot no faster than every 0.45 seconds, and deal 70% weapon damage. Executions now last 5.6 seconds with weapon-specific shot timing, winner first-person views, sniper/king bullet tracking, ejected shells and impact fragments. Both players watch the same server-timed sequence.
+
+The supplied map archives were retried but still exceed the 32 MiB transfer limit; a browser retry of the CGTrader download page failed at the network tunnel. Those maps are not imported, and the existing six-theme rotation remains in use.

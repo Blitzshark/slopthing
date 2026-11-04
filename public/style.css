@@ -955,3 +955,83 @@ body.fighting #match-panel {
     padding: 20px;
   }
 }
+.mobile-setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 11px;
+}
+.mobile-setting input {
+  accent-color: #bda36d;
+  width: 18px;
+  height: 18px;
+}
+#touch {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+#touch .touch-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(48px, 1fr));
+  gap: 6px;
+  width: min(310px, 48vw);
+}
+#touch .touch-actions button {
+  position: static;
+  min-height: 42px;
+  width: auto;
+  height: auto;
+  border-radius: 4px;
+  padding: 9px 5px;
+  background: #162933b8;
+  font-size: 9px;
+}
+#touch .touch-actions #touch-fire {
+  background: #b59b5cbb;
+  font-weight: 700;
+}
+#storage-notice {
+  color: #dfba7d !important;
+  border-left: 2px solid #c29c60;
+  padding-left: 10px;
+}
+#execution-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 9vh 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 42%,
+    #03060955 100%
+  );
+}
+.execution-copy {
+  animation: execution-title-in 0.6s ease-out both;
+}
+@keyframes execution-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.mobile-controls.fighting #chat-dock {
+  top: 94px;
+  bottom: auto;
+  left: 12px;
+}
+.mobile-controls.fighting #chat-panel {
+  top: 42px;
+  bottom: auto;
+}
+.mobile-controls.fighting #chat-messages {
+  height: min(150px, 25vh);
+}

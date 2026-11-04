@@ -93,6 +93,17 @@ export function createFPSHands(type) {
       }
     }
   });
+  arms.traverse((o) => {
+    if (o.isMesh) {
+      o.userData.handSurface = true;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const palette = { Shirt: 0x384956, Glove: 0x778b86, Skin: 0xbe9279 };
+        if (Object.hasOwn(palette, m.name)) m.color.setHex(palette[m.name]);
+        m.metalness = 0;
+        m.roughness = 0.88;
+      }
+    }
+  });
   const rest = new Map();
   model.traverse((o) => {
     if (o.isBone) rest.set(o, o.position.clone());

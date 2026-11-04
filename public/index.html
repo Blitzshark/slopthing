@@ -96,14 +96,16 @@
           <button data-key="KeyW">↑</button><button data-key="KeyA">←</button
           ><button data-key="KeyS">↓</button><button data-key="KeyD">→</button>
         </div>
-        <button id="touch-aim">AIM</button
-        ><button data-key="ShiftLeft">RUN</button
-        ><button data-key="KeyC">CROUCH / SLIDE</button
-        ><button data-key="KeyQ">LEAN L</button
-        ><button data-key="KeyE">LEAN R</button
-        ><button id="touch-fire">FIRE</button
-        ><button id="touch-reload">R</button
-        ><button id="touch-jump">JUMP</button>
+        <div class="touch-actions">
+          <button id="touch-aim">AIM</button
+          ><button data-key="ShiftLeft">RUN</button
+          ><button data-key="KeyC">CROUCH / SLIDE</button
+          ><button data-key="KeyQ">LEAN L</button
+          ><button data-key="KeyE">LEAN R</button
+          ><button id="touch-fire">FIRE</button
+          ><button id="touch-reload">R</button
+          ><button id="touch-jump">JUMP</button>
+        </div>
       </div>
     </main>
     <section id="chat-dock">
@@ -137,6 +139,10 @@
       <div class="eyebrow">CHECKFIRE ACCOUNT</div>
       <h2>Your name. Your matches.</h2>
       <div id="account-error" role="alert"></div>
+      <p id="storage-notice" hidden>
+        Account storage is not persistent on this server yet. Accounts can
+        disappear after server updates until the host connects a data volume.
+      </p>
       <div id="account-forms">
         <div class="account-tabs" role="tablist">
           <button data-auth-mode="login" role="tab" aria-selected="true">
@@ -150,6 +156,8 @@
             >Username<input
               name="username"
               autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
               minlength="3"
               maxlength="20"
               required
@@ -179,6 +187,8 @@
             >Username<input
               name="username"
               autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
               minlength="3"
               maxlength="20"
               required
@@ -219,6 +229,9 @@
       <button id="close-controls">CLOSE ✕</button>
       <div class="eyebrow">COMBAT CONTROLS</div>
       <h2>Shooting keybinds</h2>
+      <label class="mobile-setting"
+        ><input id="mobile-mode" type="checkbox" /> MOBILE CONTROLS</label
+      >
       <p>
         Select a control, then press a keyboard key or mouse button. Hold the
         assigned control to fire; press Aim once to toggle it on or off. Escape
@@ -258,7 +271,7 @@
     </div>
     <div id="toast" role="status"></div>
     <div id="damage"></div>
-    <div class="version">CHECKFIRE / 5.5.1</div>
+    <div class="version">CHECKFIRE / 5.6.0</div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

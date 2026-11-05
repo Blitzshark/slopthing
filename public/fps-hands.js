@@ -7,7 +7,7 @@ import { reloadPose } from "./reloads.js";
 const templates = {};
 export async function loadFPSHands() {
   await Promise.all(
-    ["arms", "glock"].map(async (id) => {
+    ["arms", "glock", "akm", "shotgun", "sniper"].map(async (id) => {
       const r = await fetch("/models/fps/" + id + ".json");
       if (!r.ok) throw Error("Could not load original " + id + " rig");
       templates[id] = await new T.ObjectLoader().parseAsync(await r.json());

@@ -2,14 +2,19 @@ import { WIDTH, HEIGHT, solid, lineClear } from "./public/shared.js";
 export class Navigation {
   constructor(map) {
     this.map = map;
-    this.step = 60;
-    this.cols = Math.floor((map.width || WIDTH) / 60);
-    this.rows = Math.floor((map.height || HEIGHT) / 60);
+    this.step = 30;
+    this.cols = Math.floor((map.width || WIDTH) / this.step);
+    this.rows = Math.floor((map.height || HEIGHT) / this.step);
     this.nodes = new Map();
     for (let y = 1; y < this.rows; y++)
       for (let x = 1; x < this.cols; x++) {
-        const p = { x: x * 60, y: y * 60, key: y * this.cols + x, links: [] };
-        if (!solid(p.x, p.y, map.walls, 23, map)) this.nodes.set(p.key, p);
+        const p = {
+          x: x * this.step,
+          y: y * this.step,
+          key: y * this.cols + x,
+          links: [],
+        };
+        if (!solid(p.x, p.y, map.walls, 35, map)) this.nodes.set(p.key, p);
       }
     for (const n of this.nodes.values())
       for (const [dx, dy] of [
@@ -23,16 +28,52 @@ export class Navigation {
         [-1, -1],
       ]) {
         const q = this.nodes.get(n.key + dy * this.cols + dx);
-        if (q && Math.abs(q.x - n.x) <= 60 && lineClear(n, q, map, 22))
+        if (q && Math.abs(q.x - n.x) <= this.step && lineClear(n, q, map, 35))
           n.links.push(q.key);
       }
+  }
+  connectedComponent() {
+    const seen = new Set();
+    let largest = [];
+    for (const key of this.nodes.keys()) {
+      if (seen.has(key)) continue;
+      const q = [key];
+      seen.add(key);
+      for (let i = 0; i < q.length; i++)
+        for (const k of this.nodes.get(q[i]).links)
+          if (!seen.has(k)) {
+            seen.add(k);
+            q.push(k);
+          }
+      if (q.length > largest.length) largest = q;
+    }
+    this.reachable = new Set(largest);
+    return this.reachable;
+  }
+  nearby(p) {
+    const cx = Math.round(p.x / this.step),
+      cy = Math.round(p.y / this.step);
+    let best,
+      dist = 85;
+    for (let y = cy - 3; y <= cy + 3; y++)
+      for (let x = cx - 3; x <= cx + 3; x++) {
+        const n = this.nodes.get(y * this.cols + x);
+        if (!n || (this.reachable && !this.reachable.has(n.key))) continue;
+        const d = Math.hypot(n.x - p.x, n.y - p.y);
+        if (d < dist && lineClear(p, n, this.map, 35)) {
+          best = n;
+          dist = d;
+        }
+      }
+    return best;
   }
   nearest(p) {
     let best,
       dist = Infinity;
     for (const n of this.nodes.values()) {
+      if (this.reachable && !this.reachable.has(n.key)) continue;
       const d = (n.x - p.x) ** 2 + (n.y - p.y) ** 2;
-      if (d < dist && lineClear(p, n, this.map, 20)) {
+      if (d < dist && lineClear(p, n, this.map, 35)) {
         dist = d;
         best = n;
       }
@@ -40,7 +81,7 @@ export class Navigation {
     return best;
   }
   path(from, to) {
-    if (lineClear(from, to, this.map, 22)) return [{ x: to.x, y: to.y }];
+    if (lineClear(from, to, this.map, 35)) return [{ x: to.x, y: to.y }];
     const start = this.nearest(from),
       goal = this.nearest(to);
     if (!start || !goal) return [];

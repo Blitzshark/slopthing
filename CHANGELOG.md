@@ -1,3 +1,12 @@
+# 9.0.0 — Prop Hunt
+
+- Replaced the impostor game with 3D prop hunt: third-person props and first-person hunters, solo or multiplayer.
+- Added 100-HP disguises, two decoy clones, manual/automatic directional whistles, form copying, rotation, size adjustment and position locking.
+- Restored pistol, rifle, shotgun and sniper models and rigged arms from the gun game. Added damage falloff, magazine tracking, unique reload poses, toggle aim, wall collisions and hit effects.
+- Imported and optimized Classic Sponza with 72 PBR texture images, realistic prop models and HDR environment lighting. Added in-game attribution and source license records.
+- Matched navigation/collision to the imported courtyard and restricted spawns to reachable areas. Fabric obstructs sight but allows movement and gunfire.
+- Added team preference, hiding time, three-minute hunts, spectator cycling, bot fill and context-sensitive mobile controls. Kept account/session compatibility.
+
 # 8.0.0 — Lights Out
 
 - Replaced the 2D modes with a single first-person 3D impostor game and nine-room facility.

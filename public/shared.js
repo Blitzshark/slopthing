@@ -1,41 +1,95 @@
-export const WIDTH = 3600,
-  HEIGHT = 2400,
-  RADIUS = 18,
-  SPEED = 265,
+import { COURTYARD } from "./map-data.js";
+export const WIDTH = 2400,
+  HEIGHT = 1140,
+  SCALE = 1 / 60,
   TICK = 1 / 60,
-  SCALE = 1 / 60;
+  RADIUS = 18,
+  SPEED = 235;
 export const COLORS = [
-  "#a9f36b",
-  "#74c7ff",
-  "#ff8fbb",
-  "#ffd16d",
-  "#ba9cff",
-  "#69e4d3",
-  "#ff9879",
-  "#f0f2e8",
+  "#b7dd7b",
+  "#82bce5",
+  "#e89982",
+  "#e6c270",
+  "#b8a1dc",
+  "#80c7b8",
 ];
-export const COSMETICS = ["classic", "halo", "cap", "crown", "orbit", "sprout"];
-export const CREATURES = {
-  wraith: {
-    name: "Wraith",
-    color: "#ba9cff",
-    attack: "Lunge",
-    ultimate: "Blackout",
-    description: "Lunge forward. Blackout reduces survivor vision.",
+export const COSMETICS = ["classic"];
+export const FORMS = {
+  barrel: {
+    name: "Barrel",
+    radius: 23,
+    height: 66,
+    width: 46,
+    color: "#526d7b",
   },
-  brute: {
-    name: "Brute",
-    color: "#ff9879",
-    attack: "Roar",
-    ultimate: "Charge",
-    description: "Roar slows nearby survivors. Charge gives a speed burst.",
+  crate: { name: "Crate", radius: 24, height: 27, width: 50, color: "#b68a54" },
+  plant: {
+    name: "Potted plant",
+    radius: 21,
+    height: 48,
+    width: 42,
+    color: "#b56d50",
   },
-  stalker: {
-    name: "Stalker",
-    color: "#ff83b5",
-    attack: "Shadow step",
-    ultimate: "Hunt",
-    description: "Step forward. Hunt reveals survivor direction.",
+  chair: { name: "Chair", radius: 29, height: 48, width: 58, color: "#638a80" },
+  cone: {
+    name: "Traffic cone",
+    radius: 18,
+    height: 48,
+    width: 36,
+    color: "#df8547",
+  },
+  bin: {
+    name: "Waste bin",
+    radius: 23,
+    height: 66,
+    width: 46,
+    color: "#648477",
+  },
+};
+export const WEAPONS = {
+  pistol: {
+    name: "Pistol",
+    rig: "p",
+    damage: 38,
+    rate: 0.28,
+    mag: 12,
+    reload: 1.5,
+    pellets: 1,
+    spread: 0.004,
+    range: 1500,
+  },
+  rifle: {
+    name: "Assault rifle",
+    rig: "r",
+    damage: 27,
+    rate: 0.12,
+    mag: 30,
+    reload: 2.1,
+    pellets: 1,
+    spread: 0.012,
+    range: 1800,
+  },
+  shotgun: {
+    name: "Shotgun",
+    rig: "n",
+    damage: 13,
+    rate: 0.9,
+    mag: 6,
+    reload: 2.7,
+    pellets: 8,
+    spread: 0.065,
+    range: 750,
+  },
+  sniper: {
+    name: "Sniper",
+    rig: "b",
+    damage: 85,
+    rate: 1.25,
+    mag: 5,
+    reload: 2.6,
+    pellets: 1,
+    spread: 0.001,
+    range: 2400,
   },
 };
 export function random(seed) {
@@ -47,73 +101,97 @@ export function random(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-export function makeMap(seed) {
+export function profile(data = {}) {
+  return {
+    name:
+      typeof data.name === "string"
+        ? data.name
+            .replace(/[\x00-\x1f<>]/g, "")
+            .trim()
+            .slice(0, 18) || "Player"
+        : "Player",
+    color: COLORS.includes(data.color) ? data.color : COLORS[0],
+    cosmetic: "classic",
+  };
+}
+export function makeMap(seed = 1) {
   const rng = random(seed),
-    walls = [],
-    zones = [],
-    lamps = [];
-  const labels = [
-    "CAFETERIA",
-    "REACTOR",
-    "MED BAY",
-    "SECURITY",
-    "STORAGE",
-    "ELECTRICAL",
-    "ARCHIVE",
-    "WORKSHOP",
-    "EXIT HALL",
-  ];
-  const wall = (x, y, w, h, kind = 3) => walls.push({ x, y, w, h, kind });
-  for (let row = 0; row < 3; row++)
-    for (let col = 0; col < 3; col++) {
-      const x = 130 + col * 1160,
-        y = 150 + row * 740,
-        w = 900,
-        h = 590;
-      zones.push({ x, y, w, h, label: labels[row * 3 + col], kind: "room" });
-      wall(x, y, w, 20);
-      wall(x, y + h - 20, 365, 20);
-      wall(x + 535, y + h - 20, w - 535, 20);
-      wall(x, y, 20, 215);
-      wall(x, y + 375, 20, h - 375);
-      wall(x + w - 20, y, 20, 215);
-      wall(x + w - 20, y + 375, 20, h - 375);
-      wall(x + 110 + rng() * 60, y + 110, 180, 60, 4);
-      wall(x + 570, y + 100, 110, 110, 4);
-      wall(x + 160, y + 400, 150, 55, 4);
-      wall(x + 580, y + 400, 160, 55, 4);
-      lamps.push({ x: x + 450, y: y + 300 });
+    walls = COURTYARD.walls
+      .filter((w) => w.kind !== "curtain")
+      .map((w) => ({ ...w })),
+    props = [];
+  const forms = Object.keys(FORMS);
+  const place = (form, x, y, rot = 0) => {
+    const f = FORMS[form];
+    if (solid(x, y, walls, f.radius + 8, { width: WIDTH, height: HEIGHT }))
+      return;
+    const id = "o" + props.length;
+    props.push({ id, form, x, y, rot, scale: 1 });
+    walls.push({
+      x: x - f.radius,
+      y: y - f.radius,
+      w: f.radius * 2,
+      h: f.radius * 2,
+      height: f.height,
+      kind: "prop",
+      objectId: id,
+    });
+  };
+  // Matching storage and seating groups in the two galleries and at either end.
+  for (const y of [120, 220, 355, 485, 620, 755, 900, 1000]) {
+    for (const x of [200, 450, 770, 1030, 1280, 1530, 1780, 2030, 2250]) {
+      if (rng() < 0.2 && props.length > 45) continue;
+      const form = forms[Math.floor(rng() * forms.length)];
+      place(
+        form,
+        x + (rng() - 0.5) * 18,
+        y + (rng() - 0.5) * 12,
+        (Math.floor(rng() * 4) * Math.PI) / 2,
+      );
     }
+  }
   const spots = [];
-  for (let y = 80; y < HEIGHT - 50; y += 80)
-    for (let x = 80; x < WIDTH - 50; x += 80)
-      if (!solid(x, y, walls, 30)) spots.push({ x, y });
-  const wanted = [
-    { x: 580, y: 450 },
-    { x: 2900, y: 450 },
-    { x: 1740, y: 1190 },
-    { x: 580, y: 1930 },
-    { x: 2900, y: 1930 },
-  ];
-  const generators = wanted.map((p, id) => ({
-    id,
-    ...spots.reduce((a, b) =>
-      Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y)
+  const bounds = COURTYARD.bounds;
+  for (let y = 90; y < HEIGHT - 60; y += 60)
+    for (let x = 90; x < WIDTH - 60; x += 60)
+      if (
+        x > bounds.x0 + 35 &&
+        x < bounds.x1 - 35 &&
+        y > bounds.y0 + 35 &&
+        y < bounds.y1 - 35 &&
+        !solid(x, y, walls, 34, { width: WIDTH, height: HEIGHT })
+      )
+        spots.push({ x, y });
+  const hideSpots = spots.filter((p) =>
+    props.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 145),
+  );
+  const desired = { x: 1200, y: 560 };
+  const hunterSpawn = spots.reduce(
+    (a, b) =>
+      Math.hypot(b.x - desired.x, b.y - desired.y) <
+      Math.hypot(a.x - desired.x, a.y - desired.y)
         ? b
         : a,
-    ),
-    progress: 0,
-  }));
+    spots[0],
+  );
   return {
     seed,
     width: WIDTH,
     height: HEIGHT,
     walls,
-    zones,
-    lamps,
+    props,
     spots,
-    generators,
-    mode: "lights",
+    hideSpots,
+    hunterSpawn,
+    visionWalls: COURTYARD.walls.filter((w) => w.kind === "curtain"),
+    environment: "sponza",
+    name: "Palace Courtyard",
+    zones: [
+      { x: 30, y: 30, w: 2320, h: 270, label: "SOUTH GALLERY" },
+      { x: 30, y: 810, w: 2320, h: 280, label: "NORTH GALLERY" },
+      { x: 30, y: 300, w: 750, h: 510, label: "WEST COURT" },
+      { x: 1600, y: 300, w: 750, h: 510, label: "EAST COURT" },
+    ],
   };
 }
 export function solid(x, y, walls, r = RADIUS, bounds = {}) {
@@ -125,9 +203,9 @@ export function solid(x, y, walls, r = RADIUS, bounds = {}) {
   )
     return true;
   return walls.some((w) => {
-    const cx = Math.max(w.x, Math.min(x, w.x + w.w)),
-      cy = Math.max(w.y, Math.min(y, w.y + w.h));
-    return (x - cx) ** 2 + (y - cy) ** 2 < r * r;
+    const a = Math.max(w.x, Math.min(x, w.x + w.w)),
+      b = Math.max(w.y, Math.min(y, w.y + w.h));
+    return (x - a) ** 2 + (y - b) ** 2 < r * r;
   });
 }
 export function lineClear(a, b, map, r = 4) {
@@ -147,84 +225,81 @@ export function lineClear(a, b, map, r = 4) {
   return true;
 }
 export function move(p, dx, dy, map) {
-  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
+  const r =
+    p.role === "prop"
+      ? Math.max(12, FORMS[p.form]?.radius * (p.scale || 1) || 18)
+      : 18;
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 7));
   for (let i = 0; i < n; i++) {
-    const nx = Math.max(
-      RADIUS,
-      Math.min((map.width || WIDTH) - RADIUS, p.x + dx / n),
-    );
-    if (!solid(nx, p.y, map.walls, RADIUS, map)) p.x = nx;
-    const ny = Math.max(
-      RADIUS,
-      Math.min((map.height || HEIGHT) - RADIUS, p.y + dy / n),
-    );
-    if (!solid(p.x, ny, map.walls, RADIUS, map)) p.y = ny;
+    const x = p.x + dx / n;
+    if (!solid(x, p.y, map.walls, r, map)) p.x = x;
+    const y = p.y + dy / n;
+    if (!solid(p.x, y, map.walls, r, map)) p.y = y;
   }
 }
 export function simulate(p, input, dt, map) {
   let x = Number(input.x) || 0,
-    y = Number(input.y) || 0;
-  const length = Math.hypot(x, y);
-  if (length > 1) {
-    x /= length;
-    y /= length;
-  }
-  if (length > 0.05) {
-    p.fx = x / (Math.hypot(x, y) || 1);
-    p.fy = y / (Math.hypot(x, y) || 1);
+    y = Number(input.y) || 0,
+    d = Math.hypot(x, y);
+  if (d > 1) {
+    x /= d;
+    y /= d;
   }
   p.crouched = !!input.crouch;
-  p.flashlight = input.light !== false;
-  if ((p.stamina ?? 100) <= 0) p.exhausted = true;
-  if ((p.stamina ?? 100) >= 20) p.exhausted = false;
-  const sprint =
-    !!input.sprint &&
-    !p.exhausted &&
-    !p.crouched &&
-    (p.stamina ?? 100) > 0 &&
-    length > 0.1 &&
-    !p.dead;
-  p.sprinting = sprint;
+  const run = input.sprint && !p.crouched && (p.stamina ?? 100) > 0 && d > 0.1;
   p.stamina = Math.max(
     0,
-    Math.min(100, (p.stamina ?? 100) + (sprint ? -28 : 18) * dt),
+    Math.min(100, (p.stamina ?? 100) + (run ? -23 : 18) * dt),
   );
-  const speed =
-    SPEED *
-    (sprint ? 1.45 : 1) *
-    (p.crouched ? 0.55 : 1) *
-    (p.dash > 0 ? 1.55 : 1) *
-    (p.slow > 0 ? 0.55 : 1);
-  if (!p.dead && !(p.transforming > 0))
-    move(p, x * speed * dt, y * speed * dt, map);
-  if (Number.isFinite(input.ax) && Number.isFinite(input.ay)) {
-    const d = Math.hypot(input.ax, input.ay);
-    if (d > 0.01) {
-      p.ax = input.ax / d;
-      p.ay = input.ay / d;
+  if (!p.dead && !p.locked && !p.frozen)
+    move(
+      p,
+      x * SPEED * (run ? 1.35 : p.crouched ? 0.55 : 1) * dt,
+      y * SPEED * (run ? 1.35 : p.crouched ? 0.55 : 1) * dt,
+      map,
+    );
+  if (input.jump && p.z <= 0.01 && !p.dead && !p.frozen && !p.locked)
+    p.vz = 245;
+  p.vz = (p.vz || 0) - 650 * dt;
+  p.z = Math.max(0, (p.z || 0) + p.vz * dt);
+  if (p.z <= 0) p.vz = 0;
+  if (Number.isFinite(input.yaw)) p.yaw = input.yaw;
+  if (Number.isFinite(input.pitch))
+    p.pitch = Math.max(-1.35, Math.min(1.35, input.pitch));
+}
+// Ray against an axis-aligned 3D box. Used by the authoritative weapon simulation.
+export function rayBox(origin, dir, box, max = 3000) {
+  let near = 0,
+    far = max;
+  for (const axis of ["x", "y", "z"]) {
+    const lo = box[axis],
+      hi = lo + box[{ x: "w", y: "h", z: "d" }[axis]],
+      v = dir[axis];
+    if (Math.abs(v) < 1e-8) {
+      if (origin[axis] < lo || origin[axis] > hi) return null;
+    } else {
+      let a = (lo - origin[axis]) / v,
+        b = (hi - origin[axis]) / v;
+      if (a > b) [a, b] = [b, a];
+      near = Math.max(near, a);
+      far = Math.min(far, b);
+      if (near > far) return null;
     }
   }
-  for (const key of [
-    "transforming",
-    "dash",
-    "slow",
-    "immune",
-    "cooldown",
-    "attackCd",
-  ])
-    p[key] = Math.max(0, (p[key] || 0) - dt);
+  return near;
 }
-export function profile(data = {}) {
-  const name =
-    typeof data.name === "string"
-      ? data.name
-          .replace(/[\x00-\x1f<>]/g, "")
-          .trim()
-          .slice(0, 18)
-      : "";
-  return {
-    name: name || "Survivor",
-    color: COLORS.includes(data.color) ? data.color : COLORS[0],
-    cosmetic: COSMETICS.includes(data.cosmetic) ? data.cosmetic : "classic",
-  };
+export function bodyBox(p) {
+  const f = FORMS[p.form] || FORMS.crate,
+    r = p.role === "prop" ? f.radius * (p.scale || 1) : 19,
+    h = p.role === "prop" ? f.height * (p.scale || 1) : p.crouched ? 76 : 108;
+  return { x: p.x - r, y: p.z || 0, z: p.y - r, w: r * 2, h, d: r * 2 };
+}
+
+export function visionClear(a, b, map, r = 4) {
+  return lineClear(
+    a,
+    b,
+    { ...map, walls: [...map.walls, ...(map.visionWalls || [])] },
+    r,
+  );
 }

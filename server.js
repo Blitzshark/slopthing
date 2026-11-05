@@ -6,6 +6,28 @@ import { Arena } from "./arena.js";
 import { profile } from "./public/shared.js";
 import { Accounts } from "./accounts.js";
 const files = {
+  "/credits.html": ["public/credits.html", "text/html"],
+  "/map-data.js": ["public/map-data.js", "text/javascript"],
+  "/assets/maps/sponza.glb": [
+    "public/assets/maps/sponza.glb",
+    "model/gltf-binary",
+  ],
+  "/assets/props/chair.glb": [
+    "public/assets/props/chair.glb",
+    "model/gltf-binary",
+  ],
+  "/assets/props/barrel.glb": [
+    "public/assets/props/barrel.glb",
+    "model/gltf-binary",
+  ],
+  "/assets/props/crate.glb": [
+    "public/assets/props/crate.glb",
+    "model/gltf-binary",
+  ],
+  "/assets/environment/venice-sunset.hdr": [
+    "public/assets/environment/venice-sunset.hdr",
+    "application/octet-stream",
+  ],
   "/": ["public/index.html", "text/html"],
   "/game.js": ["public/game.js", "text/javascript"],
   "/scene.js": ["public/scene.js", "text/javascript"],
@@ -55,8 +77,8 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Lights Out",
-          version: "8.0.0",
+          game: "Prop Hunt",
+          version: "9.0.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
@@ -66,13 +88,15 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       return res.end();
     }
     let entry = files[path];
+    if (/^\/licenses\/[A-Za-z0-9.-]+\.(txt|md)$/.test(path))
+      entry = ["assets" + path, "text/plain; charset=utf-8"];
     if (!entry && /^\/vendor\/addons\/[A-Za-z0-9_\/-]+\.js$/.test(path))
       entry = [
         "node_modules/three/examples/jsm/" +
           path.slice("/vendor/addons/".length),
         "text/javascript",
       ];
-    if (/^\/models\/fps\/(arms|glock)\.json$/.test(path))
+    if (/^\/models\/fps\/(arms|glock|akm|shotgun|sniper)\.json$/.test(path))
       entry = ["public" + path, "application/json"];
     if (!entry) {
       res.writeHead(404);
@@ -81,7 +105,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
     try {
       let file = entry[0],
         compressed =
-          file.endsWith(".json") &&
+          (file.endsWith(".json") || file.endsWith("sponza.glb")) &&
           String(req.headers["accept-encoding"] || "").includes("gzip");
       if (compressed) file += ".gz";
       const bytes = await readFile(new URL("./" + file, import.meta.url));
@@ -93,7 +117,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
           ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" }
           : {}),
         "Content-Security-Policy":
-          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: ws: wss:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
       });
       res.end(bytes);
     } catch {
@@ -142,7 +166,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         lastProfile: 0,
       };
     clients.set(ws, c);
-    send(ws, { type: "menu", user: accounts.public(user), version: "8.0.0" });
+    send(ws, { type: "menu", user: accounts.public(user), version: "9.0.0" });
     ws.on("pong", () => (c.alive = true));
     ws.on("message", (bytes) => {
       const now = Date.now();
@@ -160,8 +184,8 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       if (!m || typeof m !== "object") return;
       if (m.type === "join") {
         if (c.id) return;
-        if (m.mode !== undefined && m.mode !== "lights") {
-          send(ws, { type: "error", message: "Only Lights Out is available" });
+        if (m.mode !== undefined && m.mode !== "prop") {
+          send(ws, { type: "error", message: "Only Prop Hunt is available" });
           return;
         }
         if ([...clients.values()].filter((c) => c.id).length >= 40) {
@@ -180,7 +204,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
           id: p.id,
           map: arena.map,
           round: arena.round,
-          version: "8.0.0",
+          version: "9.0.0",
         });
         send(ws, arena.snapshot(p.id));
       }
@@ -191,22 +215,20 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       if (c.id) {
         const p = arena.players.get(c.id);
         if (m.type === "input") arena.input(c.id, m);
-        if (m.type === "use") arena.attack(c.id, m);
-        if (m.type === "equipment") arena.equipment(c.id);
-        if (m.type === "throw") arena.throwKnife(c.id, m);
-        if (m.type === "reveal") arena.revealForm(c.id);
-        if (m.type === "cancelTask") arena.checks.delete(c.id);
-        if (m.type === "ultimate") arena.ultimate(c.id, m);
-        if (m.type === "ability") arena.ability(c.id, m);
-        if (m.type === "interact") arena.interact(c.id);
+        if (m.type === "use") arena.fire(c.id, m);
         if (
-          m.type === "skill" &&
-          m.checkId === arena.checks.get(c.id)?.id &&
-          m.step === arena.checks.get(c.id)?.step
+          [
+            "weapon",
+            "reload",
+            "clone",
+            "whistle",
+            "rotate",
+            "lock",
+            "scale",
+            "transform",
+          ].includes(m.type)
         )
-          arena.skill(c.id, m.choice, m.checkId);
-        if (m.type === "sabotage") arena.sabotage(c.id, m.kind);
-        if (m.type === "disguise") arena.disguise(c.id, m);
+          arena.action(c.id, m);
         if (m.type === "spectate" && p?.dead)
           p.spectateIndex = (p.spectateIndex || 0) + 1;
         if (m.type === "profile" && now - c.lastProfile > 500) {
@@ -214,8 +236,6 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
           if (p) {
             const looks = profile({ ...m, name: user?.name || m.name });
             Object.assign(p, looks);
-            p.realName = looks.name;
-            p.realColor = looks.color;
           }
         }
       }
@@ -289,6 +309,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.once("SIGTERM", () => shutdown("SIGTERM"));
   process.once("SIGINT", () => shutdown("SIGINT"));
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Lights Out listening on " + server.address().port),
+    console.log("Prop Hunt listening on " + server.address().port),
   );
 }

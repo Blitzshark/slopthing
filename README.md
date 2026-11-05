@@ -1,16 +1,38 @@
-# Lights Out
+# Prop Hunt
 
-A 3D first-person multiplayer impostor game. Repair five generators and reach the exit while a disguised player or bot hunts the crew. There is one sheriff with one bullet: shooting the impostor wins; shooting an innocent loses. There are no votes, classes, Tag, or Battle modes.
+A 3D multiplayer prop-hunt game that also works alone with bots. Props use a third-person camera; hunters use first-person rigged weapon viewmodels from the earlier gun game.
 
-## Play
+## Rules
 
-WASD moves, mouse looks, Shift sprints, Ctrl crouches, E interacts and L toggles the flashlight. All bindings can be changed in Settings. Sprint uses stamina. Touch controls appear on touch devices or with Mobile enabled.
+- A shared lobby fills six spots with bots. Up to 40 humans can join one server instance. Choose a preferred team in the menu; the preference is applied when teams are assigned. Joining during an active hunt spectates until the next round.
+- Props get 100 HP and two decoy clones per round. They can copy nearby scenery, rotate, slightly resize and lock their position. Clones use the exact same appearance and scale as the disguise and break when shot.
+- Whistle manually or automatically every 25 seconds. Nearby hunters hear a directional sound and a brief pulse. Manual whistles have an eight-second cooldown.
+- Hunters have 180 HP. Shooting scenery costs five HP per trigger; shooting a decoy is safe. Props win by surviving or outlasting the hunters.
+- Hunters wait through 20 seconds of hiding. The hunt lasts three minutes, followed by a nine-second result phase. Eliminating all props wins the hunt.
+- Bots navigate the imported architecture, hide around props, flee nearby hunters and investigate witnessed movement or audible whistles. They do not continuously shoot at every hidden player using server position knowledge.
 
-The sheriff equips or holsters with 1 and fires with the left mouse button. A dropped pistol can be recovered with E; its ammunition is preserved. The impostor uses the left button to stab, R/right mouse to throw the knife, G to reveal or conceal its monster form, Q/F for creature powers, and the on-screen controls to sabotage or change name/color. Revealing has an emergence animation and temporarily prevents movement.
+## Controls
 
-Generator repairs combine a four-second work phase with timing, circuit sequence, memory and symbol-matching challenges. Each success adds 5%; failures remove 7% and alert the impostor. Rounds last eight minutes. Bots fill six participants, navigate the facility, repair tasks, react to witnessed attacks, and only shoot confirmed suspects. A disguised monster bot mingles, pretends to repair, and looks for isolated victims. Roles are randomized, including the first human joining a bot lobby.
+WASD moves, mouse looks, Space jumps, Shift sprints, Ctrl crouches, and Escape releases the mouse without a resume popup. Walking does not shake the camera. Settings supports remapping keyboard and mouse actions.
 
-## Run
+| Props | Hunters |
+| --- | --- |
+| E: copy a nearby prop | LMB: fire; RMB: toggle aim |
+| Q: leave a decoy | 1–4: pistol, rifle, shotgun, sniper |
+| F: whistle | R: reload |
+| R: rotate | Automatic reload on an empty magazine |
+| X: lock/unlock position | Misses cost five health |
+| Z/C: smaller/larger (80–115%) | Weapon damage falls off over distance |
+
+V changes the spectator target. Mobile mode provides a movement stick, drag-to-look, and context-sensitive action buttons.
+
+## Imported environment and models
+
+The main map uses **Classic Sponza**, a detailed textured courtyard with columns, arches, cloth galleries and stonework. Its 72 texture images were resized to at most 512 pixels and converted to WebP. The runtime GLB is 13.4 MB, compared with the source file's 73.3 MB; a precompressed transfer copy is included. Imported chair, barrel and crate models and Sponza's original vase/foliage meshes appear as scenery, player disguises and clones. Collisions follow the ground-floor architecture and decorative vessels. Cloth blocks vision but allows movement and bullets.
+
+The scene uses physically based materials, HDR environment lighting, optional sun shadows and instanced static geometry. Low graphics disables shadows and reduces render resolution. Asset credits and license links are accessible from the menu and `/credits.html`; source URLs and file hashes are in `assets/manifest.json`.
+
+## Run and deploy
 
 Use Node 22.13 or newer:
 
@@ -20,12 +42,8 @@ npm test
 npm start
 ```
 
-The server listens on `PORT` (default 3000). `/health` reports version 8.0.0. Railway uses `railway.json`. One instance hosts one shared lobby, with up to 40 humans. Run behind HTTPS for browser password management and secure cookies. Accounts use salted scrypt hashes and persistent session cookies.
+The server listens on `PORT`, default 3000. `/health` reports version 9.0.0. Railway uses `railway.json`. The server simulates at 60 Hz and sends snapshots at 30 Hz. Clients predict local input, reconcile acknowledged movement and interpolate remote players. Real latency depends on the connection and server location.
 
-For accounts to survive Railway redeploys, mount a volume at `/data` and set `DATA_DIR=/data`. Without a volume Railway may discard the database. The existing `tag-accounts.json` filename and session cookie are retained for account compatibility. Back up the volume before changing deployments.
+Existing accounts, salted scrypt password hashes and session cookies are retained. Native login forms support browser password saving; the browser controls whether it prompts. Mount a Railway volume at `/data` and set `DATA_DIR=/data` to preserve accounts across deployments. The legacy `tag-accounts.json` filename remains for compatibility.
 
-## Networking and graphics
-
-The server simulates at 60 Hz and broadcasts at 30 Hz. Clients predict their own movement, reconcile acknowledged input and interpolate remote positions. Actual latency depends on network distance and connection quality. The scene uses fog, a flashlight, room lights and optional shadows. Low graphics disables shadows and reduces resolution. Walking does not shake the camera.
-
-Provided human, generator, knife and demon assets are rendered as GLB; the original gun-game rigged hands and pistol are reused. See `assets/README.md` for provenance and import instructions. The demon uses replacement materials because its supplied texture archives could not be transferred.
+Tests cover damage and wall collisions, clone limits, whistles, transformations, role assignment, round transitions, reloads, navigation, real WebSocket clients, persistent accounts, served assets and embedded map textures.

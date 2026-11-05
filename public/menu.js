@@ -1,4 +1,12 @@
 const $ = (id) => document.getElementById(id);
+let assetsReady = false;
+addEventListener("assets-ready", ({ detail }) => {
+  assetsReady = detail.ok;
+  render();
+  if (!detail.ok)
+    $("menu-message").textContent =
+      "Map assets could not load. Reload to retry.";
+});
 let ready = false,
   user = null;
 function action(type, data = {}) {
@@ -12,7 +20,8 @@ function render() {
   $("account-name").textContent = user?.name || "Guest";
   $("account-open").hidden = !!user;
   $("account-logout").hidden = !user;
-  $("play-button").disabled = !ready;
+  $("play-button").disabled = !ready || !assetsReady;
+  $("play-button").textContent = assetsReady ? "PLAY" : "PREPARING MAP";
   $("nickname").disabled = !!user;
   if (user) $("nickname").value = user.name;
 }

@@ -1,0 +1,42 @@
+[
+  {
+    "file": "public/assets/maps/sponza.glb",
+    "source": "https://raw.githubusercontent.com/BabylonJS/Assets/master/meshes/ClassicSponza/sponza-uastc-meshopt.glb",
+    "license": "CC-BY-3.0",
+    "credit": "Frank Meinl / Crytek; Marko Dabrovic; Morgan McGuire; Kristijonas Jalnionis",
+    "bytes": 13402488,
+    "sha256": "90b97cbc9f950c357f03c411200e271d62a7d349cd37cb2b5d98b3ddcf562899"
+  },
+  {
+    "file": "public/assets/props/chair.glb",
+    "source": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb",
+    "license": "CC0-1.0",
+    "credit": "Wayfair / Eric Chadwick",
+    "bytes": 4125648,
+    "sha256": "f0af2a2b102d28d540236306ae19f8fb36842df76bd38cf76f063f9bd2853399"
+  },
+  {
+    "file": "public/assets/props/barrel.glb",
+    "source": "https://raw.githubusercontent.com/BabylonJS/Assets/master/meshes/ExplodingBarrel.glb",
+    "license": "CC-BY-4.0",
+    "credit": "Babylon.js Assets contributors",
+    "bytes": 2890908,
+    "sha256": "2e46b67ce14853e840d09b612f60920ff30a2719fccb561d7bd641a9054f26eb"
+  },
+  {
+    "file": "public/assets/props/crate.glb",
+    "source": "https://raw.githubusercontent.com/BabylonJS/Assets/master/meshes/villagePack/crate1/crate1.glb",
+    "license": "CC-BY-4.0",
+    "credit": "Babylon.js Assets contributors",
+    "bytes": 12092,
+    "sha256": "55fbe2b6c13ae3fe4dddc6472290f4b230f07de5c4ba95bff3086bdfe1be258b"
+  },
+  {
+    "file": "public/assets/environment/venice-sunset.hdr",
+    "source": "https://raw.githubusercontent.com/pmndrs/drei-assets/master/hdri/venice_sunset_1k.hdr",
+    "license": "CC0-1.0",
+    "credit": "HDRI Haven / Poly Haven",
+    "bytes": 1397783,
+    "sha256": "0e72ed46b5316cb5fb67fc81ff85b024a09146fd89ef3811a8d2299647ada118"
+  }
+]

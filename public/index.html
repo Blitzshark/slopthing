@@ -6,8 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#101820" />
-    <title>Lights Out</title>
+    <title>Prop Hunt</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
       {
@@ -19,88 +18,90 @@
     </script>
   </head>
   <body class="in-menu">
-    <canvas id="world" aria-label="3D first-person facility"></canvas>
-    <div id="vignette"></div>
+    <canvas id="world" aria-label="3D Prop Hunt arena"></canvas>
+    <div id="damage"></div>
     <header id="hud">
-      <div class="hud-left">
-        <span class="brand">LIGHTS OUT</span
-        ><span id="role-badge">SURVIVOR</span
-        ><small id="room-label">FACILITY</small>
+      <div>
+        <span class="brand">PROP HUNT</span><b id="role">PROP</b
+        ><small id="round">HARBOR MARKET</small>
       </div>
-      <div class="round-clock">
-        <span id="round-label">ROUND 1</span><strong id="timer">8:00</strong>
+      <div class="clock">
+        <small id="phase">HIDING TIME</small><strong id="timer">0:20</strong>
       </div>
-      <div class="hud-right">
-        <strong id="objective-label">GENERATORS 0 / 5</strong
-        ><span id="ping">— ms</span><button id="settings-open">SETTINGS</button
+      <div class="right">
+        <small id="alive"></small><span id="ping"></span
+        ><button id="settings-open">SETTINGS</button
         ><button id="menu-return">MENU</button>
       </div>
     </header>
-    <div id="connection" hidden role="status">Reconnecting…</div>
+    <div id="connection" hidden>Reconnecting…</div>
     <div id="announcement" role="status"></div>
     <div id="crosshair">+</div>
-    <div id="interact-prompt"></div>
-    <div id="bottom-hud">
-      <div class="status-panel">
-        <strong id="your-name">Survivor</strong
-        ><span id="personal-status">ALIVE</span>
-        <div id="stamina"><i></i></div>
-        <small id="stamina-label">SPRINT ENERGY · SHIFT</small>
+    <div id="hitmarker">×</div>
+    <div id="interact"></div>
+    <footer id="bottom">
+      <div class="health">
+        <small>HEALTH</small>
+        <div>
+          <strong id="hp">100</strong><span id="health-max">/ 100</span>
+        </div>
+        <div class="bar"><i id="health-bar"></i></div>
+        <small>SPRINT</small>
+        <div class="bar stamina"><i id="stamina"></i></div>
       </div>
-      <div class="equipment-panel">
-        <strong id="equipment-name">FLASHLIGHT</strong
-        ><span id="equipment-detail">L · Toggle flashlight</span
-        ><small id="weapon-hint"></small>
+      <div id="prop-hud">
+        <small>DISGUISE</small><strong id="form-name">Barrel</strong>
+        <div class="prop-stats">
+          <span>DECOYS <b id="clone-count">2 / 2</b></span
+          ><span>AUTO WHISTLE <b id="whistle-time">25s</b></span
+          ><span id="lock-state">FREE</span>
+        </div>
       </div>
+      <div id="hunter-hud" hidden>
+        <small id="weapon-name">Pistol</small>
+        <div><strong id="ammo">12</strong><span id="mag">/ 12</span></div>
+        <small id="reload-status"></small>
+      </div>
+      <div id="keys-hint"></div>
+    </footer>
+    <div id="spectate-note" hidden>
+      You are out this round · V switches player
     </div>
-    <div id="impostor-controls" hidden>
-      <strong>IMPOSTOR</strong>
+    <div id="holding-room" hidden>
       <div>
-        <button id="sabotage-lights">LIGHTS</button
-        ><button id="sabotage-generators">JAM TASKS</button
-        ><button id="disguise-open">DISGUISE</button
-        ><button id="reveal-button">REVEAL</button>
+        <span class="eyebrow">HUNTER READY ROOM</span>
+        <h2>Give them a head start.</h2>
+        <strong id="holding-time">20</strong>
+        <p>You will be released when hiding time ends.</p>
+        <small>Misses cost 5 health. Decoys can be shot safely.</small>
       </div>
-      <small id="sabotage-cooldown"></small><small id="creature-ability"></small
-      ><button id="ultimate-button">
-        <span id="ultimate-name">ULTIMATE</span><b id="ultimate-percent">0%</b
-        ><i id="ultimate-fill"></i>
-      </button>
     </div>
-    <div id="skill-check" hidden>
-      <div class="task-top">
-        <strong>REPAIRING</strong><kbd id="skill-key">E</kbd
-        ><button id="task-cancel" aria-label="Cancel task">×</button>
-      </div>
-      <div class="skill-track">
-        <i id="skill-zone"></i><b id="skill-cursor"></b>
-      </div>
-      <div id="task-instructions"></div>
-      <div id="task-pattern"></div>
-      <div id="task-buttons">
-        <button data-choice="0">1 · ●</button
-        ><button data-choice="1">2 · ▲</button
-        ><button data-choice="2">3 · ◆</button
-        ><button data-choice="3">4 · ■</button>
-      </div>
-      <small id="task-hint"></small>
+    <div id="results" hidden>
+      <span class="eyebrow">ROUND COMPLETE</span>
+      <h2 id="result-title"></h2>
+      <p>Next round starts shortly.</p>
     </div>
     <div id="touch" hidden>
       <div id="joystick"><div id="stick"></div></div>
       <div id="touch-actions">
         <button id="touch-sprint">RUN</button
-        ><button id="touch-crouch">CROUCH</button
-        ><button id="touch-interact">E</button
-        ><button id="touch-equip">EQUIP</button
-        ><button id="touch-fire">USE</button
-        ><button id="touch-throw">THROW</button
-        ><button id="touch-ability">Q</button
-        ><button id="touch-reveal">REVEAL</button>
+        ><button data-command="jump">JUMP</button
+        ><button data-command="transform" data-prop>CHANGE</button
+        ><button data-command="clone" data-prop>CLONE</button
+        ><button data-command="whistle" data-prop>WHISTLE</button
+        ><button data-command="reload">R</button
+        ><button data-command="lock" data-prop>LOCK</button
+        ><button data-command="aim" data-hunter>AIM</button
+        ><button id="touch-fire" data-command="attack" data-hunter>FIRE</button
+        ><button data-command="Digit1" data-hunter>1</button
+        ><button data-command="Digit2" data-hunter>2</button
+        ><button data-command="Digit3" data-hunter>3</button
+        ><button data-command="Digit4" data-hunter>4</button>
       </div>
     </div>
     <section id="main-menu">
       <nav>
-        <span class="wordmark">LIGHTS OUT <small>8.0</small></span>
+        <span class="brand">PROP HUNT <small>9.0</small></span>
         <div>
           <span id="account-name">Guest</span
           ><button id="account-open">LOG IN</button
@@ -109,64 +110,68 @@
         </div>
       </nav>
       <div class="menu-card">
-        <p class="eyebrow">FIRST-PERSON MULTIPLAYER</p>
-        <h1>LIGHTS<br />OUT<span>.</span></h1>
-        <div class="roles">
-          <div><b>CREW</b><span>Complete tasks and escape.</span></div>
-          <div>
-            <b>SHERIFF</b
-            ><span>One shot. Hitting an innocent loses the round.</span>
-          </div>
-          <div><b>IMPOSTOR</b><span>Disguise, sabotage and hunt.</span></div>
+        <span class="eyebrow">HIDE IN PLAIN SIGHT</span>
+        <h1>Nothing<br />out of place.</h1>
+        <p>Become a prop. Leave a decoy. Keep moving when they look away.</p>
+        <div class="menu-rule">
+          <b>PROPS</b><span>Third person · 100 health · 2 decoys</span>
         </div>
-        <button id="play-button" class="primary-button" disabled>
-          PLAY <span>→</span>
-        </button>
-        <p id="menu-status">Connecting…</p>
+        <div class="menu-rule">
+          <b>HUNTERS</b><span>First person · 4 weapons · 3 minutes</span>
+        </div>
+        <label class="preference"
+          >PLAY AS
+          <select id="preference">
+            <option value="auto">Random team</option>
+            <option value="prop">Prop</option>
+            <option value="hunter">Hunter</option>
+          </select></label
+        ><button id="play-button" class="primary-button" disabled>PLAY</button
+        ><small id="menu-status">Connecting…</small>
         <p id="menu-message" role="status"></p>
         <p id="storage-warning" hidden>
-          Accounts are using temporary server storage. A persistent volume is
-          needed to retain them after deployments.
+          Account storage is temporary until a persistent volume is configured.
         </p>
+      </div>
+      <div class="menu-footer">
+        WASD MOVE · MOUSE LOOK · SPACE JUMP · ESC FREE MOUSE
+        <a href="/credits.html" target="_blank" rel="noopener">ASSET CREDITS</a>
       </div>
     </section>
     <dialog id="settings">
-      <form method="dialog">
-        <div class="modal-top">
-          <h1>Settings</h1>
-          <button class="close-button" aria-label="Close settings">×</button>
-        </div>
-      </form>
+      <div class="modal-top">
+        <h2>Settings</h2>
+        <button class="close-button">×</button>
+      </div>
       <div class="settings-grid">
         <section>
-          <label for="nickname">Display name</label
-          ><input id="nickname" maxlength="18" autocomplete="nickname" />
-          <h2>COLOR</h2>
-          <div id="colors" class="color-options"></div>
-          <h2>ACCESSORY</h2>
-          <div id="cosmetics" class="cosmetic-options"></div>
-          <label class="toggle"
-            >Mobile controls <input id="mobile" type="checkbox" /></label
-          ><label class="toggle"
-            >Low graphics <input id="low" type="checkbox" /></label
-          ><label class="toggle"
-            >Sound effects <input id="sound" type="checkbox" /></label
-          ><label for="sensitivity">Mouse sensitivity</label
-          ><input id="sensitivity" type="range" min="0.5" max="2" step="0.1" />
-          <p class="muted">
-            Settings save on this device. The match keeps running.
+          <label
+            >NAME<input id="nickname" maxlength="18" autocomplete="nickname"
+          /></label>
+          <div id="colors"></div>
+          <label><input id="low" type="checkbox" /> Low graphics</label
+          ><label><input id="mobile" type="checkbox" /> Mobile controls</label
+          ><label><input id="sound" type="checkbox" /> Sound</label
+          ><label
+            >Mouse sensitivity<input
+              id="sensitivity"
+              type="range"
+              min=".3"
+              max="2.5"
+              step=".1"
+          /></label>
+          <p>
+            Prop camera is third person. Hunters aim in first person. Aim
+            toggles on a press. Walking never shakes the camera.
           </p>
         </section>
         <section>
-          <h2>KEYBINDS</h2>
+          <h3>Controls</h3>
           <div id="keybinds"></div>
-          <p id="binding-note" class="muted">
-            Click a key and press its replacement.
-          </p>
-          <button id="reset-keys" class="subtle-button">RESET KEYS</button>
+          <button id="reset-keys">RESET KEYS</button>
         </section>
       </div>
-      <button id="settings-done" class="primary-button">CLOSE</button>
+      <button id="settings-done" class="primary-button">DONE</button>
     </dialog>
     <dialog id="auth-dialog">
       <form method="dialog">
@@ -230,22 +235,6 @@
       <p class="muted">
         Your browser can save your password. Prompts depend on browser settings.
       </p>
-    </dialog>
-    <dialog id="disguise-dialog">
-      <form method="dialog">
-        <div class="modal-top">
-          <h1>Disguise</h1>
-          <button class="close-button" aria-label="Close disguise">×</button>
-        </div>
-      </form>
-      <label for="disguise-name">Displayed name</label
-      ><input id="disguise-name" maxlength="18" autocomplete="off" />
-      <h2>COLOR</h2>
-      <div id="disguise-colors" class="color-options"></div>
-      <p class="muted">
-        Name and color change in-game. Account details stay the same.
-      </p>
-      <button id="disguise-apply" class="primary-button">APPLY</button>
     </dialog>
     <script type="module" src="/game.js"></script>
   </body>

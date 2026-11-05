@@ -207,6 +207,7 @@ $("create-lobby-form").onsubmit = (e) => {
     lobbyName: $("lobby-title-input").value,
     visibility: $("lobby-visibility-input").value,
     maxPlayers: Number($("lobby-capacity").value),
+    mapId: $("lobby-map").value,
     botFill: $("lobby-bots").checked,
   });
 };

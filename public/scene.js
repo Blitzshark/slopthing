@@ -1,4 +1,5 @@
-import { paintedBody } from "./body-model.js";
+import { buildIndoor, loadIndoorMaterials } from "./indoor-scene.js";
+import { paintedBody, loadCharacterModel } from "./body-model.js";
 import { HUNTER_SCALE, eyeHeight } from "./appearance.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -96,9 +97,15 @@ export class HuntView {
     this.people = new Map();
     this.appearances = new Map();
     this.paintTextures = new Map();
+    this.paintRayProxies = new WeakMap();
     this.decoyModels = new Map();
     this.effects = [];
     this.clock = 0;
+    this.indoorLamps = [
+      new T.PointLight("#ffe8c4", 12, 14, 2),
+      new T.PointLight("#ffe8c4", 8, 12, 2),
+    ];
+    for (const l of this.indoorLamps) this.scene.add(l);
     this.shotAt = -100;
     this.hands = new Map();
     this.handScene = new T.Scene();
@@ -113,6 +120,8 @@ export class HuntView {
       this.assetErrors.push("Could not load " + url);
     this.templates = {};
     this.assets = Promise.allSettled([
+      loadCharacterModel(this.loadingManager),
+      loadIndoorMaterials(this.loadingManager),
       ...["chair", "barrel", "crate"].map(async (name) => {
         const g = await new GLTFLoader(this.loadingManager).loadAsync(
           `/assets/props/${name}.glb`,
@@ -149,7 +158,9 @@ export class HuntView {
           pmrem.dispose();
         }),
       loadFPSHands().then(() => {
-        for (const [k, w] of Object.entries(WEAPONS)) {
+        for (const [k, w] of Object.entries(WEAPONS).filter(
+          ([k]) => k === "shotgun",
+        )) {
           const h = createFPSHands(w.rig);
           h.visible = false;
           this.hands.set(k, h);
@@ -173,6 +184,157 @@ export class HuntView {
     });
     this.setLow(low);
     this.resize();
+  }
+  beginPainting(value, texture) {
+    const p = this.lastFocus || {
+      id: "preview",
+      x: 1080,
+      y: 720,
+      z: 0,
+      bodyShape: value.shape,
+      role: "prop",
+      rot: 0,
+    };
+    const base = p.role === "hunter" ? (p.yaw || 0) + Math.PI : p.rot || 0;
+    this.painting = {
+      shape: value.shape,
+      texture,
+      angle: base,
+      distance: 2.5,
+      height: 0.2,
+      id: p.id,
+    };
+    let best = -1;
+    for (const angle of [
+      base,
+      base + Math.PI / 2,
+      base - Math.PI / 2,
+      base + Math.PI,
+    ]) {
+      const result = this.paintCamera(
+        { ...p, bodyShape: value.shape },
+        angle,
+        2.5,
+        0.2,
+      );
+      if (result.clearance > best) {
+        best = result.clearance;
+        this.painting.angle = angle;
+      }
+    }
+    this.painting.bodyRotation = this.painting.angle;
+  }
+  endPainting() {
+    this.painting = null;
+    this.camera.clearViewOffset();
+    for (const [id, a] of this.people) {
+      const t = this.paintTextures.get(id),
+        color = this.appearances.get(id)?.color || "#f3f4f1";
+      a.model.userData.setPaint?.(t, color);
+    }
+  }
+  paintCamera(p, angle, distance, height) {
+    const H = (eyeHeight({ ...p, role: "prop" }) * u) / 0.88,
+      target = new T.Vector3(p.x * u, (p.z || 0) * u + H * 0.53, p.y * u),
+      offset = new T.Vector3(
+        Math.sin(angle),
+        0,
+        Math.cos(angle),
+      ).multiplyScalar(Math.max(1.25, H * 1.7) * (distance / 2.5));
+    offset.y = H * 0.16 + height;
+    const desired = target.clone().add(offset);
+    if (this.map?.ceiling)
+      desired.y = Math.min(desired.y, this.map.ceiling * u - 0.18);
+    const direction = desired.clone().sub(target).normalize(),
+      ray = new T.Ray(target, direction);
+    let clearance = target.distanceTo(desired);
+    for (const w of [
+      ...(this.map?.walls || []),
+      ...(this.map?.visionWalls || []),
+    ]) {
+      const hit = ray.intersectBox(
+        new T.Box3(
+          new T.Vector3(w.x * u, 0, w.y * u),
+          new T.Vector3((w.x + w.w) * u, w.height * u, (w.y + w.h) * u),
+        ),
+        new T.Vector3(),
+      );
+      if (hit)
+        clearance = Math.min(
+          clearance,
+          Math.max(0.7, hit.distanceTo(target) - 0.18),
+        );
+    }
+    return {
+      target,
+      position: target.clone().addScaledVector(direction, clearance),
+      clearance,
+    };
+  }
+  paintTargetAt(clientX, clientY) {
+    if (!this.painting) return null;
+    const actor = this.people.get(this.painting.id);
+    if (!actor) return null;
+    const r = this.canvas.getBoundingClientRect(),
+      ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((clientX - r.left) / r.width) * 2 - 1,
+        (-(clientY - r.top) / r.height) * 2 + 1,
+      ),
+      this.camera,
+    );
+    actor.model.updateWorldMatrix(true, true);
+    const intersections = [];
+    // Paint pose is the bind pose, so a static ray proxy avoids skinning every vertex per pointer event.
+    actor.model.traverse((o) => {
+      if (!o.isMesh) return;
+      let proxy = this.paintRayProxies.get(o);
+      if (!proxy) {
+        proxy = new T.Mesh(o.geometry, o.material);
+        this.paintRayProxies.set(o, proxy);
+      }
+      proxy.matrixWorld.copy(o.matrixWorld);
+      proxy.raycast(ray, intersections);
+    });
+    const hit = intersections.sort((a, b) => a.distance - b.distance)[0];
+    return hit?.uv
+      ? {
+          x: Math.max(0, Math.min(127, hit.uv.x * 128)),
+          y: Math.max(0, Math.min(127, (1 - hit.uv.y) * 128)),
+        }
+      : null;
+  }
+  sampleColor(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect(),
+      size = this.renderer.getDrawingBufferSize(new T.Vector2());
+    this.renderer.setRenderTarget(null);
+    this.renderer.autoClear = true;
+    this.renderer.render(this.scene, this.camera);
+    const gl = this.renderer.getContext(),
+      pixel = new Uint8Array(4),
+      x = Math.max(
+        0,
+        Math.min(
+          size.x - 1,
+          Math.floor(((clientX - r.left) / r.width) * size.x),
+        ),
+      ),
+      y = Math.max(
+        0,
+        Math.min(
+          size.y - 1,
+          Math.floor(((r.bottom - clientY) / r.height) * size.y),
+        ),
+      );
+    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return (
+      "#" +
+      [...pixel]
+        .slice(0, 3)
+        .map((v) => v.toString(16).padStart(2, "0"))
+        .join("")
+    );
   }
   setAppearances(players) {
     for (const p of players) {
@@ -340,7 +502,9 @@ export class HuntView {
     this.people.clear();
     for (const a of this.decoyModels.values()) this.scene.remove(a);
     this.decoyModels.clear();
-    if (this.mapAsset) {
+    if (map.environment !== "sponza") {
+      this.world.add(buildIndoor(this, map));
+    } else if (this.mapAsset) {
       const architecture = this.mapAsset.scene.clone(true);
       architecture.scale.setScalar(COURTYARD.scale);
       architecture.rotation.y = Math.PI / 2;
@@ -382,7 +546,15 @@ export class HuntView {
   }
   actor(p) {
     const root = new T.Group(),
-      a = { root, role: p.role, form: p.form, bodyShape: p.bodyShape };
+      a = {
+        root,
+        role: p.role,
+        form: p.form,
+        bodyShape: p.bodyShape,
+        lastX: p.x,
+        lastY: p.y,
+        moveBlend: 0,
+      };
     a.model = this.body(p);
     root.add(a.model);
     this.scene.add(root);
@@ -450,12 +622,20 @@ export class HuntView {
     ads = false,
   }) {
     if (!this.map) return;
-    const focus = local?.dead
+    const baseFocus = local?.dead
       ? people.find((p) => p.id === state.focusId) || local
       : local;
-    const third = focus?.role === "prop";
+    const focus =
+      this.painting && baseFocus
+        ? { ...baseFocus, bodyShape: this.painting.shape }
+        : baseFocus;
+    this.lastFocus = focus;
+    if (this.painting && focus) this.painting.id = focus.id;
+    const third = focus?.role === "prop" || !!this.painting;
     this.aim = T.MathUtils.damp(this.aim || 0, ads && !third ? 1 : 0, 14, dt);
-    this.camera.fov = 76 - this.aim * (focus?.weapon === "sniper" ? 52 : 18);
+    this.camera.fov = this.painting
+      ? 44
+      : 76 - this.aim * (focus?.weapon === "sniper" ? 52 : 18);
     this.camera.updateProjectionMatrix();
     if (focus) {
       const eye = Math.max(0.55, eyeHeight(focus) * u),
@@ -501,6 +681,49 @@ export class HuntView {
         );
       } else this.camera.position.copy(target);
     }
+    if (this.painting && focus) {
+      const shot = this.paintCamera(
+        focus,
+        this.painting.angle,
+        this.painting.distance,
+        this.painting.height,
+      );
+      this.camera.position.copy(shot.position);
+      this.camera.lookAt(shot.target);
+      this.camera.setViewOffset(
+        innerWidth,
+        innerHeight,
+        -innerWidth * 0.075,
+        0,
+        innerWidth,
+        innerHeight,
+      );
+    } else this.camera.clearViewOffset();
+    const rooms =
+      this.map.environment !== "sponza"
+        ? this.map.zones
+            .filter((z) => z.theme !== "hall")
+            .sort(
+              (a, b) =>
+                Math.hypot(
+                  (a.x + a.w / 2) * u - this.camera.position.x,
+                  (a.y + a.h / 2) * u - this.camera.position.z,
+                ) -
+                Math.hypot(
+                  (b.x + b.w / 2) * u - this.camera.position.x,
+                  (b.y + b.h / 2) * u - this.camera.position.z,
+                ),
+            )
+        : [];
+    this.indoorLamps.forEach((l, i) => {
+      l.visible = !!rooms[i];
+      if (rooms[i])
+        l.position.set(
+          (rooms[i].x + rooms[i].w / 2) * u,
+          2.8,
+          (rooms[i].y + rooms[i].h / 2) * u,
+        );
+    });
     const ids = new Set(people.filter((p) => !p.dead).map((p) => p.id));
     for (const [id, a] of this.people)
       if (!ids.has(id)) {
@@ -508,7 +731,11 @@ export class HuntView {
         a.mixer?.stopAllAction();
         this.people.delete(id);
       }
-    for (const p of people) {
+    for (const raw of people) {
+      const p =
+        this.painting && raw.id === focus?.id
+          ? { ...raw, bodyShape: this.painting.shape }
+          : raw;
       if (p.dead) continue;
       let a = this.people.get(p.id);
       if (
@@ -525,13 +752,34 @@ export class HuntView {
       a.root.visible = !(p.id === focus?.id && !third);
       a.root.position.set(p.x * u, (p.z || 0) * u, p.y * u);
       a.root.rotation.y =
-        p.role === "prop" ? p.rot || 0 : (p.yaw || 0) + Math.PI;
+        this.painting && p.id === focus?.id
+          ? this.painting.bodyRotation
+          : p.role === "prop"
+            ? p.rot || 0
+            : (p.yaw || 0) + Math.PI;
       const actorScale =
         (p.scale || 1) * (p.role === "hunter" ? HUNTER_SCALE : 1);
       a.root.scale.set(
         actorScale,
         actorScale * (p.crouched ? 0.7 : 1),
         actorScale,
+      );
+      if (this.painting && p.id === focus?.id)
+        a.model.userData.setPaint?.(this.painting.texture);
+      const travelled = Math.hypot(p.x - a.lastX, p.y - a.lastY);
+      a.lastX = p.x;
+      a.lastY = p.y;
+      a.moveBlend = T.MathUtils.damp(
+        a.moveBlend,
+        travelled > dt * 40 ? 1 : 0,
+        10,
+        dt,
+      );
+      a.model.userData.update?.(
+        dt,
+        a.moveBlend,
+        travelled > dt * 270,
+        !!this.painting && p.id === focus?.id,
       );
       if (a.mixer) {
         a.mixer.update(dt);
@@ -572,7 +820,12 @@ export class HuntView {
     this.renderer.autoClear = true;
     this.renderer.render(this.scene, this.camera);
     for (const h of this.hands.values()) h.visible = false;
-    if (focus?.role === "hunter" && !local?.dead && state.phase !== "hiding") {
+    if (
+      !this.painting &&
+      focus?.role === "hunter" &&
+      !local?.dead &&
+      state.phase !== "hiding"
+    ) {
       const h = this.hands.get(focus.weapon);
       if (h) {
         h.visible = true;

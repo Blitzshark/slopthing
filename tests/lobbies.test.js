@@ -179,9 +179,9 @@ test("paint data is room-scoped, bounded, absent from tick snapshots, and preser
   assert.equal(snapshot.players.find((q) => q.id === p.id).paint, undefined);
   assert.equal(
     cleanAppearance({ shape: "invalid", paint: "x".repeat(50000) }).shape,
-    "cube",
+    "capsule",
   );
-  assert.equal(cleanAppearance(null).shape, "cube");
+  assert.equal(cleanAppearance(null).shape, "capsule");
   for (const shape of Object.keys(BODY_DIMENSIONS)) {
     const box = bodyBox({
       role: "prop",
@@ -206,5 +206,5 @@ test("malformed lobby settings and body fields cannot crash a public server", as
   });
   const room = await c.wait((m) => m.type === "lobby");
   assert.equal(room.maxPlayers, 8);
-  assert.equal(cleanAppearance({ shape: bad, color: bad }).shape, "cube");
+  assert.equal(cleanAppearance({ shape: bad, color: bad }).shape, "capsule");
 });

@@ -51,17 +51,25 @@ function aim(h, p) {
 function ticks(a, n) {
   for (let i = 0; i < n; i++) a.tick();
 }
-test("map contains coherent rooms, camouflage architecture and a few furnished areas, and collision-free spawn locations", () => {
+test("three map layouts have collision-free spawns and useful architectural cover", () => {
+  const seen = new Set();
   for (let seed = 1; seed <= 6; seed++) {
     const m = makeMap(seed);
-    assert.equal(m.zones.length, 4);
-    assert.ok(m.props.length >= 8 && m.props.length <= 14);
+    seen.add(m.environment);
+    assert.ok(m.zones.length >= 4);
+    assert.ok(m.spots.length > 50);
     assert.ok(m.hideSpots.length > 50);
     for (const p of m.spots)
       assert.equal(solid(p.x, p.y, m.walls, 30, m), false);
+    if (m.environment !== "sponza") {
+      assert.ok(m.furniture.length >= 20);
+      assert.equal(m.ceiling, 204);
+    }
     assert.deepEqual(makeMap(seed), m);
   }
+  assert.deepEqual([...seen].sort(), ["sponza", "townhouse", "workshop"]);
 });
+
 test("one shared lobby fills six slots and supports both solo roles", () => {
   for (const preference of ["hunter", "prop"]) {
     const a = new Arena({ seed: 17 });
@@ -149,7 +157,7 @@ test("decoys copy appearance and pose, are limited to two, and safely absorb a h
 test("copying scenery cannot replace a player's painted body", () => {
   const { a, p } = fixture(),
     before = { shape: p.bodyShape, form: p.form };
-  const o = a.map.props[0];
+  const o = a.map.props[0] || { x: 500, y: 600, id: "furniture" };
   Object.assign(p, { x: o.x + 80, y: o.y });
   a.action(p.id, { type: "transform", objectId: o.id });
   assert.equal(p.bodyShape, before.shape);
@@ -305,7 +313,7 @@ test("all restored gun-game viewmodels and browser modules are served", async (t
     assert.ok((await r.text()).length > 1000);
   }
   const health = await (await fetch(url + "/health")).json();
-  assert.equal(health.version, "9.2.0");
+  assert.equal(health.version, "9.3.0");
   assert.equal(health.game, "Camouflage Hunt");
 });
 test("two real clients share a lobby, select roles and exchange authoritative snapshots", async (t) => {

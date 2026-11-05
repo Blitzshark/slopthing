@@ -1,3 +1,9 @@
+import {
+  CONTROL_GROUPS,
+  DEFAULT_BINDS,
+  validBinding,
+  migrateBindings,
+} from "./controls.js";
 import { PaintEditor } from "./paint-editor.js";
 import { BODY_SHAPES, cleanAppearance } from "./appearance.js";
 import { TICK, WEAPONS, COLORS, makeMap, simulate } from "./shared.js";
@@ -18,47 +24,32 @@ prefs = {
   preference: "auto",
   ...prefs,
 };
-const defaults = {
-  up: "KeyW",
-  down: "KeyS",
-  left: "KeyA",
-  right: "KeyD",
-  jump: "Space",
-  sprint: "ShiftLeft",
-  crouch: "ControlLeft",
-  clone: "KeyQ",
-  whistle: "KeyF",
-  reload: "KeyR",
-  lock: "KeyX",
-  smaller: "KeyZ",
-  larger: "KeyC",
-  attack: "Mouse0",
-  aim: "Mouse2",
-  spectate: "KeyV",
-  paint: "KeyP",
-};
-const binds = Object.fromEntries(
-  Object.entries(defaults).map(([action, key]) => [
-    action,
-    typeof prefs.binds?.[action] === "string" ? prefs.binds[action] : key,
-  ]),
-);
+const defaults = DEFAULT_BINDS;
+const binds = migrateBindings(prefs.binds);
 let binding = null;
 const save = () => {
   prefs.binds = binds;
-  localStorage.setItem("prop-hunt-settings", JSON.stringify(prefs));
+  try {
+    localStorage.setItem("prop-hunt-settings", JSON.stringify(prefs));
+  } catch {}
 };
 prefs.appearance = cleanAppearance(prefs.appearance);
+prefs.controlsVersion = 3;
+save();
 let joinedCode = null,
   menuUser = null;
 const view = new HuntView($("world"), prefs);
 view.build(makeMap(31));
-const paintEditor = new PaintEditor(prefs.appearance, (value) => {
-  prefs.appearance = value;
-  save();
-  view.setAppearances([{ id: "preview", ...value }]);
-  send({ type: "appearance", ...value });
-});
+const paintEditor = new PaintEditor(
+  prefs.appearance,
+  (value) => {
+    prefs.appearance = value;
+    save();
+    view.setAppearances([{ id: "preview", ...value }]);
+    send({ type: "appearance", ...value });
+  },
+  view,
+);
 view.setAppearances([{ id: "preview", ...prefs.appearance }]);
 let ws,
   id,
@@ -90,8 +81,8 @@ const remote = new Map(),
 let touchRun = false;
 const menuFocus = {
   id: "preview",
-  x: 1200,
-  y: 570,
+  x: view.map.hunterSpawn.x,
+  y: view.map.hunterSpawn.y,
   z: 0,
   role: "prop",
   form: "barrel",
@@ -148,7 +139,9 @@ function capture() {
       ?.catch?.(() => {});
 }
 function modal() {
-  return !!document.querySelector("dialog[open]") || !playing;
+  return (
+    paintEditor.isOpen || !!document.querySelector("dialog[open]") || !playing
+  );
 }
 function action(type, data = {}) {
   if (!local || local.dead || modal()) return;
@@ -223,6 +216,7 @@ function connect() {
       dispatchEvent(new CustomEvent("menu-state", { detail: m }));
     }
     if (m.type === "welcome") {
+      paintEditor.close(false, false);
       playing = true;
       joinedCode = m.lobbyCode || "PUBLIC";
       $("room-code").hidden = joinedCode === "PUBLIC";
@@ -273,7 +267,7 @@ function receive(m) {
       smoothing.y = 0;
     }
     local = predicted;
-    if (local.dead && $("paint-dialog").open) $("paint-dialog").close();
+    if (local.dead && paintEditor.isOpen) paintEditor.close(false, false);
   }
   for (const p of m.players)
     if (p.id !== id) {
@@ -365,8 +359,8 @@ function command(code) {
   if (code === binds.jump) nextJump = true;
   if (code === binds.clone) action("clone");
   if (code === binds.whistle) action("whistle");
-  if (code === binds.reload)
-    action(local?.role === "prop" ? "rotate" : "reload");
+  if (code === binds.reload && local?.role === "hunter") action("reload");
+  if (code === binds.rotate) action("rotate");
   if (code === binds.lock) action("lock");
   if (code === binds.smaller) action("scale", { direction: -1 });
   if (code === binds.larger) action("scale", { direction: 1 });
@@ -420,13 +414,13 @@ function hud() {
   $("mag").textContent = "/ " + WEAPONS[local.weapon]?.mag;
   $("reload-status").textContent = local.reloadUntil
     ? "RELOADING"
-    : "R RELOAD · RMB TOGGLE AIM";
+    : `${label(binds.reload)} RELOAD · ${label(binds.aim)} TOGGLE AIM`;
   $("form-name").textContent = BODY_SHAPES[local.bodyShape]?.name || "Capsule";
   $("clone-count").textContent = `${local.clones} / 2`;
   $("whistle-time").textContent = Math.ceil(local.nextWhistle || 0) + "s";
   $("lock-state").textContent = local.locked ? "LOCKED" : "FREE";
   $("keys-hint").textContent = prop
-    ? `${label(binds.paint)} PAINT · ${label(binds.clone)} CLONE · ${label(binds.whistle)} WHISTLE · ${label(binds.reload)} ROTATE · ${label(binds.lock)} LOCK · ${label(binds.smaller)}/${label(binds.larger)} SIZE`
+    ? `${label(binds.paint)} PAINT · ${label(binds.clone)} CLONE · ${label(binds.whistle)} WHISTLE · ${label(binds.rotate)} ROTATE · ${label(binds.lock)} LOCK · ${label(binds.smaller)}/${label(binds.larger)} SIZE`
     : `SHOTGUN · ${label(binds.attack)} FIRE · ${label(binds.aim)} AIM · ${label(binds.reload)} RELOAD`;
   $("interact").textContent = dead
     ? `${label(binds.spectate)} Next player`
@@ -489,7 +483,7 @@ function frame(now) {
     if (people[i].id === id) people[i] = renderLocal;
   if (
     !document.querySelector("dialog[open]") &&
-    (playing || now - lastDrawAt > 250)
+    (playing || paintEditor.isOpen || now - lastDrawAt > 250)
   ) {
     view.render({
       local: renderLocal,
@@ -522,17 +516,26 @@ function showSettings() {
 }
 function renderKeys() {
   $("keybinds").replaceChildren(
-    ...Object.entries(binds).map(([k, v]) => {
-      const row = document.createElement("label");
-      row.textContent = k;
-      const b = document.createElement("button");
-      b.textContent = binding === k ? "PRESS A KEY" : label(v);
-      b.onclick = () => {
-        binding = k;
-        renderKeys();
-      };
-      row.append(b);
-      return row;
+    ...CONTROL_GROUPS.map((group) => {
+      const section = document.createElement("section"),
+        heading = document.createElement("h4");
+      heading.textContent = group.name;
+      section.append(heading);
+      for (const [action, [name]] of Object.entries(group.actions)) {
+        const row = document.createElement("label"),
+          button = document.createElement("button");
+        row.textContent = name;
+        button.textContent =
+          binding === action ? "PRESS A KEY" : label(binds[action]);
+        button.dataset.binding = action;
+        button.onclick = () => {
+          binding = action;
+          renderKeys();
+        };
+        row.append(button);
+        section.append(row);
+      }
+      return section;
     }),
   );
 }
@@ -543,12 +546,7 @@ function bind(code) {
     renderKeys();
     return true;
   }
-  if (
-    !/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Tab|ShiftLeft|ControlLeft|AltLeft|Mouse[012])$/.test(
-      code,
-    )
-  )
-    return true;
+  if (!validBinding(code)) return true;
   const old = binds[binding],
     other = Object.keys(binds).find((k) => binds[k] === code);
   if (other) binds[other] = old;
@@ -564,6 +562,16 @@ addEventListener("keydown", (e) => {
     bind(e.code);
     return;
   }
+  if (paintEditor.isOpen) {
+    if (e.code === binds.paint || e.code === "Escape") {
+      e.preventDefault();
+      paintEditor.close(true);
+    } else if (e.ctrlKey && e.code === "KeyZ") {
+      e.preventDefault();
+      paintEditor.undo();
+    }
+    return;
+  }
   if (
     e.target instanceof HTMLInputElement ||
     e.target instanceof HTMLSelectElement
@@ -574,8 +582,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (modal()) return;
-  if (Object.values(binds).includes(e.code) || /^Digit[1-4]$/.test(e.code))
-    e.preventDefault();
+  if (Object.values(binds).includes(e.code)) e.preventDefault();
   keys.add(e.code);
   if (!e.repeat) command(e.code);
 });

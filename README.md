@@ -20,21 +20,27 @@ WASD moves, mouse looks, Space jumps, Shift sprints, Ctrl crouches, and Escape r
 | P: paint your body | LMB: fire; RMB: toggle aim |
 | Q: leave a decoy | Pump shotgun only |
 | F: whistle | R: reload |
-| R: rotate | Automatic reload on an empty magazine |
+| E: rotate | Automatic reload on an empty magazine |
 | X: lock/unlock position | Misses cost five health |
 | Z/C: smaller/larger (80–115%) | Weapon damage falls off over distance |
 
 V changes the spectator target. Mobile mode provides a movement stick, drag-to-look, and context-sensitive action buttons.
 
+## Maps and models
+
+The Townhouse has a living room, kitchen, study, gallery, bedroom and sunroom connected by a main hall and side doors. Restoration Workshop has a showroom, print room, stockroom, restoration area and office. Both include windows, furnished cover, room lighting, textured floors and wall trim. The Palace Courtyard remains in the map rotation. Hosts can select a map when creating a lobby. Every indoor room is reachable by the enlarged hunter bodies.
+
+The rounded humanoid and colorful shotgun are newly modeled from the reference images supplied by the user. They are not original downloaded game files. Editable Blender sources and the reproducible generation script are included. The character has Idle/Walk/Run animations; the first-person shotgun retains the arm rig and has a separate moving fore-end.
+
 ## Body painting
 
-Choose Box, Round, Capsule, Cylinder or Cone from Paint Body in the menu or lobby. Press P as a hider to paint during a match; the match continues while you draw. Paint freely with a color palette, adjustable brush, mirror, fill, undo and color picking. A live 3D preview shows the design. Saving stores the drawing in this browser and shares it with members of the joined lobby. Painting is transmitted on join/change, not on every snapshot. Images are bounded PNGs up to 256×256; the editor uses 128×128.
+Open Paint Body from the menu/lobby or press P as a hider. Paint directly on the character inside the map. Choose Classic, Broad, Round, Tall or Slim proportions; all use the rounded humanoid model. Use the HSV wheel, RGB/hex controls and palette to choose colors. Brush size, mirror, fill, undo and an environment-sampling eyedropper are available. Right-drag (or drag empty background) to turn, and use the wheel to zoom. P, Escape or Finish Painting saves and closes. The round keeps running while you paint.
 
-Hunters use the existing pump shotgun only. The current shotgun and courtyard are existing imported assets. They are **not** the two newly requested Sketchfab models. Their Sketchfab pages and official model/download API endpoints returned HTTP 403 in this environment. `assets/requested-models.json` records the exact supplied links. Downloaded ZIP, GLB or FBX files with textures are required to import those particular models.
+Saved drawings persist in this browser and are shared only with the joined lobby. Images remain bounded PNGs; appearance updates are sent on save/join, not in every movement snapshot. Controls are grouped by their current role; obsolete keybinds are removed during settings migration. Body rotation uses E; shotgun reload uses R.
 
 ## Imported environment and models
 
-The main map uses **Classic Sponza**, a detailed textured courtyard with columns, arches, cloth galleries and stonework. Its 72 texture images were resized to at most 512 pixels and converted to WebP. The runtime GLB is 13.4 MB, compared with the source file's 73.3 MB; a precompressed transfer copy is included. Imported chair, barrel and crate models and Sponza's original vase/foliage meshes are scenery only. Hiders, hunters and decoys use the shared paintable body geometry. Collisions follow the ground-floor architecture and decorative vessels. Cloth blocks vision but allows movement and bullets.
+The courtyard map uses **Classic Sponza**, a detailed textured courtyard with columns, arches, cloth galleries and stonework. Its 72 texture images were resized to at most 512 pixels and converted to WebP. The runtime GLB is 13.4 MB, compared with the source file's 73.3 MB; a precompressed transfer copy is included. Imported chair, barrel and crate models and Sponza's original vase/foliage meshes are scenery only. Hiders, hunters and decoys use the shared paintable body geometry. Collisions follow the ground-floor architecture and decorative vessels. Cloth blocks vision but allows movement and bullets.
 
 The scene uses physically based materials, HDR environment lighting, optional sun shadows and instanced static geometry. Low graphics disables shadows and reduces render resolution. Asset credits and license links are accessible from the menu and `/credits.html`; source URLs and file hashes are in `assets/manifest.json`.
 
@@ -48,7 +54,7 @@ npm test
 npm start
 ```
 
-The server listens on `PORT`, default 3000. `/health` reports version 9.2.0. Railway uses `railway.json`. The server simulates at 60 Hz and sends snapshots at 30 Hz. Clients predict local input, reconcile acknowledged movement and interpolate remote players. Real latency depends on the connection and server location.
+The server listens on `PORT`, default 3000. `/health` reports version 9.3.0. Railway uses `railway.json`. The server simulates at 60 Hz and sends snapshots at 30 Hz. Clients predict local input, reconcile acknowledged movement and interpolate remote players. Real latency depends on the connection and server location.
 
 Existing accounts, salted scrypt password hashes and session cookies are retained. Native login forms support browser password saving; the browser controls whether it prompts. Mount a Railway volume at `/data` and set `DATA_DIR=/data` to preserve accounts across deployments. The legacy `tag-accounts.json` filename remains for compatibility.
 

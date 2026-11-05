@@ -1,3 +1,4 @@
+import { makeIndoorMap } from "./indoor-maps.js";
 import { actorDimensions } from "./appearance.js";
 import { COURTYARD } from "./map-data.js";
 export const WIDTH = 2400,
@@ -115,7 +116,12 @@ export function profile(data = {}) {
     cosmetic: "classic",
   };
 }
-export function makeMap(seed = 1) {
+export function makeMap(seed = 1, selection = "rotation") {
+  const environment = ["townhouse", "workshop", "sponza"].includes(selection)
+    ? selection
+    : ["sponza", "townhouse", "workshop"][seed % 3];
+  if (environment !== "sponza")
+    return makeIndoorMap(seed, environment, { random, solid });
   const rng = random(seed),
     walls = COURTYARD.walls
       .filter((w) => w.kind !== "curtain")

@@ -1,5 +1,6 @@
 // Original gun-game assets and bone retargeting, recovered from c37ee68.
 import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { solveArm } from "./rig-motion.js";
 import { weaponPose } from "./weapon-poses.js";
@@ -7,12 +8,20 @@ import { reloadPose } from "./reloads.js";
 const templates = {};
 export async function loadFPSHands() {
   await Promise.all(
-    ["arms", "glock", "akm", "shotgun", "sniper"].map(async (id) => {
+    ["arms", "akm"].map(async (id) => {
       const r = await fetch("/models/fps/" + id + ".json");
       if (!r.ok) throw Error("Could not load original " + id + " rig");
       templates[id] = await new T.ObjectLoader().parseAsync(await r.json());
     }),
   );
+  const g = await new GLTFLoader().loadAsync(
+    "/models/camouflage/rainbow-shotgun.glb",
+  );
+  templates.shotgun = g.scene;
+  templates.shotgun.scale.setScalar(0.78);
+  templates.shotgun.userData.muzzle = [0, 0.195 * 0.78, -1.045 * 0.78];
+  templates.shotgun.userData.referenceScale = 0.78;
+  templates.shotgun.userData.referenceShotgun = true;
 }
 export function createFPSHands(type) {
   if (!templates.arms) return null;
@@ -79,6 +88,13 @@ export function createFPSHands(type) {
         source: model.getObjectByName("Hand" + suffix),
       };
     });
+  if (staticModel?.userData.referenceShotgun) {
+    profile.hip = [0.13, -0.26, -0.52];
+    profile.adsZ = -0.6;
+    profile.sightY = 0.178;
+    profile.left = profile.left.map((v) => v * 0.78);
+    profile.right = profile.right.map((v) => v * 0.78);
+  }
   root.traverse((o) => {
     if (o.isMesh) {
       o.frustumCulled = false;
@@ -97,7 +113,7 @@ export function createFPSHands(type) {
     if (o.isMesh) {
       o.userData.handSurface = true;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        const palette = { Shirt: 0x384956, Glove: 0x778b86, Skin: 0xbe9279 };
+        const palette = { Shirt: 0xf1f3ef, Glove: 0xe9ece7, Skin: 0xf8f9f5 };
         if (Object.hasOwn(palette, m.name)) m.color.setHex(palette[m.name]);
         m.metalness = 0;
         m.roughness = 0.88;
@@ -242,13 +258,16 @@ export function createFPSHands(type) {
       model.getObjectByName(handgun ? "Slide" : "Bolt"),
       new T.Vector3(0, 0, rp.bolt * 0.025),
     );
+    let pumpPull = 0;
     const pump = staticModel?.getObjectByName("pump");
     if (pump) {
       const cycle =
         age > 0.18 && age < 0.65
           ? Math.sin(((age - 0.18) / 0.47) * Math.PI) * 0.065
           : 0;
-      pump.position.z = cycle + rp.pump * 0.045;
+      pumpPull = cycle + rp.pump * 0.045;
+      if (staticModel.userData.referenceShotgun) pump.position.y = -pumpPull;
+      else pump.position.z = pumpPull;
     }
     payload.visible = !!rp.payload;
     for (const [t, s] of pairs) {
@@ -266,6 +285,18 @@ export function createFPSHands(type) {
               new T.Vector3(...(j.side === "R" ? profile.right : profile.left)),
             )
           : (j.source || j.hand).getWorldPosition(new T.Vector3());
+      if (j.side === "L" && pumpPull)
+        wrist.add(
+          root
+            .localToWorld(
+              new T.Vector3(
+                0,
+                0,
+                pumpPull * (staticModel?.userData.referenceScale || 1),
+              ),
+            )
+            .sub(root.localToWorld(new T.Vector3())),
+        );
       if (j.side === "L" && reloadProgress >= 0 && reloadProgress < 1)
         wrist.add(
           root

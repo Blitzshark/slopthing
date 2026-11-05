@@ -1,20 +1,20 @@
 export const BODY_SHAPES = {
-  cube: { name: "Box", form: "crate" },
+  cube: { name: "Broad", form: "crate" },
   round: { name: "Round", form: "barrel" },
-  capsule: { name: "Capsule", form: "barrel" },
-  cylinder: { name: "Cylinder", form: "barrel" },
-  cone: { name: "Cone", form: "cone" },
+  capsule: { name: "Classic", form: "barrel" },
+  cylinder: { name: "Tall", form: "barrel" },
+  cone: { name: "Slim", form: "cone" },
 };
 export function cleanAppearance(data = {}) {
   if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
   const shape =
     typeof data.shape === "string" && Object.hasOwn(BODY_SHAPES, data.shape)
       ? data.shape
-      : "cube";
+      : "capsule";
   const color =
     typeof data.color === "string" && /^#[0-9a-f]{6}$/i.test(data.color)
       ? data.color
-      : "#b5ad92";
+      : "#f3f4f1";
   const paint =
     typeof data.paint === "string" &&
     data.paint.length <= 48000 &&

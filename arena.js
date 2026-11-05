@@ -20,7 +20,10 @@ import {
 } from "./public/shared.js";
 import { Navigation } from "./navigation.js";
 export class Arena {
-  constructor({ bots = 6, seed = Date.now() } = {}) {
+  constructor({ bots = 6, seed = Date.now(), mapId = "rotation" } = {}) {
+    this.mapId = ["townhouse", "workshop", "sponza"].includes(mapId)
+      ? mapId
+      : "rotation";
     this.players = new Map();
     this.botTarget = bots;
     this.rng = random(seed);
@@ -188,7 +191,14 @@ export class Arena {
   }
   newRound() {
     this.round++;
-    this.map = makeMap(Math.floor(this.rng() * 1e8));
+    let seed = Math.floor(this.rng() * 1e8);
+    let next = makeMap(
+      seed,
+      this.mapId === "rotation" && this.round === 1 ? "townhouse" : this.mapId,
+    );
+    if (this.mapId === "rotation" && next.environment === this.map?.environment)
+      next = makeMap(seed + 1, this.mapId);
+    this.map = next;
     this.nav = new Navigation(this.map, 48);
     this.nav.connectedComponent();
     const reachable = (p) => {
@@ -200,7 +210,8 @@ export class Arena {
     if (!this.map.hideSpots.length) this.map.hideSpots = this.map.spots;
     this.map.hunterSpawn = this.map.spots.reduce(
       (a, b) =>
-        Math.hypot(b.x - 1200, b.y - 570) < Math.hypot(a.x - 1200, a.y - 570)
+        Math.hypot(b.x - this.map.hunterSpawn.x, b.y - this.map.hunterSpawn.y) <
+        Math.hypot(a.x - this.map.hunterSpawn.x, a.y - this.map.hunterSpawn.y)
           ? b
           : a,
       this.map.spots[0],
@@ -537,9 +548,15 @@ export class Arena {
         Math.hypot(p.x - goal.x, p.y - goal.y) < 65 ||
         this.time > (p.goalUntil || 0)
       ) {
-        const o =
-          this.map.props[Math.floor(this.rng() * this.map.props.length)];
-        goal = this.nav.nearest({ x: o.x + 90, y: o.y + 90 }) || this.spawn();
+        const cover = this.map.furniture?.length
+          ? this.map.furniture
+          : this.map.props;
+        const o = cover[Math.floor(this.rng() * cover.length)] || this.spawn();
+        goal =
+          this.nav.nearest({
+            x: o.x + (o.w ? o.w / 2 + 80 : 90),
+            y: o.y + (o.h ? o.h / 2 + 80 : 90),
+          }) || this.spawn();
         p.goal = goal;
         p.goalUntil = this.time + 8;
       }

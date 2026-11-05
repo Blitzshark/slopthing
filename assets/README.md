@@ -1,3 +1,12 @@
+# Reference-based meshes and new interiors (9.3.0)
+
+The rounded, faceless humanoid and colorful pump shotgun are locally authored reconstructions of the images supplied in chat. They are **not** the original Sketchfab mesh files. The two supplied Sketchfab links remain recorded in `requested-models.json` for provenance; the user-provided screenshots supplied the visual reference after downloads were unavailable.
+
+- `public/models/camouflage/rounded-character.glb`: seamless voxel-remeshed humanoid, front-projected paint UVs, 11-bone skin, Idle/Walk/Run clips. Both teams use this model; hunters retain the 1.5 scale multiplier. Painting uses the bind pose for stable direct-surface ray hits.
+- `public/models/camouflage/rainbow-shotgun.glb`: locally modeled receiver, pistol grip, upper barrel, lower magazine tube, front sight, paint patches and a separately animated `pump` group. The first-person rig uses corrected scale, grip targets and muzzle position.
+- Editable sources: `assets/source/camouflage/*.blend`. Rebuild with `blender -b --disable-autoexec --python scripts/build-reference-models.py` using Blender 4.3.
+- `public/indoor-maps.js` and `public/indoor-scene.js`: locally authored Townhouse and Restoration Workshop room plans, matching server collision and decorative furniture. Wood and brick materials are retrieved from the Three.js examples texture directory; exact source URLs/hashes are in `manifest.json`. Wood color is softened in the material shader; source texture files are unchanged.
+
 # Prop Hunt assets
 
 The runtime environment and props were downloaded and imported for version 9.0.0. `manifest.json` records the source URLs, author/license credits, byte sizes and SHA-256 hashes. Required notices are in `licenses/` and an accessible credits page is served at `/credits.html`.

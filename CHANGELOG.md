@@ -1,3 +1,11 @@
+# 9.3.0 — Reference models, in-world painting and indoor maps
+
+- Recreated the supplied rounded humanoid and colorful shotgun references as local Blender models. The character has paint UVs and idle/walk/run animations; the shotgun has an animated pump, corrected first-person scale and grip targets.
+- Replaced the painting dialog with direct in-world body painting, a compact HSV color wheel, RGB/hex controls, environment eyedropper, mirror, fill and undo. Right-drag or drag the background to turn; wheel zooms. The character remains in the actual map while editing.
+- Added furnished Townhouse and Restoration Workshop layouts with windows, connected rooms, wood/brick materials, desks, shelves, kitchen, bedroom and work areas. Public matches start on the Townhouse; created lobbies can select a map or rotate maps.
+- Rebuilt keybind settings around Movement, Camouflage, Hunter and Spectator controls. Old ability/ultimate/prop-copy/weapon-slot keys are discarded; body rotation is E and shotgun reload is R.
+- Fixed bot patrols on furniture-based maps and verified access to every indoor room. Preserved public/private lobbies and painted appearance synchronization.
+
 # 9.2.0 — Camouflage-only gameplay
 
 - Removed scenery copying and its keybind, touch control and proximity prompt. Hiders keep their own paintable bodies and blend into architectural surfaces.

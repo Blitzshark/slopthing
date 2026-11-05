@@ -1,5 +1,5 @@
 {
-  "status": "Download blocked by execution environment: HTTP 403 for both model pages and official Sketchfab download endpoints",
+  "status": "Original Sketchfab files were not retrieved. Implemented local character and shotgun reconstructions using the user-provided reference images.",
   "models": [
     {
       "role": "shotgun",
@@ -10,5 +10,8 @@
       "url": "https://sketchfab.com/3d-models/meccha-chameleon-pose-18-21e60ca08a3f4ffb8d3903af7bb04617"
     }
   ],
-  "required_files": "Downloaded ZIP, GLB, glTF or FBX archives with textures from these pages"
+  "local_reconstructions": [
+    "public/models/camouflage/rounded-character.glb",
+    "public/models/camouflage/rainbow-shotgun.glb"
+  ]
 }

@@ -10,6 +10,17 @@ import { Arena } from "./arena.js";
 import { profile } from "./public/shared.js";
 import { Accounts } from "./accounts.js";
 const files = {
+  "/models/camouflage/rounded-character.glb": [
+    "public/models/camouflage/rounded-character.glb",
+    "model/gltf-binary",
+  ],
+  "/models/camouflage/rainbow-shotgun.glb": [
+    "public/models/camouflage/rainbow-shotgun.glb",
+    "model/gltf-binary",
+  ],
+  "/controls.js": ["public/controls.js", "text/javascript"],
+  "/indoor-scene.js": ["public/indoor-scene.js", "text/javascript"],
+  "/indoor-maps.js": ["public/indoor-maps.js", "text/javascript"],
   "/body-model.js": ["public/body-model.js", "text/javascript"],
   "/appearance.js": ["public/appearance.js", "text/javascript"],
   "/paint-editor.js": ["public/paint-editor.js", "text/javascript"],
@@ -98,7 +109,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "Camouflage Hunt",
-          version: "9.2.0",
+          version: "9.3.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
@@ -108,6 +119,12 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       return res.end();
     }
     let entry = files[path];
+    if (
+      /^\/assets\/materials\/(hardwood2_(diffuse|bump|roughness)|brick_(diffuse|bump))\.jpg$/.test(
+        path,
+      )
+    )
+      entry = ["public" + path, "image/jpeg"];
     if (/^\/licenses\/[A-Za-z0-9.-]+\.(txt|md)$/.test(path))
       entry = ["assets" + path, "text/plain; charset=utf-8"];
     if (!entry && /^\/vendor\/addons\/[A-Za-z0-9_\/-]+\.js$/.test(path))
@@ -191,6 +208,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       visibility: room.private ? "private" : "public",
       maxPlayers: room.maxPlayers,
       botFill: room.botFill,
+      mapId: room.arena.mapId,
       players: [...room.arena.players.values()]
         .filter((p) => !p.bot)
         .map((p) => ({ id: p.id, name: p.name, color: p.color })),
@@ -206,7 +224,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       map: room.arena.map,
       round: room.arena.round,
       lobbyCode: room.code,
-      version: "9.2.0",
+      version: "9.3.0",
     });
     sendAppearances(ws, room);
     send(ws, room.arena.snapshot(c.id));
@@ -281,7 +299,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         lobbyOpAt: 0,
       };
     clients.set(ws, c);
-    send(ws, { type: "menu", user: accounts.public(user), version: "9.2.0" });
+    send(ws, { type: "menu", user: accounts.public(user), version: "9.3.0" });
     ws.on("pong", () => (c.alive = true));
     ws.on("message", (bytes) => {
       const now = Date.now();
@@ -364,7 +382,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
           const room = {
             code,
             name: name || "Friends Lobby",
-            arena: new Arena({ bots: 0 }),
+            arena: new Arena({ bots: 0, mapId: m.mapId }),
             private: m.visibility !== "public",
             managed: true,
             started: false,

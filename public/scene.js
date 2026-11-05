@@ -1,11 +1,10 @@
 import { paintedBody } from "./body-model.js";
-import { BODY_DIMENSIONS } from "./appearance.js";
+import { HUNTER_SCALE, eyeHeight } from "./appearance.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { COURTYARD } from "./map-data.js";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { FORMS, SCALE, WEAPONS, rayBox } from "./shared.js";
+import { FORMS, SCALE, WEAPONS } from "./shared.js";
 import { loadFPSHands, createFPSHands } from "./fps-hands.js";
 const u = SCALE,
   materialCache = new Map();
@@ -157,13 +156,6 @@ export class HuntView {
           this.handScene.add(h);
         }
       }),
-      new GLTFLoader(this.loadingManager)
-        .loadAsync("/models/human.glb")
-        .then((g) => {
-          this.human = g;
-          for (const a of this.people.values())
-            if (a.role === "hunter") this.installHuman(a);
-        }),
     ]).then((r) => {
       this.assetErrors = [
         ...this.assetErrors,
@@ -208,13 +200,11 @@ export class HuntView {
     }
   }
   body(p) {
-    return p.bodyShape
-      ? paintedBody(
-          p.bodyShape,
-          this.paintTextures.get(p.owner || p.id),
-          this.appearances.get(p.owner || p.id)?.color || p.paintColor,
-        )
-      : this.prop(p.form);
+    return paintedBody(
+      p.bodyShape || "capsule",
+      this.paintTextures.get(p.owner || p.id),
+      this.appearances.get(p.owner || p.id)?.color || p.paintColor,
+    );
   }
   setLow(low) {
     this.low = low;
@@ -390,50 +380,12 @@ export class HuntView {
     }
     this.renderer.shadowMap.needsUpdate = true;
   }
-  installHuman(a) {
-    if (!this.human) return;
-    for (const child of [...a.root.children]) a.root.remove(child);
-    const m = clone(this.human.scene),
-      b = new T.Box3().setFromObject(m),
-      size = b.getSize(new T.Vector3()),
-      center = b.getCenter(new T.Vector3()),
-      k = 1.8 / size.y;
-    m.scale.setScalar(k);
-    m.position.set(-center.x * k, -b.min.y * k, -center.z * k);
-    m.traverse((o) => {
-      if (o.isMesh) {
-        o.material = mat("#4e6877");
-        o.castShadow = true;
-        o.frustumCulled = false;
-      }
-    });
-    a.root.add(m);
-    a.model = m;
-    a.mixer = new T.AnimationMixer(m);
-    if (this.human.animations[0]) {
-      a.mixer.clipAction(this.human.animations[0]).play();
-      a.mixer.update(0);
-    }
-    a.hips = [];
-    m.traverse((o) => {
-      if (o.isBone && /hips/i.test(o.name))
-        a.hips.push({ b: o, x: o.position.x, z: o.position.z });
-    });
-  }
   actor(p) {
     const root = new T.Group(),
       a = { root, role: p.role, form: p.form, bodyShape: p.bodyShape };
+    a.model = this.body(p);
+    root.add(a.model);
     this.scene.add(root);
-    if (p.role === "prop") {
-      a.model = this.body(p);
-      root.add(a.model);
-    } else {
-      box(root, 0.45, 0.7, 0.25, mat("#4e6877"), 0, 1.1);
-      this.installHuman(a);
-      if (this.human) {
-        for (const c of [...root.children]) if (c !== a.model) root.remove(c);
-      }
-    }
     this.people.set(p.id, a);
     return a;
   }
@@ -467,7 +419,7 @@ export class HuntView {
         this.effects.push({ object: spark, until: now + 0.2 });
       }
     }
-    if (["whistle", "decoyBreak", "transform"].includes(e.type)) {
+    if (["whistle", "decoyBreak"].includes(e.type)) {
       const ring = new T.Mesh(
         new T.RingGeometry(0.2, 0.25, 40),
         new T.MeshBasicMaterial({
@@ -506,17 +458,7 @@ export class HuntView {
     this.camera.fov = 76 - this.aim * (focus?.weapon === "sniper" ? 52 : 18);
     this.camera.updateProjectionMatrix();
     if (focus) {
-      const eye = third
-          ? Math.max(
-              0.65,
-              ((BODY_DIMENSIONS[focus.bodyShape] || FORMS[focus.form])
-                ?.height || 60) *
-                u *
-                0.7,
-            )
-          : focus.crouched
-            ? 1.17
-            : 1.62,
+      const eye = Math.max(0.55, eyeHeight(focus) * u),
         target = new T.Vector3(
           focus.x * u,
           (focus.z || 0) * u + eye,
@@ -582,8 +524,15 @@ export class HuntView {
       a ||= this.actor(p);
       a.root.visible = !(p.id === focus?.id && !third);
       a.root.position.set(p.x * u, (p.z || 0) * u, p.y * u);
-      a.root.rotation.y = p.role === "prop" ? p.rot : p.yaw + Math.PI;
-      a.root.scale.setScalar(p.role === "prop" ? p.scale : 1);
+      a.root.rotation.y =
+        p.role === "prop" ? p.rot || 0 : (p.yaw || 0) + Math.PI;
+      const actorScale =
+        (p.scale || 1) * (p.role === "hunter" ? HUNTER_SCALE : 1);
+      a.root.scale.set(
+        actorScale,
+        actorScale * (p.crouched ? 0.7 : 1),
+        actorScale,
+      );
       if (a.mixer) {
         a.mixer.update(dt);
         for (const h of a.hips) {

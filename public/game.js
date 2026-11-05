@@ -1,6 +1,6 @@
 import { PaintEditor } from "./paint-editor.js";
 import { BODY_SHAPES, cleanAppearance } from "./appearance.js";
-import { TICK, FORMS, WEAPONS, COLORS, makeMap, simulate } from "./shared.js";
+import { TICK, WEAPONS, COLORS, makeMap, simulate } from "./shared.js";
 import { HuntView } from "./scene.js";
 import "./menu.js";
 const $ = (id) => document.getElementById(id);
@@ -26,7 +26,6 @@ const defaults = {
   jump: "Space",
   sprint: "ShiftLeft",
   crouch: "ControlLeft",
-  transform: "KeyE",
   clone: "KeyQ",
   whistle: "KeyF",
   reload: "KeyR",
@@ -38,7 +37,12 @@ const defaults = {
   spectate: "KeyV",
   paint: "KeyP",
 };
-const binds = { ...defaults, ...prefs.binds };
+const binds = Object.fromEntries(
+  Object.entries(defaults).map(([action, key]) => [
+    action,
+    typeof prefs.binds?.[action] === "string" ? prefs.binds[action] : key,
+  ]),
+);
 let binding = null;
 const save = () => {
   prefs.binds = binds;
@@ -347,16 +351,6 @@ function shoot() {
   fireAt = now + w.rate;
   send({ type: "use", yaw, pitch });
 }
-function nearest() {
-  if (!local || !map) return null;
-  return map.props
-    .filter((p) => Math.hypot(p.x - local.x, p.y - local.y) < 150)
-    .sort(
-      (a, b) =>
-        Math.hypot(a.x - local.x, a.y - local.y) -
-        Math.hypot(b.x - local.x, b.y - local.y),
-    )[0];
-}
 function command(code) {
   if (code === binds.paint && local?.role === "prop") {
     unlock();
@@ -369,10 +363,6 @@ function command(code) {
   }
   if (code === binds.aim) ads = !ads;
   if (code === binds.jump) nextJump = true;
-  if (code === binds.transform) {
-    const o = nearest();
-    if (o) action("transform", { objectId: o.id });
-  }
   if (code === binds.clone) action("clone");
   if (code === binds.whistle) action("whistle");
   if (code === binds.reload)
@@ -399,7 +389,7 @@ function hud() {
   if (!local) return;
   const prop = local.role === "prop",
     dead = local.dead;
-  $("role").textContent = dead ? "SPECTATING" : prop ? "PROP" : "HUNTER";
+  $("role").textContent = dead ? "SPECTATING" : prop ? "HIDER" : "HUNTER";
   $("role").dataset.role = local.role;
   $("phase").textContent =
     state.phase === "hiding"
@@ -415,7 +405,7 @@ function hud() {
     `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
   $("round").textContent = `ROUND ${state.round} · ${map?.name || ""}`;
   $("alive").textContent =
-    `${state.aliveProps} PROPS · ${state.aliveHunters} HUNTERS`;
+    `${state.aliveProps} HIDERS · ${state.aliveHunters} HUNTERS`;
   $("ping").textContent = ping + " ms";
   $("hp").textContent = Math.ceil(local.hp || 0);
   $("health-bar").style.width =
@@ -431,20 +421,16 @@ function hud() {
   $("reload-status").textContent = local.reloadUntil
     ? "RELOADING"
     : "R RELOAD · RMB TOGGLE AIM";
-  $("form-name").textContent =
-    BODY_SHAPES[local.bodyShape]?.name || FORMS[local.form]?.name || "";
+  $("form-name").textContent = BODY_SHAPES[local.bodyShape]?.name || "Capsule";
   $("clone-count").textContent = `${local.clones} / 2`;
   $("whistle-time").textContent = Math.ceil(local.nextWhistle || 0) + "s";
   $("lock-state").textContent = local.locked ? "LOCKED" : "FREE";
   $("keys-hint").textContent = prop
     ? `${label(binds.paint)} PAINT · ${label(binds.clone)} CLONE · ${label(binds.whistle)} WHISTLE · ${label(binds.reload)} ROTATE · ${label(binds.lock)} LOCK · ${label(binds.smaller)}/${label(binds.larger)} SIZE`
     : `SHOTGUN · ${label(binds.attack)} FIRE · ${label(binds.aim)} AIM · ${label(binds.reload)} RELOAD`;
-  const near = prop && !dead ? nearest() : null;
-  $("interact").textContent = near
-    ? `${label(binds.transform)} Become ${FORMS[near.form].name}${local.changeCd > 0 ? " · " + Math.ceil(local.changeCd) + "s" : ""}`
-    : dead
-      ? `${label(binds.spectate)} Next player`
-      : "";
+  $("interact").textContent = dead
+    ? `${label(binds.spectate)} Next player`
+    : "";
   $("holding-room").hidden = !(
     local.role === "hunter" &&
     state.phase === "hiding" &&

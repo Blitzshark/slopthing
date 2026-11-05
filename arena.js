@@ -1,4 +1,6 @@
 import {
+  actorDimensions,
+  eyeHeight,
   BODY_DIMENSIONS,
   BODY_SHAPES,
   cleanAppearance,
@@ -59,7 +61,7 @@ export class Arena {
       cloneCd: 0,
       whistleCd: 0,
       changeCd: 0,
-      bodyShape: p.appearance?.shape || null,
+      bodyShape: p.appearance?.shape || "capsule",
       weapon: "shotgun",
       ammo: 6,
       magazines: Object.fromEntries(
@@ -151,7 +153,7 @@ export class Arena {
   }
   setRole(p, role) {
     p.role = role;
-    p.bodyShape = p.appearance?.shape || null;
+    p.bodyShape = p.appearance?.shape || "capsule";
     if (p.bodyShape) p.form = BODY_SHAPES[p.bodyShape].form;
     p.hp = p.maxHp = role === "hunter" ? 180 : 100;
     p.dead = false;
@@ -187,7 +189,7 @@ export class Arena {
   newRound() {
     this.round++;
     this.map = makeMap(Math.floor(this.rng() * 1e8));
-    this.nav = new Navigation(this.map);
+    this.nav = new Navigation(this.map, 48);
     this.nav.connectedComponent();
     const reachable = (p) => {
       const n = this.nav.nearby(p);
@@ -293,27 +295,8 @@ export class Arena {
       )
         p.scale = next;
     }
-    if (m.type === "transform" && p.changeCd <= 0) {
-      const o = this.map.props.find((o) => o.id === m.objectId);
-      if (
-        o &&
-        Math.hypot(o.x - p.x, o.y - p.y) < 150 &&
-        !solid(
-          p.x,
-          p.y,
-          this.map.walls,
-          FORMS[o.form].radius * p.scale,
-          this.map,
-        )
-      ) {
-        p.bodyShape = null;
-        p.form = o.form;
-        p.rot = o.rot;
-        p.changeCd = 3;
-        this.emit("transform", { player: p.id, x: p.x, y: p.y });
-      }
-    }
   }
+
   whistle(p) {
     p.whistleCd = 8;
     p.lastWhistle = this.time;
@@ -359,7 +342,7 @@ export class Arena {
     p.ammo--;
     p.shotCd = w.rate;
     p.lastShot = this.time;
-    const origin = { x: p.x, y: (p.z || 0) + (p.crouched ? 69 : 97), z: p.y };
+    const origin = { x: p.x, y: (p.z || 0) + eyeHeight(p), z: p.y };
     let valid = false;
     const impacts = [];
     const damage = new Map();
@@ -535,12 +518,12 @@ export class Arena {
         ) {
           const dx = q.x - p.x,
             dy = q.y - p.y,
-            h =
-              ((BODY_DIMENSIONS[q.bodyShape] || FORMS[q.form]).height *
-                q.scale) /
-              2;
+            h = actorDimensions(q).height / 2;
           p.yaw = Math.atan2(-dx, -dy);
-          p.pitch = Math.atan2(h + (q.z || 0) - 97, Math.hypot(dx, dy));
+          p.pitch = Math.atan2(
+            h + (q.z || 0) - eyeHeight(p),
+            Math.hypot(dx, dy),
+          );
           if (p.shotCd <= 0 && this.time > (p.reactAt || 0)) {
             this.fire(p.id, {
               yaw: p.yaw + (this.rng() - 0.5) * 0.09,
@@ -637,8 +620,8 @@ export class Arena {
       const alive = [...this.players.values()].filter((p) => !p.dead);
       if (!alive.some((p) => p.role === "prop")) this.finish("Hunters win");
       else if (!alive.some((p) => p.role === "hunter"))
-        this.finish("Props win");
-      else if (this.remaining <= 0) this.finish("Props win");
+        this.finish("Hiders win");
+      else if (this.remaining <= 0) this.finish("Hiders win");
     }
   }
   snapshot(viewerId) {

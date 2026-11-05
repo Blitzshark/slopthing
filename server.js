@@ -97,8 +97,8 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Prop Hunt",
-          version: "9.1.0",
+          game: "Camouflage Hunt",
+          version: "9.2.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
@@ -206,7 +206,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       map: room.arena.map,
       round: room.arena.round,
       lobbyCode: room.code,
-      version: "9.1.0",
+      version: "9.2.0",
     });
     sendAppearances(ws, room);
     send(ws, room.arena.snapshot(c.id));
@@ -281,7 +281,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         lobbyOpAt: 0,
       };
     clients.set(ws, c);
-    send(ws, { type: "menu", user: accounts.public(user), version: "9.1.0" });
+    send(ws, { type: "menu", user: accounts.public(user), version: "9.2.0" });
     ws.on("pong", () => (c.alive = true));
     ws.on("message", (bytes) => {
       const now = Date.now();
@@ -332,7 +332,10 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         }
         if (m.type === "join") {
           if (m.mode !== undefined && m.mode !== "prop") {
-            send(ws, { type: "error", message: "Only Prop Hunt is available" });
+            send(ws, {
+              type: "error",
+              message: "Only Camouflage Hunt is available",
+            });
             return;
           }
           enter(ws, c, lobbies.get("PUBLIC"), m);
@@ -481,7 +484,6 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
             "rotate",
             "lock",
             "scale",
-            "transform",
           ].includes(m.type)
         )
           arena.action(c.id, m);
@@ -574,6 +576,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.once("SIGTERM", () => shutdown("SIGTERM"));
   process.once("SIGINT", () => shutdown("SIGINT"));
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Prop Hunt listening on " + server.address().port),
+    console.log("Camouflage Hunt listening on " + server.address().port),
   );
 }

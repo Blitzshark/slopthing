@@ -30,3 +30,17 @@ export const BODY_DIMENSIONS = {
   cylinder: { radius: 26, height: 70, width: 52 },
   cone: { radius: 29, height: 74, width: 58 },
 };
+
+export const HUNTER_SCALE = 1.5;
+export function actorDimensions(p = {}) {
+  const f = BODY_DIMENSIONS[p.bodyShape] || BODY_DIMENSIONS.capsule;
+  const scale = (p.scale || 1) * (p.role === "hunter" ? HUNTER_SCALE : 1);
+  return {
+    radius: f.radius * scale,
+    width: f.width * scale,
+    height: f.height * scale * (p.crouched ? 0.7 : 1),
+  };
+}
+export function eyeHeight(p = {}) {
+  return actorDimensions(p).height * 0.88;
+}

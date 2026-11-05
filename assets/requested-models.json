@@ -1,0 +1,14 @@
+{
+  "status": "Download blocked by execution environment: HTTP 403 for both model pages and official Sketchfab download endpoints",
+  "models": [
+    {
+      "role": "shotgun",
+      "url": "https://sketchfab.com/3d-models/meccha-chameleon-shotgun-a5ba7c446836411bb56f4886501fcf5e"
+    },
+    {
+      "role": "shared player and enlarged hunter",
+      "url": "https://sketchfab.com/3d-models/meccha-chameleon-pose-18-21e60ca08a3f4ffb8d3903af7bb04617"
+    }
+  ],
+  "required_files": "Downloaded ZIP, GLB, glTF or FBX archives with textures from these pages"
+}

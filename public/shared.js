@@ -1,4 +1,4 @@
-import { BODY_DIMENSIONS } from "./appearance.js";
+import { actorDimensions } from "./appearance.js";
 import { COURTYARD } from "./map-data.js";
 export const WIDTH = 2400,
   HEIGHT = 1140,
@@ -121,7 +121,6 @@ export function makeMap(seed = 1) {
       .filter((w) => w.kind !== "curtain")
       .map((w) => ({ ...w })),
     props = [];
-  const forms = Object.keys(FORMS);
   const place = (form, x, y, rot = 0) => {
     const f = FORMS[form];
     if (solid(x, y, walls, f.radius + 8, { width: WIDTH, height: HEIGHT }))
@@ -138,19 +137,29 @@ export function makeMap(seed = 1) {
       objectId: id,
     });
   };
-  // Matching storage and seating groups in the two galleries and at either end.
-  for (const y of [120, 220, 355, 485, 620, 755, 900, 1000]) {
-    for (const x of [200, 450, 770, 1030, 1280, 1530, 1780, 2030, 2250]) {
-      if (rng() < 0.2 && props.length > 45) continue;
-      const form = forms[Math.floor(rng() * forms.length)];
-      place(
-        form,
-        x + (rng() - 0.5) * 18,
-        y + (rng() - 0.5) * 12,
-        (Math.floor(rng() * 4) * Math.PI) / 2,
-      );
-    }
-  }
+  // A few furnished areas leave the architecture as the main camouflage surface.
+  for (const [form, x, y] of [
+    ["chair", 220, 180],
+    ["chair", 420, 180],
+    ["chair", 1930, 180],
+    ["chair", 2150, 180],
+    ["chair", 220, 950],
+    ["chair", 420, 950],
+    ["chair", 1930, 950],
+    ["chair", 2150, 950],
+    ["crate", 130, 500],
+    ["crate", 230, 530],
+    ["barrel", 130, 650],
+    ["crate", 2250, 500],
+    ["crate", 2150, 530],
+    ["barrel", 2250, 650],
+  ])
+    place(
+      form,
+      x + (rng() - 0.5) * 10,
+      y + (rng() - 0.5) * 10,
+      (Math.floor(rng() * 4) * Math.PI) / 2,
+    );
   const spots = [];
   const bounds = COURTYARD.bounds;
   for (let y = 90; y < HEIGHT - 60; y += 60)
@@ -164,7 +173,11 @@ export function makeMap(seed = 1) {
       )
         spots.push({ x, y });
   const hideSpots = spots.filter((p) =>
-    props.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 145),
+    COURTYARD.walls.some((w) => {
+      const x = Math.max(w.x, Math.min(p.x, w.x + w.w)),
+        y = Math.max(w.y, Math.min(p.y, w.y + w.h));
+      return Math.hypot(p.x - x, p.y - y) < 170;
+    }),
   );
   const desired = { x: 1200, y: 560 };
   const hunterSpawn = spots.reduce(
@@ -226,14 +239,7 @@ export function lineClear(a, b, map, r = 4) {
   return true;
 }
 export function move(p, dx, dy, map) {
-  const r =
-    p.role === "prop"
-      ? Math.max(
-          12,
-          (BODY_DIMENSIONS[p.bodyShape] || FORMS[p.form])?.radius *
-            (p.scale || 1) || 18,
-        )
-      : 18;
+  const r = actorDimensions(p).radius;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 7));
   for (let i = 0; i < n; i++) {
     const x = p.x + dx / n;
@@ -294,9 +300,7 @@ export function rayBox(origin, dir, box, max = 3000) {
   return near;
 }
 export function bodyBox(p) {
-  const f = BODY_DIMENSIONS[p.bodyShape] || FORMS[p.form] || FORMS.crate,
-    r = p.role === "prop" ? f.radius * (p.scale || 1) : 19,
-    h = p.role === "prop" ? f.height * (p.scale || 1) : p.crouched ? 76 : 108;
+  const { radius: r, height: h } = actorDimensions(p);
   return { x: p.x - r, y: p.z || 0, z: p.y - r, w: r * 2, h, d: r * 2 };
 }
 

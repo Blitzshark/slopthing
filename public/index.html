@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>Prop Hunt</title>
+    <title>Camouflage Hunt</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
       {
@@ -18,12 +18,12 @@
     </script>
   </head>
   <body class="in-menu">
-    <canvas id="world" aria-label="3D Prop Hunt arena"></canvas>
+    <canvas id="world" aria-label="3D Camouflage Hunt arena"></canvas>
     <div id="damage"></div>
     <header id="hud">
       <div>
-        <span class="brand">PROP HUNT</span><b id="role">PROP</b
-        ><small id="round">HARBOR MARKET</small>
+        <span class="brand">CAMOUFLAGE</span><b id="role">HIDER</b
+        ><small id="round">PALACE COURTYARD</small>
       </div>
       <div class="clock">
         <small id="phase">HIDING TIME</small><strong id="timer">0:20</strong>
@@ -51,7 +51,7 @@
         <div class="bar stamina"><i id="stamina"></i></div>
       </div>
       <div id="prop-hud">
-        <small>DISGUISE</small><strong id="form-name">Barrel</strong>
+        <small>PAINTED BODY</small><strong id="form-name">Barrel</strong>
         <div class="prop-stats">
           <span>DECOYS <b id="clone-count">2 / 2</b></span
           ><span>AUTO WHISTLE <b id="whistle-time">25s</b></span
@@ -87,7 +87,6 @@
       <div id="touch-actions">
         <button id="touch-sprint">RUN</button
         ><button data-command="jump">JUMP</button
-        ><button data-command="transform" data-prop>CHANGE</button
         ><button data-command="clone" data-prop>CLONE</button
         ><button data-command="paint" data-prop>PAINT</button
         ><button data-command="whistle" data-prop>WHISTLE</button
@@ -102,7 +101,7 @@
     </div>
     <section id="main-menu">
       <nav>
-        <span class="brand">PROP HUNT <small>9.1</small></span>
+        <span class="brand">CAMOUFLAGE <small>9.2</small></span>
         <div>
           <span id="account-name">Guest</span
           ><button id="account-open">LOG IN</button
@@ -113,9 +112,12 @@
       <div class="menu-card">
         <span class="eyebrow">HIDE IN PLAIN SIGHT</span>
         <h1>Nothing<br />out of place.</h1>
-        <p>Become a prop. Leave a decoy. Keep moving when they look away.</p>
+        <p>
+          Paint your body to match your surroundings. Leave a decoy. Stay still
+          when hunters look your way.
+        </p>
         <div class="menu-rule">
-          <b>PROPS</b><span>Third person · 100 health · 2 decoys</span>
+          <b>HIDERS</b><span>Third person · 100 health · 2 decoys</span>
         </div>
         <div class="menu-rule">
           <b>HUNTERS</b><span>First person · Shotgun · 3 minutes</span>
@@ -124,7 +126,7 @@
           >PLAY AS
           <select id="preference">
             <option value="auto">Random team</option>
-            <option value="prop">Prop</option>
+            <option value="prop">Hider</option>
             <option value="hunter">Hunter</option>
           </select></label
         ><button id="play-button" class="primary-button" disabled>PLAY</button
@@ -298,7 +300,7 @@
               step=".1"
           /></label>
           <p>
-            Prop camera is third person. Hunters aim in first person. Aim
+            Hider camera is third person. Hunters aim in first person. Aim
             toggles on a press. Walking never shakes the camera.
           </p>
         </section>

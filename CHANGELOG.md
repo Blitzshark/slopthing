@@ -1,3 +1,11 @@
+# 9.2.0 — Camouflage-only gameplay
+
+- Removed scenery copying and its keybind, touch control and proximity prompt. Hiders keep their own paintable bodies and blend into architectural surfaces.
+- Replaced the distinct hunter human model with the same paintable body geometry used by hiders, scaled uniformly to 150%. Collision radius, hitboxes, crouching, first-person eye height and shot origin use the same dimensions as the rendered body.
+- Updated bot navigation clearance for larger hunters and reduced loose object clutter to leave architectural camouflage routes open.
+- Preserved public/private lobbies, in-match painting, decoys, whistles and shotgun-only combat.
+- Recorded the supplied Sketchfab shotgun and character links. Their pages and official download endpoints are blocked with HTTP 403; those exact files have not been imported.
+
 # 9.1.0 — Lobbies and body painting
 
 - Added public lobby discovery and private invite-code rooms, waiting rooms, host starts, optional bots, capacity checks, host migration and empty-room cleanup. Rooms simulate and broadcast independently.

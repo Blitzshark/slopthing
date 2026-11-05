@@ -1,6 +1,7 @@
 import { WIDTH, HEIGHT, solid, lineClear } from "./public/shared.js";
 export class Navigation {
-  constructor(map) {
+  constructor(map, clearance = 35) {
+    this.clearance = clearance;
     this.map = map;
     this.step = 30;
     this.cols = Math.floor((map.width || WIDTH) / this.step);
@@ -14,7 +15,8 @@ export class Navigation {
           key: y * this.cols + x,
           links: [],
         };
-        if (!solid(p.x, p.y, map.walls, 35, map)) this.nodes.set(p.key, p);
+        if (!solid(p.x, p.y, map.walls, this.clearance, map))
+          this.nodes.set(p.key, p);
       }
     for (const n of this.nodes.values())
       for (const [dx, dy] of [
@@ -28,7 +30,11 @@ export class Navigation {
         [-1, -1],
       ]) {
         const q = this.nodes.get(n.key + dy * this.cols + dx);
-        if (q && Math.abs(q.x - n.x) <= this.step && lineClear(n, q, map, 35))
+        if (
+          q &&
+          Math.abs(q.x - n.x) <= this.step &&
+          lineClear(n, q, map, this.clearance)
+        )
           n.links.push(q.key);
       }
   }
@@ -60,7 +66,7 @@ export class Navigation {
         const n = this.nodes.get(y * this.cols + x);
         if (!n || (this.reachable && !this.reachable.has(n.key))) continue;
         const d = Math.hypot(n.x - p.x, n.y - p.y);
-        if (d < dist && lineClear(p, n, this.map, 35)) {
+        if (d < dist && lineClear(p, n, this.map, this.clearance)) {
           best = n;
           dist = d;
         }
@@ -73,7 +79,7 @@ export class Navigation {
     for (const n of this.nodes.values()) {
       if (this.reachable && !this.reachable.has(n.key)) continue;
       const d = (n.x - p.x) ** 2 + (n.y - p.y) ** 2;
-      if (d < dist && lineClear(p, n, this.map, 35)) {
+      if (d < dist && lineClear(p, n, this.map, this.clearance)) {
         dist = d;
         best = n;
       }
@@ -81,7 +87,8 @@ export class Navigation {
     return best;
   }
   path(from, to) {
-    if (lineClear(from, to, this.map, 35)) return [{ x: to.x, y: to.y }];
+    if (lineClear(from, to, this.map, this.clearance))
+      return [{ x: to.x, y: to.y }];
     const start = this.nearest(from),
       goal = this.nearest(to);
     if (!start || !goal) return [];

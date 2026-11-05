@@ -1,3 +1,9 @@
+import {
+  actorDimensions,
+  eyeHeight,
+  HUNTER_SCALE,
+  BODY_DIMENSIONS,
+} from "../public/appearance.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -37,9 +43,7 @@ function aim(h, p) {
   return {
     yaw: Math.atan2(-(p.x - h.x), -(p.y - h.y)),
     pitch: Math.atan2(
-      (p.z || 0) +
-        (FORMS[p.form].height * p.scale) / 2 -
-        (h.crouched ? 69 : 97),
+      (p.z || 0) + actorDimensions(p).height / 2 - eyeHeight(h),
       Math.hypot(p.x - h.x, p.y - h.y),
     ),
   };
@@ -47,11 +51,11 @@ function aim(h, p) {
 function ticks(a, n) {
   for (let i = 0; i < n; i++) a.tick();
 }
-test("map contains coherent rooms, dense matching props, and collision-free spawn locations", () => {
+test("map contains coherent rooms, camouflage architecture and a few furnished areas, and collision-free spawn locations", () => {
   for (let seed = 1; seed <= 6; seed++) {
     const m = makeMap(seed);
     assert.equal(m.zones.length, 4);
-    assert.ok(m.props.length > 40);
+    assert.ok(m.props.length >= 8 && m.props.length <= 14);
     assert.ok(m.hideSpots.length > 50);
     for (const p of m.spots)
       assert.equal(solid(p.x, p.y, m.walls, 30, m), false);
@@ -142,17 +146,17 @@ test("decoys copy appearance and pose, are limited to two, and safely absorb a h
   assert.equal(p.clones, 0);
   assert.equal(a.decoys.length, 1);
 });
-test("prop transformation requires proximity and a valid collision fit", () => {
+test("copying scenery cannot replace a player's painted body", () => {
   const { a, p } = fixture(),
-    o = a.map.props[0];
+    before = { shape: p.bodyShape, form: p.form };
+  const o = a.map.props[0];
+  Object.assign(p, { x: o.x + 80, y: o.y });
   a.action(p.id, { type: "transform", objectId: o.id });
-  assert.equal(p.form, "crate");
-  p.x = o.x + 80;
-  p.y = o.y;
-  a.action(p.id, { type: "transform", objectId: o.id });
-  assert.equal(p.form, o.form);
-  assert.equal(p.changeCd, 3);
+  assert.equal(p.bodyShape, before.shape);
+  assert.equal(p.form, before.form);
+  assert.ok(p.bodyShape);
 });
+
 test("props rotate, change size within bounds, and lock position independently of camera direction", () => {
   const { a, p } = fixture();
   a.action(p.id, { type: "rotate" });
@@ -210,7 +214,7 @@ test("eliminations, hunt timeout and round reset work without accounts or other 
   const b = fixture();
   b.a.remaining = 0.001;
   ticks(b.a, 1);
-  assert.equal(b.a.result, "Props win");
+  assert.equal(b.a.result, "Hiders win");
 });
 test("joining after release spectates until next round and does not expose opponent health", () => {
   const { a, h, p } = fixture();
@@ -301,8 +305,8 @@ test("all restored gun-game viewmodels and browser modules are served", async (t
     assert.ok((await r.text()).length > 1000);
   }
   const health = await (await fetch(url + "/health")).json();
-  assert.equal(health.version, "9.1.0");
-  assert.equal(health.game, "Prop Hunt");
+  assert.equal(health.version, "9.2.0");
+  assert.equal(health.game, "Camouflage Hunt");
 });
 test("two real clients share a lobby, select roles and exchange authoritative snapshots", async (t) => {
   const { url, g } = await host(t);
@@ -363,5 +367,18 @@ test("all bot spawns can reach the main courtyard navigation component", () => {
     for (const p of a.players.values())
       if (p.role === "prop")
         assert.ok(a.nav.path(h, p).length > 0, `${seed}: ${p.name}`);
+  }
+});
+
+test("hunter collision bounds and eye heights are enlarged versions of the same player body", () => {
+  for (const shape of Object.keys(BODY_DIMENSIONS)) {
+    const player = { role: "prop", bodyShape: shape, scale: 1 },
+      hunter = { ...player, role: "hunter" };
+    const p = actorDimensions(player),
+      h = actorDimensions(hunter);
+    assert.equal(h.height, p.height * HUNTER_SCALE);
+    assert.equal(h.width, p.width * HUNTER_SCALE);
+    assert.equal(h.radius, p.radius * HUNTER_SCALE);
+    assert.equal(eyeHeight(hunter), h.height * 0.88);
   }
 });

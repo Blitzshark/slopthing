@@ -1,6 +1,6 @@
 {
-  "name": "prop-hunt",
-  "version": "9.1.0",
+  "name": "camouflage-hunt",
+  "version": "9.2.0",
   "private": true,
   "type": "module",
   "scripts": {

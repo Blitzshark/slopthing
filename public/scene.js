@@ -1,3 +1,5 @@
+import { paintedBody } from "./body-model.js";
+import { BODY_DIMENSIONS } from "./appearance.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
@@ -93,6 +95,8 @@ export class HuntView {
     this.world = new T.Group();
     this.scene.add(this.world);
     this.people = new Map();
+    this.appearances = new Map();
+    this.paintTextures = new Map();
     this.decoyModels = new Map();
     this.effects = [];
     this.clock = 0;
@@ -177,6 +181,40 @@ export class HuntView {
     });
     this.setLow(low);
     this.resize();
+  }
+  setAppearances(players) {
+    for (const p of players) {
+      const old = this.appearances.get(p.id);
+      if (
+        old?.paint === p.paint &&
+        old?.color === p.color &&
+        old?.shape === p.shape
+      )
+        continue;
+      this.appearances.set(p.id, p);
+      const texture = this.paintTextures.get(p.id);
+      texture?.dispose();
+      this.paintTextures.delete(p.id);
+      if (p.paint) {
+        const t = new T.TextureLoader().load(p.paint);
+        t.colorSpace = T.SRGBColorSpace;
+        this.paintTextures.set(p.id, t);
+      }
+      const a = this.people.get(p.id);
+      if (a) {
+        this.scene.remove(a.root);
+        this.people.delete(p.id);
+      }
+    }
+  }
+  body(p) {
+    return p.bodyShape
+      ? paintedBody(
+          p.bodyShape,
+          this.paintTextures.get(p.owner || p.id),
+          this.appearances.get(p.owner || p.id)?.color || p.paintColor,
+        )
+      : this.prop(p.form);
   }
   setLow(low) {
     this.low = low;
@@ -384,10 +422,10 @@ export class HuntView {
   }
   actor(p) {
     const root = new T.Group(),
-      a = { root, role: p.role, form: p.form };
+      a = { root, role: p.role, form: p.form, bodyShape: p.bodyShape };
     this.scene.add(root);
     if (p.role === "prop") {
-      a.model = this.prop(p.form);
+      a.model = this.body(p);
       root.add(a.model);
     } else {
       box(root, 0.45, 0.7, 0.25, mat("#4e6877"), 0, 1.1);
@@ -469,7 +507,13 @@ export class HuntView {
     this.camera.updateProjectionMatrix();
     if (focus) {
       const eye = third
-          ? Math.max(0.65, (FORMS[focus.form]?.height || 60) * u * 0.7)
+          ? Math.max(
+              0.65,
+              ((BODY_DIMENSIONS[focus.bodyShape] || FORMS[focus.form])
+                ?.height || 60) *
+                u *
+                0.7,
+            )
           : focus.crouched
             ? 1.17
             : 1.62,
@@ -527,7 +571,9 @@ export class HuntView {
       let a = this.people.get(p.id);
       if (
         a &&
-        (a.role !== p.role || (a.form !== p.form && p.role === "prop"))
+        (a.role !== p.role ||
+          ((a.form !== p.form || a.bodyShape !== p.bodyShape) &&
+            p.role === "prop"))
       ) {
         this.scene.remove(a.root);
         this.people.delete(p.id);
@@ -554,7 +600,7 @@ export class HuntView {
       }
     for (const d of state.decoys || []) {
       if (this.decoyModels.has(d.id)) continue;
-      const o = this.prop(d.form);
+      const o = this.body(d);
       o.position.set(d.x * u, (d.z || 0) * u, d.y * u);
       o.rotation.y = d.rot;
       o.scale.setScalar(d.scale);

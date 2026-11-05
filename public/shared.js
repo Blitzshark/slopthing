@@ -1,3 +1,4 @@
+import { BODY_DIMENSIONS } from "./appearance.js";
 import { COURTYARD } from "./map-data.js";
 export const WIDTH = 2400,
   HEIGHT = 1140,
@@ -227,7 +228,11 @@ export function lineClear(a, b, map, r = 4) {
 export function move(p, dx, dy, map) {
   const r =
     p.role === "prop"
-      ? Math.max(12, FORMS[p.form]?.radius * (p.scale || 1) || 18)
+      ? Math.max(
+          12,
+          (BODY_DIMENSIONS[p.bodyShape] || FORMS[p.form])?.radius *
+            (p.scale || 1) || 18,
+        )
       : 18;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 7));
   for (let i = 0; i < n; i++) {
@@ -289,7 +294,7 @@ export function rayBox(origin, dir, box, max = 3000) {
   return near;
 }
 export function bodyBox(p) {
-  const f = FORMS[p.form] || FORMS.crate,
+  const f = BODY_DIMENSIONS[p.bodyShape] || FORMS[p.form] || FORMS.crate,
     r = p.role === "prop" ? f.radius * (p.scale || 1) : 19,
     h = p.role === "prop" ? f.height * (p.scale || 1) : p.crouched ? 76 : 108;
   return { x: p.x - r, y: p.z || 0, z: p.y - r, w: r * 2, h, d: r * 2 };

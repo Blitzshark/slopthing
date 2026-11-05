@@ -30,6 +30,7 @@
       </div>
       <div class="right">
         <small id="alive"></small><span id="ping"></span
+        ><button id="room-code" hidden title="Copy lobby code"></button
         ><button id="settings-open">SETTINGS</button
         ><button id="menu-return">MENU</button>
       </div>
@@ -88,6 +89,7 @@
         ><button data-command="jump">JUMP</button
         ><button data-command="transform" data-prop>CHANGE</button
         ><button data-command="clone" data-prop>CLONE</button
+        ><button data-command="paint" data-prop>PAINT</button
         ><button data-command="whistle" data-prop>WHISTLE</button
         ><button data-command="reload">R</button
         ><button data-command="lock" data-prop>LOCK</button
@@ -95,13 +97,12 @@
         ><button id="touch-fire" data-command="attack" data-hunter>FIRE</button
         ><button data-command="Digit1" data-hunter>1</button
         ><button data-command="Digit2" data-hunter>2</button
-        ><button data-command="Digit3" data-hunter>3</button
-        ><button data-command="Digit4" data-hunter>4</button>
+        ><button data-command="Digit3" data-hunter>3</button>
       </div>
     </div>
     <section id="main-menu">
       <nav>
-        <span class="brand">PROP HUNT <small>9.0</small></span>
+        <span class="brand">PROP HUNT <small>9.1</small></span>
         <div>
           <span id="account-name">Guest</span
           ><button id="account-open">LOG IN</button
@@ -117,7 +118,7 @@
           <b>PROPS</b><span>Third person · 100 health · 2 decoys</span>
         </div>
         <div class="menu-rule">
-          <b>HUNTERS</b><span>First person · 4 weapons · 3 minutes</span>
+          <b>HUNTERS</b><span>First person · Shotgun · 3 minutes</span>
         </div>
         <label class="preference"
           >PLAY AS
@@ -128,6 +129,12 @@
           </select></label
         ><button id="play-button" class="primary-button" disabled>PLAY</button
         ><small id="menu-status">Connecting…</small>
+        <div class="lobby-actions">
+          <button id="create-lobby-open">CREATE LOBBY</button
+          ><button id="join-lobby-open">JOIN CODE</button
+          ><button id="browse-lobbies">PUBLIC LOBBIES</button
+          ><button id="paint-open">PAINT BODY</button>
+        </div>
         <p id="menu-message" role="status"></p>
         <p id="storage-warning" hidden>
           Account storage is temporary until a persistent volume is configured.
@@ -138,6 +145,136 @@
         <a href="/credits.html" target="_blank" rel="noopener">ASSET CREDITS</a>
       </div>
     </section>
+    <section id="lobby-panel" hidden>
+      <div class="lobby-card">
+        <span class="eyebrow">YOUR LOBBY</span>
+        <h1 id="lobby-name"></h1>
+        <p>Invite friends with this code</p>
+        <button id="lobby-copy">
+          <strong id="lobby-invite-code"></strong> · COPY</button
+        ><small id="lobby-visibility"></small>
+        <div id="lobby-members"></div>
+        <p id="lobby-bot-note"></p>
+        <p id="lobby-wait-status" role="status"></p>
+        <button id="lobby-start" class="primary-button">START MATCH</button
+        ><button id="lobby-paint">PAINT BODY</button
+        ><button id="lobby-leave">LEAVE LOBBY</button>
+      </div>
+    </section>
+    <dialog id="create-lobby-dialog">
+      <div class="modal-top">
+        <h2>Create lobby</h2>
+        <button class="close-button">×</button>
+      </div>
+      <form id="create-lobby-form">
+        <label
+          >Lobby name<input
+            id="lobby-title-input"
+            maxlength="28"
+            value="Friends Lobby"
+            required /></label
+        ><label
+          >Visibility<select id="lobby-visibility-input">
+            <option value="public">Public · shown in lobby browser</option>
+            <option value="private">Private · invite code only</option>
+          </select></label
+        ><label
+          >Players<select id="lobby-capacity">
+            <option>4</option>
+            <option>6</option>
+            <option selected>8</option>
+            <option>12</option>
+          </select></label
+        ><label
+          ><input type="checkbox" id="lobby-bots" checked /> Fill empty spots
+          with bots</label
+        >
+        <p class="lobby-error" role="alert"></p>
+        <button class="primary-button" type="submit">CREATE</button>
+      </form>
+    </dialog>
+    <dialog id="join-lobby-dialog">
+      <div class="modal-top">
+        <h2>Join lobby</h2>
+        <button class="close-button">×</button>
+      </div>
+      <form id="join-lobby-form">
+        <label
+          >Six-character invite code<input
+            id="lobby-code-input"
+            maxlength="6"
+            minlength="6"
+            autocomplete="off"
+            autocapitalize="characters"
+            required
+        /></label>
+        <p class="lobby-error" role="alert"></p>
+        <button class="primary-button">JOIN</button>
+      </form>
+    </dialog>
+    <dialog id="lobby-browser">
+      <div class="modal-top">
+        <h2>Public lobbies</h2>
+        <button class="close-button">×</button>
+      </div>
+      <div id="public-lobby-list"></div>
+      <p class="lobby-error" role="alert"></p>
+      <button id="lobby-refresh">REFRESH</button>
+    </dialog>
+    <dialog id="paint-dialog">
+      <div class="modal-top">
+        <h2>Paint your body</h2>
+        <button class="close-button">×</button>
+      </div>
+      <div id="body-shapes"></div>
+      <div class="paint-layout">
+        <div>
+          <canvas
+            id="paint-canvas"
+            aria-label="Draw your camouflage here"
+          ></canvas>
+          <div id="paint-palette"></div>
+          <div class="paint-tools">
+            <input
+              type="color"
+              id="brush-color"
+              value="#526f51"
+              aria-label="Brush color"
+            /><label
+              >Brush<input
+                id="brush-size"
+                type="range"
+                min="2"
+                max="35"
+                value="12" /></label
+            ><label><input type="checkbox" id="paint-mirror" />Mirror</label>
+          </div>
+          <div class="paint-tools">
+            <button id="paint-fill">FILL</button
+            ><button id="paint-undo">UNDO</button
+            ><button id="paint-dropper">PICK COLOR</button
+            ><button id="paint-clear">CLEAR</button>
+          </div>
+        </div>
+        <div>
+          <canvas id="paint-preview" aria-label="3D body preview"></canvas
+          ><label
+            >Turn preview<input
+              id="preview-turn"
+              type="range"
+              min="-3.14"
+              max="3.14"
+              step=".03"
+              value=".3"
+          /></label>
+          <p>
+            Draw freely, choose a shape, and see it wrap around your body. Your
+            design is saved on this browser.
+          </p>
+        </div>
+      </div>
+      <button id="paint-save" class="primary-button">SAVE BODY</button>
+    </dialog>
     <dialog id="settings">
       <div class="modal-top">
         <h2>Settings</h2>

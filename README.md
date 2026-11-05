@@ -1,10 +1,10 @@
 # Prop Hunt
 
-A 3D multiplayer prop-hunt game that also works alone with bots. Props use a third-person camera; hunters use first-person rigged weapon viewmodels from the earlier gun game.
+A 3D camouflage-hunt game with public/private lobbies, paintable bodies and solo bot support. Props use a third-person camera; hunters use first-person rigged weapon viewmodels from the earlier gun game.
 
 ## Rules
 
-- A shared lobby fills six spots with bots. Up to 40 humans can join one server instance. Choose a preferred team in the menu; the preference is applied when teams are assigned. Joining during an active hunt spectates until the next round.
+- A shared lobby fills six spots with bots. Up to 40 humans can join one server instance. Created lobbies support 2–12 players, public discovery or private six-character invite codes, a waiting room, optional bot fill and host-controlled starts. Empty lobbies are removed; host departure transfers ownership. Choose a preferred team in the menu; the preference is applied when teams are assigned. Joining during an active hunt spectates until the next round.
 - Props get 100 HP and two decoy clones per round. They can copy nearby scenery, rotate, slightly resize and lock their position. Clones use the exact same appearance and scale as the disguise and break when shot.
 - Whistle manually or automatically every 25 seconds. Nearby hunters hear a directional sound and a brief pulse. Manual whistles have an eight-second cooldown.
 - Hunters have 180 HP. Shooting scenery costs five HP per trigger; shooting a decoy is safe. Props win by surviving or outlasting the hunters.
@@ -18,13 +18,19 @@ WASD moves, mouse looks, Space jumps, Shift sprints, Ctrl crouches, and Escape r
 | Props | Hunters |
 | --- | --- |
 | E: copy a nearby prop | LMB: fire; RMB: toggle aim |
-| Q: leave a decoy | 1–4: pistol, rifle, shotgun, sniper |
+| Q: leave a decoy | Pump shotgun only |
 | F: whistle | R: reload |
 | R: rotate | Automatic reload on an empty magazine |
 | X: lock/unlock position | Misses cost five health |
 | Z/C: smaller/larger (80–115%) | Weapon damage falls off over distance |
 
 V changes the spectator target. Mobile mode provides a movement stick, drag-to-look, and context-sensitive action buttons.
+
+## Body painting
+
+Choose Box, Round, Capsule, Cylinder or Cone from Paint Body in the menu or lobby. Press P as a prop to paint during a match; the match continues while you draw. Paint freely with a color palette, adjustable brush, mirror, fill, undo and color picking. A live 3D preview shows the design. Saving stores the drawing in this browser and shares it with members of the joined lobby. Painting is transmitted on join/change, not on every snapshot. Images are bounded PNGs up to 256×256; the editor uses 128×128.
+
+Hunters use the existing pump shotgun only. The current shotgun and courtyard are existing imported assets. They are **not** files extracted from MECCHA CHAMELEON. Steam and its asset CDN were blocked in this environment; the accessible community repository references did not provide verified original map/model downloads.
 
 ## Imported environment and models
 
@@ -42,7 +48,7 @@ npm test
 npm start
 ```
 
-The server listens on `PORT`, default 3000. `/health` reports version 9.0.0. Railway uses `railway.json`. The server simulates at 60 Hz and sends snapshots at 30 Hz. Clients predict local input, reconcile acknowledged movement and interpolate remote players. Real latency depends on the connection and server location.
+The server listens on `PORT`, default 3000. `/health` reports version 9.1.0. Railway uses `railway.json`. The server simulates at 60 Hz and sends snapshots at 30 Hz. Clients predict local input, reconcile acknowledged movement and interpolate remote players. Real latency depends on the connection and server location.
 
 Existing accounts, salted scrypt password hashes and session cookies are retained. Native login forms support browser password saving; the browser controls whether it prompts. Mount a Railway volume at `/data` and set `DATA_DIR=/data` to preserve accounts across deployments. The legacy `tag-accounts.json` filename remains for compatibility.
 

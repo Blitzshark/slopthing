@@ -1,3 +1,11 @@
+# 9.1.0 — Lobbies and body painting
+
+- Added public lobby discovery and private invite-code rooms, waiting rooms, host starts, optional bots, capacity checks, host migration and empty-room cleanup. Rooms simulate and broadcast independently.
+- Added freehand body painting with five shapes, color palette, brush sizing, fill, undo, mirror, color picking, live 3D preview and browser saves.
+- Added bounded, room-scoped appearance synchronization outside movement snapshots. Painted decoys preserve their owner's shape and design.
+- Made hunters shotgun-only using the existing rigged shotgun. Original MECCHA CHAMELEON map/model files were not imported; the existing licensed courtyard remains in use.
+- Paused background scene drawing while dialogs are open to keep painting responsive.
+
 # 9.0.0 — Prop Hunt
 
 - Replaced the impostor game with 3D prop hunt: third-person props and first-person hunters, solo or multiplayer.

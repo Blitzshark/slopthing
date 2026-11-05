@@ -23,7 +23,13 @@ function fixture() {
   a.remaining = 180;
   a.setRole(h, "hunter");
   a.setRole(p, "prop");
-  Object.assign(h, { x: 500, y: 800, frozen: false });
+  Object.assign(h, {
+    x: 500,
+    y: 800,
+    frozen: false,
+    weapon: "pistol",
+    ammo: 12,
+  });
   Object.assign(p, { x: 500, y: 600, form: "crate", scale: 1 });
   return { a, h, p };
 }
@@ -176,21 +182,21 @@ test("manual and periodic whistles have cooldowns and only reveal nearby sound c
   ticks(a, 1);
   assert.ok(p.lastWhistle >= 26);
 });
-test("reloads complete at server time and switching preserves each magazine", () => {
+test("shotgun reloads complete at server time and other weapon selections are rejected", () => {
   const { a, h, p } = fixture();
+  h.weapon = "shotgun";
+  h.ammo = 6;
   a.fire(h.id, aim(h, p));
+  assert.equal(h.ammo, 5);
   a.action(h.id, { type: "weapon", weapon: "rifle" });
-  assert.equal(h.ammo, 30);
-  a.action(h.id, { type: "weapon", weapon: "pistol" });
-  assert.equal(h.ammo, 11);
+  assert.equal(h.weapon, "shotgun");
   a.action(h.id, { type: "reload" });
   assert.ok(h.reloadUntil);
-  a.action(h.id, { type: "weapon", weapon: "sniper" });
-  assert.equal(h.weapon, "pistol");
-  ticks(a, 100);
-  assert.equal(h.ammo, 12);
+  ticks(a, 170);
+  assert.equal(h.ammo, 6);
   assert.equal(h.reloadUntil, 0);
 });
+
 test("eliminations, hunt timeout and round reset work without accounts or other humans", () => {
   const { a, h, p } = fixture();
   a.hurt(p, 100, h);
@@ -295,7 +301,7 @@ test("all restored gun-game viewmodels and browser modules are served", async (t
     assert.ok((await r.text()).length > 1000);
   }
   const health = await (await fetch(url + "/health")).json();
-  assert.equal(health.version, "9.0.0");
+  assert.equal(health.version, "9.1.0");
   assert.equal(health.game, "Prop Hunt");
 });
 test("two real clients share a lobby, select roles and exchange authoritative snapshots", async (t) => {

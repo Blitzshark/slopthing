@@ -1,3 +1,8 @@
+import {
+  BODY_DIMENSIONS,
+  BODY_SHAPES,
+  cleanAppearance,
+} from "./public/appearance.js";
 import { randomBytes } from "node:crypto";
 import {
   makeMap,
@@ -54,8 +59,9 @@ export class Arena {
       cloneCd: 0,
       whistleCd: 0,
       changeCd: 0,
-      weapon: "pistol",
-      ammo: 12,
+      bodyShape: p.appearance?.shape || null,
+      weapon: "shotgun",
+      ammo: 6,
       magazines: Object.fromEntries(
         Object.entries(WEAPONS).map(([k, w]) => [k, w.mag]),
       ),
@@ -85,6 +91,16 @@ export class Arena {
         ? data.preference
         : "auto",
       role: "prop",
+      appearance: bot
+        ? cleanAppearance({
+            shape: ["cube", "round", "capsule", "cylinder", "cone"][
+              Math.floor(this.rng() * 5)
+            ],
+            color: ["#b7ae91", "#7a826b", "#78756c", "#927252"][
+              Math.floor(this.rng() * 4)
+            ],
+          })
+        : undefined,
     };
     this.reset(p);
     this.players.set(p.id, p);
@@ -135,6 +151,8 @@ export class Arena {
   }
   setRole(p, role) {
     p.role = role;
+    p.bodyShape = p.appearance?.shape || null;
+    if (p.bodyShape) p.form = BODY_SHAPES[p.bodyShape].form;
     p.hp = p.maxHp = role === "hunter" ? 180 : 100;
     p.dead = false;
     p.spectator = false;
@@ -222,6 +240,7 @@ export class Arena {
       m.type === "weapon" &&
       p.role === "hunter" &&
       WEAPONS[m.weapon] &&
+      m.weapon === "shotgun" &&
       !p.reloadUntil
     ) {
       p.magazines[p.weapon] = p.ammo;
@@ -239,6 +258,8 @@ export class Arena {
       this.decoys.push({
         id: this.id(),
         owner: p.id,
+        bodyShape: p.bodyShape,
+        paintColor: p.appearance?.color,
         form: p.form,
         x: p.x,
         y: p.y,
@@ -262,7 +283,13 @@ export class Arena {
         Math.min(1.15, p.scale + (m.direction > 0 ? 0.05 : -0.05)),
       );
       if (
-        !solid(p.x, p.y, this.map.walls, FORMS[p.form].radius * next, this.map)
+        !solid(
+          p.x,
+          p.y,
+          this.map.walls,
+          (BODY_DIMENSIONS[p.bodyShape] || FORMS[p.form]).radius * next,
+          this.map,
+        )
       )
         p.scale = next;
     }
@@ -279,6 +306,7 @@ export class Arena {
           this.map,
         )
       ) {
+        p.bodyShape = null;
         p.form = o.form;
         p.rot = o.rot;
         p.changeCd = 3;
@@ -507,7 +535,10 @@ export class Arena {
         ) {
           const dx = q.x - p.x,
             dy = q.y - p.y,
-            h = (FORMS[q.form].height * q.scale) / 2;
+            h =
+              ((BODY_DIMENSIONS[q.bodyShape] || FORMS[q.form]).height *
+                q.scale) /
+              2;
           p.yaw = Math.atan2(-dx, -dy);
           p.pitch = Math.atan2(h + (q.z || 0) - 97, Math.hypot(dx, dy));
           if (p.shotCd <= 0 && this.time > (p.reactAt || 0)) {
@@ -630,6 +661,8 @@ export class Arena {
       pitch: p.pitch,
       rot: p.rot,
       form: p.form,
+      bodyShape: p.bodyShape,
+      paintColor: p.appearance?.color,
       scale: p.scale,
       crouched: p.crouched,
       dead: p.dead,

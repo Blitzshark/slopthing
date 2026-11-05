@@ -1,3 +1,5 @@
+import { PaintEditor } from "./paint-editor.js";
+import { BODY_SHAPES, cleanAppearance } from "./appearance.js";
 import { TICK, FORMS, WEAPONS, COLORS, makeMap, simulate } from "./shared.js";
 import { HuntView } from "./scene.js";
 import "./menu.js";
@@ -34,6 +36,7 @@ const defaults = {
   attack: "Mouse0",
   aim: "Mouse2",
   spectate: "KeyV",
+  paint: "KeyP",
 };
 const binds = { ...defaults, ...prefs.binds };
 let binding = null;
@@ -41,8 +44,18 @@ const save = () => {
   prefs.binds = binds;
   localStorage.setItem("prop-hunt-settings", JSON.stringify(prefs));
 };
+prefs.appearance = cleanAppearance(prefs.appearance);
+let joinedCode = null,
+  menuUser = null;
 const view = new HuntView($("world"), prefs);
 view.build(makeMap(31));
+const paintEditor = new PaintEditor(prefs.appearance, (value) => {
+  prefs.appearance = value;
+  save();
+  view.setAppearances([{ id: "preview", ...value }]);
+  send({ type: "appearance", ...value });
+});
+view.setAppearances([{ id: "preview", ...prefs.appearance }]);
 let ws,
   id,
   local,
@@ -80,6 +93,8 @@ const menuFocus = {
   form: "barrel",
   scale: 1,
   rot: 0,
+  bodyShape: prefs.appearance.shape,
+  paintColor: prefs.appearance.color,
 };
 let audio;
 function sound(kind, e) {
@@ -163,20 +178,54 @@ function connect() {
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.type === "menu") {
-      if (playing)
+      menuUser = m.user;
+      if (playing || joinedCode)
         send({
-          type: "join",
+          type: joinedCode && joinedCode !== "PUBLIC" ? "joinLobby" : "join",
+          code: joinedCode,
+          appearance: prefs.appearance,
           name: prefs.name,
           color: prefs.color,
           preference: prefs.preference,
         });
       else dispatchEvent(new CustomEvent("menu-state", { detail: m }));
     }
+    if (m.type === "lobbies")
+      dispatchEvent(new CustomEvent("menu-state", { detail: m }));
+    if (m.type === "lobby") {
+      joinedCode = m.code;
+      id = m.selfId;
+      playing = false;
+      local = null;
+      state = {};
+      unlock();
+      dispatchEvent(new CustomEvent("menu-state", { detail: m }));
+    }
+    if (m.type === "appearances") view.setAppearances(m.players);
     if (m.type === "error") {
+      if (joinedCode && /code not found/.test(m.message)) {
+        joinedCode = null;
+        playing = false;
+        local = null;
+        state = {};
+        unlock();
+        dispatchEvent(
+          new CustomEvent("menu-state", {
+            detail: { type: "menu", user: menuUser },
+          }),
+        );
+      }
       announce(m.message);
       dispatchEvent(new CustomEvent("menu-state", { detail: m }));
     }
     if (m.type === "welcome") {
+      playing = true;
+      joinedCode = m.lobbyCode || "PUBLIC";
+      $("room-code").hidden = joinedCode === "PUBLIC";
+      $("room-code").textContent = joinedCode;
+      dispatchEvent(
+        new CustomEvent("menu-state", { detail: { type: "playing" } }),
+      );
       id = m.id;
       map = m.map;
       view.build(map);
@@ -220,6 +269,7 @@ function receive(m) {
       smoothing.y = 0;
     }
     local = predicted;
+    if (local.dead && $("paint-dialog").open) $("paint-dialog").close();
   }
   for (const p of m.players)
     if (p.id !== id) {
@@ -308,6 +358,11 @@ function nearest() {
     )[0];
 }
 function command(code) {
+  if (code === binds.paint && local?.role === "prop") {
+    unlock();
+    paintEditor.open();
+    return;
+  }
   if (code === binds.attack) {
     shoot();
     fireHeld = true;
@@ -326,10 +381,6 @@ function command(code) {
   if (code === binds.smaller) action("scale", { direction: -1 });
   if (code === binds.larger) action("scale", { direction: 1 });
   if (code === binds.spectate && local?.dead) send({ type: "spectate" });
-  if (/^Digit[1-4]$/.test(code)) {
-    ads = false;
-    action("weapon", { weapon: Object.keys(WEAPONS)[Number(code.at(-1)) - 1] });
-  }
 }
 function label(c) {
   return c.startsWith("Key")
@@ -380,13 +431,14 @@ function hud() {
   $("reload-status").textContent = local.reloadUntil
     ? "RELOADING"
     : "R RELOAD · RMB TOGGLE AIM";
-  $("form-name").textContent = FORMS[local.form]?.name || "";
+  $("form-name").textContent =
+    BODY_SHAPES[local.bodyShape]?.name || FORMS[local.form]?.name || "";
   $("clone-count").textContent = `${local.clones} / 2`;
   $("whistle-time").textContent = Math.ceil(local.nextWhistle || 0) + "s";
   $("lock-state").textContent = local.locked ? "LOCKED" : "FREE";
   $("keys-hint").textContent = prop
-    ? `${label(binds.clone)} CLONE · ${label(binds.whistle)} WHISTLE · ${label(binds.reload)} ROTATE · ${label(binds.lock)} LOCK · ${label(binds.smaller)}/${label(binds.larger)} SIZE`
-    : `1–4 WEAPONS · ${label(binds.attack)} FIRE · ${label(binds.aim)} AIM · ${label(binds.reload)} RELOAD`;
+    ? `${label(binds.paint)} PAINT · ${label(binds.clone)} CLONE · ${label(binds.whistle)} WHISTLE · ${label(binds.reload)} ROTATE · ${label(binds.lock)} LOCK · ${label(binds.smaller)}/${label(binds.larger)} SIZE`
+    : `SHOTGUN · ${label(binds.attack)} FIRE · ${label(binds.aim)} AIM · ${label(binds.reload)} RELOAD`;
   const near = prop && !dead ? nearest() : null;
   $("interact").textContent = near
     ? `${label(binds.transform)} Become ${FORMS[near.form].name}${local.changeCd > 0 ? " · " + Math.ceil(local.changeCd) + "s" : ""}`
@@ -405,7 +457,10 @@ function hud() {
   for (const b of document.querySelectorAll("[data-prop]")) b.hidden = !prop;
   for (const b of document.querySelectorAll("[data-hunter]")) b.hidden = prop;
 }
+let lastDrawAt = 0;
 function frame(now) {
+  menuFocus.bodyShape = paintEditor.value.shape;
+  menuFocus.paintColor = paintEditor.value.color;
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   accumulator += dt;
@@ -438,22 +493,30 @@ function frame(now) {
   });
   smoothing.x *= Math.exp(-16 * dt);
   smoothing.y *= Math.exp(-16 * dt);
+  menuFocus.bodyShape = paintEditor.value.shape;
+  menuFocus.paintColor = paintEditor.value.color;
   const renderLocal =
     playing && local
       ? { ...local, x: local.x + smoothing.x, y: local.y + smoothing.y }
       : menuFocus;
   for (let i = 0; i < people.length; i++)
     if (people[i].id === id) people[i] = renderLocal;
-  view.render({
-    local: renderLocal,
-    people: playing ? people : [menuFocus],
-    state: { ...state, time },
-    yaw: playing ? yaw : -0.5,
-    pitch: playing ? pitch : -0.12,
-    dt,
-    now: now / 1000,
-    ads,
-  });
+  if (
+    !document.querySelector("dialog[open]") &&
+    (playing || now - lastDrawAt > 250)
+  ) {
+    view.render({
+      local: renderLocal,
+      people: playing ? people : [menuFocus],
+      state: { ...state, time },
+      yaw: playing ? yaw : -0.5,
+      pitch: playing ? pitch : -0.12,
+      dt,
+      now: now / 1000,
+      ads,
+    });
+    lastDrawAt = now;
+  }
   if (playing) hud();
   if (now - lastPing > 1500 && connected) {
     lastPing = now;
@@ -678,6 +741,24 @@ function apply() {
 for (const b of document.querySelectorAll(".close-button"))
   b.onclick = () => b.closest("dialog").close();
 addEventListener("menu-action", ({ detail: m }) => {
+  if (m.type === "paint") {
+    unlock();
+    paintEditor.open();
+    return;
+  }
+  if (
+    ["createLobby", "joinLobby", "listLobbies", "startLobby"].includes(m.type)
+  ) {
+    send({
+      ...m,
+      name: prefs.name,
+      color: prefs.color,
+      preference: prefs.preference,
+      appearance: prefs.appearance,
+    });
+    return;
+  }
+
   if (m.type === "settings") showSettings();
   if (m.type === "join") {
     playing = true;
@@ -686,6 +767,7 @@ addEventListener("menu-action", ({ detail: m }) => {
     fireAt = 0;
     send({
       type: "join",
+      appearance: prefs.appearance,
       name: prefs.name,
       color: prefs.color,
       preference: prefs.preference,
@@ -693,6 +775,7 @@ addEventListener("menu-action", ({ detail: m }) => {
     capture();
   }
   if (m.type === "leave") {
+    joinedCode = null;
     playing = false;
     local = null;
     state = {};
@@ -702,6 +785,11 @@ addEventListener("menu-action", ({ detail: m }) => {
     send({ type: "leave" });
   }
 });
+$("room-code").onclick = () =>
+  navigator.clipboard
+    ?.writeText(joinedCode || "")
+    .then(() => announce("Lobby code copied"))
+    .catch(() => announce(joinedCode || ""));
 addEventListener("resize", () => view.resize());
 renderKeys();
 apply();

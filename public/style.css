@@ -779,3 +779,265 @@ dialog::backdrop {
   margin-left: 18px;
   text-decoration: none;
 }
+.lobby-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 12px 0;
+}
+.lobby-actions button {
+  font-size: 9px;
+  padding: 10px 5px;
+}
+#lobby-panel {
+  position: fixed;
+  inset: 0;
+  background: #203b4bd9;
+  backdrop-filter: blur(8px);
+  z-index: 12;
+  display: grid;
+  place-items: center;
+}
+.lobby-card {
+  width: min(460px, 92vw);
+  padding: 30px;
+  background: #203a46ed;
+  border: 1px solid #bfd0b23b;
+  border-radius: 10px;
+}
+.lobby-card h1 {
+  font-size: 28px;
+  font-weight: 400;
+  margin: 13px 0;
+}
+.lobby-card p {
+  font-size: 12px;
+  color: #b7cbc1;
+}
+.lobby-card > small {
+  display: block;
+  margin: 12px 0;
+  color: #b6c9bb;
+  font-size: 9px;
+}
+#lobby-copy {
+  width: 100%;
+  background: #344c52;
+  text-align: center;
+}
+#lobby-invite-code {
+  font-size: 26px;
+  letter-spacing: 6px;
+}
+#lobby-members {
+  margin: 20px 0;
+  border-top: 1px solid #ffffff20;
+}
+#lobby-members > div {
+  padding: 11px 4px;
+  border-bottom: 1px solid #ffffff15;
+  font-size: 12px;
+}
+#lobby-leave {
+  display: block;
+  margin: 12px auto 0;
+}
+#create-lobby-dialog,
+#join-lobby-dialog {
+  width: min(460px, 94vw);
+}
+#create-lobby-form > label,
+#join-lobby-form > label {
+  display: block;
+  margin: 15px 0;
+  font-size: 12px;
+}
+#create-lobby-form > label > input:not([type="checkbox"]),
+#create-lobby-form select,
+#join-lobby-form input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+#lobby-code-input {
+  text-transform: uppercase;
+  font-size: 24px;
+  letter-spacing: 6px;
+}
+.lobby-error {
+  font-size: 12px;
+  color: #e9b58f;
+}
+#public-lobby-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 15px 0;
+  border-bottom: 1px solid #ffffff1f;
+}
+#public-lobby-list {
+  font-size: 13px;
+  color: #d3ded0;
+  min-height: 100px;
+}
+#paint-dialog {
+  width: min(850px, 96vw);
+}
+#body-shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+#body-shapes button.selected,
+.paint-tools button.selected {
+  border-color: #d3e6a5;
+  background: #506458;
+}
+.paint-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+}
+.paint-layout canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #c4d7b84d;
+  border-radius: 6px;
+  background: #c3c2ac22;
+}
+#paint-canvas {
+  touch-action: none;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+#paint-preview {
+  background: #20343d;
+}
+.paint-layout p {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #b4c6bc;
+}
+.paint-layout label {
+  display: block;
+  font-size: 11px;
+  color: #c1d2c8;
+  margin: 10px 0;
+}
+.paint-layout input[type="range"] {
+  width: 100%;
+  display: block;
+  margin-top: 8px;
+}
+#paint-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+#paint-palette button {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+}
+.paint-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.paint-tools label {
+  flex: 1;
+}
+.paint-tools button {
+  font-size: 8px;
+  padding: 9px 8px;
+}
+.paint-tools input[type="color"] {
+  padding: 2px;
+  width: 40px;
+  height: 40px;
+}
+#paint-save {
+  margin-top: 20px;
+}
+#room-code {
+  font-size: 10px !important;
+  letter-spacing: 2px;
+}
+.menu-card {
+  transform: translateY(-41%);
+}
+.menu-card h1 {
+  font-size: 52px;
+  margin: 12px 0 16px;
+}
+.menu-rule {
+  padding: 9px 0;
+}
+.menu-card p {
+  margin: 8px 0;
+}
+@media (max-width: 650px) {
+  .paint-layout {
+    grid-template-columns: 1fr;
+  }
+  .paint-layout > div:nth-child(2) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .paint-layout > div:nth-child(2) > canvas {
+    width: 45%;
+  }
+  .paint-layout > div:nth-child(2) > label {
+    width: 45%;
+  }
+  .lobby-actions button {
+    font-size: 8px;
+    padding: 8px 2px;
+  }
+  .menu-card h1 {
+    font-size: 37px;
+  }
+  .menu-card .eyebrow {
+    font-size: 8px;
+  }
+  .menu-card .menu-rule {
+    padding: 5px 0;
+  }
+}
+@media (max-height: 720px) {
+  .menu-card {
+    transform: translateY(-40%);
+  }
+  .menu-card h1 {
+    font-size: 38px;
+    margin: 8px 0;
+  }
+  .menu-card .menu-rule {
+    padding: 5px 0;
+  }
+  .lobby-actions {
+    margin: 8px 0;
+  }
+  .lobby-actions button {
+    padding: 8px 4px;
+  }
+  .menu-card > p {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .preference {
+    margin: 6px 0 10px;
+  }
+}
+
+.paint-layout canvas {
+  max-width: min(100%, 34vh);
+  margin-inline: auto;
+}

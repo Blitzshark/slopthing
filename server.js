@@ -1,3 +1,7 @@
+import { BODY_DIMENSIONS } from "./public/appearance.js";
+import { solid } from "./public/shared.js";
+import { cleanAppearance } from "./public/appearance.js";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -6,6 +10,9 @@ import { Arena } from "./arena.js";
 import { profile } from "./public/shared.js";
 import { Accounts } from "./accounts.js";
 const files = {
+  "/body-model.js": ["public/body-model.js", "text/javascript"],
+  "/appearance.js": ["public/appearance.js", "text/javascript"],
+  "/paint-editor.js": ["public/paint-editor.js", "text/javascript"],
   "/credits.html": ["public/credits.html", "text/html"],
   "/map-data.js": ["public/map-data.js", "text/javascript"],
   "/assets/maps/sponza.glb": [
@@ -55,6 +62,19 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
   const accounts = new Accounts(dataDir),
     arena = new Arena({ bots }),
     clients = new Map();
+  const lobbies = new Map();
+  lobbies.set("PUBLIC", {
+    code: "PUBLIC",
+    name: "Quick Play",
+    arena,
+    private: false,
+    managed: false,
+    started: true,
+    hostId: null,
+    maxPlayers: 40,
+    botFill: true,
+    lastRound: arena.round,
+  });
   const server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
     try {
@@ -78,7 +98,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "Prop Hunt",
-          version: "9.0.0",
+          version: "9.1.0",
           players: [...clients.values()].filter((c) => c.id).length,
         }),
       );
@@ -127,18 +147,111 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
   });
   const wss = new WebSocketServer({
     server,
-    maxPayload: 2048,
+    maxPayload: 65536,
     perMessageDeflate: false,
   });
   const send = (ws, m) => {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536)
       ws.send(JSON.stringify(m));
   };
-  const leave = (c) => {
-    if (c.id) {
-      arena.remove(c.id);
-      c.id = null;
+  const validateAppearance = (data) => {
+    const a = cleanAppearance(data);
+    if (a.paint) {
+      try {
+        const buffer = Buffer.from(a.paint.split(",")[1], "base64");
+        if (
+          buffer.length < 24 ||
+          buffer.readUInt32BE(0) !== 0x89504e47 ||
+          buffer.readUInt32BE(16) > 256 ||
+          buffer.readUInt32BE(20) > 256
+        )
+          a.paint = "";
+      } catch {
+        a.paint = "";
+      }
     }
+    return a;
+  };
+  const sendAppearances = (ws, room) =>
+    send(ws, {
+      type: "appearances",
+      players: [...room.arena.players.values()]
+        .filter((p) => !p.bot)
+        .map((p) => ({ id: p.id, ...(p.appearance || cleanAppearance()) })),
+    });
+  const roomFor = (c) => lobbies.get(c.lobbyCode || "PUBLIC");
+  const lobbyState = (ws, c, room) =>
+    send(ws, {
+      type: "lobby",
+      code: room.code,
+      name: room.name,
+      hostId: room.hostId,
+      selfId: c.id,
+      isHost: c.id === room.hostId,
+      visibility: room.private ? "private" : "public",
+      maxPlayers: room.maxPlayers,
+      botFill: room.botFill,
+      players: [...room.arena.players.values()]
+        .filter((p) => !p.bot)
+        .map((p) => ({ id: p.id, name: p.name, color: p.color })),
+    });
+  const broadcastLobby = (room) => {
+    for (const [ws, c] of clients)
+      if (c.id && c.lobbyCode === room.code) lobbyState(ws, c, room);
+  };
+  const welcome = (ws, c, room) => {
+    send(ws, {
+      type: "welcome",
+      id: c.id,
+      map: room.arena.map,
+      round: room.arena.round,
+      lobbyCode: room.code,
+      version: "9.1.0",
+    });
+    sendAppearances(ws, room);
+    send(ws, room.arena.snapshot(c.id));
+  };
+  const leave = (c) => {
+    const room = roomFor(c);
+    if (c.id && room) {
+      room.arena.remove(c.id);
+      if (room.hostId === c.id)
+        room.hostId =
+          [...room.arena.players.values()].find((p) => !p.bot)?.id || null;
+    }
+    c.id = null;
+    c.lobbyCode = null;
+    if (room?.managed) {
+      if (![...room.arena.players.values()].some((p) => !p.bot))
+        lobbies.delete(room.code);
+      else if (!room.started) broadcastLobby(room);
+    }
+  };
+  const enter = (ws, c, room, m) => {
+    const firstHuman = ![...room.arena.players.values()].some((p) => !p.bot);
+    if (!room.managed && firstHuman && room.arena.time > 0)
+      room.arena.newRound();
+    const p = room.arena.add({ ...m, name: c.user?.name || m.name });
+    p.appearance = validateAppearance(m.appearance);
+    p.bodyShape = p.appearance.shape;
+    p.form = {
+      cube: "crate",
+      round: "barrel",
+      capsule: "barrel",
+      cylinder: "barrel",
+      cone: "cone",
+    }[p.bodyShape];
+    c.id = p.id;
+    c.lobbyCode = room.code;
+    if (room.managed && !room.hostId) room.hostId = p.id;
+    if (room.started) {
+      room.arena.fillBots();
+      if (firstHuman) room.arena.assignRoles();
+      welcome(ws, c, room);
+      for (const [other, member] of clients)
+        if (other !== ws && member.lobbyCode === room.code)
+          sendAppearances(other, room);
+    } else broadcastLobby(room);
   };
   wss.on("connection", (ws, req) => {
     if (clients.size >= 80) {
@@ -164,9 +277,11 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         budget: 0,
         reset: Date.now(),
         lastProfile: 0,
+        lobbyCode: null,
+        lobbyOpAt: 0,
       };
     clients.set(ws, c);
-    send(ws, { type: "menu", user: accounts.public(user), version: "9.0.0" });
+    send(ws, { type: "menu", user: accounts.public(user), version: "9.1.0" });
     ws.on("pong", () => (c.alive = true));
     ws.on("message", (bytes) => {
       const now = Date.now();
@@ -182,37 +297,178 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
         return;
       }
       if (!m || typeof m !== "object") return;
-      if (m.type === "join") {
-        if (c.id) return;
-        if (m.mode !== undefined && m.mode !== "prop") {
-          send(ws, { type: "error", message: "Only Prop Hunt is available" });
-          return;
-        }
-        if ([...clients.values()].filter((c) => c.id).length >= 40) {
-          send(ws, { type: "error", message: "Lobby full" });
-          return;
-        }
-        if (![...arena.players.values()].some((p) => !p.bot) && arena.time > 0)
-          arena.newRound();
-        const firstHuman = ![...arena.players.values()].some((p) => !p.bot);
-        const p = arena.add({ ...m, name: user?.name || m.name });
-        c.id = p.id;
-        arena.fillBots();
-        if (firstHuman) arena.assignRoles();
+      if (m.type === "listLobbies" && now - (c.lastList || 0) > 1000) {
+        c.lastList = now;
         send(ws, {
-          type: "welcome",
-          id: p.id,
-          map: arena.map,
-          round: arena.round,
-          version: "9.0.0",
+          type: "lobbies",
+          rooms: [...lobbies.values()]
+            .filter((r) => r.managed && !r.private)
+            .map((r) => ({
+              code: r.code,
+              name: r.name,
+              players: [...r.arena.players.values()].filter((p) => !p.bot)
+                .length,
+              maxPlayers: r.maxPlayers,
+              started: r.started,
+            })),
         });
-        send(ws, arena.snapshot(p.id));
+      }
+      if (["join", "createLobby", "joinLobby"].includes(m.type)) {
+        if (c.id) {
+          send(ws, {
+            type: "error",
+            message: "Leave your current lobby first.",
+          });
+          return;
+        }
+        if (now - c.lobbyOpAt < 500) return;
+        c.lobbyOpAt = now;
+        if ([...clients.values()].filter((c) => c.id).length >= 40) {
+          send(ws, {
+            type: "error",
+            message: "Server full. Try again shortly.",
+          });
+          return;
+        }
+        if (m.type === "join") {
+          if (m.mode !== undefined && m.mode !== "prop") {
+            send(ws, { type: "error", message: "Only Prop Hunt is available" });
+            return;
+          }
+          enter(ws, c, lobbies.get("PUBLIC"), m);
+        } else if (m.type === "createLobby") {
+          if (lobbies.size >= 21) {
+            send(ws, {
+              type: "error",
+              message: "All lobby slots are busy. Try again shortly.",
+            });
+            return;
+          }
+          const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+          let code;
+          do {
+            code = [...randomBytes(6)]
+              .map((n) => alphabet[n % alphabet.length])
+              .join("");
+          } while (lobbies.has(code));
+          const name =
+            typeof m.lobbyName === "string"
+              ? m.lobbyName
+                  .replace(/[\x00-\x1f<>]/g, "")
+                  .trim()
+                  .slice(0, 28)
+              : "";
+          const room = {
+            code,
+            name: name || "Friends Lobby",
+            arena: new Arena({ bots: 0 }),
+            private: m.visibility !== "public",
+            managed: true,
+            started: false,
+            hostId: null,
+            maxPlayers: Math.max(
+              2,
+              Math.min(
+                12,
+                Math.floor(Number.isFinite(m.maxPlayers) ? m.maxPlayers : 8),
+              ),
+            ),
+            botFill: m.botFill !== false,
+            lastRound: 1,
+          };
+          lobbies.set(code, room);
+          enter(ws, c, room, m);
+        } else {
+          const code = (typeof m.code === "string" ? m.code : "")
+              .trim()
+              .toUpperCase(),
+            room = lobbies.get(code);
+          if (!room?.managed) {
+            send(ws, {
+              type: "error",
+              message: "Lobby code not found. Check the six-character code.",
+            });
+            return;
+          }
+          if (
+            [...room.arena.players.values()].filter((p) => !p.bot).length >=
+            room.maxPlayers
+          ) {
+            send(ws, { type: "error", message: "This lobby is full." });
+            return;
+          }
+          enter(ws, c, room, m);
+        }
+      }
+      if (m.type === "startLobby") {
+        const room = roomFor(c);
+        if (!room?.managed || room.started || room.hostId !== c.id) return;
+        const humans = [...room.arena.players.values()].filter(
+          (p) => !p.bot,
+        ).length;
+        if (humans < 2 && !room.botFill) {
+          send(ws, {
+            type: "error",
+            message: "Add another player or create a lobby with bots enabled.",
+          });
+          return;
+        }
+        room.arena.botTarget = room.botFill ? Math.min(6, room.maxPlayers) : 0;
+        room.arena.fillBots();
+        room.arena.newRound();
+        room.started = true;
+        room.lastRound = room.arena.round;
+        for (const [other, member] of clients)
+          if (member.id && member.lobbyCode === room.code)
+            welcome(other, member, room);
       }
       if (m.type === "leave") {
         leave(c);
         send(ws, { type: "menu", user: accounts.public(user) });
       }
-      if (c.id) {
+      if (
+        m.type === "appearance" &&
+        c.id &&
+        now - (c.lastAppearance || 0) > 500
+      ) {
+        const room = roomFor(c),
+          p = room?.arena.players.get(c.id);
+        if (p) {
+          p.appearance = validateAppearance(m);
+          if (room.started && p.role === "prop" && !p.dead) {
+            const shape = p.appearance.shape;
+            if (
+              !solid(
+                p.x,
+                p.y,
+                room.arena.map.walls,
+                BODY_DIMENSIONS[shape].radius * (p.scale || 1),
+                room.arena.map,
+              )
+            ) {
+              p.bodyShape = shape;
+              p.form = {
+                cube: "crate",
+                round: "barrel",
+                capsule: "barrel",
+                cylinder: "barrel",
+                cone: "cone",
+              }[shape];
+            } else
+              send(ws, {
+                type: "error",
+                message:
+                  "Design saved. Move away from obstacles to change body shape.",
+              });
+          }
+          c.lastAppearance = now;
+          for (const [other, member] of clients)
+            if (member.lobbyCode === room.code) sendAppearances(other, room);
+        }
+      }
+      const activeRoom = roomFor(c);
+      if (c.id && activeRoom?.started) {
+        const arena = activeRoom.arena;
         const p = arena.players.get(c.id);
         if (m.type === "input") arena.input(c.id, m);
         if (m.type === "use") arena.fire(c.id, m);
@@ -250,26 +506,35 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
   });
   let previous = performance.now(),
     acc = 0,
-    broadcast = 0,
-    lastRound = arena.round;
+    broadcast = 0;
   const loop = setInterval(() => {
     const now = performance.now();
     acc += Math.min(0.1, (now - previous) / 1000);
     previous = now;
     while (acc >= 1 / 60) {
-      if ([...arena.players.values()].some((p) => !p.bot)) arena.tick(1 / 60);
+      for (const room of lobbies.values())
+        if (
+          room.started &&
+          [...room.arena.players.values()].some((p) => !p.bot)
+        )
+          room.arena.tick(1 / 60);
       acc -= 1 / 60;
       broadcast++;
     }
     if (broadcast >= 2) {
       broadcast %= 2;
       for (const [ws, c] of clients) {
-        if (!c.id) continue;
-        if (lastRound !== arena.round)
-          send(ws, { type: "map", map: arena.map, round: arena.round });
-        send(ws, arena.snapshot(c.id));
+        const room = roomFor(c);
+        if (!c.id || !room?.started) continue;
+        if (room.lastRound !== room.arena.round)
+          send(ws, {
+            type: "map",
+            map: room.arena.map,
+            round: room.arena.round,
+          });
+        send(ws, room.arena.snapshot(c.id));
       }
-      lastRound = arena.round;
+      for (const room of lobbies.values()) room.lastRound = room.arena.round;
     }
   }, 8);
   const heartbeat = setInterval(() => {
@@ -290,7 +555,7 @@ export function createGameServer({ bots = 6, dataDir } = {}) {
       wss.close();
       server.close(resolve);
     });
-  return { server, arena, accounts, wss, close };
+  return { server, arena, lobbies, accounts, wss, close };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const game = createGameServer(),

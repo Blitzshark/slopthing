@@ -554,3 +554,272 @@ footer {
     gap: 4px;
   }
 }
+/* Duel edition: simple, rounded, readable arena-game presentation. */
+:root {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  color: #243445;
+  background: #a8dffa;
+  color-scheme: light;
+}
+button {
+  border: 2px solid #263a4e;
+  border-radius: 12px;
+  background: #f8fcff;
+  color: #243445;
+  box-shadow: 0 3px 0 #263a4e;
+  font-weight: 900;
+}
+button:hover {
+  background: #e0f3ff;
+  border-color: #263a4e;
+  transform: translateY(-1px);
+}
+button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #263a4e;
+}
+input,
+select {
+  background: #fff;
+  color: #243445;
+  border: 2px solid #c0d1dd;
+  border-radius: 8px;
+}
+input:focus {
+  border-color: #4b96dc;
+}
+#menu {
+  background: linear-gradient(90deg, #e9f6ffec, #e9f6ff80 52%, #e9f6ffd9);
+  grid-template-columns: minmax(0, 1fr) 360px;
+  padding-top: 22px;
+  padding-bottom: 22px;
+  gap: 15px;
+}
+header,
+footer {
+  color: #526d82;
+  border-color: #263a4e26;
+}
+.brand {
+  color: #263a4e;
+}
+.brand span {
+  color: #428ee0;
+}
+.eyebrow {
+  color: #426d95;
+  font-weight: 900;
+}
+.hero h1 {
+  color: #263a4e;
+}
+.hero h1 span {
+  color: #ffae4b;
+  text-shadow: 4px 4px 0 #263a4e;
+}
+.hero p {
+  color: #415e74;
+}
+.tags span {
+  border: 2px solid #24344530;
+  border-radius: 7px;
+  font-weight: 900;
+}
+.panel {
+  background: #f9fcffed;
+  border: 3px solid #263a4e;
+  border-radius: 19px;
+  box-shadow: 7px 7px 0 #263a4e35;
+  padding: 19px;
+}
+.panel-heading {
+  font-weight: 900;
+  margin-bottom: 14px;
+}
+.dot {
+  background: #56bb6a;
+}
+label {
+  color: #526d82;
+  font-weight: 900;
+}
+.or {
+  color: #526d82;
+}
+.primary {
+  background: #ffb64f;
+  border: 2px solid #263a4e;
+  color: #243445;
+}
+.primary:hover {
+  background: #ffd087;
+}
+#colors button.selected {
+  outline-color: #263a4e;
+}
+#colors {
+  margin-bottom: 15px;
+}
+#status,
+.text-button {
+  color: #526d82;
+}
+#loadout,
+#slots {
+  width: 100%;
+  padding: 9px;
+  font-size: 12px;
+}
+#slots {
+  margin-top: 6px;
+}
+.panel > button {
+  padding: 11px 14px;
+}
+.panel label {
+  margin-top: 10px;
+}
+.text-button {
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+.text-button:hover {
+  border-color: transparent;
+  background: #ddebfa;
+}
+.top {
+  color: #243445;
+  font-weight: 900;
+}
+#room {
+  color: #415e74;
+}
+#scores {
+  top: 66px;
+}
+.score {
+  color: #fff;
+  border-radius: 10px;
+  min-width: 145px;
+  padding: 12px 17px;
+}
+.health {
+  height: 5px;
+  border-radius: 5px;
+}
+#round {
+  top: 18px;
+  font-weight: 900;
+  font-size: 16px;
+}
+#weapon,
+.help {
+  color: #243445;
+  font-weight: 900;
+}
+#weapon {
+  background: #ffffffaf;
+  border: 2px solid #263a4e;
+  border-radius: 12px;
+  padding: 12px;
+}
+#settings {
+  background: #a8dffae6;
+}
+.settings-card {
+  background: #f7fbff;
+  color: #243445;
+  border: 3px solid #263a4e;
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 #263a4e40;
+}
+.settings-card p {
+  color: #526d82;
+}
+#touch button {
+  background: #ffffffe6;
+  color: #243445;
+  border: 2px solid #263a4e;
+  border-radius: 15px;
+}
+@media (max-width: 750px) {
+  #menu {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 20px;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .hero {
+    padding: 8px 0;
+  }
+  .hero p {
+    font-size: 12px;
+  }
+  .hero h1 span {
+    text-shadow: 2px 2px 0 #263a4e;
+  }
+  .score {
+    min-width: 75px;
+    padding: 8px;
+    font-size: 9px;
+  }
+  #scores {
+    top: 62px;
+  }
+  #round {
+    top: 32px;
+    font-size: 11px;
+  }
+  .help {
+    display: none;
+  }
+  #weapon {
+    padding: 8px;
+    font-size: 9px;
+  }
+  #touch button {
+    font-size: 9px;
+  }
+  #menu footer {
+    padding-top: 10px;
+  }
+}
+@media (max-height: 760px) and (min-width: 751px) {
+  #menu {
+    padding: 15px 5vw;
+    grid-template-rows: 35px 1fr 25px;
+  }
+  .panel {
+    padding: 13px 17px;
+  }
+  .panel label {
+    margin-top: 5px;
+  }
+  .panel-heading {
+    margin-bottom: 8px;
+  }
+  #colors {
+    margin: 8px 0 10px;
+  }
+  .or {
+    margin: 12px 0 8px;
+  }
+  .panel > button {
+    padding: 8px 12px;
+  }
+  .row {
+    margin: 7px 0;
+  }
+  .panel input {
+    padding: 9px;
+  }
+}
+
+#aim-mode {
+  width: 100%;
+  padding: 9px;
+  font-size: 11px;
+  margin-top: 8px;
+}

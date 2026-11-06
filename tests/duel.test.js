@@ -6,7 +6,7 @@ import { Arena } from "../arena.js";
 import { createGameServer } from "../server.js";
 import { cleanInput, MAPS } from "../public/duel-shared.js";
 test("bots fill seats and humans replace bots", () => {
-  const a = new Arena();
+  const a = new Arena({ bots: 4 });
   assert.equal(a.players.size, 4);
   a.join("a", "Human", "#abcdef");
   assert.equal(a.players.size, 4);
@@ -37,9 +37,9 @@ test("jump and double jump are edge triggered; third jump rejected", () => {
   a.step(1 / 60);
   assert.equal(p.jumps, 2);
 });
-test("guard reduces damage, knockout awards score, fallen victim respawns", () => {
-  const a = new Arena({ bots: 0 });
-  const p = a.addPlayer("a"),
+test("guard reduces damage; elimination ends round without respawning victim", () => {
+  const a = new Arena({ bots: 0 }),
+    p = a.addPlayer("a"),
     q = a.addPlayer("b");
   p.x = 400;
   q.x = 450;
@@ -51,21 +51,27 @@ test("guard reduces damage, knockout awards score, fallen victim respawns", () =
   q.inv = 0;
   q.input.guard = false;
   a.hit(q, p, 120, 500, -100);
-  assert.equal(p.score, 1);
   assert.ok(q.dead > 0);
-  for (let i = 0; i < 140; i++) a.step(1 / 60);
+  a.step(1 / 60);
+  assert.equal(a.phase, "results");
+  assert.equal(p.score, 1);
+  assert.equal(q.hp, 0);
+  for (let i = 0; i < 190; i++) a.step(1 / 60);
   assert.equal(q.hp, 100);
   assert.equal(q.dead, 0);
+  assert.equal(p.score, 1);
 });
-test("seventh knockout ends round; next round rotates map and resets score", () => {
-  const a = new Arena({ bots: 0 });
-  const p = a.addPlayer("a"),
+test("fifth round win ends match; next match resets scores and rotates map", () => {
+  const a = new Arena({ bots: 0 }),
+    p = a.addPlayer("a"),
     q = a.addPlayer("b");
-  p.score = 6;
+  p.score = 4;
   a.kill(q, p);
+  a.step(1 / 60);
   assert.equal(a.phase, "results");
+  assert.equal(a.matchOver, true);
   const map = a.mapIndex;
-  for (let i = 0; i < 370; i++) a.step(1 / 60);
+  for (let i = 0; i < 310; i++) a.step(1 / 60);
   assert.equal(a.phase, "fight");
   assert.notEqual(a.mapIndex, map);
   assert.equal(p.score, 0);
@@ -91,7 +97,7 @@ test("projectiles cannot cross platforms", () => {
 });
 test("long bot simulation remains finite on every map and changes positions", () => {
   for (let m = 0; m < 4; m++) {
-    const a = new Arena();
+    const a = new Arena({ bots: 4 });
     a.mapIndex = m;
     a.map = MAPS[m];
     for (const p of a.players.values()) a.spawn(p);
@@ -125,7 +131,7 @@ async function message(ws, type) {
   });
 }
 test("online rooms share authoritative state, keep private rooms out of browse, replace departures with bots", async () => {
-  const game = createGameServer();
+  const game = createGameServer({ bots: 4 });
   game.server.listen(0, "127.0.0.1");
   await once(game.server, "listening");
   const port = game.server.address().port;
@@ -145,6 +151,7 @@ test("online rooms share authoritative state, keep private rooms out of browse, 
         name: "One",
         roomName: "Test",
         private: true,
+        slots: 4,
       }),
     );
     const welcome = await wait;
@@ -175,5 +182,80 @@ test("online rooms share authoritative state, keep private rooms out of browse, 
     a.terminate();
     b.terminate();
     await game.close();
+  }
+});
+
+test("moving blade deals contact damage without a button press; no invisible cone hits", () => {
+  const a = new Arena({ bots: 0 });
+  a.map = { ...MAPS[0], platforms: [], hazards: [] };
+  const p = a.addPlayer("swing"),
+    q = a.addPlayer("target");
+  Object.assign(p, {
+    x: 400,
+    y: 400,
+    weapon: "sword",
+    armAngle: 0,
+    armSpeed: 5,
+    bodyAngle: 0,
+    hitTargets: {},
+  });
+  Object.assign(q, { x: 500, y: 400, inv: 0, armSpeed: 0 });
+  a.contact(p, 0);
+  assert.ok(q.hp < 100);
+  const hp = q.hp;
+  q.inv = 0;
+  a.contact(p, 0);
+  assert.equal(q.hp, hp, "same blade cannot hit every physics tick");
+  q.x = 300;
+  q.hp = 100;
+  p.hitTargets = {};
+  a.contact(p, 0);
+  assert.equal(q.hp, 100, "target behind blade is untouched");
+  q.x = 500;
+  a.map.platforms = [[450, 320, 25, 120]];
+  a.contact(p, 0);
+  assert.equal(q.hp, 100, "a wall blocks the blade");
+});
+test("opposing moving weapons clash instead of damaging their owners", () => {
+  const a = new Arena({ bots: 0 });
+  a.map = { ...MAPS[0], platforms: [] };
+  const p = a.addPlayer("a"),
+    q = a.addPlayer("b");
+  Object.assign(p, {
+    x: 400,
+    y: 400,
+    weapon: "sword",
+    armAngle: 0,
+    armSpeed: 5,
+    bodyAngle: 0,
+    hitTargets: {},
+  });
+  Object.assign(q, {
+    x: 550,
+    y: 400,
+    weapon: "sword",
+    armAngle: Math.PI,
+    armSpeed: 5,
+    bodyAngle: 0,
+    inv: 0,
+  });
+  a.contact(p, 0);
+  assert.equal(q.hp, 100);
+  assert.ok(p.armSpeed < 0 && q.armSpeed < 0);
+  assert.equal(a.events.at(-1).type, "block");
+});
+test("knockout skeleton remains connected and finite while falling and landing", async () => {
+  const { Puppet, BONES } = await import("../public/duel-physics.js");
+  const p = new Puppet(500, 300, "#ff0000", 270, -180);
+  for (let i = 0; i < 240; i++) p.step(1 / 120, [[100, 700, 1200, 60]]);
+  for (const point of p.points)
+    assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y));
+  for (let i = 0; i < BONES.length; i++) {
+    const [a, b] = BONES[i],
+      d = Math.hypot(
+        p.points[a].x - p.points[b].x,
+        p.points[a].y - p.points[b].y,
+      );
+    assert.ok(Math.abs(d - p.lengths[i]) < 8, "bones keep their rest length");
   }
 });

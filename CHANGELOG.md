@@ -1,3 +1,12 @@
+# 10.1.0 — Duel Edition
+
+- Replace the knockout race with last-standing elimination rounds and first-to-five matches.
+- Add authoritative spring-driven weapon/body angles, swept blade contact damage, and weapon clashes.
+- Add connected Verlet limbs during play and whole-body ragdoll knockouts.
+- Add slower heavy weapons, axe and flail, chosen starting weapons, and classic movement-based aim with automatic ranged fire.
+- Default to 1v1 Quick Play; offer two/four-fighter custom rooms and overflow matchmaking.
+- Replace neon arenas with four bright, outlined landscapes, including slippery ice.
+
 # 10.0.0 — Stickshift
 
 - Replace Camouflage Hunt with an original 2D online stickman arena fighter.

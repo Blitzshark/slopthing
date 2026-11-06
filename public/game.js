@@ -1,3 +1,4 @@
+import { Puppet, BONES, blade } from "./duel-physics.js";
 import {
   W,
   H,
@@ -20,6 +21,12 @@ for (const k of Object.keys(binds))
   if (typeof saved.binds?.[k] === "string") binds[k] = saved.binds[k];
 $("name").value = saved.name || "Player";
 $("sound").checked = saved.sound !== false;
+if (
+  saved.loadout &&
+  ["random", ...Object.keys(WEAPONS)].includes(saved.loadout)
+)
+  $("loadout").value = saved.loadout;
+if (saved.aimMode === "mouse") $("aim-mode").value = "mouse";
 let ws,
   me = null,
   state = null,
@@ -50,6 +57,8 @@ function save() {
         color,
         binds,
         sound: $("sound").checked,
+        loadout: $("loadout").value,
+        aimMode: $("aim-mode").value,
       }),
     );
   } catch {}
@@ -120,7 +129,7 @@ function connect() {
       list.replaceChildren();
       for (const r of m.rooms) {
         const b = document.createElement("button");
-        b.textContent = `${r.name} · ${r.players}/4 PLAYERS →`;
+        b.textContent = `${r.name} · ${r.players}/${r.capacity} PLAYERS →`;
         b.onclick = () => join(r.code);
         list.append(b);
       }
@@ -149,7 +158,12 @@ function beep(freq, duration = 0.08, type = "sine", volume = 0.035) {
   o.start();
   o.stop(audio.currentTime + duration);
 }
-const identity = () => ({ name: $("name").value.trim() || "Player", color });
+const identity = () => ({
+  name: $("name").value.trim() || "Player",
+  color,
+  weapon: $("loadout").value,
+  classic: $("aim-mode").value === "classic",
+});
 function join(code) {
   initAudio();
   send({ type: "join", code, ...identity() });
@@ -167,6 +181,7 @@ $("create").onclick = () => {
     ...identity(),
     roomName: $("room-name").value,
     private: $("visibility").value === "private",
+    slots: Number($("slots").value),
   });
 };
 $("browse").onclick = () => send({ type: "list" });
@@ -199,7 +214,7 @@ const labels = {
   right: "Move right",
   jump: "Jump / double jump",
   drop: "Drop through platform",
-  attack: "Attack",
+  attack: "Weapon skill",
   guard: "Block",
   dash: "Dash",
   swap: "Pick up weapon",
@@ -329,15 +344,16 @@ setInterval(() => {
     input.jump ||= held.has("ArrowUp");
     input.drop ||= held.has("ArrowDown");
   }
-  input.aim = matchMedia("(pointer: coarse)").matches
-    ? input.left
-      ? Math.PI
-      : input.right
-        ? 0
-        : p.face < 0
-          ? Math.PI
-          : 0
-    : Math.atan2(mouse.y - p.y, mouse.x - p.x);
+  input.aim =
+    $("aim-mode").value === "classic" || matchMedia("(pointer: coarse)").matches
+      ? input.left
+        ? Math.PI
+        : input.right
+          ? 0
+          : p.face < 0
+            ? Math.PI
+            : 0
+      : Math.atan2(mouse.y - p.y, mouse.x - p.x);
   send({ type: "input", input });
 }, 1000 / 60);
 setInterval(() => send({ type: "ping", at: Date.now() }), 2000);
@@ -377,7 +393,7 @@ function updateHud() {
   const p = state.players.find((p) => p.id === me);
   $("weapon").textContent =
     p?.dead > 0
-      ? "BACK IN " + p.dead.toFixed(1) + "s"
+      ? "SPECTATING · NEXT ROUND SOON"
       : p
         ? WEAPONS[p.weapon].name.toUpperCase() +
           " / " +
@@ -386,6 +402,10 @@ function updateHud() {
         : "";
 }
 function effect(e) {
+  if (e.type === "round") {
+    ragdolls = [];
+    drawPlayers.clear();
+  }
   if (e.type === "hit") {
     burst(e.x, e.y, e.color, 16, 210);
     floats.push({ x: e.x, y: e.y - 45, text: String(e.damage), life: 0.7 });
@@ -393,19 +413,8 @@ function effect(e) {
   }
   if (e.type === "ko") {
     burst(e.x, e.y, e.color, 35, 400);
-    for (let i = 0; i < 6; i++)
-      ragdolls.push({
-        x: e.x,
-        y: e.y - 12,
-        vx: (Math.random() - 0.5) * 450 + (e.vx || 0) * 0.4,
-        vy: -Math.random() * 420,
-        angle: Math.random() * 6,
-        spin: (Math.random() - 0.5) * 15,
-        life: 2.1,
-        color: e.color,
-        len: i === 0 ? 20 : 32,
-        head: i === 0,
-      });
+    /*connected knockout skeleton*/
+    ragdolls.push(new Puppet(e.x, e.y, e.color, e.vx || 0, (e.vy || 0) - 130));
     beep(85, 0.3, "sawtooth", 0.02);
   }
   if (e.type === "swing")
@@ -454,6 +463,32 @@ function weapon(kind, x, y, a, active = 0) {
     ctx.lineTo(w.reach - 20, -7);
     ctx.lineTo(w.reach - 20, 7);
     ctx.fill();
+  } else if (kind === "axe") {
+    line(-10, 0, 72, 0, "#885735", 8);
+    ctx.fillStyle = w.color;
+    ctx.beginPath();
+    ctx.moveTo(57, -33);
+    ctx.quadraticCurveTo(110, -30, 94, 18);
+    ctx.lineTo(61, 7);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === "flail") {
+    line(-12, 0, 30, 0, "#885735", 8);
+    line(30, 0, 92, 0, "#536678", 3);
+    ctx.fillStyle = w.color;
+    ctx.strokeStyle = "#243445";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8,
+        r = i % 2 ? 15 : 23;
+      const x = 96 + Math.cos(a) * r,
+        y = Math.sin(a) * r;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   } else if (kind === "hammer") {
     line(0, 0, 58, 0, "#a9b3c4", 7);
     ctx.fillStyle = w.color;
@@ -485,94 +520,114 @@ function weapon(kind, x, y, a, active = 0) {
   }
   ctx.restore();
 }
+function drawPuppet(puppet, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const points = puppet.points;
+  for (const width of [14, 9]) {
+    const c = width === 14 ? "#243445" : puppet.color;
+    for (const [a, b] of BONES) {
+      if (a === 0) continue;
+      line(points[a].x, points[a].y, points[b].x, points[b].y, c, width);
+    }
+  }
+  const head = points[0];
+  ctx.fillStyle = "#243445";
+  ctx.beginPath();
+  ctx.arc(head.x, head.y, 19, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = puppet.color;
+  ctx.beginPath();
+  ctx.arc(head.x, head.y, 15, 0, 7);
+  ctx.fill();
+  ctx.restore();
+}
 function fighter(p, t, dt) {
   let d = drawPlayers.get(p.id);
   if (!d) {
-    d = { x: p.x, y: p.y };
+    d = { x: p.x, y: p.y, puppet: new Puppet(p.x, p.y, p.color) };
     drawPlayers.set(p.id, d);
   }
-  const elapsed = Math.min(0.07, (performance.now() - packetAt) / 1000);
-  const targetX = p.x + p.vx * elapsed,
-    targetY = p.y + p.vy * elapsed;
-  const f = 1 - Math.exp(-28 * dt);
-  if (Math.hypot(d.x - targetX, d.y - targetY) > 180) {
-    d.x = targetX;
-    d.y = targetY;
-  } else {
-    d.x += (targetX - d.x) * f;
-    d.y += (targetY - d.y) * f;
+  if (p.dead > 0) {
+    d.wasDead = true;
+    return;
   }
-  if (p.dead > 0) return;
+  const elapsed = Math.min(0.06, (performance.now() - packetAt) / 1000),
+    tx = p.x + p.vx * elapsed,
+    ty = p.y + p.vy * elapsed;
+  if (d.wasDead || Math.hypot(d.x - tx, d.y - ty) > 180) {
+    d.x = tx;
+    d.y = ty;
+    d.puppet = new Puppet(tx, ty, p.color);
+    d.wasDead = false;
+  }
+  const f = 1 - Math.exp(-30 * dt);
+  d.x += (tx - d.x) * f;
+  d.y += (ty - d.y) * f;
   const x = d.x,
     y = d.y,
-    walk = Math.sin(t * 13) * Math.min(1, Math.abs(p.vx) / 260),
-    swing = Math.max(0, 1 - (state.time - (p.attackAt ?? -9)) / 0.24),
-    aim =
-      p.id === me && !matchMedia("(pointer: coarse)").matches
-        ? Math.atan2(mouse.y - y, mouse.x - x)
-        : (p.aim ?? (p.face < 0 ? Math.PI : 0));
-  ctx.save();
-  ctx.globalAlpha = p.inv > 0 ? 0.55 + Math.sin(t * 30) * 0.2 : 1;
-  ctx.shadowColor = p.color;
-  ctx.shadowBlur = 10;
-  const c = p.color,
-    hipY = y + 5,
-    headY = y - 43;
-  line(x, y - 24, x + Math.sin(p.vx * 0.001) * 5, hipY, c, 11);
-  line(x, hipY, x - 14 - walk * 12, y + 29, c, 9);
-  line(x, hipY, x + 14 + walk * 12, y + 29, c, 9);
-  line(x - 14 - walk * 12, y + 29, x - 20 - walk * 16, y + 39, c, 8);
-  line(x + 14 + walk * 12, y + 29, x + 23 + walk * 16, y + 39, c, 8);
-  ctx.fillStyle = c;
-  ctx.beginPath();
-  ctx.arc(x, headY, 15, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#102334";
-  ctx.beginPath();
-  ctx.arc(x + p.face * 6, headY - 1, 2.3, 0, 7);
-  ctx.fill();
-  const a = aim + (p.face > 0 ? -1 : 1) * swing * 0.95,
-    handX = x + Math.cos(a) * 32,
-    handY = y - 18 + Math.sin(a) * 32;
-  line(x, y - 21, handX, handY, c, 8);
-  line(x, y - 21, x - p.face * 21, y - 1 + walk * 5, c, 8);
-  weapon(p.weapon, handX, handY, a, swing);
+    angle = p.bodyAngle || 0,
+    pose = { ...p, x, y },
+    segment = blade(pose),
+    swing = Math.max(0, 1 - (state.time - (p.attackAt ?? -9)) / 0.3);
+  const walk = Math.sin(t * 11) * Math.min(1, Math.abs(p.vx) / 240),
+    chest = { x: x + Math.sin(angle) * 23, y: y - Math.cos(angle) * 23 };
+  const anchors = {
+    0: { x: chest.x + Math.sin(angle) * 26, y: chest.y - Math.cos(angle) * 26 },
+    1: chest,
+    2: { x, y: y + 6 },
+    6: segment.start,
+  };
+  if (p.ground) {
+    anchors[8] = { x: x - 18 - walk * 14, y: y + 49 - Math.max(0, walk) * 12 };
+    anchors[10] = {
+      x: x + 18 + walk * 14,
+      y: y + 49 - Math.max(0, -walk) * 12,
+    };
+  }
+  d.puppet.color = p.color;
+  d.puppet.step(dt, MAPS[state.mapIndex].platforms, anchors);
+  drawPuppet(d.puppet, p.inv > 0 ? 0.6 + Math.sin(t * 24) * 0.2 : 1);
+  weapon(
+    p.weapon,
+    segment.start.x,
+    segment.start.y,
+    p.armAngle ?? p.aim ?? 0,
+    swing,
+  );
   if (swing && !WEAPONS[p.weapon].projectile) {
+    ctx.save();
+    ctx.globalAlpha = 0.2;
     ctx.strokeStyle = WEAPONS[p.weapon].color;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 14;
     ctx.beginPath();
-    ctx.arc(x, y - 18, 85, a - 0.65, a + 0.5);
+    ctx.arc(
+      chest.x,
+      chest.y,
+      WEAPONS[p.weapon].reach + 30,
+      (p.armAngle || 0) - 0.8,
+      p.armAngle || 0,
+    );
     ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
   if (p.guard) {
-    ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = "#b5edff";
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#ffffffcc";
+    ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(
       x,
-      y - 12,
-      48,
+      y - 17,
+      60,
       p.face > 0 ? -1.25 : Math.PI - 1.25,
       p.face > 0 ? 1.25 : Math.PI + 1.25,
     );
     ctx.stroke();
   }
-  ctx.restore();
   ctx.textAlign = "center";
-  ctx.fillStyle = p.id === me ? "#ffffff" : "#a5b6c9";
-  ctx.font = "11px Arial";
-  ctx.fillText(p.id === me ? "YOU" : p.name, x, y - 73);
-  if (p.id === me) {
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    ctx.moveTo(x - 5, y - 89);
-    ctx.lineTo(x + 5, y - 89);
-    ctx.lineTo(x, y - 83);
-    ctx.fill();
-  }
+  ctx.fillStyle = "#243445";
+  ctx.font = "bold 15px Arial";
+  ctx.fillText(p.id === me ? "YOU" : p.name, x, y - 92);
 }
 function render(now) {
   const dt = Math.min(0.04, (now - previous) / 1000);
@@ -596,40 +651,32 @@ function render(now) {
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
   const map = MAPS[state?.mapIndex ?? 0];
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, map.theme);
-  bg.addColorStop(1, "#0b1422");
-  ctx.fillStyle = bg;
+  ctx.fillStyle = map.theme;
   ctx.fillRect(0, 0, W, H);
-  ctx.save();
-  ctx.globalAlpha = 0.08;
-  ctx.strokeStyle = map.accent;
-  ctx.lineWidth = 1;
-  for (let x = 0; x < W; x += 60) {
+  // Layered, flat landscape: high contrast silhouettes rather than a shooter HUD.
+  ctx.fillStyle = "#ffffff78";
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 330 + t * 9) % 1700) - 120,
+      y = 100 + (i % 3) * 85;
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
+    ctx.ellipse(x, y, 85, 25, 0, 0, 7);
+    ctx.ellipse(x + 55, y + 6, 65, 20, 0, 0, 7);
+    ctx.fill();
   }
-  for (let y = 0; y < H; y += 60) {
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.fillStyle = layer ? "#4a737b20" : "#ffffff30";
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
+    ctx.moveTo(0, H);
+    for (let x = -100; x < W + 150; x += 150)
+      ctx.lineTo(x, 610 - layer * 160 + Math.sin(x * 0.007 + layer) * 75);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
   }
-  ctx.restore();
-  for (let i = 0; i < 22; i++) {
-    const x = (i * 123.7) % W,
-      y = 190 + ((i * 77.3) % 450);
-    ctx.fillStyle = "#142336";
-    ctx.fillRect(x, y, 50 + (i % 4) * 18, H - y);
-    ctx.fillStyle = map.accent + "12";
-    for (let j = 0; j < 7; j++) ctx.fillRect(x + 8, y + 15 + j * 30, 5, 9);
-  }
-  ctx.textAlign = "left";
-  ctx.font = "900 155px Arial";
-  ctx.fillStyle = map.accent + "08";
-  ctx.fillText(map.name.toUpperCase(), 80, 220);
+  ctx.textAlign = "center";
+  ctx.font = "bold 22px Arial";
+  ctx.fillStyle = "#24344550";
+  ctx.fillText(map.name.toUpperCase(), W / 2, 170);
   for (const h of map.hazards) {
     ctx.fillStyle = "#ff6d5744";
     ctx.fillRect(...h);
@@ -643,17 +690,18 @@ function render(now) {
     }
   }
   for (const p of map.platforms) {
-    ctx.fillStyle = "#0b1420";
-    ctx.fillRect(p[0] + 8, p[1] + 12, p[2], p[3]);
-    ctx.fillStyle = "#25394a";
-    ctx.fillRect(...p);
+    ctx.fillStyle = "#243445";
+    ctx.fillRect(p[0] - 3, p[1] - 3, p[2] + 6, p[3] + 6);
     ctx.fillStyle = map.accent;
-    ctx.fillRect(p[0], p[1], p[2], 3);
-    ctx.fillStyle = "#ffffff09";
-    ctx.fillRect(p[0], p[1] + 5, p[2], 6);
-    for (let x = p[0] + 12; x < p[0] + p[2]; x += 45) {
-      ctx.fillStyle = "#ffffff0c";
-      ctx.fillRect(x, p[1] + 15, 16, 3);
+    ctx.fillRect(...p);
+    ctx.fillStyle = "#ffffff70";
+    ctx.fillRect(p[0], p[1], p[2], 8);
+    ctx.fillStyle = "#00000015";
+    ctx.fillRect(p[0], p[1] + p[3] - 12, p[2], 12);
+    if (p[3] > 60) {
+      ctx.fillStyle = "#00000012";
+      for (let x = p[0] + 20; x < p[0] + p[2]; x += 65)
+        ctx.fillRect(x, p[1] + 35, 20, 8);
     }
   }
   if (state && inGame) {
@@ -670,7 +718,7 @@ function render(now) {
       ctx.scale(0.55, 0.55);
       weapon(item.weapon, -20, 0, -0.35);
       ctx.restore();
-      ctx.fillStyle = "#adc1cc";
+      ctx.fillStyle = "#243445";
       ctx.textAlign = "center";
       ctx.font = "10px Arial";
       ctx.fillText(
@@ -701,7 +749,11 @@ function render(now) {
       ctx.textAlign = "center";
       ctx.fillStyle = "#b6fa72";
       ctx.font = "12px Arial";
-      ctx.fillText("ROUND COMPLETE", W / 2, 315);
+      ctx.fillText(
+        state.matchOver ? "MATCH COMPLETE" : "ROUND COMPLETE",
+        W / 2,
+        315,
+      );
       ctx.fillStyle = "#fff";
       ctx.font = "900 55px Arial";
       ctx.fillText(
@@ -714,7 +766,7 @@ function render(now) {
       ctx.fillText(
         "Next arena in " +
           Math.max(1, Math.ceil(state.resultTime)) +
-          " · first to 7 knockouts",
+          " · first to 5 round wins",
         W / 2,
         450,
       );
@@ -749,35 +801,8 @@ function render(now) {
   particles = particles.filter((p) => p.life > 0);
   for (const r of ragdolls) {
     r.life -= dt;
-    r.x += r.vx * dt;
-    const oldY = r.y;
-    r.y += r.vy * dt;
-    r.vy += 1100 * dt;
-    for (const a of map.platforms)
-      if (
-        r.x > a[0] &&
-        r.x < a[0] + a[2] &&
-        oldY <= a[1] - 7 &&
-        r.y >= a[1] - 7 &&
-        r.vy > 0
-      ) {
-        r.y = a[1] - 7;
-        r.vy *= -0.4;
-        r.vx *= 0.7;
-        r.spin *= 0.65;
-      }
-    r.angle += r.spin * dt;
-    ctx.save();
-    ctx.translate(r.x, r.y);
-    ctx.rotate(r.angle);
-    ctx.globalAlpha = Math.min(1, r.life);
-    if (r.head) {
-      ctx.fillStyle = r.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, 7);
-      ctx.fill();
-    } else line(-r.len / 2, 0, r.len / 2, 0, r.color, 9);
-    ctx.restore();
+    r.step(dt, map.platforms);
+    drawPuppet(r, Math.min(1, r.life));
   }
   ragdolls = ragdolls.filter((r) => r.life > 0);
   for (const f of floats) {

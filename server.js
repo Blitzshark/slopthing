@@ -4,16 +4,22 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { Arena } from "./arena.js";
-import { cleanInput } from "./public/duel-shared.js";
-export function createGameServer({ bots = 4 } = {}) {
+import { cleanInput, WEAPONS } from "./public/duel-shared.js";
+export function createGameServer({ bots = 2 } = {}) {
   const rooms = new Map(),
     clients = new Map();
-  const makeRoom = (code, name, privateRoom = false) => {
+  const makeRoom = (
+    code,
+    name,
+    privateRoom = false,
+    slots = Math.max(2, bots),
+  ) => {
     const r = {
       code,
       name,
       private: privateRoom,
-      arena: new Arena({ bots }),
+      arena: new Arena({ bots: slots }),
+      capacity: slots,
       clients: new Set(),
     };
     rooms.set(code, r);
@@ -28,7 +34,7 @@ export function createGameServer({ bots = 4 } = {}) {
         JSON.stringify({
           ok: true,
           game: "Stickshift",
-          version: "10.0.0",
+          version: "10.1.0",
           players: clients.size,
         }),
       );
@@ -36,6 +42,7 @@ export function createGameServer({ bots = 4 } = {}) {
     const routes = {
       "/": ["index.html", "text/html"],
       "/game.js": ["game.js", "text/javascript"],
+      "/duel-physics.js": ["duel-physics.js", "text/javascript"],
       "/duel-shared.js": ["duel-shared.js", "text/javascript"],
       "/style.css": ["style.css", "text/css"],
     };
@@ -83,12 +90,17 @@ export function createGameServer({ bots = 4 } = {}) {
   function join(ws, room, m) {
     const c = clients.get(ws);
     if (!room) return send(ws, { type: "error", message: "Room not found." });
-    if (room.clients.size >= 4 && c.room !== room)
+    if (room.clients.size >= room.capacity && c.room !== room)
       return send(ws, { type: "error", message: "This room is full." });
     leave(ws);
     c.room = room;
     room.clients.add(ws);
-    room.arena.join(c.id, m.name, m.color);
+    const player = room.arena.join(c.id, m.name, m.color);
+    player.classic = m.classic !== false;
+    if (Object.hasOwn(WEAPONS, m.weapon)) {
+      player.loadout = m.weapon;
+      player.weapon = m.weapon;
+    }
     send(ws, { type: "welcome", id: c.id, code: room.code, name: room.name });
     send(ws, { type: "state", ...room.arena.snapshot() });
   }
@@ -120,6 +132,9 @@ export function createGameServer({ bots = 4 } = {}) {
       }
       if (!m || typeof m !== "object") return;
       c.last = now;
+      for (const key of ["name", "color", "roomName", "code", "weapon"])
+        if (m[key] !== undefined && typeof m[key] !== "string")
+          m[key] = undefined;
       switch (m.type) {
         case "list":
           send(ws, {
@@ -130,11 +145,26 @@ export function createGameServer({ bots = 4 } = {}) {
                 code: r.code,
                 name: r.name,
                 players: r.clients.size,
+                capacity: r.capacity,
               })),
           });
           break;
         case "join":
-          join(ws, rooms.get(String(m.code || "PUBLIC").toUpperCase()), m);
+          {
+            let code = String(m.code || "PUBLIC").toUpperCase();
+            let room = rooms.get(code);
+            if (code === "PUBLIC" && room.clients.size >= room.capacity) {
+              room =
+                [...rooms.values()].find(
+                  (r) => r.name === "Quick Play" && r.clients.size < r.capacity,
+                ) ||
+                makeRoom(
+                  randomBytes(3).toString("hex").toUpperCase(),
+                  "Quick Play",
+                );
+            }
+            join(ws, room, m);
+          }
           break;
         case "create":
           if (c.room?.clients.size === 1 && c.room.code !== "PUBLIC") leave(ws);
@@ -151,6 +181,7 @@ export function createGameServer({ bots = 4 } = {}) {
                 .replace(/[<>\x00-\x1f]/g, "")
                 .slice(0, 28),
               !!m.private,
+              m.slots === 4 ? 4 : 2,
             ),
             m,
           );

@@ -1,4 +1,10 @@
 import {
+  updateWeapon,
+  blade,
+  segmentDistance,
+  angleDelta,
+} from "./public/duel-physics.js";
+import {
   W,
   H,
   R,
@@ -10,7 +16,7 @@ import {
 } from "./public/duel-shared.js";
 const names = ["Rook", "Juno", "Echo", "Moss"];
 export class Arena {
-  constructor({ bots = 4, random = Math.random } = {}) {
+  constructor({ bots = 2, random = Math.random } = {}) {
     this.random = random;
     this.players = new Map();
     this.botCount = bots;
@@ -24,7 +30,9 @@ export class Arena {
     this.fillBots();
   }
   randWeapon() {
-    return Object.keys(WEAPONS)[Math.floor(this.random() * 6)];
+    return Object.keys(WEAPONS)[
+      Math.floor(this.random() * Object.keys(WEAPONS).length)
+    ];
   }
   emit(type, data = {}) {
     this.events.push({ id: ++this.serial, type, ...data });
@@ -37,21 +45,22 @@ export class Arena {
         ? Math.floor(this.random() * MAPS.length)
         : (this.mapIndex + 1 + Math.floor(this.random() * 3)) % MAPS.length;
     this.map = MAPS[this.mapIndex];
-    this.remaining = 150;
+    this.remaining = 75;
+    if (this.matchOver) {
+      for (const p of this.players.values()) p.score = 0;
+      this.matchOver = false;
+    }
     this.phase = "fight";
     this.winner = null;
     this.projectiles = [];
-    this.pickups = this.map.platforms
-      .slice(0, 4)
-      .map((p, i) => ({
-        id: i,
-        x: p[0] + p[2] / 2,
-        y: p[1] - 36,
-        weapon: this.randWeapon(),
-        ready: 0,
-      }));
+    this.pickups = this.map.platforms.slice(0, 4).map((p, i) => ({
+      id: i,
+      x: p[0] + p[2] / 2,
+      y: p[1] - 36,
+      weapon: this.randWeapon(),
+      ready: 0,
+    }));
     for (const p of this.players.values()) {
-      p.score = 0;
       this.spawn(p);
     }
     this.emit("round", { map: this.map.name });
@@ -61,12 +70,13 @@ export class Arena {
     const p = {
       id,
       name:
-        String(name)
+        (typeof name === "string" ? name : "Player")
           .replace(/[<>\x00-\x1f]/g, "")
           .slice(0, 18) || "Player",
-      color: /^#[\da-f]{6}$/i.test(color)
-        ? color
-        : COLORS[this.players.size % 6],
+      color:
+        typeof color === "string" && /^#[\da-f]{6}$/i.test(color)
+          ? color
+          : COLORS[this.players.size % 6],
       bot,
       score: 0,
       input: cleanInput(),
@@ -95,12 +105,21 @@ export class Arena {
       hp: 100,
       dead: 0,
       inv: 1.3,
-      weapon: this.randWeapon(),
+      weapon: Object.hasOwn(WEAPONS, p.loadout) ? p.loadout : this.randWeapon(),
       cooldown: 0.4,
       ground: false,
       jumps: 0,
       hitBy: null,
       energy: 100,
+      bodyAngle: 0,
+      bodySpin: 0,
+      armAngle: s[0] < W / 2 ? 0 : Math.PI,
+      armSpeed: 0,
+      hitTargets: {},
+      hurtUntil: 0,
+      dashCd: 0,
+      face: s[0] < W / 2 ? 1 : -1,
+      lastInput: cleanInput(),
     });
   }
   fillBots() {
@@ -181,6 +200,8 @@ export class Arena {
       target.energy = Math.max(0, target.energy - 22);
       this.emit("block", { x: target.x, y: target.y });
     }
+    target.bodySpin = clamp((target.bodySpin || 0) + kx * 0.012, -18, 18);
+    target.hurtUntil = this.time + 0.35;
     target.hp -= damage;
     target.vx += kx;
     target.vy += ky;
@@ -197,7 +218,7 @@ export class Arena {
   }
   kill(p, owner) {
     if (p.dead) return;
-    p.dead = 2.2;
+    p.dead = 999;
     this.emit("ko", {
       x: p.x,
       y: p.y,
@@ -206,22 +227,20 @@ export class Arena {
       vy: p.vy,
       name: p.name,
     });
-    if (owner && owner !== p) {
-      owner.score++;
-      if (owner.score >= 7) this.finish(owner);
-    }
     p.hp = 0;
   }
   finish(winner) {
     if (this.phase !== "fight") return;
     this.phase = "results";
-    this.resultTime = 6;
+    if (winner) winner.score++;
+    this.matchOver = !!winner && winner.score >= 5;
+    this.resultTime = this.matchOver ? 5 : 3;
     this.winner = winner?.name ?? "Draw";
     this.emit("win", { name: this.winner });
   }
   attack(p) {
     const w = WEAPONS[p.weapon],
-      a = p.input.aim;
+      a = p.armAngle ?? p.input.aim;
     p.cooldown = w.cooldown;
     p.attackAt = this.time;
     p.face = Math.cos(a) >= 0 ? 1 : -1;
@@ -245,24 +264,62 @@ export class Arena {
       });
       return;
     }
+    p.armSpeed += p.face * (w.heavy ? 13 : 18);
+    p.vx += Math.cos(p.input.aim) * (w.heavy ? 100 : 160);
+    if (p.weapon === "hammer" && !p.ground) p.vy += 270;
+  }
+  contact(p, oldAngle) {
+    const w = WEAPONS[p.weapon];
+    if (w.projectile || p.input.guard) return;
+    const angularSpeed = Math.abs(p.armSpeed || 0);
+    if (angularSpeed < 0.7 && Math.abs(p.vx) < 80) return;
+    p.hitTargets ??= {};
+    // Sample the swept blade, including movement through the target between snapshots.
+    const delta = angleDelta(p.armAngle, oldAngle),
+      steps = Math.max(2, Math.ceil(Math.abs(delta) / 0.1));
     for (const q of this.players.values()) {
-      const dx = q.x - p.x,
-        dy = q.y - p.y,
-        dist = Math.hypot(dx, dy);
       if (
-        dist < w.reach + R &&
-        Math.cos(Math.atan2(dy, dx) - a) > 0.25 &&
-        !this.wallBetween(p, q)
+        q === p ||
+        q.dead ||
+        q.inv > 0 ||
+        (p.hitTargets[q.id] || 0) > this.time
       )
+        continue;
+      for (let n = 0; n <= steps; n++) {
+        const segment = blade(p, oldAngle + (delta * n) / steps);
+        if (
+          segmentDistance({ x: q.x, y: q.y - 15 }, segment.start, segment.end) >
+            36 ||
+          this.wallBetween(segment.start, { x: q.x, y: q.y - 15 })
+        )
+          continue;
+        const enemyBlade = blade(q);
+        if (
+          !WEAPONS[q.weapon].projectile &&
+          Math.abs(q.armSpeed || 0) > 1 &&
+          segmentDistance(segment.end, enemyBlade.start, enemyBlade.end) < 24
+        ) {
+          p.armSpeed *= -0.55;
+          q.armSpeed *= -0.55;
+          this.emit("block", { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - 20 });
+          p.hitTargets[q.id] = this.time + 0.3;
+          break;
+        }
+        const power = clamp(0.65 + angularSpeed * 0.045, 0.7, 1.45),
+          side = Math.sign(q.x - p.x) || p.face;
         this.hit(
           q,
           p,
-          w.damage,
-          Math.cos(a) * w.knock,
-          -220 + Math.sin(a) * w.knock * 0.35,
+          w.damage * power,
+          side * w.knock * power,
+          -180 - Math.min(240, angularSpeed * 12),
         );
+        p.hitTargets[q.id] = this.time + 0.45;
+        break;
+      }
     }
   }
+
   wallBetween(a, b) {
     return this.map.platforms.some((p) => {
       let near = 0,
@@ -294,16 +351,12 @@ export class Arena {
     }
     this.remaining -= dt;
     if (this.remaining <= 0) {
-      const order = [...this.players.values()].sort(
-        (a, b) => b.score - a.score,
-      );
-      this.finish(order[0]?.score === order[1]?.score ? null : order[0]);
+      const order = [...this.players.values()].sort((a, b) => b.hp - a.hp);
+      this.finish(order[0]?.hp === order[1]?.hp ? null : order[0]);
       return;
     }
     for (const p of this.players.values()) {
       if (p.dead) {
-        p.dead -= dt;
-        if (p.dead <= 0) this.spawn(p);
         continue;
       }
       if (p.bot) p.input = this.botInput(p);
@@ -317,7 +370,15 @@ export class Arena {
         p.face = Math.cos(i.aim) > 0 ? 1 : -1;
       const dir = Number(i.right) - Number(i.left),
         speed = i.guard && p.energy > 0 ? 155 : 355;
-      p.vx += (dir * speed - p.vx) * (1 - Math.exp(-(p.ground ? 12 : 5) * dt));
+      const hurt = p.hurtUntil > this.time;
+      p.vx +=
+        (dir * speed - p.vx) *
+        (1 -
+          Math.exp(
+            -(hurt ? 1.4 : p.ground ? (this.map.ice ? 2.2 : 7) : 2.8) * dt,
+          ));
+      const oldArm = p.armAngle ?? i.aim;
+      updateWeapon(p, dt, this.time);
       if (i.jump && !last.jump && p.jumps < 2) {
         p.vy = p.jumps === 0 ? -640 : -570;
         p.jumps++;
@@ -340,18 +401,18 @@ export class Arena {
       const oldY = p.y;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.x = clamp(p.x, R, W - R);
+      p.x = clamp(p.x, 75, W - 75);
       p.ground = false;
       for (const a of this.map.platforms) {
         if (
           p.x + R > a[0] &&
           p.x - R < a[0] + a[2] &&
-          oldY + R <= a[1] + 4 &&
-          p.y + R >= a[1] &&
+          oldY + 50 <= a[1] + 4 &&
+          p.y + 50 >= a[1] &&
           p.vy >= 0 &&
           !(p.dropUntil > this.time)
         ) {
-          p.y = a[1] - R;
+          p.y = a[1] - 50;
           p.vy = 0;
           p.ground = true;
           p.jumps = 0;
@@ -368,7 +429,11 @@ export class Arena {
           p.cooldown = 0.25;
         }
       }
-      if (i.attack && p.cooldown <= 0 && !(i.guard && p.energy > 0))
+      if (
+        (i.attack || (!p.bot && p.classic && WEAPONS[p.weapon].projectile)) &&
+        p.cooldown <= 0 &&
+        !(i.guard && p.energy > 0)
+      )
         this.attack(p);
       if (
         p.y > H + 80 ||
@@ -384,6 +449,7 @@ export class Arena {
           p,
           this.time - p.hitAt < 6 ? this.players.get(p.hitBy) : null,
         );
+      if (!p.dead) this.contact(p, oldArm);
       p.lastInput = { ...i };
     }
     const bodies = [...this.players.values()].filter((p) => !p.dead);
@@ -433,6 +499,9 @@ export class Arena {
         }
       }
     }
+    const survivors = [...this.players.values()].filter((p) => !p.dead);
+    if (this.players.size > 1 && survivors.length <= 1)
+      this.finish(survivors[0]);
     this.projectiles = this.projectiles.filter(
       (b) => b.life > 0 && b.x > -100 && b.x < W + 100,
     );
@@ -446,6 +515,7 @@ export class Arena {
       remaining: this.remaining,
       resultTime: this.resultTime,
       winner: this.winner,
+      matchOver: this.matchOver,
       players: [...this.players.values()].map(({ input, lastInput, ...p }) => ({
         ...p,
         aim: input.aim,

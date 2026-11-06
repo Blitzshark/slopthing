@@ -1,3 +1,12 @@
+# 10.0.0 — Stickshift
+
+- Replace Camouflage Hunt with an original 2D online stickman arena fighter.
+- Add six melee/ranged weapons, directional blocks, double jumps, energy-based dashes, knockback, and bouncing knockout effects.
+- Add four rotating arena layouts, weapon pickups, seven-KO matches, and automatic respawns.
+- Add public/private four-seat rooms, shared quick play, bot fill, room browsing, and join codes.
+- Add independent mouse aim, touch controls, saved colors/names, remappable keys, and synthesized sound effects.
+- Use lightweight Canvas rendering with a 60 Hz authoritative server and 30 Hz snapshots.
+
 # 9.3.0 — Reference models, in-world painting and indoor maps
 
 - Recreated the supplied rounded humanoid and colorful shotgun references as local Blender models. The character has paint UVs and idle/walk/run animations; the shotgun has an animated pump, corrected first-person scale and grip targets.

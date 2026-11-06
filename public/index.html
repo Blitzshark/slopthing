@@ -4,422 +4,115 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
     />
-    <title>Camouflage Hunt</title>
+    <meta name="theme-color" content="#0d1420" />
+    <title>STICKSHIFT — Online Arena</title>
     <link rel="stylesheet" href="/style.css" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "/vendor/three.js",
-          "three/addons/": "/vendor/addons/"
-        }
-      }
-    </script>
   </head>
-  <body class="in-menu">
-    <canvas id="world" aria-label="3D Camouflage Hunt arena"></canvas>
-    <div id="damage"></div>
-    <header id="hud">
-      <div>
-        <span class="brand">CAMOUFLAGE</span><b id="role">HIDER</b
-        ><small id="round">PALACE COURTYARD</small>
+  <body>
+    <canvas id="game" aria-label="Stickshift arena"></canvas>
+    <div id="hud" hidden>
+      <div class="top">
+        <a id="exit" href="#">← LOBBY</a><span id="room"></span
+        ><span id="network">CONNECTING</span>
       </div>
-      <div class="clock">
-        <small id="phase">HIDING TIME</small><strong id="timer">0:20</strong>
+      <div id="scores"></div>
+      <div id="round"></div>
+      <div id="weapon"></div>
+      <div class="help">
+        MOVE A / D · DOUBLE JUMP SPACE · AIM MOUSE · ATTACK CLICK · BLOCK RIGHT
+        CLICK · DASH SHIFT · SWAP E
       </div>
-      <div class="right">
-        <small id="alive"></small><span id="ping"></span
-        ><button id="room-code" hidden title="Copy lobby code"></button
-        ><button id="settings-open">SETTINGS</button
-        ><button id="menu-return">MENU</button>
-      </div>
-    </header>
-    <div id="connection" hidden>Reconnecting…</div>
-    <div id="announcement" role="status"></div>
-    <div id="crosshair">+</div>
-    <div id="hitmarker">×</div>
-    <div id="interact"></div>
-    <footer id="bottom">
-      <div class="health">
-        <small>HEALTH</small>
-        <div>
-          <strong id="hp">100</strong><span id="health-max">/ 100</span>
-        </div>
-        <div class="bar"><i id="health-bar"></i></div>
-        <small>SPRINT</small>
-        <div class="bar stamina"><i id="stamina"></i></div>
-      </div>
-      <div id="prop-hud">
-        <small>PAINTED BODY</small><strong id="form-name">Barrel</strong>
-        <div class="prop-stats">
-          <span>DECOYS <b id="clone-count">2 / 2</b></span
-          ><span>AUTO WHISTLE <b id="whistle-time">25s</b></span
-          ><span id="lock-state">FREE</span>
-        </div>
-      </div>
-      <div id="hunter-hud" hidden>
-        <small id="weapon-name">Pistol</small>
-        <div><strong id="ammo">12</strong><span id="mag">/ 12</span></div>
-        <small id="reload-status"></small>
-      </div>
-      <div id="keys-hint"></div>
-    </footer>
-    <div id="spectate-note" hidden>
-      You are out this round · V switches player
+      <button id="ingame-settings">CONTROLS</button>
     </div>
-    <div id="holding-room" hidden>
-      <div>
-        <span class="eyebrow">HUNTER READY ROOM</span>
-        <h2>Give them a head start.</h2>
-        <strong id="holding-time">20</strong>
-        <p>You will be released when hiding time ends.</p>
-        <small>Misses cost 5 health. Decoys can be shot safely.</small>
-      </div>
-    </div>
-    <div id="results" hidden>
-      <span class="eyebrow">ROUND COMPLETE</span>
-      <h2 id="result-title"></h2>
-      <p>Next round starts shortly.</p>
-    </div>
-    <div id="touch" hidden>
-      <div id="joystick"><div id="stick"></div></div>
-      <div id="touch-actions">
-        <button id="touch-sprint">RUN</button
-        ><button data-command="jump">JUMP</button
-        ><button data-command="clone" data-prop>CLONE</button
-        ><button data-command="paint" data-prop>PAINT</button
-        ><button data-command="whistle" data-prop>WHISTLE</button
-        ><button data-command="rotate" data-prop>ROTATE</button
-        ><button data-command="reload" data-hunter>RELOAD</button
-        ><button data-command="lock" data-prop>LOCK</button
-        ><button data-command="aim" data-hunter>AIM</button
-        ><button id="touch-fire" data-command="attack" data-hunter>FIRE</button
-        ><button data-command="Digit1" data-hunter>1</button
-        ><button data-command="Digit2" data-hunter>2</button
-        ><button data-command="Digit3" data-hunter>3</button>
-      </div>
-    </div>
-    <section id="main-menu">
-      <nav>
-        <span class="brand">CAMOUFLAGE <small>9.3</small></span>
-        <div>
-          <span id="account-name">Guest</span
-          ><button id="account-open">LOG IN</button
-          ><button id="account-logout" hidden>LOG OUT</button
-          ><button id="menu-settings">SETTINGS</button>
-        </div>
-      </nav>
-      <div class="menu-card">
-        <span class="eyebrow">HIDE IN PLAIN SIGHT</span>
-        <h1>Nothing<br />out of place.</h1>
+    <main id="menu">
+      <header>
+        <div class="brand">S<span>↗</span></div>
+        <span>ONLINE PHYSICS ARENA</span
+        ><span class="version">VOL. 01 / 2D</span>
+      </header>
+      <section class="hero">
+        <div class="eyebrow">SMALL FIGHTERS. BIG IMPACT.</div>
+        <h1>STICK<br /><span>SHIFT.</span></h1>
         <p>
-          Paint your body to match your surroundings. Leave a decoy. Stay still
-          when hunters look your way.
+          A weapon. A ledge. One very bad landing.<br />Fight your friends, or
+          take on the bots.
         </p>
-        <div class="menu-rule">
-          <b>HIDERS</b><span>Third person · 100 health · 2 decoys</span>
+        <div class="tags">
+          <span>1–4 PLAYERS</span><span>6 WEAPONS</span><span>4 ARENAS</span>
         </div>
-        <div class="menu-rule">
-          <b>HUNTERS</b><span>First person · Shotgun · 3 minutes</span>
+      </section>
+      <section class="panel">
+        <div class="panel-heading">
+          <span class="dot"></span> ENTER THE ARENA <span>01</span>
         </div>
-        <label class="preference"
-          >PLAY AS
-          <select id="preference">
-            <option value="auto">Random team</option>
-            <option value="prop">Hider</option>
-            <option value="hunter">Hunter</option>
-          </select></label
-        ><button id="play-button" class="primary-button" disabled>PLAY</button
-        ><small id="menu-status">Connecting…</small>
-        <div class="lobby-actions">
-          <button id="create-lobby-open">CREATE LOBBY</button
-          ><button id="join-lobby-open">JOIN CODE</button
-          ><button id="browse-lobbies">PUBLIC LOBBIES</button
-          ><button id="paint-open">PAINT BODY</button>
-        </div>
-        <p id="menu-message" role="status"></p>
-        <p id="storage-warning" hidden>
-          Account storage is temporary until a persistent volume is configured.
-        </p>
-      </div>
-      <div class="menu-footer">
-        WASD MOVE · MOUSE LOOK · SPACE JUMP · ESC FREE MOUSE
-        <a href="/credits.html" target="_blank" rel="noopener">ASSET CREDITS</a>
-      </div>
-    </section>
-    <section id="lobby-panel" hidden>
-      <div class="lobby-card">
-        <span class="eyebrow">YOUR LOBBY</span>
-        <h1 id="lobby-name"></h1>
-        <p>Invite friends with this code</p>
-        <button id="lobby-copy">
-          <strong id="lobby-invite-code"></strong> · COPY</button
-        ><small id="lobby-visibility"></small>
-        <div id="lobby-members"></div>
-        <p id="lobby-bot-note"></p>
-        <p id="lobby-wait-status" role="status"></p>
-        <button id="lobby-start" class="primary-button">START MATCH</button
-        ><button id="lobby-paint">PAINT BODY</button
-        ><button id="lobby-leave">LEAVE LOBBY</button>
-      </div>
-    </section>
-    <dialog id="create-lobby-dialog">
-      <div class="modal-top">
-        <h2>Create lobby</h2>
-        <button class="close-button">×</button>
-      </div>
-      <form id="create-lobby-form">
         <label
-          >Lobby name<input
-            id="lobby-title-input"
-            maxlength="28"
-            value="Friends Lobby"
-            required /></label
-        ><label
-          >Visibility<select id="lobby-visibility-input">
-            <option value="public">Public · shown in lobby browser</option>
-            <option value="private">Private · invite code only</option>
-          </select></label
-        ><label
-          >Players<select id="lobby-capacity">
-            <option>4</option>
-            <option>6</option>
-            <option selected>8</option>
-            <option>12</option>
-          </select></label
-        ><label
-          ><input type="checkbox" id="lobby-bots" checked /> Fill empty spots
-          with bots</label
-        >
-        <label
-          >Map<select id="lobby-map">
-            <option value="rotation">Map rotation</option>
-            <option value="townhouse">The Townhouse</option>
-            <option value="workshop">Restoration Workshop</option>
-            <option value="sponza">Palace Courtyard</option>
-          </select></label
-        >
-        <p class="lobby-error" role="alert"></p>
-        <button class="primary-button" type="submit">CREATE</button>
-      </form>
-    </dialog>
-    <dialog id="join-lobby-dialog">
-      <div class="modal-top">
-        <h2>Join lobby</h2>
-        <button class="close-button">×</button>
-      </div>
-      <form id="join-lobby-form">
-        <label
-          >Six-character invite code<input
-            id="lobby-code-input"
-            maxlength="6"
-            minlength="6"
-            autocomplete="off"
-            autocapitalize="characters"
-            required
-        /></label>
-        <p class="lobby-error" role="alert"></p>
-        <button class="primary-button">JOIN</button>
-      </form>
-    </dialog>
-    <dialog id="lobby-browser">
-      <div class="modal-top">
-        <h2>Public lobbies</h2>
-        <button class="close-button">×</button>
-      </div>
-      <div id="public-lobby-list"></div>
-      <p class="lobby-error" role="alert"></p>
-      <button id="lobby-refresh">REFRESH</button>
-    </dialog>
-    <section id="paint-dialog" hidden aria-label="Paint mode">
-      <div class="paint-shape-bar">
-        <span>BODY</span>
-        <div id="body-shapes"></div>
-      </div>
-      <aside class="paint-sidebar">
-        <div class="paint-title">
-          <b>PAINT</b
-          ><button id="paint-close" aria-label="Finish painting">×</button>
-        </div>
-        <div class="wheel-row">
-          <canvas
-            id="color-wheel"
-            width="144"
-            height="144"
-            aria-label="Color wheel"
-          ></canvas
-          ><input
-            id="brush-value"
-            type="range"
-            min="0"
-            max="1"
-            step=".01"
-            value="1"
-            aria-label="Color brightness"
-          />
-        </div>
-        <div class="paint-color-row">
+          >FIGHTER NAME<input
+            id="name"
+            maxlength="18"
+            placeholder="Your name"
+            value="Player"
+            autocomplete="nickname" /></label
+        ><label>YOUR COLOR</label>
+        <div id="colors"></div>
+        <button class="primary" id="play">QUICK PLAY <span>↗</span></button>
+        <div class="or">OR PLAY WITH FRIENDS</div>
+        <div class="row">
           <input
-            type="color"
-            id="brush-color"
-            value="#526f51"
-            aria-label="Brush color"
-          /><input
-            id="paint-hex"
-            value="#526f51"
-            maxlength="7"
-            aria-label="Hex color"
-          />
+            id="code"
+            placeholder="ROOM CODE"
+            maxlength="6"
+            aria-label="Room code"
+          /><button id="join">JOIN</button>
         </div>
-        <div class="rgb-controls">
-          <label
-            >R<input
-              id="paint-red"
-              type="range"
-              min="0"
-              max="255"
-              value="82" /></label
-          ><label
-            >G<input
-              id="paint-green"
-              type="range"
-              min="0"
-              max="255"
-              value="111" /></label
-          ><label
-            >B<input id="paint-blue" type="range" min="0" max="255" value="81"
-          /></label>
+        <div class="row">
+          <input
+            id="room-name"
+            placeholder="Room name"
+            maxlength="28"
+            aria-label="Room name"
+          /><select id="visibility" aria-label="Room visibility">
+            <option value="public">Public</option>
+            <option value="private">Private</option>
+          </select>
         </div>
-        <div id="paint-palette"></div>
-        <label class="paint-brush-label"
-          >BRUSH SIZE<input
-            id="brush-size"
-            type="range"
-            min="1"
-            max="24"
-            value="5" /></label
-        ><label class="paint-mirror-label"
-          ><input id="paint-mirror" type="checkbox" /> Mirror strokes</label
-        >
-        <div class="paint-tools">
-          <button id="paint-fill">FILL BODY</button
-          ><button id="paint-undo">UNDO</button
-          ><button id="paint-dropper">EYEDROPPER</button
-          ><button id="paint-clear">CLEAR</button>
-        </div>
-        <button id="paint-save" class="primary-button">FINISH PAINTING</button
-        ><small>The round keeps running while you paint.</small>
-      </aside>
-      <div class="paint-help">
-        Draw directly on your body · Right-drag to turn · Wheel to zoom
+        <button id="create">CREATE ROOM <span>+</span></button
+        ><button id="browse">BROWSE PUBLIC ROOMS <span>↓</span></button>
+        <div id="rooms"></div>
+        <button id="settings-open" class="text-button">KEYBINDS & AUDIO</button>
+        <div id="status" role="status">Connecting…</div>
+      </section>
+      <footer>
+        <span>DOUBLE JUMP. BLOCK. SEND THEM FLYING.</span
+        ><span>FIRST TO 7 KNOCKOUTS</span>
+      </footer>
+    </main>
+    <section id="settings" hidden>
+      <div class="settings-card">
+        <h2>Make your move.</h2>
+        <p>Click a binding, then press a key or mouse button.</p>
+        <div id="bindings"></div>
+        <label class="audio"
+          >Sound effects <input id="sound" type="checkbox" checked /></label
+        ><button id="reset">RESET KEYBINDS</button
+        ><button id="settings-close" class="primary">DONE</button>
       </div>
-      <canvas
-        id="paint-canvas"
-        width="128"
-        height="128"
-        hidden
-        aria-hidden="true"
-      ></canvas>
     </section>
-    <dialog id="settings">
-      <div class="modal-top">
-        <h2>Settings</h2>
-        <button class="close-button">×</button>
+    <div id="touch" hidden>
+      <div>
+        <button data-action="left">◀</button
+        ><button data-action="right">▶</button
+        ><button data-action="drop">↓</button>
       </div>
-      <div class="settings-grid">
-        <section>
-          <label
-            >NAME<input id="nickname" maxlength="18" autocomplete="nickname"
-          /></label>
-          <div id="colors"></div>
-          <label><input id="low" type="checkbox" /> Low graphics</label
-          ><label><input id="mobile" type="checkbox" /> Mobile controls</label
-          ><label><input id="sound" type="checkbox" /> Sound</label
-          ><label
-            >Mouse sensitivity<input
-              id="sensitivity"
-              type="range"
-              min=".3"
-              max="2.5"
-              step=".1"
-          /></label>
-          <p>
-            Hider camera is third person. Hunters aim in first person. Aim
-            toggles on a press. Walking never shakes the camera.
-          </p>
-        </section>
-        <section>
-          <h3>Controls</h3>
-          <div id="keybinds"></div>
-          <button id="reset-keys">RESET KEYS</button>
-        </section>
+      <div>
+        <button data-action="guard">BLOCK</button
+        ><button data-action="swap">SWAP</button
+        ><button data-action="dash">DASH</button
+        ><button data-action="jump">JUMP</button
+        ><button data-action="attack">HIT</button>
       </div>
-      <button id="settings-done" class="primary-button">DONE</button>
-    </dialog>
-    <dialog id="auth-dialog">
-      <form method="dialog">
-        <div class="modal-top">
-          <h1 id="auth-title">Log in</h1>
-          <button class="close-button" aria-label="Close account dialog">
-            ×
-          </button>
-        </div>
-      </form>
-      <div class="auth-tabs">
-        <button id="login-tab" class="selected">LOG IN</button
-        ><button id="register-tab">SIGN UP</button>
-      </div>
-      <form id="login-form" action="/api/login" method="post">
-        <label for="login-user">Username</label
-        ><input
-          id="login-user"
-          name="username"
-          autocomplete="username"
-          autocapitalize="none"
-          spellcheck="false"
-          required
-          minlength="3"
-          maxlength="20"
-        /><label for="login-password">Password</label
-        ><input
-          id="login-password"
-          type="password"
-          name="password"
-          autocomplete="current-password"
-          required
-          minlength="8"
-          maxlength="128"
-        /><button class="primary-button" type="submit">LOG IN</button>
-      </form>
-      <form id="register-form" action="/api/register" method="post" hidden>
-        <label for="register-user">Username</label
-        ><input
-          id="register-user"
-          name="username"
-          autocomplete="username"
-          autocapitalize="none"
-          spellcheck="false"
-          required
-          pattern="[A-Za-z][A-Za-z0-9_]{2,19}"
-          minlength="3"
-          maxlength="20"
-        /><label for="register-password">Password</label
-        ><input
-          id="register-password"
-          type="password"
-          name="password"
-          autocomplete="new-password"
-          required
-          minlength="8"
-          maxlength="128"
-        /><button class="primary-button" type="submit">CREATE ACCOUNT</button>
-      </form>
-      <p id="auth-error" role="alert"></p>
-      <p class="muted">
-        Your browser can save your password. Prompts depend on browser settings.
-      </p>
-    </dialog>
+    </div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

@@ -1,790 +1,796 @@
 import {
-  CONTROL_GROUPS,
+  W,
+  H,
+  MAPS,
+  WEAPONS,
+  COLORS,
   DEFAULT_BINDS,
-  validBinding,
-  migrateBindings,
-} from "./controls.js";
-import { PaintEditor } from "./paint-editor.js";
-import { BODY_SHAPES, cleanAppearance } from "./appearance.js";
-import { TICK, WEAPONS, COLORS, makeMap, simulate } from "./shared.js";
-import { HuntView } from "./scene.js";
-import "./menu.js";
-const $ = (id) => document.getElementById(id);
-let prefs = {};
+  clamp,
+} from "./duel-shared.js";
+const $ = (id) => document.getElementById(id),
+  canvas = $("game"),
+  ctx = canvas.getContext("2d");
+let saved = {};
 try {
-  prefs = JSON.parse(localStorage.getItem("prop-hunt-settings") || "{}") || {};
+  saved = JSON.parse(localStorage.getItem("stickshift") || "{}");
 } catch {}
-prefs = {
-  name: "Player",
-  color: COLORS[0],
-  low: false,
-  mobile: matchMedia("(pointer:coarse)").matches,
-  sound: true,
-  sensitivity: 1,
-  preference: "auto",
-  ...prefs,
-};
-const defaults = DEFAULT_BINDS;
-const binds = migrateBindings(prefs.binds);
-let binding = null;
-const save = () => {
-  prefs.binds = binds;
-  try {
-    localStorage.setItem("prop-hunt-settings", JSON.stringify(prefs));
-  } catch {}
-};
-prefs.appearance = cleanAppearance(prefs.appearance);
-prefs.controlsVersion = 3;
-save();
-let joinedCode = null,
-  menuUser = null;
-const view = new HuntView($("world"), prefs);
-view.build(makeMap(31));
-const paintEditor = new PaintEditor(
-  prefs.appearance,
-  (value) => {
-    prefs.appearance = value;
-    save();
-    view.setAppearances([{ id: "preview", ...value }]);
-    send({ type: "appearance", ...value });
-  },
-  view,
-);
-view.setAppearances([{ id: "preview", ...prefs.appearance }]);
+let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
+  binds = { ...DEFAULT_BINDS };
+for (const k of Object.keys(binds))
+  if (typeof saved.binds?.[k] === "string") binds[k] = saved.binds[k];
+$("name").value = saved.name || "Player";
+$("sound").checked = saved.sound !== false;
 let ws,
-  id,
-  local,
-  map,
-  state = {},
-  playing = false,
-  connected = false,
-  seq = 0,
-  pending = [],
-  yaw = 0,
-  pitch = -0.04,
-  ads = false,
-  keys = new Set(),
-  received = performance.now(),
-  serverTime = 0,
-  lastFrame = performance.now(),
-  accumulator = 0,
-  lastPing = 0,
-  ping = 0,
+  me = null,
+  state = null,
+  inGame = false,
+  scale = 1,
+  ox = 0,
+  oy = 0,
+  mouse = { x: 1000, y: 450 },
+  particles = [],
+  ragdolls = [],
+  floats = [],
   lastEvent = 0,
-  primed = false,
-  fireHeld = false,
-  fireAt = 0,
-  nextJump = false;
-const smoothing = { x: 0, y: 0 };
-const remote = new Map(),
-  stick = { x: 0, y: 0 };
-let touchRun = false;
-const menuFocus = {
-  id: "preview",
-  x: view.map.hunterSpawn.x,
-  y: view.map.hunterSpawn.y,
-  z: 0,
-  role: "prop",
-  form: "barrel",
-  scale: 1,
-  rot: 0,
-  bodyShape: prefs.appearance.shape,
-  paintColor: prefs.appearance.color,
-};
-let audio;
-function sound(kind, e) {
-  if (!prefs.sound) return;
+  previous = performance.now(),
+  packetAt = 0,
+  ping = 0,
+  waiting = null,
+  audio;
+const held = new Set(),
+  touch = new Set(),
+  drawPlayers = new Map();
+let screens = { w: innerWidth, h: innerHeight };
+function save() {
   try {
-    audio ||= new AudioContext();
-    audio.resume();
-    const t = audio.currentTime,
-      osc = audio.createOscillator(),
-      gain = audio.createGain();
-    const whistle = kind === "whistle";
-    osc.type = whistle ? "sine" : "triangle";
-    osc.frequency.setValueAtTime(
-      whistle ? 1200 : kind === "shot" ? 170 : kind === "hit" ? 360 : 520,
-      t,
+    localStorage.setItem(
+      "stickshift",
+      JSON.stringify({
+        name: $("name").value,
+        color,
+        binds,
+        sound: $("sound").checked,
+      }),
     );
-    osc.frequency.exponentialRampToValueAtTime(
-      whistle ? 1700 : 80,
-      t + (whistle ? 0.35 : 0.1),
-    );
-    gain.gain.setValueAtTime(whistle ? 0.075 : 0.04, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + (whistle ? 0.6 : 0.12));
-    osc.connect(gain);
-    if (whistle && local && e) {
-      const pan = audio.createStereoPanner();
-      const angle = Math.atan2(e.x - local.x, -(e.y - local.y)) + yaw;
-      pan.pan.value = Math.sin(angle);
-      gain.connect(pan);
-      pan.connect(audio.destination);
-    } else gain.connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + (whistle ? 0.65 : 0.15));
   } catch {}
 }
 function send(m) {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 }
-function unlock() {
-  document.exitPointerLock?.();
-  fireHeld = false;
-  keys.clear();
-}
-function capture() {
-  if (!prefs.mobile && !modal())
-    $("world")
-      .requestPointerLock?.()
-      ?.catch?.(() => {});
-}
-function modal() {
-  return (
-    paintEditor.isOpen || !!document.querySelector("dialog[open]") || !playing
-  );
-}
-function action(type, data = {}) {
-  if (!local || local.dead || modal()) return;
-  send({ type, ...data });
-}
-function announce(text) {
-  $("announcement").textContent = text;
-  clearTimeout(announce.timer);
-  announce.timer = setTimeout(() => ($("announcement").textContent = ""), 2400);
-}
 function connect() {
   ws = new WebSocket(
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`,
+    `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`,
   );
   ws.onopen = () => {
-    connected = true;
-    $("connection").hidden = true;
+    $("status").textContent = "Online · bots fill empty seats";
+    $("play").disabled = false;
   };
   ws.onclose = () => {
-    connected = false;
-    fireHeld = false;
-    keys.clear();
-    pending = [];
-    primed = false;
-    dispatchEvent(
-      new CustomEvent("menu-state", { detail: { type: "disconnected" } }),
-    );
-    $("connection").hidden = !playing;
-    setTimeout(connect, 1200);
+    held.clear();
+    touch.clear();
+    if (inGame) {
+      inGame = false;
+      $("menu").hidden = false;
+      $("hud").hidden = true;
+      $("touch").hidden = true;
+    }
+    $("status").textContent = "Connection lost. Reconnecting…";
+    setTimeout(connect, 1600);
   };
-  ws.onmessage = ({ data }) => {
-    const m = JSON.parse(data);
-    if (m.type === "menu") {
-      menuUser = m.user;
-      if (playing || joinedCode)
-        send({
-          type: joinedCode && joinedCode !== "PUBLIC" ? "joinLobby" : "join",
-          code: joinedCode,
-          appearance: prefs.appearance,
-          name: prefs.name,
-          color: prefs.color,
-          preference: prefs.preference,
-        });
-      else dispatchEvent(new CustomEvent("menu-state", { detail: m }));
-    }
-    if (m.type === "lobbies")
-      dispatchEvent(new CustomEvent("menu-state", { detail: m }));
-    if (m.type === "lobby") {
-      joinedCode = m.code;
-      id = m.selfId;
-      playing = false;
-      local = null;
-      state = {};
-      unlock();
-      dispatchEvent(new CustomEvent("menu-state", { detail: m }));
-    }
-    if (m.type === "appearances") view.setAppearances(m.players);
-    if (m.type === "error") {
-      if (joinedCode && /code not found/.test(m.message)) {
-        joinedCode = null;
-        playing = false;
-        local = null;
-        state = {};
-        unlock();
-        dispatchEvent(
-          new CustomEvent("menu-state", {
-            detail: { type: "menu", user: menuUser },
-          }),
-        );
-      }
-      announce(m.message);
-      dispatchEvent(new CustomEvent("menu-state", { detail: m }));
+  ws.onerror = () => {};
+  ws.onmessage = (e) => {
+    let m;
+    try {
+      m = JSON.parse(e.data);
+    } catch {
+      return;
     }
     if (m.type === "welcome") {
-      paintEditor.close(false, false);
-      playing = true;
-      joinedCode = m.lobbyCode || "PUBLIC";
-      $("room-code").hidden = joinedCode === "PUBLIC";
-      $("room-code").textContent = joinedCode;
-      dispatchEvent(
-        new CustomEvent("menu-state", { detail: { type: "playing" } }),
-      );
-      id = m.id;
-      map = m.map;
-      view.build(map);
-      seq = 0;
-      pending = [];
-      remote.clear();
-      primed = false;
+      me = m.id;
+      lastEvent = 0;
+      state = null;
+      particles = [];
+      ragdolls = [];
+      drawPlayers.clear();
+      inGame = true;
+      $("menu").hidden = true;
+      $("hud").hidden = false;
+      $("settings").hidden = true;
+      $("room").textContent = m.name + " · " + m.code;
+      $("touch").hidden = !matchMedia("(pointer: coarse)").matches;
+      save();
+      initAudio();
     }
-    if (m.type === "map") {
-      map = m.map;
-      view.build(map);
-      pending = [];
-      remote.clear();
-      primed = false;
-      ads = false;
+    if (m.type === "state") {
+      state = m;
+      packetAt = performance.now();
+      for (const ev of m.events) {
+        if (ev.id > lastEvent && lastEvent !== 0) effect(ev);
+      }
+      lastEvent = m.events.at(-1)?.id || lastEvent;
+      updateHud();
     }
-    if (m.type === "pong") ping = Math.round(performance.now() - m.at);
-    if (m.type === "state") receive(m);
+    if (m.type === "error") $("status").textContent = m.message;
+    if (m.type === "pong") {
+      ping = Math.round(Date.now() - m.at);
+      $("network").textContent = ping + " MS";
+    }
+    if (m.type === "rooms") {
+      const list = $("rooms");
+      list.replaceChildren();
+      for (const r of m.rooms) {
+        const b = document.createElement("button");
+        b.textContent = `${r.name} · ${r.players}/4 PLAYERS →`;
+        b.onclick = () => join(r.code);
+        list.append(b);
+      }
+    }
   };
 }
-function receive(m) {
-  const now = performance.now();
-  received = now;
-  serverTime = m.time;
-  state = m;
-  const p = m.players.find((p) => p.id === id);
-  if (p) {
-    pending = pending.filter((i) => i.seq > (p.ack || 0));
-    const predicted = { ...p };
-    for (const i of pending) simulate(predicted, i, TICK, map);
-    if (
-      local &&
-      !local.dead &&
-      local.role === predicted.role &&
-      Math.hypot(local.x - predicted.x, local.y - predicted.y) < 90
-    ) {
-      smoothing.x += local.x - predicted.x;
-      smoothing.y += local.y - predicted.y;
-    } else {
-      smoothing.x = 0;
-      smoothing.y = 0;
-    }
-    local = predicted;
-    if (local.dead && paintEditor.isOpen) paintEditor.close(false, false);
-  }
-  for (const p of m.players)
-    if (p.id !== id) {
-      const h = remote.get(p.id) || [];
-      h.push({ ...p, t: m.time });
-      if (h.length > 5) h.shift();
-      remote.set(p.id, h);
-    }
-  if (!primed) {
-    lastEvent = m.events.at(-1)?.id || 0;
-    primed = true;
-    return;
-  }
-  for (const e of m.events)
-    if (e.id > lastEvent) {
-      lastEvent = e.id;
-      view.event(e, now / 1000, id);
-      if (["shot", "hit", "whistle", "clone"].includes(e.type))
-        sound(e.type, e);
-      if (e.type === "shot" && e.player === id) {
-        if (e.hit) {
-          $("hitmarker").classList.add("show");
-          setTimeout(() => $("hitmarker").classList.remove("show"), 140);
-        }
-      }
-      if (e.type === "hit" && e.player === id) {
-        $("damage").classList.add("show");
-        setTimeout(() => $("damage").classList.remove("show"), 200);
-      }
-      if (e.type === "hunt") announce("Hunters released");
-      if (e.type === "roundEnd") announce(e.result);
-      if (e.type === "down") announce(`${e.name} eliminated`);
-    }
+function initAudio() {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch {}
 }
-function input() {
-  if (modal() || document.hidden) return { x: 0, y: 0, yaw, pitch };
-  const f =
-      (keys.has(binds.up) ? 1 : 0) - (keys.has(binds.down) ? 1 : 0) - stick.y,
-    s =
-      (keys.has(binds.right) ? 1 : 0) -
-      (keys.has(binds.left) ? 1 : 0) +
-      stick.x;
-  const jump = nextJump;
-  nextJump = false;
-  return {
-    x: -Math.sin(yaw) * f + Math.cos(yaw) * s,
-    y: -Math.cos(yaw) * f - Math.sin(yaw) * s,
-    yaw,
-    pitch,
-    sprint: keys.has(binds.sprint) || touchRun,
-    crouch: keys.has(binds.crouch),
-    jump,
-  };
-}
-function step() {
-  if (!playing || !local || !connected || !map) return;
-  const m = { type: "input", seq: ++seq, ...input() };
-  send(m);
-  pending.push(m);
-  if (pending.length > 100) pending.shift();
-  if (state.phase !== "results") simulate(local, m, TICK, map);
-}
-function shoot() {
-  if (
-    !local ||
-    local.dead ||
-    local.role !== "hunter" ||
-    state.phase !== "hunting" ||
-    modal()
-  )
-    return;
-  const now = performance.now() / 1000,
-    w = WEAPONS[local.weapon];
-  if (now < fireAt) return;
-  fireAt = now + w.rate;
-  send({ type: "use", yaw, pitch });
-}
-function command(code) {
-  if (code === binds.paint && local?.role === "prop") {
-    unlock();
-    paintEditor.open();
-    return;
-  }
-  if (code === binds.attack) {
-    shoot();
-    fireHeld = true;
-  }
-  if (code === binds.aim) ads = !ads;
-  if (code === binds.jump) nextJump = true;
-  if (code === binds.clone) action("clone");
-  if (code === binds.whistle) action("whistle");
-  if (code === binds.reload && local?.role === "hunter") action("reload");
-  if (code === binds.rotate) action("rotate");
-  if (code === binds.lock) action("lock");
-  if (code === binds.smaller) action("scale", { direction: -1 });
-  if (code === binds.larger) action("scale", { direction: 1 });
-  if (code === binds.spectate && local?.dead) send({ type: "spectate" });
-}
-function label(c) {
-  return c.startsWith("Key")
-    ? c.slice(3)
-    : c.startsWith("Digit")
-      ? c.slice(5)
-      : c === "Mouse0"
-        ? "LMB"
-        : c === "Mouse2"
-          ? "RMB"
-          : c === "Space"
-            ? "SPACE"
-            : c.replace("Left", "").replace("Right", "").toUpperCase();
-}
-function hud() {
-  if (!local) return;
-  const prop = local.role === "prop",
-    dead = local.dead;
-  $("role").textContent = dead ? "SPECTATING" : prop ? "HIDER" : "HUNTER";
-  $("role").dataset.role = local.role;
-  $("phase").textContent =
-    state.phase === "hiding"
-      ? "HIDING TIME"
-      : state.phase === "results"
-        ? state.result
-        : "HUNT IN PROGRESS";
-  const t = Math.max(
-    0,
-    Math.ceil(state.remaining - (performance.now() - received) / 1000),
+function beep(freq, duration = 0.08, type = "sine", volume = 0.035) {
+  if (!$("sound").checked || !audio) return;
+  const o = audio.createOscillator(),
+    g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, audio.currentTime);
+  o.frequency.exponentialRampToValueAtTime(
+    Math.max(35, freq * 0.35),
+    audio.currentTime + duration,
   );
-  $("timer").textContent =
-    `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-  $("round").textContent = `ROUND ${state.round} · ${map?.name || ""}`;
-  $("alive").textContent =
-    `${state.aliveProps} HIDERS · ${state.aliveHunters} HUNTERS`;
-  $("ping").textContent = ping + " ms";
-  $("hp").textContent = Math.ceil(local.hp || 0);
-  $("health-bar").style.width =
-    Math.max(0, (local.hp / local.maxHp) * 100) + "%";
-  $("stamina").style.width = (local.stamina || 0) + "%";
-  $("health-max").textContent = "/ " + local.maxHp;
-  $("hunter-hud").hidden = prop || dead;
-  $("prop-hud").hidden = !prop || dead;
-  $("crosshair").hidden = prop || dead;
-  $("weapon-name").textContent = WEAPONS[local.weapon]?.name || "";
-  $("ammo").textContent = local.reloadUntil ? "—" : local.ammo;
-  $("mag").textContent = "/ " + WEAPONS[local.weapon]?.mag;
-  $("reload-status").textContent = local.reloadUntil
-    ? "RELOADING"
-    : `${label(binds.reload)} RELOAD · ${label(binds.aim)} TOGGLE AIM`;
-  $("form-name").textContent = BODY_SHAPES[local.bodyShape]?.name || "Capsule";
-  $("clone-count").textContent = `${local.clones} / 2`;
-  $("whistle-time").textContent = Math.ceil(local.nextWhistle || 0) + "s";
-  $("lock-state").textContent = local.locked ? "LOCKED" : "FREE";
-  $("keys-hint").textContent = prop
-    ? `${label(binds.paint)} PAINT · ${label(binds.clone)} CLONE · ${label(binds.whistle)} WHISTLE · ${label(binds.rotate)} ROTATE · ${label(binds.lock)} LOCK · ${label(binds.smaller)}/${label(binds.larger)} SIZE`
-    : `SHOTGUN · ${label(binds.attack)} FIRE · ${label(binds.aim)} AIM · ${label(binds.reload)} RELOAD`;
-  $("interact").textContent = dead
-    ? `${label(binds.spectate)} Next player`
-    : "";
-  $("holding-room").hidden = !(
-    local.role === "hunter" &&
-    state.phase === "hiding" &&
-    !dead
-  );
-  $("holding-time").textContent = Math.ceil(state.remaining);
-  $("results").hidden = state.phase !== "results";
-  $("result-title").textContent = state.result || "";
-  $("spectate-note").hidden = !dead;
-  for (const b of document.querySelectorAll("[data-prop]")) b.hidden = !prop;
-  for (const b of document.querySelectorAll("[data-hunter]")) b.hidden = prop;
+  g.gain.setValueAtTime(volume, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+  o.connect(g).connect(audio.destination);
+  o.start();
+  o.stop(audio.currentTime + duration);
 }
-let lastDrawAt = 0;
-function frame(now) {
-  menuFocus.bodyShape = paintEditor.value.shape;
-  menuFocus.paintColor = paintEditor.value.color;
-  const dt = Math.min(0.05, (now - lastFrame) / 1000);
-  lastFrame = now;
-  accumulator += dt;
-  while (accumulator >= TICK) {
-    step();
-    accumulator -= TICK;
-  }
-  if (playing && fireHeld && !modal()) shoot();
-  const time = serverTime + (now - received) / 1000;
-  const people = (state.players || []).map((p) => {
-    if (p.id === id) return local || p;
-    const h = remote.get(p.id);
-    if (!h?.length) return p;
-    const t = time - 0.07;
-    let a = h[0],
-      b = h.at(-1);
-    for (let i = 1; i < h.length; i++)
-      if (h[i].t >= t) {
-        a = h[i - 1];
-        b = h[i];
-        break;
-      }
-    const f = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t || 1)));
-    return {
-      ...p,
-      x: a.x + (b.x - a.x) * f,
-      y: a.y + (b.y - a.y) * f,
-      z: a.z + (b.z - a.z) * f,
-    };
+const identity = () => ({ name: $("name").value.trim() || "Player", color });
+function join(code) {
+  initAudio();
+  send({ type: "join", code, ...identity() });
+}
+connect();
+$("play").onclick = () => join("PUBLIC");
+$("join").onclick = () => join($("code").value.trim());
+$("code").onkeydown = (e) => {
+  if (e.key === "Enter") join($("code").value.trim());
+};
+$("create").onclick = () => {
+  initAudio();
+  send({
+    type: "create",
+    ...identity(),
+    roomName: $("room-name").value,
+    private: $("visibility").value === "private",
   });
-  smoothing.x *= Math.exp(-16 * dt);
-  smoothing.y *= Math.exp(-16 * dt);
-  menuFocus.bodyShape = paintEditor.value.shape;
-  menuFocus.paintColor = paintEditor.value.color;
-  const renderLocal =
-    playing && local
-      ? { ...local, x: local.x + smoothing.x, y: local.y + smoothing.y }
-      : menuFocus;
-  for (let i = 0; i < people.length; i++)
-    if (people[i].id === id) people[i] = renderLocal;
-  if (
-    !document.querySelector("dialog[open]") &&
-    (playing || paintEditor.isOpen || now - lastDrawAt > 250)
-  ) {
-    view.render({
-      local: renderLocal,
-      people: playing ? people : [menuFocus],
-      state: { ...state, time },
-      yaw: playing ? yaw : -0.5,
-      pitch: playing ? pitch : -0.12,
-      dt,
-      now: now / 1000,
-      ads,
-    });
-    lastDrawAt = now;
+};
+$("browse").onclick = () => send({ type: "list" });
+$("exit").onclick = (e) => {
+  e.preventDefault();
+  send({ type: "leave" });
+  inGame = false;
+  held.clear();
+  touch.clear();
+  state = null;
+  $("menu").hidden = false;
+  $("hud").hidden = true;
+  $("touch").hidden = true;
+};
+for (const c of COLORS) {
+  const b = document.createElement("button");
+  b.style.background = c;
+  b.setAttribute("aria-label", c);
+  b.classList.toggle("selected", c === color);
+  b.onclick = () => {
+    color = c;
+    for (const n of $("colors").children)
+      n.classList.toggle("selected", n === b);
+    save();
+  };
+  $("colors").append(b);
+}
+const labels = {
+  left: "Move left",
+  right: "Move right",
+  jump: "Jump / double jump",
+  drop: "Drop through platform",
+  attack: "Attack",
+  guard: "Block",
+  dash: "Dash",
+  swap: "Pick up weapon",
+};
+function renderBindings() {
+  const box = $("bindings");
+  box.replaceChildren();
+  for (const action of Object.keys(DEFAULT_BINDS)) {
+    const row = document.createElement("div");
+    row.className = "binding";
+    const label = document.createElement("span");
+    label.textContent = labels[action];
+    const b = document.createElement("button");
+    b.textContent = binds[action]
+      .replace("Key", "")
+      .replace("Mouse0", "Left click")
+      .replace("Mouse2", "Right click");
+    b.onclick = () => {
+      waiting = action;
+      b.textContent = "PRESS A KEY…";
+    };
+    row.append(label, b);
+    box.append(row);
   }
-  if (playing) hud();
-  if (now - lastPing > 1500 && connected) {
-    lastPing = now;
-    send({ type: "ping", at: now });
-  }
-  requestAnimationFrame(frame);
 }
-function clear() {
-  keys.clear();
-  fireHeld = false;
-  stick.x = stick.y = 0;
-  nextJump = false;
+function settings() {
+  held.clear();
+  touch.clear();
+  $("settings").hidden = false;
+  renderBindings();
 }
-function showSettings() {
-  unlock();
-  $("settings").showModal();
-}
-function renderKeys() {
-  $("keybinds").replaceChildren(
-    ...CONTROL_GROUPS.map((group) => {
-      const section = document.createElement("section"),
-        heading = document.createElement("h4");
-      heading.textContent = group.name;
-      section.append(heading);
-      for (const [action, [name]] of Object.entries(group.actions)) {
-        const row = document.createElement("label"),
-          button = document.createElement("button");
-        row.textContent = name;
-        button.textContent =
-          binding === action ? "PRESS A KEY" : label(binds[action]);
-        button.dataset.binding = action;
-        button.onclick = () => {
-          binding = action;
-          renderKeys();
-        };
-        row.append(button);
-        section.append(row);
-      }
-      return section;
-    }),
-  );
-}
-function bind(code) {
-  if (!binding) return false;
-  if (code === "Escape") {
-    binding = null;
-    renderKeys();
-    return true;
-  }
-  if (!validBinding(code)) return true;
-  const old = binds[binding],
-    other = Object.keys(binds).find((k) => binds[k] === code);
-  if (other) binds[other] = old;
-  binds[binding] = code;
-  binding = null;
+$("settings-open").onclick = settings;
+$("ingame-settings").onclick = settings;
+$("settings-close").onclick = () => {
+  waiting = null;
+  $("settings").hidden = true;
   save();
-  renderKeys();
+};
+$("reset").onclick = () => {
+  binds = { ...DEFAULT_BINDS };
+  renderBindings();
+  save();
+};
+$("sound").onchange = save;
+function rebind(code) {
+  if (!waiting) return false;
+  const prior = binds[waiting],
+    other = Object.keys(binds).find((k) => k !== waiting && binds[k] === code);
+  if (other) binds[other] = prior;
+  binds[waiting] = code;
+  waiting = null;
+  renderBindings();
+  save();
   return true;
 }
-addEventListener("keydown", (e) => {
-  if (binding) {
-    e.preventDefault();
-    bind(e.code);
-    return;
-  }
-  if (paintEditor.isOpen) {
-    if (e.code === binds.paint || e.code === "Escape") {
-      e.preventDefault();
-      paintEditor.close(true);
-    } else if (e.ctrlKey && e.code === "KeyZ") {
-      e.preventDefault();
-      paintEditor.undo();
-    }
-    return;
-  }
-  if (
-    e.target instanceof HTMLInputElement ||
-    e.target instanceof HTMLSelectElement
-  )
-    return;
+window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
-    unlock();
+    if (!$("settings").hidden) {
+      $("settings").hidden = true;
+      waiting = null;
+    } else if (inGame) settings();
     return;
   }
-  if (modal()) return;
-  if (Object.values(binds).includes(e.code)) e.preventDefault();
-  keys.add(e.code);
-  if (!e.repeat) command(e.code);
-});
-addEventListener("keyup", (e) => {
-  keys.delete(e.code);
-  if (e.code === binds.attack) fireHeld = false;
-});
-addEventListener("blur", clear);
-document.addEventListener("visibilitychange", clear);
-document.addEventListener("pointerlockchange", () => {
-  if (!document.pointerLockElement) clear();
-});
-addEventListener("mousedown", (e) => {
-  if (binding) {
+  if (!$("settings").hidden && waiting) {
     e.preventDefault();
-    bind("Mouse" + e.button);
-  }
-});
-$("world").oncontextmenu = (e) => e.preventDefault();
-$("world").onmousedown = (e) => {
-  if (modal() || prefs.mobile) return;
-  if (document.pointerLockElement !== $("world")) {
-    capture();
+    rebind(e.code);
     return;
   }
-  command("Mouse" + e.button);
-};
-addEventListener("mouseup", (e) => {
-  if ("Mouse" + e.button === binds.attack) fireHeld = false;
-});
-addEventListener("mousemove", (e) => {
-  if (document.pointerLockElement === $("world") && !modal()) {
-    yaw -= e.movementX * 0.0022 * prefs.sensitivity;
-    pitch = Math.max(
-      -1.25,
-      Math.min(1.25, pitch - e.movementY * 0.0022 * prefs.sensitivity),
-    );
+  if (!inGame || !$("settings").hidden || e.target.matches("input,select"))
+    return;
+  if (
+    Object.values(binds).includes(e.code) ||
+    ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)
+  ) {
+    e.preventDefault();
+    held.add(e.code);
   }
 });
-let lookTouch;
-$("world").addEventListener("pointerdown", (e) => {
-  if (!prefs.mobile || modal()) return;
-  lookTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  $("world").setPointerCapture(e.pointerId);
+window.addEventListener("keyup", (e) => held.delete(e.code));
+window.addEventListener("blur", () => {
+  held.clear();
+  touch.clear();
 });
-$("world").addEventListener("pointermove", (e) => {
-  if (lookTouch?.id !== e.pointerId) return;
-  yaw -= (e.clientX - lookTouch.x) * 0.005;
-  pitch = Math.max(
-    -1.25,
-    Math.min(1.25, pitch - (e.clientY - lookTouch.y) * 0.005),
-  );
-  lookTouch.x = e.clientX;
-  lookTouch.y = e.clientY;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    held.clear();
+    touch.clear();
+  }
 });
-$("world").addEventListener("pointerup", () => (lookTouch = null));
-let joyId;
-const joy = $("joystick");
-function moveJoy(e) {
-  const r = joy.getBoundingClientRect();
-  stick.x = Math.max(
-    -1,
-    Math.min(1, (e.clientX - r.x - r.width / 2) / (r.width * 0.38)),
-  );
-  stick.y = Math.max(
-    -1,
-    Math.min(1, (e.clientY - r.y - r.height / 2) / (r.height * 0.38)),
-  );
-  $("stick").style.transform = `translate(${stick.x * 27}px,${stick.y * 27}px)`;
-}
-joy.onpointerdown = (e) => {
-  joyId = e.pointerId;
-  joy.setPointerCapture(e.pointerId);
-  moveJoy(e);
-};
-joy.onpointermove = (e) => {
-  if (e.pointerId === joyId) moveJoy(e);
-};
-const stopJoy = () => {
-  joyId = null;
-  stick.x = stick.y = 0;
-  $("stick").style.transform = "";
-};
-joy.onpointerup = joy.onpointercancel = stopJoy;
-for (const b of document.querySelectorAll("[data-command]"))
+window.addEventListener("contextmenu", (e) => {
+  if (inGame || waiting) e.preventDefault();
+});
+window.addEventListener("pointermove", (e) => {
+  mouse.x = (e.clientX - ox) / scale;
+  mouse.y = (e.clientY - oy) / scale;
+});
+window.addEventListener("pointerdown", (e) => {
+  if (waiting) {
+    e.preventDefault();
+    rebind("Mouse" + e.button);
+    return;
+  }
+  if (inGame && $("settings").hidden && e.target === canvas) {
+    held.add("Mouse" + e.button);
+    initAudio();
+  }
+});
+window.addEventListener("pointerup", (e) => held.delete("Mouse" + e.button));
+for (const b of document.querySelectorAll("[data-action]")) {
   b.onpointerdown = (e) => {
     e.preventDefault();
-    command(
-      b.dataset.command.startsWith("Digit")
-        ? b.dataset.command
-        : binds[b.dataset.command],
+    b.setPointerCapture(e.pointerId);
+    touch.add(b.dataset.action);
+  };
+  b.onpointerup = b.onpointercancel = () => touch.delete(b.dataset.action);
+}
+setInterval(() => {
+  if (!inGame || !state) return;
+  const p = state.players.find((p) => p.id === me);
+  if (!p) return;
+  const input = {};
+  for (const k of Object.keys(binds))
+    input[k] = $("settings").hidden && (held.has(binds[k]) || touch.has(k));
+  if ($("settings").hidden) {
+    input.left ||= held.has("ArrowLeft");
+    input.right ||= held.has("ArrowRight");
+    input.jump ||= held.has("ArrowUp");
+    input.drop ||= held.has("ArrowDown");
+  }
+  input.aim = matchMedia("(pointer: coarse)").matches
+    ? input.left
+      ? Math.PI
+      : input.right
+        ? 0
+        : p.face < 0
+          ? Math.PI
+          : 0
+    : Math.atan2(mouse.y - p.y, mouse.x - p.x);
+  send({ type: "input", input });
+}, 1000 / 60);
+setInterval(() => send({ type: "ping", at: Date.now() }), 2000);
+function updateHud() {
+  const box = $("scores");
+  box.replaceChildren();
+  for (const p of state.players) {
+    const row = document.createElement("div");
+    row.className = "score";
+    row.style.setProperty("--c", p.color);
+    const name = document.createElement("span");
+    name.textContent = (p.id === me ? "YOU" : p.name) + (p.bot ? " · BOT" : "");
+    const score = document.createElement("b");
+    score.textContent = p.score;
+    const health = document.createElement("div");
+    health.className = "health";
+    const bar = document.createElement("i");
+    bar.style.width = Math.max(0, p.hp) + "%";
+    health.append(bar);
+    row.append(name, score, health);
+    box.append(row);
+  }
+  const seconds = Math.max(0, Math.ceil(state.remaining));
+  document.querySelector(".help").textContent = Object.keys(labels)
+    .map(
+      (k) =>
+        labels[k].toUpperCase() +
+        " " +
+        binds[k]
+          .replace("Key", "")
+          .replace("Mouse0", "LMB")
+          .replace("Mouse2", "RMB"),
+    )
+    .join(" · ");
+  $("round").textContent =
+    `${MAPS[state.mapIndex].name.toUpperCase()} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const p = state.players.find((p) => p.id === me);
+  $("weapon").textContent =
+    p?.dead > 0
+      ? "BACK IN " + p.dead.toFixed(1) + "s"
+      : p
+        ? WEAPONS[p.weapon].name.toUpperCase() +
+          " / " +
+          Math.round(p.energy) +
+          " ENERGY"
+        : "";
+}
+function effect(e) {
+  if (e.type === "hit") {
+    burst(e.x, e.y, e.color, 16, 210);
+    floats.push({ x: e.x, y: e.y - 45, text: String(e.damage), life: 0.7 });
+    beep(130, 0.1, "triangle");
+  }
+  if (e.type === "ko") {
+    burst(e.x, e.y, e.color, 35, 400);
+    for (let i = 0; i < 6; i++)
+      ragdolls.push({
+        x: e.x,
+        y: e.y - 12,
+        vx: (Math.random() - 0.5) * 450 + (e.vx || 0) * 0.4,
+        vy: -Math.random() * 420,
+        angle: Math.random() * 6,
+        spin: (Math.random() - 0.5) * 15,
+        life: 2.1,
+        color: e.color,
+        len: i === 0 ? 20 : 32,
+        head: i === 0,
+      });
+    beep(85, 0.3, "sawtooth", 0.02);
+  }
+  if (e.type === "swing")
+    beep(WEAPONS[e.weapon].projectile ? 490 : 230, 0.07, "triangle", 0.018);
+  if (e.type === "block") {
+    burst(e.x, e.y, "#b1f7ff", 15, 260);
+    beep(850, 0.12, "square", 0.012);
+  }
+  if (e.type === "dash" || e.type === "jump") burst(e.x, e.y, e.color, 8, 100);
+}
+function burst(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++)
+    particles.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * speed * 2,
+      vy: (Math.random() - 0.5) * speed * 2,
+      color,
+      life: 0.3 + Math.random() * 0.4,
+      max: 0.7,
+    });
+}
+function line(x, y, x2, y2, color, width) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.stroke();
+}
+function weapon(kind, x, y, a, active = 0) {
+  const w = WEAPONS[kind];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.shadowColor = w.color;
+  ctx.shadowBlur = active ? 18 : 5;
+  if (kind === "sword" || kind === "spear") {
+    line(0, 0, w.reach - 12, 0, w.color, kind === "sword" ? 8 : 5);
+    line(10, -10, 10, 10, "#687c93", 5);
+    line(-12, 0, 8, 0, "#48546c", 8);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(w.reach, 0);
+    ctx.lineTo(w.reach - 20, -7);
+    ctx.lineTo(w.reach - 20, 7);
+    ctx.fill();
+  } else if (kind === "hammer") {
+    line(0, 0, 58, 0, "#a9b3c4", 7);
+    ctx.fillStyle = w.color;
+    ctx.fillRect(52, -24, 28, 48);
+  } else if (kind === "bow") {
+    ctx.strokeStyle = w.color;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, -1.25, 1.25);
+    ctx.stroke();
+    line(9, -26, 9, 26, "#e7e8ff", 2);
+    line(0, 0, 47, 0, w.color, 3);
+  } else if (kind === "disc") {
+    ctx.fillStyle = w.color;
+    ctx.beginPath();
+    ctx.arc(22, 0, 17, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = "#152637";
+    ctx.beginPath();
+    ctx.arc(22, 0, 7, 0, 7);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = w.color;
+    ctx.fillRect(-4, -9, 42, 18);
+    ctx.fillStyle = "#263649";
+    ctx.fillRect(8, 6, 12, 18);
+    ctx.fillStyle = "#f5f8ff";
+    ctx.fillRect(32, -5, 8, 10);
+  }
+  ctx.restore();
+}
+function fighter(p, t, dt) {
+  let d = drawPlayers.get(p.id);
+  if (!d) {
+    d = { x: p.x, y: p.y };
+    drawPlayers.set(p.id, d);
+  }
+  const elapsed = Math.min(0.07, (performance.now() - packetAt) / 1000);
+  const targetX = p.x + p.vx * elapsed,
+    targetY = p.y + p.vy * elapsed;
+  const f = 1 - Math.exp(-28 * dt);
+  if (Math.hypot(d.x - targetX, d.y - targetY) > 180) {
+    d.x = targetX;
+    d.y = targetY;
+  } else {
+    d.x += (targetX - d.x) * f;
+    d.y += (targetY - d.y) * f;
+  }
+  if (p.dead > 0) return;
+  const x = d.x,
+    y = d.y,
+    walk = Math.sin(t * 13) * Math.min(1, Math.abs(p.vx) / 260),
+    swing = Math.max(0, 1 - (state.time - (p.attackAt ?? -9)) / 0.24),
+    aim =
+      p.id === me && !matchMedia("(pointer: coarse)").matches
+        ? Math.atan2(mouse.y - y, mouse.x - x)
+        : (p.aim ?? (p.face < 0 ? Math.PI : 0));
+  ctx.save();
+  ctx.globalAlpha = p.inv > 0 ? 0.55 + Math.sin(t * 30) * 0.2 : 1;
+  ctx.shadowColor = p.color;
+  ctx.shadowBlur = 10;
+  const c = p.color,
+    hipY = y + 5,
+    headY = y - 43;
+  line(x, y - 24, x + Math.sin(p.vx * 0.001) * 5, hipY, c, 11);
+  line(x, hipY, x - 14 - walk * 12, y + 29, c, 9);
+  line(x, hipY, x + 14 + walk * 12, y + 29, c, 9);
+  line(x - 14 - walk * 12, y + 29, x - 20 - walk * 16, y + 39, c, 8);
+  line(x + 14 + walk * 12, y + 29, x + 23 + walk * 16, y + 39, c, 8);
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  ctx.arc(x, headY, 15, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = "#102334";
+  ctx.beginPath();
+  ctx.arc(x + p.face * 6, headY - 1, 2.3, 0, 7);
+  ctx.fill();
+  const a = aim + (p.face > 0 ? -1 : 1) * swing * 0.95,
+    handX = x + Math.cos(a) * 32,
+    handY = y - 18 + Math.sin(a) * 32;
+  line(x, y - 21, handX, handY, c, 8);
+  line(x, y - 21, x - p.face * 21, y - 1 + walk * 5, c, 8);
+  weapon(p.weapon, handX, handY, a, swing);
+  if (swing && !WEAPONS[p.weapon].projectile) {
+    ctx.strokeStyle = WEAPONS[p.weapon].color;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(x, y - 18, 85, a - 0.65, a + 0.5);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  if (p.guard) {
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = "#b5edff";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(
+      x,
+      y - 12,
+      48,
+      p.face > 0 ? -1.25 : Math.PI - 1.25,
+      p.face > 0 ? 1.25 : Math.PI + 1.25,
     );
-  };
-$("touch-fire").onpointerup = () => (fireHeld = false);
-$("touch-sprint").onpointerdown = (e) => {
-  e.preventDefault();
-  touchRun = true;
-};
-$("touch-sprint").onpointerup = $("touch-sprint").onpointercancel = () =>
-  (touchRun = false);
-$("settings-open").onclick = showSettings;
-$("settings-done").onclick = () => $("settings").close();
-$("reset-keys").onclick = () => {
-  Object.assign(binds, defaults);
-  save();
-  renderKeys();
-};
-for (const key of ["low", "mobile", "sound"]) {
-  $(key).checked = !!prefs[key];
-  $(key).onchange = () => {
-    prefs[key] = $(key).checked;
-    save();
-    apply();
-  };
-}
-$("sensitivity").value = prefs.sensitivity;
-$("sensitivity").oninput = () => {
-  prefs.sensitivity = Number($("sensitivity").value);
-  save();
-};
-$("nickname").value = prefs.name;
-$("nickname").onchange = () => {
-  prefs.name = $("nickname").value;
-  save();
-};
-$("preference").value = prefs.preference;
-$("preference").onchange = () => {
-  prefs.preference = $("preference").value;
-  save();
-};
-$("colors").replaceChildren(
-  ...COLORS.map((color) => {
-    const b = document.createElement("button");
-    b.style.background = color;
-    b.setAttribute("aria-label", color);
-    b.onclick = () => {
-      prefs.color = color;
-      save();
-      send({ type: "profile", name: prefs.name, color });
-    };
-    return b;
-  }),
-);
-function apply() {
-  view.setLow(prefs.low);
-  $("touch").hidden = !prefs.mobile;
-  document.body.classList.toggle("mobile-on", prefs.mobile);
-}
-for (const b of document.querySelectorAll(".close-button"))
-  b.onclick = () => b.closest("dialog").close();
-addEventListener("menu-action", ({ detail: m }) => {
-  if (m.type === "paint") {
-    unlock();
-    paintEditor.open();
-    return;
+    ctx.stroke();
   }
+  ctx.restore();
+  ctx.textAlign = "center";
+  ctx.fillStyle = p.id === me ? "#ffffff" : "#a5b6c9";
+  ctx.font = "11px Arial";
+  ctx.fillText(p.id === me ? "YOU" : p.name, x, y - 73);
+  if (p.id === me) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y - 89);
+    ctx.lineTo(x + 5, y - 89);
+    ctx.lineTo(x, y - 83);
+    ctx.fill();
+  }
+}
+function render(now) {
+  const dt = Math.min(0.04, (now - previous) / 1000);
+  previous = now;
+  const t = now / 1000;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
   if (
-    ["createLobby", "joinLobby", "listLobbies", "startLobby"].includes(m.type)
+    canvas.width !== Math.round(innerWidth * dpr) ||
+    canvas.height !== Math.round(innerHeight * dpr)
   ) {
-    send({
-      ...m,
-      name: prefs.name,
-      color: prefs.color,
-      preference: prefs.preference,
-      appearance: prefs.appearance,
-    });
-    return;
+    canvas.width = Math.round(innerWidth * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+    screens = { w: innerWidth, h: innerHeight };
   }
-
-  if (m.type === "settings") showSettings();
-  if (m.type === "join") {
-    playing = true;
-    primed = false;
-    lastEvent = 0;
-    fireAt = 0;
-    send({
-      type: "join",
-      appearance: prefs.appearance,
-      name: prefs.name,
-      color: prefs.color,
-      preference: prefs.preference,
-    });
-    capture();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b121d";
+  ctx.fillRect(0, 0, screens.w, screens.h);
+  scale = Math.min(screens.w / W, screens.h / H);
+  ox = (screens.w - W * scale) / 2;
+  oy = (screens.h - H * scale) / 2;
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
+  const map = MAPS[state?.mapIndex ?? 0];
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, map.theme);
+  bg.addColorStop(1, "#0b1422");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+  ctx.strokeStyle = map.accent;
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
   }
-  if (m.type === "leave") {
-    joinedCode = null;
-    playing = false;
-    local = null;
-    state = {};
-    pending = [];
-    clear();
-    unlock();
-    send({ type: "leave" });
+  for (let y = 0; y < H; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
   }
-});
-$("room-code").onclick = () =>
-  navigator.clipboard
-    ?.writeText(joinedCode || "")
-    .then(() => announce("Lobby code copied"))
-    .catch(() => announce(joinedCode || ""));
-addEventListener("resize", () => view.resize());
-renderKeys();
-apply();
-connect();
-requestAnimationFrame(frame);
+  ctx.restore();
+  for (let i = 0; i < 22; i++) {
+    const x = (i * 123.7) % W,
+      y = 190 + ((i * 77.3) % 450);
+    ctx.fillStyle = "#142336";
+    ctx.fillRect(x, y, 50 + (i % 4) * 18, H - y);
+    ctx.fillStyle = map.accent + "12";
+    for (let j = 0; j < 7; j++) ctx.fillRect(x + 8, y + 15 + j * 30, 5, 9);
+  }
+  ctx.textAlign = "left";
+  ctx.font = "900 155px Arial";
+  ctx.fillStyle = map.accent + "08";
+  ctx.fillText(map.name.toUpperCase(), 80, 220);
+  for (const h of map.hazards) {
+    ctx.fillStyle = "#ff6d5744";
+    ctx.fillRect(...h);
+    ctx.fillStyle = "#ff785d";
+    for (let x = h[0]; x < h[0] + h[2]; x += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x, h[1] + h[3]);
+      ctx.lineTo(x + 12, h[1] + 8 + Math.sin(t * 5 + x) * 5);
+      ctx.lineTo(x + 24, h[1] + h[3]);
+      ctx.fill();
+    }
+  }
+  for (const p of map.platforms) {
+    ctx.fillStyle = "#0b1420";
+    ctx.fillRect(p[0] + 8, p[1] + 12, p[2], p[3]);
+    ctx.fillStyle = "#25394a";
+    ctx.fillRect(...p);
+    ctx.fillStyle = map.accent;
+    ctx.fillRect(p[0], p[1], p[2], 3);
+    ctx.fillStyle = "#ffffff09";
+    ctx.fillRect(p[0], p[1] + 5, p[2], 6);
+    for (let x = p[0] + 12; x < p[0] + p[2]; x += 45) {
+      ctx.fillStyle = "#ffffff0c";
+      ctx.fillRect(x, p[1] + 15, 16, 3);
+    }
+  }
+  if (state && inGame) {
+    for (const item of state.pickups) {
+      if (item.ready > state.time) continue;
+      ctx.save();
+      ctx.translate(item.x, item.y + Math.sin(t * 3 + item.id) * 5);
+      ctx.globalAlpha = 0.13;
+      ctx.fillStyle = WEAPONS[item.weapon].color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, 7);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.scale(0.55, 0.55);
+      weapon(item.weapon, -20, 0, -0.35);
+      ctx.restore();
+      ctx.fillStyle = "#adc1cc";
+      ctx.textAlign = "center";
+      ctx.font = "10px Arial";
+      ctx.fillText(
+        "E · " + WEAPONS[item.weapon].name.toUpperCase(),
+        item.x,
+        item.y + 37,
+      );
+    }
+    for (const p of state.players) fighter(p, t, dt);
+    for (const b of state.projectiles) {
+      const c = WEAPONS[b.weapon].color;
+      line(
+        b.x - b.vx * 0.026,
+        b.y - b.vy * 0.026,
+        b.x,
+        b.y,
+        c,
+        b.weapon === "bow" ? 3 : 6,
+      );
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 4, 0, 7);
+      ctx.fill();
+    }
+    if (state.phase === "results") {
+      ctx.fillStyle = "#091320dd";
+      ctx.fillRect(0, 260, W, 280);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#b6fa72";
+      ctx.font = "12px Arial";
+      ctx.fillText("ROUND COMPLETE", W / 2, 315);
+      ctx.fillStyle = "#fff";
+      ctx.font = "900 55px Arial";
+      ctx.fillText(
+        state.winner === "Draw" ? "DRAW" : state.winner + " WINS",
+        W / 2,
+        395,
+      );
+      ctx.fillStyle = "#a9bccb";
+      ctx.font = "15px Arial";
+      ctx.fillText(
+        "Next arena in " +
+          Math.max(1, Math.ceil(state.resultTime)) +
+          " · first to 7 knockouts",
+        W / 2,
+        450,
+      );
+    }
+  } else {
+    const demo = [
+      { x: 600, y: 665, color: COLORS[0], weapon: "sword", face: 1 },
+      { x: 925, y: 665, color: COLORS[1], weapon: "hammer", face: -1 },
+    ];
+    for (const p of demo) {
+      line(p.x, p.y - 50, p.x, p.y - 5, p.color, 12);
+      line(p.x, p.y - 5, p.x - 18, p.y + 30, p.color, 10);
+      line(p.x, p.y - 5, p.x + 18, p.y + 30, p.color, 10);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 70, 17, 0, 7);
+      ctx.fill();
+      line(p.x, p.y - 40, p.x + p.face * 38, p.y - 20, p.color, 9);
+      weapon(p.weapon, p.x + p.face * 38, p.y - 20, p.face < 0 ? Math.PI : 0);
+    }
+  }
+  for (const p of particles) {
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 440 * dt;
+    ctx.globalAlpha = Math.max(0, p.life / 0.7);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+  particles = particles.filter((p) => p.life > 0);
+  for (const r of ragdolls) {
+    r.life -= dt;
+    r.x += r.vx * dt;
+    const oldY = r.y;
+    r.y += r.vy * dt;
+    r.vy += 1100 * dt;
+    for (const a of map.platforms)
+      if (
+        r.x > a[0] &&
+        r.x < a[0] + a[2] &&
+        oldY <= a[1] - 7 &&
+        r.y >= a[1] - 7 &&
+        r.vy > 0
+      ) {
+        r.y = a[1] - 7;
+        r.vy *= -0.4;
+        r.vx *= 0.7;
+        r.spin *= 0.65;
+      }
+    r.angle += r.spin * dt;
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate(r.angle);
+    ctx.globalAlpha = Math.min(1, r.life);
+    if (r.head) {
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, 7);
+      ctx.fill();
+    } else line(-r.len / 2, 0, r.len / 2, 0, r.color, 9);
+    ctx.restore();
+  }
+  ragdolls = ragdolls.filter((r) => r.life > 0);
+  for (const f of floats) {
+    f.life -= dt;
+    f.y -= 65 * dt;
+    ctx.globalAlpha = Math.max(0, f.life / 0.7);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 23px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  floats = floats.filter((f) => f.life > 0);
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);

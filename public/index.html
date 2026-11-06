@@ -2,135 +2,164 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1"
-    />
-    <meta name="theme-color" content="#0d1420" />
-    <title>STICKSHIFT — Online Arena</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#151b1a" />
+    <title>The Last Lantern — An online rail expedition</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <canvas id="game" aria-label="Stickshift arena"></canvas>
-    <div id="hud" hidden>
-      <div class="top">
-        <a id="exit" href="#">← LOBBY</a><span id="room"></span
-        ><span id="network">CONNECTING</span>
-      </div>
-      <div id="scores"></div>
-      <div id="round"></div>
-      <div id="weapon"></div>
-      <div class="help">
-        MOVE A / D · DOUBLE JUMP SPACE · AIM MOUSE · ATTACK CLICK · BLOCK RIGHT
-        CLICK · DASH SHIFT · SWAP E
-      </div>
-      <button id="ingame-settings">CONTROLS</button>
-    </div>
+    <canvas id="game" aria-label="The Last Lantern survival world"></canvas>
     <main id="menu">
       <header>
-        <div class="brand">S<span>↗</span></div>
-        <span>ONLINE PHYSICS ARENA</span
-        ><span class="version">DUEL EDITION / 2D</span>
+        <div class="sigil">✦</div>
+        <span>AN ONLINE RAIL EXPEDITION</span
+        ><span class="edition">WESTERN SURVIVAL / 2D</span>
       </header>
       <section class="hero">
-        <div class="eyebrow">WOBBLY FIGHTERS. REAL IMPACT.</div>
-        <h1>STICK<br /><span>SHIFT.</span></h1>
+        <div class="eyebrow">THE END OF THE LINE IS ONLY THE BEGINNING.</div>
+        <h1>THE LAST<br /><em>LANTERN</em></h1>
         <p>
-          Swing your weapon. Knock them off. Stay standing.<br />Fight your
-          friends, or take on the bots.
+          Keep the fire alive.<br />Scavenge the frontier. Defend your crew.<br />Take
+          the last train through the dark.
         </p>
         <div class="tags">
-          <span>1–4 PLAYERS</span><span>8 WEAPONS</span><span>4 ARENAS</span>
+          <span>1–6 TRAVELERS</span><span>CHANGING ENCOUNTERS</span
+          ><span>ONE SHARED TRAIN</span>
         </div>
       </section>
       <section class="panel">
-        <div class="panel-heading">
-          <span class="dot"></span> ENTER THE ARENA <span>01</span>
+        <div class="panel-title">
+          <span class="status-dot"></span> ASSEMBLE YOUR CREW
         </div>
         <label
-          >FIGHTER NAME<input
+          >TRAVELER NAME<input
             id="name"
+            value="Traveler"
             maxlength="18"
-            placeholder="Your name"
-            value="Player"
             autocomplete="nickname" /></label
-        ><label>YOUR COLOR</label>
+        ><label>COAT COLOR</label>
         <div id="colors"></div>
-        <label for="loadout">STARTING WEAPON</label
-        ><select id="loadout" aria-label="Starting weapon">
-          <option value="random">Random</option>
-          <option value="sword">Sword</option>
-          <option value="hammer">Hammer</option>
-          <option value="spear">Spear</option>
-          <option value="axe">Axe</option>
-          <option value="flail">Flail</option>
-          <option value="blaster">Blaster</option>
-          <option value="bow">Bow</option>
-          <option value="disc">Disc</option>
-        </select>
-        <select id="aim-mode" aria-label="Aim mode">
-          <option value="classic">Classic controls · move to aim</option>
-          <option value="mouse">Mouse aiming</option>
-        </select>
-        <button class="primary" id="play">QUICK PLAY <span>↗</span></button>
-        <div class="or">OR PLAY WITH FRIENDS</div>
-        <div class="row">
-          <input
-            id="code"
-            placeholder="ROOM CODE"
-            maxlength="6"
-            aria-label="Room code"
-          /><button id="join">JOIN</button>
-        </div>
+        <button id="play" class="primary">
+          JOIN AN EXPEDITION <span>→</span>
+        </button>
+        <div class="separator">OR PLAN YOUR OWN JOURNEY</div>
         <div class="row">
           <input
             id="room-name"
-            placeholder="Room name"
+            placeholder="Crew name"
+            aria-label="Crew name"
             maxlength="28"
-            aria-label="Room name"
           /><select id="visibility" aria-label="Room visibility">
             <option value="public">Public</option>
             <option value="private">Private</option>
           </select>
         </div>
-        <select id="slots" aria-label="Room size">
-          <option value="2">1 vs 1 duel</option>
-          <option value="4">4-player free-for-all</option>
-        </select>
-        <button id="create">CREATE ROOM <span>+</span></button
-        ><button id="browse">BROWSE PUBLIC ROOMS <span>↓</span></button>
+        <div class="row">
+          <label
+            >CREW SIZE<select id="slots">
+              <option value="1">1 traveler</option>
+              <option value="2">2 travelers</option>
+              <option value="3">3 travelers</option>
+              <option value="4" selected>4 travelers</option>
+              <option value="5">5 travelers</option>
+              <option value="6">6 travelers</option>
+            </select></label
+          ><label class="check"
+            ><input id="bot-fill" type="checkbox" checked /> Bot
+            companions</label
+          >
+        </div>
+        <button id="create">CREATE EXPEDITION <span>+</span></button>
+        <div class="row">
+          <input
+            id="code"
+            maxlength="6"
+            placeholder="INVITE CODE"
+            aria-label="Invite code"
+          /><button id="join">JOIN</button>
+        </div>
+        <button id="browse" class="quiet">FIND PUBLIC CREWS</button>
         <div id="rooms"></div>
-        <button id="settings-open" class="text-button">KEYBINDS & AUDIO</button>
-        <div id="status" role="status">Connecting…</div>
+        <button id="settings-open" class="quiet">CONTROLS & SOUND</button>
+        <div id="status" role="status">Connecting to the frontier…</div>
       </section>
       <footer>
-        <span>DOUBLE JUMP. BLOCK. SEND THEM FLYING.</span
-        ><span>FIRST TO 5 ROUND WINS</span>
+        <span>SCAVENGE · REFUEL · REPAIR · SURVIVE</span
+        ><span>THE LAST GATE IS WAITING.</span>
       </footer>
     </main>
+    <div id="hud" hidden>
+      <div class="top">
+        <button id="exit">← LEAVE</button><span id="room"></span
+        ><span id="network"></span
+        ><button id="ingame-settings">SETTINGS</button>
+      </div>
+      <div id="journey">
+        <div id="route"></div>
+        <div id="objective"></div>
+      </div>
+      <div id="resources"></div>
+      <div id="crew"></div>
+      <div id="boss" hidden></div>
+      <div id="event" hidden></div>
+      <div id="inventory"></div>
+      <div id="prompt"></div>
+      <div id="toast" role="status"></div>
+      <div id="help">
+        WASD move · SHIFT sprint · MOUSE aim · CLICK fire · E interact
+      </div>
+    </div>
+    <section id="crew-screen" hidden>
+      <div class="lobby-card">
+        <div class="eyebrow">THE JOURNEY STARTS HERE</div>
+        <h2 id="lobby-name">Lantern Crew</h2>
+        <p id="invite"></p>
+        <div id="lobby-players"></div>
+        <p class="muted">
+          A shared train, shared supplies, and one chance to reach the Last
+          Gate.
+        </p>
+        <button id="start" class="primary">DEPART THE DEPOT →</button
+        ><button id="lobby-leave">RETURN TO MENU</button>
+      </div>
+    </section>
+    <section id="result" hidden>
+      <div class="lobby-card">
+        <div class="eyebrow" id="result-eyebrow"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-stats"></p>
+        <button id="restart" class="primary">ANOTHER EXPEDITION</button
+        ><button id="result-leave">RETURN TO MENU</button>
+      </div>
+    </section>
     <section id="settings" hidden>
       <div class="settings-card">
-        <h2>Make your move.</h2>
+        <h2>Travel your way.</h2>
         <p>Click a binding, then press a key or mouse button.</p>
         <div id="bindings"></div>
-        <label class="audio"
-          >Sound effects <input id="sound" type="checkbox" checked /></label
-        ><button id="reset">RESET KEYBINDS</button
+        <label class="check"
+          ><input type="checkbox" id="sound" checked /> Sound effects & train
+          ambience</label
+        ><button id="reset">RESET CONTROLS</button
         ><button id="settings-close" class="primary">DONE</button>
       </div>
     </section>
     <div id="touch" hidden>
-      <div>
-        <button data-action="left">◀</button
-        ><button data-action="right">▶</button
-        ><button data-action="drop">↓</button>
+      <div class="dpad">
+        <button data-action="up">▲</button>
+        <div>
+          <button data-action="left">◀</button
+          ><button data-action="down">▼</button
+          ><button data-action="right">▶</button>
+        </div>
       </div>
-      <div>
-        <button data-action="guard">BLOCK</button
-        ><button data-action="swap">SWAP</button
-        ><button data-action="dash">DASH</button
-        ><button data-action="jump">JUMP</button
-        ><button data-action="attack">HIT</button>
+      <div class="touch-actions">
+        <button data-action="interact">USE</button
+        ><button data-action="fire">FIRE</button
+        ><button data-action="reload">RELOAD</button
+        ><button data-action="heal">HEAL</button
+        ><button data-action="fuel">COAL</button
+        ><button data-action="repair">FIX</button>
       </div>
     </div>
     <script type="module" src="/game.js"></script>

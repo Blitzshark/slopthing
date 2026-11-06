@@ -1,64 +1,78 @@
-import { Puppet, BONES, blade } from "./duel-physics.js";
 import {
-  W,
-  H,
-  MAPS,
-  WEAPONS,
+  makeWorld,
   COLORS,
   DEFAULT_BINDS,
+  WEAPONS,
+  ITEM_INFO,
+  TRACK_Y,
   clamp,
-} from "./duel-shared.js";
+  onTrain,
+  nearEngine,
+  WORLD_W,
+  WORLD_H,
+} from "./rail-shared.js";
+import { createArt } from "./rail-art.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
-  ctx = canvas.getContext("2d");
+  ctx = canvas.getContext("2d"),
+  art = createArt(ctx),
+  light = document.createElement("canvas"),
+  lc = light.getContext("2d");
 let saved = {};
 try {
-  saved = JSON.parse(localStorage.getItem("stickshift") || "{}");
+  saved = JSON.parse(localStorage.getItem("last-lantern") || "{}");
 } catch {}
 let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
   binds = { ...DEFAULT_BINDS };
 for (const k of Object.keys(binds))
   if (typeof saved.binds?.[k] === "string") binds[k] = saved.binds[k];
-$("name").value = saved.name || "Player";
+$("name").value = saved.name || "Traveler";
 $("sound").checked = saved.sound !== false;
-if (
-  saved.loadout &&
-  ["random", ...Object.keys(WEAPONS)].includes(saved.loadout)
-)
-  $("loadout").value = saved.loadout;
-if (saved.aimMode === "mouse") $("aim-mode").value = "mouse";
 let ws,
   me = null,
   state = null,
+  world = makeWorld(17000),
   inGame = false,
-  scale = 1,
-  ox = 0,
-  oy = 0,
-  mouse = { x: 1000, y: 450 },
-  particles = [],
-  ragdolls = [],
-  floats = [],
   lastEvent = 0,
-  previous = performance.now(),
   packetAt = 0,
-  ping = 0,
+  previous = performance.now(),
+  cam = { x: 480, y: 570, w: 1440, h: 900 },
+  zoom = 1,
+  mouse = { x: 0, y: 0 },
+  particles = [],
+  floats = [],
   waiting = null,
-  audio;
+  audio = null,
+  lastTrainSound = 0,
+  slot = 0,
+  toastUntil = 0,
+  lastWeaponCount = 1,
+  inventorySignature = "";
 const held = new Set(),
   touch = new Set(),
-  drawPlayers = new Map();
-let screens = { w: innerWidth, h: innerHeight };
+  positions = new Map();
+const labels = {
+  up: "Move north",
+  down: "Move south",
+  left: "Move west",
+  right: "Move east",
+  fire: "Fire weapon",
+  interact: "Interact / hold to revive",
+  reload: "Reload",
+  heal: "Use medical kit",
+  repair: "Repair / extinguish train",
+  fuel: "Load coal",
+  sprint: "Sprint",
+};
 function save() {
   try {
     localStorage.setItem(
-      "stickshift",
+      "last-lantern",
       JSON.stringify({
         name: $("name").value,
         color,
         binds,
         sound: $("sound").checked,
-        loadout: $("loadout").value,
-        aimMode: $("aim-mode").value,
       }),
     );
   } catch {}
@@ -66,23 +80,55 @@ function save() {
 function send(m) {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 }
+function identity() {
+  return { name: $("name").value.trim() || "Traveler", color };
+}
+function initAudio() {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch {}
+}
+function tone(freq, length = 0.08, type = "triangle", volume = 0.025) {
+  if (!audio || !$("sound").checked) return;
+  const o = audio.createOscillator(),
+    g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, audio.currentTime);
+  o.frequency.exponentialRampToValueAtTime(
+    Math.max(25, freq * 0.35),
+    audio.currentTime + length,
+  );
+  g.gain.setValueAtTime(volume, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + length);
+  o.connect(g).connect(audio.destination);
+  o.start();
+  o.stop(audio.currentTime + length);
+}
+function join(code = "PUBLIC") {
+  initAudio();
+  send({ type: "join", code, ...identity() });
+}
+function leave() {
+  send({ type: "leave" });
+  inGame = false;
+  document.body.classList.remove("cinematic");
+  state = null;
+  held.clear();
+  touch.clear();
+  for (const id of ["hud", "crew-screen", "result", "touch", "settings"])
+    $(id).hidden = true;
+  $("menu").hidden = false;
+}
 function connect() {
   ws = new WebSocket(
     `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`,
   );
   ws.onopen = () => {
-    $("status").textContent = "Online · bots fill empty seats";
-    $("play").disabled = false;
+    $("status").textContent = "Online · your train is waiting";
   };
   ws.onclose = () => {
-    held.clear();
-    touch.clear();
-    if (inGame) {
-      inGame = false;
-      $("menu").hidden = false;
-      $("hud").hidden = true;
-      $("touch").hidden = true;
-    }
+    leave();
     $("status").textContent = "Connection lost. Reconnecting…";
     setTimeout(connect, 1600);
   };
@@ -96,149 +142,95 @@ function connect() {
     }
     if (m.type === "welcome") {
       me = m.id;
-      lastEvent = 0;
-      state = null;
-      particles = [];
-      ragdolls = [];
-      drawPlayers.clear();
       inGame = true;
-      $("menu").hidden = true;
+      state = null;
+      lastEvent = 0;
+      slot = 0;
+      lastWeaponCount = 1;
+      inventorySignature = "";
+      positions.clear();
+      particles = [];
+      floats = [];
+      for (const id of ["menu", "settings", "result", "crew-screen"])
+        $(id).hidden = true;
       $("hud").hidden = false;
-      $("settings").hidden = true;
-      $("room").textContent = m.name + " · " + m.code;
-      $("touch").hidden = !matchMedia("(pointer: coarse)").matches;
       save();
-      initAudio();
     }
     if (m.type === "state") {
+      if (!inGame) return;
+      if (!state || world.seed !== m.seed) {
+        world = makeWorld(m.seed);
+        positions.clear();
+        slot = 0;
+        lastWeaponCount = 1;
+        inventorySignature = "";
+        cam.x = m.train.x;
+        cam.y = 590;
+        particles = [];
+      }
       state = m;
       packetAt = performance.now();
-      for (const ev of m.events) {
-        if (ev.id > lastEvent && lastEvent !== 0) effect(ev);
-      }
+      for (const ev of m.events) if (ev.id > lastEvent && lastEvent) effect(ev);
       lastEvent = m.events.at(-1)?.id || lastEvent;
       updateHud();
     }
-    if (m.type === "error") $("status").textContent = m.message;
-    if (m.type === "pong") {
-      ping = Math.round(Date.now() - m.at);
-      $("network").textContent = ping + " MS";
+    if (m.type === "error") {
+      $("status").textContent = m.message;
+      toast(m.message);
     }
+    if (m.type === "pong")
+      $("network").textContent = Math.round(Date.now() - m.at) + " MS";
     if (m.type === "rooms") {
-      const list = $("rooms");
-      list.replaceChildren();
+      const node = $("rooms");
+      node.replaceChildren();
       for (const r of m.rooms) {
         const b = document.createElement("button");
-        b.textContent = `${r.name} · ${r.players}/${r.capacity} PLAYERS →`;
+        b.textContent = `${r.name} · ${r.players}/${r.capacity} · ${r.phase === "lobby" ? "ASSEMBLING" : "IN TRANSIT"}`;
         b.onclick = () => join(r.code);
-        list.append(b);
+        node.append(b);
       }
     }
   };
 }
-function initAudio() {
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-  } catch {}
-}
-function beep(freq, duration = 0.08, type = "sine", volume = 0.035) {
-  if (!$("sound").checked || !audio) return;
-  const o = audio.createOscillator(),
-    g = audio.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, audio.currentTime);
-  o.frequency.exponentialRampToValueAtTime(
-    Math.max(35, freq * 0.35),
-    audio.currentTime + duration,
-  );
-  g.gain.setValueAtTime(volume, audio.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
-  o.connect(g).connect(audio.destination);
-  o.start();
-  o.stop(audio.currentTime + duration);
-}
-const identity = () => ({
-  name: $("name").value.trim() || "Player",
-  color,
-  weapon: $("loadout").value,
-  classic: $("aim-mode").value === "classic",
-});
-function join(code) {
-  initAudio();
-  send({ type: "join", code, ...identity() });
-}
 connect();
-$("play").onclick = () => join("PUBLIC");
-$("join").onclick = () => join($("code").value.trim());
-$("code").onkeydown = (e) => {
-  if (e.key === "Enter") join($("code").value.trim());
-};
+$("play").onclick = () => join();
 $("create").onclick = () => {
   initAudio();
   send({
     type: "create",
     ...identity(),
     roomName: $("room-name").value,
-    private: $("visibility").value === "private",
     slots: Number($("slots").value),
+    private: $("visibility").value === "private",
+    botFill: $("bot-fill").checked,
   });
 };
-$("browse").onclick = () => send({ type: "list" });
-$("exit").onclick = (e) => {
-  e.preventDefault();
-  send({ type: "leave" });
-  inGame = false;
-  held.clear();
-  touch.clear();
-  state = null;
-  $("menu").hidden = false;
-  $("hud").hidden = true;
-  $("touch").hidden = true;
+$("join").onclick = () => join($("code").value.trim());
+$("code").onkeydown = (e) => {
+  if (e.key === "Enter") join($("code").value.trim());
 };
-for (const c of COLORS) {
+$("browse").onclick = () => send({ type: "list" });
+for (const id of ["exit", "lobby-leave", "result-leave"]) $(id).onclick = leave;
+$("start").onclick = () => {
+  initAudio();
+  send({ type: "start" });
+};
+$("restart").onclick = () => {
+  slot = 0;
+  send({ type: "restart" });
+};
+for (const value of COLORS) {
   const b = document.createElement("button");
-  b.style.background = c;
-  b.setAttribute("aria-label", c);
-  b.classList.toggle("selected", c === color);
+  b.style.background = value;
+  b.className = value === color ? "selected" : "";
+  b.setAttribute("aria-label", value);
   b.onclick = () => {
-    color = c;
-    for (const n of $("colors").children)
-      n.classList.toggle("selected", n === b);
+    color = value;
+    for (const child of $("colors").children)
+      child.classList.toggle("selected", child === b);
     save();
   };
   $("colors").append(b);
-}
-const labels = {
-  left: "Move left",
-  right: "Move right",
-  jump: "Jump / double jump",
-  drop: "Drop through platform",
-  attack: "Weapon skill",
-  guard: "Block",
-  dash: "Dash",
-  swap: "Pick up weapon",
-};
-function renderBindings() {
-  const box = $("bindings");
-  box.replaceChildren();
-  for (const action of Object.keys(DEFAULT_BINDS)) {
-    const row = document.createElement("div");
-    row.className = "binding";
-    const label = document.createElement("span");
-    label.textContent = labels[action];
-    const b = document.createElement("button");
-    b.textContent = binds[action]
-      .replace("Key", "")
-      .replace("Mouse0", "Left click")
-      .replace("Mouse2", "Right click");
-    b.onclick = () => {
-      waiting = action;
-      b.textContent = "PRESS A KEY…";
-    };
-    row.append(label, b);
-    box.append(row);
-  }
 }
 function settings() {
   held.clear();
@@ -246,25 +238,49 @@ function settings() {
   $("settings").hidden = false;
   renderBindings();
 }
-$("settings-open").onclick = settings;
-$("ingame-settings").onclick = settings;
+for (const id of ["settings-open", "ingame-settings"]) $(id).onclick = settings;
 $("settings-close").onclick = () => {
   waiting = null;
   $("settings").hidden = true;
   save();
 };
+$("sound").onchange = save;
 $("reset").onclick = () => {
   binds = { ...DEFAULT_BINDS };
   renderBindings();
   save();
 };
-$("sound").onchange = save;
-function rebind(code) {
+function renderBindings() {
+  const node = $("bindings");
+  node.replaceChildren();
+  for (const [action, label] of Object.entries(labels)) {
+    const row = document.createElement("div");
+    row.className = "binding";
+    const text = document.createElement("span");
+    text.textContent = label;
+    const b = document.createElement("button");
+    b.textContent = keyName(action);
+    b.onclick = () => {
+      waiting = action;
+      b.textContent = "PRESS A KEY…";
+    };
+    row.append(text, b);
+    node.append(row);
+  }
+}
+function keyName(a) {
+  return binds[a]
+    .replace("Key", "")
+    .replace("Mouse0", "LEFT CLICK")
+    .replace("Mouse2", "RIGHT CLICK");
+}
+function bind(key) {
   if (!waiting) return false;
-  const prior = binds[waiting],
-    other = Object.keys(binds).find((k) => k !== waiting && binds[k] === code);
-  if (other) binds[other] = prior;
-  binds[waiting] = code;
+  const other = Object.keys(binds).find(
+    (a) => a !== waiting && binds[a] === key,
+  );
+  if (other) binds[other] = binds[waiting];
+  binds[waiting] = key;
   waiting = null;
   renderBindings();
   save();
@@ -278,17 +294,18 @@ window.addEventListener("keydown", (e) => {
     } else if (inGame) settings();
     return;
   }
-  if (!$("settings").hidden && waiting) {
+  if (waiting) {
     e.preventDefault();
-    rebind(e.code);
+    bind(e.code);
     return;
   }
   if (!inGame || !$("settings").hidden || e.target.matches("input,select"))
     return;
-  if (
-    Object.values(binds).includes(e.code) ||
-    ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)
-  ) {
+  if (["Digit1", "Digit2", "Digit3"].includes(e.code)) {
+    slot = Number(e.code.slice(-1)) - 1;
+    e.preventDefault();
+  }
+  if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
     e.preventDefault();
     held.add(e.code);
   }
@@ -308,13 +325,12 @@ window.addEventListener("contextmenu", (e) => {
   if (inGame || waiting) e.preventDefault();
 });
 window.addEventListener("pointermove", (e) => {
-  mouse.x = (e.clientX - ox) / scale;
-  mouse.y = (e.clientY - oy) / scale;
+  mouse = { x: e.clientX, y: e.clientY };
 });
 window.addEventListener("pointerdown", (e) => {
   if (waiting) {
     e.preventDefault();
-    rebind("Mouse" + e.button);
+    bind("Mouse" + e.button);
     return;
   }
   if (inGame && $("settings").hidden && e.target === canvas) {
@@ -328,6 +344,7 @@ for (const b of document.querySelectorAll("[data-action]")) {
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
     touch.add(b.dataset.action);
+    initAudio();
   };
   b.onpointerup = b.onpointercancel = () => touch.delete(b.dataset.action);
 }
@@ -335,97 +352,197 @@ setInterval(() => {
   if (!inGame || !state) return;
   const p = state.players.find((p) => p.id === me);
   if (!p) return;
-  const input = {};
+  const i = { slot };
+  const active =
+    $("settings").hidden && state.phase === "playing" && !state.cinematic;
   for (const k of Object.keys(binds))
-    input[k] = $("settings").hidden && (held.has(binds[k]) || touch.has(k));
-  if ($("settings").hidden) {
-    input.left ||= held.has("ArrowLeft");
-    input.right ||= held.has("ArrowRight");
-    input.jump ||= held.has("ArrowUp");
-    input.drop ||= held.has("ArrowDown");
+    i[k] = active && (held.has(binds[k]) || touch.has(k));
+  if (active) {
+    i.left ||= held.has("ArrowLeft");
+    i.right ||= held.has("ArrowRight");
+    i.up ||= held.has("ArrowUp");
+    i.down ||= held.has("ArrowDown");
   }
-  input.aim =
-    $("aim-mode").value === "classic" || matchMedia("(pointer: coarse)").matches
-      ? input.left
-        ? Math.PI
-        : input.right
-          ? 0
-          : p.face < 0
-            ? Math.PI
-            : 0
-      : Math.atan2(mouse.y - p.y, mouse.x - p.x);
-  send({ type: "input", input });
+  const wx = cam.x + (mouse.x - innerWidth / 2) / zoom,
+    wy = cam.y + (mouse.y - innerHeight / 2) / zoom;
+  i.aim = Math.atan2(wy - p.y, wx - p.x);
+  if (matchMedia("(pointer:coarse)").matches) {
+    const target = state.enemies
+      .filter((e) => e.hp > 0)
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
+      )[0];
+    i.aim = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.aim;
+  }
+  send({ type: "input", input: i });
 }, 1000 / 60);
 setInterval(() => send({ type: "ping", at: Date.now() }), 2000);
+function toast(text) {
+  $("toast").textContent = text;
+  toastUntil = performance.now() + 2200;
+}
 function updateHud() {
-  const box = $("scores");
-  box.replaceChildren();
-  for (const p of state.players) {
+  const s = state,
+    p = s.players.find((p) => p.id === me);
+  if (!p) return;
+  if (p.weapons.length > lastWeaponCount) slot = p.weapons.length - 1;
+  lastWeaponCount = p.weapons.length;
+  document.body.classList.toggle("cinematic", !!s.cinematic);
+  $("room").textContent = `${s.roomName} · ${s.code}`;
+  $("route").textContent =
+    `${(Math.max(0, s.train.x - 480) / 1000).toFixed(1)} / 7.6 KM · ${world.stations[s.station].name.toUpperCase()}`;
+  const boss = s.enemies.find((e) => e.maxHp > 500);
+  $("objective").textContent = boss
+    ? "Defeat " +
+      (boss.type === "marshal" ? "the Iron Marshal" : "the Bellkeeper")
+    : s.station === 5
+      ? "Return to the engine and escape"
+      : s.train.moving
+        ? "Protect the train. Stay aboard."
+        : s.station === 0
+          ? "Scavenge supplies, then use the locomotive."
+          : "Scavenge this stop. Refuel and repair before leaving.";
+  $("resources").innerHTML =
+    `<div class="resource">BOILER FUEL<strong>${Math.ceil(s.train.fuel)}%</strong><div class="bar"><i style="width:${s.train.fuel}%"></i></div></div><div class="resource">TRAIN HULL<strong>${Math.max(0, Math.ceil(s.train.hp))} / 400</strong><div class="bar"><i style="width:${Math.max(0, s.train.hp / 4)}%"></i></div></div><div class="resource">CREW FUNDS<strong>$${s.cash}</strong><div class="bar"><i style="width:100%"></i></div></div>`;
+  const crew = $("crew");
+  crew.replaceChildren();
+  for (const q of s.players) {
     const row = document.createElement("div");
-    row.className = "score";
-    row.style.setProperty("--c", p.color);
-    const name = document.createElement("span");
-    name.textContent = (p.id === me ? "YOU" : p.name) + (p.bot ? " · BOT" : "");
-    const score = document.createElement("b");
-    score.textContent = p.score;
-    const health = document.createElement("div");
-    health.className = "health";
-    const bar = document.createElement("i");
-    bar.style.width = Math.max(0, p.hp) + "%";
-    health.append(bar);
-    row.append(name, score, health);
-    box.append(row);
+    row.className = "crew-member";
+    row.style.setProperty("--c", q.color);
+    const text = document.createElement("div");
+    text.textContent = (q.id === me ? "YOU" : q.name) + (q.bot ? " · BOT" : "");
+    const n = document.createElement("span");
+    n.textContent = q.dead ? "LOST" : q.down > 0 ? "DOWN" : Math.ceil(q.hp);
+    text.append(n);
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("i");
+    fill.style.width = q.hp + "%";
+    bar.append(fill);
+    row.append(text, bar);
+    crew.append(row);
   }
-  const seconds = Math.max(0, Math.ceil(state.remaining));
-  document.querySelector(".help").textContent = Object.keys(labels)
-    .map(
-      (k) =>
-        labels[k].toUpperCase() +
-        " " +
-        binds[k]
-          .replace("Key", "")
-          .replace("Mouse0", "LMB")
-          .replace("Mouse2", "RMB"),
-    )
-    .join(" · ");
-  $("round").textContent =
-    `${MAPS[state.mapIndex].name.toUpperCase()} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  const p = state.players.find((p) => p.id === me);
-  $("weapon").textContent =
-    p?.dead > 0
-      ? "SPECTATING · NEXT ROUND SOON"
-      : p
-        ? WEAPONS[p.weapon].name.toUpperCase() +
-          " / " +
-          Math.round(p.energy) +
-          " ENERGY"
-        : "";
+  const inv = $("inventory"),
+    signature = p.weapons.join(",");
+  if (signature !== inventorySignature) {
+    inventorySignature = signature;
+    inv.replaceChildren();
+    for (let j = 0; j < p.weapons.length; j++) {
+      const b = document.createElement("button");
+      b.className = "slot";
+      const small = document.createElement("div");
+      small.className = "small";
+      small.textContent = j + 1 + " / WEAPON";
+      const name = document.createElement("b");
+      name.textContent = WEAPONS[p.weapons[j]].name;
+      const ammo = document.createElement("em");
+      b.append(small, name, ammo);
+      b.onclick = () => {
+        slot = j;
+      };
+      inv.append(b);
+    }
+    const bag = document.createElement("div");
+    bag.className = "slot";
+    bag.innerHTML = '<div class="small">SUPPLIES</div><b></b><em></em>';
+    inv.append(bag);
+  }
+  for (let j = 0; j < p.weapons.length; j++) {
+    const gun = p.weapons[j],
+      b = inv.children[j];
+    b.classList.toggle("active", p.weapon === gun);
+    b.querySelector("em").textContent =
+      p.reload > 0 && p.reloadingWeapon === gun
+        ? "RELOADING"
+        : p.loaded[gun] + " / " + p.ammo;
+  }
+  const bag = inv.lastElementChild;
+  bag.querySelector("b").textContent =
+    `COAL ${p.inventory.coal} · PARTS ${p.inventory.scrap}`;
+  bag.querySelector("em").textContent =
+    `KITS ${p.inventory.medkit} · STAMINA ${Math.ceil(p.stamina)}%`;
+  $("boss").hidden = !boss;
+  if (boss) {
+    $("boss").innerHTML =
+      `${boss.type === "marshal" ? "THE IRON MARSHAL" : "THE BELLKEEPER"}<div class="bar"><i style="width:${Math.max(0, (boss.hp / boss.maxHp) * 100)}%"></i></div>`;
+  }
+  $("event").hidden = s.eventUntil < s.time || !!s.cinematic;
+  $("event").textContent = s.eventTitle;
+  let prompt = "";
+  const down = s.players.find(
+      (q) =>
+        q.id !== me &&
+        q.down > 0 &&
+        !q.dead &&
+        Math.hypot(q.x - p.x, q.y - p.y) < 70,
+    ),
+    item = s.items
+      .filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 65)
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
+      )[0];
+  if (p.down > 0)
+    prompt = "DOWNED · " + Math.ceil(p.down) + "s · a crewmate can revive you";
+  else if (p.dead)
+    prompt = "Your journey ended. The crew can recover you at the next stop.";
+  else if (down)
+    prompt = `HOLD ${keyName("interact")} · REVIVE ${down.name} ${Math.floor((down.revive / 2.4) * 100)}%`;
+  else if (item)
+    prompt = `${keyName("interact")} · ${ITEM_INFO[item.type]?.name || item.type}${item.cost ? " · $" + item.cost : ""}`;
+  else if (nearEngine(p, s.train))
+    prompt = boss
+      ? "The way forward is blocked by the boss."
+      : `${keyName("interact")} · ${s.station === 5 ? "ESCAPE" : s.train.moving ? "STOP TRAIN" : "DRIVE TRAIN"} · ${keyName("fuel")} LOAD COAL · ${keyName("repair")} REPAIR`;
+  else if (onTrain(p, s.train, 50))
+    prompt = `${keyName("fuel")} LOAD COAL · ${keyName("repair")} REPAIR · ${keyName("heal")} HEAL`;
+  $("prompt").textContent = prompt;
+  $("crew-screen").hidden = s.phase !== "lobby";
+  if (s.phase === "lobby") {
+    $("lobby-name").textContent = s.roomName;
+    $("invite").textContent =
+      `INVITE CODE ${s.code} · ${s.capacity} TRAVELER${s.capacity === 1 ? "" : "S"} · ${s.botFill ? "BOT FILL ON" : "NO BOTS"}`;
+    const list = $("lobby-players");
+    list.replaceChildren();
+    for (const q of s.players) {
+      const row = document.createElement("div");
+      row.className = "lobby-person";
+      const n = document.createElement("span");
+      n.style.color = q.color;
+      n.textContent = q.name;
+      const role = document.createElement("small");
+      role.textContent = q.bot
+        ? "COMPANION"
+        : q.id === s.host
+          ? "HOST"
+          : "TRAVELER";
+      row.append(n, role);
+      list.append(row);
+    }
+    $("start").hidden = s.host !== me;
+  }
+  $("result").hidden = !["won", "lost"].includes(s.phase) || !!s.cinematic;
+  if (!$("result").hidden) {
+    $("result-eyebrow").textContent =
+      s.phase === "won"
+        ? "THE FRONTIER IS BEHIND YOU"
+        : "ANOTHER TRAIN LOST TO THE DESERT";
+    $("result-title").textContent =
+      s.phase === "won" ? "You kept the light." : "End of the line.";
+    $("result-stats").textContent =
+      `${((s.train.x - 480) / 1000).toFixed(1)} km traveled · ${s.kills} enemies defeated · $${s.cash} collected`;
+    $("restart").hidden = s.host !== me;
+  }
+  $("touch").hidden =
+    !matchMedia("(pointer:coarse)").matches ||
+    s.phase !== "playing" ||
+    !!s.cinematic;
+  $("help").textContent =
+    `WASD MOVE · ${keyName("sprint")} SPRINT · ${keyName("fire")} FIRE · ${keyName("interact")} INTERACT · ${keyName("reload")} RELOAD · ${keyName("heal")} HEAL · 1–3 WEAPONS`;
 }
-function effect(e) {
-  if (e.type === "round") {
-    ragdolls = [];
-    drawPlayers.clear();
-  }
-  if (e.type === "hit") {
-    burst(e.x, e.y, e.color, 16, 210);
-    floats.push({ x: e.x, y: e.y - 45, text: String(e.damage), life: 0.7 });
-    beep(130, 0.1, "triangle");
-  }
-  if (e.type === "ko") {
-    burst(e.x, e.y, e.color, 35, 400);
-    /*connected knockout skeleton*/
-    ragdolls.push(new Puppet(e.x, e.y, e.color, e.vx || 0, (e.vy || 0) - 130));
-    beep(85, 0.3, "sawtooth", 0.02);
-  }
-  if (e.type === "swing")
-    beep(WEAPONS[e.weapon].projectile ? 490 : 230, 0.07, "triangle", 0.018);
-  if (e.type === "block") {
-    burst(e.x, e.y, "#b1f7ff", 15, 260);
-    beep(850, 0.12, "square", 0.012);
-  }
-  if (e.type === "dash" || e.type === "jump") burst(e.x, e.y, e.color, 8, 100);
-}
-function burst(x, y, color, n, speed) {
+function burst(x, y, color, n = 12, speed = 100) {
   for (let i = 0; i < n; i++)
     particles.push({
       x,
@@ -433,389 +550,284 @@ function burst(x, y, color, n, speed) {
       vx: (Math.random() - 0.5) * speed * 2,
       vy: (Math.random() - 0.5) * speed * 2,
       color,
-      life: 0.3 + Math.random() * 0.4,
-      max: 0.7,
+      life: 0.3 + Math.random() * 0.5,
     });
+  if (particles.length > 650) particles.splice(0, particles.length - 650);
 }
-function line(x, y, x2, y2, color, width) {
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x2, y2);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.lineCap = "round";
-  ctx.stroke();
-}
-function weapon(kind, x, y, a, active = 0) {
-  const w = WEAPONS[kind];
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(a);
-  ctx.shadowColor = w.color;
-  ctx.shadowBlur = active ? 18 : 5;
-  if (kind === "sword" || kind === "spear") {
-    line(0, 0, w.reach - 12, 0, w.color, kind === "sword" ? 8 : 5);
-    line(10, -10, 10, 10, "#687c93", 5);
-    line(-12, 0, 8, 0, "#48546c", 8);
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.moveTo(w.reach, 0);
-    ctx.lineTo(w.reach - 20, -7);
-    ctx.lineTo(w.reach - 20, 7);
-    ctx.fill();
-  } else if (kind === "axe") {
-    line(-10, 0, 72, 0, "#885735", 8);
-    ctx.fillStyle = w.color;
-    ctx.beginPath();
-    ctx.moveTo(57, -33);
-    ctx.quadraticCurveTo(110, -30, 94, 18);
-    ctx.lineTo(61, 7);
-    ctx.closePath();
-    ctx.fill();
-  } else if (kind === "flail") {
-    line(-12, 0, 30, 0, "#885735", 8);
-    line(30, 0, 92, 0, "#536678", 3);
-    ctx.fillStyle = w.color;
-    ctx.strokeStyle = "#243445";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const a = (i * Math.PI) / 8,
-        r = i % 2 ? 15 : 23;
-      const x = 96 + Math.cos(a) * r,
-        y = Math.sin(a) * r;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (kind === "hammer") {
-    line(0, 0, 58, 0, "#a9b3c4", 7);
-    ctx.fillStyle = w.color;
-    ctx.fillRect(52, -24, 28, 48);
-  } else if (kind === "bow") {
-    ctx.strokeStyle = w.color;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(0, 0, 28, -1.25, 1.25);
-    ctx.stroke();
-    line(9, -26, 9, 26, "#e7e8ff", 2);
-    line(0, 0, 47, 0, w.color, 3);
-  } else if (kind === "disc") {
-    ctx.fillStyle = w.color;
-    ctx.beginPath();
-    ctx.arc(22, 0, 17, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = "#152637";
-    ctx.beginPath();
-    ctx.arc(22, 0, 7, 0, 7);
-    ctx.fill();
-  } else {
-    ctx.fillStyle = w.color;
-    ctx.fillRect(-4, -9, 42, 18);
-    ctx.fillStyle = "#263649";
-    ctx.fillRect(8, 6, 12, 18);
-    ctx.fillStyle = "#f5f8ff";
-    ctx.fillRect(32, -5, 8, 10);
+function effect(e) {
+  if (e.type === "shot") {
+    burst(e.x + Math.cos(e.a) * 35, e.y + Math.sin(e.a) * 35, "#f2d295", 4, 50);
+    tone(e.weapon === "shotgun" ? 95 : 160, 0.12, "sawtooth", 0.014);
   }
-  ctx.restore();
-}
-function drawPuppet(puppet, alpha = 1) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  const points = puppet.points;
-  for (const width of [14, 9]) {
-    const c = width === 14 ? "#243445" : puppet.color;
-    for (const [a, b] of BONES) {
-      if (a === 0) continue;
-      line(points[a].x, points[a].y, points[b].x, points[b].y, c, width);
+  if (e.type === "hit") {
+    burst(e.x, e.y, "#b8bf83", 8, 90);
+    floats.push({ x: e.x, y: e.y - 30, text: String(e.damage), life: 0.6 });
+  }
+  if (e.type === "death")
+    burst(e.x, e.y, e.type === "bellkeeper" ? "#abc6b2" : "#69775a", 22, 160);
+  if (e.type === "blast") {
+    burst(e.x, e.y, e.kind === "grave" ? "#b2d3b6" : "#edb473", 34, 200);
+    tone(70, 0.4, "sawtooth", 0.025);
+  }
+  if (e.type === "pickup") {
+    if (e.player === state.players.find((q) => q.id === me)?.name) {
+      toast("Collected " + (ITEM_INFO[e.name]?.name || e.name));
+      tone(540, 0.1, "sine", 0.02);
     }
   }
-  const head = points[0];
-  ctx.fillStyle = "#243445";
-  ctx.beginPath();
-  ctx.arc(head.x, head.y, 19, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = puppet.color;
-  ctx.beginPath();
-  ctx.arc(head.x, head.y, 15, 0, 7);
-  ctx.fill();
-  ctx.restore();
+  if (e.type === "bossmove") {
+    toast(e.name);
+    tone(100, 0.25, "triangle");
+  }
+  if (e.type === "hurt") burst(e.x, e.y, "#cb8e75", 9, 90);
+  if (["revive", "repair", "heal", "fuel"].includes(e.type)) {
+    burst(e.x, e.y, "#b6d1a4", 14, 100);
+    tone(390, 0.2, "sine");
+  }
+  if (e.type === "down")
+    toast(e.name + " is down. Hold interact nearby to revive.");
+  if (e.type === "encounter") tone(210, 0.4, "triangle");
 }
-function fighter(p, t, dt) {
-  let d = drawPlayers.get(p.id);
+function smooth(p, dt) {
+  let d = positions.get(p.id);
   if (!d) {
-    d = { x: p.x, y: p.y, puppet: new Puppet(p.x, p.y, p.color) };
-    drawPlayers.set(p.id, d);
+    d = { x: p.x, y: p.y };
+    positions.set(p.id, d);
   }
-  if (p.dead > 0) {
-    d.wasDead = true;
-    return;
+  if (Math.hypot(p.x - d.x, p.y - d.y) > 250) {
+    d.x = p.x;
+    d.y = p.y;
   }
-  const elapsed = Math.min(0.06, (performance.now() - packetAt) / 1000),
-    tx = p.x + p.vx * elapsed,
-    ty = p.y + p.vy * elapsed;
-  if (d.wasDead || Math.hypot(d.x - tx, d.y - ty) > 180) {
-    d.x = tx;
-    d.y = ty;
-    d.puppet = new Puppet(tx, ty, p.color);
-    d.wasDead = false;
-  }
-  const f = 1 - Math.exp(-30 * dt);
-  d.x += (tx - d.x) * f;
-  d.y += (ty - d.y) * f;
-  const x = d.x,
-    y = d.y,
-    angle = p.bodyAngle || 0,
-    pose = { ...p, x, y },
-    segment = blade(pose),
-    swing = Math.max(0, 1 - (state.time - (p.attackAt ?? -9)) / 0.3);
-  const walk = Math.sin(t * 11) * Math.min(1, Math.abs(p.vx) / 240),
-    chest = { x: x + Math.sin(angle) * 23, y: y - Math.cos(angle) * 23 };
-  const anchors = {
-    0: { x: chest.x + Math.sin(angle) * 26, y: chest.y - Math.cos(angle) * 26 },
-    1: chest,
-    2: { x, y: y + 6 },
-    6: segment.start,
-  };
-  if (p.ground) {
-    anchors[8] = { x: x - 18 - walk * 14, y: y + 49 - Math.max(0, walk) * 12 };
-    anchors[10] = {
-      x: x + 18 + walk * 14,
-      y: y + 49 - Math.max(0, -walk) * 12,
-    };
-  }
-  d.puppet.color = p.color;
-  d.puppet.step(dt, MAPS[state.mapIndex].platforms, anchors);
-  drawPuppet(d.puppet, p.inv > 0 ? 0.6 + Math.sin(t * 24) * 0.2 : 1);
-  weapon(
-    p.weapon,
-    segment.start.x,
-    segment.start.y,
-    p.armAngle ?? p.aim ?? 0,
-    swing,
-  );
-  if (swing && !WEAPONS[p.weapon].projectile) {
-    ctx.save();
-    ctx.globalAlpha = 0.2;
-    ctx.strokeStyle = WEAPONS[p.weapon].color;
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.arc(
-      chest.x,
-      chest.y,
-      WEAPONS[p.weapon].reach + 30,
-      (p.armAngle || 0) - 0.8,
-      p.armAngle || 0,
-    );
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (p.guard) {
-    ctx.strokeStyle = "#ffffffcc";
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(
-      x,
-      y - 17,
-      60,
-      p.face > 0 ? -1.25 : Math.PI - 1.25,
-      p.face > 0 ? 1.25 : Math.PI + 1.25,
-    );
-    ctx.stroke();
-  }
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#243445";
-  ctx.font = "bold 15px Arial";
-  ctx.fillText(p.id === me ? "YOU" : p.name, x, y - 92);
+  const f = 1 - Math.exp(-22 * dt);
+  d.x += (p.x - d.x) * f;
+  d.y += (p.y - d.y) * f;
+  return { ...p, x: d.x, y: d.y };
 }
 function render(now) {
   const dt = Math.min(0.04, (now - previous) / 1000);
   previous = now;
-  const t = now / 1000;
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = innerWidth,
+    h = innerHeight,
+    dpr = Math.min(devicePixelRatio || 1, 2);
   if (
-    canvas.width !== Math.round(innerWidth * dpr) ||
-    canvas.height !== Math.round(innerHeight * dpr)
+    canvas.width !== Math.round(w * dpr) ||
+    canvas.height !== Math.round(h * dpr)
   ) {
-    canvas.width = Math.round(innerWidth * dpr);
-    canvas.height = Math.round(innerHeight * dpr);
-    screens = { w: innerWidth, h: innerHeight };
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    light.width = Math.round(w);
+    light.height = Math.round(h);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#0b121d";
-  ctx.fillRect(0, 0, screens.w, screens.h);
-  scale = Math.min(screens.w / W, screens.h / H);
-  ox = (screens.w - W * scale) / 2;
-  oy = (screens.h - H * scale) / 2;
-  ctx.translate(ox, oy);
-  ctx.scale(scale, scale);
-  const map = MAPS[state?.mapIndex ?? 0];
-  ctx.fillStyle = map.theme;
-  ctx.fillRect(0, 0, W, H);
-  // Layered, flat landscape: high contrast silhouettes rather than a shooter HUD.
-  ctx.fillStyle = "#ffffff78";
-  for (let i = 0; i < 5; i++) {
-    const x = ((i * 330 + t * 9) % 1700) - 120,
-      y = 100 + (i % 3) * 85;
+  ctx.fillStyle = "#263c3e";
+  ctx.fillRect(0, 0, w, h);
+  const time = state?.time ?? now / 1000,
+    s = state,
+    p = s?.players.find((q) => q.id === me),
+    train = s?.train || { x: 480, moving: true, fire: 0 };
+  zoom = Math.max(w / 1450, h / 1000) * (s?.cinematic ? 0.92 : 1);
+  zoom = clamp(zoom, 0.55, 1.8);
+  cam.w = w / zoom;
+  cam.h = h / zoom;
+  const goal = s?.cinematic
+    ? { x: s.cinematic.x, y: s.cinematic.y }
+    : p && !p.dead
+      ? p
+      : { x: train.x, y: 610 };
+  const f = 1 - Math.exp(-5 * dt);
+  cam.x += (goal.x - cam.x) * f;
+  cam.y += (goal.y - cam.y) * f;
+  cam.x = clamp(cam.x, cam.w / 2, Math.max(cam.w / 2, WORLD_W - cam.w / 2));
+  cam.y = clamp(
+    cam.y,
+    Math.min(cam.h / 2, 540),
+    Math.max(540, WORLD_H - cam.h / 2),
+  );
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-cam.x, -cam.y);
+  art.ground(world, cam, time);
+  const visible = (x) => Math.abs(x - cam.x) < cam.w / 2 + 320;
+  for (const b of world.buildings) if (visible(b.x)) art.building(b, time);
+  for (const q of world.props) if (visible(q.x)) art.prop(q);
+  for (const q of s?.items || []) if (visible(q.x)) art.item(q, time);
+  for (const z of s?.zones || []) {
+    if (z.done) continue;
+    ctx.fillStyle = z.kind === "grave" ? "#8cc5a338" : "#de795b35";
+    ctx.strokeStyle = z.kind === "grave" ? "#b6dfb1" : "#e5a77f";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(x, y, 85, 25, 0, 0, 7);
-    ctx.ellipse(x + 55, y + 6, 65, 20, 0, 0, 7);
+    ctx.arc(z.x, z.y, z.r, 0, 7);
     ctx.fill();
-  }
-  for (let layer = 0; layer < 2; layer++) {
-    ctx.fillStyle = layer ? "#4a737b20" : "#ffffff30";
+    ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = -100; x < W + 150; x += 150)
-      ctx.lineTo(x, 610 - layer * 160 + Math.sin(x * 0.007 + layer) * 75);
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.fill();
+    ctx.arc(
+      z.x,
+      z.y,
+      z.r * 0.72,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.max(0, 1 - (z.at - time) / 1.8) * Math.PI * 2,
+    );
+    ctx.stroke();
   }
-  ctx.textAlign = "center";
-  ctx.font = "bold 22px Arial";
-  ctx.fillStyle = "#24344550";
-  ctx.fillText(map.name.toUpperCase(), W / 2, 170);
-  for (const h of map.hazards) {
-    ctx.fillStyle = "#ff6d5744";
-    ctx.fillRect(...h);
-    ctx.fillStyle = "#ff785d";
-    for (let x = h[0]; x < h[0] + h[2]; x += 24) {
-      ctx.beginPath();
-      ctx.moveTo(x, h[1] + h[3]);
-      ctx.lineTo(x + 12, h[1] + 8 + Math.sin(t * 5 + x) * 5);
-      ctx.lineTo(x + 24, h[1] + h[3]);
-      ctx.fill();
+  art.train(train, time);
+  const actors = [
+    ...(s?.players || []).map((q) => ({ ...smooth(q, dt), isPlayer: true })),
+    ...(s?.enemies || []).map((q) => smooth(q, dt)),
+  ].sort((a, b) => a.y - b.y);
+  for (const q of actors)
+    if (visible(q.x)) {
+      if (q.isPlayer) {
+        art.person(q, time);
+        if (q.inv > 0 && !q.down) {
+          ctx.strokeStyle = q.color + "66";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(q.x, q.y, 24, 0, 7);
+          ctx.stroke();
+        }
+        if (q.down) {
+          art.text("REVIVE", q.x, q.y - 30, 9, "#ead5ae");
+          if (q.revive > 0) {
+            ctx.strokeStyle = "#c7d6b4";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(
+              q.x,
+              q.y,
+              28,
+              -Math.PI / 2,
+              -Math.PI / 2 + (q.revive / 2.4) * Math.PI * 2,
+            );
+            ctx.stroke();
+          }
+        } else if (!q.dead)
+          art.text(q.id === me ? "YOU" : q.name, q.x, q.y - 55, 9, q.color);
+      } else art.enemy(q, time);
     }
+  if (!s) {
+    art.person(
+      { x: 400, y: 720, aim: -0.3, color: COLORS[0], weapon: "rifle" },
+      time,
+    );
+    art.person(
+      { x: 500, y: 720, aim: 0.4, color: COLORS[1], weapon: "revolver" },
+      time,
+    );
   }
-  for (const p of map.platforms) {
-    ctx.fillStyle = "#243445";
-    ctx.fillRect(p[0] - 3, p[1] - 3, p[2] + 6, p[3] + 6);
-    ctx.fillStyle = map.accent;
-    ctx.fillRect(...p);
-    ctx.fillStyle = "#ffffff70";
-    ctx.fillRect(p[0], p[1], p[2], 8);
-    ctx.fillStyle = "#00000015";
-    ctx.fillRect(p[0], p[1] + p[3] - 12, p[2], 12);
-    if (p[3] > 60) {
-      ctx.fillStyle = "#00000012";
-      for (let x = p[0] + 20; x < p[0] + p[2]; x += 65)
-        ctx.fillRect(x, p[1] + 35, 20, 8);
-    }
+  for (const b of s?.bullets || []) {
+    art.line(
+      b.x - b.vx * 0.023,
+      b.y - b.vy * 0.023,
+      b.x,
+      b.y,
+      b.kind === "soul" ? "#bbddba" : b.enemy ? "#e3a078" : "#f6df9e",
+      b.enemy ? 4 : 2,
+    );
+    art.ellipse(b.x, b.y, 3, 3, b.kind === "soul" ? "#c2dfbe" : "#fff1c0");
   }
-  if (state && inGame) {
-    for (const item of state.pickups) {
-      if (item.ready > state.time) continue;
-      ctx.save();
-      ctx.translate(item.x, item.y + Math.sin(t * 3 + item.id) * 5);
-      ctx.globalAlpha = 0.13;
-      ctx.fillStyle = WEAPONS[item.weapon].color;
-      ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, 7);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.scale(0.55, 0.55);
-      weapon(item.weapon, -20, 0, -0.35);
-      ctx.restore();
-      ctx.fillStyle = "#243445";
-      ctx.textAlign = "center";
-      ctx.font = "10px Arial";
-      ctx.fillText(
-        "E · " + WEAPONS[item.weapon].name.toUpperCase(),
-        item.x,
-        item.y + 37,
-      );
-    }
-    for (const p of state.players) fighter(p, t, dt);
-    for (const b of state.projectiles) {
-      const c = WEAPONS[b.weapon].color;
-      line(
-        b.x - b.vx * 0.026,
-        b.y - b.vy * 0.026,
-        b.x,
-        b.y,
-        c,
-        b.weapon === "bow" ? 3 : 6,
-      );
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 4, 0, 7);
-      ctx.fill();
-    }
-    if (state.phase === "results") {
-      ctx.fillStyle = "#091320dd";
-      ctx.fillRect(0, 260, W, 280);
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#b6fa72";
-      ctx.font = "12px Arial";
-      ctx.fillText(
-        state.matchOver ? "MATCH COMPLETE" : "ROUND COMPLETE",
-        W / 2,
-        315,
-      );
-      ctx.fillStyle = "#fff";
-      ctx.font = "900 55px Arial";
-      ctx.fillText(
-        state.winner === "Draw" ? "DRAW" : state.winner + " WINS",
-        W / 2,
-        395,
-      );
-      ctx.fillStyle = "#a9bccb";
-      ctx.font = "15px Arial";
-      ctx.fillText(
-        "Next arena in " +
-          Math.max(1, Math.ceil(state.resultTime)) +
-          " · first to 5 round wins",
-        W / 2,
-        450,
-      );
-    }
-  } else {
-    const demo = [
-      { x: 600, y: 665, color: COLORS[0], weapon: "sword", face: 1 },
-      { x: 925, y: 665, color: COLORS[1], weapon: "hammer", face: -1 },
-    ];
-    for (const p of demo) {
-      line(p.x, p.y - 50, p.x, p.y - 5, p.color, 12);
-      line(p.x, p.y - 5, p.x - 18, p.y + 30, p.color, 10);
-      line(p.x, p.y - 5, p.x + 18, p.y + 30, p.color, 10);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y - 70, 17, 0, 7);
-      ctx.fill();
-      line(p.x, p.y - 40, p.x + p.face * 38, p.y - 20, p.color, 9);
-      weapon(p.weapon, p.x + p.face * 38, p.y - 20, p.face < 0 ? Math.PI : 0);
-    }
-  }
-  for (const p of particles) {
-    p.life -= dt;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.vy += 440 * dt;
-    ctx.globalAlpha = Math.max(0, p.life / 0.7);
-    ctx.fillStyle = p.color;
-    ctx.fillRect(p.x, p.y, 4, 4);
+  for (const q of particles) {
+    q.life -= dt;
+    q.x += q.vx * dt;
+    q.y += q.vy * dt;
+    q.vx *= 0.97;
+    q.vy *= 0.97;
+    ctx.globalAlpha = clamp(q.life * 2, 0, 1);
+    art.ellipse(q.x, q.y, 2.5, 2.5, q.color);
   }
   ctx.globalAlpha = 1;
-  particles = particles.filter((p) => p.life > 0);
-  for (const r of ragdolls) {
-    r.life -= dt;
-    r.step(dt, map.platforms);
-    drawPuppet(r, Math.min(1, r.life));
+  particles = particles.filter((q) => q.life > 0);
+  for (const q of floats) {
+    q.life -= dt;
+    q.y -= 32 * dt;
+    ctx.globalAlpha = clamp(q.life * 2, 0, 1);
+    art.text(q.text, q.x, q.y, 12, "#f8dfae");
   }
-  ragdolls = ragdolls.filter((r) => r.life > 0);
-  for (const f of floats) {
-    f.life -= dt;
-    f.y -= 65 * dt;
-    ctx.globalAlpha = Math.max(0, f.life / 0.7);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 23px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(f.text, f.x, f.y);
-  }
-  floats = floats.filter((f) => f.life > 0);
   ctx.globalAlpha = 1;
+  floats = floats.filter((q) => q.life > 0);
+  ctx.restore();
+  const darkness =
+    0.28 +
+    Math.max(0, Math.sin((time - 35) / 85)) * 0.43 +
+    (s?.weather === "storm" ? 0.1 : 0);
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  lc.clearRect(0, 0, w, h);
+  lc.fillStyle = `rgba(7,21,27,${darkness})`;
+  lc.fillRect(0, 0, w, h);
+  lc.globalCompositeOperation = "destination-out";
+  function glow(x, y, r, strength = 1) {
+    const sx = (x - cam.x) * zoom + w / 2,
+      sy = (y - cam.y) * zoom + h / 2,
+      g = lc.createRadialGradient(sx, sy, 0, sx, sy, r * zoom);
+    g.addColorStop(0, `rgba(0,0,0,${strength})`);
+    g.addColorStop(1, "transparent");
+    lc.fillStyle = g;
+    lc.beginPath();
+    lc.arc(sx, sy, r * zoom, 0, 7);
+    lc.fill();
+  }
+  glow(train.x + 160, 650, 270, 0.85);
+  glow(train.x - 140, 650, 150, 0.6);
+  for (const q of s?.players || []) if (!q.dead) glow(q.x, q.y, 150, 0.7);
+  for (const b of world.buildings)
+    if (visible(b.x)) glow(b.x + 18, b.y + b.h - 20, 85, 0.6);
+  lc.globalCompositeOperation = "source-over";
+  ctx.drawImage(light, 0, 0, w, h);
+  if (s?.weather === "dust") {
+    ctx.fillStyle = "#cda66c30";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#dfc79e42";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 65; i++) {
+      const x = (i * 157 + now * 0.4) % w,
+        y = (i * 83 + now * 0.03) % h;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 45, y - 5);
+      ctx.stroke();
+    }
+  }
+  if (s?.weather === "storm") {
+    ctx.strokeStyle = "#b4c8c856";
+    for (let i = 0; i < 100; i++) {
+      const x = (i * 91 + now * 0.1) % w,
+        y = (i * 151 + now * 0.7) % h;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 4, y + 13);
+      ctx.stroke();
+    }
+    if (Math.sin(now * 0.0009) > 0.995) {
+      ctx.fillStyle = "#eef2dc35";
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+  if (s?.cinematic) {
+    const c = s.cinematic,
+      fade = Math.min(1, (c.duration - c.remaining) * 2, c.remaining * 2),
+      bar = Math.min(85, h * 0.13);
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = "#071217f5";
+    ctx.fillRect(0, 0, w, bar);
+    ctx.fillRect(0, h - bar, w, bar);
+    art.text(
+      c.title,
+      w / 2,
+      h * 0.74,
+      Math.min(35, w / 22),
+      "#ebc994",
+      "center",
+      "Georgia",
+    );
+    art.text(c.subtitle, w / 2, h * 0.74 + 30, Math.min(13, w / 40), "#ded9bf");
+    ctx.globalAlpha = 1;
+  }
+  if (performance.now() > toastUntil) $("toast").textContent = "";
+  if (train.moving && now - lastTrainSound > 390) {
+    lastTrainSound = now;
+    tone(68, 0.12, "triangle", 0.018);
+  }
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);

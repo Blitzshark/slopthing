@@ -1,141 +1,145 @@
-import { WIDTH, HEIGHT, solid, lineClear } from "./public/shared.js";
-export class Navigation {
-  constructor(map, clearance = 35) {
-    this.clearance = clearance;
-    this.map = map;
-    this.step = 30;
-    this.cols = Math.floor((map.width || WIDTH) / this.step);
-    this.rows = Math.floor((map.height || HEIGHT) / this.step);
-    this.nodes = new Map();
-    for (let y = 1; y < this.rows; y++)
-      for (let x = 1; x < this.cols; x++) {
-        const p = {
-          x: x * this.step,
-          y: y * this.step,
-          key: y * this.cols + x,
-          links: [],
-        };
-        if (!solid(p.x, p.y, map.walls, this.clearance, map))
-          this.nodes.set(p.key, p);
+import { WORLD_W, WORLD_H, segmentHit } from "./public/rail-shared.js";
+export class Navigator {
+  constructor(colliders) {
+    this.cell = 24;
+    this.cols = Math.ceil(WORLD_W / 24);
+    this.rows = Math.ceil(WORLD_H / 24);
+    this.colliders = colliders;
+    this.blocked = new Uint8Array(this.cols * this.rows);
+    for (const r of colliders) {
+      const x0 = Math.max(0, Math.floor((r.x - 16) / 24)),
+        x1 = Math.min(this.cols - 1, Math.floor((r.x + r.w + 16) / 24)),
+        y0 = Math.max(0, Math.floor((r.y - 16) / 24)),
+        y1 = Math.min(this.rows - 1, Math.floor((r.y + r.h + 16) / 24));
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const cx = x * 24 + 12,
+            cy = y * 24 + 12;
+          if (
+            cx > r.x - 16 &&
+            cx < r.x + r.w + 16 &&
+            cy > r.y - 16 &&
+            cy < r.y + r.h + 16
+          )
+            this.blocked[y * this.cols + x] = 1;
+        }
+    }
+  }
+  clear(a, b) {
+    return !this.colliders.some(
+      (r) =>
+        segmentHit(a, b, {
+          x: r.x - 16,
+          y: r.y - 16,
+          w: r.w + 32,
+          h: r.h + 32,
+        }) !== null,
+    );
+  }
+  nearest(p) {
+    const x = Math.max(0, Math.min(this.cols - 1, Math.floor(p.x / 24))),
+      y = Math.max(0, Math.min(this.rows - 1, Math.floor(p.y / 24)));
+    for (let radius = 0; radius < 5; radius++)
+      for (let dy = -radius; dy <= radius; dy++)
+        for (let dx = -radius; dx <= radius; dx++) {
+          const X = x + dx,
+            Y = y + dy,
+            id = Y * this.cols + X;
+          if (
+            X >= 0 &&
+            Y >= 0 &&
+            X < this.cols &&
+            Y < this.rows &&
+            !this.blocked[id]
+          )
+            return id;
+        }
+    return -1;
+  }
+  path(a, b) {
+    const start = this.nearest(a),
+      end = this.nearest(b);
+    if (start < 0 || end < 0) return [];
+    const costs = new Map([[start, 0]]),
+      parent = new Map(),
+      heap = [];
+    const heuristic = (id) =>
+      Math.abs((id % this.cols) - (end % this.cols)) +
+      Math.abs(Math.floor(id / this.cols) - Math.floor(end / this.cols));
+    const push = (id, score) => {
+      let i = heap.length;
+      heap.push({ id, score });
+      while (i) {
+        const p = (i - 1) >> 1;
+        if (heap[p].score <= score) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
       }
-    for (const n of this.nodes.values())
+    };
+    const pop = () => {
+      const top = heap[0],
+        last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        while (true) {
+          let j = i * 2 + 1;
+          if (j >= heap.length) break;
+          if (j + 1 < heap.length && heap[j + 1].score < heap[j].score) j++;
+          if (heap[i].score <= heap[j].score) break;
+          [heap[i], heap[j]] = [heap[j], heap[i]];
+          i = j;
+        }
+      }
+      return top.id;
+    };
+    push(start, heuristic(start));
+    let steps = 0;
+    const visited = new Set();
+    while (heap.length && steps++ < 5000) {
+      const id = pop();
+      if (id === end) {
+        const path = [];
+        let n = end;
+        while (n !== start) {
+          path.unshift({
+            x: (n % this.cols) * 24 + 12,
+            y: Math.floor(n / this.cols) * 24 + 12,
+          });
+          n = parent.get(n);
+          if (n === undefined) return [];
+        }
+        return path;
+      }
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const x = id % this.cols,
+        y = Math.floor(id / this.cols);
       for (const [dx, dy] of [
         [1, 0],
         [-1, 0],
         [0, 1],
         [0, -1],
-        [1, 1],
-        [-1, 1],
-        [1, -1],
-        [-1, -1],
       ]) {
-        const q = this.nodes.get(n.key + dy * this.cols + dx);
+        const X = x + dx,
+          Y = y + dy,
+          next = Y * this.cols + X;
         if (
-          q &&
-          Math.abs(q.x - n.x) <= this.step &&
-          lineClear(n, q, map, this.clearance)
+          X < 0 ||
+          Y < 0 ||
+          X >= this.cols ||
+          Y >= this.rows ||
+          this.blocked[next]
         )
-          n.links.push(q.key);
-      }
-  }
-  connectedComponent() {
-    const seen = new Set();
-    let largest = [];
-    for (const key of this.nodes.keys()) {
-      if (seen.has(key)) continue;
-      const q = [key];
-      seen.add(key);
-      for (let i = 0; i < q.length; i++)
-        for (const k of this.nodes.get(q[i]).links)
-          if (!seen.has(k)) {
-            seen.add(k);
-            q.push(k);
-          }
-      if (q.length > largest.length) largest = q;
-    }
-    this.reachable = new Set(largest);
-    return this.reachable;
-  }
-  nearby(p) {
-    const cx = Math.round(p.x / this.step),
-      cy = Math.round(p.y / this.step);
-    let best,
-      dist = 85;
-    for (let y = cy - 3; y <= cy + 3; y++)
-      for (let x = cx - 3; x <= cx + 3; x++) {
-        const n = this.nodes.get(y * this.cols + x);
-        if (!n || (this.reachable && !this.reachable.has(n.key))) continue;
-        const d = Math.hypot(n.x - p.x, n.y - p.y);
-        if (d < dist && lineClear(p, n, this.map, this.clearance)) {
-          best = n;
-          dist = d;
-        }
-      }
-    return best;
-  }
-  nearest(p) {
-    let best,
-      dist = Infinity;
-    for (const n of this.nodes.values()) {
-      if (this.reachable && !this.reachable.has(n.key)) continue;
-      const d = (n.x - p.x) ** 2 + (n.y - p.y) ** 2;
-      if (d < dist && lineClear(p, n, this.map, this.clearance)) {
-        dist = d;
-        best = n;
-      }
-    }
-    return best;
-  }
-  path(from, to) {
-    if (lineClear(from, to, this.map, this.clearance))
-      return [{ x: to.x, y: to.y }];
-    const start = this.nearest(from),
-      goal = this.nearest(to);
-    if (!start || !goal) return [];
-    const open = [start.key],
-      cost = new Map([[start.key, 0]]),
-      came = new Map(),
-      closed = new Set();
-    let found = false;
-    while (open.length) {
-      let index = 0,
-        min = Infinity;
-      for (let i = 0; i < open.length; i++) {
-        const n = this.nodes.get(open[i]),
-          value = cost.get(n.key) + Math.hypot(n.x - goal.x, n.y - goal.y);
-        if (value < min) {
-          min = value;
-          index = i;
-        }
-      }
-      const key = open.splice(index, 1)[0],
-        n = this.nodes.get(key);
-      if (key === goal.key) {
-        found = true;
-        break;
-      }
-      if (closed.has(key)) continue;
-      closed.add(key);
-      for (const k of n.links) {
-        if (closed.has(k)) continue;
-        const q = this.nodes.get(k),
-          next = cost.get(key) + Math.hypot(q.x - n.x, q.y - n.y);
-        if (next < (cost.get(k) ?? Infinity)) {
-          cost.set(k, next);
-          came.set(k, key);
-          if (!open.includes(k)) open.push(k);
+          continue;
+        const cost = costs.get(id) + 1;
+        if (cost < (costs.get(next) ?? Infinity)) {
+          costs.set(next, cost);
+          parent.set(next, id);
+          push(next, cost + heuristic(next));
         }
       }
     }
-    if (!found) return [];
-    const path = [{ x: to.x, y: to.y }];
-    let k = goal.key;
-    while (k !== start.key) {
-      path.push(this.nodes.get(k));
-      k = came.get(k);
-      if (k === undefined) return [];
-    }
-    path.reverse();
-    return path;
+    return [];
   }
 }

@@ -1,3 +1,14 @@
+# 11.0.0 — The Last Lantern
+
+- Replace the stickman duel with an original 2D cooperative rail-survival expedition.
+- Add configurable one-to-six-seat public/private crews, optional bot fill, host departure, invite codes, and host migration.
+- Add a shared driveable train with fuel, hull repairs, boiler fires, onboard transport, and town stops.
+- Generate walk-in frontier settlements, supplies, cover, and six region styles along a 7.6 km route.
+- Add revolver/repeater/coach-gun combat, finite ammo/reloads, money, merchants, healing, downed players, and revives.
+- Add twelve random encounter types, four regular enemy types, and two bosses with four patterns each.
+- Add synchronized simulation-pausing cinematics, lantern/night lighting, storm/dust effects, original illustrated sprites, and synthesized audio.
+- Add bot pathfinding/scavenging/combat/support, remappable controls, touch controls, and complete expedition win/loss/retry flow.
+
 # 10.1.0 — Duel Edition
 
 - Replace the knockout race with last-standing elimination rounds and first-to-five matches.

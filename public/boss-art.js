@@ -1027,16 +1027,20 @@ export function createArt(c) {
     }
     c.restore();
   }
-  function warning(z, time) {
+  function warning(z, time, dodgeKeys = "Q / E") {
     const progress = Math.max(
         0,
         Math.min(1, 1 - (z.at - time) / (z.warn || 1)),
       ),
-      color = "#f2b495";
+      color = z.dodgeOnly ? "#ff6679" : "#ffc88c";
     c.save();
-    c.fillStyle = "#d8776914";
+    c.fillStyle = z.dodgeOnly
+      ? "#e43b5733"
+      : z.warningOnly
+        ? "#e7a15c12"
+        : "#d8776930";
     c.strokeStyle = color;
-    c.lineWidth = 2;
+    c.lineWidth = z.dodgeOnly ? 4 : 2.5;
     if (z.shape === "donut") {
       c.save();
       for (const s of z.safes || [{ x: z.safeX, y: z.safeY, r: z.safeR }]) {
@@ -1083,6 +1087,10 @@ export function createArt(c) {
       c.lineWidth = 4;
       c.arc(z.x, z.y, z.r * 0.82, -Math.PI / 2, -Math.PI / 2 + progress * TAU);
       c.stroke();
+    }
+    if (z.dodgeOnly) {
+      text("DODGE · " + dodgeKeys, z.x, z.y - z.r - 16, 14, "#ffe4dc");
+      text(Math.max(0, z.at - time).toFixed(1), z.x, z.y + 5, 14, "#ffe4dc");
     }
     c.restore();
   }

@@ -185,6 +185,9 @@ test("boss projectiles, hazards and contact reduce player health even with shiel
   p.y = a.boss.y;
   const before = p.hp;
   a.step(1 / 60);
+  assert.equal(p.hp, before);
+  assert.ok(a.zones.some((z) => z.trackBoss));
+  for (let i = 0; i < 45; i++) a.step(1 / 60);
   assert.ok(p.hp < before);
 });
 test("earned movesets use walls, returning shots, traps, decoys, pulls and counters", () => {

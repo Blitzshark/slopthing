@@ -131,7 +131,9 @@ test("all eight bosses produce eight attacks, warnings, rings, beams, and adds",
     );
     assert.ok(a.zones.some((z) => z.shape === "beam"));
     assert.ok(a.zones.some((z) => z.shape === "donut"));
-    assert.ok(a.projectiles.length >= 12 && a.projectiles.length <= 24);
+    assert.equal(a.projectiles.filter((q) => q.enemy).length, 0);
+    assert.ok(a.pendingShots.length >= 12 && a.pendingShots.length <= 24);
+    assert.ok(a.zones.some((z) => z.warningOnly));
     assert.ok(a.adds.length);
   }
 });
@@ -393,6 +395,7 @@ test("elemental bosses add distinct lingering fire, chill/crystals, and accelera
   a.cinematic = null;
   a.boss.sequence = 1;
   a.bossAttack();
+  advance(a, 0.62);
   const q = a.projectiles[0],
     speed = Math.hypot(q.vx, q.vy);
   a.step(1 / 60);
@@ -563,7 +566,12 @@ test("taunts override focus and departed targets are replaced", () => {
 test("boss waits for a major telegraph to resolve before stacking another attack", () => {
   const [a, p] = solo();
   p.inv = 20;
-  a.zone("circle", p.x, p.y, { at: a.time + 2, r: 100, damage: 1 });
+  a.zone("circle", p.x, p.y, {
+    at: a.time + 2,
+    r: 100,
+    damage: 1,
+    major: true,
+  });
   a.boss.attackTimer = 0;
   const sequence = a.boss.sequence;
   a.step(1 / 60);

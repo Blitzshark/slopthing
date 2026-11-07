@@ -481,14 +481,58 @@ export const DEFAULT_BINDS = {
   right: "KeyD",
   attack: "Mouse0",
   guard: "Mouse2",
-  skill1: "KeyQ",
-  skill2: "KeyE",
-  skill3: "KeyR",
+  skill1: "Digit1",
+  skill2: "Digit2",
+  skill3: "Digit3",
   ultimate: "KeyG",
   dash: "Space",
+  dodgeLeft: "KeyQ",
+  dodgeRight: "KeyE",
   revive: "KeyF",
   bag: "KeyB",
 };
+export function loadBinds(saved = {}) {
+  const binds = { ...DEFAULT_BINDS },
+    explicit = new Set();
+  const old = { skill1: "KeyQ", skill2: "KeyE", skill3: "KeyR" };
+  for (const k of Object.keys(binds))
+    if (typeof saved.binds?.[k] === "string") {
+      if ((saved.bindVersion || 0) < 2 && old[k] === saved.binds[k]) continue;
+      binds[k] = saved.binds[k];
+      explicit.add(k);
+    }
+  const preferred = {
+    dodgeLeft: "BracketLeft",
+    dodgeRight: "BracketRight",
+    skill1: "Digit4",
+    skill2: "Digit5",
+    skill3: "Digit6",
+  };
+  for (const k of Object.keys(binds))
+    if (
+      !explicit.has(k) &&
+      Object.entries(binds).some(([other, v]) => other !== k && v === binds[k])
+    ) {
+      binds[k] = [
+        preferred[k],
+        "BracketLeft",
+        "BracketRight",
+        "KeyZ",
+        "KeyX",
+        "KeyC",
+        "Digit4",
+        "Digit5",
+        "Digit6",
+        "KeyT",
+        "KeyP",
+        ...Array.from(
+          { length: 26 },
+          (_, i) => "Key" + String.fromCharCode(65 + i),
+        ),
+      ].find((v) => v && !Object.values(binds).includes(v));
+    }
+  return binds;
+}
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export function randomSource(seed) {
   let n = seed >>> 0;

@@ -103,6 +103,9 @@
       <div id="encounter-status" role="status"></div>
       <div id="crew"></div>
       <div id="combat-status"></div>
+      <div id="stamina-meter">
+        <i id="stamina-fill"></i><span id="stamina-label"></span>
+      </div>
       <div id="ultimate"><i></i><span></span></div>
       <div id="abilities"></div>
       <div id="prompt"></div>
@@ -162,7 +165,10 @@
     <section id="settings" class="overlay" hidden>
       <div class="settings-card">
         <h2>Settings</h2>
-        <p>Select a binding, then press a key or mouse button.</p>
+        <p>
+          Select a binding, then press a key or mouse button. Red attacks bypass
+          guard and shields: dodge near impact.
+        </p>
         <div id="bindings"></div>
         <label class="check"
           ><input id="auto-fire" type="checkbox" checked /> Automatic basic
@@ -187,11 +193,12 @@
       </div>
       <div class="touch-actions">
         <button data-action="attack">HIT</button
-        ><button data-action="dash">DASH</button
+        ><button data-action="dodgeLeft">◀ DODGE</button
+        ><button data-action="dodgeRight">DODGE ▶</button
         ><button data-action="guard">BLOCK</button
-        ><button data-action="skill1">Q</button
-        ><button data-action="skill2">E</button
-        ><button data-action="skill3">R</button
+        ><button data-action="skill1">1</button
+        ><button data-action="skill2">2</button
+        ><button data-action="skill3">3</button
         ><button data-action="ultimate">ULT</button
         ><button data-action="revive">REVIVE</button>
       </div>

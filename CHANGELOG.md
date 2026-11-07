@@ -1,3 +1,12 @@
+# 14.1.0 — Directional dodges and boss pressure
+
+- Bind left/right dodges to Q/E and abilities to 1/2/3; migrate old defaults while preserving custom controls.
+- Spend 40 stamina per dodge; add delayed recovery, an explicit stamina meter, shared cooldown, and insufficient-stamina feedback.
+- Add red tracked heavy strikes that lock before impact and bypass guard/shields, requiring a timed evade.
+- Warn enemy volleys and minion shots with firing lanes before launch; replace immediate contact damage with warned melee strikes.
+- Increase boss cadence and damage while keeping major windups readable; prevent minor minion warnings from stalling the boss.
+- Latch quick keyboard/mouse taps across input updates; add mobile left/right dodge buttons.
+
 # 14.0.0 — Encounter mechanics and eight-boss campaign
 
 - Add different shield-breaking objectives to every boss, rearming with each health stage.

@@ -48,7 +48,7 @@ Starting classes are Swordsman, Magician, and Defender. Earned movesets retain t
 
 Basic attacks fire automatically toward the mouse by default, without enemy lock-on. Disable automatic basic attacks in Settings for manual-only play. Guarding, reviving/interacting, menus, and hidden tabs suppress automatic fire. Abilities and ultimates require their assigned controls. Offensive abilities use mouse position/direction; party protection retains its support behavior. Touch devices aim at the boss.
 
-Enemy shots, contact, terrain, and dimension hazards damage players. Shields decay at seven points per second and absorb at most 80% of a hit, so repeated companion protection cannot indefinitely hide incoming health damage. Dodges provide brief invulnerability. Downed players can be revived by teammates in the same realm; a party wipe ends the run.
+Enemy shots, warned melee strikes, terrain, and dimension hazards damage players. Shields decay at seven points per second and absorb at most 80% of a hit, so repeated companion protection cannot indefinitely hide incoming health damage. Q/E perform left/right dodges, each spending 40 stamina with a shared 0.65-second cooldown, 0.28 seconds of invulnerability, and a 0.7-second delay before stamina recovery. Space retains a movement-directed dodge. Red heavy attacks track their target briefly, lock before impact, and bypass guard and shields; dodge near impact. Enemy volleys and minion shots show their firing lanes for 0.6 seconds before launch. Boss attack cadence is faster, with 25% stronger boss-zone damage and 30% stronger boss projectiles. Downed players can be revived by teammates in the same realm; a party wipe ends the run.
 
 ## Controls
 
@@ -57,12 +57,15 @@ Enemy shots, contact, terrain, and dimension hazards damage players. Shields dec
 | Move                      | WASD / arrows      |
 | Aim / manual basic attack | Mouse / left click |
 | Guard                     | Right click        |
-| Abilities                 | Q / E / R          |
+| Abilities                 | 1 / 2 / 3          |
 | Ultimate                  | G                  |
-| Dodge                     | Space              |
+| Dodge left / right        | Q / E              |
+| Movement dodge            | Space              |
 | Interact / hold to revive | F                  |
 | Moveset bag               | B                  |
 | Settings                  | Escape             |
+
+Old default ability bindings migrate to 1/2/3, while custom bindings are retained and new-action conflicts get unused fallbacks. Short key presses are latched across input updates so quick dodge taps are not missed.
 
 Bindings, class preference, coat color, audio, automatic attacks, and effects quality save locally. Mobile controls are supported. Changing tabs clears held input without a resume popup.
 

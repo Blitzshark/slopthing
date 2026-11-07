@@ -8,6 +8,7 @@ import {
   BOSSES,
   COLORS,
   DEFAULT_BINDS,
+  loadBinds,
   clamp,
 } from "./boss-shared.js";
 import { createArt } from "./boss-art.js";
@@ -25,9 +26,7 @@ let saved = {};
 try {
   saved = JSON.parse(localStorage.getItem("bossbound") || "{}");
 } catch {}
-let binds = { ...DEFAULT_BINDS };
-for (const k of Object.keys(binds))
-  if (typeof saved.binds?.[k] === "string") binds[k] = saved.binds[k];
+let binds = loadBinds(saved);
 let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
   selectedKit = DEFAULT_KITS.includes(saved.kit) ? saved.kit : "swordsman",
   profileUnlocks = [],
@@ -63,6 +62,7 @@ let ws,
   bagSignature = "",
   lastHud = 0;
 const held = new Set(),
+  pressed = new Map(),
   touch = new Set(),
   positions = new Map();
 const labels = {
@@ -76,7 +76,9 @@ const labels = {
   skill2: "Ability 2",
   skill3: "Ability 3",
   ultimate: "Ultimate",
-  dash: "Dodge",
+  dash: "Movement dodge",
+  dodgeLeft: "Dodge left",
+  dodgeRight: "Dodge right",
   revive: "Interact / hold to revive",
   bag: "Moveset bag",
 };
@@ -106,6 +108,7 @@ function save() {
         kit: selectedKit,
         baseKit: selectedBase,
         binds,
+        bindVersion: 2,
         sound: $("sound").checked,
         autoFire: $("auto-fire").checked,
         highFx: $("high-fx").checked,
@@ -116,6 +119,7 @@ function save() {
 function key(a) {
   return binds[a]
     .replace("Key", "")
+    .replace("Digit", "")
     .replace("Mouse0", "LMB")
     .replace("Mouse2", "RMB")
     .replace("ShiftLeft", "SHIFT")
@@ -292,6 +296,7 @@ function leave(notify = true) {
   inGame = false;
   state = null;
   held.clear();
+  pressed.clear();
   touch.clear();
   document.body.classList.remove("in-game", "cinematic");
   for (const id of [
@@ -352,6 +357,7 @@ for (const value of COLORS) {
 }
 function bag() {
   held.clear();
+  pressed.clear();
   touch.clear();
   $("bag").hidden = !$("bag").hidden;
   if (!$("bag").hidden) renderBag();
@@ -411,6 +417,7 @@ $("bag-close").onclick = () => {
 };
 function settings() {
   held.clear();
+  pressed.clear();
   touch.clear();
   $("settings").hidden = false;
   renderBindings();
@@ -428,6 +435,10 @@ $("reset").onclick = () => {
   save();
 };
 function renderBindings() {
+  for (const button of document.querySelectorAll("[data-action]"))
+    if (button.dataset.action.startsWith("skill"))
+      button.textContent = key(button.dataset.action);
+
   const root = $("bindings");
   root.replaceChildren();
   for (const [a, label] of Object.entries(labels)) {
@@ -489,16 +500,19 @@ window.addEventListener("keydown", (e) => {
   if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
     e.preventDefault();
     held.add(e.code);
+    if (!e.repeat) pressed.set(e.code, performance.now() + 55);
   }
 });
 window.addEventListener("keyup", (e) => held.delete(e.code));
 window.addEventListener("blur", () => {
   held.clear();
+  pressed.clear();
   touch.clear();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     held.clear();
+    pressed.clear();
     touch.clear();
   }
 });
@@ -516,6 +530,7 @@ window.addEventListener("pointerdown", (e) => {
   }
   if (inGame && $("settings").hidden && e.target === canvas) {
     held.add("Mouse" + e.button);
+    pressed.set("Mouse" + e.button, performance.now() + 55);
     initAudio();
   }
 });
@@ -544,7 +559,11 @@ setInterval(() => {
       $("settings").hidden &&
       $("bag").hidden;
   for (const a of Object.keys(binds))
-    i[a] = active && (held.has(binds[a]) || touch.has(a));
+    i[a] =
+      active &&
+      (held.has(binds[a]) ||
+        touch.has(a) ||
+        (pressed.get(binds[a]) || 0) > performance.now());
   if (active) {
     i.left ||= held.has("ArrowLeft");
     i.right ||= held.has("ArrowRight");
@@ -597,7 +616,19 @@ function updateHud() {
     n.className = i <= (boss?.phase || 1) ? "active" : "";
     $("phase-pips").append(n);
   }
-  $("attack-warning").textContent = s.attackUntil > s.time ? s.attackName : "";
+  const heavy = s.zones.find(
+    (z) =>
+      z.dodgeOnly &&
+      !z.done &&
+      z.at > s.time &&
+      (z.realm || 0) === (p.realm || 0),
+  );
+  $("attack-warning").textContent = heavy
+    ? `DODGE · ${key("dodgeLeft")} / ${key("dodgeRight")}`
+    : s.attackUntil > s.time
+      ? s.attackName
+      : "";
+  $("attack-warning").classList.toggle("heavy", !!heavy);
   const crew = $("crew"),
     crewSignature = s.players.map((q) => q.id + q.name + q.kit).join("|");
   if (crew.dataset.signature !== crewSignature) {
@@ -665,6 +696,9 @@ function updateHud() {
   $("ultimate").querySelector("i").style.width = p.energy + "%";
   $("ultimate").querySelector("span").textContent =
     `${key("ultimate")} · ${k.ultimate.name.toUpperCase()} · ${p.energy >= 100 ? "READY" : Math.floor(p.energy) + "%"}`;
+  $("stamina-fill").style.width = p.stamina + "%";
+  $("stamina-label").textContent = `${Math.floor(p.stamina)} / 100 · DODGE 40`;
+  $("stamina-meter").classList.toggle("exhausted", p.stamina < 40);
   $("combat-status").replaceChildren();
   for (const label of [
     k.name.toUpperCase(),
@@ -788,7 +822,7 @@ function updateHud() {
     s.phase !== "playing" ||
     !!s.cinematic;
   $("help").textContent =
-    `WASD MOVE · ${$("auto-fire").checked ? "AUTO ATTACK" : key("attack") + " ATTACK"} · ${key("guard")} GUARD · ${key("dash")} DODGE · ${key("skill1")}/${key("skill2")}/${key("skill3")} ABILITIES · ${key("ultimate")} ULTIMATE · ${key("revive")} REVIVE`;
+    `WASD MOVE · ${$("auto-fire").checked ? "AUTO ATTACK" : key("attack") + " ATTACK"} · ${key("guard")} GUARD · ${key("dodgeLeft")}/${key("dodgeRight")} DODGE · ${key("skill1")}/${key("skill2")}/${key("skill3")} ABILITIES · ${key("ultimate")} ULTIMATE · ${key("revive")} REVIVE`;
 }
 function burst(x, y, color, n = 24, speed = 180, ice = false) {
   const limit = $("high-fx").checked ? 128 : 48;
@@ -815,6 +849,11 @@ function ring(x, y, r, color, life = 0.6, kind = "pulse", angle = 0) {
   if (rings.length > 7) rings.shift();
 }
 function effect(e) {
+  if (e.type === "dodgefail") {
+    if (e.target === me) toast(e.reason);
+    return;
+  }
+
   const player = state?.players.find((p) => p.id === me);
   if ((e.realm || 0) !== (player?.realm || 0)) return;
   if (e.type === "shieldbreak") {
@@ -822,6 +861,10 @@ function effect(e) {
     ring(e.x, e.y, 110, e.color, 0.7, "ward");
   }
 
+  if (e.type === "dodge") {
+    arcs.push({ ...e, life: 0.16, max: 0.16 });
+    if (arcs.length > 10) arcs.shift();
+  }
   if (e.type === "equip") {
     burst(e.x, e.y, e.color, 32, 140);
     toast(KITS[e.kind].name + " equipped");
@@ -1031,7 +1074,8 @@ function render(now) {
     )
       drawScar(ctx, art, scar, time);
   for (const z of s?.zones || [])
-    if (!z.done && (z.realm || 0) === (p?.realm || 0)) art.warning(z, time);
+    if (!z.done && (z.realm || 0) === (p?.realm || 0))
+      art.warning(z, time, `${key("dodgeLeft")} / ${key("dodgeRight")}`);
   for (const f of s?.fields || [])
     if (
       !f.done &&
@@ -1376,3 +1420,5 @@ function render(now) {
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
+
+renderBindings();

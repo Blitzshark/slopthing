@@ -15,7 +15,7 @@ export function createArt(c) {
   const ellipse = (x, y, rx, ry, color) => {
     c.fillStyle = color;
     c.beginPath();
-    c.ellipse(x, y, rx, ry, 0, 0, TAU);
+    c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, TAU);
     c.fill();
   };
   const polygon = (points, color, stroke) => {
@@ -141,6 +141,101 @@ export function createArt(c) {
           g.fillRect(-12, -5, 24, 10);
           g.restore();
         }
+    }
+    // Static boss-specific landmarks are baked into the floor once.
+    for (const x of [370, W - 370]) {
+      for (const y of [390, CY, H - 390]) {
+        g.save();
+        g.translate(x, y);
+        if (stage === 0) {
+          // Stone furnace, coal bed, grate and copper exhaust.
+          g.fillStyle = "#191a20";
+          g.fillRect(-100, -110, 200, 180);
+          g.fillStyle = "#675147";
+          g.fillRect(-112, -125, 224, 28);
+          g.fillRect(-112, 55, 224, 26);
+          g.fillStyle = "#c35c30";
+          g.fillRect(-78, -76, 156, 100);
+          g.fillStyle = "#f3b55b";
+          for (let i = 0; i < 6; i++)
+            g.fillRect(-65 + i * 24, -35 - (i % 3) * 12, 14, 58 + (i % 3) * 12);
+          g.strokeStyle = "#24262b";
+          g.lineWidth = 10;
+          for (let i = 0; i < 7; i++) {
+            g.beginPath();
+            g.moveTo(-80 + i * 27, -78);
+            g.lineTo(-80 + i * 27, 30);
+            g.stroke();
+          }
+          g.fillStyle = "#736154";
+          g.fillRect(-25, -225, 50, 100);
+        } else if (stage === 1) {
+          // Tall blue crystal clusters emerging from a frozen basin.
+          g.fillStyle = "#273c4c";
+          g.beginPath();
+          g.ellipse(0, 25, 125, 65, 0, 0, TAU);
+          g.fill();
+          for (let i = -1; i <= 1; i++) {
+            const h = i === 0 ? 200 : 130;
+            g.fillStyle = i === 0 ? "#a0d1db" : "#6495b2";
+            g.beginPath();
+            g.moveTo(i * 65 - 32, 30);
+            g.lineTo(i * 65 - 20, -h + 40);
+            g.lineTo(i * 65 + 4, -h);
+            g.lineTo(i * 65 + 35, 20);
+            g.closePath();
+            g.fill();
+            g.strokeStyle = "#d1edf1";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.moveTo(i * 65 + 4, -h);
+            g.lineTo(i * 65 + 6, 25);
+            g.stroke();
+          }
+        } else if (stage === 2) {
+          // Generator housings and insulated power coils.
+          g.fillStyle = "#252a36";
+          g.fillRect(-105, -120, 210, 230);
+          g.strokeStyle = "#667488";
+          g.lineWidth = 7;
+          g.strokeRect(-105, -120, 210, 230);
+          g.fillStyle = "#111925";
+          g.fillRect(-70, -80, 140, 90);
+          g.fillStyle = "#9eafbd";
+          for (let i = 0; i < 5; i++) g.fillRect(-74, 30 + i * 12, 148, 5);
+          g.strokeStyle = arena.accent;
+          g.lineWidth = 9;
+          g.beginPath();
+          g.arc(0, -30, 35, 0, TAU);
+          g.stroke();
+          g.fillStyle = "#d2c36a";
+          g.fillRect(-84, -108, 30, 12);
+          g.fillRect(54, 87, 30, 12);
+        } else {
+          // Broken stone gate framing the rift chamber.
+          g.fillStyle = "#1b1929";
+          g.beginPath();
+          g.ellipse(0, 30, 125, 75, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = "#66586f";
+          g.fillRect(-100, -125, 45, 170);
+          g.fillRect(55, -125, 45, 170);
+          g.fillRect(-100, -160, 95, 35);
+          g.fillRect(25, -150, 75, 25);
+          g.strokeStyle = "#b49ac2";
+          g.lineWidth = 4;
+          for (const dx of [-78, 78]) {
+            g.beginPath();
+            g.moveTo(dx, -95);
+            g.lineTo(dx + 8, -55);
+            g.lineTo(dx - 6, -25);
+            g.stroke();
+          }
+          g.fillStyle = "#45394f";
+          g.fillRect(-30, 45, 55, 26);
+        }
+        g.restore();
+      }
     }
     for (const hazard of arena.hazards) {
       g.save();

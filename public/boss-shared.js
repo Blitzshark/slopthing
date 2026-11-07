@@ -292,6 +292,7 @@ export function cleanInput(v) {
   if (!v || typeof v !== "object") v = {};
   const o = {};
   for (const k of Object.keys(DEFAULT_BINDS)) o[k] = !!v[k];
+  o.autoFire = v.autoFire === true;
   o.aim = Number.isFinite(v.aim) ? v.aim : 0;
   o.aimX = Number.isFinite(v.aimX) ? clamp(v.aimX, 70, W - 70) : CX;
   o.aimY = Number.isFinite(v.aimY) ? clamp(v.aimY, 140, H - 70) : CY;

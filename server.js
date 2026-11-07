@@ -64,7 +64,7 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "13.2.0",
+          version: "13.3.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );

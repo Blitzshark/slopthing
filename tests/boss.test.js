@@ -497,3 +497,30 @@ test("long boss encounters expose a named health pool for each stage", () => {
   assert.ok(a.boss.phaseName);
   assert.ok(a.boss.phaseHp > 0 && a.boss.phaseHp <= a.boss.phaseMaxHp);
 });
+
+test("automatic basics acquire nearby enemies but preserve the cursor for abilities", () => {
+  const [a, p] = solo("magician");
+  p.x = a.boss.x - 400;
+  p.y = a.boss.y;
+  p.input = cleanInput({
+    autoFire: true,
+    aim: Math.PI,
+    aimX: p.x - 300,
+    aimY: p.y,
+  });
+  a.step(1 / 60);
+  const shot = a.projectiles.find((q) => q.owner === p.id);
+  assert.ok(shot && shot.vx > 0);
+  assert.equal(p.aim, Math.PI);
+  assert.equal(p.input.aimX, p.x - 300);
+});
+test("automatic basics respect guard and the inactive input flag", () => {
+  for (const input of [{ autoFire: true, guard: true }, { autoFire: false }]) {
+    const [a, p] = solo("magician");
+    p.x = a.boss.x - 400;
+    p.y = a.boss.y;
+    p.input = cleanInput(input);
+    a.step(1 / 60);
+    assert.equal(a.projectiles.filter((q) => q.owner === p.id).length, 0);
+  }
+});

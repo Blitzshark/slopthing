@@ -1023,6 +1023,25 @@ export class Arena {
           });
         }
         if (i.attack) this.attack(p);
+        else if (i.autoFire && !i.guard && !i.revive) {
+          const target = [b, ...this.adds]
+            .filter(
+              (t) =>
+                t.hp > 0 &&
+                Math.hypot(t.x - p.x, t.y - p.y) <=
+                  (k.ranged ? 950 : k.range + (t.r || 40)),
+            )
+            .sort(
+              (a, b) =>
+                Math.hypot(a.x - p.x, a.y - p.y) -
+                Math.hypot(b.x - p.x, b.y - p.y),
+            )[0];
+          if (target) {
+            p.aim = Math.atan2(target.y - p.y, target.x - p.x);
+            this.attack(p);
+            p.aim = i.aim;
+          }
+        }
         for (let n = 0; n < 3; n++)
           if (i["skill" + (n + 1)] && !p.last["skill" + (n + 1)])
             this.skill(p, n);

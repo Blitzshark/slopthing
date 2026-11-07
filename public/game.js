@@ -38,6 +38,7 @@ let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
       : "swordsman";
 $("name").value = saved.name || "Challenger";
 $("sound").checked = saved.sound !== false;
+$("auto-fire").checked = saved.autoFire !== false;
 $("high-fx").checked = saved.highFx === true;
 let ws,
   me,
@@ -102,6 +103,7 @@ function save() {
         baseKit: selectedBase,
         binds,
         sound: $("sound").checked,
+        autoFire: $("auto-fire").checked,
         highFx: $("high-fx").checked,
       }),
     );
@@ -207,7 +209,7 @@ function connect() {
     `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`,
   );
   ws.onopen = () => {
-    $("status").textContent = "Online · your next challenge awaits";
+    $("status").textContent = "Online";
   };
   ws.onclose = () => {
     leave(false);
@@ -411,7 +413,7 @@ $("settings-close").onclick = () => {
   $("settings").hidden = true;
   save();
 };
-$("sound").onchange = $("high-fx").onchange = save;
+$("auto-fire").onchange = $("sound").onchange = $("high-fx").onchange = save;
 $("reset").onclick = () => {
   binds = { ...DEFAULT_BINDS };
   renderBindings();
@@ -541,6 +543,7 @@ setInterval(() => {
     i.up ||= held.has("ArrowUp");
     i.down ||= held.has("ArrowDown");
   }
+  i.autoFire = active && !document.hidden && $("auto-fire").checked;
   i.aimX = cam.x + (mouse.x - innerWidth / 2) / scale;
   i.aimY = cam.y + (mouse.y - innerHeight / 2) / scale;
   if (matchMedia("(pointer:coarse)").matches && state.boss) {
@@ -761,7 +764,7 @@ function updateHud() {
     s.phase !== "playing" ||
     !!s.cinematic;
   $("help").textContent =
-    `WASD MOVE · ${key("attack")} ATTACK · ${key("guard")} GUARD · ${key("dash")} DODGE · ${key("skill1")}/${key("skill2")}/${key("skill3")} ABILITIES · ${key("ultimate")} ULTIMATE · ${key("revive")} REVIVE`;
+    `WASD MOVE · ${$("auto-fire").checked ? "AUTO ATTACK" : key("attack") + " ATTACK"} · ${key("guard")} GUARD · ${key("dash")} DODGE · ${key("skill1")}/${key("skill2")}/${key("skill3")} ABILITIES · ${key("ultimate")} ULTIMATE · ${key("revive")} REVIVE`;
 }
 function burst(x, y, color, n = 24, speed = 180, ice = false) {
   const limit = $("high-fx").checked ? 128 : 48;
@@ -811,6 +814,7 @@ function effect(e) {
   }
   if (e.type === "slash") {
     slashes.push({ ...e, life: 0.24, max: 0.24 });
+    if (slashes.length > 24) slashes.shift();
     burst(
       e.x + Math.cos(e.angle) * 70,
       e.y + Math.sin(e.angle) * 70,
@@ -1065,6 +1069,7 @@ function render(now) {
   arcs = arcs.filter((a) => a.life > 0);
   for (const r of rings) {
     r.life -= dt;
+    if (r.life <= 0) continue;
     const n = 1 - r.life / r.max;
     if (!["pulse", "star", "ward"].includes(r.kind)) {
       ctx.save();
@@ -1107,6 +1112,7 @@ function render(now) {
   rings = rings.filter((r) => r.life > 0);
   for (const a of slashes) {
     a.life -= dt;
+    if (a.life <= 0) continue;
     if (!a.beam) {
       drawMelee(ctx, art, a, 1 - a.life / a.max);
       continue;

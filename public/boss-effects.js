@@ -2,7 +2,10 @@ const TAU = Math.PI * 2;
 export function drawAbility(c, a, f, time, progress = 0) {
   const kind = f.kind,
     color = f.color,
-    age = progress || Math.max(0, 1 - (f.at - time) / 1.2),
+    age = Math.min(
+      1,
+      Math.max(0, f.impact ? progress : 1 - ((f.at ?? time) - time) / 1.2),
+    ),
     r = f.r || 150;
   c.save();
   c.translate(f.x, f.y);

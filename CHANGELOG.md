@@ -1,3 +1,11 @@
+# 13.3.0 — Freeze fix and automatic attacks
+
+- Fix expiring arcane impacts producing negative Canvas radii and stopping the render loop; clamp effect progress and skip expired rings/slashes.
+- Add automatic basic attacks against nearby enemies, with a saved settings toggle and manual mouse-aim override.
+- Keep abilities mouse-directed and key-activated; suppress automatic attacks while guarding, reviving, in menus, or on a hidden tab.
+- Add cached boss-themed furnaces, ice clusters, power equipment, and ruined gates.
+- Add rendering-expiry and automatic-targeting regression tests.
+
 # 13.2.0 — Combat and performance
 
 - Replace illustrated bosses with distinct geometric designs; preserve adventurer bodies when equipping boss movesets.

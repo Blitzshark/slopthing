@@ -105,5 +105,14 @@
     "credit": "Three.js contributors; official example texture",
     "bytes": 490,
     "sha256": "7b0c12c16b37b0d03e73009da109e97cdfdd1f40f047fd025c80954a8422d220"
+  },
+  {
+    "file": "public/assets/bossfx/boss-sheet.png",
+    "source": "Original Bossbound boss illustration sheet created for the 13.1 art pass",
+    "license": "Original project artwork",
+    "credit": "Bossbound original boss art",
+    "bytes": 2975994,
+    "sha256": "59db590b68459ea0ceb02298746bfa218d13f89e8188e73e470865f5733efb35",
+    "layout": "2 x 2: ember, frost, storm, eclipse; RGBA; 1261 x 1247"
   }
 ]

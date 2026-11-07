@@ -42,6 +42,11 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
     "/game.js": ["game.js", "text/javascript"],
     "/boss-shared.js": ["boss-shared.js", "text/javascript"],
     "/boss-art.js": ["boss-art.js", "text/javascript"],
+    "/boss-effects.js": ["boss-effects.js", "text/javascript"],
+    "/assets/bossfx/boss-sheet.png": [
+      "assets/bossfx/boss-sheet.png",
+      "image/png",
+    ],
     "/assets/bossfx/spark.png": ["assets/bossfx/spark.png", "image/png"],
     "/assets/bossfx/frost.png": ["assets/bossfx/frost.png", "image/png"],
     "/assets/bossfx/LICENSE.txt": ["assets/bossfx/LICENSE.txt", "text/plain"],
@@ -63,7 +68,7 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "13.0.0",
+          version: "13.1.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );

@@ -47,7 +47,7 @@ test("bot filling respects party size and replaces departing players", () => {
   a.remove("a");
   assert.equal(a.players.size, 6);
 });
-test("locked boss forms and mid-combat loadout swaps are rejected", () => {
+test("locked forms and swaps during introductions are rejected", () => {
   const a = new Arena({ slots: 1, botFill: false, waiting: true });
   const p = a.join("p");
   assert.equal(a.equip("p", "ember"), false);
@@ -391,4 +391,61 @@ test("elemental bosses add distinct lingering fire, chill/crystals, and accelera
     speed = Math.hypot(q.vx, q.vy);
   a.step(1 / 60);
   assert.ok(Math.hypot(q.vx, q.vy) > speed);
+});
+
+test("combat bag swaps preserve health and ultimate, carry cooldowns, and cannot be spammed", () => {
+  const [a, p] = solo();
+  p.unlocks = ["ember"];
+  p.hp = 55;
+  p.energy = 73;
+  p.cooldowns = [6, 1, 4];
+  assert.equal(a.equip("p", "ember"), true);
+  assert.equal(p.hp, 55);
+  assert.equal(p.energy, 73);
+  assert.deepEqual(p.cooldowns, [6, 3, 4]);
+  assert.equal(a.equip("p", "defender"), false);
+  p.swapCd = 0;
+  assert.equal(a.equip("p", "defender"), true);
+  assert.equal(p.hp, 55);
+  assert.equal(p.maxHp, KITS.defender.hp);
+});
+test("offensive area abilities use mouse direction/position, not the player center", () => {
+  for (const kit of ["swordsman", "ember", "frost", "storm"]) {
+    const [a, p] = solo(kit);
+    p.x = 1300;
+    p.y = 1400;
+    p.aim = 0;
+    p.input = cleanInput({ aim: 0, aimX: 1800, aimY: 1400 });
+    a.skill(p, kit === "swordsman" ? 1 : 2);
+    assert.ok(a.fields.length);
+    assert.ok(a.fields[0].x > p.x + 100, kit + " points toward cursor");
+    assert.ok(Math.abs(a.fields[0].y - p.y) < 1);
+  }
+});
+test("the larger arena allows exploration and bosses actively chase and strafe", () => {
+  const [a, p] = solo();
+  p.x = 2500;
+  p.y = 1800;
+  const x = a.boss.x,
+    y = a.boss.y;
+  advance(a, 1);
+  assert.ok(Math.hypot(a.boss.x - x, a.boss.y - y) > 100);
+  p.input = cleanInput({ right: true });
+  advance(a, 1);
+  assert.ok(p.x > 2500);
+});
+test("multi-player sanctuaries provide safe circles for separated teammates", () => {
+  const a = new Arena({ slots: 2, botFill: false });
+  const p = a.join("a"),
+    q = a.join("b");
+  p.x = 300;
+  p.y = 300;
+  q.x = 3000;
+  q.y = 2000;
+  a.cinematic = null;
+  a.boss.sequence = 6;
+  a.bossAttack();
+  const z = a.zones.find((z) => z.shape === "donut");
+  assert.equal(z.safes.length, 2);
+  for (const safe of z.safes) assert.equal(zoneContains(z, safe), false);
 });

@@ -1,7 +1,7 @@
-export const W = 1400,
-  H = 1000,
-  CX = 700,
-  CY = 520;
+export const W = 3400,
+  H = 2400,
+  CX = 1700,
+  CY = 1200;
 export const COLORS = [
   "#eba875",
   "#88cfc6",
@@ -28,13 +28,13 @@ export const KITS = {
     range: 120,
     skills: [
       skill("Crescent slash", 5, "Send a piercing blade through your target."),
-      skill("Whirlwind", 8, "Cut everything nearby in a circular sweep."),
+      skill("Whirlwind", 8, "Drive a spinning cut toward the cursor."),
       skill("Riposte", 10, "Brace with a shield and punish nearby enemies."),
     ],
     ultimate: skill(
       "Blade judgement",
       0,
-      "A storm of six cuts around your target.",
+      "Six directed cuts converge at the cursor.",
     ),
   },
   magician: {
@@ -55,7 +55,7 @@ export const KITS = {
         7,
         "Blink in your aim direction with brief protection.",
       ),
-      skill("Mending circle", 12, "Heal nearby allies and damage enemies."),
+      skill("Mending circle", 12, "Place a healing circle at the cursor."),
     ],
     ultimate: skill(
       "Astral descent",
@@ -101,7 +101,7 @@ export const KITS = {
     skills: [
       skill("Flame lance", 6, "Hurl a narrow lance of fire."),
       skill("Ember step", 8, "Dash through enemies, leaving a burning impact."),
-      skill("Cinder ring", 11, "Erupt in a close-range ring of flame."),
+      skill("Cinder ring", 11, "Raise a fire eruption at the cursor."),
     ],
     ultimate: skill("Sunfall", 0, "A concentrated meteor strikes your target."),
   },
@@ -119,7 +119,7 @@ export const KITS = {
     skills: [
       skill("Crystal lance", 6, "Pierce enemies with a glacial spear."),
       skill("Crystal ward", 10, "Shield allies around you."),
-      skill("Frost nova", 11, "Damage nearby foes in a burst of ice."),
+      skill("Frost nova", 11, "Shatter ice spikes at the cursor."),
     ],
     ultimate: skill(
       "Whiteout",
@@ -145,12 +145,12 @@ export const KITS = {
         "A lightning strike arcs between nearby enemies.",
       ),
       skill("Static blink", 7, "Blink through danger with brief protection."),
-      skill("Storm field", 12, "Four electrical pulses surround you."),
+      skill("Storm field", 12, "Place four lightning pulses at the cursor."),
     ],
     ultimate: skill(
       "Thunderclap",
       0,
-      "Strike nearby foes and energize the party.",
+      "Strike the cursor position and energize the party.",
     ),
   },
   eclipse: {
@@ -269,6 +269,7 @@ export const DEFAULT_BINDS = {
   ultimate: "KeyG",
   dash: "Space",
   revive: "KeyF",
+  bag: "KeyB",
 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export function randomSource(seed) {
@@ -291,13 +292,18 @@ export function cleanInput(v) {
   return o;
 }
 export function confine(p) {
-  p.x = clamp(p.x, 110, 1290);
-  p.y = clamp(p.y, 175, 890);
+  p.x = clamp(p.x, 170, W - 170);
+  p.y = clamp(p.y, 200, H - 170);
 }
 export function zoneContains(z, p) {
   const d = Math.hypot(p.x - z.x, p.y - z.y);
   if (z.shape === "donut")
-    return d < z.r && Math.hypot(p.x - z.safeX, p.y - z.safeY) > z.safeR;
+    return (
+      d < z.r &&
+      !(z.safes || [{ x: z.safeX, y: z.safeY, r: z.safeR }]).some(
+        (s) => Math.hypot(p.x - s.x, p.y - s.y) <= s.r,
+      )
+    );
   if (z.shape === "beam") {
     const x = p.x - z.x,
       y = p.y - z.y,

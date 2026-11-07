@@ -909,3 +909,290 @@ body.cinematic #hud * {
   width: 100%;
   margin-top: 8px;
 }
+/* Compact raid interface; the world is explored through a player-follow camera. */
+#crew {
+  top: 64px;
+  bottom: auto;
+  left: 14px;
+  width: 172px;
+}
+.crew-member {
+  padding: 7px 9px;
+  font-size: 8px;
+  background: linear-gradient(90deg, #101626ed, #1a2032d9);
+  border-left-width: 3px;
+  margin-top: 4px;
+  border-radius: 0 5px 5px 0;
+  box-shadow: 0 3px 12px #0002;
+}
+.crew-member .bar {
+  height: 4px;
+  margin-top: 5px;
+}
+.crew-member span {
+  font-size: 7px;
+  color: #ccc1d6;
+}
+#boss-hud {
+  top: 21px;
+  width: 335px;
+}
+#boss-title {
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+#boss-subtitle {
+  font-size: 7px;
+  margin: 5px 0 8px;
+}
+.boss-health {
+  height: 5px;
+}
+#phase-pips {
+  gap: 5px;
+  margin-top: 7px;
+}
+#phase-pips i {
+  width: 18px;
+  height: 2px;
+}
+#attack-warning {
+  top: 106px;
+  font-size: 10px;
+}
+#toast {
+  top: 133px;
+  font-size: 10px;
+}
+#combat-status {
+  bottom: 130px;
+  right: 14px;
+  font-size: 8px;
+}
+.top {
+  left: 14px;
+  right: 14px;
+  top: 13px;
+  font-size: 7px;
+}
+.top button {
+  font-size: 7px;
+  padding: 7px 10px;
+}
+#abilities {
+  bottom: 29px;
+  gap: 5px;
+}
+.ability {
+  width: 108px;
+  height: 51px;
+  padding: 8px;
+}
+.ability small {
+  font-size: 7px;
+  margin-bottom: 6px;
+}
+.ability b {
+  font-size: 9px;
+}
+.ability em {
+  font-size: 11px;
+  top: 7px;
+  right: 7px;
+}
+#ultimate {
+  bottom: 88px;
+  width: 334px;
+  height: 18px;
+}
+#ultimate span {
+  font-size: 7px;
+}
+#help {
+  font-size: 6px;
+  bottom: 10px;
+}
+#prompt {
+  bottom: 119px;
+  padding: 7px 11px;
+  font-size: 9px;
+}
+#bag {
+  z-index: 7;
+  background: #0d1120de;
+}
+.bag-panel {
+  width: 840px;
+  max-width: 95vw;
+  max-height: 95vh;
+  overflow: auto;
+  background: #191e31f7;
+  border: 1px solid #c7b1dd35;
+  border-radius: 12px;
+  padding: 26px;
+  text-align: center;
+  box-shadow: 0 25px 90px #0008;
+}
+.bag-panel h2 {
+  font-size: 30px;
+  margin-bottom: 10px;
+}
+.bag-panel > p {
+  font-size: 11px;
+  color: #aba4bd;
+  line-height: 1.6;
+}
+#bag-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 20px 0;
+}
+.bag-panel .loadout-card {
+  min-height: 145px;
+  padding: 14px;
+}
+.bag-panel .loadout-card h3 {
+  font-size: 18px;
+}
+.bag-panel .loadout-card p {
+  font-size: 9px;
+}
+.loadout-card.locked {
+  filter: grayscale(0.7);
+  opacity: 0.35;
+}
+.loadout-card:disabled {
+  cursor: default;
+}
+.bag-note {
+  font-size: 10px !important;
+}
+.bag-panel > .primary {
+  min-width: 220px;
+}
+@media (max-width: 800px) {
+  #crew {
+    top: 153px;
+    left: 8px;
+    width: 128px;
+  }
+  .crew-member {
+    font-size: 7px;
+    padding: 6px 7px;
+  }
+  .crew-member span {
+    font-size: 6px;
+  }
+  #boss-hud {
+    top: 49px;
+    width: 82vw;
+  }
+  #boss-title {
+    font-size: 12px;
+  }
+  #boss-subtitle {
+    font-size: 6px;
+  }
+  #attack-warning {
+    top: 116px;
+    font-size: 8px;
+  }
+  #toast {
+    top: 133px;
+    font-size: 8px;
+  }
+  #abilities {
+    bottom: 30px;
+    gap: 4px;
+  }
+  .ability {
+    width: 99px;
+    height: 49px;
+    padding: 8px 6px;
+  }
+  .ability b {
+    font-size: 8px;
+  }
+  #ultimate {
+    bottom: 86px;
+    width: 305px;
+  }
+  #prompt {
+    bottom: 114px;
+    font-size: 8px;
+  }
+  #combat-status {
+    right: 8px;
+    top: 155px;
+    bottom: auto;
+    font-size: 7px;
+  }
+  #bag-cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .bag-panel {
+    padding: 18px;
+  }
+  .bag-panel .loadout-card {
+    min-height: 135px;
+    padding: 11px;
+  }
+  .bag-panel .loadout-card h3 {
+    font-size: 17px;
+  }
+  .bag-panel h2 {
+    font-size: 25px;
+  }
+  .top button {
+    padding: 7px;
+    font-size: 6px;
+  }
+  .top #network {
+    font-size: 6px;
+  }
+  .top {
+    gap: 6px;
+  }
+}
+@media (pointer: coarse) {
+  #abilities {
+    bottom: 145px;
+  }
+  #ultimate {
+    bottom: 201px;
+  }
+  #prompt {
+    bottom: 230px;
+  }
+  #help {
+    display: none;
+  }
+  .top #bag-button {
+    pointer-events: auto;
+  }
+}
+
+.soul-portrait {
+  display: block !important;
+  width: 64px;
+  height: 64px;
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+  margin: 0 0 4px;
+}
+.class-button .soul-portrait {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 5px;
+}
+.bag-panel .loadout-card:disabled {
+  opacity: 0.5;
+}
+.bag-panel .loadout-card.selected:disabled {
+  opacity: 1;
+}
+.bag-panel .loadout-card.locked:disabled {
+  opacity: 0.3;
+}

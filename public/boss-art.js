@@ -1,7 +1,9 @@
 import { W, H, CX, CY, KITS, BOSSES } from "./boss-shared.js";
 export function createArt(c) {
   const spark = new Image(),
-    frost = new Image();
+    frost = new Image(),
+    atlas = new Image();
+  atlas.src = "/assets/bossfx/boss-sheet.png";
   spark.src = "/assets/bossfx/spark.png";
   frost.src = "/assets/bossfx/frost.png";
   const tinted = new Map();
@@ -56,241 +58,305 @@ export function createArt(c) {
   function floor(stage, time, phase = 1) {
     const color = BOSSES[stage].color,
       palettes = [
-        ["#25232c", "#3e3335"],
-        ["#192b3a", "#263c49"],
-        ["#242336", "#37324e"],
-        ["#241d30", "#3d2946"],
+        ["#17151d", "#443331"],
+        ["#101f2a", "#304b57"],
+        ["#161528", "#34324a"],
+        ["#140e22", "#36213f"],
       ],
       p = palettes[stage];
-    c.fillStyle = "#0b101b";
-    c.fillRect(-500, -500, W + 1000, H + 1000);
-    const g = c.createRadialGradient(CX, CY, 40, CX, CY, 760);
+    c.fillStyle = p[0];
+    c.fillRect(-1000, -1000, W + 2000, H + 2000);
+    const g = c.createRadialGradient(CX, CY, 80, CX, CY, 2100);
     g.addColorStop(0, p[1]);
     g.addColorStop(1, p[0]);
-    polygon(
-      [
-        [170, 145],
-        [1230, 145],
-        [1330, 240],
-        [1330, 835],
-        [1230, 930],
-        [170, 930],
-        [70, 835],
-        [70, 240],
-      ],
-      g,
-      "#7a7b8f60",
-    );
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(280, 120);
+    c.bezierCurveTo(1050, 70, 2350, 70, W - 280, 120);
+    c.quadraticCurveTo(W - 80, 170, W - 85, 380);
+    c.lineTo(W - 90, H - 330);
+    c.quadraticCurveTo(W - 120, H - 85, W - 360, H - 100);
+    c.lineTo(340, H - 110);
+    c.quadraticCurveTo(85, H - 120, 90, H - 360);
+    c.lineTo(90, 350);
+    c.quadraticCurveTo(80, 160, 280, 120);
+    c.fill();
+    c.strokeStyle = color + "35";
+    c.lineWidth = 6;
+    c.stroke();
     c.save();
     c.beginPath();
-    c.rect(92, 170, 1216, 740);
+    c.rect(125, 150, W - 250, H - 300);
     c.clip();
-    for (let y = 190; y < 920; y += 70) {
-      for (let x = 110; x < 1310; x += 90) {
-        line(x, y, x + 75, y, "#ffffff07", 1);
-        line(x, y, x, y + 55, "#ffffff06", 1);
+    for (let y = 170; y < H - 150; y += 95)
+      for (let x = 140; x < W - 120; x += 120) {
+        const k = Math.abs(Math.sin(x * 12.3 + y * 7.7));
+        c.fillStyle = k > 0.5 ? "#ffffff03" : "#00000006";
+        c.fillRect(x + 2, y + 2, 116, 90);
+        line(x, y, x + 110, y, "#c5c1cc0b", 1);
+        line(x, y, x, y + 84, "#ffffff08", 1);
+        if (k > 0.985) {
+          line(x + 18, y + 20, x + 58, y + 40, "#04091425", 1);
+          line(x + 58, y + 40, x + 48, y + 65, "#04091425", 1);
+        }
+      }
+    for (const [x, y, r] of [
+      [CX, CY, 620],
+      [650, 600, 270],
+      [W - 650, H - 600, 300],
+      [W - 600, 560, 240],
+      [650, H - 560, 245],
+    ]) {
+      for (const radius of [r, r - 16, r * 0.65]) {
+        c.strokeStyle = color + "20";
+        c.lineWidth = radius === r ? 4 : 1;
+        c.beginPath();
+        c.arc(x, y, radius, 0, Math.PI * 2);
+        c.stroke();
+      }
+      for (let i = 0; i < 20; i++) {
+        const a = (i * Math.PI) / 10;
+        line(
+          x + Math.cos(a) * (r - 12),
+          y + Math.sin(a) * (r - 12),
+          x + Math.cos(a) * (r + 6),
+          y + Math.sin(a) * (r + 6),
+          color + "40",
+          3,
+        );
       }
     }
-    for (const r of [150, 290, 430, 560]) {
-      c.strokeStyle = color + (r === 430 ? "24" : "12");
-      c.lineWidth = r === 430 ? 3 : 1;
-      c.beginPath();
-      c.ellipse(CX, CY, r, r * 0.72, 0, 0, Math.PI * 2);
-      c.stroke();
-    }
-    for (let i = 0; i < 16; i++) {
-      const a = (i * Math.PI) / 8,
-        x = CX + Math.cos(a) * 430,
-        y = CY + Math.sin(a) * 310;
-      line(x, y, x + Math.cos(a) * 22, y + Math.sin(a) * 16, color + "45", 3);
+    // The outer terrain differs per arena; the playable floor stays readable.
+    for (let i = 0; i < 22; i++) {
+      const x = 190 + (i * (W - 380)) / 21,
+        y = i % 2 ? 150 : H - 150,
+        lean = Math.sin(i * 6.7) * 28;
+      c.save();
+      c.translate(x, y);
+      if (stage === 0) {
+        c.strokeStyle = "#f49a5a50";
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.bezierCurveTo(lean, -40, -lean, 40, lean * 2, i % 2 ? 130 : -130);
+        c.stroke();
+      } else if (stage === 1) {
+        polygon(
+          [
+            [-32, 0],
+            [lean - 5, i % 2 ? 120 : -120],
+            [35, 0],
+          ],
+          "#96cce322",
+          "#abcddd44",
+        );
+      } else if (stage === 2) {
+        line(0, -30, 0, 30, "#72728a", 9);
+        ellipse(0, 0, 21, 30, "#605c7f");
+        ellipse(0, 0, 9, 20, color + "80");
+      } else {
+        c.strokeStyle = color + "44";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(0, 0, 24, 0, Math.PI * 1.6);
+        c.stroke();
+      }
+      c.restore();
     }
     c.restore();
     for (const [x, y] of [
-      [110, 185],
-      [1290, 185],
-      [110, 885],
-      [1290, 885],
+      [180, 210],
+      [W - 180, 210],
+      [180, H - 210],
+      [W - 180, H - 210],
+      [CX, 170],
+      [CX, H - 170],
     ]) {
-      ellipse(x, y + 30, 42, 15, "#03071288");
-      polygon(
-        [
-          [x - 24, y - 75],
-          [x + 24, y - 75],
-          [x + 32, y + 25],
-          [x - 32, y + 25],
-        ],
-        "#26303e",
-        "#77849855",
-      );
-      polygon(
-        [
-          [x - 20, y - 80],
-          [x, y - 109],
-          [x + 20, y - 80],
-          [x, y - 47],
-        ],
-        color + "90",
-        color,
-      );
-      ellipse(x, y - 76, 9, 15, "#f8efff");
-      c.save();
-      c.globalCompositeOperation = "lighter";
+      ellipse(x, y + 25, 42, 15, "#00000066");
+      c.fillStyle = "#28313b";
+      c.beginPath();
+      c.moveTo(x - 24, y + 25);
+      c.bezierCurveTo(x - 15, y - 20, x - 35, y - 70, x, y - 98);
+      c.bezierCurveTo(x + 35, y - 70, x + 15, y - 20, x + 24, y + 25);
+      c.closePath();
+      c.fill();
+      ellipse(x, y - 65, 10, 22, color);
       const t = texture(color);
-      if (t) c.drawImage(t, x - 60, y - 145, 120, 140);
-      c.restore();
-    }
-    c.save();
-    c.translate(CX, CY);
-    c.rotate(time * 0.025);
-    c.strokeStyle = color + "12";
-    c.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      c.rotate(Math.PI / 3);
-      c.strokeRect(-70, -70, 140, 140);
-    }
-    c.restore();
-    if (phase > 1) {
-      c.save();
-      c.globalAlpha = 0.2;
-      for (let i = 0; i < 12; i++) {
-        const a = i * 2.39,
-          x = CX + Math.cos(a) * 420,
-          y = CY + Math.sin(a) * 280;
-        line(
-          x,
-          y,
-          x + Math.sin(a * 5) * 65,
-          y + Math.cos(a * 3) * 35,
-          color,
-          2,
-        );
+      if (t) {
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 0.5;
+        c.drawImage(t, x - 65, y - 135, 130, 140);
+        c.restore();
       }
-      c.restore();
     }
+  }
+  function sprite(kind, x, y, size, time = 0, flip = false, lean = 0) {
+    if (!atlas.complete || !atlas.naturalWidth) return false;
+    const i = ["ember", "frost", "storm", "eclipse"].indexOf(kind);
+    if (i < 0) return false;
+    const sw = atlas.naturalWidth / 2,
+      sh = atlas.naturalHeight / 2;
+    c.save();
+    c.translate(x, y);
+    c.rotate(lean);
+    if (flip) c.scale(-1, 1);
+    c.drawImage(
+      atlas,
+      (i % 2) * sw,
+      Math.floor(i / 2) * sh,
+      sw,
+      sh,
+      -size / 2,
+      -size * 0.78 + Math.sin(time * 2.1) * 3,
+      size,
+      size,
+    );
+    c.restore();
+    return true;
   }
   function player(p, time) {
     const k = KITS[p.kit],
       color = k.color,
       a = p.aim || 0,
-      walk = Math.sin(time * 10 + p.x * 0.03) * 3;
+      walk = Math.sin(time * 11 + p.x * 0.03) * (p.moving ? 3 : 0.3);
     c.save();
     c.translate(p.x, p.y);
-    ellipse(0, 13, 22, 9, "#03091580");
+    ellipse(0, 13, 24, 9, "#03091580");
     if (p.dead) {
-      ellipse(0, 1, 19, 9, "#4c4d64");
+      ellipse(0, 1, 20, 9, "#4c4d64");
       c.restore();
       return;
     }
     if (p.down) {
       c.rotate(-0.8);
-      ellipse(0, 0, 21, 12, color + "90");
-      ellipse(17, -7, 9, 9, "#bcb3bc");
+      ellipse(0, 0, 22, 12, color + "90");
+      ellipse(18, -7, 9, 9, "#bcb3bc");
       c.restore();
       return;
     }
-    polygon(
-      [
-        [-12, -18],
-        [12, -18],
-        [21, 24 + walk],
-        [0, 16],
-        [-21, 24 - walk],
-      ],
-      p.kit === "magician" ? "#655d91" : color + "65",
-      "#191e30",
-    );
-    line(-7, 7, -9, 22 + walk, "#1a2132", 8);
-    line(7, 7, 9, 22 - walk, "#1a2132", 8);
-    polygon(
-      [
-        [-15, -22],
-        [15, -22],
-        [17, 7],
-        [0, 16],
-        [-17, 7],
-      ],
-      "#3d465a",
-      color + "c0",
-    );
-    line(0, -16, 0, 9, color, 2);
-    ellipse(0, -27, 11, 13, "#c8bdba");
-    ellipse(0, -32, 14, 9, "#38445c");
-    line(-8, -31, 8, -31, color, 3);
-    if (!["swordsman", "magician", "defender"].includes(p.kit)) {
-      line(-8, -36, -16, -46, color, 4);
-      line(8, -36, 16, -46, color, 4);
-      ellipse(0, -29, 3, 4, color);
+    if (
+      !["swordsman", "magician", "defender"].includes(p.kit) &&
+      sprite(p.kit, 0, 4, 110, time, Math.cos(a) < 0)
+    ) {
+      if (p.shield > 0) {
+        c.strokeStyle = color + "80";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(0, -15, 33, 45, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.restore();
+      return;
     }
+    // Joined curved silhouettes and cloth folds, rather than stacked polygon armor.
+    c.fillStyle = p.kit === "magician" ? "#51517b" : "#763f50";
+    c.beginPath();
+    c.moveTo(-13, -28);
+    c.bezierCurveTo(-25, -7, -19, 14, -27, 27 + walk);
+    c.quadraticCurveTo(-5, 19, 0, 31);
+    c.quadraticCurveTo(9, 21, 27, 25 - walk);
+    c.bezierCurveTo(19, 9, 25, -12, 13, -28);
+    c.closePath();
+    c.fill();
+    line(-7, 5, -10, 23 + walk, "#202736", 8);
+    line(7, 5, 10, 23 - walk, "#202736", 8);
+    line(-10, 22 + walk, -5, 24 + walk, "#87929e", 4);
+    line(10, 22 - walk, 15, 24 - walk, "#87929e", 4);
+    const g = c.createLinearGradient(-18, -25, 18, 12);
+    g.addColorStop(0, "#8b96a5");
+    g.addColorStop(0.5, p.kit === "magician" ? "#5b6392" : "#45556a");
+    g.addColorStop(1, "#222e40");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(-12, -27);
+    c.bezierCurveTo(-29, -25, -20, -5, -19, 6);
+    c.quadraticCurveTo(0, 22, 19, 6);
+    c.bezierCurveTo(20, -5, 29, -25, 12, -27);
+    c.quadraticCurveTo(0, -19, -12, -27);
+    c.fill();
+    c.strokeStyle = color + "aa";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-9, -23);
+    c.quadraticCurveTo(0, -12, 9, -23);
+    c.moveTo(-15, 0);
+    c.quadraticCurveTo(0, 13, 15, 0);
+    c.stroke();
+    ellipse(0, -33, 11, 14, "#cfb7aa");
+    c.fillStyle = "#3a3040";
+    c.beginPath();
+    c.moveTo(-12, -31);
+    c.bezierCurveTo(-18, -53, 15, -55, 13, -30);
+    c.quadraticCurveTo(3, -36, -2, -41);
+    c.quadraticCurveTo(-7, -31, -12, -31);
+    c.fill();
+    line(-6, -32, -3, -31, "#3c3443", 1.5);
+    line(3, -31, 6, -32, "#3c3443", 1.5);
     if (p.kit === "magician") {
-      polygon(
-        [
-          [-17, -28],
-          [0, -57],
-          [17, -28],
-        ],
-        "#5a587e",
-        color,
-      );
-      ellipse(0, -28, 20, 4, "#737094");
+      c.fillStyle = "#55557f";
+      c.beginPath();
+      c.moveTo(-19, -37);
+      c.quadraticCurveTo(-2, -43, 4, -66);
+      c.quadraticCurveTo(5, -49, 18, -37);
+      c.quadraticCurveTo(1, -30, -19, -37);
+      c.fill();
+      line(-12, -36, 12, -36, color, 2);
     }
-    const hx = Math.cos(a) * 23,
-      hy = -10 + Math.sin(a) * 23;
-    line(-8, -14, hx, hy, color, 7);
-    line(8, -14, hx + 4, hy + 4, "#72778a", 7);
+    const hx = Math.cos(a) * 25,
+      hy = -11 + Math.sin(a) * 25;
+    for (const side of [-1, 1]) {
+      c.strokeStyle = side > 0 ? "#8b9ba9" : color;
+      c.lineWidth = 7;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(side * 15, -18);
+      c.quadraticCurveTo(side * 18, -3, hx + side * 2, hy);
+      c.stroke();
+    }
+    ellipse(hx, hy, 4, 4, "#cfb7aa");
     c.save();
     c.translate(hx, hy);
     c.rotate(a);
     if (p.kit === "defender") {
-      polygon(
-        [
-          [-6, -20],
-          [22, -13],
-          [25, 7],
-          [7, 25],
-          [-10, 8],
-        ],
-        "#4e7c79",
-        color,
-      );
-      line(5, -11, 5, 12, "#d1e8d6", 3);
-    } else if (k.ranged) {
-      line(-12, 0, 38, 0, "#8791aa", 5);
-      polygon(
-        [
-          [37, -12],
-          [48, 0],
-          [37, 12],
-          [29, 0],
-        ],
-        color,
-        "#eef1ff",
-      );
-    } else if (p.kit === "eclipse") {
-      line(-8, 0, 46, 0, "#77869b", 5);
+      c.fillStyle = "#456e72";
       c.strokeStyle = color;
-      c.lineWidth = 6;
+      c.lineWidth = 2;
       c.beginPath();
-      c.arc(36, 12, 29, -1.9, -0.1);
+      c.moveTo(-8, -23);
+      c.bezierCurveTo(7, -24, 23, -15, 23, -2);
+      c.bezierCurveTo(24, 12, 10, 25, 1, 28);
+      c.bezierCurveTo(-9, 15, -12, -6, -8, -23);
+      c.fill();
       c.stroke();
+      line(4, -14, 4, 15, "#dbdfc3", 3);
+      line(-3, -3, 12, -3, "#dbdfc3", 2);
+    } else if (p.kit === "magician") {
+      line(-15, 0, 40, 0, "#a0a3ba", 4);
+      c.strokeStyle = color;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(40, 0, 10, -2.3, 2.3);
+      c.stroke();
+      ellipse(40, 0, 5, 6, "#e6d9ff");
     } else {
-      line(-9, 0, 11, 0, "#b9a17f", 7);
-      line(9, -10, 9, 10, color, 4);
-      polygon(
-        [
-          [13, -5],
-          [58, 0],
-          [13, 5],
-        ],
-        "#e1e9f4",
-        color,
-      );
+      line(-10, 0, 8, 0, "#b9976a", 6);
+      line(8, -9, 8, 9, "#d7c095", 4);
+      c.fillStyle = "#e0e7ed";
+      c.beginPath();
+      c.moveTo(11, -4);
+      c.quadraticCurveTo(40, -4, 62, 0);
+      c.quadraticCurveTo(40, 4, 11, 4);
+      c.closePath();
+      c.fill();
+      line(13, 0, 56, 0, color, 1);
     }
     c.restore();
     if (p.guard) {
       c.strokeStyle = color + "a0";
-      c.lineWidth = 5;
+      c.lineWidth = 4;
       c.beginPath();
-      c.arc(0, -9, 35, a - 0.9, a + 0.9);
+      c.arc(0, -9, 37, a - 0.9, a + 0.9);
       c.stroke();
     }
     if (p.shield > 0) {
@@ -304,215 +370,35 @@ export function createArt(c) {
   }
   function boss(b, time) {
     if (!b) return;
+    const size = b.id === "storm" ? 350 : b.id === "eclipse" ? 360 : 330;
+    ellipse(b.x, b.y + 35, 95, 29, "#03061180");
+    if (
+      sprite(
+        b.id,
+        b.x,
+        b.y + 5,
+        size,
+        time,
+        Math.cos(b.angle) < 0,
+        Math.max(-0.055, Math.min(0.055, (b.vx || 0) * 0.00022)),
+      )
+    )
+      return;
     const color = BOSSES.find((s) => s.id === b.id).color;
     c.save();
     c.translate(b.x, b.y);
-    const bob = Math.sin(time * 2) * 5;
-    ellipse(0, 45, 80, 26, "#0205108a");
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    const t = texture(color);
-    if (t) c.drawImage(t, -120, -140, 240, 240);
-    c.restore();
-    c.translate(0, bob);
-    if (b.id === "ember") {
-      polygon(
-        [
-          [-35, -65],
-          [35, -65],
-          [65, 55],
-          [0, 35],
-          [-65, 55],
-        ],
-        "#7d3d3c",
-        "#d8966255",
-      );
-      line(-23, 15, -30, 67, "#293040", 21);
-      line(23, 15, 30, 67, "#293040", 21);
-      polygon(
-        [
-          [-42, -59],
-          [42, -59],
-          [47, 13],
-          [0, 35],
-          [-47, 13],
-        ],
-        "#384052",
-        "#b29b78",
-      );
-      for (const x of [-30, 30])
-        polygon(
-          [
-            [x - 19, -58],
-            [x, -77],
-            [x + 20, -52],
-            [x, -34],
-          ],
-          "#7b5b4b",
-          color,
-        );
-      ellipse(0, -79, 23, 27, "#343745");
-      line(-13, -88, -31, -119, color, 8);
-      line(13, -88, 31, -119, color, 8);
-      line(-14, -79, 14, -79, "#ffda9c", 4);
-      line(0, -51, 0, 15, color, 5);
-      line(-37, -40, -65, 1, "#606073", 16);
-      line(37, -40, 65, -3, "#606073", 16);
-      c.save();
-      c.translate(68, 3);
-      c.rotate(b.angle - 0.8);
-      line(-20, 0, 25, 0, "#b89b78", 10);
-      line(18, -18, 18, 18, color, 6);
-      polygon(
-        [
-          [24, -12],
-          [138, 0],
-          [24, 12],
-        ],
-        "#ffd8a2",
-        color,
-      );
-      c.restore();
-    } else if (b.id === "frost") {
-      for (const side of [-1, 1])
-        for (let i = 0; i < 4; i++) {
-          const x = side * (25 + i * 20),
-            y = -50 + i * 12;
-          polygon(
-            [
-              [x, y - 35],
-              [x + side * 24, y - 8],
-              [x + side * 16, y + 38],
-              [x - side * 4, y + 6],
-            ],
-            ["#53869d", "#739eb6", "#a2ccdb"][i % 3],
-            color + "bb",
-          );
-        }
-      polygon(
-        [
-          [-38, -53],
-          [38, -53],
-          [51, 60],
-          [0, 38],
-          [-51, 60],
-        ],
-        "#3c657c",
-        color,
-      );
-      polygon(
-        [
-          [-22, -53],
-          [0, -100],
-          [22, -53],
-          [0, -21],
-        ],
-        "#b4deeb",
-        color,
-      );
-      line(-45, -10, -70, 23, "#93b3c9", 14);
-      line(45, -10, 72, 10, "#93b3c9", 14);
-      line(72, -67, 72, 65, "#a2b7d1", 7);
-      polygon(
-        [
-          [72, -101],
-          [94, -73],
-          [72, -45],
-          [51, -73],
-        ],
-        "#d2f3ff",
-        color,
-      );
-      ellipse(0, -52, 9, 14, "#e6f8ff");
-    } else if (b.id === "storm") {
-      for (let i = 0; i < 3; i++) {
-        c.save();
-        c.rotate(time * (i % 2 ? -0.45 : 0.45) + i);
-        c.strokeStyle = color + "b0";
-        c.lineWidth = 5;
-        c.beginPath();
-        c.ellipse(0, -10, 77 + i * 12, 35 + i * 12, i * 0.4, 0, Math.PI * 2);
-        c.stroke();
-        c.restore();
-      }
-      polygon(
-        [
-          [-30, -57],
-          [30, -57],
-          [45, 24],
-          [0, 49],
-          [-45, 24],
-        ],
-        "#55516c",
-        color,
-      );
-      ellipse(0, -32, 24, 35, "#aba2cf");
-      ellipse(0, -32, 13, 22, "#e3d3ff");
-      line(-43, -23, -79, -1, color, 16);
-      line(43, -23, 79, -1, color, 16);
-      for (const x of [-79, 79]) {
-        ellipse(x, -1, 18, 24, "#695f89");
-        line(x, -22, x, 20, "#dcc8ff", 4);
-      }
-      polygon(
-        [
-          [-18, -61],
-          [0, -96],
-          [18, -61],
-        ],
-        "#a49bcd",
-        color,
-      );
-    } else {
-      for (const side of [-1, 1])
-        for (let i = 0; i < 3; i++)
-          polygon(
-            [
-              [side * 23, -53 + i * 8],
-              [side * (116 - i * 12), -107 + i * 27],
-              [side * (84 - i * 10), -13 + i * 25],
-              [side * 26, 15],
-            ],
-            i % 2 ? "#674468" : "#443553",
-            color + "66",
-          );
-      polygon(
-        [
-          [-32, -62],
-          [32, -62],
-          [48, 70],
-          [0, 46],
-          [-48, 70],
-        ],
-        "#2a233e",
-        color,
-      );
-      ellipse(0, -74, 22, 27, "#b4a6c7");
-      ellipse(-8, -78, 5, 8, "#25172e");
-      ellipse(8, -78, 5, 8, "#25172e");
-      c.strokeStyle = color;
-      c.lineWidth = 4;
-      c.beginPath();
-      c.ellipse(0, -106, 44, 14, -0.15, 0, Math.PI * 2);
-      c.stroke();
-      line(45, -29, 68, 22, "#9b81ac", 15);
-      line(68, -74, 68, 80, "#8b729e", 6);
-      c.strokeStyle = color;
-      c.lineWidth = 8;
-      c.beginPath();
-      c.arc(56, -55, 47, -2.7, -0.2);
-      c.stroke();
-    }
-    if (b.phase > 1) {
-      for (let i = 0; i < b.phase + 2; i++) {
-        const a = time * 0.6 + (i * Math.PI * 2) / (b.phase + 2);
-        ellipse(Math.cos(a) * 98, Math.sin(a) * 57 - 15, 4, 4, color);
-      }
-    }
+    c.fillStyle = "#293044";
+    c.beginPath();
+    c.moveTo(0, -110);
+    c.bezierCurveTo(-70, -95, -75, -5, -60, 65);
+    c.quadraticCurveTo(0, 35, 60, 65);
+    c.bezierCurveTo(75, -5, 70, -95, 0, -110);
+    c.fill();
+    ellipse(0, -72, 17, 24, color + "90");
     c.restore();
   }
   function warning(z, time) {
-    const progress = 1 - Math.max(0, z.at - time) / 2;
+    const progress = 1 - Math.max(0, z.at - time) / (z.warn || 1.3);
     c.save();
     c.strokeStyle = "#f2a59a";
     c.fillStyle =
@@ -522,16 +408,24 @@ export function createArt(c) {
         .padStart(2, "0");
     c.lineWidth = 2;
     if (z.shape === "donut") {
-      c.beginPath();
-      c.rect(100, 160, 1200, 750);
-      c.arc(z.safeX, z.safeY, z.safeR, 0, Math.PI * 2, true);
-      c.fill("evenodd");
+      c.save();
+      for (const safe of z.safes || [{ x: z.safeX, y: z.safeY, r: z.safeR }]) {
+        c.beginPath();
+        c.rect(145, 180, W - 290, H - 340);
+        c.moveTo(safe.x + safe.r, safe.y);
+        c.arc(safe.x, safe.y, safe.r, 0, Math.PI * 2, true);
+        c.clip("evenodd");
+      }
+      c.fillRect(145, 180, W - 290, H - 340);
+      c.restore();
       c.strokeStyle = "#9de1c6";
       c.lineWidth = 4;
-      c.beginPath();
-      c.arc(z.safeX, z.safeY, z.safeR, 0, Math.PI * 2);
-      c.stroke();
-      text("SAFE", z.safeX, z.safeY, 13, "#c7f4dd");
+      for (const safe of z.safes || [{ x: z.safeX, y: z.safeY, r: z.safeR }]) {
+        c.beginPath();
+        c.arc(safe.x, safe.y, safe.r, 0, Math.PI * 2);
+        c.stroke();
+        text("SAFE", safe.x, safe.y, 12, "#c7f4dd");
+      }
     } else if (z.shape === "beam") {
       c.translate(z.x, z.y);
       c.rotate(z.angle);

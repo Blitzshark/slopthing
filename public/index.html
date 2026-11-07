@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#111321" />
     <title>Bossbound — Claim their power</title>
+    <link rel="preload" as="image" href="/assets/bossfx/boss-sheet.png" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
@@ -77,6 +78,7 @@
         </div>
         <button id="browse" class="quiet">BROWSE PUBLIC PARTIES</button>
         <div id="rooms"></div>
+        <button id="menu-bag" class="quiet">MOVESET BAG</button>
         <button id="settings-open" class="quiet">KEYBINDS & EFFECTS</button>
         <div id="status" role="status">Connecting…</div>
       </section>
@@ -88,7 +90,7 @@
     <div id="hud" hidden>
       <div class="top">
         <button id="exit">← PARTY</button><span id="room"></span
-        ><span id="network"></span
+        ><span id="network"></span><button id="bag-button">BAG · B</button
         ><button id="ingame-settings">SETTINGS</button>
       </div>
       <div id="boss-hud">
@@ -141,6 +143,19 @@
         <button id="ascend" class="primary">ASCEND · STRONGER BOSSES</button
         ><button id="restart">RESTART THE CHALLENGE</button
         ><button id="result-leave">RETURN TO MENU</button>
+      </div>
+    </section>
+    <section id="bag" class="overlay" hidden>
+      <div class="bag-panel">
+        <div class="eyebrow">YOUR MOVESET BAG</div>
+        <h2>Choose what you wield.</h2>
+        <p id="bag-status"></p>
+        <div id="bag-cards"></div>
+        <p class="bag-note">
+          Combat continues while the bag is open. Swapping preserves your
+          current health and ultimate charge.
+        </p>
+        <button id="bag-close" class="primary">BACK TO THE FIGHT</button>
       </div>
     </section>
     <section id="settings" class="overlay" hidden>

@@ -11,6 +11,12 @@ import {
   clamp,
 } from "./boss-shared.js";
 import { createArt } from "./boss-art.js";
+import {
+  drawAbility,
+  drawProjectile,
+  drawScar,
+  drawMelee,
+} from "./boss-effects.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
@@ -47,7 +53,8 @@ let ws,
   waiting = null,
   audio = null,
   abilitySignature = "",
-  campSignature = "";
+  campSignature = "",
+  bagSignature = "";
 const held = new Set(),
   touch = new Set(),
   positions = new Map();
@@ -64,6 +71,7 @@ const labels = {
   ultimate: "Ultimate",
   dash: "Dodge",
   revive: "Hold to revive",
+  bag: "Moveset bag",
 };
 const icons = {
   swordsman: "╱",
@@ -74,6 +82,20 @@ const icons = {
   storm: "ϟ",
   eclipse: "◒",
 };
+function portrait(icon, kit) {
+  if (DEFAULT_KITS.includes(kit)) {
+    icon.textContent = icons[kit];
+    return;
+  }
+  icon.className = "soul-portrait";
+  icon.style.backgroundImage = "url(/assets/bossfx/boss-sheet.png)";
+  icon.style.backgroundPosition = {
+    ember: "0% 0%",
+    frost: "100% 0%",
+    storm: "0% 100%",
+    eclipse: "100% 100%",
+  }[kit];
+}
 function save() {
   try {
     localStorage.setItem(
@@ -144,7 +166,7 @@ function renderClasses() {
     b.className = "class-button" + (selectedKit === kit ? " selected" : "");
     b.style.setProperty("--kit-color", k.color);
     const i = document.createElement("i");
-    i.textContent = icons[kit];
+    portrait(i, kit);
     const n = document.createElement("div");
     n.textContent = k.name;
     const sub = document.createElement("small");
@@ -269,6 +291,7 @@ function leave(notify = true) {
     "result",
     "settings",
     "touch",
+    "bag",
   ])
     $(id).hidden = true;
   $("menu").hidden = false;
@@ -317,6 +340,62 @@ for (const value of COLORS) {
   };
   $("colors").append(b);
 }
+function bag() {
+  held.clear();
+  touch.clear();
+  $("bag").hidden = !$("bag").hidden;
+  if (!$("bag").hidden) renderBag();
+}
+function renderBag() {
+  const p = state?.players.find((q) => q.id === me),
+    owned = [...DEFAULT_KITS, ...(p?.unlocks || profileUnlocks)],
+    active = p?.kit || selectedKit,
+    signature = owned.join(",") + "|" + active;
+  $("bag-status").textContent =
+    p?.swapCd > 0
+      ? `Swap ready in ${p.swapCd.toFixed(1)}s`
+      : `${owned.length} / 7 movesets owned · ${inGame ? "equip a kit to swap" : "choose a kit for your next challenge"}`;
+  const root = $("bag-cards");
+  if (signature !== bagSignature) {
+    bagSignature = signature;
+    root.replaceChildren();
+    for (const [kit, k] of Object.entries(KITS)) {
+      const b = document.createElement("button");
+      b.className =
+        "loadout-card" +
+        (active === kit ? " selected" : "") +
+        (!owned.includes(kit) ? " locked" : "");
+      b.dataset.kit = kit;
+      b.style.setProperty("--kit-color", k.color);
+      const icon = document.createElement("i");
+      portrait(icon, kit);
+      const title = document.createElement("h3");
+      title.textContent = k.name;
+      const description = document.createElement("p");
+      description.textContent = k.skills.map((s) => s.name).join(" · ");
+      const label = document.createElement("small");
+      label.textContent = owned.includes(kit)
+        ? k.role + " · " + k.hp + " HP"
+        : "DEFEAT THIS BOSS TO CLAIM";
+      b.append(icon, title, description, label);
+      b.onclick = () => {
+        if (inGame) send({ type: "equip", kit });
+        else chooseKit(kit);
+        $("bag").hidden = true;
+      };
+      root.append(b);
+    }
+  }
+  for (const b of root.children)
+    b.disabled =
+      !owned.includes(b.dataset.kit) ||
+      b.dataset.kit === active ||
+      !!(p && (p.swapCd > 0 || p.dead || p.down || state.cinematic));
+}
+$("bag-button").onclick = $("menu-bag").onclick = bag;
+$("bag-close").onclick = () => {
+  $("bag").hidden = true;
+};
 function settings() {
   held.clear();
   touch.clear();
@@ -366,7 +445,21 @@ function bind(code) {
   save();
 }
 window.addEventListener("keydown", (e) => {
+  if (
+    e.code === binds.bag &&
+    !waiting &&
+    !e.target.matches("input,select") &&
+    $("settings").hidden
+  ) {
+    e.preventDefault();
+    if (!e.repeat) bag();
+    return;
+  }
   if (e.code === "Escape") {
+    if (!$("bag").hidden) {
+      $("bag").hidden = true;
+      return;
+    }
     if (!$("settings").hidden) {
       $("settings").hidden = true;
       waiting = null;
@@ -433,7 +526,10 @@ setInterval(() => {
   if (!p) return;
   const i = {},
     active =
-      state.phase === "playing" && !state.cinematic && $("settings").hidden;
+      state.phase === "playing" &&
+      !state.cinematic &&
+      $("settings").hidden &&
+      $("bag").hidden;
   for (const a of Object.keys(binds))
     i[a] = active && (held.has(binds[a]) || touch.has(a));
   if (active) {
@@ -464,6 +560,8 @@ function updateHud() {
     spec = BOSSES[s.stage],
     boss = s.boss;
   document.body.classList.toggle("cinematic", !!s.cinematic);
+  if (!$("bag").hidden) renderBag();
+  $("bag-button").textContent = "BAG · " + key("bag");
   $("room").textContent = s.roomName + " · " + s.code;
   $("boss-title").textContent = spec.name;
   $("boss-subtitle").textContent =
@@ -487,7 +585,11 @@ function updateHud() {
     const name = document.createElement("div");
     name.textContent = (q.id === me ? "YOU" : q.name) + (q.bot ? " · BOT" : "");
     const hp = document.createElement("span");
-    hp.textContent = q.dead ? "LOST" : q.down ? "DOWN" : Math.ceil(q.hp);
+    hp.textContent = q.dead
+      ? "LOST"
+      : q.down
+        ? "DOWN"
+        : Math.ceil(q.hp) + " / " + q.maxHp;
     name.append(hp);
     const bar = document.createElement("div");
     bar.className = "bar";
@@ -524,7 +626,7 @@ function updateHud() {
     b.querySelector("em").textContent =
       remaining > 0.05 ? remaining.toFixed(1) : "";
     b.querySelector(".recharge").style.width =
-      (1 - remaining / k.skills[i].cooldown) * 100 + "%";
+      Math.max(0, 1 - remaining / k.skills[i].cooldown) * 100 + "%";
     b.style.opacity = remaining > 0 ? ".6" : "1";
   }
   $("ultimate").classList.toggle("ready", p.energy >= 100);
@@ -607,7 +709,7 @@ function updateHud() {
         b.className = "loadout-card" + (p.kit === kit ? " selected" : "");
         b.style.setProperty("--kit-color", data.color);
         const icon = document.createElement("i");
-        icon.textContent = icons[kit];
+        portrait(icon, kit);
         const title = document.createElement("h3");
         title.textContent = data.name;
         const desc = document.createElement("p");
@@ -668,11 +770,16 @@ function burst(x, y, color, n = 24, speed = 180, ice = false) {
   }
   if (particles.length > limit) particles.splice(0, particles.length - limit);
 }
-function ring(x, y, r, color, life = 0.6, kind = "pulse") {
-  rings.push({ x, y, r, color, life, max: life, kind });
+function ring(x, y, r, color, life = 0.6, kind = "pulse", angle = 0) {
+  rings.push({ x, y, r, color, life, max: life, kind, angle });
   if (rings.length > 50) rings.shift();
 }
 function effect(e) {
+  if (e.type === "equip") {
+    burst(e.x, e.y, e.color, 32, 140);
+    toast(KITS[e.kind].name + " equipped");
+  }
+
   if (e.type === "hit") {
     burst(e.x, e.y, e.color, 8, 80);
     floats.push({
@@ -684,7 +791,8 @@ function effect(e) {
     tone(160, 0.035, "triangle", 0.009);
   }
   if (["cast", "ward", "guard"].includes(e.type)) {
-    ring(e.x, e.y, e.type === "ward" ? 55 : 36, e.color, 0.35);
+    if (e.type === "ward" || e.type === "guard")
+      ring(e.x, e.y, e.type === "ward" ? 55 : 36, e.color, 0.35, "ward");
     burst(e.x, e.y, e.color, 10, 95);
   }
   if (e.type === "slash") {
@@ -698,10 +806,9 @@ function effect(e) {
     );
     tone(270, 0.08, "triangle", 0.013);
   }
-  if (e.type === "spell")
-    ring(e.x, e.y, e.r * 0.5, e.color, e.delay + 0.3, e.kind);
+  // Spell geometry is drawn from authoritative fields, not a generic ring per cast.
   if (e.type === "impact") {
-    ring(e.x, e.y, e.r || 130, e.color, 0.6, e.kind);
+    ring(e.x, e.y, e.r || 130, e.color, 0.65, e.kind, e.angle || 0);
     burst(e.x, e.y, e.color, 36, 230, e.kind === "frost");
     tone(e.r > 200 ? 85 : 170, 0.15, "triangle", 0.017);
     if (e.kind === "slash" || e.kind === "whirl")
@@ -710,7 +817,7 @@ function effect(e) {
           x: e.x,
           y: e.y,
           r: (e.r || 130) * (0.65 + Math.random() * 0.35),
-          angle: Math.random() * Math.PI * 2,
+          angle: (e.angle || 0) + (i - 1) * 0.35,
           color: e.color,
           life: 0.3,
           max: 0.3,
@@ -766,7 +873,12 @@ function smooth(p, dt) {
   const f = 1 - Math.exp(-25 * dt);
   d.x += (p.x - d.x) * f;
   d.y += (p.y - d.y) * f;
-  return { ...p, x: d.x, y: d.y };
+  return {
+    ...p,
+    x: d.x,
+    y: d.y,
+    moving: Math.hypot(p.x - d.x, p.y - d.y) > 1.5,
+  };
 }
 function render(now) {
   const dt = Math.min(0.04, (now - previous) / 1000);
@@ -788,54 +900,29 @@ function render(now) {
     stage = s?.stage || 0,
     time = s?.time ?? now / 1000,
     p = s?.players.find((q) => q.id === me);
-  scale = w < 800 ? Math.max(0.45, w / 950) : Math.min(w / W, h / H);
+  scale =
+    w < 800
+      ? Math.max(0.55, w / 760)
+      : clamp(Math.min(w / 1250, h / 850), 0.78, 1.3);
   const goal =
     s?.cinematic && s.boss
-      ? { x: s.boss.x, y: s.boss.y + 70 }
-      : w < 800 && p
-        ? { x: clamp(p.x, 470, 930), y: CY }
-        : { x: CX, y: CY };
-  cam.x += (goal.x - cam.x) * (1 - Math.exp(-4 * dt));
-  cam.y += (goal.y - cam.y) * (1 - Math.exp(-4 * dt));
+      ? { x: s.boss.x, y: s.boss.y - 30 }
+      : p && !p.dead
+        ? { x: p.x, y: p.y - 70 }
+        : s?.boss
+          ? { x: s.boss.x, y: s.boss.y }
+          : { x: CX, y: CY };
+  cam.x += (goal.x - cam.x) * (1 - Math.exp(-9 * dt));
+  cam.y += (goal.y - cam.y) * (1 - Math.exp(-9 * dt));
   ctx.save();
   ctx.translate(w / 2, h / 2);
   ctx.scale(scale, scale);
   ctx.translate(-cam.x, -cam.y);
   art.floor(stage, time, s?.boss?.phase || 1);
+  for (const scar of s?.scars || []) drawScar(ctx, art, scar, time);
   for (const z of s?.zones || []) if (!z.done) art.warning(z, time);
   for (const f of s?.fields || [])
-    if (!f.done) {
-      ctx.save();
-      ctx.globalAlpha = 0.12;
-      art.ellipse(f.x, f.y, f.r, f.r, f.color);
-      ctx.restore();
-      if (f.kind === "meteor" || f.kind === "arcane") {
-        const progress = clamp(1 - (f.at - time) / 1.1, 0, 1),
-          x = f.x - 110 * (1 - progress),
-          y = f.y - 360 * (1 - progress);
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        art.line(x - 50, y - 130, x, y, f.color, 13);
-        art.ellipse(x, y, 19, 25, "#fff3df");
-        const t = art.texture(f.color);
-        if (t) ctx.drawImage(t, x - 65, y - 65, 130, 130);
-        ctx.restore();
-      }
-      if (f.kind === "void") {
-        ctx.save();
-        ctx.translate(f.x, f.y);
-        ctx.rotate(time * 2);
-        ctx.strokeStyle = f.color + "88";
-        ctx.lineWidth = 3;
-        for (let i = 0; i < 3; i++) {
-          ctx.rotate((Math.PI * 2) / 3);
-          ctx.beginPath();
-          ctx.arc(0, 0, f.r * 0.6, 0, 1.1);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-    }
+    if (!f.done) drawAbility(ctx, art, { ...f, impact: false }, time);
   for (const e of s?.adds || []) {
     const color = BOSSES[stage].color;
     art.ellipse(e.x, e.y + 10, 18, 7, "#0008");
@@ -855,8 +942,8 @@ function render(now) {
   }
   const boss = s?.boss || {
     id: "ember",
-    x: 850,
-    y: 440,
+    x: CX + 130,
+    y: CY - 80,
     angle: 2,
     phase: 2,
     hp: 1,
@@ -872,6 +959,11 @@ function render(now) {
     );
   for (const q of s?.players || []) {
     const draw = smooth(q, dt);
+    if (q.id === me && !matchMedia("(pointer:coarse)").matches)
+      draw.aim = Math.atan2(
+        cam.y + (mouse.y - h / 2) / scale - draw.y,
+        cam.x + (mouse.x - w / 2) / scale - draw.x,
+      );
     art.player(draw, time);
     if (!q.dead) {
       art.text(
@@ -904,8 +996,8 @@ function render(now) {
       art.player(
         {
           id: "demo" + i,
-          x: 440 + i * 125,
-          y: 700,
+          x: CX - 250 + i * 125,
+          y: CY + 180,
           kit: DEFAULT_KITS[i],
           aim: -0.8 - i * 0.6,
           hp: 100,
@@ -914,67 +1006,8 @@ function render(now) {
         time,
       );
   for (const q of s?.projectiles || []) {
-    const lag = Math.min(0.06, (performance.now() - packetAt) / 1000),
-      x = q.x + q.vx * lag,
-      y = q.y + q.vy * lag;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.shadowColor = q.color;
-    ctx.shadowBlur = $("high-fx").checked ? 14 : 0;
-    art.line(
-      x - q.vx * 0.035,
-      y - q.vy * 0.035,
-      x,
-      y,
-      q.color,
-      q.kind === "crescent" ? 8 : q.enemy ? 5 : 4,
-    );
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.atan2(q.vy, q.vx));
-    if (q.kind === "frost") {
-      art.polygon(
-        [
-          [-17, -5],
-          [23, 0],
-          [-17, 5],
-          [-8, 0],
-        ],
-        "#e0f8ff",
-        q.color,
-      );
-    } else if (q.kind === "crescent") {
-      ctx.strokeStyle = q.color;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, 24, -1.2, 1.2);
-      ctx.stroke();
-    } else if (q.kind === "void") {
-      art.polygon(
-        [
-          [0, -13],
-          [18, 0],
-          [0, 13],
-          [-18, 0],
-        ],
-        "#312340",
-        q.color,
-      );
-    } else if (q.kind === "fire" || q.kind === "ember") {
-      art.polygon(
-        [
-          [19, 0],
-          [-18, -9],
-          [-9, 0],
-          [-23, 8],
-        ],
-        q.color,
-      );
-    }
-    ctx.restore();
-    const t = art.texture(q.color, q.kind === "frost");
-    if (t) ctx.drawImage(t, x - 17, y - 17, 34, 34);
-    ctx.restore();
+    const lag = Math.min(0.06, (performance.now() - packetAt) / 1000);
+    drawProjectile(ctx, art, q, q.x + q.vx * lag, q.y + q.vy * lag, time);
   }
   for (const a of arcs) {
     a.life -= dt;
@@ -997,6 +1030,13 @@ function render(now) {
   for (const r of rings) {
     r.life -= dt;
     const n = 1 - r.life / r.max;
+    if (!["pulse", "star", "ward"].includes(r.kind)) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (1 - n) * 0.8);
+      drawAbility(ctx, art, { ...r, impact: true }, time, n);
+      ctx.restore();
+      continue;
+    }
     ctx.save();
     ctx.globalAlpha = Math.max(0, (1 - n) * 0.75);
     ctx.globalCompositeOperation = "lighter";
@@ -1031,6 +1071,10 @@ function render(now) {
   rings = rings.filter((r) => r.life > 0);
   for (const a of slashes) {
     a.life -= dt;
+    if (!a.beam) {
+      drawMelee(ctx, art, a, 1 - a.life / a.max);
+      continue;
+    }
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = Math.max(0, a.life / a.max);
@@ -1070,6 +1114,34 @@ function render(now) {
   ctx.globalAlpha = 1;
   floats = floats.filter((f) => f.life > 0);
   ctx.restore();
+  if (s?.boss?.hp > 0 && p && !s.cinematic) {
+    const bx = (s.boss.x - cam.x) * scale + w / 2,
+      by = (s.boss.y - cam.y) * scale + h / 2;
+    if (bx < 55 || bx > w - 55 || by < 85 || by > h - 115) {
+      const angle = Math.atan2(by - h / 2, bx - w / 2),
+        x = clamp(bx, 60, w - 60),
+        y = clamp(by, 105, h - 150);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = BOSSES[stage].color;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-9, -8);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-9, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      art.text(
+        "BOSS · " + Math.round(Math.hypot(s.boss.x - p.x, s.boss.y - p.y)),
+        x,
+        y + 24,
+        9,
+        BOSSES[stage].color,
+      );
+    }
+  }
   if (
     inGame &&
     s?.phase === "playing" &&

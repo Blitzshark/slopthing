@@ -31,6 +31,16 @@ Earned souls are server-authoritative and persist in `bossbound-progress.json` i
 
 The fourth victory offers Ascension: restart the four bosses with increased health and faster attack pressure while keeping earned souls. A wipe allows a normal retry. Claimed souls survive wipes.
 
+## Arena, bag, and combat presentation
+
+The playable arena is now **3400 × 2400**, over 5.8 times the original area. The camera follows the local player on both desktop and touch devices; cinematics briefly focus on the boss. A directional marker locates a boss outside the view. Bosses pursue, circle, strafe, and rush rather than slowly walking straight toward the nearest player. Warnings are faster, but their progress arcs use the actual windup time. Large sanctuary attacks provide multiple safe circles for separated teammates.
+
+Press **B** or the Bag button to inspect all seven movesets. The three starting classes and earned souls can be equipped; unearned souls show their boss requirement. The bag works during combat without pausing the shared fight. A combat swap has an eight-second cooldown, preserves ultimate charge/current health, grants no invulnerability, and carries ability cooldowns with a three-second minimum. Changing to a lower-health kit caps health to its maximum; switching back does not heal it. Camp/menu changes remain available.
+
+The HUD is smaller, with MMO-style party health in the top-left corner, compact ability cards, and a reduced boss/ultimate bar. The illustrated boss sheet replaces the old assembled geometric models; default adventurers have curved cloth/body silhouettes, and earned forms use the claimed boss artwork. Fire columns, ice spikes, arcane meteors, storm pylons, shield waves, void vortices, sword crescents, and primary projectiles have separate visual choreography. Major impacts leave fading scorch marks and fractured ground.
+
+All offensive aimed skills use mouse direction or the clamped cursor target. Directional strikes and blinks follow the mouse angle; ground skills land toward the mouse up to their cast range. Self-protection and party-wide shields retain their support behavior. Touch devices aim at the boss.
+
 ## Classes and combat
 
 Every kit has a basic attack, three abilities, a guard, dodge, and an ultimate.
@@ -58,17 +68,18 @@ A teammate who loses health is downed for 30 seconds. Hold revive nearby for 2.5
 | Ultimate | G |
 | Dodge | Space |
 | Hold to revive | F |
+| Moveset bag | B |
 | Settings | Escape |
 
 Actions, including attack and guard, can be rebound. Touch controls have auto-aim toward the boss. Mobile framing follows the local fighter while retaining arena context. Changing tabs clears input without a resume popup. The effects setting reduces particle counts and glow for slower devices. The camera does not shake while walking.
 
 ## Effects and credits
 
-Characters, bosses, arenas, spell choreography, attack warnings, trails, ripples, beams, and interface are locally authored. The custom Canvas particle renderer also uses the official Three.js example spark/frost sprite textures, bundled with their MIT license. See `/credits.html`, `public/assets/bossfx/SOURCES.md`, and the asset manifest for sources and checksums. No Roblox game models or effects are included.
+The current bosses use an original illustrated sprite sheet created for the game. Default adventurers, arena materials, spell choreography, attack warnings, trails, ripples, beams, and interface are custom artwork/code. The source/layout brief is recorded under `assets/source/bossbound`. The custom Canvas particle renderer also uses the official Three.js example spark/frost sprite textures, bundled with their MIT license. See `/credits.html`, `public/assets/bossfx/SOURCES.md`, and the asset manifest for sources and checksums. No Roblox game models or effects are included.
 
 ## Verification and networking
 
-`npm test` verifies all seven complete kits, party filling, equip restrictions, melee timing/direction, projectile travel, defender protection, dodge costs, all 32 boss attacks, phase transitions, safe-zone geometry, earned-soul grants, camp progression, ascension, revives/wipes, persistence across store instances, and actual two-client party/profile synchronization. Network integration tests need permission to bind to localhost. Browser checks exercise class selection, abilities, shared fights, soul claiming/equipping, next-boss progression, retained unlocks after reload, remapped controls, and touch rendering.
+`npm test` verifies all seven complete kits, party filling, equip restrictions, melee timing/direction, projectile travel, defender protection, dodge costs, all 32 boss attacks, phase transitions, safe-zone geometry, earned-soul grants, camp progression, ascension, revives/wipes, persistence across store instances, actual two-client party/profile synchronization, safe live moveset swaps, mouse-directed areas, larger-arena pursuit, and separated-party sanctuaries. Network integration tests need permission to bind to localhost. Browser checks exercise class selection, abilities, shared fights, soul claiming/equipping, next-boss progression, retained unlocks after reload, remapped controls, and touch rendering.
 
 The server simulates combat at 60 Hz and broadcasts at 20 Hz. Clients smooth positions and render effects independently of gameplay authority. Inputs are sanitized/limited; stale inputs are cleared. No production debug, teleport, damage, or unlock endpoints are exposed. Latency depends on server location and the players' connections.
 

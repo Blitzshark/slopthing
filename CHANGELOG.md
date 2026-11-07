@@ -1,3 +1,14 @@
+# 13.1.0 — Arena and combat identity rework
+
+- Expand the arena to 3400 × 2400 with a camera following the local player and off-screen boss markers.
+- Add the B-key moveset bag, locked/unlocked soul cards, and live swaps that preserve health/ultimate and carry cooldowns.
+- Replace assembled boss drawings with an original illustrated four-boss sprite sheet and claimed-form portraits.
+- Redraw starting adventurers with curved silhouettes and cloth; shrink HUD and move party health to the top left.
+- Separate fire, frost, lightning, arcane, shield, void, and sword effect choreography and primary projectile designs.
+- Aim offensive ground/melee abilities toward mouse direction/position; retain self/party protection behavior.
+- Accelerate boss movement, attack cadence, projectile speed, charges, and warnings; add persistent impact scars.
+- Give separated teammates multiple sanctuary circles and fix overlapping safe-circle masking.
+
 # 13.0.0 — Bossbound
 
 - Replace train defense with an original cooperative boss-rush campaign and repeatable ascension.

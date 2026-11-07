@@ -32,7 +32,7 @@ export const KITS = {
       skill("Riposte", 10, "Brace with a shield and punish nearby enemies."),
     ],
     ultimate: skill(
-      "Blade judgement",
+      "Blade rush",
       0,
       "Six directed cuts converge at the cursor.",
     ),
@@ -58,7 +58,7 @@ export const KITS = {
       skill("Mending circle", 12, "Place a healing circle at the cursor."),
     ],
     ultimate: skill(
-      "Astral descent",
+      "Meteor",
       0,
       "Call down a charged meteor at your aim point.",
     ),
@@ -83,14 +83,14 @@ export const KITS = {
       ),
     ],
     ultimate: skill(
-      "Aegis covenant",
+      "Team barrier",
       0,
       "Grant the party shield and restore health.",
     ),
   },
   ember: {
-    name: "Cinder Sovereign",
-    role: "Boss soul · flameblade",
+    name: "Fire Knight",
+    role: "Fire damage",
     color: "#ffb16c",
     hp: 125,
     speed: 225,
@@ -103,11 +103,11 @@ export const KITS = {
       skill("Ember step", 8, "Dash through enemies, leaving a burning impact."),
       skill("Cinder ring", 11, "Raise a fire eruption at the cursor."),
     ],
-    ultimate: skill("Sunfall", 0, "A concentrated meteor strikes your target."),
+    ultimate: skill("Meteor", 0, "A concentrated meteor strikes your target."),
   },
   frost: {
-    name: "Glacial Warden",
-    role: "Boss soul · frostguard",
+    name: "Ice Guardian",
+    role: "Ice and shields",
     color: "#9cdaef",
     hp: 145,
     speed: 205,
@@ -128,8 +128,8 @@ export const KITS = {
     ),
   },
   storm: {
-    name: "Tempest Idol",
-    role: "Boss soul · lightning",
+    name: "Storm Golem",
+    role: "Lightning damage",
     color: "#c0afff",
     hp: 115,
     speed: 240,
@@ -148,14 +148,14 @@ export const KITS = {
       skill("Storm field", 12, "Place four lightning pulses at the cursor."),
     ],
     ultimate: skill(
-      "Thunderclap",
+      "Thunderstrike",
       0,
       "Strike the cursor position and energize the party.",
     ),
   },
   eclipse: {
-    name: "Eclipse Archon",
-    role: "Boss soul · voidweaver",
+    name: "Rift Guardian",
+    role: "Void damage",
     color: "#e8a3df",
     hp: 130,
     speed: 220,
@@ -165,7 +165,7 @@ export const KITS = {
     range: 145,
     skills: [
       skill("Void spear", 6, "Launch a piercing spear of dark energy."),
-      skill("Gravitic rupture", 9, "Crush foes at your aim point."),
+      skill("Gravity strike", 9, "Crush foes at your aim point."),
       skill("Veil", 12, "Protect nearby allies with a void barrier."),
     ],
     ultimate: skill(
@@ -179,82 +179,88 @@ export const DEFAULT_KITS = ["swordsman", "magician", "defender"];
 export const BOSSES = [
   {
     id: "ember",
-    name: "CINDER SOVEREIGN",
-    subtitle: "The throne burns with its king.",
-    title: "The Ashen Court",
+    name: "FIRE KNIGHT",
+    subtitle: "Avoid the charge and sword sweeps.",
+    title: "Volcanic Forge",
     color: "#ffb16c",
-    hp: 4200,
+    hp: 18000,
     phases: 3,
   },
   {
     id: "frost",
-    name: "GLACIAL WARDEN",
-    subtitle: "Every heartbeat becomes a fracture.",
-    title: "Cathedral of Rime",
+    name: "ICE GUARDIAN",
+    subtitle: "Watch the ice fissures and crystals.",
+    title: "Frozen Reservoir",
     color: "#9cdaef",
-    hp: 5600,
+    hp: 26000,
     phases: 3,
   },
   {
     id: "storm",
-    name: "TEMPEST IDOL",
-    subtitle: "The sky has chosen its executioner.",
-    title: "Sanctum of Thunder",
+    name: "STORM GOLEM",
+    subtitle: "Move before the lightning lands.",
+    title: "Power Station",
     color: "#c0afff",
-    hp: 7200,
+    hp: 36000,
     phases: 3,
   },
   {
     id: "eclipse",
-    name: "ECLIPSE ARCHON",
-    subtitle: "The last light belongs to no one.",
-    title: "The Hollow Zenith",
+    name: "RIFT GUARDIAN",
+    subtitle: "Stay out of the rift. Find the safe zones.",
+    title: "Rift Ruins",
     color: "#e8a3df",
-    hp: 9000,
+    hp: 48000,
     phases: 4,
   },
 ];
 export const ATTACK_NAMES = {
   ember: [
-    "Cinderfall",
-    "Blazing fan",
-    "Solar wheel",
-    "King's cleave",
-    "Furnace charge",
-    "Ashen sentries",
-    "The floor burns",
-    "Cross of ruin",
+    "Slam combo",
+    "Fire volley",
+    "Flame ring",
+    "Sword sweep",
+    "Charge",
+    "Reinforcements",
+    "Lava burst",
+    "Cross slash",
   ],
   frost: [
-    "Crystal burial",
-    "Shatter volley",
-    "Winter halo",
-    "Glacial divide",
-    "Fracture rush",
-    "Rime echoes",
-    "White silence",
-    "Frozen cross",
+    "Ice fissure",
+    "Shard volley",
+    "Ice ring",
+    "Ice wall",
+    "Ice charge",
+    "Crystals",
+    "Freeze field",
+    "Shatter",
   ],
   storm: [
-    "Thunder marks",
-    "Arc barrage",
-    "Storm orbit",
-    "Heaven split",
-    "Lightning rush",
-    "Static echoes",
-    "Eye of the storm",
-    "Crosscurrent",
+    "Lightning strikes",
+    "Bolt fan",
+    "Arc ring",
+    "Beam",
+    "Blink strike",
+    "Sentries",
+    "Safe zones",
+    "Power surge",
   ],
   eclipse: [
-    "Falling stars",
-    "Umbral volley",
-    "Event horizon",
-    "World sever",
-    "Void pursuit",
-    "Hollow echoes",
-    "Last sanctuary",
-    "Eclipse lattice",
+    "Void marks",
+    "Void spears",
+    "Void ring",
+    "Rift beam",
+    "Warp strike",
+    "Echoes",
+    "Gravity field",
+    "Rift cross",
   ],
+};
+export const PHASE_NAMES = {
+  ember: ["Armored", "Burning", "Broken armor"],
+  frost: ["Crystal guard", "Frozen floor", "Shattered crown"],
+  storm: ["Charged", "Overload", "Unstable"],
+  eclipse: ["Veiled", "Rift", "Collapse", "Final form"],
 };
 export const DEFAULT_BINDS = {
   up: "KeyW",
@@ -304,6 +310,12 @@ export function zoneContains(z, p) {
         (s) => Math.hypot(p.x - s.x, p.y - s.y) <= s.r,
       )
     );
+  if (z.shape === "cone") {
+    const angle = Math.atan2(p.y - z.y, p.x - z.x);
+    return (
+      d < z.r + 12 && Math.cos(angle - z.angle) > Math.cos(z.spread || 0.7)
+    );
+  }
   if (z.shape === "beam") {
     const x = p.x - z.x,
       y = p.y - z.y,
@@ -315,3 +327,60 @@ export function zoneContains(z, p) {
   }
   return d < z.r + 12;
 }
+
+export const ARENAS = [
+  {
+    name: "Volcanic Forge",
+    background: "#191b21",
+    floor: "#363137",
+    accent: "#d18c61",
+    hazards: [
+      { kind: "lava", x: CX - 620, y: CY - 260, r: 190 },
+      { kind: "lava", x: CX + 620, y: CY + 260, r: 190 },
+    ],
+  },
+  {
+    name: "Frozen Reservoir",
+    background: "#121d29",
+    floor: "#304151",
+    accent: "#8cbcd0",
+    hazards: [
+      { kind: "ice", x: CX - 560, y: CY + 330, r: 250 },
+      { kind: "ice", x: CX + 560, y: CY - 330, r: 250 },
+    ],
+  },
+  {
+    name: "Power Station",
+    background: "#171b2a",
+    floor: "#303649",
+    accent: "#b3a6cf",
+    hazards: [
+      {
+        kind: "arc",
+        shape: "beam",
+        x: CX - 700,
+        y: CY,
+        angle: 0,
+        length: 650,
+        width: 95,
+      },
+      {
+        kind: "arc",
+        shape: "beam",
+        x: CX + 700,
+        y: CY,
+        angle: 0,
+        length: 650,
+        width: 95,
+      },
+    ],
+  },
+  {
+    name: "Rift Ruins",
+    background: "#181923",
+    floor: "#343240",
+    accent: "#bc8bb9",
+    hazards: [{ kind: "rift", x: CX, y: CY, r: 155 }],
+  },
+];
+export const BOT_DAMAGE = 0.42;

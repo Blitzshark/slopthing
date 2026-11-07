@@ -43,10 +43,6 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
     "/boss-shared.js": ["boss-shared.js", "text/javascript"],
     "/boss-art.js": ["boss-art.js", "text/javascript"],
     "/boss-effects.js": ["boss-effects.js", "text/javascript"],
-    "/assets/bossfx/boss-sheet.png": [
-      "assets/bossfx/boss-sheet.png",
-      "image/png",
-    ],
     "/assets/bossfx/spark.png": ["assets/bossfx/spark.png", "image/png"],
     "/assets/bossfx/frost.png": ["assets/bossfx/frost.png", "image/png"],
     "/assets/bossfx/LICENSE.txt": ["assets/bossfx/LICENSE.txt", "text/plain"],
@@ -68,7 +64,7 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "13.1.0",
+          version: "13.2.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -101,8 +97,8 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
     perMessageDeflate: false,
   });
   const send = (ws, m) => {
-    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 180000)
-      ws.send(JSON.stringify(m));
+    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536)
+      ws.send(typeof m === "string" ? m : JSON.stringify(m));
   };
   function leave(ws) {
     const c = clients.get(ws);
@@ -133,6 +129,7 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
       (DEFAULT_KITS.includes(m.kit) || p.unlocks.includes(m.kit))
     ) {
       p.kit = m.kit;
+      p.baseKit = DEFAULT_KITS.includes(m.baseKit) ? m.baseKit : "swordsman";
       r.arena.spawn(p);
     }
     send(ws, { type: "welcome", id: c.id, code: r.code, name: r.name });
@@ -300,7 +297,22 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
       acc -= 1 / 60;
       if (++tick % 3 === 0)
         for (const r of rooms.values())
-          if (r.clients.size) for (const ws of r.clients) sendState(ws, r);
+          if (r.clients.size) {
+            const snapshot = r.arena.snapshot(),
+              fresh = snapshot.events.filter((e) => e.id > (r.lastEvent || 0));
+            r.lastEvent = snapshot.events.at(-1)?.id || r.lastEvent || 0;
+            snapshot.events = fresh;
+            const data = JSON.stringify({
+              type: "state",
+              code: r.code,
+              roomName: r.name,
+              host: r.host,
+              capacity: r.capacity,
+              botFill: r.botFill,
+              ...snapshot,
+            });
+            for (const ws of r.clients) send(ws, data);
+          }
     }
   }, 1000 / 60);
   const heartbeat = setInterval(() => {

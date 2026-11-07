@@ -195,7 +195,7 @@ export function drawProjectile(c, a, q, x, y, time) {
   c.rotate(angle);
   c.globalCompositeOperation = "lighter";
   c.shadowColor = color;
-  c.shadowBlur = 9;
+  c.shadowBlur = 0;
   if (kind === "ice-shard" || kind === "frost") {
     c.fillStyle = "#cfedff";
     c.beginPath();

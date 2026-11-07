@@ -30,10 +30,15 @@ for (const k of Object.keys(binds))
   if (typeof saved.binds?.[k] === "string") binds[k] = saved.binds[k];
 let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
   selectedKit = DEFAULT_KITS.includes(saved.kit) ? saved.kit : "swordsman",
-  profileUnlocks = [];
+  profileUnlocks = [],
+  selectedBase = DEFAULT_KITS.includes(saved.baseKit)
+    ? saved.baseKit
+    : DEFAULT_KITS.includes(selectedKit)
+      ? selectedKit
+      : "swordsman";
 $("name").value = saved.name || "Challenger";
 $("sound").checked = saved.sound !== false;
-$("high-fx").checked = saved.highFx !== false;
+$("high-fx").checked = saved.highFx === true;
 let ws,
   me,
   state = null,
@@ -54,7 +59,8 @@ let ws,
   audio = null,
   abilitySignature = "",
   campSignature = "",
-  bagSignature = "";
+  bagSignature = "",
+  lastHud = 0;
 const held = new Set(),
   touch = new Set(),
   positions = new Map();
@@ -83,18 +89,7 @@ const icons = {
   eclipse: "◒",
 };
 function portrait(icon, kit) {
-  if (DEFAULT_KITS.includes(kit)) {
-    icon.textContent = icons[kit];
-    return;
-  }
-  icon.className = "soul-portrait";
-  icon.style.backgroundImage = "url(/assets/bossfx/boss-sheet.png)";
-  icon.style.backgroundPosition = {
-    ember: "0% 0%",
-    frost: "100% 0%",
-    storm: "0% 100%",
-    eclipse: "100% 100%",
-  }[kit];
+  icon.textContent = icons[kit];
 }
 function save() {
   try {
@@ -104,6 +99,7 @@ function save() {
         name: $("name").value,
         color,
         kit: selectedKit,
+        baseKit: selectedBase,
         binds,
         sound: $("sound").checked,
         highFx: $("high-fx").checked,
@@ -149,10 +145,12 @@ function identity() {
     name: $("name").value.trim() || "Challenger",
     color,
     kit: selectedKit,
+    baseKit: selectedBase,
   };
 }
 function chooseKit(kit) {
   selectedKit = kit;
+  if (DEFAULT_KITS.includes(kit)) selectedBase = kit;
   save();
   renderClasses();
 }
@@ -172,7 +170,7 @@ function renderClasses() {
     const sub = document.createElement("small");
     sub.textContent = DEFAULT_KITS.includes(kit)
       ? k.role.split(" · ")[0]
-      : "BOSS SOUL";
+      : "UNLOCKED";
     b.append(i, n, sub);
     b.onclick = () => chooseKit(kit);
     root.append(b);
@@ -241,6 +239,7 @@ function connect() {
       save();
     }
     if (m.type === "state" && inGame) {
+      const oldPhase = state?.phase;
       state = m;
       packetAt = performance.now();
       for (const ev of m.events) if (lastEvent && ev.id > lastEvent) effect(ev);
@@ -248,12 +247,16 @@ function connect() {
       const p = m.players.find((p) => p.id === me);
       if (p) {
         profileUnlocks = p.unlocks;
+        selectedBase = p.baseKit || selectedBase;
         if (selectedKit !== p.kit) {
           selectedKit = p.kit;
           save();
         }
       }
-      updateHud();
+      if (performance.now() - lastHud > 90 || oldPhase !== m.phase) {
+        lastHud = performance.now();
+        updateHud();
+      }
     }
     if (m.type === "error") {
       $("status").textContent = m.message;
@@ -568,7 +571,10 @@ function updateHud() {
     `${spec.title.toUpperCase()} · ${s.stage + 1} / 4${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
   $("boss-hud").style.setProperty("--boss-color", spec.color);
   $("boss-hud").querySelector(".boss-health i").style.width =
-    (boss ? Math.max(0, (boss.hp / boss.maxHp) * 100) : 100) + "%";
+    (boss ? Math.max(0, (boss.phaseHp / boss.phaseMaxHp) * 100) : 100) + "%";
+  $("boss-hp").textContent = boss
+    ? `Stage ${boss.phase} / ${boss.phases} · ${boss.phaseName} · ${Math.ceil(boss.phaseHp).toLocaleString()} / ${Math.ceil(boss.phaseMaxHp).toLocaleString()} HP`
+    : "";
   $("phase-pips").replaceChildren();
   for (let i = 1; i <= spec.phases; i++) {
     const n = document.createElement("i");
@@ -576,28 +582,38 @@ function updateHud() {
     $("phase-pips").append(n);
   }
   $("attack-warning").textContent = s.attackUntil > s.time ? s.attackName : "";
-  const crew = $("crew");
-  crew.replaceChildren();
+  const crew = $("crew"),
+    crewSignature = s.players.map((q) => q.id + q.name + q.kit).join("|");
+  if (crew.dataset.signature !== crewSignature) {
+    crew.dataset.signature = crewSignature;
+    crew.replaceChildren();
+    for (const q of s.players) {
+      const row = document.createElement("div");
+      row.className = "crew-member";
+      row.dataset.id = q.id;
+      row.style.setProperty("--c", KITS[q.kit].color);
+      const name = document.createElement("div");
+      name.className = "crew-name";
+      name.textContent =
+        (q.id === me ? "YOU" : q.name) + (q.bot ? " · BOT" : "");
+      const hp = document.createElement("span");
+      hp.className = "crew-number";
+      name.append(hp);
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      bar.append(document.createElement("i"));
+      row.append(name, bar);
+      crew.append(row);
+    }
+  }
   for (const q of s.players) {
-    const row = document.createElement("div");
-    row.className = "crew-member";
-    row.style.setProperty("--c", KITS[q.kit].color);
-    const name = document.createElement("div");
-    name.textContent = (q.id === me ? "YOU" : q.name) + (q.bot ? " · BOT" : "");
-    const hp = document.createElement("span");
-    hp.textContent = q.dead
+    const row = [...crew.children].find((r) => r.dataset.id === q.id);
+    row.querySelector(".crew-number").textContent = q.dead
       ? "LOST"
       : q.down
         ? "DOWN"
         : Math.ceil(q.hp) + " / " + q.maxHp;
-    name.append(hp);
-    const bar = document.createElement("div");
-    bar.className = "bar";
-    const fill = document.createElement("i");
-    fill.style.width = (q.hp / q.maxHp) * 100 + "%";
-    bar.append(fill);
-    row.append(name, bar);
-    crew.append(row);
+    row.querySelector(".bar i").style.width = (q.hp / q.maxHp) * 100 + "%";
   }
   const root = $("abilities"),
     signature = p.kit + Object.values(binds).join(",");
@@ -693,9 +709,8 @@ function updateHud() {
   }
   $("camp").hidden = s.phase !== "camp" || !!s.cinematic;
   if (!$("camp").hidden) {
-    $("camp-title").textContent = KITS[spec.id].name + " claimed.";
-    $("camp-copy").textContent =
-      "Your new moveset uses the boss’s power at player strength. Equip a soul or stay with your current class.";
+    $("camp-title").textContent = KITS[spec.id].name + " unlocked.";
+    $("camp-copy").textContent = "Choose a moveset for the next fight.";
     $("camp-timer").textContent =
       `Next: ${BOSSES[s.stage + 1].name} · ${Math.ceil(s.campTime)}s`;
     const sig = [...p.unlocks, p.kit].join(",");
@@ -728,11 +743,9 @@ function updateHud() {
   $("result").hidden = !["won", "lost"].includes(s.phase) || !!s.cinematic;
   if (!$("result").hidden) {
     $("result-eyebrow").textContent =
-      s.phase === "won"
-        ? "ALL FOUR SOULS CLAIMED"
-        : "YOUR CLAIMED SOULS REMAIN";
+      s.phase === "won" ? "CHALLENGE COMPLETE" : "UNLOCKS SAVED";
     $("result-title").textContent =
-      s.phase === "won" ? "Power answers power." : "Return stronger.";
+      s.phase === "won" ? "All bosses defeated" : "Party defeated";
     $("result-stats").textContent =
       `${s.stage + 1} bosses reached · ${p.unlocks.length} boss movesets unlocked${s.ascension ? " · ascension " + s.ascension : ""}`;
     $("claim-soul").hidden = !p.unlocks.includes(spec.id);
@@ -751,8 +764,8 @@ function updateHud() {
     `WASD MOVE · ${key("attack")} ATTACK · ${key("guard")} GUARD · ${key("dash")} DODGE · ${key("skill1")}/${key("skill2")}/${key("skill3")} ABILITIES · ${key("ultimate")} ULTIMATE · ${key("revive")} REVIVE`;
 }
 function burst(x, y, color, n = 24, speed = 180, ice = false) {
-  const limit = $("high-fx").checked ? 850 : 160;
-  n = $("high-fx").checked ? n : Math.ceil(n * 0.35);
+  const limit = $("high-fx").checked ? 128 : 48;
+  n = Math.ceil(n * ($("high-fx").checked ? 0.3 : 0.12));
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2,
       v = (0.3 + Math.random()) * speed;
@@ -772,7 +785,7 @@ function burst(x, y, color, n = 24, speed = 180, ice = false) {
 }
 function ring(x, y, r, color, life = 0.6, kind = "pulse", angle = 0) {
   rings.push({ x, y, r, color, life, max: life, kind, angle });
-  if (rings.length > 50) rings.shift();
+  if (rings.length > 12) rings.shift();
 }
 function effect(e) {
   if (e.type === "equip") {
@@ -783,11 +796,12 @@ function effect(e) {
   if (e.type === "hit") {
     burst(e.x, e.y, e.color, 8, 80);
     floats.push({
-      x: e.x + (Math.random() - 0.5) * 25,
+      x: e.x,
       y: e.y - 35,
       text: String(e.damage),
       life: 0.55,
     });
+    if (floats.length > 24) floats.shift();
     tone(160, 0.035, "triangle", 0.009);
   }
   if (["cast", "ward", "guard"].includes(e.type)) {
@@ -832,7 +846,8 @@ function effect(e) {
       });
   }
   if (e.type === "arc" || e.type === "blink") {
-    arcs.push({ ...e, life: 0.25, max: 0.25 });
+    arcs.push({ ...e, life: 0.2, max: 0.2 });
+    if (arcs.length > 10) arcs.shift();
     burst(e.x2, e.y2, e.color, 20, 150);
   }
   if (e.type === "ultimate") {
@@ -885,7 +900,7 @@ function render(now) {
   previous = now;
   const w = innerWidth,
     h = innerHeight,
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = Math.min(devicePixelRatio || 1, $("high-fx").checked ? 1.25 : 1);
   if (
     canvas.width !== Math.round(w * dpr) ||
     canvas.height !== Math.round(h * dpr)
@@ -918,11 +933,27 @@ function render(now) {
   ctx.translate(w / 2, h / 2);
   ctx.scale(scale, scale);
   ctx.translate(-cam.x, -cam.y);
-  art.floor(stage, time, s?.boss?.phase || 1);
-  for (const scar of s?.scars || []) drawScar(ctx, art, scar, time);
+  art.floor(stage, time, s?.boss?.phase || 1, {
+    x: cam.x,
+    y: cam.y,
+    w: w / scale,
+    h: h / scale,
+  });
+  for (const scar of s?.scars || [])
+    if (
+      Math.abs(scar.x - cam.x) <
+        w / scale / 2 + (scar.length || scar.r || 200) &&
+      Math.abs(scar.y - cam.y) < h / scale / 2 + (scar.r || 200)
+    )
+      drawScar(ctx, art, scar, time);
   for (const z of s?.zones || []) if (!z.done) art.warning(z, time);
   for (const f of s?.fields || [])
-    if (!f.done) drawAbility(ctx, art, { ...f, impact: false }, time);
+    if (
+      !f.done &&
+      Math.abs(f.x - cam.x) < w / scale / 2 + f.r &&
+      Math.abs(f.y - cam.y) < h / scale / 2 + f.r
+    )
+      drawAbility(ctx, art, { ...f, impact: false }, time);
   for (const e of s?.adds || []) {
     const color = BOSSES[stage].color;
     art.ellipse(e.x, e.y + 10, 18, 7, "#0008");
@@ -1006,6 +1037,11 @@ function render(now) {
         time,
       );
   for (const q of s?.projectiles || []) {
+    if (
+      Math.abs(q.x - cam.x) > w / scale / 2 + 65 ||
+      Math.abs(q.y - cam.y) > h / scale / 2 + 65
+    )
+      continue;
     const lag = Math.min(0.06, (performance.now() - packetAt) / 1000);
     drawProjectile(ctx, art, q, q.x + q.vx * lag, q.y + q.vy * lag, time);
   }
@@ -1098,7 +1134,7 @@ function render(now) {
     q.vx *= 0.97;
     q.vy *= 0.97;
     ctx.globalAlpha = Math.max(0, q.life / q.max) * 0.62;
-    const t = art.texture(q.color, q.ice),
+    const t = $("high-fx").checked ? art.texture(q.color, q.ice) : null,
       size = q.size * (0.3 + q.life);
     if (t) ctx.drawImage(t, q.x - size, q.y - size, size * 2, size * 2);
     else art.ellipse(q.x, q.y, 2, 2, q.color);

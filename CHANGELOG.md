@@ -1,3 +1,13 @@
+# 13.2.0 — Combat and performance
+
+- Replace illustrated bosses with distinct geometric designs; preserve adventurer bodies when equipping boss movesets.
+- Cache arena floors, cull offscreen effects, cap particles/pixel density, throttle HUD updates, and broadcast only fresh events.
+- Aim magician volleys and lightning at the cursor; remove automatic first-target lightning hits.
+- Reduce bot damage to 42%, slow their attacks and decision cadence.
+- Add lava, ice, electrical, and rift arenas with different hazards.
+- Increase boss health to 18,000–48,000 before scaling; show named stage health pools.
+- Add sword cleaves, ice fissures, targeted lightning, and paired void attacks; simplify interface copy.
+
 # 13.1.0 — Arena and combat identity rework
 
 - Expand the arena to 3400 × 2400 with a camera following the local player and off-screen boss markers.

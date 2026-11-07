@@ -449,3 +449,51 @@ test("multi-player sanctuaries provide safe circles for separated teammates", ()
   assert.equal(z.safes.length, 2);
   for (const safe of z.safes) assert.equal(zoneContains(z, safe), false);
 });
+
+test("earned movesets preserve the adventurer body", () => {
+  const [a, p] = solo("defender");
+  p.unlocks.push("ember");
+  assert.equal(a.equip(p.id, "ember"), true);
+  assert.equal(p.baseKit, "defender");
+  assert.equal(p.kit, "ember");
+});
+test("companion damage is below half of human damage", () => {
+  const [a, p] = solo();
+  const hp = a.boss.hp;
+  a.hit(a.boss, 100, p.id);
+  const human = hp - a.boss.hp;
+  p.bot = true;
+  const before = a.boss.hp;
+  a.hit(a.boss, 100, p.id);
+  assert.ok(before - a.boss.hp < human * 0.5);
+});
+test("magician volley converges on the cursor instead of spreading randomly", () => {
+  const [a, p] = solo("magician");
+  p.input = cleanInput({ aimX: p.x + 400, aimY: p.y - 120 });
+  p.aim = Math.atan2(-120, 400);
+  const target = a.aimPoint(p);
+  a.skill(p, 0);
+  assert.equal(a.projectiles.length, 5);
+  for (const q of a.projectiles) {
+    const dx = target.x - q.x,
+      dy = target.y - q.y;
+    assert.ok(Math.abs(dx * q.vy - dy * q.vx) < 0.001);
+    assert.ok(dx * q.vx + dy * q.vy > 0);
+  }
+});
+test("lightning misses when the cursor is away from enemies", () => {
+  const [a, p] = solo("storm");
+  p.input = cleanInput({ aimX: p.x - 400, aimY: p.y + 100 });
+  const hp = a.boss.hp;
+  a.skill(p, 0);
+  assert.equal(a.boss.hp, hp);
+});
+test("long boss encounters expose a named health pool for each stage", () => {
+  const [a] = solo();
+  assert.ok(a.boss.maxHp >= 18000);
+  a.boss.hp = a.boss.maxHp * 0.5;
+  a.step(1 / 60);
+  assert.equal(a.boss.phase, 2);
+  assert.ok(a.boss.phaseName);
+  assert.ok(a.boss.phaseHp > 0 && a.boss.phaseHp <= a.boss.phaseMaxHp);
+});

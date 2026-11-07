@@ -1,6 +1,6 @@
 # Bossbound
 
-An original 2D online cooperative boss rush. Start as Swordsman, Magician, or Defender. Defeat increasingly complex bosses, claim their souls, equip player-strength versions of their movesets, and continue with the party. This build replaces the train game.
+An original 2D online cooperative boss rush. Start as Swordsman, Magician, or Defender. Defeat increasingly complex bosses, unlock their movesets, equip player-strength versions of their movesets, and continue with the party. This build replaces the train game.
 
 ## Run and deploy
 
@@ -16,10 +16,10 @@ The campaign contains four bosses, with growing health, attack pressure, and pha
 
 | Arena | Boss / earned moveset | Phases |
 | --- | --- | --- |
-| The Ashen Court | Cinder Sovereign | 3 |
-| Cathedral of Rime | Glacial Warden | 3 |
-| Sanctum of Thunder | Tempest Idol | 3 |
-| The Hollow Zenith | Eclipse Archon | 4 |
+| Volcanic Forge | Fire Knight | 3 |
+| Frozen Reservoir | Ice Guardian | 3 |
+| Power Station | Storm Golem | 3 |
+| Rift Ruins | Rift Guardian | 4 |
 
 The bosses also introduce different mechanics: Cinderfall leaves smaller lingering fire zones; the Warden's damage chills movement and its crystals remain in place; the Tempest's shots accelerate and its warned rush teleports; the Archon's late-phase sanctuary attack adds a light gravity pull.
 
@@ -37,7 +37,9 @@ The playable arena is now **3400 × 2400**, over 5.8 times the original area. Th
 
 Press **B** or the Bag button to inspect all seven movesets. The three starting classes and earned souls can be equipped; unearned souls show their boss requirement. The bag works during combat without pausing the shared fight. A combat swap has an eight-second cooldown, preserves ultimate charge/current health, grants no invulnerability, and carries ability cooldowns with a three-second minimum. Changing to a lower-health kit caps health to its maximum; switching back does not heal it. Camp/menu changes remain available.
 
-The HUD is smaller, with MMO-style party health in the top-left corner, compact ability cards, and a reduced boss/ultimate bar. The illustrated boss sheet replaces the old assembled geometric models; default adventurers have curved cloth/body silhouettes, and earned forms use the claimed boss artwork. Fire columns, ice spikes, arcane meteors, storm pylons, shield waves, void vortices, sword crescents, and primary projectiles have separate visual choreography. Major impacts leave fading scorch marks and fractured ground.
+The compact HUD shows party health at the top left and a numbered, named boss stage with its own health pool. Clean geometric adventurers retain their original body when equipping a boss moveset. Four distinct geometric bosses use separate weapons and attack choreography. Arenas introduce lava pools, slippery ice, timed electrical lanes, and a repelling central rift. Boss base health ranges from 18,000 to 48,000 before party scaling, split across three or four stages.
+
+The floor is cached and cropped to the viewport rather than rebuilt every frame. Offscreen effects are culled, particle counts and pixel density are capped, and enhanced effects are opt-in. HUD updates are throttled and shared snapshots are serialized once per room with fresh events only. Companion bots deal 42% of human damage, attack less often, and make decisions on a slower cadence.
 
 All offensive aimed skills use mouse direction or the clamped cursor target. Directional strikes and blinks follow the mouse angle; ground skills land toward the mouse up to their cast range. Self-protection and party-wide shields retain their support behavior. Touch devices aim at the boss.
 
@@ -75,7 +77,7 @@ Actions, including attack and guard, can be rebound. Touch controls have auto-ai
 
 ## Effects and credits
 
-The current bosses use an original illustrated sprite sheet created for the game. Default adventurers, arena materials, spell choreography, attack warnings, trails, ripples, beams, and interface are custom artwork/code. The source/layout brief is recorded under `assets/source/bossbound`. The custom Canvas particle renderer also uses the official Three.js example spark/frost sprite textures, bundled with their MIT license. See `/credits.html`, `public/assets/bossfx/SOURCES.md`, and the asset manifest for sources and checksums. No Roblox game models or effects are included.
+Current characters, bosses, floors, warnings, and effects use lightweight procedural Canvas geometry. No illustrated boss sprites or external image requests are used. Archived Three.js particle textures retain their MIT license under `public/assets/bossfx`, but are not loaded by the current renderer.
 
 ## Verification and networking
 

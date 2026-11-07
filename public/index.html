@@ -4,8 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#111321" />
-    <title>Bossbound — Claim their power</title>
-    <link rel="preload" as="image" href="/assets/bossfx/boss-sheet.png" />
+    <title>Bossbound — Boss battles</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
@@ -16,11 +15,11 @@
         ><a href="/credits.html" target="_blank">ART & EFFECTS</a>
       </header>
       <section class="hero">
-        <div class="eyebrow">DEFEAT THEM. BECOME THEM.</div>
+        <div class="eyebrow">COOPERATIVE BOSS BATTLES</div>
         <h1>BOSS<br /><em>BOUND.</em></h1>
         <p>
-          Learn the pattern. Trust your party.<br />Claim a fallen boss’s
-          power—and face what comes next.
+          Choose a class and fight with your party.<br />Defeat bosses to unlock
+          their movesets.
         </p>
         <div class="features">
           <span>4 MULTI-PHASE BOSSES</span><span>7 MOVESETS</span
@@ -83,7 +82,7 @@
         <div id="status" role="status">Connecting…</div>
       </section>
       <footer>
-        <span>EVERY CLAIMED SOUL IS A NEW WAY TO FIGHT.</span
+        <span>UNLOCKED MOVESETS ARE SAVED.</span
         ><span id="unlocked-count">3 / 7 MOVESETS</span>
       </footer>
     </main>
@@ -97,6 +96,7 @@
         <div id="boss-title"></div>
         <div id="boss-subtitle"></div>
         <div class="boss-health"><i></i></div>
+        <div id="boss-hp"></div>
         <div id="phase-pips"></div>
       </div>
       <div id="attack-warning"></div>
@@ -126,7 +126,7 @@
     </section>
     <section id="camp" class="overlay" hidden>
       <div class="camp-panel">
-        <div class="eyebrow">BOSS DEFEATED · SOUL CLAIMED</div>
+        <div class="eyebrow">BOSS DEFEATED</div>
         <h2 id="camp-title"></h2>
         <p id="camp-copy"></p>
         <div id="loadout-picker"></div>
@@ -139,7 +139,7 @@
         <div class="eyebrow" id="result-eyebrow"></div>
         <h2 id="result-title"></h2>
         <p id="result-stats"></p>
-        <button id="claim-soul" class="primary">EQUIP THE CLAIMED SOUL</button>
+        <button id="claim-soul" class="primary">EQUIP UNLOCKED MOVESET</button>
         <button id="ascend" class="primary">ASCEND · STRONGER BOSSES</button
         ><button id="restart">RESTART THE CHALLENGE</button
         ><button id="result-leave">RETURN TO MENU</button>
@@ -147,8 +147,8 @@
     </section>
     <section id="bag" class="overlay" hidden>
       <div class="bag-panel">
-        <div class="eyebrow">YOUR MOVESET BAG</div>
-        <h2>Choose what you wield.</h2>
+        <div class="eyebrow">MOVESET BAG</div>
+        <h2>Movesets</h2>
         <p id="bag-status"></p>
         <div id="bag-cards"></div>
         <p class="bag-note">
@@ -160,7 +160,7 @@
     </section>
     <section id="settings" class="overlay" hidden>
       <div class="settings-card">
-        <h2>Your way to fight.</h2>
+        <h2>Settings</h2>
         <p>Select a binding, then press a key or mouse button.</p>
         <div id="bindings"></div>
         <label class="check"

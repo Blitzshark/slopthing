@@ -1196,3 +1196,56 @@ body.cinematic #hud * {
 .bag-panel .loadout-card.locked:disabled {
   opacity: 0.3;
 }
+#boss-hp {
+  font-size: 8px;
+  letter-spacing: 0.5px;
+  color: #c1bdce;
+  margin-top: 6px;
+}
+.boss-health {
+  height: 6px;
+}
+#attack-warning {
+  top: 112px;
+}
+#toast {
+  top: 139px;
+}
+#phase-pips {
+  margin-top: 5px;
+}
+.bag-panel,
+.party-card,
+.settings-card {
+  box-shadow: none;
+}
+.overlay {
+  backdrop-filter: none;
+}
+#bag {
+  background: #0e1322f5;
+}
+#menu {
+  background: linear-gradient(90deg, #111622f5, #11162295 60%, #111622ed);
+}
+#hero-class {
+  font-size: 10px;
+}
+.hero h1 {
+  font-weight: 800;
+}
+#camp-copy,
+.bag-note {
+  letter-spacing: 0;
+}
+@media (max-width: 800px) {
+  #boss-hp {
+    font-size: 7px;
+  }
+  #attack-warning {
+    top: 129px;
+  }
+  #toast {
+    top: 147px;
+  }
+}

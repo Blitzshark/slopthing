@@ -786,6 +786,70 @@ export const ALTERNATE_MOVES = {
     ),
   ],
 };
+const EXTRA_MOVES = {
+  swordsman: [
+    skill("Rising cut", 8, "Two advancing cuts follow your mouse direction."),
+    skill("Blade guard", 12, "Briefly block and reflect enemy projectiles."),
+  ],
+  magician: [
+    skill("Comet shard", 9, "A piercing bolt followed by an aimed impact."),
+    skill("Mana drain", 10, "An aimed hit restores ultimate charge."),
+  ],
+  defender: [
+    skill(
+      "Anchor slam",
+      10,
+      "A close slam slows enemies and grants a small shield.",
+    ),
+    skill("Rally", 13, "Heal and briefly speed up nearby allies."),
+  ],
+  ember: [
+    skill("Spark barrage", 8, "Three piercing fire bolts follow your aim."),
+    skill(
+      "Scorch brand",
+      12,
+      "Mark the enemy at the cursor for damage over time.",
+    ),
+  ],
+  frost: [
+    skill("Hail burst", 9, "Three shards briefly chill enemies."),
+    skill("Ice cocoon", 12, "Gain a shield and leave a small healing pool."),
+  ],
+  storm: [
+    skill("Thunder dash", 9, "Blink forward and strike along your path."),
+    skill("Chain mine", 12, "A proximity mine arcs to nearby enemies."),
+  ],
+  eclipse: [
+    skill(
+      "Rift return",
+      10,
+      "Place an anchor, then cast again to return to it.",
+    ),
+    skill("Void cleave", 10, "A narrow crushing strike along your mouse aim."),
+  ],
+  thorn: [
+    skill("Venom mark", 10, "Aimed poison damages an enemy for five seconds."),
+    skill("Bark guard", 12, "A short barrier follows and protects you."),
+  ],
+  iron: [
+    skill("Hammer throw", 9, "A heavy piercing hammer returns to you."),
+    skill("Overclock", 14, "Briefly attack and move faster."),
+  ],
+  tide: [
+    skill("Foam prison", 10, "Place a trap that slows an approaching enemy."),
+    skill("Wave crest", 12, "Push foes away and heal nearby allies."),
+  ],
+  sand: [
+    skill("Dune blink", 9, "Blink toward the mouse and leave a short decoy."),
+    skill(
+      "Sand tether",
+      11,
+      "An aimed strike slows the enemy under the cursor.",
+    ),
+  ],
+};
+for (const [kit, moves] of Object.entries(EXTRA_MOVES))
+  ALTERNATE_MOVES[kit].push(...moves);
 for (const [kit, moves] of Object.entries(ALTERNATE_MOVES))
   moves.forEach((move, i) => (move.id = kit + "-alt-" + i));
 export function equippedSkills(p) {
@@ -794,3 +858,28 @@ export function equippedSkills(p) {
       ALTERNATE_MOVES[p.kit]?.find((m) => m.id === p.skillSlots?.[i]) || base,
   );
 }
+
+export const REVIVE_SECONDS = 1.25;
+export function cleanUsername(value) {
+  return typeof value === "string"
+    ? value
+        .normalize("NFKC")
+        .replace(/[<>\x00-\x1f]/g, "")
+        .trim()
+        .replace(/\s+/g, " ")
+        .slice(0, 18)
+    : "";
+}
+export function usernameKey(value) {
+  return cleanUsername(value).toLocaleLowerCase("en-US");
+}
+export const OBJECTIVE_TITLES = {
+  ember: "CLOSE THE VENTS",
+  frost: "BREAK THE LIT LOCK",
+  storm: "CHARGE THE RELAYS",
+  eclipse: "RETURN THE CRYSTALS",
+  thorn: "BURN THE ROOTS",
+  iron: "BREAK THE ANCHORS",
+  tide: "DRAIN THE FLOOD",
+  sand: "FIND THE REAL SEAL",
+};

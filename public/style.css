@@ -1481,3 +1481,49 @@ body.cinematic #attack-warning {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+#encounter-status {
+  width: 310px;
+  max-width: 32vw;
+  padding: 12px 14px;
+  background: #101c26ed;
+  border: 1px solid #77918b55;
+  border-left: 3px solid #b5d5a3;
+  border-radius: 6px;
+}
+.objective-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.objective-header strong {
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  color: #deebd7;
+}
+.objective-header span {
+  font-size: 10px;
+  white-space: nowrap;
+  color: #b9d5a8;
+}
+.objective-progress {
+  display: flex;
+  gap: 5px;
+  margin: 9px 0;
+}
+.objective-progress i {
+  height: 4px;
+  flex: 1;
+  background: #52656b66;
+  border-radius: 2px;
+}
+.objective-progress i.complete {
+  background: #b9d5a8;
+}
+#encounter-status p {
+  font-size: 11px;
+  color: #bac9cd;
+  margin: 0;
+  line-height: 1.45;
+}

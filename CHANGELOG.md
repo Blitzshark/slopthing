@@ -1,3 +1,13 @@
+# 15.1.0 — Clearer objectives and steadier pacing
+
+- Hide objectives for ten combat seconds in each health stage, then introduce the shield and marked targets; prevent opening damage from skipping the mechanic.
+- Replace paragraph-style objective text with clear titles, segmented progress, numbered world labels, active highlights, and contextual interaction hints.
+- Reduce revive duration from 2.5 to 1.25 seconds with matching progress UI.
+- Add recovery gaps after major attacks and charges, lengthen cooldowns, and stop close-range attacks from filling recovery time.
+- Reserve case-insensitive usernames to saved profiles, reject active duplicates, and keep guest/bot display names distinct.
+- Give Bryan’s saved profile persistent unlimited spending and an infinity display.
+- Add two more alternate moves per moveset, bringing the total to 44, including reflection, damage-over-time marks, chain mines, return anchors, and attack-speed boosts.
+
 # 15.0.0 — Rooms, cinematics and moveset progression
 
 - Replace fixed campaign entry with waiting room lobbies, host-selected single bosses or ordered lineups, shuffle/reorder controls, and return-to-room flow.

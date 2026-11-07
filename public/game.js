@@ -12,6 +12,7 @@ import {
   ALTERNATE_MOVES,
   UPGRADE_STATS,
   equippedSkills,
+  REVIVE_SECONDS,
   COLORS,
   DEFAULT_BINDS,
   loadBinds,
@@ -227,6 +228,7 @@ async function boot() {
   try {
     const data = await fetch("/api/profile").then((r) => r.json());
     profile = data;
+    if (data.username) $("name").value = data.username;
     profileUnlocks = data.unlocks.filter(
       (x) => KITS[x] && !DEFAULT_KITS.includes(x),
     );
@@ -243,6 +245,8 @@ function connect() {
   );
   ws.onopen = () => {
     $("status").textContent = "Online";
+    if ($("name").value && $("name").value !== "Challenger")
+      send({ type: "identity", name: $("name").value });
   };
   ws.onclose = () => {
     leave(false);
@@ -259,6 +263,7 @@ function connect() {
     }
     if (m.type === "welcome") {
       me = m.id;
+      if (m.username) $("name").value = m.username;
       inGame = true;
       state = null;
       lastEvent = 0;
@@ -284,6 +289,7 @@ function connect() {
           .then((r) => r.json())
           .then((data) => {
             profile = data;
+            if (data.username) $("name").value = data.username;
             if (!$("workshop").hidden) renderWorkshop();
           })
           .catch(() => {});
@@ -303,6 +309,11 @@ function connect() {
     }
     if (m.type === "profile") {
       profile = m;
+      if (!inGame) $("status").textContent = "Online";
+      if (m.username) {
+        $("name").value = m.username;
+        save();
+      }
       profileUnlocks = m.unlocks;
       renderClasses();
       renderWorkshop();
@@ -351,6 +362,7 @@ function leave(notify = true) {
   $("menu").hidden = false;
   renderClasses();
 }
+$("name").onchange = () => send({ type: "identity", name: $("name").value });
 $("play").onclick = () => join();
 $("create").onclick = () => {
   initAudio();
@@ -640,7 +652,7 @@ function updateHud() {
   $("room").textContent = s.roomName + " · " + s.code;
   $("boss-title").textContent = spec.name;
   $("boss-subtitle").textContent =
-    `${spec.title.toUpperCase()} · ${(s.round || 0) + 1} / ${s.bossQueue?.length || 1} · ${DIFFICULTIES[s.difficulty || "normal"].name}${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.shielded ? " · SHIELDED" : boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
+    `${spec.title.toUpperCase()} · ${(s.round || 0) + 1} / ${s.bossQueue?.length || 1} · ${DIFFICULTIES[s.difficulty || "normal"].name}${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.waitingForObjective ? " · SHIELD FORMING" : boss?.shielded ? " · SHIELDED" : boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
   $("boss-hud").style.setProperty("--boss-color", spec.color);
   $("boss-hud").querySelector(".boss-health i").style.width =
     (boss ? Math.max(0, (boss.phaseHp / boss.phaseMaxHp) * 100) : 100) + "%";
@@ -648,10 +660,47 @@ function updateHud() {
     ? `Stage ${boss.phase} / ${boss.phases} · ${boss.phaseName} · ${Math.ceil(boss.phaseHp).toLocaleString()} / ${Math.ceil(boss.phaseMaxHp).toLocaleString()} HP`
     : "";
   const encounter = s.encounter;
-  $("encounter-status").textContent =
-    encounter && s.phase === "playing"
-      ? `${encounter.solved ? "" : encounter.count + " / " + encounter.required + " · "}${encounter.instruction.replaceAll("F:", key("revive") + ":").replaceAll("Hold F", "Hold " + key("revive"))}${p.realm ? " · " + (p.realm === 1 ? "SHATTERED GARDEN" : "GLASS EXPANSE") + " · " + (p.carried || 0) + " CRYSTALS CARRIED" : ""}`
-      : "";
+  const objectiveCard = $("encounter-status");
+  objectiveCard.replaceChildren();
+  if (encounter?.active && s.phase === "playing") {
+    const header = document.createElement("div");
+    header.className = "objective-header";
+    const title = document.createElement("strong");
+    title.textContent = encounter.solved ? "BOSS EXPOSED" : encounter.title;
+    const counter = document.createElement("span");
+    counter.textContent = encounter.solved
+      ? "COMPLETE"
+      : `${encounter.count} / ${encounter.required}`;
+    header.append(title, counter);
+    const progress = document.createElement("div");
+    progress.className = "objective-progress";
+    for (let i = 0; i < encounter.required; i++) {
+      const tick = document.createElement("i");
+      tick.className = i < encounter.count ? "complete" : "";
+      progress.append(tick);
+    }
+    const copy = document.createElement("p");
+    const concise = {
+      ember: "Hold " + key("revive") + " at a marked vent.",
+      frost: "Shoot the glowing lock in order.",
+      storm: "Stand on the glowing relay.",
+      eclipse: p.realm
+        ? p.carried
+          ? "Crystals carried: " + p.carried + " · Return through the portal."
+          : "Collect the marked crystals."
+        : key("revive") + " · Enter a portal and return its crystals.",
+      thorn: p.carried
+        ? "Seed carried · Deliver it to a root."
+        : key("revive") + " · Take a seed, then bring it to a root.",
+      iron: "Bait the charge into a marked anchor.",
+      tide: "Hold " + key("revive") + " at a drain during low tide.",
+      sand: "Shoot the seal when its mark glows.",
+    };
+    copy.textContent = encounter.solved
+      ? "Attack the boss."
+      : concise[encounter.id];
+    objectiveCard.append(header, progress, copy);
+  }
   $("phase-pips").replaceChildren();
   for (let i = 1; i <= spec.phases; i++) {
     const n = document.createElement("i");
@@ -767,7 +816,7 @@ function updateHud() {
     : p.dead
       ? "Spectating · return when the boss falls"
       : down
-        ? `HOLD ${key("revive")} · REVIVE ${down.name} ${Math.floor((down.revive / 2.5) * 100)}%`
+        ? `HOLD ${key("revive")} · REVIVE ${down.name} ${Math.floor((down.revive / REVIVE_SECONDS) * 100)}%`
         : state.encounter?.objects.some(
               (o) =>
                 !o.done &&
@@ -1096,9 +1145,9 @@ function render(now) {
       h: h / scale,
     },
   );
-  if (s?.encounter && !s.encounter.solved)
+  if (s?.encounter?.active && !s.encounter.solved)
     for (const o of s.encounter.objects)
-      if (o.realm === viewRealm) art.objective(o, time, key("revive"));
+      if (o.realm === viewRealm) art.objective(o, time, key("revive"), p);
   for (const d of s?.deployables || [])
     if (d.realm === viewRealm) {
       ctx.save();
@@ -1113,7 +1162,7 @@ function render(now) {
         );
       else if (d.kind === "decoy")
         art.player({ ...p, x: d.x, y: d.y, aim: d.angle }, time);
-      else if (d.kind === "wall") {
+      else if (d.kind === "wall" || d.kind === "reflector") {
         ctx.strokeStyle = d.color;
         ctx.lineWidth = 12;
         ctx.beginPath();
@@ -1214,7 +1263,7 @@ function render(now) {
             draw.y,
             31,
             -Math.PI / 2,
-            -Math.PI / 2 + (q.revive / 2.5) * Math.PI * 2,
+            -Math.PI / 2 + (q.revive / REVIVE_SECONDS) * Math.PI * 2,
           );
           ctx.stroke();
         }
@@ -1356,7 +1405,7 @@ function render(now) {
   if (scene) art.cinematic(scene, sceneProgress);
   ctx.restore();
   if (
-    s?.encounter &&
+    s?.encounter?.active &&
     !s.encounter.solved &&
     p &&
     !p.dead &&
@@ -1411,7 +1460,9 @@ function render(now) {
         ctx.fill();
         ctx.restore();
         art.text(
-          goal.kind === "portal" ? "PORTAL" : "OBJECTIVE",
+          goal.kind === "portal"
+            ? "PORTAL"
+            : goal.label + (goal.index ? " " + goal.index : ""),
           x,
           y + 22,
           9,
@@ -1645,7 +1696,9 @@ function renderWorkshop() {
     k = KITS[kit],
     levels = profile.upgrades?.[kit] || {};
   const locked = inGame && state?.phase === "playing";
-  $("workshop-coins").textContent = (profile.coins || 0) + " COINS";
+  $("workshop-coins").textContent = profile.unlimitedCoins
+    ? "∞ COINS"
+    : (profile.coins || 0) + " COINS";
   $("workshop-feedback").textContent = locked
     ? "Loadout locked during combat."
     : "Stats: damage +8%, health +12%, speed +4% per level. Maximum level 3.";
@@ -1664,7 +1717,10 @@ function renderWorkshop() {
     const b = document.createElement("button");
     b.dataset.stat = stat;
     b.textContent = level >= 3 ? "MAX" : "+ · " + cost;
-    b.disabled = locked || level >= 3 || (profile.coins || 0) < cost;
+    b.disabled =
+      locked ||
+      level >= 3 ||
+      (!profile.unlimitedCoins && (profile.coins || 0) < cost);
     b.onclick = () => send({ type: "upgrade", kit, stat });
     row.append(label, b);
     stats.append(row);
@@ -1684,7 +1740,10 @@ function renderWorkshop() {
       buy = document.createElement("button");
     buy.textContent = owned ? "UNLOCKED" : "UNLOCK · 100";
     buy.dataset.move = move.id;
-    buy.disabled = locked || owned || (profile.coins || 0) < 100;
+    buy.disabled =
+      locked ||
+      owned ||
+      (!profile.unlimitedCoins && (profile.coins || 0) < 100);
     buy.onclick = () => send({ type: "unlockMove", kit, move: move.id });
     row.append(label, buy);
     moves.append(row);

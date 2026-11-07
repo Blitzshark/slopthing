@@ -1202,11 +1202,31 @@ export function createArt(c) {
     }
     c.restore();
   }
-  function objective(o, time, interact = "F") {
+  function objective(o, time, interact = "F", player = null) {
     if (o.done) return;
     const color = o.realm === 2 ? "#e5c88c" : "#b5bcf2";
     c.save();
     c.translate(o.x, o.y);
+    const nearby =
+      player &&
+      (player.realm || 0) === o.realm &&
+      Math.hypot(player.x - o.x, player.y - o.y) < 115;
+    if (o.active === false && o.kind !== "portal") c.globalAlpha *= 0.4;
+    if (o.active && o.kind !== "obstacle") {
+      c.strokeStyle = nearby ? "#e2eeb9" : "#c6e9aa99";
+      c.lineWidth = nearby ? 3 : 1.5;
+      c.beginPath();
+      c.ellipse(0, 15, 48, 20, 0, 0, TAU);
+      c.stroke();
+      polygon(
+        [
+          [-5, -106],
+          [5, -106],
+          [0, -98],
+        ],
+        "#c6e9aacc",
+      );
+    }
     ellipse(0, 17, 45, 14, "#080d2266");
     if (o.kind === "portal") {
       ellipse(0, -17, 40, 65, "#15152e");
@@ -1223,7 +1243,15 @@ export function createArt(c) {
         c.stroke();
       }
       text(
-        o.to === 0 ? interact + " · RETURN" : interact + " · DIMENSION " + o.to,
+        nearby
+          ? o.to === 0
+            ? interact + " · RETURN"
+            : interact + " · ENTER"
+          : o.to === 0
+            ? "RETURN"
+            : o.to === 1
+              ? "GARDEN PORTAL"
+              : "GLASS PORTAL",
         0,
         68,
         12,
@@ -1254,7 +1282,6 @@ export function createArt(c) {
         c.fillStyle = col;
         c.fillRect(-30, 35, (60 * o.hp) / o.maxHp, 5);
       }
-      if (o.kind === "ice-lock") text(String(o.order + 1), 0, -85, 14, col);
     } else if (o.kind === "obstacle") {
       polygon(
         [
@@ -1284,7 +1311,13 @@ export function createArt(c) {
         ],
         "#f4c37b",
       );
-      text(interact + " · TAKE SEED", 0, 45, 11, "#ebce9e");
+      text(
+        nearby ? interact + " · TAKE SEED" : "BURNING SEED",
+        0,
+        45,
+        11,
+        "#ebce9e",
+      );
     } else {
       polygon(
         [
@@ -1312,6 +1345,26 @@ export function createArt(c) {
         ellipse(0, 0, 22, 22, o.active ? "#c8e0ae" : "#56546e");
         text(String(o.order + 1), 0, 5, 15, "#252c3a");
       }
+    }
+    if (!["portal", "obstacle", "burning-seed"].includes(o.kind)) {
+      text(
+        o.label +
+          (o.kind === "rift-crystal"
+            ? ""
+            : " " + (o.order !== undefined ? o.order + 1 : o.index || "")),
+        0,
+        -82,
+        11,
+        o.active === false ? "#9babbc" : "#dbebcc",
+      );
+      if (nearby && ["vent", "drain", "root-heart"].includes(o.kind))
+        text(
+          interact + " · " + (o.kind === "root-heart" ? "DELIVER" : "HOLD"),
+          0,
+          72,
+          11,
+          "#e4efd3",
+        );
     }
     if (o.progress > 0) {
       c.strokeStyle = "#b9e1ac";

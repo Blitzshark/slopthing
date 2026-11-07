@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { Arena } from "../arena.js";
 import { BOSSES, KITS, cleanInput } from "../public/boss-shared.js";
 function setup(id) {
-  const a = new Arena({ cinematics: false, slots: 1, botFill: false });
+  const a = new Arena({
+    objectiveDelay: 0,
+    cinematics: false,
+    slots: 1,
+    botFill: false,
+  });
   const p = a.join("p");
   a.stage = BOSSES.findIndex((b) => b.id === id);
   a.beginBoss();
@@ -253,7 +258,12 @@ test("shields decay instead of indefinitely hiding player damage", () => {
 
 test("companions can complete every objective without player puzzle input", () => {
   for (let stage = 0; stage < BOSSES.length; stage++) {
-    const a = new Arena({ cinematics: false, slots: 4, seed: 42 });
+    const a = new Arena({
+      objectiveDelay: 0,
+      cinematics: false,
+      slots: 4,
+      seed: 42,
+    });
     a.stage = stage;
     a.beginBoss();
     a.cinematic = null;

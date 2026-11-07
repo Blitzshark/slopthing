@@ -1,4 +1,10 @@
-import { CX, CY, BOSSES, clamp } from "./public/boss-shared.js";
+import {
+  CX,
+  CY,
+  BOSSES,
+  clamp,
+  OBJECTIVE_TITLES,
+} from "./public/boss-shared.js";
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export class Encounter {
   constructor(a) {
@@ -7,19 +13,54 @@ export class Encounter {
     this.phase = a.boss.phase;
     this.solved = false;
     this.count = 0;
-    this.required = 3;
+    this.required = this.id === "eclipse" ? 4 : this.id === "sand" ? 1 : 3;
     this.objects = [];
     this.started = a.time;
     this.order = 0;
     this.banked = 0;
     this.tide = 0;
     this.nextHazard = 0;
+    this.active = false;
+    this.activateAt = a.time + (a.objectiveDelay ?? 10);
+    a.boss.shielded = false;
+    if (this.activateAt <= a.time) this.activate(a, false);
+  }
+  activate(a, announce = true) {
+    if (this.active) return;
+    this.active = true;
+    this.started = a.time;
     this.setup(a);
+    a.boss.waitingForObjective = false;
+    if (announce)
+      a.startScene(
+        "objective",
+        {
+          title: OBJECTIVE_TITLES[this.id],
+          subtitle: "Objectives are now active.",
+          x: this.objects.find((o) => o.realm === 0)?.x || a.boss.x,
+          y: this.objects.find((o) => o.realm === 0)?.y || a.boss.y,
+        },
+        1.1,
+      );
   }
   object(kind, x, y, extra = {}) {
     const o = {
       id: "objective" + this.objects.length,
       objective: true,
+      index: this.objects.filter((o) => o.kind === kind).length + 1,
+      label:
+        {
+          vent: "VENT",
+          "ice-lock": "LOCK",
+          relay: "RELAY",
+          "rift-crystal": "CRYSTAL",
+          "root-heart": "ROOT",
+          anchor: "ANCHOR",
+          drain: "DRAIN",
+          seal: "SEAL",
+          "burning-seed": "SEED",
+          portal: "PORTAL",
+        }[kind] || "",
       kind,
       x,
       y,
@@ -97,7 +138,7 @@ export class Encounter {
     a.boss.shielded = true;
   }
   complete(a, o) {
-    if (o.done) return;
+    if (!this.active || o.done) return;
     o.done = true;
     this.count++;
     a.startScene(
@@ -129,6 +170,7 @@ export class Encounter {
   }
   expose(a) {
     if (this.solved) return;
+    if (!this.active) this.activate(a, false);
     this.solved = true;
     a.boss.shielded = false;
     for (const p of a.players.values()) {
@@ -157,7 +199,14 @@ export class Encounter {
     });
   }
   hit(a, o, n, p) {
-    if (this.solved || o.done || !p || o.realm !== (p.realm || 0)) return;
+    if (
+      !this.active ||
+      this.solved ||
+      o.done ||
+      !p ||
+      o.realm !== (p.realm || 0)
+    )
+      return;
     if (
       (o.kind === "ice-lock" && o.order === this.order) ||
       (o.kind === "seal" &&
@@ -179,13 +228,13 @@ export class Encounter {
     if (this.count >= this.required) this.expose(a);
   }
   chargeImpact(a, x, y) {
-    if (this.id !== "iron" || this.solved) return;
+    if (!this.active || this.id !== "iron" || this.solved) return;
     for (const o of this.objects)
       if (!o.done && distance(o, { x, y }) < 170) this.complete(a, o);
     if (this.count >= this.required) this.expose(a);
   }
   botGoal(a, p) {
-    if (this.solved) return null;
+    if (!this.active || this.solved) return null;
     const realm = p.realm || 0;
     if (this.id === "eclipse") {
       if (realm) {
@@ -229,6 +278,10 @@ export class Encounter {
     );
   }
   step(a, dt) {
+    if (!this.active) {
+      if (a.time >= this.activateAt) this.activate(a);
+      return;
+    }
     if (this.solved) return;
     this.tide = (Math.sin((a.time - this.started) * 0.45) + 1) / 2;
     for (const o of this.objects) {
@@ -329,7 +382,7 @@ export class Encounter {
     }
     if (this.count >= this.required) this.expose(a);
   }
-  summary() {
+  summary(time = this.started) {
     const instructions = {
       ember: "Hold F at each furnace vent to cool the armor.",
       frost: "Shoot the glowing crystal. Break the three locks in order.",
@@ -343,6 +396,8 @@ export class Encounter {
     };
     return {
       ...this,
+      title: OBJECTIVE_TITLES[this.id],
+      opensIn: Math.max(0, this.activateAt - time),
       instruction: this.solved
         ? "Shield broken. Attack the boss."
         : instructions[this.id],

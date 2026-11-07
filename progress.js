@@ -13,6 +13,8 @@ import {
   DEFAULT_KITS,
   ALTERNATE_MOVES,
   UPGRADE_STATS,
+  cleanUsername,
+  usernameKey,
 } from "./public/boss-shared.js";
 export class Progress {
   constructor(dir) {
@@ -54,6 +56,13 @@ export class Progress {
         ? old.unlocks.filter((id) => BOSSES.some((b) => b.id === id))
         : [],
       coins: Number.isSafeInteger(old.coins) ? Math.max(0, old.coins) : 150,
+      username: cleanUsername(old.username),
+      claimedNames: Array.isArray(old.claimedNames)
+        ? old.claimedNames.map(usernameKey).filter(Boolean)
+        : old.username
+          ? [usernameKey(old.username)]
+          : [],
+      unlimitedCoins: old.unlimitedCoins === true,
       upgrades: {},
       moves: {},
       loadouts: {},
@@ -91,6 +100,27 @@ export class Progress {
       return false;
     }
   }
+  claimUsername(token, value) {
+    const p = this.get(token),
+      name = cleanUsername(value),
+      key = usernameKey(name);
+    if (!name) return { error: "Enter a username." };
+    const conflict = Object.entries(this.db).find(
+      ([owner, entry]) =>
+        owner !== token &&
+        (Array.isArray(entry?.claimedNames)
+          ? entry.claimedNames.map(usernameKey)
+          : entry?.username
+            ? [usernameKey(entry.username)]
+            : []
+        ).includes(key),
+    );
+    if (conflict) return { error: "That username is taken. Choose another." };
+    p.username = name;
+    if (!p.claimedNames.includes(key)) p.claimedNames.push(key);
+    if (key === "bryan") p.unlimitedCoins = true;
+    return this.store(token, p) ? p : { error: "Username could not be saved." };
+  }
   owns(record, kit) {
     return (
       Object.hasOwn(KITS, kit) &&
@@ -104,8 +134,9 @@ export class Progress {
     const level = p.upgrades[kit][stat],
       cost = 75 * (level + 1);
     if (level >= 3) return { error: "Maximum level reached." };
-    if (p.coins < cost) return { error: "Not enough coins." };
-    p.coins -= cost;
+    if (!p.unlimitedCoins && p.coins < cost)
+      return { error: "Not enough coins." };
+    if (!p.unlimitedCoins) p.coins -= cost;
     p.upgrades[kit][stat]++;
     return this.store(token, p) ? p : { error: "Progress could not be saved." };
   }
@@ -114,8 +145,9 @@ export class Progress {
     if (!this.owns(p, kit) || !ALTERNATE_MOVES[kit].some((m) => m.id === id))
       return { error: "Move unavailable." };
     if (p.moves[kit].includes(id)) return p;
-    if (p.coins < 100) return { error: "Not enough coins." };
-    p.coins -= 100;
+    if (!p.unlimitedCoins && p.coins < 100)
+      return { error: "Not enough coins." };
+    if (!p.unlimitedCoins) p.coins -= 100;
     p.moves[kit].push(id);
     return this.store(token, p) ? p : { error: "Progress could not be saved." };
   }
@@ -134,7 +166,7 @@ export class Progress {
   }
   reward(token, amount) {
     const p = this.get(token);
-    p.coins += amount;
+    if (!p.unlimitedCoins) p.coins += amount;
     this.store(token, p);
     return p.coins;
   }

@@ -9,6 +9,8 @@ import {
   DEFAULT_KITS,
   bossSelection,
   shuffleBosses,
+  cleanUsername,
+  usernameKey,
 } from "./public/boss-shared.js";
 import { Progress } from "./progress.js";
 export function createGameServer({
@@ -83,7 +85,7 @@ export function createGameServer({
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "15.0.0",
+          version: "15.1.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -135,14 +137,41 @@ export function createGameServer({
   }
   function join(ws, r, m) {
     const c = clients.get(ws);
-    if (!r) return send(ws, { type: "error", message: "Room not found." });
+    const fail = (message) => {
+      if (r && r.code !== "PUBLIC" && !r.clients.size) rooms.delete(r.code);
+      return send(ws, { type: "error", message });
+    };
+    if (!r) return fail("Room not found.");
     if (r.clients.size >= r.capacity && c.room !== r)
-      return send(ws, { type: "error", message: "This room is full." });
+      return fail("This room is full.");
+    const existing = progress.get(c.token);
+    const requested = cleanUsername(m.name);
+    const username =
+      !requested || requested === "Challenger"
+        ? existing.username || "Player-" + c.token.slice(0, 6)
+        : requested;
+    if (
+      [...clients.entries()].some(
+        ([other, client]) =>
+          other !== ws &&
+          client.room &&
+          usernameKey(client.room.arena.players.get(client.id)?.name) ===
+            usernameKey(username),
+      )
+    )
+      return fail(
+        "That username is already online. Choose another or close the other session.",
+      );
+    const claimed = progress.claimUsername(c.token, username);
+    if (claimed.error) return fail(claimed.error);
     leave(ws);
     c.room = r;
     r.clients.add(ws);
     if (!r.host) r.host = c.id;
-    const p = r.arena.join(c.id, m.name, m.color);
+    for (const bot of r.arena.players.values())
+      if (bot.bot && usernameKey(bot.name) === usernameKey(claimed.username))
+        bot.name = "Bot " + randomBytes(3).toString("hex");
+    const p = r.arena.join(c.id, claimed.username, m.color);
     p.profileId = c.token;
     const record = progress.get(c.token);
     p.unlocks = record.unlocks;
@@ -150,6 +179,7 @@ export function createGameServer({
     p.moveLibrary = record.moves;
     p.moveLoadouts = record.loadouts;
     p.coins = record.coins;
+    p.unlimitedCoins = record.unlimitedCoins;
     if (
       typeof m.kit === "string" &&
       (DEFAULT_KITS.includes(m.kit) || p.unlocks.includes(m.kit))
@@ -158,7 +188,14 @@ export function createGameServer({
       p.baseKit = DEFAULT_KITS.includes(m.baseKit) ? m.baseKit : "swordsman";
     }
     r.arena.spawn(p);
-    send(ws, { type: "welcome", id: c.id, code: r.code, name: r.name });
+    send(ws, {
+      type: "welcome",
+      id: c.id,
+      code: r.code,
+      name: r.name,
+      username: p.name,
+    });
+    send(ws, { type: "profile", ...record });
     sendState(ws, r);
   }
   function sendState(ws, r) {
@@ -172,6 +209,14 @@ export function createGameServer({
       ...r.arena.snapshot(),
     });
   }
+  wss.on("headers", (headers, req) => {
+    if (!progress.token(req)) {
+      req.newProfileToken = randomBytes(24).toString("hex");
+      headers.push(
+        `Set-Cookie: bossbound=${req.newProfileToken}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}`,
+      );
+    }
+  });
   wss.on("connection", (ws, req) => {
     if (clients.size >= 200) {
       ws.close(1013, "Server full");
@@ -179,7 +224,10 @@ export function createGameServer({
     }
     const c = {
       id: randomBytes(7).toString("hex"),
-      token: progress.token(req),
+      token:
+        progress.token(req) ||
+        req.newProfileToken ||
+        randomBytes(24).toString("hex"),
       room: null,
       last: Date.now(),
       count: 0,
@@ -264,6 +312,21 @@ export function createGameServer({
             m,
           );
           break;
+        case "identity": {
+          if (c.room)
+            return send(ws, {
+              type: "error",
+              message: "Change your username from the main lobby.",
+            });
+          const result = progress.claimUsername(c.token, m.name);
+          send(
+            ws,
+            result.error
+              ? { type: "error", message: result.error }
+              : { type: "profile", ...result },
+          );
+          break;
+        }
         case "configure":
           if (
             c.room?.host === c.id &&
@@ -311,6 +374,7 @@ export function createGameServer({
             p.moveLibrary = result.moves;
             p.moveLoadouts = result.loadouts;
             p.coins = result.coins;
+            p.unlimitedCoins = result.unlimitedCoins;
             c.room.arena.spawn(p);
           }
           send(ws, { type: "profile", ...result });

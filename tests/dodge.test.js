@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { Arena } from "../arena.js";
 import { DEFAULT_BINDS, loadBinds, cleanInput } from "../public/boss-shared.js";
 function setup() {
-  const a = new Arena({ cinematics: false, slots: 1, botFill: false }),
+  const a = new Arena({
+      objectiveDelay: 0,
+      cinematics: false,
+      slots: 1,
+      botFill: false,
+    }),
     p = a.join("p");
   a.cinematic = null;
   a.boss.inv = 0;
@@ -131,7 +136,7 @@ test("boss volleys warn before firing and heavy strikes are marked", () => {
   a.bossAttack();
   const heavy = a.zones.find((z) => z.dodgeOnly);
   assert.ok(heavy && heavy.trackTarget === p.id && heavy.warn >= 1);
-  assert.ok(a.boss.attackTimer < 2.3);
+  assert.ok(a.boss.attackTimer < 3.2);
 });
 test("a companion shot has its own realm-specific warning before release", () => {
   const [a] = setup();

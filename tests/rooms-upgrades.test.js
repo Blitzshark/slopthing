@@ -17,6 +17,7 @@ const advance = (a, t) => {
 };
 function arena(options = {}) {
   const a = new Arena({
+      objectiveDelay: 0,
       slots: 1,
       botFill: false,
       cinematics: false,

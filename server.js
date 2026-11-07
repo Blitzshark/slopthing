@@ -319,6 +319,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   );
   for (const s of ["SIGINT", "SIGTERM"])
     process.once(s, async () => {
+      console.log(`Received ${s}; shutting down normally.`);
       await game.close();
       process.exit(0);
     });

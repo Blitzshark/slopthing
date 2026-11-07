@@ -4,7 +4,7 @@ An original 2D online cooperative boss rush. Start as Swordsman, Magician, or De
 
 ## Run and deploy
 
-Use Node 22.13+. Run `npm ci`, then `npm start`, and open http://localhost:3000. `PORT` overrides the default. Railway uses the existing `npm start` and `/health` settings. No frontend build step or external asset request is required.
+Use Node 22.13+. Run `npm ci`, then `npm start`, and open http://localhost:3000. `PORT` overrides the default. Railway launches `node server.js` directly and uses `/health` for its startup check. A platform `SIGTERM` produces a normal shutdown message and exit code 0. No frontend build step or external asset request is required.
 
 **To preserve earned movesets across Railway deployments, mount a persistent volume and set `DATA_DIR` to its mount path, e.g. `/data`.** The game also recognizes `RAILWAY_VOLUME_MOUNT_PATH`. Without a volume, the server's local `data` directory can be erased during redeployment. Party runs themselves are in memory.
 

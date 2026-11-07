@@ -7,7 +7,13 @@ import {
   existsSync,
 } from "node:fs";
 import { resolve } from "node:path";
-import { BOSSES } from "./public/boss-shared.js";
+import {
+  BOSSES,
+  KITS,
+  DEFAULT_KITS,
+  ALTERNATE_MOVES,
+  UPGRADE_STATS,
+} from "./public/boss-shared.js";
 export class Progress {
   constructor(dir) {
     this.dir = resolve(
@@ -41,11 +47,96 @@ export class Progress {
     return match?.[1];
   }
   get(token) {
-    return {
-      unlocks: Array.isArray(this.db[token])
-        ? this.db[token].filter((x) => BOSSES.some((b) => b.id === x))
+    const raw = this.db[token],
+      old = Array.isArray(raw) ? { unlocks: raw } : raw || {};
+    const record = {
+      unlocks: Array.isArray(old.unlocks)
+        ? old.unlocks.filter((id) => BOSSES.some((b) => b.id === id))
         : [],
+      coins: Number.isSafeInteger(old.coins) ? Math.max(0, old.coins) : 150,
+      upgrades: {},
+      moves: {},
+      loadouts: {},
     };
+    for (const kit of Object.keys(KITS)) {
+      record.upgrades[kit] = {};
+      for (const stat of Object.keys(UPGRADE_STATS))
+        record.upgrades[kit][stat] = Math.max(
+          0,
+          Math.min(3, Math.floor(Number(old.upgrades?.[kit]?.[stat]) || 0)),
+        );
+      record.moves[kit] = (
+        Array.isArray(old.moves?.[kit]) ? old.moves[kit] : []
+      ).filter((id) => ALTERNATE_MOVES[kit].some((m) => m.id === id));
+      const seen = new Set();
+      record.loadouts[kit] = [0, 1, 2].map((i) => {
+        const id = old.loadouts?.[kit]?.[i];
+        if (!record.moves[kit].includes(id) || seen.has(id)) return null;
+        seen.add(id);
+        return id;
+      });
+    }
+    return record;
+  }
+  store(token, record) {
+    if (!token || this.readOnly) return false;
+    const next = { ...this.db, [token]: record };
+    try {
+      writeFileSync(this.file + ".tmp", JSON.stringify(next));
+      renameSync(this.file + ".tmp", this.file);
+      this.db = next;
+      return true;
+    } catch (e) {
+      console.error("Progress save failed:", e.message);
+      return false;
+    }
+  }
+  owns(record, kit) {
+    return (
+      Object.hasOwn(KITS, kit) &&
+      (DEFAULT_KITS.includes(kit) || record.unlocks.includes(kit))
+    );
+  }
+  upgrade(token, kit, stat) {
+    const p = this.get(token);
+    if (!this.owns(p, kit) || !Object.hasOwn(UPGRADE_STATS, stat))
+      return { error: "Moveset or stat unavailable." };
+    const level = p.upgrades[kit][stat],
+      cost = 75 * (level + 1);
+    if (level >= 3) return { error: "Maximum level reached." };
+    if (p.coins < cost) return { error: "Not enough coins." };
+    p.coins -= cost;
+    p.upgrades[kit][stat]++;
+    return this.store(token, p) ? p : { error: "Progress could not be saved." };
+  }
+  unlockMove(token, kit, id) {
+    const p = this.get(token);
+    if (!this.owns(p, kit) || !ALTERNATE_MOVES[kit].some((m) => m.id === id))
+      return { error: "Move unavailable." };
+    if (p.moves[kit].includes(id)) return p;
+    if (p.coins < 100) return { error: "Not enough coins." };
+    p.coins -= 100;
+    p.moves[kit].push(id);
+    return this.store(token, p) ? p : { error: "Progress could not be saved." };
+  }
+  setLoadout(token, kit, slots) {
+    const p = this.get(token);
+    if (!this.owns(p, kit) || !Array.isArray(slots) || slots.length !== 3)
+      return { error: "Invalid loadout." };
+    const chosen = slots.filter(Boolean);
+    if (
+      chosen.some((id) => !p.moves[kit].includes(id)) ||
+      new Set(chosen).size !== chosen.length
+    )
+      return { error: "Unlock each move and equip it only once." };
+    p.loadouts[kit] = slots.map((id) => id || null);
+    return this.store(token, p) ? p : { error: "Progress could not be saved." };
+  }
+  reward(token, amount) {
+    const p = this.get(token);
+    p.coins += amount;
+    this.store(token, p);
+    return p.coins;
   }
   handle(req, res) {
     const token = this.token(req) || randomBytes(24).toString("hex"),
@@ -59,16 +150,9 @@ export class Progress {
   }
   unlock(token, boss) {
     if (!token || !BOSSES.some((b) => b.id === boss)) return;
-    const values = this.get(token).unlocks;
-    if (values.includes(boss)) return;
-    this.db[token] = [...values, boss];
-    if (!this.readOnly) {
-      try {
-        writeFileSync(this.file + ".tmp", JSON.stringify(this.db));
-        renameSync(this.file + ".tmp", this.file);
-      } catch (e) {
-        console.error("Progress save failed:", e.message);
-      }
-    }
+    const record = this.get(token);
+    if (record.unlocks.includes(boss)) return;
+    record.unlocks.push(boss);
+    this.store(token, record);
   }
 }

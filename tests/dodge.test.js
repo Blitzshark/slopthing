@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Arena } from "../arena.js";
 import { DEFAULT_BINDS, loadBinds, cleanInput } from "../public/boss-shared.js";
 function setup() {
-  const a = new Arena({ slots: 1, botFill: false }),
+  const a = new Arena({ cinematics: false, slots: 1, botFill: false }),
     p = a.join("p");
   a.cinematic = null;
   a.boss.inv = 0;
@@ -81,8 +81,8 @@ test("red heavy strikes bypass guard and shields but a timed dodge avoids them",
     });
     step(a, 0.84);
     if (dodge) p.input = cleanInput({ dodgeRight: true });
-    step(a, 0.24);
-    assert.equal(p.hp, dodge ? 200 : 80);
+    step(a, 0.3);
+    assert.equal(p.hp, dodge ? 200 : 98);
   }
 });
 test("heavy indicators track then lock, so early dodges and walking alone are insufficient", () => {
@@ -97,7 +97,7 @@ test("heavy indicators track then lock, so early dodges and walking alone are in
       dodgeOnly: true,
     });
     p.input = cleanInput({ right: true });
-    step(a, 1.1);
+    step(a, 1.2);
     assert.ok(p.hp < 135);
   }
   {
@@ -111,13 +111,13 @@ test("heavy indicators track then lock, so early dodges and walking alone are in
       dodgeOnly: true,
     });
     p.input = cleanInput({ dodgeRight: true });
-    step(a, 1.1);
+    step(a, 1.2);
     assert.ok(p.hp < 135);
   }
 });
 test("boss volleys warn before firing and heavy strikes are marked", () => {
   const [a, p] = setup();
-  a.boss.sequence = 1;
+  a.boss.nextAttack = 1;
   a.bossAttack();
   assert.equal(a.projectiles.length, 0);
   assert.ok(a.pendingShots.length > 0);
@@ -127,11 +127,11 @@ test("boss volleys warn before firing and heavy strikes are marked", () => {
   step(a, 0.15);
   assert.ok(a.projectiles.some((q) => q.enemy));
   assert.ok(a.projectiles.filter((q) => q.enemy).every((q) => q.damage > 24));
-  a.boss.sequence = 2;
+  a.boss.nextAttack = 2;
   a.bossAttack();
   const heavy = a.zones.find((z) => z.dodgeOnly);
   assert.ok(heavy && heavy.trackTarget === p.id && heavy.warn >= 1);
-  assert.ok(a.boss.attackTimer < 2);
+  assert.ok(a.boss.attackTimer < 2.3);
 });
 test("a companion shot has its own realm-specific warning before release", () => {
   const [a] = setup();
@@ -151,5 +151,5 @@ test("a companion shot has its own realm-specific warning before release", () =>
   assert.equal(warning.realm, 2);
   assert.equal(warning.warningOnly, true);
   assert.equal(warning.major, false);
-  assert.equal(a.pendingShots[0].releaseAt, a.time + 0.6);
+  assert.equal(a.pendingShots[0].releaseAt, a.time + 0.63);
 });

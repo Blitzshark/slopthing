@@ -1,6 +1,6 @@
 # Bossbound
 
-A 2D online cooperative boss campaign with three starting classes and eight earned movesets. Defeat each boss by solving its encounter mechanic, breaking its shield, and surviving its attack phases. Parties support 1–6 players with optional companion bots.
+A 2D online cooperative boss game with player-created rooms, three starting classes and eight earned movesets. Defeat each boss by solving its encounter mechanic, breaking its shield, and surviving its attack phases. Parties support 1–6 players with optional companion bots.
 
 ## Run and deploy
 
@@ -8,7 +8,7 @@ Use Node 22.13+. Run `npm ci`, then `npm start`, and open http://localhost:3000.
 
 Mount a persistent Railway volume and set `DATA_DIR` to its path (for example `/data`) to retain unlocked movesets across deployments. `RAILWAY_VOLUME_MOUNT_PATH` is also recognized. Party runs are in memory. An HttpOnly same-site anonymous profile cookie identifies saved unlocks; no account is required.
 
-## Campaign
+## Boss roster
 
 The original four bosses have 10% less base health. Each boss has three or four health stages; its shield mechanic resets at a new stage. Health scales with party size and ascension. Shields block boss damage until the objective is complete.
 
@@ -25,13 +25,27 @@ The original four bosses have 10% less base health. Each boss has three or four 
 
 The rift dimensions have separate visible worlds, obstacles, crystals, hounds, and attack warnings. Players in different realms cannot hit or revive each other. Returned crystals count toward the shared objective. Carried crystals drop on death or disconnect so the encounter remains completable. Companion bots can navigate and complete all eight objectives. An objective panel and offscreen directional marker guide players.
 
-Bosses focus one player for about 12 seconds, with shared targeting for pursuit and directed attacks. Human targets are preferred over bots. Taunts override focus; fallen, departed, or dimension-traveling targets are replaced. Occasional arena-wide mechanics involve the team. Major warnings resolve before another attack starts. Projectile density and lifetime, summon count, effect count, and persistent scars are capped.
+Boss attack choices are randomized, excluding their two most recent choices; attack order is not a repeating eight-move loop. Iron’s shield mechanic still requires directed charges. Bosses focus one player for about 12 seconds, with shared targeting for pursuit and directed attacks. Human targets are preferred over bots. Taunts override focus; fallen, departed, or dimension-traveling targets are replaced. Occasional arena-wide mechanics involve the team. Major warnings resolve before another attack starts. Projectile density and lifetime, summon count, effect count, and persistent scars are capped.
 
-## Party progression and loadouts
+## Rooms, progression and loadouts
 
-Quick Challenge joins an open party. Create public/private parties, configure slots and bot fill, browse public parties, or share an invite code. Custom parties start when the host chooses. Host authority migrates after departure and bots can replace empty seats.
+Find a Room joins a public waiting lobby. Create public/private rooms, configure 1–6 slots and bot fill, browse rooms, or share an invite code. Choose a single boss by clicking its portrait, use + to build a lineup, and reorder or shuffle it before starting. The host controls boss selection and difficulty; guests see the shared lineup. Public lobbies start with shuffled boss lists. Bosses follow the host’s selected lineup rather than a fixed campaign. After a run, the host can return everyone to the same room lobby. Host authority migrates after departure and bots can replace empty seats.
 
 The bag (**B**) lists every moveset and its unlock requirement. **Swapping is blocked on the server throughout a boss fight**, including shield-breaking objectives and introductions. Equip at the menu, lobby, camp, or results screen. Defeating a boss grants its moveset to all participants, including downed teammates. Saved unlocks survive wipes. The final victory offers ascension with stronger enemies.
+
+## Difficulty and upgrades
+
+Rooms offer Easy, Normal, and Hard. Easy reduces boss health/damage and gives longer warnings; Hard raises health/damage and shortens recovery/warnings. Normal now applies 85% of the previous damage and has slightly longer recovery and warnings. Boss victories award 80 / 100 / 130 coins respectively, including repeat victories.
+
+The Upgrades & Moves panel is available in the menu, room lobby, and camp. New profiles start with 150 coins. Each moveset has three straightforward stats, each capped at level 3: Damage +8%, Health +12%, and Speed +4% per level. Levels cost 75, 150, and 225 coins. Each of the eleven movesets also has two alternate abilities (22 total) costing 100 coins each. Unlock a move, then equip it in one of the three ability slots. Duplicate alternate moves are rejected. Original abilities remain available for free.
+
+Purchases, ownership, balances, and loadouts are validated by the server and saved with the anonymous profile. Old unlock-array saves migrate without losing earned movesets. Upgrade/loadout changes are blocked during fights and apply to the next spawn. Currency rewards, upgrades, and equipped moves persist across deployments when a volume is mounted.
+
+## Cinematics and presentation
+
+Shared cinematics cover boss introductions, completed objectives, shield breaks, new health stages, the first boss ultimate in each stage, victories, and wipes. The server pauses simulation and damage for everyone, then resumes with the attack warnings intact. Each boss has a themed ultimate effect, camera movement, letterboxing, and clear captions. Objective scenes are brief and queued/coalesced to avoid long chains of repeated shots.
+
+Fallen allies retain articulated bodies, class armor, faces, boots, and dropped weapons. Their fall settles into a breathing downed pose; fully lost allies become still. Revival prompts remain visible. Arena lighting is baked into cached floors, and a cached vignette adds depth without per-frame blur.
 
 ## Movesets
 
@@ -46,7 +60,7 @@ Starting classes are Swordsman, Magician, and Defender. Earned movesets retain t
 - Tide: a returning wave that can hit twice, an aimed pull, and a dash leaving a healing pool.
 - Sand: attacking afterimages, proximity mines, and a piercing glass lance.
 
-Basic attacks fire automatically toward the mouse by default, without enemy lock-on. Disable automatic basic attacks in Settings for manual-only play. Guarding, reviving/interacting, menus, and hidden tabs suppress automatic fire. Abilities and ultimates require their assigned controls. Offensive abilities use mouse position/direction; party protection retains its support behavior. Touch devices aim at the boss.
+Basic attacks fire automatically toward the mouse by default, without enemy lock-on. Disable automatic basic attacks in Settings for manual-only play. Guarding, reviving/interacting, menus, and hidden tabs suppress automatic fire. Abilities and ultimates require their assigned controls. Offensive abilities use mouse position/direction; party protection retains its support behavior. Basic attacks and aimed abilities continue to follow the mouse.
 
 Enemy shots, warned melee strikes, terrain, and dimension hazards damage players. Shields decay at seven points per second and absorb at most 80% of a hit, so repeated companion protection cannot indefinitely hide incoming health damage. Q/E perform left/right dodges, each spending 40 stamina with a shared 0.65-second cooldown, 0.28 seconds of invulnerability, and a 0.7-second delay before stamina recovery. Space retains a movement-directed dodge. Red heavy attacks track their target briefly, lock before impact, and bypass guard and shields; dodge near impact. Enemy volleys and minion shots show their firing lanes for 0.6 seconds before launch. Boss attack cadence is faster, with 25% stronger boss-zone damage and 30% stronger boss projectiles. Downed players can be revived by teammates in the same realm; a party wipe ends the run.
 
@@ -67,7 +81,7 @@ Enemy shots, warned melee strikes, terrain, and dimension hazards damage players
 
 Old default ability bindings migrate to 1/2/3, while custom bindings are retained and new-action conflicts get unused fallbacks. Short key presses are latched across input updates so quick dodge taps are not missed.
 
-Bindings, class preference, coat color, audio, automatic attacks, and effects quality save locally. Mobile controls are supported. Changing tabs clears held input without a resume popup.
+Bindings, class preference, coat color, audio, automatic attacks, and effects quality save locally. The dedicated mobile/touch control panel has been removed. Changing tabs clears held input without a resume popup.
 
 ## Rendering and networking
 
@@ -77,8 +91,8 @@ The server simulates at 60 Hz and sends snapshots at 20 Hz. Room snapshots are s
 
 ## Verification and credits
 
-`npm test` covers all kits and boss attacks, objective completion, shield enforcement and rearming, dimension isolation and crystal recovery, damage and shield decay, bot objective navigation, combat loadout locks, progression/persistence, two-client WebSocket parties, aimed attacks, revives, and rendering-expiry/model regressions. Network tests bind to localhost.
+`npm test` covers randomized attacks, selected room lineups, host permissions, difficulties, cinematic simulation pauses, persistent purchases/loadouts, mastery scaling, all kits and boss attacks, objective completion, shield enforcement and rearming, dimension isolation and crystal recovery, damage and shield decay, bot objective navigation, combat loadout locks, progression/persistence, two-client WebSocket parties, aimed attacks, revives, and rendering-expiry/model regressions. Network tests bind to localhost.
 
-Browser checks exercise all eight arenas, two-player dimension travel and crystal return, combat/camp loadout restrictions, and script-error monitoring. Test fixtures and screenshots are local development tools, not production routes.
+Browser checks exercise the room lineup builder, difficulty selection, stat purchases, alternate-move unlocking/equipping, fallen allies, shared objective/stage/ultimate scenes, all eight arenas, two-player dimension travel and crystal return, combat/camp loadout restrictions, and script-error monitoring. Test fixtures and screenshots are local development tools, not production routes.
 
 Current art and effects use procedural Canvas geometry. Archived Three.js example textures retain their MIT license under `public/assets/bossfx` but are not loaded by the current renderer. Older assets remain archived and are not served by the game.

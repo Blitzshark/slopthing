@@ -17,7 +17,7 @@ const advance = (a, t) => {
   for (let i = 0; i < t; i += 1 / 60) a.step(1 / 60);
 };
 function solo(kit = "swordsman") {
-  const a = new Arena({ slots: 1, botFill: false });
+  const a = new Arena({ cinematics: false, slots: 1, botFill: false });
   const p = a.join("p", "Hero");
   p.kit = kit;
   a.spawn(p);
@@ -40,7 +40,7 @@ test("three defaults and eight earned kits have distinct complete movesets", () 
   assert.equal(KITS.magician.ranged, true);
 });
 test("bot filling respects party size and replaces departing players", () => {
-  const a = new Arena({ slots: 6 });
+  const a = new Arena({ cinematics: false, slots: 6 });
   assert.equal(a.players.size, 6);
   a.join("a");
   assert.equal(a.players.size, 6);
@@ -49,7 +49,12 @@ test("bot filling respects party size and replaces departing players", () => {
   assert.equal(a.players.size, 6);
 });
 test("locked forms and swaps during introductions are rejected", () => {
-  const a = new Arena({ slots: 1, botFill: false, waiting: true });
+  const a = new Arena({
+    cinematics: false,
+    slots: 1,
+    botFill: false,
+    waiting: true,
+  });
   const p = a.join("p");
   assert.equal(a.equip("p", "ember"), false);
   p.unlocks = ["ember"];
@@ -123,7 +128,10 @@ test("all eight bosses produce eight attacks, warnings, rings, beams, and adds",
     a.cinematic = null;
     a.boss.inv = 0;
     a.encounter.expose(a);
-    for (let i = 0; i < 8; i++) a.bossAttack();
+    for (let i = 0; i < 8; i++) {
+      a.boss.nextAttack = i;
+      a.bossAttack();
+    }
     assert.equal(
       new Set(a.events.filter((e) => e.type === "bossmove").map((e) => e.name))
         .size,
@@ -198,6 +206,7 @@ test("safe circles protect players and beam geometry matches warning orientation
 test("defeating a boss awards the moveset once to all party members, then advances with equipped soul", () => {
   const earned = [],
     a = new Arena({
+      cinematics: false,
       slots: 2,
       botFill: false,
       onUnlock: (p, id) => earned.push([p.id, id]),
@@ -228,6 +237,7 @@ test("defeating a boss awards the moveset once to all party members, then advanc
 test("final soul wins the campaign and ascension increases boss strength", () => {
   const [a, p] = solo();
   a.stage = BOSSES.length - 1;
+  a.bossQueue = [BOSSES.at(-1).id];
   a.beginBoss();
   a.cinematic = null;
   a.boss.inv = 0;
@@ -237,11 +247,11 @@ test("final soul wins the campaign and ascension increases boss strength", () =>
   assert.ok(p.unlocks.includes(BOSSES.at(-1).id));
   a.ascend();
   assert.equal(a.ascension, 1);
-  assert.equal(a.stage, 0);
-  assert.ok(a.boss.maxHp > BOSSES[0].hp * 1.25);
+  assert.equal(a.stage, BOSSES.length - 1);
+  assert.ok(a.boss.maxHp > BOSSES.at(-1).hp * 1.25);
 });
 test("revives recover a teammate, a total party down ends combat, and cinematics pause timers", () => {
-  const a = new Arena({ slots: 2, botFill: false });
+  const a = new Arena({ cinematics: false, slots: 2, botFill: false });
   const p = a.join("p"),
     q = a.join("q");
   a.cinematic = null;
@@ -296,7 +306,7 @@ function message(ws, type) {
 }
 test("online parties sync classes, boss unlocks, saved profiles, loadout changes, and host migration", async () => {
   const dir = mkdtempSync("/tmp/bossbound-server-"),
-    g = createGameServer({ dataDir: dir });
+    g = createGameServer({ dataDir: dir, cinematics: false });
   g.server.listen(0, "127.0.0.1");
   await once(g.server, "listening");
   const url = `http://127.0.0.1:${g.server.address().port}`,
@@ -317,6 +327,7 @@ test("online parties sync classes, boss unlocks, saved profiles, loadout changes
     a.send(
       JSON.stringify({
         type: "create",
+        bosses: ["ember", "frost"],
         slots: 3,
         private: true,
         botFill: true,
@@ -387,13 +398,13 @@ test("elemental bosses add distinct lingering fire, chill/crystals, and accelera
   a.stage = 1;
   a.beginBoss();
   a.cinematic = null;
-  a.boss.sequence = 5;
+  a.boss.nextAttack = 5;
   a.bossAttack();
   assert.ok(a.adds.every((e) => e.type === "crystal"));
   a.stage = 2;
   a.beginBoss();
   a.cinematic = null;
-  a.boss.sequence = 1;
+  a.boss.nextAttack = 1;
   a.bossAttack();
   advance(a, 0.62);
   const q = a.projectiles[0],
@@ -443,7 +454,7 @@ test("the larger arena allows exploration and bosses actively chase and strafe",
   assert.ok(p.x > 2500);
 });
 test("multi-player sanctuaries provide safe circles for separated teammates", () => {
-  const a = new Arena({ slots: 2, botFill: false });
+  const a = new Arena({ cinematics: false, slots: 2, botFill: false });
   const p = a.join("a"),
     q = a.join("b");
   p.x = 300;
@@ -451,7 +462,7 @@ test("multi-player sanctuaries provide safe circles for separated teammates", ()
   q.x = 3000;
   q.y = 2000;
   a.cinematic = null;
-  a.boss.sequence = 6;
+  a.boss.nextAttack = 6;
   a.bossAttack();
   const z = a.zones.find((z) => z.shape === "donut");
   assert.equal(z.safes.length, 2);
@@ -536,7 +547,7 @@ test("automatic basics respect guard and the inactive input flag", () => {
 });
 
 test("boss pursuit and attacks keep one target despite a closer teammate", () => {
-  const a = new Arena({ slots: 2, botFill: false });
+  const a = new Arena({ cinematics: false, slots: 2, botFill: false });
   const p = a.join("a"),
     q = a.join("b");
   a.cinematic = null;
@@ -554,7 +565,7 @@ test("boss pursuit and attacks keep one target despite a closer teammate", () =>
   assert.equal(a.bossTarget().id, p.id);
 });
 test("taunts override focus and departed targets are replaced", () => {
-  const a = new Arena({ slots: 2, botFill: false });
+  const a = new Arena({ cinematics: false, slots: 2, botFill: false });
   const p = a.join("a"),
     q = a.join("b");
   a.bossTarget();
@@ -581,7 +592,7 @@ test("boss waits for a major telegraph to resolve before stacking another attack
 test("repeated summons cannot flood the arena", () => {
   const [a] = solo();
   for (let n = 0; n < 12; n++) {
-    a.boss.sequence = 5;
+    a.boss.nextAttack = 5;
     a.bossAttack();
   }
   assert.equal(a.adds.length, 6);

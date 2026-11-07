@@ -128,3 +128,40 @@ test("all eight boss silhouettes, objective models and minion models render safe
       ),
     );
 });
+
+test("fallen allies and every cinematic render safely", () => {
+  const a = createArt(canvasContext());
+  for (const baseKit of ["swordsman", "magician", "defender"])
+    for (const dead of [false, true])
+      for (const time of [0, 0.2, 1])
+        assert.doesNotThrow(() =>
+          a.player(
+            {
+              id: "ally",
+              kit: baseKit,
+              baseKit,
+              x: 0,
+              y: 0,
+              fallenAt: 0,
+              down: dead ? 0 : 20,
+              dead,
+              color: "#aabbcc",
+            },
+            time,
+          ),
+        );
+  for (const b of BOSSES)
+    for (const kind of [
+      "intro",
+      "objective",
+      "shield",
+      "phase",
+      "ultimate",
+      "victory",
+      "wipe",
+    ])
+      for (const p of [0, 0.5, 1])
+        assert.doesNotThrow(() =>
+          a.cinematic({ kind, boss: b.id, color: b.color, x: 0, y: 0 }, p),
+        );
+});

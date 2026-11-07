@@ -409,6 +409,11 @@ export function createArt(c) {
       g.fillStyle = arena.accent;
       g.fillRect(x - 10, y - 10, 20, 20);
     }
+    const glow = g.createRadialGradient(CX, CY, 200, CX, CY, 1350);
+    glow.addColorStop(0, arena.accent + "12");
+    glow.addColorStop(1, "#00000040");
+    g.fillStyle = glow;
+    g.fillRect(150, 150, W - 300, H - 300);
     floorCache = { stage, canvas };
     return floorCache;
   }
@@ -453,8 +458,106 @@ export function createArt(c) {
     c.translate(p.x, p.y);
     ellipse(0, 11, 21, 8, "#080a1266");
     if (p.dead || p.down) {
-      ellipse(0, 0, 21, 10, p.down ? "#667083" : "#393c49");
-      ellipse(18, -4, 8, 9, "#c9b2a3");
+      const fall =
+        p.fallenAt == null
+          ? 1
+          : Math.max(0, Math.min(1, (time - p.fallenAt) / 0.45));
+      const side = String(p.id || "a").charCodeAt(0) % 2 ? 1 : -1;
+      ellipse(0, 12, 38, 12, "#080d1980");
+      c.save();
+      c.rotate(side * 1.35 * (1 - Math.pow(1 - fall, 3)));
+      if (p.dead) c.globalAlpha = 0.58;
+      else c.scale(1, 1 + Math.sin(time * 2.4) * 0.015);
+      polygon(
+        [
+          [-17, -19],
+          [16, -21],
+          [24, 20],
+          [-21, 18],
+        ],
+        p.color || "#7e8296",
+        "#293141",
+      );
+      line(-6, 6, -12, 27, "#263141", 9);
+      line(7, 6, 15, 24, "#2b3545", 9);
+      line(-12, 26, -18, 28, "#131b27", 7);
+      line(15, 24, 21, 26, "#131b27", 7);
+      polygon(
+        [
+          [-14, -23],
+          [14, -23],
+          [18, 6],
+          [0, 15],
+          [-16, 5],
+        ],
+        base === "defender"
+          ? "#607c85"
+          : base === "magician"
+            ? "#686b8a"
+            : "#75696d",
+        "#a3b2bd",
+      );
+      line(-12, -15, -23, 1, "#94a2af", 7);
+      line(-23, 1, -17, 15, "#c7b5a4", 6);
+      line(12, -15, 22, -4, "#8494a3", 7);
+      line(22, -4, 13, 8, "#c7b5a4", 6);
+      ellipse(0, -34, 11, 13, "#cbb7a8");
+      if (base === "magician")
+        polygon(
+          [
+            [-17, -36],
+            [0, -61],
+            [18, -35],
+          ],
+          "#626c8d",
+          "#9daac9",
+        );
+      else if (base === "defender") {
+        ellipse(0, -39, 13, 10, "#8a9baa");
+        line(-8, -35, 8, -35, "#293345", 3);
+      } else
+        polygon(
+          [
+            [-12, -35],
+            [-8, -49],
+            [8, -47],
+            [13, -36],
+          ],
+          "#514953",
+        );
+      line(-7, -31, -3, -30, "#67554f", 2);
+      line(3, -30, 7, -31, "#67554f", 2);
+      line(-12, 5, 12, 5, "#382c2e", 5);
+      ellipse(0, 5, 3, 3, "#c6b082");
+      c.restore();
+      c.save();
+      c.translate(side * 34, 22);
+      c.rotate(-0.35);
+      if (base === "defender")
+        polygon(
+          [
+            [-9, -18],
+            [13, -16],
+            [17, 8],
+            [0, 22],
+            [-15, 7],
+          ],
+          "#546f7e",
+          color,
+        );
+      else {
+        line(-20, 0, 28, 0, base === "magician" ? "#b2a183" : "#abb8c8", 4);
+        if (base === "magician") ellipse(28, 0, 6, 7, color);
+        else line(-10, -7, -10, 7, "#bca77e", 3);
+      }
+      c.restore();
+      if (p.down) {
+        c.strokeStyle = "#b2d3ce77";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(0, 13, 44, 20, 0, 0, TAU);
+        c.stroke();
+      }
       c.restore();
       return;
     }
@@ -616,6 +719,11 @@ export function createArt(c) {
       walk = Math.sin(time * 9) * 7;
     c.save();
     c.translate(b.x, b.y);
+    if (b.fallen) {
+      c.rotate(b.fallen * 1.25);
+      c.scale(1, 1 - b.fallen * 0.15);
+      c.globalAlpha *= 1 - b.fallen * 0.6;
+    }
     ellipse(0, 38, 78, 23, "#06091180");
     if (["thorn", "iron", "tide", "sand"].includes(b.id)) {
       if (b.id === "thorn") {
@@ -1364,8 +1472,122 @@ export function createArt(c) {
     c.fillRect(-22, 38, (44 * e.hp) / e.maxHp, 4);
     c.restore();
   }
+  function cinematic(scene, p) {
+    const color = scene.color || "#c7c1e1",
+      kind = scene.kind || "intro";
+    c.save();
+    c.translate(scene.x || CX, scene.y || CY);
+    c.globalAlpha = Math.sin(Math.PI * p) * 0.7;
+    c.globalCompositeOperation = "lighter";
+    if (kind === "ultimate") {
+      const id = scene.boss;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * TAU) / 8 + p * 0.7,
+          r = 90 + p * 65,
+          x = Math.cos(a) * r,
+          y = Math.sin(a) * r;
+        c.strokeStyle = color;
+        c.lineWidth = 2;
+        c.fillStyle = color + "55";
+        c.beginPath();
+        if (id === "ember") {
+          c.moveTo(x - 15, y);
+          c.quadraticCurveTo(x + 30, y - 50, x, y - 130 - p * 70);
+          c.quadraticCurveTo(x - 35, y - 20, x + 15, y);
+          c.fill();
+        } else if (id === "frost" || id === "sand") {
+          polygon(
+            [
+              [x, y],
+              [x + Math.cos(a) * 65, y + Math.sin(a) * 65],
+              [x - 15, y + 18],
+            ],
+            color + "55",
+            color,
+          );
+        } else if (id === "storm") {
+          c.moveTo(x, y);
+          c.lineTo(x * 0.6 + 15, y * 0.6 - 20);
+          c.lineTo(x * 0.3 - 18, y * 0.3);
+          c.lineTo(0, -25);
+          c.stroke();
+        } else if (id === "thorn") {
+          c.moveTo(x * 1.3, y * 1.3);
+          c.bezierCurveTo(x, y - 70, -x * 0.3, -30, 0, -15);
+          c.stroke();
+        } else if (id === "iron") {
+          c.strokeRect(x - 18, y - 18, 36, 36);
+          line(x, y, x * 0.6, y * 0.6, color, 3);
+        }
+      }
+      if (["tide", "eclipse"].includes(scene.boss))
+        for (let i = 0; i < 3; i++) {
+          c.strokeStyle = color;
+          c.lineWidth = 3;
+          c.beginPath();
+          c.ellipse(
+            0,
+            -20,
+            80 + i * 35 + p * 20,
+            scene.boss === "tide" ? 25 + i * 10 : 65 + i * 25,
+            scene.boss === "eclipse" ? p * 2 + i : 0,
+            0,
+            TAU,
+          );
+          c.stroke();
+        }
+    } else if (kind === "shield") {
+      for (let i = 0; i < 10; i++) {
+        const a = (i * TAU) / 10,
+          r = 100 + p * 95;
+        polygon(
+          [
+            [Math.cos(a) * r, Math.sin(a) * r - 15],
+            [Math.cos(a + 0.13) * (r + 25), Math.sin(a + 0.13) * (r + 25) - 15],
+            [Math.cos(a + 0.2) * r, Math.sin(a + 0.2) * r - 15],
+          ],
+          color + "55",
+          color,
+        );
+      }
+    } else if (kind === "phase") {
+      for (let i = 0; i < 6; i++) {
+        const x = (i - 2.5) * 42;
+        line(x, 50, x, -80 - Math.sin(p * Math.PI) * 130, color, 2);
+        ellipse(x, -80 - Math.sin(p * Math.PI) * 130, 4, 6, color);
+      }
+    } else if (kind === "objective") {
+      for (let i = 0; i < 4; i++) {
+        const a = (i * TAU) / 4 + p * 2;
+        polygon(
+          [
+            [Math.cos(a) * 65, Math.sin(a) * 40 - 30],
+            [Math.cos(a) * 65 + 7, Math.sin(a) * 40 - 42],
+            [Math.cos(a) * 65 + 14, Math.sin(a) * 40 - 30],
+          ],
+          color + "88",
+        );
+      }
+      c.strokeStyle = color;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(0, 5, 60 + p * 45, 22 + p * 15, 0, 0, TAU);
+      c.stroke();
+    } else if (kind === "victory") {
+      for (let i = 0; i < 12; i++)
+        ellipse(Math.sin(i * 7.2) * 90, -p * 160 + (i % 4) * 25, 3, 5, color);
+    } else if (kind === "intro") {
+      c.strokeStyle = color + "77";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(0, 30, 140 + p * 35, 55 + p * 10, 0, 0, TAU);
+      c.stroke();
+    }
+    c.restore();
+  }
   return {
     floor,
+    cinematic,
     objective,
     minion,
     player,

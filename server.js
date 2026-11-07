@@ -4,9 +4,18 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { Arena } from "./arena.js";
-import { cleanInput, DEFAULT_KITS } from "./public/boss-shared.js";
+import {
+  cleanInput,
+  DEFAULT_KITS,
+  bossSelection,
+  shuffleBosses,
+} from "./public/boss-shared.js";
 import { Progress } from "./progress.js";
-export function createGameServer({ slots = 4, dataDir } = {}) {
+export function createGameServer({
+  slots = 4,
+  dataDir,
+  cinematics = true,
+} = {}) {
   const progress = new Progress(dataDir);
   const rooms = new Map(),
     clients = new Map();
@@ -16,7 +25,9 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
     privateRoom = false,
     size = slots,
     botFill = true,
-    waiting = false,
+    waiting = true,
+    bosses,
+    difficulty = "normal",
   ) {
     const r = {
       code,
@@ -30,13 +41,21 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
         slots: size,
         botFill,
         waiting,
+        bosses: bossSelection(bosses).length
+          ? bossSelection(bosses)
+          : shuffleBosses(),
+        cinematics,
+        difficulty,
+        onReward: (p, amount) => {
+          p.coins = progress.reward(p.profileId, amount);
+        },
         onUnlock: (p, boss) => progress.unlock(p.profileId, boss),
       }),
     };
     rooms.set(code, r);
     return r;
   }
-  makeRoom("PUBLIC", "Open Challenge");
+  makeRoom("PUBLIC", "Public Lobby");
   const routes = {
     "/": ["index.html", "text/html"],
     "/game.js": ["game.js", "text/javascript"],
@@ -64,7 +83,7 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "14.1.0",
+          version: "15.0.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -109,29 +128,36 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
     if (r.host === c.id)
       r.host = clients.get(r.clients.values().next().value)?.id || null;
     c.room = null;
-    if (r.code !== "PUBLIC" && !r.clients.size) rooms.delete(r.code);
+    if (!r.clients.size) {
+      if (r.code !== "PUBLIC") rooms.delete(r.code);
+      else r.arena.reset(true);
+    }
   }
   function join(ws, r, m) {
     const c = clients.get(ws);
-    if (!r)
-      return send(ws, { type: "error", message: "Expedition not found." });
+    if (!r) return send(ws, { type: "error", message: "Room not found." });
     if (r.clients.size >= r.capacity && c.room !== r)
-      return send(ws, { type: "error", message: "This crew is full." });
+      return send(ws, { type: "error", message: "This room is full." });
     leave(ws);
     c.room = r;
     r.clients.add(ws);
     if (!r.host) r.host = c.id;
     const p = r.arena.join(c.id, m.name, m.color);
     p.profileId = c.token;
-    p.unlocks = progress.get(c.token).unlocks;
+    const record = progress.get(c.token);
+    p.unlocks = record.unlocks;
+    p.mastery = record.upgrades;
+    p.moveLibrary = record.moves;
+    p.moveLoadouts = record.loadouts;
+    p.coins = record.coins;
     if (
       typeof m.kit === "string" &&
       (DEFAULT_KITS.includes(m.kit) || p.unlocks.includes(m.kit))
     ) {
       p.kit = m.kit;
       p.baseKit = DEFAULT_KITS.includes(m.baseKit) ? m.baseKit : "swordsman";
-      r.arena.spawn(p);
     }
+    r.arena.spawn(p);
     send(ws, { type: "welcome", id: c.id, code: r.code, name: r.name });
     sendState(ws, r);
   }
@@ -189,6 +215,8 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
                 players: r.clients.size,
                 capacity: r.capacity,
                 phase: r.arena.phase,
+                bosses: r.arena.bossQueue,
+                difficulty: r.arena.difficulty,
               })),
           });
           break;
@@ -197,19 +225,18 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
             r = rooms.get(code);
           if (
             code === "PUBLIC" &&
-            (r.clients.size >= r.capacity ||
-              ["won", "lost"].includes(r.arena.phase))
+            (r.clients.size >= r.capacity || r.arena.phase !== "lobby")
           )
             r =
               [...rooms.values()].find(
                 (q) =>
-                  q.name === "Open Challenge" &&
+                  q.name === "Public Lobby" &&
                   q.clients.size < q.capacity &&
-                  !["won", "lost"].includes(q.arena.phase),
+                  q.arena.phase === "lobby",
               ) ||
               makeRoom(
                 randomBytes(3).toString("hex").toUpperCase(),
-                "Open Challenge",
+                "Public Lobby",
               );
           join(ws, r, m);
           break;
@@ -224,17 +251,71 @@ export function createGameServer({ slots = 4, dataDir } = {}) {
             ws,
             makeRoom(
               randomBytes(3).toString("hex").toUpperCase(),
-              (m.roomName || "Soulbound Party")
+              (m.roomName || "Boss Room")
                 .replace(/[<>\x00-\x1f]/g, "")
                 .slice(0, 28),
               !!m.private,
               Number.isInteger(m.slots) ? Math.max(1, Math.min(6, m.slots)) : 4,
               m.botFill !== false,
               true,
+              m.bosses,
+              m.difficulty,
             ),
             m,
           );
           break;
+        case "configure":
+          if (
+            c.room?.host === c.id &&
+            !c.room.arena.configureBosses(
+              m.bosses,
+              m.difficulty || c.room.arena.difficulty,
+            )
+          )
+            send(ws, {
+              type: "error",
+              message: "Choose at least one boss before starting.",
+            });
+          break;
+        case "lobby":
+          if (
+            c.room?.host === c.id &&
+            ["won", "lost"].includes(c.room.arena.phase)
+          ) {
+            c.room.arena.ascension = 0;
+            c.room.arena.reset(true);
+          }
+          break;
+        case "upgrade":
+        case "unlockMove":
+        case "loadout": {
+          if (
+            c.room &&
+            !["lobby", "camp", "won", "lost"].includes(c.room.arena.phase)
+          )
+            return send(ws, {
+              type: "error",
+              message: "Change moves and upgrades between fights.",
+            });
+          const result =
+            m.type === "upgrade"
+              ? progress.upgrade(c.token, m.kit, m.stat)
+              : m.type === "unlockMove"
+                ? progress.unlockMove(c.token, m.kit, m.move)
+                : progress.setLoadout(c.token, m.kit, m.slots);
+          if (result.error)
+            return send(ws, { type: "error", message: result.error });
+          const p = c.room?.arena.players.get(c.id);
+          if (p) {
+            p.mastery = result.upgrades;
+            p.moveLibrary = result.moves;
+            p.moveLoadouts = result.loadouts;
+            p.coins = result.coins;
+            c.room.arena.spawn(p);
+          }
+          send(ws, { type: "profile", ...result });
+          break;
+        }
         case "equip":
           if (c.room && typeof m.kit === "string")
             c.room.arena.equip(c.id, m.kit);

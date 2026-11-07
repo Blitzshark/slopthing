@@ -6,6 +6,12 @@ import {
   KITS,
   DEFAULT_KITS,
   BOSSES,
+  bossSelection,
+  shuffleBosses,
+  DIFFICULTIES,
+  ALTERNATE_MOVES,
+  UPGRADE_STATS,
+  equippedSkills,
   COLORS,
   DEFAULT_BINDS,
   loadBinds,
@@ -27,6 +33,15 @@ try {
   saved = JSON.parse(localStorage.getItem("bossbound") || "{}");
 } catch {}
 let binds = loadBinds(saved);
+let selectedBosses = bossSelection(saved.bosses);
+if (!selectedBosses.length) selectedBosses = [shuffleBosses()[0]];
+let profile = {
+  coins: 150,
+  upgrades: {},
+  moves: {},
+  loadouts: {},
+  unlocks: [],
+};
 let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
   selectedKit = DEFAULT_KITS.includes(saved.kit) ? saved.kit : "swordsman",
   profileUnlocks = [],
@@ -63,7 +78,7 @@ let ws,
   lastHud = 0;
 const held = new Set(),
   pressed = new Map(),
-  touch = new Set(),
+  tapped = new Set(),
   positions = new Map();
 const labels = {
   up: "Move north",
@@ -108,6 +123,7 @@ function save() {
         kit: selectedKit,
         baseKit: selectedBase,
         binds,
+        bosses: selectedBosses,
         bindVersion: 2,
         sound: $("sound").checked,
         autoFire: $("auto-fire").checked,
@@ -193,9 +209,16 @@ function renderClasses() {
   p.textContent =
     k.role +
     " · " +
-    k.hp +
+    Math.round(
+      k.hp * (1 + (profile.upgrades?.[selectedKit]?.vitality || 0) * 0.12),
+    ) +
     " health. " +
-    k.skills.map((s) => s.name).join(" · ");
+    equippedSkills({
+      kit: selectedKit,
+      skillSlots: profile.loadouts?.[selectedKit],
+    })
+      .map((s) => s.name)
+      .join(" · ");
   $("hero-class").append(b, p);
   $("unlocked-count").textContent =
     3 + profileUnlocks.length + " / " + Object.keys(KITS).length + " MOVESETS";
@@ -203,6 +226,7 @@ function renderClasses() {
 async function boot() {
   try {
     const data = await fetch("/api/profile").then((r) => r.json());
+    profile = data;
     profileUnlocks = data.unlocks.filter(
       (x) => KITS[x] && !DEFAULT_KITS.includes(x),
     );
@@ -255,6 +279,14 @@ function connect() {
       packetAt = performance.now();
       for (const ev of m.events) if (lastEvent && ev.id > lastEvent) effect(ev);
       lastEvent = m.events.at(-1)?.id || lastEvent;
+      if (oldPhase !== m.phase && ["camp", "won"].includes(m.phase))
+        fetch("/api/profile")
+          .then((r) => r.json())
+          .then((data) => {
+            profile = data;
+            if (!$("workshop").hidden) renderWorkshop();
+          })
+          .catch(() => {});
       const p = m.players.find((p) => p.id === me);
       if (p) {
         profileUnlocks = p.unlocks;
@@ -269,9 +301,16 @@ function connect() {
         updateHud();
       }
     }
+    if (m.type === "profile") {
+      profile = m;
+      profileUnlocks = m.unlocks;
+      renderClasses();
+      renderWorkshop();
+    }
     if (m.type === "error") {
       $("status").textContent = m.message;
       toast(m.message);
+      $("workshop-feedback").textContent = m.message;
     }
     if (m.type === "pong")
       $("network").textContent = Math.round(Date.now() - m.at) + " MS";
@@ -297,7 +336,7 @@ function leave(notify = true) {
   state = null;
   held.clear();
   pressed.clear();
-  touch.clear();
+  tapped.clear();
   document.body.classList.remove("in-game", "cinematic");
   for (const id of [
     "hud",
@@ -305,7 +344,7 @@ function leave(notify = true) {
     "camp",
     "result",
     "settings",
-    "touch",
+    "workshop",
     "bag",
   ])
     $(id).hidden = true;
@@ -322,6 +361,8 @@ $("create").onclick = () => {
     slots: Number($("slots").value),
     private: $("visibility").value === "private",
     botFill: $("bot-fill").checked,
+    bosses: selectedBosses,
+    difficulty: $("create-difficulty").value,
   });
 };
 $("join").onclick = () => join($("code").value.trim());
@@ -339,6 +380,13 @@ $("party-kit").onchange = () =>
   send({ type: "equip", kit: $("party-kit").value });
 $("claim-soul").onclick = () =>
   send({ type: "equip", kit: BOSSES[state.stage].id });
+$("return-room").onclick = () => send({ type: "lobby" });
+$("room-difficulty").onchange = () =>
+  send({
+    type: "configure",
+    bosses: state.bossQueue,
+    difficulty: $("room-difficulty").value,
+  });
 $("ready").onclick = () => send({ type: "ready" });
 $("restart").onclick = () => send({ type: "restart" });
 $("ascend").onclick = () => send({ type: "restart", ascend: true });
@@ -358,7 +406,7 @@ for (const value of COLORS) {
 function bag() {
   held.clear();
   pressed.clear();
-  touch.clear();
+  tapped.clear();
   $("bag").hidden = !$("bag").hidden;
   if (!$("bag").hidden) renderBag();
 }
@@ -418,7 +466,7 @@ $("bag-close").onclick = () => {
 function settings() {
   held.clear();
   pressed.clear();
-  touch.clear();
+  tapped.clear();
   $("settings").hidden = false;
   renderBindings();
 }
@@ -435,10 +483,6 @@ $("reset").onclick = () => {
   save();
 };
 function renderBindings() {
-  for (const button of document.querySelectorAll("[data-action]"))
-    if (button.dataset.action.startsWith("skill"))
-      button.textContent = key(button.dataset.action);
-
   const root = $("bindings");
   root.replaceChildren();
   for (const [a, label] of Object.entries(labels)) {
@@ -473,13 +517,18 @@ window.addEventListener("keydown", (e) => {
     e.code === binds.bag &&
     !waiting &&
     !e.target.matches("input,select") &&
-    $("settings").hidden
+    $("settings").hidden &&
+    $("workshop").hidden
   ) {
     e.preventDefault();
     if (!e.repeat) bag();
     return;
   }
   if (e.code === "Escape") {
+    if (!$("workshop").hidden) {
+      $("workshop").hidden = true;
+      return;
+    }
     if (!$("bag").hidden) {
       $("bag").hidden = true;
       return;
@@ -495,7 +544,12 @@ window.addEventListener("keydown", (e) => {
     bind(e.code);
     return;
   }
-  if (!inGame || !$("settings").hidden || e.target.matches("input,select"))
+  if (
+    !inGame ||
+    !$("settings").hidden ||
+    !$("workshop").hidden ||
+    e.target.matches("input,select")
+  )
     return;
   if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
     e.preventDefault();
@@ -507,13 +561,13 @@ window.addEventListener("keyup", (e) => held.delete(e.code));
 window.addEventListener("blur", () => {
   held.clear();
   pressed.clear();
-  touch.clear();
+  tapped.clear();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     held.clear();
     pressed.clear();
-    touch.clear();
+    tapped.clear();
   }
 });
 window.addEventListener("contextmenu", (e) => {
@@ -535,18 +589,9 @@ window.addEventListener("pointerdown", (e) => {
   }
 });
 window.addEventListener("pointerup", (e) => held.delete("Mouse" + e.button));
-for (const b of document.querySelectorAll("[data-action]")) {
-  b.onpointerdown = (e) => {
-    e.preventDefault();
-    b.setPointerCapture(e.pointerId);
-    touch.add(b.dataset.action);
-    initAudio();
-  };
-  b.onpointerup = b.onpointercancel = () => touch.delete(b.dataset.action);
-}
 function tap(action) {
-  touch.add(action);
-  setTimeout(() => touch.delete(action), 140);
+  tapped.add(action);
+  setTimeout(() => tapped.delete(action), 140);
 }
 setInterval(() => {
   if (!inGame || !state) return;
@@ -557,12 +602,13 @@ setInterval(() => {
       state.phase === "playing" &&
       !state.cinematic &&
       $("settings").hidden &&
-      $("bag").hidden;
+      $("bag").hidden &&
+      $("workshop").hidden;
   for (const a of Object.keys(binds))
     i[a] =
       active &&
       (held.has(binds[a]) ||
-        touch.has(a) ||
+        tapped.has(a) ||
         (pressed.get(binds[a]) || 0) > performance.now());
   if (active) {
     i.left ||= held.has("ArrowLeft");
@@ -573,10 +619,6 @@ setInterval(() => {
   i.autoFire = active && !document.hidden && $("auto-fire").checked;
   i.aimX = cam.x + (mouse.x - innerWidth / 2) / scale;
   i.aimY = cam.y + (mouse.y - innerHeight / 2) / scale;
-  if (matchMedia("(pointer:coarse)").matches && state.boss) {
-    i.aimX = state.boss.x;
-    i.aimY = state.boss.y;
-  }
   i.aim = Math.atan2(i.aimY - p.y, i.aimX - p.x);
   send({ type: "input", input: i });
 }, 1000 / 60);
@@ -598,7 +640,7 @@ function updateHud() {
   $("room").textContent = s.roomName + " · " + s.code;
   $("boss-title").textContent = spec.name;
   $("boss-subtitle").textContent =
-    `${spec.title.toUpperCase()} · ${s.stage + 1} / ${BOSSES.length}${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.shielded ? " · SHIELDED" : boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
+    `${spec.title.toUpperCase()} · ${(s.round || 0) + 1} / ${s.bossQueue?.length || 1} · ${DIFFICULTIES[s.difficulty || "normal"].name}${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.shielded ? " · SHIELDED" : boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
   $("boss-hud").style.setProperty("--boss-color", spec.color);
   $("boss-hud").querySelector(".boss-health i").style.width =
     (boss ? Math.max(0, (boss.phaseHp / boss.phaseMaxHp) * 100) : 100) + "%";
@@ -663,11 +705,12 @@ function updateHud() {
     row.querySelector(".bar i").style.width = (q.hp / q.maxHp) * 100 + "%";
   }
   const root = $("abilities"),
-    signature = p.kit + Object.values(binds).join(",");
+    signature =
+      p.kit + JSON.stringify(p.skillSlots) + Object.values(binds).join(",");
   if (signature !== abilitySignature) {
     abilitySignature = signature;
     root.replaceChildren();
-    k.skills.forEach((skill, i) => {
+    equippedSkills(p).forEach((skill, i) => {
       const b = document.createElement("button");
       b.className = "ability";
       const small = document.createElement("small");
@@ -689,7 +732,7 @@ function updateHud() {
     b.querySelector("em").textContent =
       remaining > 0.05 ? remaining.toFixed(1) : "";
     b.querySelector(".recharge").style.width =
-      Math.max(0, 1 - remaining / k.skills[i].cooldown) * 100 + "%";
+      Math.max(0, 1 - remaining / equippedSkills(p)[i].cooldown) * 100 + "%";
     b.style.opacity = remaining > 0 ? ".6" : "1";
   }
   $("ultimate").classList.toggle("ready", p.energy >= 100);
@@ -767,13 +810,22 @@ function updateHud() {
       select.value = p.kit;
     }
     $("start").hidden = s.host !== me;
+    $("room-difficulty").disabled = s.host !== me;
+    $("room-difficulty").value = s.difficulty || "normal";
+    const queueSignature = s.bossQueue.join(",") + "|" + s.host;
+    if ($("room-bosses").dataset.signature !== queueSignature) {
+      $("room-bosses").dataset.signature = queueSignature;
+      renderBossBuilder($("room-bosses"), s.bossQueue, s.host === me, (next) =>
+        send({ type: "configure", bosses: next, difficulty: s.difficulty }),
+      );
+    }
   }
   $("camp").hidden = s.phase !== "camp" || !!s.cinematic;
   if (!$("camp").hidden) {
     $("camp-title").textContent = KITS[spec.id].name + " unlocked.";
     $("camp-copy").textContent = "Choose a moveset for the next fight.";
     $("camp-timer").textContent =
-      `Next: ${BOSSES[s.stage + 1].name} · ${Math.ceil(s.campTime)}s`;
+      `Next: ${KITS[s.bossQueue[(s.round || 0) + 1]].name} · ${Math.ceil(s.campTime)}s`;
     const sig = [...p.unlocks, p.kit].join(",");
     if (sig !== campSignature) {
       campSignature = sig;
@@ -808,7 +860,7 @@ function updateHud() {
     $("result-title").textContent =
       s.phase === "won" ? "All bosses defeated" : "Party defeated";
     $("result-stats").textContent =
-      `${s.stage + 1} bosses reached · ${p.unlocks.length} boss movesets unlocked${s.ascension ? " · ascension " + s.ascension : ""}`;
+      `${(s.round || 0) + 1} bosses reached · ${p.unlocks.length} boss movesets unlocked${s.ascension ? " · ascension " + s.ascension : ""}`;
     $("claim-soul").hidden = !p.unlocks.includes(spec.id);
     $("claim-soul").textContent =
       p.kit === spec.id
@@ -816,11 +868,8 @@ function updateHud() {
         : "EQUIP " + KITS[spec.id].name.toUpperCase();
     $("ascend").hidden = s.phase !== "won" || s.host !== me;
     $("restart").hidden = s.host !== me;
+    $("return-room").hidden = s.host !== me;
   }
-  $("touch").hidden =
-    !matchMedia("(pointer:coarse)").matches ||
-    s.phase !== "playing" ||
-    !!s.cinematic;
   $("help").textContent =
     `WASD MOVE · ${$("auto-fire").checked ? "AUTO ATTACK" : key("attack") + " ATTACK"} · ${key("guard")} GUARD · ${key("dodgeLeft")}/${key("dodgeRight")} DODGE · ${key("skill1")}/${key("skill2")}/${key("skill3")} ABILITIES · ${key("ultimate")} ULTIMATE · ${key("revive")} REVIVE`;
 }
@@ -998,21 +1047,38 @@ function render(now) {
   ctx.fillStyle = "#0d1020";
   ctx.fillRect(0, 0, w, h);
   const s = state,
-    stage = s?.stage || 0,
-    time = s?.time ?? now / 1000,
-    p = s?.players.find((q) => q.id === me);
+    stage = s?.stage ?? BOSSES.findIndex((b) => b.id === selectedBosses[0]),
+    scene = s?.cinematic,
+    sceneProgress = scene
+      ? clamp(
+          1 -
+            (scene.remaining - Math.min(0.06, (now - packetAt) / 1000)) /
+              scene.duration,
+          0,
+          1,
+        )
+      : 0,
+    time =
+      s?.time !== undefined
+        ? s.time + (scene ? sceneProgress * scene.duration : 0)
+        : now / 1000,
+    p = s?.players.find((q) => q.id === me),
+    viewRealm = scene?.realm ?? p?.realm ?? 0;
   scale =
     w < 800
       ? Math.max(0.55, w / 760)
       : clamp(Math.min(w / 1250, h / 850), 0.78, 1.3);
-  const goal =
-    s?.cinematic && s.boss
-      ? { x: s.boss.x, y: s.boss.y - 30 }
-      : p && !p.dead
-        ? { x: p.x, y: p.y - 70 }
-        : s?.boss
-          ? { x: s.boss.x, y: s.boss.y }
-          : { x: CX, y: CY };
+  const goal = scene
+    ? {
+        x: (scene.x || CX) + Math.sin(sceneProgress * Math.PI) * 45,
+        y: (scene.y || CY) - 35 + Math.cos(sceneProgress * Math.PI) * 22,
+      }
+    : p && !p.dead
+      ? { x: p.x, y: p.y - 70 }
+      : s?.boss
+        ? { x: s.boss.x, y: s.boss.y }
+        : { x: CX, y: CY };
+  if (scene) scale *= 1.05 + Math.sin(sceneProgress * Math.PI) * 0.22;
   cam.x += (goal.x - cam.x) * (1 - Math.exp(-9 * dt));
   cam.y += (goal.y - cam.y) * (1 - Math.exp(-9 * dt));
   ctx.save();
@@ -1020,7 +1086,7 @@ function render(now) {
   ctx.scale(scale, scale);
   ctx.translate(-cam.x, -cam.y);
   art.floor(
-    p?.realm === 1 ? 4 : p?.realm === 2 ? 7 : stage,
+    viewRealm === 1 ? 4 : viewRealm === 2 ? 7 : stage,
     time,
     s?.boss?.phase || 1,
     {
@@ -1032,9 +1098,9 @@ function render(now) {
   );
   if (s?.encounter && !s.encounter.solved)
     for (const o of s.encounter.objects)
-      if (o.realm === (p?.realm || 0)) art.objective(o, time, key("revive"));
+      if (o.realm === viewRealm) art.objective(o, time, key("revive"));
   for (const d of s?.deployables || [])
-    if (d.realm === (p?.realm || 0)) {
+    if (d.realm === viewRealm) {
       ctx.save();
       ctx.globalAlpha = 0.65;
       if (d.kind === "flame-wall")
@@ -1066,7 +1132,7 @@ function render(now) {
       }
       ctx.restore();
     }
-  for (const scar of p?.realm ? [] : s?.scars || [])
+  for (const scar of viewRealm ? [] : s?.scars || [])
     if (
       Math.abs(scar.x - cam.x) <
         w / scale / 2 + (scar.length || scar.r || 200) &&
@@ -1074,12 +1140,13 @@ function render(now) {
     )
       drawScar(ctx, art, scar, time);
   for (const z of s?.zones || [])
-    if (!z.done && (z.realm || 0) === (p?.realm || 0))
+    if (!scene && !z.done && (z.realm || 0) === viewRealm)
       art.warning(z, time, `${key("dodgeLeft")} / ${key("dodgeRight")}`);
   for (const f of s?.fields || [])
     if (
+      !scene &&
       !f.done &&
-      (f.realm || 0) === (p?.realm || 0) &&
+      (f.realm || 0) === viewRealm &&
       Math.abs(f.x - cam.x) < w / scale / 2 + f.r &&
       Math.abs(f.y - cam.y) < h / scale / 2 + f.r
     ) {
@@ -1089,29 +1156,29 @@ function render(now) {
       ctx.restore();
     }
   for (const e of s?.adds || [])
-    if ((e.realm || 0) === (p?.realm || 0))
-      art.minion(e, time, BOSSES[stage].color);
+    if ((e.realm || 0) === viewRealm) art.minion(e, time, BOSSES[stage].color);
   const boss = s?.boss || {
-    id: "ember",
+    id: BOSSES[stage].id,
     x: CX + 130,
     y: CY - 80,
     angle: 2,
     phase: 2,
     hp: 1,
   };
-  if (boss.hp > 0 && !p?.realm)
+  if ((boss.hp > 0 || scene?.kind === "victory") && !viewRealm)
     art.boss(
       {
         ...boss,
+        fallen: scene?.kind === "victory" ? sceneProgress : 0,
         x: s ? smooth({ ...boss, id: "boss" }, dt).x : boss.x,
         y: s ? smooth({ ...boss, id: "boss" }, dt).y : boss.y,
       },
       time,
     );
   for (const q of s?.players || []) {
-    if ((q.realm || 0) !== (p?.realm || 0)) continue;
+    if ((q.realm || 0) !== viewRealm) continue;
     const draw = smooth(q, dt);
-    if (q.id === me && !matchMedia("(pointer:coarse)").matches)
+    if (q.id === me)
       draw.aim = Math.atan2(
         cam.y + (mouse.y - h / 2) / scale - draw.y,
         cam.x + (mouse.x - w / 2) / scale - draw.x,
@@ -1132,7 +1199,7 @@ function render(now) {
         art.text(
           q.id === me ? "YOU" : q.name,
           draw.x,
-          draw.y - 69,
+          draw.y - (q.down ? 50 : 69),
           11,
           KITS[q.kit].color,
         );
@@ -1169,13 +1236,15 @@ function render(now) {
         time,
       );
   for (const q of s?.projectiles || []) {
-    if ((q.realm || 0) !== (p?.realm || 0)) continue;
+    if ((q.realm || 0) !== viewRealm) continue;
     if (
       Math.abs(q.x - cam.x) > w / scale / 2 + 65 ||
       Math.abs(q.y - cam.y) > h / scale / 2 + 65
     )
       continue;
-    const lag = Math.min(0.06, (performance.now() - packetAt) / 1000);
+    const lag = scene
+      ? 0
+      : Math.min(0.06, (performance.now() - packetAt) / 1000);
     drawProjectile(ctx, art, q, q.x + q.vx * lag, q.y + q.vy * lag, time);
   }
   for (const a of arcs) {
@@ -1284,6 +1353,7 @@ function render(now) {
   }
   ctx.globalAlpha = 1;
   floats = floats.filter((f) => f.life > 0);
+  if (scene) art.cinematic(scene, sceneProgress);
   ctx.restore();
   if (
     s?.encounter &&
@@ -1383,7 +1453,7 @@ function render(now) {
     s?.phase === "playing" &&
     !s.cinematic &&
     $("settings").hidden &&
-    !matchMedia("(pointer:coarse)").matches
+    $("workshop").hidden
   ) {
     ctx.strokeStyle = KITS[p?.kit || "swordsman"].color;
     ctx.lineWidth = 1.5;
@@ -1396,24 +1466,54 @@ function render(now) {
       ctx.stroke();
     }
   }
+  if (
+    !window.__vignette ||
+    window.__vignette.width !== w ||
+    window.__vignette.height !== h
+  ) {
+    const v = document.createElement("canvas");
+    v.width = w;
+    v.height = h;
+    const vc = v.getContext("2d");
+    const g = vc.createRadialGradient(
+      w * 0.5,
+      h * 0.45,
+      Math.min(w, h) * 0.15,
+      w * 0.5,
+      h * 0.45,
+      Math.max(w, h) * 0.68,
+    );
+    g.addColorStop(0, "#050b1200");
+    g.addColorStop(1, "#050b1266");
+    vc.fillStyle = g;
+    vc.fillRect(0, 0, w, h);
+    window.__vignette = v;
+  }
+  ctx.drawImage(window.__vignette, 0, 0, w, h);
   if (s?.cinematic) {
     const c = s.cinematic,
-      alpha = Math.min(1, (c.duration - c.remaining) * 2, c.remaining * 2),
+      alpha = Math.min(1, (c.duration - c.remaining) * 5, c.remaining * 5),
       bar = Math.min(90, h * 0.13);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#090e1af8";
     ctx.fillRect(0, 0, w, bar);
     ctx.fillRect(0, h - bar, w, bar);
+    const captionY = h - bar - 54;
+    const shade = ctx.createLinearGradient(0, captionY - 65, 0, h - bar);
+    shade.addColorStop(0, "#09111b00");
+    shade.addColorStop(1, "#09111bc0");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, captionY - 65, w, 120);
     art.text(
-      c.title,
+      c.title.toUpperCase(),
       w / 2,
-      h * 0.73,
+      captionY,
       Math.min(38, w / 24),
-      "#efcce9",
+      c.color || "#efcce9",
       "Georgia",
     );
-    art.text(c.subtitle, w / 2, h * 0.73 + 31, Math.min(13, w / 40), "#bdb4cf");
+    art.text(c.subtitle, w / 2, captionY + 29, Math.min(13, w / 40), "#bdb4cf");
     ctx.restore();
   }
   if (now > toastUntil) $("toast").textContent = "";
@@ -1422,3 +1522,213 @@ function render(now) {
 requestAnimationFrame(render);
 
 renderBindings();
+
+function bossThumbnail(id) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 96;
+  canvas.height = 92;
+  const c = canvas.getContext("2d");
+  c.translate(48, 52);
+  c.scale(0.31, 0.31);
+  createArt(c).boss({ id, x: 0, y: 0, angle: 0.4, phase: 1, hp: 1 }, 0);
+  return canvas;
+}
+function renderBossBuilder(root, queue, editable, onChange) {
+  root.replaceChildren();
+  const tools = document.createElement("div");
+  tools.className = "boss-tools";
+  for (const [label, next] of [
+    ["All bosses", () => shuffleBosses()],
+    ["Shuffle order", () => shuffleBosses(queue)],
+  ]) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.disabled = !editable;
+    b.onclick = () => onChange(next());
+    tools.append(b);
+  }
+  root.append(tools);
+  const library = document.createElement("div");
+  library.className = "boss-library";
+  for (const boss of BOSSES) {
+    const card = document.createElement("div");
+    card.className =
+      "boss-choice" + (queue.includes(boss.id) ? " selected" : "");
+    card.style.setProperty("--boss-color", boss.color);
+    const select = document.createElement("button");
+    select.className = "boss-card";
+    select.dataset.boss = boss.id;
+    select.disabled = !editable;
+    select.title = "Choose " + KITS[boss.id].name + " as a single fight";
+    const name = document.createElement("span");
+    name.textContent = KITS[boss.id].name;
+    select.append(bossThumbnail(boss.id), name);
+    select.onclick = () => onChange([boss.id]);
+    const toggle = document.createElement("button");
+    toggle.className = "boss-add";
+    toggle.dataset.add = boss.id;
+    toggle.textContent = queue.includes(boss.id) ? "−" : "+";
+    toggle.disabled = !editable || (queue.length === 1 && queue[0] === boss.id);
+    toggle.setAttribute(
+      "aria-label",
+      (queue.includes(boss.id) ? "Remove " : "Add ") + KITS[boss.id].name,
+    );
+    toggle.onclick = () =>
+      onChange(
+        queue.includes(boss.id)
+          ? queue.filter((id) => id !== boss.id)
+          : [...queue, boss.id],
+      );
+    card.append(select, toggle);
+    library.append(card);
+  }
+  root.append(library);
+  const list = document.createElement("ol");
+  list.className = "boss-order";
+  queue.forEach((id, i) => {
+    const row = document.createElement("li"),
+      name = document.createElement("span");
+    name.textContent = `${i + 1}. ${KITS[id].name}`;
+    row.append(name);
+    for (const [label, offset] of [
+      ["↑", -1],
+      ["↓", 1],
+    ]) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.dataset.shift = String(offset);
+      b.dataset.boss = id;
+      b.disabled = !editable || i + offset < 0 || i + offset >= queue.length;
+      b.setAttribute(
+        "aria-label",
+        (offset < 0 ? "Move earlier: " : "Move later: ") + KITS[id].name,
+      );
+      b.onclick = () => {
+        const next = [...queue];
+        [next[i], next[i + offset]] = [next[i + offset], next[i]];
+        onChange(next);
+      };
+      row.append(b);
+    }
+    list.append(row);
+  });
+  root.append(list);
+}
+function renderCreateBosses() {
+  $("create-boss-summary").textContent =
+    selectedBosses.length === 1
+      ? KITS[selectedBosses[0]].name + " · choose boss"
+      : selectedBosses.length + " bosses · edit lineup";
+  renderBossBuilder($("create-bosses"), selectedBosses, true, (next) => {
+    selectedBosses = next;
+    save();
+    renderCreateBosses();
+  });
+}
+renderCreateBosses();
+function renderWorkshop() {
+  const select = $("workshop-kit"),
+    previous = select.value || selectedKit;
+  const owned = [
+    ...DEFAULT_KITS,
+    ...(state?.players.find((p) => p.id === me)?.unlocks || profileUnlocks),
+  ];
+  select.replaceChildren();
+  for (const id of owned) {
+    const o = document.createElement("option");
+    o.value = id;
+    o.textContent = KITS[id].name;
+    select.append(o);
+  }
+  select.value = owned.includes(previous) ? previous : owned[0];
+  const kit = select.value,
+    k = KITS[kit],
+    levels = profile.upgrades?.[kit] || {};
+  const locked = inGame && state?.phase === "playing";
+  $("workshop-coins").textContent = (profile.coins || 0) + " COINS";
+  $("workshop-feedback").textContent = locked
+    ? "Loadout locked during combat."
+    : "Stats: damage +8%, health +12%, speed +4% per level. Maximum level 3.";
+  const stats = $("workshop-stats");
+  stats.replaceChildren();
+  for (const [stat, spec] of Object.entries(UPGRADE_STATS)) {
+    const level = levels[stat] || 0,
+      cost = 75 * (level + 1),
+      row = document.createElement("div");
+    row.className = "upgrade-stat";
+    const label = document.createElement("div");
+    label.textContent = spec.name;
+    const value = document.createElement("small");
+    value.textContent = `LEVEL ${level}/3 · +${Math.round(level * spec.step * 100)}%`;
+    label.append(value);
+    const b = document.createElement("button");
+    b.dataset.stat = stat;
+    b.textContent = level >= 3 ? "MAX" : "+ · " + cost;
+    b.disabled = locked || level >= 3 || (profile.coins || 0) < cost;
+    b.onclick = () => send({ type: "upgrade", kit, stat });
+    row.append(label, b);
+    stats.append(row);
+  }
+  const moves = $("workshop-moves");
+  moves.replaceChildren();
+  for (const move of ALTERNATE_MOVES[kit]) {
+    const row = document.createElement("div");
+    row.className = "alternate-move";
+    const label = document.createElement("div"),
+      title = document.createElement("b"),
+      desc = document.createElement("p");
+    title.textContent = move.name;
+    desc.textContent = move.description;
+    label.append(title, desc);
+    const owned = profile.moves?.[kit]?.includes(move.id),
+      buy = document.createElement("button");
+    buy.textContent = owned ? "UNLOCKED" : "UNLOCK · 100";
+    buy.dataset.move = move.id;
+    buy.disabled = locked || owned || (profile.coins || 0) < 100;
+    buy.onclick = () => send({ type: "unlockMove", kit, move: move.id });
+    row.append(label, buy);
+    moves.append(row);
+  }
+  const slots = $("workshop-slots");
+  slots.replaceChildren();
+  const equipped = profile.loadouts?.[kit] || [null, null, null];
+  for (let i = 0; i < 3; i++) {
+    const label = document.createElement("label");
+    label.textContent = key("skill" + (i + 1));
+    const slot = document.createElement("select");
+    slot.dataset.slot = String(i);
+    slot.disabled = locked;
+    const base = document.createElement("option");
+    base.value = "";
+    base.textContent = k.skills[i].name + " · default";
+    slot.append(base);
+    for (const move of ALTERNATE_MOVES[kit])
+      if (profile.moves?.[kit]?.includes(move.id)) {
+        const o = document.createElement("option");
+        o.value = move.id;
+        o.textContent = move.name;
+        o.disabled = equipped.includes(move.id) && equipped[i] !== move.id;
+        slot.append(o);
+      }
+    slot.value = equipped[i] || "";
+    slot.onchange = () => {
+      const next = [...equipped];
+      next[i] = slot.value || null;
+      send({ type: "loadout", kit, slots: next });
+    };
+    label.append(slot);
+    slots.append(label);
+  }
+}
+for (const id of ["menu-workshop", "room-workshop", "camp-workshop"])
+  $(id).onclick = () => {
+    held.clear();
+    pressed.clear();
+    tapped.clear();
+    $("workshop").hidden = false;
+    renderWorkshop();
+  };
+$("workshop-close").onclick = () => {
+  $("workshop").hidden = true;
+};
+$("workshop-kit").onchange = renderWorkshop;

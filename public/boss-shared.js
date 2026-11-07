@@ -672,3 +672,125 @@ ARENAS.push(
     hazards: [],
   },
 );
+
+export function bossSelection(value) {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(
+      value.filter(
+        (id) => typeof id === "string" && BOSSES.some((b) => b.id === id),
+      ),
+    ),
+  ].slice(0, BOSSES.length);
+}
+export function shuffleBosses(
+  ids = BOSSES.map((b) => b.id),
+  random = Math.random,
+) {
+  const result = bossSelection(ids);
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+export const BOSS_ULTIMATES = {
+  ember: "Furnace collapse",
+  frost: "Absolute zero",
+  storm: "Reactor overload",
+  eclipse: "Rift collapse",
+  thorn: "Strangling canopy",
+  iron: "Siege barrage",
+  tide: "Deepwater surge",
+  sand: "False sun",
+};
+
+export const DIFFICULTIES = {
+  easy: {
+    name: "Easy",
+    hp: 0.8,
+    damage: 0.65,
+    cadence: 1.25,
+    warning: 1.2,
+    reward: 80,
+  },
+  normal: {
+    name: "Normal",
+    hp: 1,
+    damage: 0.85,
+    cadence: 1.1,
+    warning: 1.05,
+    reward: 100,
+  },
+  hard: {
+    name: "Hard",
+    hp: 1.2,
+    damage: 1.15,
+    cadence: 0.9,
+    warning: 0.9,
+    reward: 130,
+  },
+};
+export const UPGRADE_STATS = {
+  power: { name: "Damage", step: 0.08 },
+  vitality: { name: "Health", step: 0.12 },
+  agility: { name: "Speed", step: 0.04 },
+};
+export const ALTERNATE_MOVES = {
+  swordsman: [
+    skill("Grapple cut", 8, "Dash toward your aim and strike nearby foes."),
+    skill("Parry stance", 10, "Return incoming boss damage for two seconds."),
+  ],
+  magician: [
+    skill("Arcane sentry", 12, "Place a magic sentry at the cursor."),
+    skill("Phase wall", 10, "Place a projectile-blocking barrier."),
+  ],
+  defender: [
+    skill("Shield throw", 7, "Throw a piercing shield that returns."),
+    skill("Rescue dash", 10, "Dash toward your aim and protect nearby allies."),
+  ],
+  ember: [
+    skill("Fire trap", 8, "A proximity trap erupts when an enemy approaches."),
+    skill("Backdraft", 11, "Pull enemies together and ignite the cursor."),
+  ],
+  frost: [
+    skill("Ice snare", 8, "Snare an enemy in a freezing trap."),
+    skill("Frozen step", 9, "Blink and leave ice spikes behind."),
+  ],
+  storm: [
+    skill("Rail bolt", 8, "A fast narrow shot pierces enemies."),
+    skill("Pulse grenade", 10, "A delayed lightning blast at the cursor."),
+  ],
+  eclipse: [
+    skill("Exchange", 10, "Swap places with an enemy under the cursor."),
+    skill("Rift trap", 12, "A pulling field with a delayed detonation."),
+  ],
+  thorn: [
+    skill("Bloom", 12, "Grow a small healing pool."),
+    skill("Thorn volley", 8, "Throw three piercing thorns toward your aim."),
+  ],
+  iron: [
+    skill("Magnetic pull", 10, "Pull nearby enemies toward the cursor."),
+    skill("Mortar", 12, "Launch a delayed shell at the cursor."),
+  ],
+  tide: [
+    skill("Reef wall", 10, "Raise a wall that blocks projectiles."),
+    skill("Surge", 9, "Gain speed and a small shield."),
+  ],
+  sand: [
+    skill("Ambush", 10, "Place a firing decoy and a nearby trap."),
+    skill(
+      "Glass crossfire",
+      9,
+      "Launch crossing glass lances from the cursor.",
+    ),
+  ],
+};
+for (const [kit, moves] of Object.entries(ALTERNATE_MOVES))
+  moves.forEach((move, i) => (move.id = kit + "-alt-" + i));
+export function equippedSkills(p) {
+  return KITS[p.kit].skills.map(
+    (base, i) =>
+      ALTERNATE_MOVES[p.kit]?.find((m) => m.id === p.skillSlots?.[i]) || base,
+  );
+}

@@ -1,3 +1,14 @@
+# 15.0.0 — Rooms, cinematics and moveset progression
+
+- Replace fixed campaign entry with waiting room lobbies, host-selected single bosses or ordered lineups, shuffle/reorder controls, and return-to-room flow.
+- Randomize boss attack choices while avoiding their two most recent patterns.
+- Add Easy/Normal/Hard room difficulty and soften Normal damage and timing.
+- Add saved coins, three simple stat upgrades per moveset, 22 alternate moves, and three configurable ability slots; migrate older saves.
+- Add shared, simulation-pausing objective, shield-break, stage, boss-ultimate, intro, victory, and defeat cinematics with themed effects and camera moves.
+- Replace fallen blobs with articulated class-specific bodies, fall/breathing animation, and dropped weapons.
+- Add cached arena lighting and vignette; remove the dedicated touch/mobile control panel and automatic touch aiming.
+- Add host-permission, room progression, random-pattern, difficulty, cinematic-pause, purchase, persistence, stat-scaling, and model/effects regressions.
+
 # 14.1.0 — Directional dodges and boss pressure
 
 - Bind left/right dodges to Q/E and abilities to 1/2/3; migrate old defaults while preserving custom controls.

@@ -100,6 +100,26 @@ export class Encounter {
     if (o.done) return;
     o.done = true;
     this.count++;
+    a.startScene(
+      "objective",
+      {
+        title:
+          {
+            vent: "VENT CLOSED",
+            "ice-lock": "CRYSTAL LOCK BROKEN",
+            relay: "RELAY CHARGED",
+            "root-heart": "ROOT DESTROYED",
+            anchor: "ANCHOR BROKEN",
+            drain: "DRAIN OPEN",
+            seal: "TRUE SEAL BROKEN",
+          }[o.kind] || "OBJECTIVE COMPLETE",
+        subtitle: `${this.count} / ${this.required}`,
+        x: o.x,
+        y: o.y,
+        realm: o.realm,
+      },
+      1.1,
+    );
     a.emit("objective", {
       x: o.x,
       y: o.y,
@@ -108,6 +128,7 @@ export class Encounter {
     });
   }
   expose(a) {
+    if (this.solved) return;
     this.solved = true;
     a.boss.shielded = false;
     for (const p of a.players.values()) {
@@ -119,6 +140,16 @@ export class Encounter {
       }
       p.carried = 0;
     }
+    a.startScene(
+      "shield",
+      {
+        title: "SHIELD BROKEN",
+        subtitle: "The boss is exposed.",
+        x: a.boss.x,
+        y: a.boss.y,
+      },
+      2.1,
+    );
     a.emit("shieldbreak", {
       x: a.boss.x,
       y: a.boss.y,
@@ -242,6 +273,17 @@ export class Encounter {
         if (o.kind === "rift-crystal") {
           o.done = true;
           p.carried = (p.carried || 0) + 1;
+          a.startScene(
+            "objective",
+            {
+              title: "RIFT CRYSTAL RECOVERED",
+              subtitle: "Return through the portal.",
+              x: o.x,
+              y: o.y,
+              realm: o.realm,
+            },
+            0.9,
+          );
         }
         if (o.kind === "burning-seed" && interacting && !p.carried)
           p.carried = 1;

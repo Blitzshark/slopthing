@@ -660,42 +660,6 @@ h2 {
   color: #9b94ac;
   letter-spacing: 0.5px;
 }
-#touch {
-  position: fixed;
-  left: 10px;
-  right: 10px;
-  bottom: 12px;
-  display: flex;
-  justify-content: space-between;
-  pointer-events: none;
-  z-index: 3;
-}
-#touch button {
-  pointer-events: auto;
-  background: #20263de8;
-  padding: 14px;
-  touch-action: none;
-  user-select: none;
-}
-.dpad {
-  text-align: center;
-}
-.dpad > button {
-  margin-bottom: 4px;
-}
-.dpad > div {
-  display: flex;
-  gap: 4px;
-}
-.touch-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-.touch-actions button {
-  font-size: 8px;
-  padding: 10px !important;
-}
 body.cinematic #hud {
   opacity: 0;
 }
@@ -853,31 +817,7 @@ body.cinematic #hud * {
     letter-spacing: 0.5px;
   }
 }
-@media (pointer: coarse) {
-  #abilities {
-    bottom: 155px;
-  }
-  #ultimate {
-    bottom: 225px;
-  }
-  #help {
-    display: none;
-  }
-  #crew {
-    top: 190px;
-    bottom: auto;
-  }
-  #prompt {
-    bottom: 265px;
-  }
-  #combat-status {
-    top: 190px;
-    bottom: auto;
-  }
-  #touch {
-    align-items: end;
-  }
-}
+
 @media (max-height: 740px) and (min-width: 801px) {
   #menu {
     padding: 15px 5vw;
@@ -1156,23 +1096,6 @@ body.cinematic #hud * {
     gap: 6px;
   }
 }
-@media (pointer: coarse) {
-  #abilities {
-    bottom: 145px;
-  }
-  #ultimate {
-    bottom: 201px;
-  }
-  #prompt {
-    bottom: 230px;
-  }
-  #help {
-    display: none;
-  }
-  .top #bag-button {
-    pointer-events: auto;
-  }
-}
 
 .soul-portrait {
   display: block !important;
@@ -1326,14 +1249,235 @@ body.cinematic #hud * {
     bottom: 109px;
   }
 }
-@media (pointer: coarse) {
-  #stamina-meter {
-    bottom: 224px;
+
+.boss-builder {
+  margin: 12px 0;
+  border: 1px solid #8a9ba32e;
+  border-radius: 8px;
+  padding: 10px;
+}
+.boss-builder summary {
+  cursor: pointer;
+  font-size: 10px;
+  color: #d3dccd;
+}
+.boss-tools {
+  display: flex;
+  gap: 7px;
+  margin: 10px 0;
+}
+.boss-tools button {
+  font-size: 8px;
+  padding: 7px 9px;
+}
+.boss-library {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+#create-bosses .boss-library {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.boss-choice {
+  position: relative;
+  border: 1px solid #77889530;
+  border-radius: 8px;
+  background: #10192780;
+  overflow: hidden;
+}
+.boss-choice.selected {
+  border-color: var(--boss-color);
+  background: #3b465345;
+}
+.boss-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 4px 4px 9px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  letter-spacing: 0;
+}
+.boss-card canvas {
+  position: static;
+  inset: auto;
+  width: 76px;
+  height: 72px;
+  max-width: 100%;
+}
+.boss-card span {
+  float: none;
+  white-space: normal;
+  font-size: 9px;
+}
+.boss-add {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  font-size: 14px;
+  padding: 2px 7px;
+}
+.boss-order {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.boss-order li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: #111924;
+  font-size: 10px;
+  border-radius: 4px;
+}
+.boss-order span {
+  flex: 1;
+}
+.boss-order button {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+#party-screen > .party-card {
+  width: min(1060px, 95vw);
+  max-width: 1060px;
+  max-height: 91vh;
+  overflow: auto;
+  text-align: left;
+}
+.room-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 25px;
+  margin: 15px 0;
+}
+.room-boss-panel h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.room-boss-panel p {
+  font-size: 11px;
+  color: #abb9c5;
+}
+.room-crew {
+  border-right: 1px solid #a7b4c52a;
+  padding-right: 20px;
+}
+.room-crew select,
+#create-difficulty {
+  width: 100%;
+  margin-top: 6px;
+}
+#room-workshop {
+  width: 100%;
+  margin-top: 12px;
+}
+.workshop-panel {
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  background: linear-gradient(130deg, #1b2634, #111721);
+  border: 1px solid #a2b6bd55;
+  padding: 28px;
+  border-radius: 12px;
+  box-shadow: 0 25px 90px #0009;
+}
+.workshop-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.workshop-heading h2 {
+  margin: 10px 0;
+}
+.workshop-heading span {
+  color: #d6c28b;
+  font-size: 12px;
+}
+.workshop-panel p,
+#workshop-feedback {
+  font-size: 11px;
+  color: #aab8c5;
+  line-height: 1.5;
+}
+.workshop-panel select {
+  width: 100%;
+  margin-top: 6px;
+}
+#workshop-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+.upgrade-stat {
+  padding: 13px;
+  background: #111a26;
+  border: 1px solid #758a9d44;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.upgrade-stat small {
+  display: block;
+  font-size: 8px;
+  margin: 6px 0 12px;
+  color: #b5c3ce;
+}
+.upgrade-stat button {
+  width: 100%;
+  font-size: 9px;
+  padding: 9px;
+}
+.alternate-move {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 13px;
+  border-bottom: 1px solid #74869833;
+}
+.alternate-move b {
+  font-size: 12px;
+}
+.alternate-move p {
+  margin: 5px 0;
+}
+.alternate-move button {
+  min-width: 115px;
+}
+#workshop-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+#workshop-close {
+  margin-top: 18px;
+}
+body.cinematic #abilities,
+body.cinematic #help,
+body.cinematic #encounter-status,
+body.cinematic #stamina-meter,
+body.cinematic #ultimate,
+body.cinematic #prompt,
+body.cinematic #attack-warning {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .room-layout {
+    grid-template-columns: 1fr;
   }
-  #prompt {
-    bottom: 246px;
+  .room-crew {
+    border-right: 0;
+    border-bottom: 1px solid #a7b4c52a;
+    padding: 0 0 15px;
   }
-  #encounter-status {
-    bottom: 275px;
+  .boss-library {
+    grid-template-columns: repeat(4, 1fr);
   }
 }

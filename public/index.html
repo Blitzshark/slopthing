@@ -38,10 +38,8 @@
             autocomplete="nickname"
         /></label>
         <div id="colors"></div>
-        <button id="play" class="primary">
-          QUICK CHALLENGE <span>→</span>
-        </button>
-        <div class="separator">OR ASSEMBLE A PARTY</div>
+        <button id="play" class="primary">FIND A ROOM <span>→</span></button>
+        <div class="separator">CREATE A ROOM</div>
         <div class="row">
           <input
             id="room-name"
@@ -66,7 +64,18 @@
             bots</label
           >
         </div>
-        <button id="create">CREATE PARTY <span>+</span></button>
+        <label
+          >DIFFICULTY<select id="create-difficulty">
+            <option value="easy">Easy</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Hard</option>
+          </select></label
+        >
+        <details class="boss-builder">
+          <summary id="create-boss-summary">Choose bosses</summary>
+          <div id="create-bosses"></div>
+        </details>
+        <button id="create">CREATE ROOM <span>+</span></button>
         <div class="row">
           <input
             id="code"
@@ -75,8 +84,9 @@
             aria-label="Invite code"
           /><button id="join">JOIN</button>
         </div>
-        <button id="browse" class="quiet">BROWSE PUBLIC PARTIES</button>
+        <button id="browse" class="quiet">BROWSE PUBLIC ROOMS</button>
         <div id="rooms"></div>
+        <button id="menu-workshop" class="quiet">UPGRADES & MOVES</button>
         <button id="menu-bag" class="quiet">MOVESET BAG</button>
         <button id="settings-open" class="quiet">KEYBINDS & EFFECTS</button>
         <div id="status" role="status">Connecting…</div>
@@ -114,16 +124,33 @@
     </div>
     <section id="party-screen" class="overlay" hidden>
       <div class="party-card">
-        <div class="eyebrow">YOUR PARTY</div>
+        <div class="eyebrow">ROOM LOBBY</div>
         <h2 id="party-name"></h2>
         <p id="invite"></p>
-        <div id="party-players"></div>
-        <label
-          >YOUR MOVESET<select
-            id="party-kit"
-            aria-label="Party moveset"
-          ></select
-        ></label>
+        <div class="room-layout">
+          <div class="room-crew">
+            <div id="party-players"></div>
+            <label
+              >YOUR MOVESET<select
+                id="party-kit"
+                aria-label="Party moveset"
+              ></select
+            ></label>
+            <label
+              >DIFFICULTY<select id="room-difficulty">
+                <option value="easy">Easy</option>
+                <option value="normal">Normal</option>
+                <option value="hard">Hard</option>
+              </select></label
+            >
+            <button id="room-workshop">UPGRADES & MOVES</button>
+          </div>
+          <div class="room-boss-panel">
+            <h3>Boss lineup</h3>
+            <p>Choose one boss, or add several and change their order.</p>
+            <div id="room-bosses"></div>
+          </div>
+        </div>
         <button id="start" class="primary">ENTER THE ARENA →</button
         ><button id="party-leave">RETURN TO MENU</button>
       </div>
@@ -135,6 +162,7 @@
         <p id="camp-copy"></p>
         <div id="loadout-picker"></div>
         <p id="camp-timer"></p>
+        <button id="camp-workshop">UPGRADES & MOVES</button>
         <button id="ready" class="primary">READY FOR THE NEXT BOSS →</button>
       </div>
     </section>
@@ -145,6 +173,7 @@
         <p id="result-stats"></p>
         <button id="claim-soul" class="primary">EQUIP UNLOCKED MOVESET</button>
         <button id="ascend" class="primary">ASCEND · STRONGER BOSSES</button
+        ><button id="return-room" class="primary">RETURN TO ROOM</button
         ><button id="restart">RESTART THE CHALLENGE</button
         ><button id="result-leave">RETURN TO MENU</button>
       </div>
@@ -156,10 +185,30 @@
         <p id="bag-status"></p>
         <div id="bag-cards"></div>
         <p class="bag-note">
-          Combat continues while the bag is open. Swapping preserves your
-          current health and ultimate charge.
+          Combat continues while the bag is open. Change your moveset between
+          fights.
         </p>
         <button id="bag-close" class="primary">BACK TO THE FIGHT</button>
+      </div>
+    </section>
+    <section id="workshop" class="overlay" hidden>
+      <div class="workshop-panel">
+        <div class="eyebrow">MOVESET UPGRADES</div>
+        <div class="workshop-heading">
+          <h2>Upgrades & moves</h2>
+          <span id="workshop-coins"></span>
+        </div>
+        <p>
+          Earn coins by defeating bosses. All changes apply when you next spawn.
+        </p>
+        <label>MOVESET<select id="workshop-kit"></select></label>
+        <div id="workshop-stats"></div>
+        <h3>Alternate moves</h3>
+        <div id="workshop-moves"></div>
+        <h3>Equipped abilities</h3>
+        <div id="workshop-slots"></div>
+        <div id="workshop-feedback" role="status"></div>
+        <button id="workshop-close" class="primary">DONE</button>
       </div>
     </section>
     <section id="settings" class="overlay" hidden>
@@ -182,27 +231,6 @@
         ><button id="settings-close" class="primary">DONE</button>
       </div>
     </section>
-    <div id="touch" hidden>
-      <div class="dpad">
-        <button data-action="up">▲</button>
-        <div>
-          <button data-action="left">◀</button
-          ><button data-action="down">▼</button
-          ><button data-action="right">▶</button>
-        </div>
-      </div>
-      <div class="touch-actions">
-        <button data-action="attack">HIT</button
-        ><button data-action="dodgeLeft">◀ DODGE</button
-        ><button data-action="dodgeRight">DODGE ▶</button
-        ><button data-action="guard">BLOCK</button
-        ><button data-action="skill1">1</button
-        ><button data-action="skill2">2</button
-        ><button data-action="skill3">3</button
-        ><button data-action="ultimate">ULT</button
-        ><button data-action="revive">REVIVE</button>
-      </div>
-    </div>
     <script type="module" src="/game.js"></script>
   </body>
 </html>

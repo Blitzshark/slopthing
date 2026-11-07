@@ -1,3 +1,8 @@
+# 13.3.1 — Mouse-aimed automatic attacks
+
+- Fire automatic basic attacks toward the cursor instead of locking onto nearby enemies.
+- Preserve manual abilities, attack timing, and the automatic-fire setting.
+
 # 13.3.0 — Freeze fix and automatic attacks
 
 - Fix expiring arcane impacts producing negative Canvas radii and stopping the render loop; clamp effect progress and skip expired rings/slashes.

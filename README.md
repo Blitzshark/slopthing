@@ -41,7 +41,7 @@ The compact HUD shows party health at the top left and a numbered, named boss st
 
 The floor is cached and cropped to the viewport rather than rebuilt every frame. Offscreen effects are culled, particle counts and pixel density are capped, and enhanced effects are opt-in. HUD updates are throttled and shared snapshots are serialized once per room with fresh events only. Companion bots deal 42% of human damage, attack less often, and make decisions on a slower cadence.
 
-Basic attacks fire automatically at the nearest enemy in range by default. Guarding, reviving, menus, and hidden tabs suppress automatic fire. Holding the attack control overrides targeting with the cursor. Disable automatic basic attacks in Settings for manual-only play. Abilities and ultimates still require their assigned keys.
+Basic attacks fire automatically toward the mouse by default, without enemy lock-on. Guarding, reviving, menus, and hidden tabs suppress automatic fire. The attack control uses the same mouse aim when automatic attacks are disabled. Disable automatic basic attacks in Settings for manual-only play. Abilities and ultimates still require their assigned keys.
 
 All offensive aimed skills use mouse direction or the clamped cursor target. Directional strikes and blinks follow the mouse angle; ground skills land toward the mouse up to their cast range. Self-protection and party-wide shields retain their support behavior. Touch devices aim at the boss.
 

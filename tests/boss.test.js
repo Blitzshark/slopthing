@@ -498,7 +498,7 @@ test("long boss encounters expose a named health pool for each stage", () => {
   assert.ok(a.boss.phaseHp > 0 && a.boss.phaseHp <= a.boss.phaseMaxHp);
 });
 
-test("automatic basics acquire nearby enemies but preserve the cursor for abilities", () => {
+test("automatic basics follow the mouse even when an enemy is in the opposite direction", () => {
   const [a, p] = solo("magician");
   p.x = a.boss.x - 400;
   p.y = a.boss.y;
@@ -510,7 +510,8 @@ test("automatic basics acquire nearby enemies but preserve the cursor for abilit
   });
   a.step(1 / 60);
   const shot = a.projectiles.find((q) => q.owner === p.id);
-  assert.ok(shot && shot.vx > 0);
+  assert.ok(shot && shot.vx < 0);
+  assert.ok(Math.abs(shot.vy) < 0.001);
   assert.equal(p.aim, Math.PI);
   assert.equal(p.input.aimX, p.x - 300);
 });

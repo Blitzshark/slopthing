@@ -1,111 +1,80 @@
 import {
-  WEAPONS,
+  W,
+  H,
+  CX,
+  CY,
+  KITS,
+  DEFAULT_KITS,
+  BOSSES,
+  ATTACK_NAMES,
   COLORS,
-  STAGES,
-  POWERS,
-  UPGRADES,
-  TASKS,
-  TRACK_Y,
   clamp,
   randomSource,
-  makeWorld,
   cleanInput,
-  segmentHit,
-  onTrain,
-} from "./public/rail-shared.js";
-const botNames = ["Ada", "Silas", "June", "Otis", "Ruth", "Milo"];
+  confine,
+  zoneContains,
+} from "./public/boss-shared.js";
+const botNames = ["Aster", "Vale", "Rune", "Iris", "Ash", "Nova"];
 export class Arena {
   constructor({
     slots = 4,
     botFill = true,
     seed = (Math.random() * 2 ** 31) | 0,
     waiting = false,
+    onUnlock = () => {},
   } = {}) {
     this.slots = clamp(Number(slots) || 4, 1, 6);
     this.botFill = botFill;
+    this.random = randomSource(seed);
     this.players = new Map();
-    this.seed = seed;
+    this.onUnlock = onUnlock;
+    this.time = 0;
     this.serial = 0;
     this.events = [];
-    this.time = 0;
+    this.ascension = 0;
     this.reset(waiting);
     this.fillBots();
+    if (!waiting && !this.boss) this.beginBoss();
   }
   emit(type, data = {}) {
-    this.events.push({ type, id: ++this.serial, ...data });
-    if (this.events.length > 45) this.events.shift();
+    this.events.push({ id: ++this.serial, type, ...data });
+    if (this.events.length > 55) this.events.shift();
   }
   reset(waiting = false) {
-    this.seed = (this.seed + 7919) >>> 0;
-    this.random = randomSource(this.seed);
-    this.world = makeWorld(this.seed);
-    this.train = {
-      x: 850,
-      hp: 650,
-      maxHp: 650,
-      fuel: 100,
-      moving: true,
-      fire: 0,
-    };
-    this.phase = waiting ? "lobby" : "playing";
-    this.cinematic = null;
     this.stage = 0;
-    this.stageTime = 0;
-    this.stageMode = "waves";
-    this.enemies = [];
-    this.bullets = [];
+    this.phase = waiting ? "lobby" : "playing";
+    this.boss = null;
     this.zones = [];
-    this.items = [];
-    this.tasks = [];
+    this.projectiles = [];
+    this.fields = [];
+    this.adds = [];
+    this.cinematic = null;
     this.kills = 0;
-    this.cash = 0;
-    this.completedTasks = 0;
-    this.nextWave = 3;
-    this.nextTask = 12;
-    this.nextPower = 16;
-    this.nextEvent = 22;
-    this.eventTitle = "";
-    this.eventUntil = 0;
-    this.weather = "clear";
-    this.weatherUntil = 0;
-    this.upgrades = [];
-    this.upgradeChoices = [];
-    this.votes = {};
-    this.mods = { damage: 1, health: 100, shield: 0, deadline: 0, kits: 2 };
+    this.ready = [];
+    this.battleTime = 0;
     for (const p of this.players.values()) this.spawn(p);
-    this.emit("reset");
+    if (!waiting && this.players.size) this.beginBoss();
   }
   start() {
     if (this.phase === "lobby") {
       this.phase = "playing";
-      this.intro();
+      this.beginBoss();
     }
   }
-  intro() {
-    this.cutscene(
-      "IRONBOUND",
-      "Three crossings. One train. Keep each other alive.",
-      this.train.x - 100,
-      650,
-      3,
-    );
-  }
-  cutscene(title, subtitle, x, y, duration = 3.5) {
-    this.cinematic = { title, subtitle, x, y, remaining: duration, duration };
-    this.emit("cinematic", { title });
-  }
-  addPlayer(id, name = "Gunner", color = COLORS[0], bot = false) {
+  addPlayer(id, name = "Challenger", color = COLORS[0], bot = false) {
     const p = {
       id,
       name:
         typeof name === "string"
-          ? name.replace(/[<>\x00-\x1f]/g, "").slice(0, 18) || "Gunner"
-          : "Gunner",
+          ? name.replace(/[<>\x00-\x1f]/g, "").slice(0, 18) || "Challenger"
+          : "Challenger",
       color:
-        typeof color === "string" && /^#[\da-f]{6}$/i.test(color)
+        typeof color === "string" && /^#[a-f\d]{6}$/i.test(color)
           ? color
           : COLORS[this.players.size % 6],
       bot,
+      kit: DEFAULT_KITS[this.players.size % 3],
+      unlocks: [],
       input: cleanInput(),
       last: cleanInput(),
     };
@@ -114,29 +83,29 @@ export class Arena {
     return p;
   }
   spawn(p) {
-    const i = [...this.players.keys()].indexOf(p.id);
+    const i = [...this.players.keys()].indexOf(p.id),
+      a = (i - 2.5) * 0.35;
+    p.x = CX + Math.sin(a) * 330;
+    p.y = CY + 230 + Math.cos(a) * 30;
+    const k = KITS[p.kit];
     Object.assign(p, {
-      x: this.train.x - 300 + i * 75,
-      y: TRACK_Y + (i % 2 ? 25 : -20),
-      hp: this.mods.health,
-      maxHp: this.mods.health,
-      shield: this.mods.shield,
+      hp: k.hp,
+      maxHp: k.hp,
+      shield: 0,
       stamina: 100,
-      ammo: 120,
-      weapons: ["revolver", "rifle", "shotgun"],
-      weapon: "rifle",
-      loaded: { revolver: 6, rifle: 12, shotgun: 4 },
-      inventory: { medkit: this.mods.kits },
-      reload: 0,
-      shot: 0,
-      aim: -Math.PI / 2,
+      energy: 0,
       down: 0,
       dead: false,
       revive: 0,
       inv: 2,
-      powers: {},
+      aim: -Math.PI / 2,
+      attackCd: 0,
+      dashCd: 0,
+      cooldowns: [0, 0, 0],
+      castUntil: 0,
+      guard: false,
+      slowUntil: 0,
       last: cleanInput(),
-      serviceUntil: 0,
     });
   }
   fillBots() {
@@ -163,493 +132,596 @@ export class Arena {
   }
   remove(id) {
     this.players.delete(id);
-    delete this.votes[id];
+    this.ready = this.ready.filter((x) => x !== id);
     this.fillBots();
   }
-  task(kind) {
-    const active = this.tasks.filter((t) => !t.done),
-      limit = Math.max(1, Math.ceil(this.players.size / 2));
-    if (active.length >= limit) return null;
-    kind = kind || Object.keys(TASKS)[Math.floor(this.random() * 5)];
-    if (active.some((t) => t.kind === kind)) return null;
-    const t = {
-      id: ++this.serial,
-      kind,
-      x: this.train.x + TASKS[kind].offset,
-      y: TRACK_Y,
-      progress: 0,
-      required: this.players.size <= 1 ? 2 : 3.2,
-      deadline: this.time + 22 + this.mods.deadline,
-      done: false,
-      worker: null,
-    };
-    this.tasks.push(t);
-    if (kind === "fire") this.train.fire = 1;
-    this.emit("task", { name: TASKS[kind].name, x: t.x, y: t.y });
-    return t;
-  }
-  work(p, t, dt) {
-    if (t.done || p.dead || p.down || Math.hypot(p.x - t.x, p.y - t.y) > 64)
-      return;
-    t.progress += dt;
-    t.worker = p.id;
-    if (t.progress >= t.required) {
-      t.done = true;
-      this.completedTasks++;
-      this.train.hp = Math.min(this.train.maxHp, this.train.hp + 25);
-      this.train.fuel = Math.min(100, this.train.fuel + 18);
-      if (t.kind === "fire") this.train.fire = 0;
-      this.emit("taskdone", { x: t.x, y: t.y, name: TASKS[t.kind].name });
-    }
-  }
-  power(kind, x = this.train.x - 200, y = TRACK_Y) {
-    const q = {
-      id: "power" + ++this.serial,
-      type: kind || Object.keys(POWERS)[Math.floor(this.random() * 5)],
-      x,
-      y,
-      until: this.time + 22,
-    };
-    this.items.push(q);
-    return q;
-  }
-  collect(p, q) {
-    if (Math.hypot(p.x - q.x, p.y - q.y) > 38 || q.taken) return false;
-    q.taken = true;
-    const power = POWERS[q.type];
-    if (q.type === "repair")
-      this.train.hp = Math.min(this.train.maxHp, this.train.hp + 70);
-    else if (q.type === "barrier") p.shield = Math.min(120, p.shield + 60);
-    else p.powers[q.type] = this.time + power.duration;
-    this.emit("pickup", { x: p.x, y: p.y, name: power.name, player: p.id });
+  equip(id, kit) {
+    const p = this.players.get(id);
+    if (
+      !p ||
+      !Object.hasOwn(KITS, kit) ||
+      !["lobby", "camp", "won", "lost"].includes(this.phase) ||
+      (!DEFAULT_KITS.includes(kit) && !p.unlocks.includes(kit))
+    )
+      return false;
+    p.kit = kit;
+    this.spawn(p);
     return true;
   }
-  enemy(type, x, y, boss = false) {
-    const spec = {
-      walker: [60, 50, 11],
-      hound: [45, 100, 10],
-      outlaw: [85, 70, 12],
-      brute: [190, 40, 22],
-      rider: [1600, 25, 20],
-      mire: [2200, 20, 23],
-      engine: [2800, 25, 25],
-    }[type];
-    const hp = Math.round(
-      spec[0] * (boss ? 0.6 + 0.4 * Math.max(1, this.players.size) : 1),
-    );
-    const e = {
-      id: "enemy" + ++this.serial,
-      type,
-      x,
-      y,
+  beginBoss() {
+    const spec = BOSSES[this.stage],
+      scale = 0.75 + 0.5 * Math.max(1, this.players.size),
+      hp = Math.round(spec.hp * scale * (1 + this.ascension * 0.3));
+    this.boss = {
+      id: spec.id,
+      name: spec.name,
+      x: CX,
+      y: CY - 100,
       hp,
       maxHp: hp,
-      speed: spec[1],
-      damage: spec[2],
-      boss,
-      cooldown: 1 + this.random(),
-      attack: 2.5,
-      phase: 0,
-      angle: 0,
+      phase: 1,
+      phases: spec.phases,
+      attackTimer: 2.2,
+      sequence: 0,
+      angle: Math.PI / 2,
+      inv: 0.6,
+      charge: null,
+      taunt: null,
     };
-    this.enemies.push(e);
-    return e;
+    this.phase = "playing";
+    this.zones = [];
+    this.fields = [];
+    this.projectiles = [];
+    this.adds = [];
+    this.battleTime = 0;
+    this.cinematic = {
+      title: spec.name,
+      subtitle: spec.subtitle,
+      remaining: 3,
+      duration: 3,
+    };
+    this.emit("intro", { boss: spec.id });
   }
-  wave() {
-    const n = 2 + Math.ceil(this.players.size * 0.65) + this.stage;
-    for (let i = 0; i < n; i++) {
-      const top = this.random() < 0.5,
-        type =
-          this.random() < 0.43
-            ? "outlaw"
-            : this.random() < 0.5
-              ? "hound"
-              : this.stage > 0 && this.random() < 0.25
-                ? "brute"
-                : "walker";
-      this.enemy(
-        type,
-        this.train.x - 600 + this.random() * 1100,
-        TRACK_Y + (top ? -1 : 1) * (170 + this.random() * 180),
-      );
-    }
-    this.emit("wave");
-  }
-  beginBoss() {
-    this.stageMode = "boss";
-    const spec = STAGES[this.stage],
-      boss = this.enemy(spec.boss, this.train.x + 260, TRACK_Y - 200, true);
-    this.cutscene(
-      spec.bossName,
-      [
-        "The riders found their captain.",
-        "Aim for the light beneath the roots.",
-        "Break the engine before it breaks the line.",
-      ][this.stage],
-      boss.x - 100,
-      boss.y + 90,
-      4,
-    );
-  }
-  damage(p, n) {
+  damage(p, n, source = { x: CX, y: CY }) {
     if (p.dead || p.down || p.inv > 0) return;
-    const absorbed = Math.min(p.shield, n);
-    p.shield -= absorbed;
-    n -= absorbed;
+    const k = KITS[p.kit];
+    if (
+      p.guard &&
+      p.stamina > 5 &&
+      Math.cos(Math.atan2(source.y - p.y, source.x - p.x) - p.aim) > 0.1
+    ) {
+      p.stamina = Math.max(0, p.stamina - 18);
+      n *= p.kit === "defender" ? 0.18 : 0.4;
+      this.emit("guard", { x: p.x, y: p.y, color: k.color });
+    }
+    const absorb = Math.min(n, p.shield);
+    p.shield -= absorb;
+    p.energy = clamp(p.energy + absorb * 0.25, 0, 100);
+    n -= absorb;
     p.hp = Math.max(0, p.hp - n);
-    p.inv = 0.3;
-    this.emit("hurt", { x: p.x, y: p.y, color: p.color });
+    if (n > 0 && source.kind === "frost") p.slowUntil = this.time + 1.4;
+    p.inv = 0.35;
+    this.emit("hurt", { x: p.x, y: p.y, color: k.color });
     if (p.hp === 0) {
       p.down = 30;
       p.revive = 0;
       this.emit("down", { x: p.x, y: p.y, name: p.name });
     }
   }
-  reload(p) {
+  hit(target, n, owner) {
     if (
-      p.reload > 0 ||
-      p.ammo <= 0 ||
-      p.loaded[p.weapon] >= WEAPONS[p.weapon].clip
+      target.hp <= 0 ||
+      (target === this.boss && target.inv > 0) ||
+      this.phase !== "playing"
     )
       return;
-    p.reload =
-      WEAPONS[p.weapon].reload *
-      (this.tasks.some((t) => !t.done && t.kind === "boiler") ? 1.4 : 1);
-    p.reloadingWeapon = p.weapon;
-  }
-  shoot(p) {
-    if (p.shot > 0 || p.reload > 0 || p.dead || p.down) return;
-    const w = WEAPONS[p.weapon];
-    if (p.loaded[p.weapon] <= 0) {
-      this.reload(p);
-      return;
+    target.hp = Math.max(0, target.hp - n);
+    const p = this.players.get(owner);
+    if (p) p.energy = clamp(p.energy + n * 0.065, 0, 100);
+    this.emit("hit", {
+      x: target.x,
+      y: target.y,
+      damage: Math.round(n),
+      color: p ? KITS[p.kit].color : "#ddd",
+    });
+    if (target.hp === 0) {
+      if (target === this.boss) this.clearBoss();
+      else {
+        this.kills++;
+        this.emit("shatter", {
+          x: target.x,
+          y: target.y,
+          color: BOSSES[this.stage].color,
+        });
+      }
     }
-    p.loaded[p.weapon]--;
-    p.shot = w.cooldown * (p.powers.overdrive > this.time ? 0.5 : 1);
-    for (let i = 0; i < w.pellets; i++) {
-      const a = p.aim + (this.random() - 0.5) * w.spread * 2;
-      this.bullets.push({
-        id: ++this.serial,
-        x: p.x + Math.cos(a) * 25,
-        y: p.y + Math.sin(a) * 25,
-        vx: Math.cos(a) * w.speed,
-        vy: Math.sin(a) * w.speed,
-        life: w.range / w.speed,
-        damage: w.damage * this.mods.damage,
-        owner: p.id,
-        kind: p.weapon,
-        pierce: p.powers.piercing > this.time ? 3 : 1,
-        shock: p.powers.shock > this.time,
-        hit: [],
+  }
+  clearBoss() {
+    const id = this.boss.id;
+    for (const p of this.players.values()) {
+      if (!p.unlocks.includes(id)) {
+        p.unlocks.push(id);
+        if (!p.bot) this.onUnlock(p, id);
+      }
+      this.spawn(p);
+    }
+    this.zones = [];
+    this.projectiles = [];
+    this.fields = [];
+    this.adds = [];
+    this.kills++;
+    this.phase = this.stage === BOSSES.length - 1 ? "won" : "camp";
+    this.campTime = 22;
+    this.ready = [];
+    this.cinematic = {
+      title: "SOUL CLAIMED",
+      subtitle: KITS[id].name + " is now yours to wield.",
+      remaining: 3,
+      duration: 3,
+    };
+    this.emit("bossdeath", {
+      x: this.boss.x,
+      y: this.boss.y,
+      color: BOSSES[this.stage].color,
+      boss: id,
+    });
+  }
+  readyUp(id) {
+    if (
+      this.phase === "camp" &&
+      this.players.has(id) &&
+      !this.ready.includes(id)
+    )
+      this.ready.push(id);
+  }
+  nextBoss() {
+    if (this.stage >= BOSSES.length - 1) return;
+    this.stage++;
+    for (const p of this.players.values()) this.spawn(p);
+    this.beginBoss();
+  }
+  ascend() {
+    this.ascension++;
+    this.reset();
+  }
+  aimPoint(p) {
+    const i = p.input,
+      dx = i.aimX - p.x,
+      dy = i.aimY - p.y,
+      d = Math.hypot(dx, dy) || 1;
+    return {
+      x: p.x + (dx / d) * Math.min(d, 560),
+      y: p.y + (dy / d) * Math.min(d, 560),
+    };
+  }
+  pulse(p, x, y, r, damage, type = "pulse", delay = 0.25) {
+    this.fields.push({
+      id: ++this.serial,
+      x,
+      y,
+      r,
+      damage,
+      owner: p.id,
+      at: this.time + delay,
+      kind: type,
+      color: KITS[p.kit].color,
+    });
+    this.emit("spell", {
+      x,
+      y,
+      r,
+      kind: type,
+      color: KITS[p.kit].color,
+      delay,
+    });
+  }
+  projectile(p, damage, speed = 750, pierce = 1, angle = p.aim, kind = "bolt") {
+    this.projectiles.push({
+      id: ++this.serial,
+      x: p.x + Math.cos(angle) * 22,
+      y: p.y + Math.sin(angle) * 22,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1.5,
+      damage,
+      owner: p.id,
+      pierce,
+      hit: [],
+      kind,
+      color: KITS[p.kit].color,
+    });
+  }
+  attack(p) {
+    if (p.attackCd > 0 || p.down || p.dead) return;
+    const k = KITS[p.kit];
+    p.attackCd = k.attack;
+    p.castUntil = this.time + 0.2;
+    if (k.ranged)
+      this.projectile(
+        p,
+        k.damage,
+        750,
+        1,
+        p.aim,
+        p.kit === "frost" ? "frost" : "bolt",
+      );
+    else {
+      this.emit("slash", {
+        x: p.x,
+        y: p.y,
+        angle: p.aim,
+        r: k.range,
+        color: k.color,
+      });
+      for (const t of [this.boss, ...this.adds])
+        if (
+          t &&
+          t.hp > 0 &&
+          Math.hypot(t.x - p.x, t.y - p.y) <
+            k.range + (t === this.boss ? 48 : 16) &&
+          Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - p.aim) > 0.15
+        )
+          this.hit(t, k.damage, p.id);
+    }
+  }
+  shield(p, amount, r = 250) {
+    for (const q of this.players.values())
+      if (!q.down && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < r) {
+        q.shield = Math.min(180, q.shield + amount);
+        this.emit("ward", { x: q.x, y: q.y, color: KITS[p.kit].color });
+      }
+    p.energy = clamp(p.energy + 12, 0, 100);
+  }
+  blink(p, damage = 0) {
+    const x = p.x,
+      y = p.y;
+    p.x += Math.cos(p.aim) * 250;
+    p.y += Math.sin(p.aim) * 250;
+    confine(p);
+    p.inv = 0.4;
+    this.emit("blink", { x, y, x2: p.x, y2: p.y, color: KITS[p.kit].color });
+    if (damage) this.pulse(p, p.x, p.y, 110, damage, "fire", 0.1);
+  }
+  skill(p, index) {
+    if (p.cooldowns[index] > 0 || p.down || p.dead || this.phase !== "playing")
+      return false;
+    const k = KITS[p.kit],
+      point = this.aimPoint(p);
+    p.cooldowns[index] = k.skills[index].cooldown;
+    p.castUntil = this.time + 0.35;
+    this.emit("cast", { x: p.x, y: p.y, color: k.color, kind: p.kit });
+    if (p.kit === "swordsman") {
+      if (index === 0) this.projectile(p, 90, 1000, 5, p.aim, "crescent");
+      if (index === 1) this.pulse(p, p.x, p.y, 165, 125, "whirl");
+      if (index === 2) {
+        p.shield = Math.min(180, p.shield + 50);
+        this.pulse(p, p.x, p.y, 180, 85, "slash");
+      }
+    }
+    if (p.kit === "magician") {
+      if (index === 0)
+        for (let i = -2; i <= 2; i++)
+          this.projectile(p, 30, 800, 1, p.aim + i * 0.12);
+      if (index === 1) this.blink(p);
+      if (index === 2) {
+        for (const q of this.players.values())
+          if (!q.dead && !q.down && Math.hypot(q.x - p.x, q.y - p.y) < 245)
+            q.hp = Math.min(q.maxHp, q.hp + 38);
+        this.pulse(p, p.x, p.y, 245, 65, "heal");
+        p.energy = clamp(p.energy + 15, 0, 100);
+      }
+    }
+    if (p.kit === "defender") {
+      if (index === 0) {
+        p.shield = Math.min(180, p.shield + 75);
+        this.boss.taunt = { id: p.id, until: this.time + 6 };
+        this.pulse(p, p.x, p.y, 180, 60, "ward");
+      }
+      if (index === 1) this.shield(p, 45);
+      if (index === 2) {
+        p.shield = Math.min(180, p.shield + 70);
+        this.pulse(p, p.x, p.y, 185, 105, "impact");
+      }
+    }
+    if (p.kit === "ember") {
+      if (index === 0) this.projectile(p, 105, 950, 4, p.aim, "fire");
+      if (index === 1) this.blink(p, 85);
+      if (index === 2) this.pulse(p, p.x, p.y, 200, 150, "fire");
+    }
+    if (p.kit === "frost") {
+      if (index === 0) this.projectile(p, 115, 1000, 4, p.aim, "frost");
+      if (index === 1) this.shield(p, 45);
+      if (index === 2) this.pulse(p, p.x, p.y, 220, 155, "frost");
+    }
+    if (p.kit === "storm") {
+      if (index === 0) {
+        const targets = [this.boss, ...this.adds].filter(
+          (t) =>
+            t && t.hp > 0 && Math.hypot(t.x - point.x, t.y - point.y) < 200,
+        );
+        for (const t of targets.slice(0, 4)) {
+          this.hit(t, 95, p.id);
+          this.emit("arc", {
+            x: p.x,
+            y: p.y,
+            x2: t.x,
+            y2: t.y,
+            color: k.color,
+          });
+        }
+      }
+      if (index === 1) this.blink(p);
+      if (index === 2)
+        for (let i = 0; i < 4; i++)
+          this.pulse(p, p.x, p.y, 200, 45, "storm", 0.3 + i * 0.5);
+    }
+    if (p.kit === "eclipse") {
+      if (index === 0) this.projectile(p, 120, 900, 5, p.aim, "void");
+      if (index === 1) this.pulse(p, point.x, point.y, 165, 140, "void");
+      if (index === 2) {
+        this.shield(p, 50);
+        p.inv = 0.4;
+      }
+    }
+    return true;
+  }
+  ultimate(p) {
+    if (p.energy < 100 || p.dead || p.down || this.phase !== "playing")
+      return false;
+    p.energy = 0;
+    const point = this.aimPoint(p),
+      color = KITS[p.kit].color;
+    this.emit("ultimate", {
+      x: p.x,
+      y: p.y,
+      x2: point.x,
+      y2: point.y,
+      color,
+      name: KITS[p.kit].ultimate.name,
+    });
+    if (p.kit === "defender") {
+      this.shield(p, 100, 1500);
+      for (const q of this.players.values())
+        if (!q.dead && !q.down) q.hp = Math.min(q.maxHp, q.hp + 45);
+      p.energy = 0;
+    } else if (p.kit === "swordsman") {
+      for (let i = 0; i < 6; i++)
+        this.pulse(p, point.x, point.y, 190, 70, "slash", 0.2 + i * 0.15);
+    } else if (p.kit === "frost" || p.kit === "eclipse") {
+      for (let i = 0; i < 6; i++)
+        this.pulse(
+          p,
+          point.x,
+          point.y,
+          210,
+          70,
+          p.kit === "frost" ? "frost" : "void",
+          0.4 + i * 0.35,
+        );
+    } else if (p.kit === "storm") {
+      this.pulse(p, p.x, p.y, 380, 370, "storm", 0.5);
+      for (const q of this.players.values()) q.hasteUntil = this.time + 7;
+    } else
+      this.pulse(
+        p,
+        point.x,
+        point.y,
+        230,
+        430,
+        p.kit === "ember" ? "meteor" : "arcane",
+        1.1,
+      );
+    return true;
+  }
+  zone(shape, x, y, options = {}) {
+    const z = {
+      id: ++this.serial,
+      shape,
+      x,
+      y,
+      r: 85,
+      damage: 30,
+      at: this.time + 1.3,
+      color: BOSSES[this.stage].color,
+      kind: this.boss.id,
+      ...options,
+    };
+    this.zones.push(z);
+    return z;
+  }
+  bossAttack() {
+    const b = this.boss,
+      live = [...this.players.values()].filter((p) => !p.dead && !p.down);
+    if (!live.length) return;
+    const taunt =
+        b.taunt && b.taunt.until > this.time
+          ? this.players.get(b.taunt.id)
+          : null,
+      p =
+        taunt && !taunt.down
+          ? taunt
+          : live[Math.floor(this.random() * live.length)],
+      phase = b.phase,
+      n = b.sequence++ % 8;
+    b.angle = Math.atan2(p.y - b.y, p.x - b.x);
+    b.attackTimer = Math.max(1.3, 3.1 - phase * 0.35 - this.ascension * 0.1);
+    this.attackName = ATTACK_NAMES[b.id][n];
+    this.attackUntil = this.time + 2;
+    this.emit("bossmove", {
+      name: this.attackName,
+      x: b.x,
+      y: b.y,
+      color: BOSSES[this.stage].color,
+    });
+    if (n === 0) {
+      for (let i = 0; i < 2 + phase; i++)
+        this.zone(
+          "circle",
+          clamp(p.x + (this.random() - 0.5) * 260, 150, 1250),
+          clamp(p.y + (this.random() - 0.5) * 220, 200, 840),
+          {
+            r: 65 + phase * 7,
+            at: this.time + 1.2 + i * 0.18,
+            damage: 28 + phase * 3,
+          },
+        );
+    }
+    if (n === 1 || n === 2) {
+      const count = n === 1 ? 7 + phase * 2 : 24 + phase * 2,
+        hole = Math.floor(this.random() * count);
+      for (let i = 0; i < count; i++) {
+        if (
+          n === 2 &&
+          (i === hole || i === (hole + 1) % count || i === (hole + 2) % count)
+        )
+          continue;
+        const a =
+          n === 1
+            ? b.angle + (i - (count - 1) / 2) * 0.13
+            : (i * Math.PI * 2) / count;
+        this.projectiles.push({
+          id: ++this.serial,
+          x: b.x,
+          y: b.y,
+          vx: Math.cos(a) * (180 + phase * 25),
+          vy: Math.sin(a) * (180 + phase * 25),
+          life: 5,
+          damage: 22 + phase * 2,
+          enemy: true,
+          kind: b.id,
+          color: BOSSES[this.stage].color,
+        });
+      }
+    }
+    if (n === 3)
+      this.zone(
+        "beam",
+        b.x + Math.cos(b.angle) * 220,
+        b.y + Math.sin(b.angle) * 220,
+        {
+          angle: b.angle,
+          length: 760,
+          width: 65 + phase * 10,
+          at: this.time + 1.15,
+          damage: 36,
+        },
+      );
+    if (n === 4) {
+      const tx = clamp(p.x, 180, 1220),
+        ty = clamp(p.y, 240, 800),
+        angle = Math.atan2(ty - b.y, tx - b.x);
+      this.zone("beam", (b.x + tx) / 2, (b.y + ty) / 2, {
+        angle,
+        length: Math.hypot(tx - b.x, ty - b.y) + 100,
+        width: 90,
+        at: this.time + 1,
+        damage: 28,
+      });
+      b.charge = { x: tx, y: ty, at: this.time + 1 };
+    }
+    if (n === 5)
+      for (let i = 0; i < 2 + phase; i++) {
+        const a = (i * Math.PI * 2) / (2 + phase);
+        this.adds.push({
+          id: "echo" + ++this.serial,
+          x: clamp(b.x + Math.cos(a) * 170, 150, 1250),
+          y: clamp(b.y + Math.sin(a) * 170, 190, 850),
+          hp: b.id === "frost" ? 120 : 85,
+          maxHp: b.id === "frost" ? 120 : 85,
+          type: b.id === "frost" ? "crystal" : "echo",
+          attack: 1.5 + i * 0.2,
+        });
+      }
+    if (n === 6) {
+      const safeX = clamp(p.x + (this.random() - 0.5) * 100, 210, 1190),
+        safeY = clamp(p.y + (this.random() - 0.5) * 100, 230, 820);
+      this.zone("donut", CX, CY, {
+        r: 1300,
+        safeX,
+        safeY,
+        safeR: 140 - phase * 10,
+        at: this.time + 2.1,
+        damage: 50,
       });
     }
-    this.emit("shot", { x: p.x, y: p.y, a: p.aim, weapon: p.weapon });
-  }
-  hit(e, n, owner) {
-    if (e.hp <= 0) return;
-    e.hp -= n;
-    this.emit("hit", { x: e.x, y: e.y, damage: Math.round(n) });
-    if (e.hp <= 0) {
-      this.kills++;
-      this.emit("death", { x: e.x, y: e.y, type: e.type });
-      if (e.boss) {
-        this.stageClear();
-        return;
-      }
-      if (this.random() < 0.28)
-        this.power(
-          null,
-          clamp(e.x, this.train.x - 500, this.train.x + 175),
-          TRACK_Y + (this.random() - 0.5) * 70,
-        );
-    }
-  }
-  stageClear() {
-    this.enemies = [];
-    this.bullets = [];
-    this.zones = [];
-    this.tasks = [];
-    this.train.fire = 0;
-    if (this.stage === STAGES.length - 1) {
-      this.phase = "won";
-      this.cutscene(
-        "THE LINE HOLDS",
-        "The engine is battered. The crew is still here.",
-        this.train.x - 150,
-        650,
-        5,
-      );
-      return;
-    }
-    this.phase = "intermission";
-    this.intermission = 12;
-    this.upgradeChoices = Object.keys(UPGRADES)
-      .sort(() => this.random() - 0.5)
-      .slice(0, 3);
-    this.votes = {};
-    for (const p of this.players.values()) {
-      if (p.bot)
-        this.votes[p.id] = this.upgradeChoices[Math.floor(this.random() * 3)];
-      if (p.down || p.dead) this.spawn(p);
-      p.hp = Math.min(p.maxHp, p.hp + 40);
-      p.ammo = Math.max(100, p.ammo);
-      p.inventory.medkit = Math.max(this.mods.kits, p.inventory.medkit);
-    }
-    this.emit("clear", { stage: this.stage });
-  }
-  vote(id, key) {
-    if (
-      this.phase === "intermission" &&
-      this.players.has(id) &&
-      this.upgradeChoices.includes(key)
-    )
-      this.votes[id] = key;
-  }
-  nextStage() {
-    const chosen = this.upgradeChoices.reduce(
-      (a, b) =>
-        Object.values(this.votes).filter((x) => x === b).length >
-        Object.values(this.votes).filter((x) => x === a).length
-          ? b
-          : a,
-      this.upgradeChoices[0],
-    );
-    this.upgrades.push(chosen);
-    if (chosen === "hull") {
-      this.train.maxHp += 100;
-      this.train.hp = Math.min(this.train.maxHp, this.train.hp + 150);
-    }
-    if (chosen === "damage") this.mods.damage *= 1.18;
-    if (chosen === "medic") {
-      this.mods.health += 20;
-      this.mods.kits++;
-      for (const p of this.players.values()) {
-        p.maxHp = this.mods.health;
-        p.hp = Math.min(p.maxHp, p.hp + 20);
-        p.inventory.medkit++;
-      }
-    }
-    if (chosen === "shield") this.mods.shield += 50;
-    if (chosen === "coolant") this.mods.deadline += 7;
-    for (const p of this.players.values())
-      p.shield = Math.max(p.shield, this.mods.shield);
-    this.stage++;
-    this.stageTime = 0;
-    this.stageMode = "waves";
-    this.nextWave = this.time + 3;
-    this.nextTask = this.time + 9;
-    this.nextPower = this.time + 8;
-    this.nextEvent = this.time + 20;
-    this.weather = STAGES[this.stage].weather;
-    this.phase = "playing";
-    this.cutscene(
-      STAGES[this.stage].name.toUpperCase(),
-      STAGES[this.stage].subtitle,
-      this.train.x - 130,
-      650,
-      3,
-    );
-  }
-  encounter(kind) {
-    kind =
-      kind ||
-      ["crossfire", "supply", "blackout", "wolves", "lightning"][
-        Math.floor(this.random() * 5)
-      ];
-    this.eventTitle = {
-      crossfire: "CROSSFIRE · BOTH FLANKS",
-      supply: "SUPPLY DROP INBOUND",
-      blackout: "BLACKOUT · WATCH THE DECK",
-      wolves: "A PACK IS KEEPING PACE",
-      lightning: "STATIC SURGE · RELAY OFFLINE",
-    }[kind];
-    this.eventUntil = this.time + 5;
-    if (kind === "supply")
-      for (let i = 0; i < 3; i++)
-        this.power(null, this.train.x - 450 + i * 220, 650);
-    if (kind === "crossfire") {
-      this.wave();
-    }
-    if (kind === "wolves")
-      for (let i = 0; i < 4; i++)
-        this.enemy("hound", this.train.x - 400 + i * 150, 850);
-    if (kind === "blackout") {
-      this.weather = "blackout";
-      this.weatherUntil = this.time + 14;
-    }
-    if (kind === "lightning") this.task("signal");
-    this.emit("encounter", { kind, title: this.eventTitle });
-  }
-  bossAttack(e) {
-    const crew = [...this.players.values()].filter((p) => !p.dead && !p.down),
-      p = crew[Math.floor(this.random() * crew.length)];
-    if (!p) return;
-    const n = e.phase++ % 4;
-    e.attack = e.hp < e.maxHp * 0.5 ? 2.5 : 3.8;
-    const title = {
-      rider: [
-        "Dynamite volley",
-        "Deadman's fan",
-        "Call the riders",
-        "Ricochet sweep",
-      ],
-      mire: ["Root eruption", "Spore barrage", "Wake the brood", "Mire pulse"],
-      engine: ["Lightning rods", "Arc cannon", "Boarding crew", "Railbreaker"],
-    }[e.type][n];
-    this.emit("bossmove", { name: title });
-    if (n === 0 || (n === 3 && e.type !== "mire")) {
-      for (let i = 0; i < (n === 0 ? 4 : 6); i++)
-        this.zones.push({
-          id: ++this.serial,
-          x: this.train.x - 500 + this.random() * 700,
-          y: TRACK_Y + (this.random() - 0.5) * 105,
-          r: 38 + this.stage * 6,
-          at: this.time + 1.8 + i * 0.12,
-          damage: 20 + this.stage * 3,
-          kind:
-            e.type === "engine"
-              ? "lightning"
-              : e.type === "mire"
-                ? "grave"
-                : "mortar",
+    if (n === 7) {
+      for (const a of [b.angle, b.angle + Math.PI / 2])
+        this.zone("beam", CX, CY, {
+          angle: a,
+          length: 1300,
+          width: 70,
+          at: this.time + 1.4,
+          damage: 35,
         });
+      if (phase >= 2)
+        for (let i = 0; i < phase; i++)
+          this.zone("circle", p.x + (i - 1) * 110, p.y, {
+            r: 55,
+            at: this.time + 1.8 + i * 0.2,
+            damage: 25,
+          });
     }
-    if (n === 1 || (n === 3 && e.type === "mire")) {
-      const a = Math.atan2(p.y - e.y, p.x - e.x),
-        count = n === 3 ? 18 : 9;
-      for (let i = 0; i < count; i++) {
-        const angle =
-          n === 3
-            ? (i * Math.PI * 2) / count
-            : a + (i - (count - 1) / 2) * 0.14;
-        this.bullets.push({
-          id: ++this.serial,
-          x: e.x,
-          y: e.y,
-          vx: Math.cos(angle) * 220,
-          vy: Math.sin(angle) * 220,
-          life: 5,
-          damage: 14 + this.stage * 2,
-          enemy: true,
-          kind: e.type === "mire" ? "soul" : "enemy",
-        });
-      }
-    }
-    if (n === 2) {
-      for (let i = 0; i < 3 + this.stage; i++)
-        this.enemy(
-          e.type === "mire" ? "hound" : "outlaw",
-          this.train.x - 450 + i * 140,
-          TRACK_Y - 160,
-        );
-      this.task();
-    }
-  }
-  move(p, target, speed, dt) {
-    const x = target.x - p.x,
-      y = target.y - p.y,
-      d = Math.hypot(x, y) || 1;
-    p.x += (x / d) * Math.min(d, speed * dt);
-    p.y += (y / d) * Math.min(d, speed * dt);
   }
   bot(p, dt) {
-    p.input = cleanInput();
-    if (p.hp < p.maxHp * 0.45 && p.inventory.medkit > 0) {
-      p.hp = Math.min(p.maxHp, p.hp + 65);
-      p.inventory.medkit--;
-    }
-    const danger = this.zones.find(
-        (z) =>
-          !z.done &&
-          z.at - this.time < 1.15 &&
-          Math.hypot(z.x - p.x, z.y - p.y) < z.r + 24,
-      ),
-      bullet = this.bullets.find(
-        (b) =>
-          b.enemy &&
-          Math.hypot(b.x + b.vx * 0.3 - p.x, b.y + b.vy * 0.3 - p.y) < 26,
+    const b = this.boss,
+      k = KITS[p.kit],
+      down = [...this.players.values()].find(
+        (q) => q !== p && q.down && !q.dead,
       );
-    if (danger || bullet) {
-      const threat = danger || bullet;
-      let side = p.x >= threat.x ? 1 : -1;
-      if (p.x > this.train.x + 140) side = -1;
-      if (p.x < this.train.x - 470) side = 1;
-      p.x += side * 190 * dt;
-      const enemy = this.enemies
-        .filter((e) => e.hp > 0)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
-        )[0];
-      if (enemy) {
-        p.aim = Math.atan2(enemy.y - p.y, enemy.x - p.x);
-        this.shoot(p);
-      }
-      return;
-    }
-    const down = [...this.players.values()].find(
-      (q) => q !== p && q.down > 0 && !q.dead,
+    p.input = cleanInput();
+    p.input.aim = Math.atan2(b.y - p.y, b.x - p.x);
+    p.aim = p.input.aim;
+    p.input.aimX = b.x;
+    p.input.aimY = b.y;
+    let goal = null;
+    const zone = this.zones.find(
+      (z) => !z.done && z.at - this.time < 1.2 && zoneContains(z, p),
     );
-    if (down) {
-      this.move(p, down, 190, dt);
-      p.input.interact = Math.hypot(p.x - down.x, p.y - down.y) < 58;
-      return;
-    }
-    const bots = [...this.players.values()].filter(
-        (q) => q.bot && !q.down && !q.dead,
-      ),
-      index = bots.indexOf(p),
-      tasks = this.tasks.filter((t) => !t.done),
-      task = tasks[index];
-    if (task) {
-      this.move(p, task, 175, dt);
-      if (Math.hypot(p.x - task.x, p.y - task.y) < 58) this.work(p, task, dt);
-      return;
-    }
-    if (p.ammo < 20) {
-      this.move(p, { x: this.train.x - 450, y: 650 }, 180, dt);
-      if (
-        Math.abs(p.x - this.train.x + 450) < 65 &&
-        p.serviceUntil < this.time &&
-        !this.tasks.some((t) => !t.done && t.kind === "fire")
-      ) {
-        p.ammo += 50;
-        p.serviceUntil = this.time + 8;
+    if (zone) {
+      if (zone.shape === "donut") goal = { x: zone.safeX, y: zone.safeY };
+      else if (zone.shape === "beam") {
+        const normal = zone.angle + Math.PI / 2,
+          side =
+            (p.x - zone.x) * Math.cos(normal) +
+              (p.y - zone.y) * Math.sin(normal) >=
+            0
+              ? 1
+              : -1;
+        goal = {
+          x: p.x + Math.cos(normal) * side * 170,
+          y: p.y + Math.sin(normal) * side * 170,
+        };
+      } else {
+        const a = Math.atan2(p.y - zone.y, p.x - zone.x);
+        goal = { x: p.x + Math.cos(a) * 180, y: p.y + Math.sin(a) * 180 };
       }
-      return;
-    }
-    const q = this.items
-      .filter((q) => !q.taken)
-      .sort(
-        (a, b) =>
-          Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
-      )[0];
-    if (q && Math.hypot(q.x - p.x, q.y - p.y) < 130) this.move(p, q, 150, dt);
-    else {
-      const pos = {
-        x: this.train.x - 340 + index * 130,
-        y: 650 + (index % 2 ? 30 : -28),
+    } else if (down) {
+      goal = down;
+      p.input.revive = Math.hypot(p.x - down.x, p.y - down.y) < 70;
+    } else {
+      const distance = k.ranged ? 300 : 95,
+        a = Math.atan2(p.y - b.y, p.x - b.x);
+      goal = {
+        x: b.x + Math.cos(a) * distance,
+        y: b.y + Math.sin(a) * distance,
       };
-      this.move(p, pos, 80, dt);
     }
-    const e = this.enemies
-      .filter((e) => e.hp > 0)
-      .sort(
-        (a, b) =>
-          Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
-      )[0];
-    if (e) {
-      p.weapon = e.boss
-        ? "rifle"
-        : Math.hypot(e.x - p.x, e.y - p.y) < 180
-          ? "shotgun"
-          : "rifle";
-      p.aim = Math.atan2(e.y - p.y, e.x - p.x) + (this.random() - 0.5) * 0.05;
-      this.shoot(p);
+    if (goal) {
+      const x = goal.x - p.x,
+        y = goal.y - p.y,
+        d = Math.hypot(x, y) || 1;
+      if (d > 15) {
+        p.x += (x / d) * k.speed * (p.slowUntil > this.time ? 0.7 : 1) * dt;
+        p.y += (y / d) * k.speed * (p.slowUntil > this.time ? 0.7 : 1) * dt;
+      }
     }
-    if (p.hp < p.maxHp * 0.4 && p.inventory.medkit > 0) {
-      p.hp = Math.min(p.maxHp, p.hp + 60);
-      p.inventory.medkit--;
+    if (!p.input.revive) {
+      if (k.ranged || Math.hypot(b.x - p.x, b.y - p.y) < k.range + 45)
+        this.attack(p);
+      if (!zone) {
+        for (let i = 0; i < 3; i++) if (p.cooldowns[i] <= 0) this.skill(p, i);
+        if (p.energy >= 100) this.ultimate(p);
+      }
     }
   }
   step(dt) {
@@ -659,77 +731,39 @@ export class Arena {
       if (this.cinematic.remaining > 0) return;
       this.cinematic = null;
     }
-    if (!["playing", "intermission"].includes(this.phase)) return;
-    this.time += dt;
-    const dx =
-      (this.phase === "intermission" ? 45 : this.train.fuel < 15 ? 65 : 105) *
-      dt;
-    this.train.x += dx;
-    for (const list of [
-      this.players.values(),
-      this.enemies,
-      this.bullets,
-      this.zones,
-      this.items,
-      this.tasks,
-    ])
-      for (const q of list) q.x += dx;
-    if (this.phase === "intermission") {
-      this.intermission -= dt;
-      if (this.intermission <= 0) this.nextStage();
+    if (this.phase === "camp") {
+      this.campTime -= dt;
+      const humans = [...this.players.values()].filter((p) => !p.bot);
+      if (
+        this.campTime <= 0 ||
+        (this.campTime < 19 &&
+          humans.length &&
+          humans.every((p) => this.ready.includes(p.id)))
+      )
+        this.nextBoss();
       return;
     }
-    this.stageTime += dt;
-    this.train.fuel = Math.max(0, this.train.fuel - dt * 0.15);
-    if (this.weatherUntil && this.time > this.weatherUntil) {
-      this.weather = STAGES[this.stage].weather;
-      this.weatherUntil = 0;
-    }
-    if (
-      this.stageMode === "waves" &&
-      this.stageTime >= STAGES[this.stage].duration
-    )
-      this.beginBoss();
-    if (this.time >= this.nextWave) {
-      if (this.stageMode === "waves") this.wave();
-      this.nextWave = this.time + 7 + this.random() * 2;
-    }
-    if (this.time >= this.nextTask) {
-      this.task();
-      this.nextTask = this.time + 16;
-    }
-    if (this.time >= this.nextPower) {
-      this.power();
-      this.nextPower = this.time + 17;
-    }
-    if (this.time >= this.nextEvent) {
-      if (this.stageMode === "waves") this.encounter();
-      this.nextEvent = this.time + 24;
-    }
-    for (const t of this.tasks) {
-      t.worker = null;
-      if (!t.done) {
-        if (t.kind === "breach") this.train.hp -= dt * 1.5;
-        if (t.kind === "fire") this.train.hp -= dt * 2;
-        if (t.kind === "furnace")
-          this.train.fuel = Math.max(0, this.train.fuel - dt * 0.8);
-      }
-      if (!t.done && this.time > t.deadline) {
-        t.done = true;
-        this.train.hp -= t.kind === "breach" || t.kind === "fire" ? 45 : 65;
-        if (t.kind === "signal") {
-          this.weather = "blackout";
-          this.weatherUntil = this.time + 8;
-          this.enemy("brute", this.train.x - 300, TRACK_Y - 130);
-        }
-        this.train.fuel = Math.max(0, this.train.fuel - 15);
-        if (t.kind === "fire") this.train.fire = 0;
-        this.emit("taskfail", { x: t.x, y: t.y, name: TASKS[t.kind].name });
-      }
+    if (this.phase !== "playing" || !this.boss) return;
+    this.time += dt;
+    this.battleTime += dt;
+    const b = this.boss;
+    b.inv = Math.max(0, b.inv - dt);
+    const spec = BOSSES[this.stage],
+      newPhase = Math.min(
+        spec.phases,
+        1 + Math.floor((1 - b.hp / b.maxHp) * spec.phases),
+      );
+    if (newPhase > b.phase) {
+      b.phase = newPhase;
+      b.inv = 1.4;
+      b.attackTimer = 1.8;
+      this.zones = [];
+      this.projectiles = this.projectiles.filter((q) => !q.enemy);
+      this.emit("phase", { x: b.x, y: b.y, color: spec.color, phase: b.phase });
     }
     for (const p of this.players.values()) {
       if (p.dead) continue;
-      if (p.down > 0) {
+      if (p.down) {
         if (this.time - (p.helpAt || 0) > 0.2) p.revive = 0;
         p.down -= dt;
         if (p.down <= 0) {
@@ -739,253 +773,270 @@ export class Arena {
         continue;
       }
       p.inv = Math.max(0, p.inv - dt);
-      p.shot = Math.max(0, p.shot - dt);
-      if (p.reload > 0) {
-        p.reload -= dt;
-        if (p.reload <= 0) {
-          const w = p.reloadingWeapon,
-            n = Math.min(p.ammo, WEAPONS[w].clip - p.loaded[w]);
-          p.loaded[w] += n;
-          p.ammo -= n;
-        }
-      }
+      p.attackCd = Math.max(0, p.attackCd - dt);
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      p.cooldowns = p.cooldowns.map((n) => Math.max(0, n - dt));
+      p.energy = clamp(p.energy + dt * 0.7, 0, 100);
+      p.stamina = clamp(p.stamina + dt * (p.input.guard ? -12 : 25), 0, 100);
       if (p.bot) this.bot(p, dt);
       else {
-        const i = p.input;
+        const i = p.input,
+          k = KITS[p.kit];
         p.aim = i.aim;
-        p.weapon = p.weapons[i.slot] || p.weapon;
+        p.guard = i.guard;
         const x = Number(i.right) - Number(i.left),
           y = Number(i.down) - Number(i.up),
           d = Math.hypot(x, y) || 1,
-          run = i.sprint && p.stamina > 0;
-        p.stamina = clamp(
-          p.stamina + (run && Math.hypot(x, y) ? -25 : 18) * dt,
-          0,
-          100,
-        );
-        p.x += (x / d) * (run ? 230 : 155) * dt;
-        p.y += (y / d) * (run ? 230 : 155) * dt;
-        if (i.fire) this.shoot(p);
-        if (i.reload) this.reload(p);
-        if (
-          i.heal &&
-          !p.last.heal &&
-          p.inventory.medkit > 0 &&
-          p.hp < p.maxHp
-        ) {
-          p.inventory.medkit--;
-          p.hp = Math.min(p.maxHp, p.hp + 65);
-          this.emit("heal", { x: p.x, y: p.y });
+          speed =
+            k.speed *
+            (p.slowUntil > this.time ? 0.7 : 1) *
+            (i.guard ? 0.55 : 1) *
+            (p.hasteUntil > this.time ? 1.2 : 1);
+        p.x += (x / d) * speed * dt;
+        p.y += (y / d) * speed * dt;
+        if (i.dash && !p.last.dash && p.dashCd <= 0 && p.stamina >= 40) {
+          const a = Math.hypot(x, y) ? Math.atan2(y, x) : p.aim;
+          p.x += Math.cos(a) * 210;
+          p.y += Math.sin(a) * 210;
+          p.inv = 0.28;
+          p.stamina -= 40;
+          p.dashCd = 1.1;
+          this.emit("blink", {
+            x: p.x - Math.cos(a) * 210,
+            y: p.y - Math.sin(a) * 210,
+            x2: p.x,
+            y2: p.y,
+            color: k.color,
+          });
         }
-        if (i.interact && !i.fire) {
-          const task = this.tasks.find(
-            (t) => !t.done && Math.hypot(t.x - p.x, t.y - p.y) < 64,
-          );
-          if (task) this.work(p, task, dt);
-          else if (
-            Math.abs(p.x - this.train.x + 450) < 65 &&
-            p.serviceUntil < this.time &&
-            !this.tasks.some((t) => !t.done && t.kind === "fire")
-          ) {
-            p.ammo += 60;
-            p.serviceUntil = this.time + 8;
-            this.emit("resupply", { x: p.x, y: p.y });
-          }
-        }
+        if (i.attack) this.attack(p);
+        for (let n = 0; n < 3; n++)
+          if (i["skill" + (n + 1)] && !p.last["skill" + (n + 1)])
+            this.skill(p, n);
+        if (i.ultimate && !p.last.ultimate) this.ultimate(p);
         p.last = { ...i };
       }
-      p.x = clamp(p.x, this.train.x - 530, this.train.x + 205);
-      p.y = clamp(p.y, TRACK_Y - 48, TRACK_Y + 48);
-      for (const q of this.items) this.collect(p, q);
-      if (p.input.interact) {
+      if (
+        b.id === "eclipse" &&
+        b.phase >= 3 &&
+        this.zones.some((z) => !z.done && z.shape === "donut")
+      ) {
+        const angle = Math.atan2(b.y - p.y, b.x - p.x);
+        p.x += Math.cos(angle) * 25 * dt;
+        p.y += Math.sin(angle) * 25 * dt;
+      }
+      confine(p);
+      if (p.input.revive) {
         const q = [...this.players.values()].find(
           (q) =>
             q !== p &&
-            q.down > 0 &&
+            q.down &&
             !q.dead &&
-            Math.hypot(q.x - p.x, q.y - p.y) < 64,
+            Math.hypot(q.x - p.x, q.y - p.y) < 75,
         );
         if (q) {
           q.helpAt = this.time;
           q.revive += dt;
-          if (q.revive >= 2.3) {
+          if (q.revive >= 2.5) {
             q.down = 0;
-            q.hp = p.maxHp * 0.5;
-            q.revive = 0;
+            q.hp = q.maxHp * 0.5;
             q.inv = 2;
-            this.emit("revive", { x: q.x, y: q.y, name: q.name });
+            q.revive = 0;
+            this.emit("revive", { x: q.x, y: q.y, color: KITS[q.kit].color });
           }
         }
+      }
+    }
+    if (this.phase !== "playing") return;
+    if (b.charge) {
+      if (b.id === "storm" && this.time >= b.charge.at) {
+        this.emit("blink", {
+          x: b.x,
+          y: b.y,
+          x2: b.charge.x,
+          y2: b.charge.y,
+          color: spec.color,
+        });
+        b.x = b.charge.x;
+        b.y = b.charge.y;
+        b.charge = null;
+      } else if (this.time >= b.charge.at) {
+        const dx = b.charge.x - b.x,
+          dy = b.charge.y - b.y,
+          d = Math.hypot(dx, dy) || 1;
+        b.x += (dx / d) * Math.min(d, 900 * dt);
+        b.y += (dy / d) * Math.min(d, 900 * dt);
+        if (d < 15) b.charge = null;
+      }
+    } else {
+      const target = [...this.players.values()]
+        .filter((p) => !p.down && !p.dead)
+        .sort(
+          (p, q) =>
+            Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y),
+        )[0];
+      if (target) {
+        b.angle = Math.atan2(target.y - b.y, target.x - b.x);
+        if (Math.hypot(target.x - b.x, target.y - b.y) > 145) {
+          b.x += Math.cos(b.angle) * 36 * dt;
+          b.y += Math.sin(b.angle) * 36 * dt;
+        }
+      }
+    }
+    confine(b);
+    b.attackTimer -= dt;
+    if (b.attackTimer <= 0) this.bossAttack();
+    for (const e of this.adds) {
+      if (e.hp <= 0) continue;
+      const p = [...this.players.values()]
+        .filter((p) => !p.down && !p.dead)
+        .sort(
+          (p, q) =>
+            Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y),
+        )[0];
+      if (!p) continue;
+      const a = Math.atan2(p.y - e.y, p.x - e.x);
+      if (e.type !== "crystal") {
+        e.x += Math.cos(a) * 65 * dt;
+        e.y += Math.sin(a) * 65 * dt;
+      }
+      e.attack -= dt;
+      if (e.attack <= 0) {
+        e.attack = 2.2;
+        this.projectiles.push({
+          id: ++this.serial,
+          x: e.x,
+          y: e.y,
+          vx: Math.cos(a) * 180,
+          vy: Math.sin(a) * 180,
+          life: 4,
+          damage: 16,
+          enemy: true,
+          kind: b.id,
+          color: spec.color,
+        });
       }
     }
     const living = [...this.players.values()].filter((p) => !p.down && !p.dead);
-    for (let i = 0; i < living.length; i++)
-      for (let j = i + 1; j < living.length; j++) {
-        const a = living[i],
-          b = living[j],
-          x = b.x - a.x,
-          y = b.y - a.y,
-          d = Math.hypot(x, y);
-        if (d < 22) {
-          const angle = d > 0.1 ? Math.atan2(y, x) : (i + j) * 2.4,
-            push = (22 - d) * 0.5;
-          a.x -= Math.cos(angle) * push;
-          a.y -= Math.sin(angle) * push;
-          b.x += Math.cos(angle) * push;
-          b.y += Math.sin(angle) * push;
-        }
-      }
-    for (const p of living) {
-      p.x = clamp(p.x, this.train.x - 530, this.train.x + 205);
-      p.y = clamp(p.y, TRACK_Y - 48, TRACK_Y + 48);
-    }
-    for (const e of this.enemies) {
-      if (e.hp <= 0) continue;
-      e.cooldown -= dt;
-      const p = living
-        .slice()
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y),
-        )[0];
-      if (!p) continue;
-      e.angle = Math.atan2(p.y - e.y, p.x - e.x);
-      if (e.boss) {
-        e.attack -= dt;
-        this.move(
-          e,
-          {
-            x: this.train.x + 220 + Math.sin(this.time * 0.4) * 100,
-            y: TRACK_Y - 205 + Math.sin(this.time * 0.7) * 35,
-          },
-          e.speed,
-          dt,
-        );
-        if (e.attack <= 0) this.bossAttack(e);
-      } else if (e.type === "outlaw") {
-        if (Math.hypot(p.x - e.x, p.y - e.y) > 360)
-          this.move(e, p, e.speed, dt);
-        if (e.cooldown <= 0) {
-          e.cooldown = 1.6 + this.random() * 0.8;
-          const a = e.angle + (this.random() - 0.5) * 0.16;
-          this.bullets.push({
-            id: ++this.serial,
-            x: e.x,
-            y: e.y,
-            vx: Math.cos(a) * 320,
-            vy: Math.sin(a) * 320,
-            life: 3,
-            damage: 11,
-            enemy: true,
-            kind: "enemy",
-          });
-        }
-      } else {
-        this.move(e, p, e.speed, dt);
-        if (Math.hypot(e.x - p.x, e.y - p.y) < 32 && e.cooldown <= 0) {
-          this.damage(p, e.damage);
-          e.cooldown = 1.1;
-        }
-      }
-    }
-    for (const b of this.bullets) {
-      b.life -= dt;
-      const a = { x: b.x, y: b.y };
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      let target = null,
-        tmin = Infinity;
-      for (const q of b.enemy
-        ? living
-        : this.enemies.filter((e) => e.hp > 0 && !b.hit.includes(e.id))) {
-        const r = q.boss ? 60 : q.type === "brute" ? 24 : 17,
-          t = segmentHit(a, b, { x: q.x - r, y: q.y - r, w: r * 2, h: r * 2 });
-        if (t !== null && t < tmin) {
-          tmin = t;
-          target = q;
-        }
-      }
-      if (target) {
-        if (b.enemy) {
-          this.damage(target, b.damage);
-          b.life = 0;
-        } else {
-          this.hit(target, b.damage, b.owner);
-          b.hit.push(target.id);
-          if (b.shock) {
-            for (const q of this.enemies
-              .filter(
-                (q) =>
-                  q !== target &&
-                  q.hp > 0 &&
-                  Math.hypot(q.x - target.x, q.y - target.y) < 180,
-              )
-              .slice(0, 3)) {
-              this.hit(q, b.damage * 0.55, b.owner);
-              this.emit("arc", { x: target.x, y: target.y, x2: q.x, y2: q.y });
-            }
-          }
-          if (--b.pierce <= 0) b.life = 0;
-        }
-      } else if (b.enemy) {
-        const aboard = onTrain(b, this.train);
-        if (b.deckEntered && !aboard) {
-          this.train.hp -= 2;
-          b.life = 0;
-        }
-        if (aboard) b.deckEntered = true;
-      }
-    }
     for (const z of this.zones)
       if (!z.done && z.at <= this.time) {
         z.done = true;
+        if (z.kind === "ember" && z.shape === "circle" && !z.repeat)
+          for (let i = 1; i <= 3; i++)
+            this.zone("circle", z.x, z.y, {
+              kind: "ember",
+              r: z.r * 0.55,
+              damage: 12,
+              at: this.time + i * 0.6,
+              repeat: true,
+            });
         for (const p of living)
-          if (Math.hypot(p.x - z.x, p.y - z.y) < z.r) this.damage(p, z.damage);
-        this.train.hp -= 10;
-        this.emit("blast", { x: z.x, y: z.y, r: z.r, kind: z.kind });
+          if (zoneContains(z, p)) this.damage(p, z.damage, z);
+        this.emit("impact", {
+          x: z.x,
+          y: z.y,
+          r: z.r,
+          color: z.color,
+          shape: z.shape,
+          angle: z.angle,
+          length: z.length,
+          width: z.width,
+          kind: z.kind,
+        });
       }
-    this.bullets = this.bullets.filter((b) => b.life > 0);
-    this.enemies = this.enemies.filter((e) => e.hp > 0);
+    for (const f of this.fields)
+      if (!f.done && f.at <= this.time) {
+        f.done = true;
+        for (const target of [b, ...this.adds])
+          if (
+            target.hp > 0 &&
+            Math.hypot(target.x - f.x, target.y - f.y) <
+              f.r + (target === b ? 40 : 10)
+          )
+            this.hit(target, f.damage, f.owner);
+        this.emit("impact", {
+          x: f.x,
+          y: f.y,
+          r: f.r,
+          color: f.color,
+          kind: f.kind,
+        });
+      }
+    for (const q of this.projectiles) {
+      q.life -= dt;
+      if (q.enemy && q.kind === "storm" && Math.hypot(q.vx, q.vy) < 500) {
+        q.vx *= 1 + dt * 0.22;
+        q.vy *= 1 + dt * 0.22;
+      }
+      const ox = q.x,
+        oy = q.y;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      for (const target of q.enemy
+        ? living
+        : [b, ...this.adds].filter((t) => t.hp > 0 && !q.hit.includes(t.id))) {
+        const dx = q.x - ox,
+          dy = q.y - oy,
+          t = clamp(
+            ((target.x - ox) * dx + (target.y - oy) * dy) /
+              (dx * dx + dy * dy || 1),
+            0,
+            1,
+          ),
+          r = q.enemy ? 17 : target === b ? 45 : 18;
+        if (Math.hypot(target.x - ox - dx * t, target.y - oy - dy * t) < r) {
+          if (q.enemy) {
+            this.damage(target, q.damage, q);
+            q.life = 0;
+            break;
+          } else {
+            this.hit(target, q.damage, q.owner);
+            q.hit.push(target.id);
+            if (--q.pierce <= 0) {
+              q.life = 0;
+              break;
+            }
+          }
+        }
+      }
+    }
     this.zones = this.zones.filter((z) => z.at > this.time - 0.4);
-    this.items = this.items.filter((q) => !q.taken && q.until > this.time);
-    this.tasks = this.tasks.filter((t) => !t.done);
-    if (this.train.hp <= 0 || !living.length) {
+    this.fields = this.fields.filter((f) => f.at > this.time - 0.35);
+    this.projectiles = this.projectiles.filter(
+      (q) => q.life > 0 && q.x > 20 && q.x < W - 20 && q.y > 70 && q.y < H - 20,
+    );
+    this.adds = this.adds.filter((e) => e.hp > 0);
+    if (!living.length && this.phase === "playing") {
       this.phase = "lost";
-      this.cutscene(
-        "THE LINE BREAKS",
-        "A crew falls together. A crew returns together.",
-        this.train.x - 180,
-        650,
-        4,
-      );
+      this.cinematic = {
+        title: "THE CHALLENGE ENDURES",
+        subtitle: "Your claimed souls remain. Return stronger.",
+        remaining: 3,
+        duration: 3,
+      };
     }
   }
   snapshot() {
     return {
-      seed: this.seed,
       time: this.time,
       phase: this.phase,
-      cinematic: this.cinematic,
-      train: this.train,
       stage: this.stage,
-      stageTime: this.stageTime,
-      stageMode: this.stageMode,
-      intermission: this.intermission,
-      upgradeChoices: this.upgradeChoices,
-      votes: this.votes,
-      upgrades: this.upgrades,
+      ascension: this.ascension,
+      battleTime: this.battleTime,
+      campTime: this.campTime,
+      ready: this.ready,
+      cinematic: this.cinematic,
+      boss: this.boss,
+      attackName: this.attackName,
+      attackUntil: this.attackUntil,
       kills: this.kills,
-      cash: this.cash,
-      completedTasks: this.completedTasks,
-      weather: this.weather,
-      eventTitle: this.eventTitle,
-      eventUntil: this.eventUntil,
-      players: [...this.players.values()].map(({ input, last, ...p }) => p),
-      enemies: this.enemies,
-      bullets: this.bullets.map(({ hit, ...b }) => b),
-      items: this.items,
+      players: [...this.players.values()].map(
+        ({ input, last, profileId, ...p }) => p,
+      ),
       zones: this.zones,
-      tasks: this.tasks,
+      fields: this.fields,
+      projectiles: this.projectiles.map(({ hit, ...q }) => q),
+      adds: this.adds,
       events: this.events,
     };
   }

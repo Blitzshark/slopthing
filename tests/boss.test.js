@@ -1,0 +1,394 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { WebSocket } from "ws";
+import { Arena } from "../arena.js";
+import { Progress } from "../progress.js";
+import { createGameServer } from "../server.js";
+import {
+  KITS,
+  DEFAULT_KITS,
+  BOSSES,
+  cleanInput,
+  zoneContains,
+} from "../public/boss-shared.js";
+const advance = (a, t) => {
+  for (let i = 0; i < t; i += 1 / 60) a.step(1 / 60);
+};
+function solo(kit = "swordsman") {
+  const a = new Arena({ slots: 1, botFill: false });
+  const p = a.join("p", "Hero");
+  p.kit = kit;
+  a.spawn(p);
+  a.cinematic = null;
+  a.boss.inv = 0;
+  a.boss.attackTimer = 99;
+  return [a, p];
+}
+test("three defaults and four earned kits have distinct complete movesets", () => {
+  assert.equal(DEFAULT_KITS.length, 3);
+  assert.equal(Object.keys(KITS).length, 7);
+  for (const k of Object.values(KITS)) {
+    assert.equal(k.skills.length, 3);
+    assert.ok(k.ultimate.name);
+    assert.ok(k.hp > 0);
+    for (const s of k.skills) assert.ok(s.cooldown > 0);
+  }
+  assert.ok(KITS.defender.hp > KITS.magician.hp);
+  assert.equal(KITS.magician.ranged, true);
+});
+test("bot filling respects party size and replaces departing players", () => {
+  const a = new Arena({ slots: 6 });
+  assert.equal(a.players.size, 6);
+  a.join("a");
+  assert.equal(a.players.size, 6);
+  assert.equal([...a.players.values()].filter((p) => p.bot).length, 5);
+  a.remove("a");
+  assert.equal(a.players.size, 6);
+});
+test("locked boss forms and mid-combat loadout swaps are rejected", () => {
+  const a = new Arena({ slots: 1, botFill: false, waiting: true });
+  const p = a.join("p");
+  assert.equal(a.equip("p", "ember"), false);
+  p.unlocks = ["ember"];
+  assert.equal(a.equip("p", "ember"), true);
+  a.start();
+  assert.equal(a.equip("p", "defender"), false);
+});
+test("basic melee attacks have direction and cooldown, abilities cannot be spammed", () => {
+  const [a, p] = solo();
+  p.x = 600;
+  p.y = 500;
+  p.aim = 0;
+  a.boss.x = 690;
+  a.boss.y = 500;
+  const hp = a.boss.hp;
+  a.attack(p);
+  assert.ok(a.boss.hp < hp);
+  const next = a.boss.hp;
+  a.attack(p);
+  assert.equal(a.boss.hp, next);
+  assert.equal(a.skill(p, 1), true);
+  assert.equal(a.skill(p, 1), false);
+  assert.ok(p.cooldowns[1] > 0);
+});
+test("ranged projectiles visibly travel before applying damage", () => {
+  const [a, p] = solo("magician");
+  p.x = 700;
+  p.y = 720;
+  p.aim = -Math.PI / 2;
+  a.boss.x = 700;
+  a.boss.y = 400;
+  const hp = a.boss.hp;
+  a.attack(p);
+  assert.equal(a.boss.hp, hp);
+  assert.ok(a.projectiles.length);
+  advance(a, 0.6);
+  assert.ok(a.boss.hp < hp);
+});
+test("defender guard and party shields reduce damage and support teammates", () => {
+  const [a, p] = solo("defender");
+  p.inv = 0;
+  p.aim = 0;
+  p.guard = true;
+  const hp = p.hp;
+  a.damage(p, 50, { x: p.x + 100, y: p.y });
+  assert.ok(p.hp > hp - 15);
+  p.energy = 100;
+  p.hp = 50;
+  assert.equal(a.ultimate(p), true);
+  assert.ok(p.shield >= 100);
+  assert.ok(p.hp > 50);
+  assert.equal(p.energy, 0);
+});
+test("dash consumes stamina, protects briefly, and does not retrigger while held", () => {
+  const [a, p] = solo();
+  const x = p.x;
+  p.input = cleanInput({ right: true, dash: true });
+  a.step(1 / 60);
+  assert.ok(p.x > x + 200);
+  assert.ok(p.stamina < 65);
+  assert.ok(p.inv > 0);
+  const after = p.x;
+  a.step(1 / 60);
+  assert.ok(p.x - after < 10);
+});
+test("all four bosses produce eight attacks, warnings, rings, beams, and adds", () => {
+  for (let stage = 0; stage < 4; stage++) {
+    const [a] = solo();
+    a.stage = stage;
+    a.beginBoss();
+    a.cinematic = null;
+    a.boss.inv = 0;
+    for (let i = 0; i < 8; i++) a.bossAttack();
+    assert.equal(
+      new Set(a.events.filter((e) => e.type === "bossmove").map((e) => e.name))
+        .size,
+      8,
+    );
+    assert.ok(a.zones.some((z) => z.shape === "beam"));
+    assert.ok(a.zones.some((z) => z.shape === "donut"));
+    assert.ok(a.projectiles.length >= 20);
+    assert.ok(a.adds.length);
+  }
+});
+test("phase transitions occur at health thresholds and clear overlapping enemy patterns", () => {
+  const [a] = solo();
+  a.boss.hp = a.boss.maxHp * 0.3;
+  a.projectiles.push({
+    enemy: true,
+    x: 500,
+    y: 500,
+    vx: 0,
+    vy: 0,
+    life: 9,
+    damage: 1,
+  });
+  a.step(1 / 60);
+  assert.equal(a.boss.phase, 3);
+  assert.ok(a.boss.inv > 0);
+  assert.equal(a.projectiles.filter((q) => q.enemy).length, 0);
+});
+test("safe circles protect players and beam geometry matches warning orientation", () => {
+  const z = {
+    shape: "donut",
+    x: 700,
+    y: 500,
+    r: 1300,
+    safeX: 300,
+    safeY: 400,
+    safeR: 100,
+  };
+  assert.equal(zoneContains(z, { x: 300, y: 400 }), false);
+  assert.equal(zoneContains(z, { x: 700, y: 500 }), true);
+  assert.equal(
+    zoneContains(
+      {
+        shape: "beam",
+        x: 700,
+        y: 500,
+        angle: Math.PI / 2,
+        length: 500,
+        width: 40,
+      },
+      { x: 700, y: 650 },
+    ),
+    true,
+  );
+  assert.equal(
+    zoneContains(
+      {
+        shape: "beam",
+        x: 700,
+        y: 500,
+        angle: Math.PI / 2,
+        length: 500,
+        width: 40,
+      },
+      { x: 900, y: 500 },
+    ),
+    false,
+  );
+});
+test("defeating a boss awards the moveset once to all party members, then advances with equipped soul", () => {
+  const earned = [],
+    a = new Arena({
+      slots: 2,
+      botFill: false,
+      onUnlock: (p, id) => earned.push([p.id, id]),
+    });
+  a.join("a");
+  const p = a.join("b");
+  a.cinematic = null;
+  a.boss.inv = 0;
+  const boss = a.boss;
+  a.hit(boss, 100000, "a");
+  assert.equal(a.phase, "camp");
+  assert.ok(p.unlocks.includes("ember"));
+  assert.equal(earned.length, 2);
+  a.hit(boss, 100000, "a");
+  assert.equal(earned.length, 2);
+  assert.equal(a.equip("b", "ember"), true);
+  a.cinematic = null;
+  a.campTime = 18;
+  a.readyUp("a");
+  a.readyUp("b");
+  a.step(1 / 60);
+  assert.equal(a.stage, 1);
+  assert.equal(a.boss.id, "frost");
+  assert.equal(p.kit, "ember");
+});
+test("final soul wins the campaign and ascension increases boss strength", () => {
+  const [a, p] = solo();
+  a.stage = 3;
+  a.beginBoss();
+  a.cinematic = null;
+  a.boss.inv = 0;
+  a.hit(a.boss, 100000, "p");
+  assert.equal(a.phase, "won");
+  assert.ok(p.unlocks.includes("eclipse"));
+  a.ascend();
+  assert.equal(a.ascension, 1);
+  assert.equal(a.stage, 0);
+  assert.ok(a.boss.maxHp > BOSSES[0].hp * 1.25);
+});
+test("revives recover a teammate, a total party down ends combat, and cinematics pause timers", () => {
+  const a = new Arena({ slots: 2, botFill: false });
+  const p = a.join("p"),
+    q = a.join("q");
+  a.cinematic = null;
+  a.boss.attackTimer = 99;
+  q.x = p.x + 20;
+  q.y = p.y;
+  q.inv = 0;
+  a.damage(q, 1000);
+  p.input = cleanInput({ revive: true });
+  advance(a, 2.6);
+  assert.equal(q.down, 0);
+  assert.ok(q.hp > 0);
+  p.inv = q.inv = 0;
+  a.damage(p, 1000);
+  a.damage(q, 1000);
+  a.step(1 / 60);
+  assert.equal(a.phase, "lost");
+  const time = a.time;
+  a.step(1);
+  assert.equal(a.time, time);
+});
+test("saved souls survive a fresh progress-store instance", () => {
+  const dir = mkdtempSync("/tmp/bossbound-progress-");
+  try {
+    const a = new Progress(dir),
+      token = "a".repeat(48);
+    a.unlock(token, "ember");
+    a.unlock(token, "ember");
+    a.unlock(token, "fake");
+    const b = new Progress(dir);
+    assert.deepEqual(b.get(token).unlocks, ["ember"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+function message(ws, type) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      ws.off("message", handler);
+      reject(Error("Timeout " + type));
+    }, 4000);
+    const handler = (raw) => {
+      const m = JSON.parse(raw);
+      if (m.type === type) {
+        clearTimeout(timer);
+        ws.off("message", handler);
+        resolve(m);
+      }
+    };
+    ws.on("message", handler);
+  });
+}
+test("online parties sync classes, boss unlocks, saved profiles, loadout changes, and host migration", async () => {
+  const dir = mkdtempSync("/tmp/bossbound-server-"),
+    g = createGameServer({ dataDir: dir });
+  g.server.listen(0, "127.0.0.1");
+  await once(g.server, "listening");
+  const url = `http://127.0.0.1:${g.server.address().port}`,
+    response = await fetch(url + "/api/profile"),
+    cookie = response.headers.get("set-cookie").split(";")[0];
+  assert.deepEqual((await response.json()).unlocks, []);
+  const a = new WebSocket(url.replace("http", "ws"), {
+      headers: { Cookie: cookie },
+    }),
+    b = new WebSocket(url.replace("http", "ws"));
+  try {
+    await Promise.all([once(a, "open"), once(b, "open")]);
+    assert.equal(
+      (await fetch(url + "/health").then((r) => r.json())).game,
+      "Bossbound",
+    );
+    let wait = message(a, "welcome");
+    a.send(
+      JSON.stringify({
+        type: "create",
+        slots: 3,
+        private: true,
+        botFill: true,
+        kit: "magician",
+        name: "Mage",
+      }),
+    );
+    const welcome = await wait;
+    wait = message(b, "rooms");
+    b.send(JSON.stringify({ type: "list" }));
+    assert.ok(!(await wait).rooms.some((r) => r.code === welcome.code));
+    wait = message(b, "welcome");
+    b.send(
+      JSON.stringify({
+        type: "join",
+        code: welcome.code,
+        kit: "defender",
+        name: "Tank",
+      }),
+    );
+    await wait;
+    let s = await message(b, "state");
+    assert.equal(s.players.find((p) => p.name === "Mage").kit, "magician");
+    assert.equal(s.players.length, 3);
+    b.send(JSON.stringify({ type: "start" }));
+    assert.equal((await message(b, "state")).phase, "lobby");
+    a.send(JSON.stringify({ type: "start" }));
+    s = await message(b, "state");
+    assert.equal(s.phase, "playing");
+    const arena = g.rooms.get(welcome.code).arena;
+    arena.cinematic = null;
+    arena.boss.inv = 0;
+    arena.hit(arena.boss, 100000, s.host);
+    s = await message(a, "state");
+    assert.equal(s.phase, "camp");
+    assert.ok(s.players.find((p) => p.id === s.host).unlocks.includes("ember"));
+    a.send(JSON.stringify({ type: "equip", kit: "ember" }));
+    s = await message(a, "state");
+    assert.equal(s.players.find((p) => p.id === s.host).kit, "ember");
+    const profile = await fetch(url + "/api/profile", {
+      headers: { Cookie: cookie },
+    }).then((r) => r.json());
+    assert.ok(profile.unlocks.includes("ember"));
+    a.close();
+    await once(a, "close");
+    s = await message(b, "state");
+    assert.equal(s.host, s.players.find((p) => p.name === "Tank").id);
+    b.send("null");
+    b.send(JSON.stringify({ type: "input", input: null }));
+    assert.equal((await message(b, "state")).type, "state");
+  } finally {
+    a.terminate();
+    b.terminate();
+    await g.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("elemental bosses add distinct lingering fire, chill/crystals, and accelerating shots", () => {
+  const [a, p] = solo();
+  a.zone("circle", 300, 300, { kind: "ember", at: a.time, r: 80 });
+  a.step(1 / 60);
+  assert.equal(a.zones.filter((z) => z.repeat).length, 3);
+  p.inv = 0;
+  a.damage(p, 10, { x: 0, y: 0, kind: "frost" });
+  assert.ok(p.slowUntil > a.time);
+  a.stage = 1;
+  a.beginBoss();
+  a.cinematic = null;
+  a.boss.sequence = 5;
+  a.bossAttack();
+  assert.ok(a.adds.every((e) => e.type === "crystal"));
+  a.stage = 2;
+  a.beginBoss();
+  a.cinematic = null;
+  a.boss.sequence = 1;
+  a.bossAttack();
+  const q = a.projectiles[0],
+    speed = Math.hypot(q.vx, q.vy);
+  a.step(1 / 60);
+  assert.ok(Math.hypot(q.vx, q.vy) > speed);
+});

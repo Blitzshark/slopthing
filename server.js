@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { Arena } from "./arena.js";
-import { cleanInput } from "./public/rail-shared.js";
-export function createGameServer({ slots = 4 } = {}) {
+import { cleanInput, DEFAULT_KITS } from "./public/boss-shared.js";
+import { Progress } from "./progress.js";
+export function createGameServer({ slots = 4, dataDir } = {}) {
+  const progress = new Progress(dataDir);
   const rooms = new Map(),
     clients = new Map();
   function makeRoom(
@@ -24,21 +26,34 @@ export function createGameServer({ slots = 4 } = {}) {
       botFill,
       host: null,
       clients: new Set(),
-      arena: new Arena({ slots: size, botFill, waiting }),
+      arena: new Arena({
+        slots: size,
+        botFill,
+        waiting,
+        onUnlock: (p, boss) => progress.unlock(p.profileId, boss),
+      }),
     };
     rooms.set(code, r);
     return r;
   }
-  makeRoom("PUBLIC", "Open Expedition");
+  makeRoom("PUBLIC", "Open Challenge");
   const routes = {
     "/": ["index.html", "text/html"],
     "/game.js": ["game.js", "text/javascript"],
-    "/rail-shared.js": ["rail-shared.js", "text/javascript"],
-    "/rail-art.js": ["rail-art.js", "text/javascript"],
+    "/boss-shared.js": ["boss-shared.js", "text/javascript"],
+    "/boss-art.js": ["boss-art.js", "text/javascript"],
+    "/assets/bossfx/spark.png": ["assets/bossfx/spark.png", "image/png"],
+    "/assets/bossfx/frost.png": ["assets/bossfx/frost.png", "image/png"],
+    "/assets/bossfx/LICENSE.txt": ["assets/bossfx/LICENSE.txt", "text/plain"],
+    "/credits.html": ["credits.html", "text/html"],
     "/style.css": ["style.css", "text/css"],
   };
   const server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
+    if (path === "/api/profile") {
+      progress.handle(req, res);
+      return;
+    }
     if (path === "/health") {
       res.writeHead(200, {
         "Content-Type": "application/json",
@@ -47,8 +62,8 @@ export function createGameServer({ slots = 4 } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Ironbound",
-          version: "12.0.0",
+          game: "Bossbound",
+          version: "13.0.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -105,7 +120,16 @@ export function createGameServer({ slots = 4 } = {}) {
     c.room = r;
     r.clients.add(ws);
     if (!r.host) r.host = c.id;
-    r.arena.join(c.id, m.name, m.color);
+    const p = r.arena.join(c.id, m.name, m.color);
+    p.profileId = c.token;
+    p.unlocks = progress.get(c.token).unlocks;
+    if (
+      typeof m.kit === "string" &&
+      (DEFAULT_KITS.includes(m.kit) || p.unlocks.includes(m.kit))
+    ) {
+      p.kit = m.kit;
+      r.arena.spawn(p);
+    }
     send(ws, { type: "welcome", id: c.id, code: r.code, name: r.name });
     sendState(ws, r);
   }
@@ -120,13 +144,14 @@ export function createGameServer({ slots = 4 } = {}) {
       ...r.arena.snapshot(),
     });
   }
-  wss.on("connection", (ws) => {
+  wss.on("connection", (ws, req) => {
     if (clients.size >= 200) {
       ws.close(1013, "Server full");
       return;
     }
     const c = {
       id: randomBytes(7).toString("hex"),
+      token: progress.token(req),
       room: null,
       last: Date.now(),
       count: 0,
@@ -176,13 +201,13 @@ export function createGameServer({ slots = 4 } = {}) {
             r =
               [...rooms.values()].find(
                 (q) =>
-                  q.name === "Open Expedition" &&
+                  q.name === "Open Challenge" &&
                   q.clients.size < q.capacity &&
                   !["won", "lost"].includes(q.arena.phase),
               ) ||
               makeRoom(
                 randomBytes(3).toString("hex").toUpperCase(),
-                "Open Expedition",
+                "Open Challenge",
               );
           join(ws, r, m);
           break;
@@ -197,7 +222,7 @@ export function createGameServer({ slots = 4 } = {}) {
             ws,
             makeRoom(
               randomBytes(3).toString("hex").toUpperCase(),
-              (m.roomName || "Lantern Crew")
+              (m.roomName || "Soulbound Party")
                 .replace(/[<>\x00-\x1f]/g, "")
                 .slice(0, 28),
               !!m.private,
@@ -208,9 +233,12 @@ export function createGameServer({ slots = 4 } = {}) {
             m,
           );
           break;
-        case "upgrade":
-          if (c.room && typeof m.key === "string")
-            c.room.arena.vote(c.id, m.key);
+        case "equip":
+          if (c.room && typeof m.kit === "string")
+            c.room.arena.equip(c.id, m.kit);
+          break;
+        case "ready":
+          if (c.room) c.room.arena.readyUp(c.id);
           break;
         case "start":
           if (c.room?.host === c.id) c.room.arena.start();
@@ -220,14 +248,11 @@ export function createGameServer({ slots = 4 } = {}) {
             c.room?.host === c.id &&
             ["lost", "won"].includes(c.room.arena.phase)
           ) {
-            c.room.arena.reset();
-            c.room.arena.cutscene(
-              "ANOTHER CHANCE",
-              "One train. One crew. Keep moving.",
-              c.room.arena.train.x - 150,
-              650,
-              3,
-            );
+            if (c.room.arena.phase === "won" && m.ascend) c.room.arena.ascend();
+            else {
+              c.room.arena.ascension = 0;
+              c.room.arena.reset();
+            }
           }
           break;
         case "input":
@@ -290,7 +315,7 @@ export function createGameServer({ slots = 4 } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const game = createGameServer();
   game.server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Ironbound listening on " + game.server.address().port),
+    console.log("Bossbound listening on " + game.server.address().port),
   );
   for (const s of ["SIGINT", "SIGTERM"])
     process.once(s, async () => {

@@ -1,3 +1,13 @@
+# 13.0.0 — Bossbound
+
+- Replace train defense with an original cooperative boss-rush campaign and repeatable ascension.
+- Add Swordsman, Magician, and Defender with three abilities, basic attacks, guards, dodges, and charged ultimates.
+- Add four bosses with 13 total phases, 32 attack patterns, safe zones, charges, beams, rings, and summoned echoes.
+- Award each defeated boss's player-strength moveset to the party; add camp loadout selection and ready checks.
+- Add server-authoritative saved anonymous soul profiles, with persistent-volume support.
+- Add custom character/boss/arena artwork, telegraphs, impacts, trails, shields, ultimates, online-sourced MIT particle sprites, and credits.
+- Add remappable controls, touch support, effects quality settings, class preferences, and multi-client progression checks.
+
 # 12.0.0 — Ironbound
 
 - Replace stop-and-scavenge survival with a three-stage moving-train cooperative shooter.

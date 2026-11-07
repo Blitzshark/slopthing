@@ -89,5 +89,21 @@
     "credit": "Three.js example texture assets",
     "bytes": 146048,
     "sha256": "bdce31ae1138fd110703f5fb37a4979b4b03cd6a057f58897c16d27839d7d17b"
+  },
+  {
+    "file": "public/assets/bossfx/spark.png",
+    "source": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/sprites/spark1.png",
+    "license": "MIT",
+    "credit": "Three.js contributors; official example texture",
+    "bytes": 1608,
+    "sha256": "2f5195c64dbf2216fa5b9ac8d334536dca11bf04fedeac4ffd68d94e0bfefb91"
+  },
+  {
+    "file": "public/assets/bossfx/frost.png",
+    "source": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/sprites/snowflake1.png",
+    "license": "MIT",
+    "credit": "Three.js contributors; official example texture",
+    "bytes": 490,
+    "sha256": "7b0c12c16b37b0d03e73009da109e97cdfdd1f40f047fd025c80954a8422d220"
   }
 ]

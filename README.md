@@ -1,78 +1,75 @@
-# Ironbound
+# Bossbound
 
-A 2D online cooperative moving-train shooter. The crew stays aboard a long, walkable train, shoots enemies on both flanks, handles physical emergencies, collects combat power-ups, defeats stage bosses, and votes on upgrades between crossings. This replaces the town-scavenging journey from The Last Lantern.
+An original 2D online cooperative boss rush. Start as Swordsman, Magician, or Defender. Defeat increasingly complex bosses, claim their souls, equip player-strength versions of their movesets, and continue with the party. This build replaces the train game.
 
-## Run
+## Run and deploy
 
-Node 22.13+ is required. Run `npm ci`, then `npm start`, and open http://localhost:3000. Railway uses the existing `npm start` and `/health` settings. `PORT` overrides the default port. No external assets or build step are required; all art is drawn locally in Canvas.
+Use Node 22.13+. Run `npm ci`, then `npm start`, and open http://localhost:3000. `PORT` overrides the default. Railway uses the existing `npm start` and `/health` settings. No frontend build step or external asset request is required.
 
-## Crews
+**To preserve earned movesets across Railway deployments, mount a persistent volume and set `DATA_DIR` to its mount path, e.g. `/data`.** The game also recognizes `RAILWAY_VOLUME_MOUNT_PATH`. Without a volume, the server's local `data` directory can be erased during redeployment. Party runs themselves are in memory.
 
-Quick Play joins an open expedition. Create a public/private crew with 1–6 seats and optional bot fill. Invite friends with the six-character code. Custom crews wait for the host to start; host privileges migrate when the host leaves. Bots fill vacant seats when enabled. Rooms and runs live in server memory. Browser settings save name, color, keybinds, and audio preference; accounts and persistent volumes are not required.
+## Parties and progression
 
-## The run
+Quick Challenge joins an open party. Create public/private parties with 1–6 players and optional bot fill. Share a six-character code, or browse public parties. Custom parties wait for the host to start. Host authority migrates when the host leaves, and bots replace vacant seats when enabled.
 
-The train moves automatically throughout combat and upgrade intervals. The crew can move between cars but cannot leave the deck. Three crossings have timed waves followed by a boss:
+The campaign contains four bosses, with growing health, attack pressure, and phase complexity:
 
-| Crossing | Wave duration | Boss |
+| Arena | Boss / earned moveset | Phases |
 | --- | --- | --- |
-| Ember Badlands | 45 seconds | The Iron Rider, a mounted gunner |
-| The Drowned Reach | 50 seconds | Heart of the Mire, a tentacled creature |
-| Stormbreak Viaduct | 55 seconds | The Storm Engine, an armored locomotive |
+| The Ashen Court | Cinder Sovereign | 3 |
+| Cathedral of Rime | Glacial Warden | 3 |
+| Sanctum of Thunder | Tempest Idol | 3 |
+| The Hollow Zenith | Eclipse Archon | 4 |
 
-Each boss has four attack patterns, with faster attacks below half health: targeted warning zones, projectile fans/rings, reinforcements, and stage-specific hazards. Boss health scales with crew size. Camera pans, letterboxing, stage reveals, and endings are synchronized, and combat timers pause during cinematics.
+The bosses also introduce different mechanics: Cinderfall leaves smaller lingering fire zones; the Warden's damage chills movement and its crystals remain in place; the Tempest's shots accelerate and its warned rush teleports; the Archon's late-phase sanctuary attack adds a light gravity pull.
 
-Between crossings, everyone gets 12 seconds to vote for one of three shared upgrades. Each crew member has one changeable vote, including bots. A tie resolves by card order. The chosen upgrade persists for the rest of the run: reinforced hull, increased crew damage, extra health/kits, stage shields, or longer emergency deadlines. Downed/lost crewmates return between stages, and health/ammunition/kits are replenished in part.
+Each boss uses eight attacks: targeted marks, projectile fans, gapped rings, warning beams, charges, summoned echoes, arena-wide attacks with a safe circle, and combined crossing patterns. Bosses have different colors, silhouettes, naming, and attack cadence. Later phases add projectiles, targets, summons, and combinations. Short phase wards clear overlapping enemy patterns and give players a moment to reposition. Boss health scales with party size.
 
-Defeat the third boss to win. Lose the shared hull or have every crew member downed to lose. The host can restart after either ending. A bot-assisted run typically takes around four minutes, varying with combat and crew size.
+Defeating a boss grants its moveset to every participating party member, including downed or lost teammates. At camp, choose any starting class or earned soul, then ready up. The party advances when all humans are ready after a brief minimum break, or the camp timer expires. All players recover before the next fight. Unlocked boss kits use smaller, player-scaled abilities and do not replace the boss's arena-wide threat.
 
-## Cooperation
+Earned souls are server-authoritative and persist in `bossbound-progress.json` in the data directory. A long-lived HttpOnly same-site browser cookie identifies the anonymous profile; no account is required. Clients cannot submit an unlock. Use the same browser profile to retain access. Keybinds, class preference, coat color, audio, and effects preferences save locally in the browser.
 
-An emergency appears at a marked station on the deck. Hold interact nearby to work; firing interrupts your own work, so teammates must provide cover. Multiple people can contribute to the same repair. Completion restores some hull and engine power; missing the deadline damages the train.
+The fourth victory offers Ascension: restart the four bosses with increased health and faster attack pressure while keeping earned souls. A wipe allows a normal retry. Claimed souls survive wipes.
 
-- **Vent pressure:** overheating increases reload time until resolved.
-- **Stoke the furnace:** the engine drains faster; low engine power slows the train.
-- **Patch the brake line:** the hull takes continuing damage while the line is broken.
-- **Extinguish fire:** hull damage continues and the ammunition locker is unavailable.
-- **Reset relay:** failure triggers a blackout and a boarding brute.
+## Classes and combat
 
-Solo crews get shorter work requirements and at most one active emergency. Larger crews can face up to three at once. Bots prioritize revives and emergency assignments, dodge imminent warnings/shots, shoot while covering, use medical kits, and visit the ammo locker.
+Every kit has a basic attack, three abilities, a guard, dodge, and an ultimate.
 
-A downed crewmate can be revived by holding interact nearby for 2.3 seconds. They are lost after 30 seconds if not helped, returning at a stage clear. The whole team being downed ends the run immediately.
+- **Swordsman:** blade combo, piercing crescent, whirlwind, riposte, and multi-cut judgement.
+- **Magician:** ranged bolts, five-shot barrage, blink, healing circle, and a targeted meteor.
+- **Defender:** shield bash, taunt/personal shield, party shielding, retribution, and a party-wide protective ultimate.
+- **Cinder Sovereign:** flame edge, fire lance, damaging step, fire ring, and Sunfall.
+- **Glacial Warden:** ice shards, crystal lance, party ward, frost nova, and a pulsing blizzard.
+- **Tempest Idol:** static bolts, multi-target lightning, blink, storm pulses, and Thunderclap.
+- **Eclipse Archon:** scythe, void spear, targeted rupture, party veil, and a pulsing singularity.
 
-## Weapons and powers
+Damage and absorbed shield damage build ultimate charge; a small passive gain prevents support kits from being left behind. Abilities have server-owned cooldowns. Guarding reduces damage arriving from the direction you face, consumes stamina, and slows movement. Defenders guard more effectively. Dodge consumes stamina and briefly avoids damage. Boss phases are readable in the health-bar pips, ground shapes, attack callouts, and short ward indicator.
 
-Everyone starts with a revolver, repeater, and coach gun. Each has its own magazine, spread, range, cadence, and reload. Reserve ammunition is shared between your weapons. Empty guns automatically attempt a reload. The rear ammunition locker gives reserve ammo on an eight-second personal cooldown. Crew members cannot shoot each other.
-
-Power-ups spawn on the deck and from enemy kills; walk over them to collect:
-
-- **Overdrive:** double fire rate for 14 seconds.
-- **Ghost rounds:** pierce up to three enemies for 16 seconds.
-- **Chain lightning:** hits arc to up to three nearby enemies for 14 seconds.
-- **Aegis:** add 60 personal shield.
-- **Field repair:** restore 70 shared hull.
-
-Changing encounters include crossfire, supply drops, blackouts, hound packs, and relay surges. Original art includes an extended locomotive/cargo train, mounted outlaws, three boss silhouettes, readable power diamonds, task rings/progress, warning zones, projectile trails, electrical arcs, impacts, smoke, rain, local lighting, and synthesized audio. There is no walking camera shake.
+A teammate who loses health is downed for 30 seconds. Hold revive nearby for 2.5 seconds to bring them back. Lost teammates return after a boss defeat. If everyone is down or lost, the challenge ends. Friendly abilities cannot damage teammates.
 
 ## Controls
 
 | Action | Default |
 | --- | --- |
-| Move aboard | WASD / arrows |
-| Aim / shoot | Mouse / left click |
-| Work, resupply, revive | Hold E nearby |
-| Reload | R |
-| Use medical kit | Q |
-| Sprint | Shift |
-| Switch gun | 1–3 / inventory buttons |
+| Move | WASD or arrows |
+| Aim / basic attack | Mouse / left click |
+| Guard | Right click |
+| Abilities | Q / E / R |
+| Ultimate | G |
+| Dodge | Space |
+| Hold to revive | F |
 | Settings | Escape |
 
-Movement/action bindings are remappable. Touch devices show movement and action buttons and aim at the nearest enemy. Small-screen cameras follow the local crewmate along the deck. Changing tabs clears held inputs without a resume dialog.
+Actions, including attack and guard, can be rebound. Touch controls have auto-aim toward the boss. Mobile framing follows the local fighter while retaining arena context. Changing tabs clears input without a resume popup. The effects setting reduces particle counts and glow for slower devices. The camera does not shake while walking.
 
-## Validation
+## Effects and credits
 
-`npm test` covers crew filling, moving-deck transport/bounds, task proximity and fire interruption, failure consequences, real power effects, piercing/chain damage, incoming projectiles reaching crew, stage/boss flow, cinematic pause, upgrade vote authority/persistence, win/loss/revive behavior, bot combat/support, and two-client private lobbies with host migration. The networking tests need permission to bind to localhost. Browser checks cover crew joining, combat, boss reveals, shared voting, stage transitions, controls, and mobile layout.
+Characters, bosses, arenas, spell choreography, attack warnings, trails, ripples, beams, and interface are locally authored. The custom Canvas particle renderer also uses the official Three.js example spark/frost sprite textures, bundled with their MIT license. See `/credits.html`, `public/assets/bossfx/SOURCES.md`, and the asset manifest for sources and checksums. No Roblox game models or effects are included.
 
-The server owns combat, tasks, pickups, shared resources, stages, and votes at 60 Hz and broadcasts snapshots at 20 Hz. Clients smooth movement and camera motion. Actual latency depends on connection/server location. No production debug or teleport controls are exposed.
+## Verification and networking
 
-Older source tools and 3D assets remain archived in the repository but are not served by this game.
+`npm test` verifies all seven complete kits, party filling, equip restrictions, melee timing/direction, projectile travel, defender protection, dodge costs, all 32 boss attacks, phase transitions, safe-zone geometry, earned-soul grants, camp progression, ascension, revives/wipes, persistence across store instances, and actual two-client party/profile synchronization. Network integration tests need permission to bind to localhost. Browser checks exercise class selection, abilities, shared fights, soul claiming/equipping, next-boss progression, retained unlocks after reload, remapped controls, and touch rendering.
+
+The server simulates combat at 60 Hz and broadcasts at 20 Hz. Clients smooth positions and render effects independently of gameplay authority. Inputs are sanitized/limited; stale inputs are cleared. No production debug, teleport, damage, or unlock endpoints are exposed. Latency depends on server location and the players' connections.
+
+Older assets and source utilities remain archived for possible reuse but are not served by this game.

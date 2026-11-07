@@ -3,158 +3,157 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#151b1a" />
-    <title>Ironbound — Cooperative train defense</title>
+    <meta name="theme-color" content="#111321" />
+    <title>Bossbound — Claim their power</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <canvas id="game" aria-label="Ironbound survival world"></canvas>
+    <canvas id="game" aria-label="Bossbound cooperative boss arena"></canvas>
     <main id="menu">
       <header>
-        <div class="sigil">✦</div>
-        <span>COOPERATIVE TRAIN DEFENSE</span
-        ><span class="edition">STAGE COMBAT / 2D</span>
+        <b class="sigil">✧</b><span>COOPERATIVE BOSS RUSH</span
+        ><a href="/credits.html" target="_blank">ART & EFFECTS</a>
       </header>
       <section class="hero">
-        <div class="eyebrow">KEEP MOVING. HOLD THE LINE.</div>
-        <h1>IRON<br /><em>BOUND</em></h1>
+        <div class="eyebrow">DEFEAT THEM. BECOME THEM.</div>
+        <h1>BOSS<br /><em>BOUND.</em></h1>
         <p>
-          Shoot from a train that never stops.<br />Cover your crew. Handle
-          emergencies.<br />Clear three crossings and their bosses.
+          Learn the pattern. Trust your party.<br />Claim a fallen boss’s
+          power—and face what comes next.
         </p>
-        <div class="tags">
-          <span>1–6 CREWMATES</span><span>POWER-UPS & BOSSES</span
-          ><span>COOPERATIVE TASKS</span>
+        <div class="features">
+          <span>4 MULTI-PHASE BOSSES</span><span>7 MOVESETS</span
+          ><span>1–6 PLAYERS</span>
         </div>
+        <div id="hero-class"></div>
       </section>
       <section class="panel">
-        <div class="panel-title">
-          <span class="status-dot"></span> ASSEMBLE YOUR CREW
-        </div>
+        <div class="eyebrow">CHOOSE YOUR STARTING POWER</div>
+        <div id="class-picker"></div>
         <label
-          >TRAVELER NAME<input
+          >CHALLENGER NAME<input
             id="name"
-            value="Traveler"
+            value="Challenger"
             maxlength="18"
-            autocomplete="nickname" /></label
-        ><label>COAT COLOR</label>
+            autocomplete="nickname"
+        /></label>
         <div id="colors"></div>
         <button id="play" class="primary">
-          JOIN AN EXPEDITION <span>→</span>
+          QUICK CHALLENGE <span>→</span>
         </button>
-        <div class="separator">OR PLAN YOUR OWN JOURNEY</div>
+        <div class="separator">OR ASSEMBLE A PARTY</div>
         <div class="row">
           <input
             id="room-name"
-            placeholder="Crew name"
-            aria-label="Crew name"
+            placeholder="Party name"
             maxlength="28"
-          /><select id="visibility" aria-label="Room visibility">
+            aria-label="Party name"
+          /><select id="visibility" aria-label="Visibility">
             <option value="public">Public</option>
             <option value="private">Private</option>
           </select>
         </div>
         <div class="row">
-          <label
-            >CREW SIZE<select id="slots">
-              <option value="1">1 traveler</option>
-              <option value="2">2 travelers</option>
-              <option value="3">3 travelers</option>
-              <option value="4" selected>4 travelers</option>
-              <option value="5">5 travelers</option>
-              <option value="6">6 travelers</option>
-            </select></label
+          <select id="slots" aria-label="Party size">
+            <option value="1">1 player</option>
+            <option value="2">2 players</option>
+            <option value="3">3 players</option>
+            <option value="4" selected>4 players</option>
+            <option value="5">5 players</option>
+            <option value="6">6 players</option></select
           ><label class="check"
-            ><input id="bot-fill" type="checkbox" checked /> Bot
-            companions</label
+            ><input id="bot-fill" type="checkbox" checked /> Fill with
+            bots</label
           >
         </div>
-        <button id="create">CREATE EXPEDITION <span>+</span></button>
+        <button id="create">CREATE PARTY <span>+</span></button>
         <div class="row">
           <input
             id="code"
-            maxlength="6"
             placeholder="INVITE CODE"
+            maxlength="6"
             aria-label="Invite code"
           /><button id="join">JOIN</button>
         </div>
-        <button id="browse" class="quiet">FIND PUBLIC CREWS</button>
+        <button id="browse" class="quiet">BROWSE PUBLIC PARTIES</button>
         <div id="rooms"></div>
-        <button id="settings-open" class="quiet">CONTROLS & SOUND</button>
-        <div id="status" role="status">Connecting to the frontier…</div>
+        <button id="settings-open" class="quiet">KEYBINDS & EFFECTS</button>
+        <div id="status" role="status">Connecting…</div>
       </section>
       <footer>
-        <span>SHOOT · COOPERATE · UPGRADE · SURVIVE</span
-        ><span>THE LINE MUST HOLD.</span>
+        <span>EVERY CLAIMED SOUL IS A NEW WAY TO FIGHT.</span
+        ><span id="unlocked-count">3 / 7 MOVESETS</span>
       </footer>
     </main>
     <div id="hud" hidden>
       <div class="top">
-        <button id="exit">← LEAVE</button><span id="room"></span
+        <button id="exit">← PARTY</button><span id="room"></span
         ><span id="network"></span
         ><button id="ingame-settings">SETTINGS</button>
       </div>
-      <div id="journey">
-        <div id="route"></div>
-        <div id="objective"></div>
+      <div id="boss-hud">
+        <div id="boss-title"></div>
+        <div id="boss-subtitle"></div>
+        <div class="boss-health"><i></i></div>
+        <div id="phase-pips"></div>
       </div>
-      <div id="resources"></div>
+      <div id="attack-warning"></div>
       <div id="crew"></div>
-      <div id="task-board"></div>
-      <div id="power-status"></div>
-      <div id="stage-progress"><i></i></div>
-      <div id="boss" hidden></div>
-      <div id="event" hidden></div>
-      <div id="inventory"></div>
+      <div id="combat-status"></div>
+      <div id="ultimate"><i></i><span></span></div>
+      <div id="abilities"></div>
       <div id="prompt"></div>
       <div id="toast" role="status"></div>
-      <div id="help">
-        WASD move · SHIFT sprint · MOUSE aim · CLICK fire · E interact
-      </div>
+      <div id="help"></div>
     </div>
-    <section id="crew-screen" hidden>
-      <div class="lobby-card">
-        <div class="eyebrow">THE JOURNEY STARTS HERE</div>
-        <h2 id="lobby-name">Lantern Crew</h2>
+    <section id="party-screen" class="overlay" hidden>
+      <div class="party-card">
+        <div class="eyebrow">YOUR PARTY</div>
+        <h2 id="party-name"></h2>
         <p id="invite"></p>
-        <div id="lobby-players"></div>
-        <p class="muted">
-          A shared train, shared supplies, and one chance to reach the Last
-          Gate.
-        </p>
-        <button id="start" class="primary">START THE RUN →</button
-        ><button id="lobby-leave">RETURN TO MENU</button>
+        <div id="party-players"></div>
+        <label
+          >YOUR MOVESET<select
+            id="party-kit"
+            aria-label="Party moveset"
+          ></select
+        ></label>
+        <button id="start" class="primary">ENTER THE ARENA →</button
+        ><button id="party-leave">RETURN TO MENU</button>
       </div>
     </section>
-    <section id="result" hidden>
-      <div class="lobby-card">
+    <section id="camp" class="overlay" hidden>
+      <div class="camp-panel">
+        <div class="eyebrow">BOSS DEFEATED · SOUL CLAIMED</div>
+        <h2 id="camp-title"></h2>
+        <p id="camp-copy"></p>
+        <div id="loadout-picker"></div>
+        <p id="camp-timer"></p>
+        <button id="ready" class="primary">READY FOR THE NEXT BOSS →</button>
+      </div>
+    </section>
+    <section id="result" class="overlay" hidden>
+      <div class="party-card">
         <div class="eyebrow" id="result-eyebrow"></div>
         <h2 id="result-title"></h2>
         <p id="result-stats"></p>
-        <button id="restart" class="primary">ANOTHER EXPEDITION</button
+        <button id="claim-soul" class="primary">EQUIP THE CLAIMED SOUL</button>
+        <button id="ascend" class="primary">ASCEND · STRONGER BOSSES</button
+        ><button id="restart">RESTART THE CHALLENGE</button
         ><button id="result-leave">RETURN TO MENU</button>
       </div>
     </section>
-    <section id="upgrade-screen" hidden>
-      <div class="upgrade-panel">
-        <div class="eyebrow">CROSSING SECURED</div>
-        <h2>Choose the crew's edge.</h2>
-        <p id="upgrade-timer"></p>
-        <div id="upgrade-cards"></div>
-        <p class="muted">
-          Every crewmate votes. The winning upgrade applies to the entire team.
-        </p>
-      </div>
-    </section>
-    <section id="settings" hidden>
+    <section id="settings" class="overlay" hidden>
       <div class="settings-card">
-        <h2>Travel your way.</h2>
-        <p>Click a binding, then press a key or mouse button.</p>
+        <h2>Your way to fight.</h2>
+        <p>Select a binding, then press a key or mouse button.</p>
         <div id="bindings"></div>
         <label class="check"
-          ><input type="checkbox" id="sound" checked /> Sound effects & train
-          ambience</label
-        ><button id="reset">RESET CONTROLS</button
+          ><input id="sound" type="checkbox" checked /> Sound effects</label
+        ><label class="check"
+          ><input id="high-fx" type="checkbox" checked /> Enhanced particles and
+          glow</label
+        ><button id="reset">RESET KEYBINDS</button
         ><button id="settings-close" class="primary">DONE</button>
       </div>
     </section>
@@ -168,10 +167,14 @@
         </div>
       </div>
       <div class="touch-actions">
-        <button data-action="interact">USE</button
-        ><button data-action="fire">FIRE</button
-        ><button data-action="reload">RELOAD</button
-        ><button data-action="heal">HEAL</button>
+        <button data-action="attack">HIT</button
+        ><button data-action="dash">DASH</button
+        ><button data-action="guard">BLOCK</button
+        ><button data-action="skill1">Q</button
+        ><button data-action="skill2">E</button
+        ><button data-action="skill3">R</button
+        ><button data-action="ultimate">ULT</button
+        ><button data-action="revive">REVIVE</button>
       </div>
     </div>
     <script type="module" src="/game.js"></script>

@@ -970,3 +970,34 @@ body.cinematic #hud * {
     cursor: none;
   }
 }
+@media (max-width: 800px) {
+  .resource strong {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (pointer: coarse) and (max-width: 800px) {
+  #crew {
+    top: 195px;
+    bottom: auto;
+    width: 105px;
+  }
+  #prompt {
+    bottom: 220px;
+    font-size: 8px;
+    padding: 6px 9px;
+    max-width: 94vw;
+  }
+  #power-status {
+    top: 165px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .power-pill {
+    padding: 4px 6px;
+    font-size: 6px;
+  }
+}

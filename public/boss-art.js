@@ -93,19 +93,50 @@ export function createArt(c) {
       g.lineWidth = 8;
       g.stroke();
     }
-    g.strokeStyle = "#ffffff0b";
+    // Muted material panels keep the fighting surface readable.
+    const tileColors = [
+      ["#3b3435", "#40383a", "#463c3c"],
+      ["#405865", "#455e6a", "#4b6470"],
+      ["#303743", "#353d49", "#39424d"],
+      ["#393344", "#3e374a", "#443c50"],
+    ][stage];
+    const tileW = stage === 2 ? 210 : 190,
+      tileH = stage === 1 ? 180 : 120;
+    for (let row = 0, y = 205; y < H - 250; y += tileH, row++)
+      for (let col = 0, x = 220; x < W - 300; x += tileW, col++) {
+        const xx = x + (row % 2 && stage !== 2 ? tileW / 2 : 0);
+        g.fillStyle = tileColors[(row * 7 + col * 3 + (col % 2)) % 3];
+        g.fillRect(xx, y, tileW - 5, tileH - 5);
+        g.fillStyle = "#ffffff07";
+        g.fillRect(xx, y, tileW - 5, 2);
+        if (stage === 2) {
+          g.fillStyle = "#8f9aa03a";
+          for (const dx of [10, tileW - 18])
+            for (const dy of [10, tileH - 18])
+              g.fillRect(xx + dx, y + dy, 4, 4);
+        }
+      }
+    // Recessed border and central dueling floor.
+    g.strokeStyle = "#10121b75";
+    g.lineWidth = 24;
+    g.strokeRect(165, 170, W - 330, H - 340);
+    g.strokeStyle = arena.accent + "35";
+    g.lineWidth = 3;
+    g.strokeRect(185, 190, W - 370, H - 380);
+    g.fillStyle = ["#2c262b", "#3a5361", "#242d3b", "#2c2538"][stage];
+    g.beginPath();
+    g.ellipse(CX, CY, 470, 340, 0, 0, TAU);
+    g.fill();
+    g.strokeStyle = arena.accent + "25";
+    g.lineWidth = 5;
+    g.stroke();
+    g.strokeStyle = "#ffffff0a";
     g.lineWidth = 2;
-    const step = stage === 2 ? 150 : 125;
-    for (let x = 190; x < W - 160; x += step) {
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * TAU) / 8;
       g.beginPath();
-      g.moveTo(x, 180);
-      g.lineTo(x, H - 180);
-      g.stroke();
-    }
-    for (let y = 190; y < H - 160; y += step) {
-      g.beginPath();
-      g.moveTo(180, y);
-      g.lineTo(W - 180, y);
+      g.moveTo(CX + Math.cos(angle) * 410, CY + Math.sin(angle) * 295);
+      g.lineTo(CX + Math.cos(angle) * 460, CY + Math.sin(angle) * 330);
       g.stroke();
     }
     if (stage === 0) {
@@ -376,7 +407,40 @@ export function createArt(c) {
           : "#665d60",
       "#a9b2bd",
     );
-    line(0, -17, 0, 7, color, 2);
+    // Shoulder plates, belt and boots give the small silhouette a clear build.
+    polygon(
+      [
+        [-17, -23],
+        [-7, -26],
+        [-5, -14],
+        [-20, -11],
+      ],
+      "#8c99a7",
+      "#333b49",
+    );
+    polygon(
+      [
+        [17, -23],
+        [7, -26],
+        [5, -14],
+        [20, -11],
+      ],
+      "#73818f",
+      "#333b49",
+    );
+    line(-13, 6, 13, 6, "#382d2b", 5);
+    polygon(
+      [
+        [-3, 3],
+        [3, 3],
+        [3, 9],
+        [-3, 9],
+      ],
+      "#bc9b67",
+    );
+    line(-10, 22 + walk, -15, 23 + walk, "#171d28", 7);
+    line(10, 22 - walk, 15, 23 - walk, "#171d28", 7);
+    line(0, -17, 0, 1, color, 2);
     ellipse(0, -30, 11, 13, "#cbb7a8");
     if (base === "magician") {
       polygon(
@@ -406,8 +470,10 @@ export function createArt(c) {
       line(-6, -31, -3, -31, "#47434c", 2);
       line(4, -31, 7, -31, "#47434c", 2);
     }
-    const hx = Math.cos(a) * 25,
-      hy = -11 + Math.sin(a) * 25;
+    const swing =
+      p.castUntil > time ? Math.sin((p.castUntil - time) * 15) * 0.25 : 0;
+    const hx = Math.cos(a + swing) * 25,
+      hy = -11 + Math.sin(a + swing) * 25;
     line(-12, -15, hx, hy, "#a3aab5", 6);
     line(12, -15, hx + 3, hy + 3, "#a3aab5", 6);
     c.save();
@@ -673,6 +739,35 @@ export function createArt(c) {
       c.arc(42, -49, 43, -2.6, -0.15);
       c.stroke();
     }
+    // Faceted chest panels and small highlights, shared material language.
+    const metal =
+      b.id === "ember"
+        ? "#b8a18a"
+        : b.id === "frost"
+          ? "#c4e5eb"
+          : b.id === "storm"
+            ? "#a1aabb"
+            : "#ad9cb9";
+    polygon(
+      [
+        [-24, -32],
+        [0, -43],
+        [24, -32],
+        [15, -4],
+        [0, 8],
+        [-15, -4],
+      ],
+      "#1a23304d",
+      metal,
+    );
+    line(-20, -30, 0, -38, metal, 2);
+    line(0, -38, 20, -30, "#ffffff55", 2);
+    line(-13, -17, 0, -8, color, 3);
+    line(0, -8, 13, -17, color, 3);
+    for (const side of [-1, 1]) {
+      line(side * 33, 5, side * 30, 20, "#090d1b66", 4);
+      ellipse(side * 33, -27, 3, 3, metal);
+    }
     if (b.phase > 1) {
       line(-9, -13, 8, -3, color, 2);
       line(8, -3, -3, 14, color, 2);
@@ -684,9 +779,9 @@ export function createArt(c) {
         0,
         Math.min(1, 1 - (z.at - time) / (z.warn || 1)),
       ),
-      color = "#e5a99e";
+      color = "#f2b495";
     c.save();
-    c.fillStyle = "#d8776920";
+    c.fillStyle = "#d8776914";
     c.strokeStyle = color;
     c.lineWidth = 2;
     if (z.shape === "donut") {

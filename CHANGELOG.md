@@ -1,3 +1,11 @@
+# 13.4.0 — Focus and combat readability
+
+- Share a sustained 12-second boss target between pursuit and directed attacks; honor taunts and retarget fallen/departed players.
+- Add a small ground marker for the focused player; keep occasional arena-wide mechanics.
+- Reduce projectile fan/ring density and lifetime, space major telegraphs, cap summons, and stagger companion casts.
+- Shrink projectile artwork, fade teammate fields, remove arena-wide impact flashes, and reduce lingering scars and damage-number clutter.
+- Rework arena floors into themed material panels and recessed dueling courts; add layered armor, boots, weapon motion, and faceted boss details.
+
 # 13.3.1 — Mouse-aimed automatic attacks
 
 - Fire automatic basic attacks toward the cursor instead of locking onto nearby enemies.

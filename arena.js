@@ -625,22 +625,43 @@ export class Arena {
     this.zones.push(z);
     return z;
   }
+  bossTarget() {
+    const b = this.boss;
+    if (!b) return null;
+    const alive = (p) => p && !p.down && !p.dead;
+    const taunt =
+      b.taunt?.until > this.time ? this.players.get(b.taunt.id) : null;
+    if (alive(taunt)) {
+      b.targetId = taunt.id;
+      b.targetUntil = Math.max(b.taunt.until, this.time + 4);
+      return taunt;
+    }
+    const current = this.players.get(b.targetId);
+    if (alive(current) && b.targetUntil > this.time) return current;
+    const living = [...this.players.values()].filter(alive);
+    const humans = living.filter((p) => !p.bot);
+    const candidates = humans.length ? humans : living;
+    candidates.sort(
+      (p, q) =>
+        Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y),
+    );
+    const next =
+      candidates.length > 1 && candidates[0]?.id === b.targetId
+        ? candidates[1]
+        : candidates[0];
+    b.targetId = next?.id || null;
+    b.targetUntil = this.time + 12;
+    return next || null;
+  }
   bossAttack() {
     const b = this.boss,
       live = [...this.players.values()].filter((p) => !p.dead && !p.down);
     if (!live.length) return;
-    const taunt =
-        b.taunt && b.taunt.until > this.time
-          ? this.players.get(b.taunt.id)
-          : null,
-      p =
-        taunt && !taunt.down
-          ? taunt
-          : live[Math.floor(this.random() * live.length)],
+    const p = this.bossTarget(),
       phase = b.phase,
       n = b.sequence++ % 8;
     b.angle = Math.atan2(p.y - b.y, p.x - b.x);
-    b.attackTimer = Math.max(0.95, 2.35 - phase * 0.32 - this.ascension * 0.08);
+    b.attackTimer = Math.max(1.75, 3.25 - phase * 0.25 - this.ascension * 0.06);
     this.attackName = ATTACK_NAMES[b.id][n];
     this.attackUntil = this.time + 2;
     this.emit("bossmove", {
@@ -689,7 +710,7 @@ export class Arena {
       return;
     }
     if (n === 0 && b.id === "storm") {
-      for (const target of live)
+      for (const target of [p])
         for (let i = 0; i < Math.min(phase, 2); i++)
           this.zone("circle", target.x + (i ? 95 : 0), target.y, {
             r: 75,
@@ -722,7 +743,7 @@ export class Arena {
         );
     }
     if (n === 1 || n === 2) {
-      const count = n === 1 ? 7 + phase * 2 : 24 + phase * 2,
+      const count = n === 1 ? 4 + phase : 14 + phase * 2,
         hole = Math.floor(this.random() * count);
       for (let i = 0; i < count; i++) {
         if (
@@ -740,7 +761,7 @@ export class Arena {
           y: b.y,
           vx: Math.cos(a) * (285 + phase * 35),
           vy: Math.sin(a) * (285 + phase * 35),
-          life: 7,
+          life: 3.4,
           damage: 22 + phase * 2,
           enemy: true,
           kind: b.id,
@@ -774,8 +795,8 @@ export class Arena {
       });
       b.charge = { x: tx, y: ty, at: this.time + 1 };
     }
-    if (n === 5)
-      for (let i = 0; i < 2 + phase; i++) {
+    if (n === 5 && this.adds.length < 6)
+      for (let i = 0; i < Math.min(3, 1 + phase) && this.adds.length < 6; i++) {
         const a = (i * Math.PI * 2) / (2 + phase);
         this.adds.push({
           id: "echo" + ++this.serial,
@@ -883,7 +904,9 @@ export class Arena {
       p.input.revive = Math.hypot(p.x - down.x, p.y - down.y) < 70;
     } else {
       const distance = k.ranged ? 300 : 95,
-        a = Math.atan2(p.y - b.y, p.x - b.x);
+        a =
+          Number(p.id.replace(/\D/g, "") || 0) * 2.39996 +
+          Math.sin(this.time * 0.15) * 0.2;
       goal = {
         x: b.x + Math.cos(a) * distance,
         y: b.y + Math.sin(a) * distance,
@@ -924,6 +947,7 @@ export class Arena {
             this.skill(p, i);
             p.input.aimX = b.x;
             p.input.aimY = b.y;
+            break; // Stagger companion casts instead of firing every skill together.
           }
         if (p.energy >= 100) this.ultimate(p);
       }
@@ -1102,12 +1126,7 @@ export class Arena {
         if (d < 15) b.charge = null;
       }
     } else {
-      const target = [...this.players.values()]
-        .filter((p) => !p.down && !p.dead)
-        .sort(
-          (p, q) =>
-            Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y),
-        )[0];
+      const target = this.bossTarget();
       if (target) {
         b.angle = Math.atan2(target.y - b.y, target.x - b.x);
         const distance = Math.hypot(target.x - b.x, target.y - b.y),
@@ -1145,7 +1164,8 @@ export class Arena {
     }
     confine(b);
     b.attackTimer -= dt;
-    if (b.attackTimer <= 0) this.bossAttack();
+    if (b.attackTimer <= 0 && !this.zones.some((z) => !z.done && !z.repeat))
+      this.bossAttack();
     for (const e of this.adds) {
       if (e.hp <= 0) continue;
       const p = [...this.players.values()]
@@ -1202,9 +1222,9 @@ export class Arena {
             length: z.length,
             color: z.color,
             kind: z.kind,
-            until: this.time + 35,
+            until: this.time + 10,
           });
-          if (this.scars.length > 28) this.scars.shift();
+          if (this.scars.length > 12) this.scars.shift();
         }
         this.emit("impact", {
           x: z.x,
@@ -1234,7 +1254,7 @@ export class Arena {
             kind: f.kind,
             until: this.time + 30,
           });
-          if (this.scars.length > 28) this.scars.shift();
+          if (this.scars.length > 12) this.scars.shift();
         }
         for (const target of [b, ...this.adds])
           if (

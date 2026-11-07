@@ -17,8 +17,8 @@ export function drawAbility(c, a, f, time, progress = 0) {
     a.line(x - 55, y - 130, x, y, "#ffac69", 14);
     a.ellipse(x, y, 22, 26, "#ffedbf");
   } else if (["inferno", "fire", "meteor", "ember"].includes(kind)) {
-    for (let i = 0; i < 7; i++) {
-      const x = (i - 3) * r * 0.2,
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * r * 0.4,
         height = r * (0.6 + Math.sin(time * 6 + i) * 0.12),
         width = r * 0.17;
       c.fillStyle = i % 2 ? "#ffbd6470" : "#e9663260";
@@ -43,11 +43,11 @@ export function drawAbility(c, a, f, time, progress = 0) {
       c.closePath();
       c.fill();
     }
-    c.globalAlpha = 0.65;
+    c.globalAlpha *= 0.65;
     a.ellipse(0, 0, r * 0.85, r * 0.27, color + "55");
   } else if (["ice-spikes", "frost"].includes(kind)) {
-    for (let i = 0; i < 9; i++) {
-      const angle = (i * TAU) / 9 + time * 0.15,
+    for (let i = 0; i < 5; i++) {
+      const angle = (i * TAU) / 5 + time * 0.15,
         d = r * 0.5,
         x = Math.cos(angle) * d,
         y = Math.sin(angle) * d,
@@ -196,7 +196,8 @@ export function drawProjectile(c, a, q, x, y, time) {
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  c.globalCompositeOperation = "lighter";
+  c.scale(q.enemy ? 0.65 : 0.55, q.enemy ? 0.65 : 0.55);
+  c.globalCompositeOperation = "source-over";
   c.shadowColor = color;
   c.shadowBlur = 0;
   if (kind === "ice-shard" || kind === "frost") {
@@ -303,7 +304,7 @@ export function drawScar(c, a, s, time) {
     }
     c.closePath();
     c.fill();
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 5; i++) {
       const angle = (i * Math.PI * 2) / 9 + 0.18,
         extent = r * (0.4 + Math.abs(Math.sin(i * 7 + s.y)) * 0.5);
       c.strokeStyle = i % 3 ? s.color + "40" : "#0a071488";
@@ -327,7 +328,8 @@ export function drawMelee(c, a, s, progress) {
   c.save();
   c.translate(s.x, s.y);
   c.rotate(angle);
-  c.globalCompositeOperation = "lighter";
+  c.scale(0.85, 0.85);
+  c.globalCompositeOperation = "source-over";
   c.globalAlpha = Math.max(0, 1 - progress);
   if (kind === "defender") {
     for (let i = 0; i < 3; i++) {

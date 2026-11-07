@@ -129,7 +129,7 @@ test("all four bosses produce eight attacks, warnings, rings, beams, and adds", 
     );
     assert.ok(a.zones.some((z) => z.shape === "beam"));
     assert.ok(a.zones.some((z) => z.shape === "donut"));
-    assert.ok(a.projectiles.length >= 20);
+    assert.ok(a.projectiles.length >= 12 && a.projectiles.length <= 24);
     assert.ok(a.adds.length);
   }
 });
@@ -524,4 +524,51 @@ test("automatic basics respect guard and the inactive input flag", () => {
     a.step(1 / 60);
     assert.equal(a.projectiles.filter((q) => q.owner === p.id).length, 0);
   }
+});
+
+test("boss pursuit and attacks keep one target despite a closer teammate", () => {
+  const a = new Arena({ slots: 2, botFill: false });
+  const p = a.join("a"),
+    q = a.join("b");
+  a.cinematic = null;
+  p.x = a.boss.x + 200;
+  p.y = a.boss.y;
+  q.x = a.boss.x + 700;
+  q.y = a.boss.y;
+  assert.equal(a.bossTarget().id, p.id);
+  q.x = a.boss.x + 20;
+  for (let n = 0; n < 4; n++) a.bossAttack();
+  assert.equal(a.boss.targetId, p.id);
+  a.time += 13;
+  assert.equal(a.bossTarget().id, q.id);
+  q.down = true;
+  assert.equal(a.bossTarget().id, p.id);
+});
+test("taunts override focus and departed targets are replaced", () => {
+  const a = new Arena({ slots: 2, botFill: false });
+  const p = a.join("a"),
+    q = a.join("b");
+  a.bossTarget();
+  a.boss.taunt = { id: q.id, until: a.time + 5 };
+  assert.equal(a.bossTarget().id, q.id);
+  a.remove(q.id);
+  assert.equal(a.bossTarget().id, p.id);
+});
+test("boss waits for a major telegraph to resolve before stacking another attack", () => {
+  const [a, p] = solo();
+  p.inv = 20;
+  a.zone("circle", p.x, p.y, { at: a.time + 2, r: 100, damage: 1 });
+  a.boss.attackTimer = 0;
+  const sequence = a.boss.sequence;
+  a.step(1 / 60);
+  assert.equal(a.boss.sequence, sequence);
+});
+
+test("repeated summons cannot flood the arena", () => {
+  const [a] = solo();
+  for (let n = 0; n < 12; n++) {
+    a.boss.sequence = 5;
+    a.bossAttack();
+  }
+  assert.equal(a.adds.length, 6);
 });

@@ -788,7 +788,7 @@ function burst(x, y, color, n = 24, speed = 180, ice = false) {
 }
 function ring(x, y, r, color, life = 0.6, kind = "pulse", angle = 0) {
   rings.push({ x, y, r, color, life, max: life, kind, angle });
-  if (rings.length > 12) rings.shift();
+  if (rings.length > 7) rings.shift();
 }
 function effect(e) {
   if (e.type === "equip") {
@@ -804,7 +804,7 @@ function effect(e) {
       text: String(e.damage),
       life: 0.55,
     });
-    if (floats.length > 24) floats.shift();
+    if (floats.length > 10) floats.shift();
     tone(160, 0.035, "triangle", 0.009);
   }
   if (["cast", "ward", "guard"].includes(e.type)) {
@@ -825,12 +825,20 @@ function effect(e) {
     tone(270, 0.08, "triangle", 0.013);
   }
   // Spell geometry is drawn from authoritative fields, not a generic ring per cast.
-  if (e.type === "impact") {
-    ring(e.x, e.y, e.r || 130, e.color, 0.65, e.kind, e.angle || 0);
+  if (e.type === "impact" && e.shape !== "donut") {
+    ring(
+      e.x,
+      e.y,
+      Math.min(e.r || 130, 240),
+      e.color,
+      0.65,
+      e.kind,
+      e.angle || 0,
+    );
     burst(e.x, e.y, e.color, 36, 230, e.kind === "frost");
     tone(e.r > 200 ? 85 : 170, 0.15, "triangle", 0.017);
     if (e.kind === "slash" || e.kind === "whirl")
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 1; i++)
         slashes.push({
           x: e.x,
           y: e.y,
@@ -956,8 +964,12 @@ function render(now) {
       !f.done &&
       Math.abs(f.x - cam.x) < w / scale / 2 + f.r &&
       Math.abs(f.y - cam.y) < h / scale / 2 + f.r
-    )
+    ) {
+      ctx.save();
+      ctx.globalAlpha = f.owner === me ? 0.75 : 0.3;
       drawAbility(ctx, art, { ...f, impact: false }, time);
+      ctx.restore();
+    }
   for (const e of s?.adds || []) {
     const color = BOSSES[stage].color;
     art.ellipse(e.x, e.y + 10, 18, 7, "#0008");
@@ -999,15 +1011,26 @@ function render(now) {
         cam.y + (mouse.y - h / 2) / scale - draw.y,
         cam.x + (mouse.x - w / 2) / scale - draw.x,
       );
+    if (q.id === s.boss?.targetId && !q.down && !q.dead) {
+      ctx.save();
+      ctx.strokeStyle = "#eea277";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.ellipse(draw.x, draw.y + 17, 30, 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     art.player(draw, time);
     if (!q.dead) {
-      art.text(
-        q.id === me ? "YOU" : q.name,
-        draw.x,
-        draw.y - 69,
-        11,
-        KITS[q.kit].color,
-      );
+      if (!q.bot)
+        art.text(
+          q.id === me ? "YOU" : q.name,
+          draw.x,
+          draw.y - 69,
+          11,
+          KITS[q.kit].color,
+        );
       if (q.down) {
         art.text("REVIVE", draw.x, draw.y - 40, 10, "#e9cee7");
         if (q.revive > 0) {

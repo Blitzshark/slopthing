@@ -3,11 +3,13 @@ import {
   COLORS,
   DEFAULT_BINDS,
   WEAPONS,
-  ITEM_INFO,
+  STAGES,
+  POWERS,
+  UPGRADES,
+  TASKS,
   TRACK_Y,
   clamp,
   onTrain,
-  nearEngine,
   WORLD_W,
   WORLD_H,
 } from "./rail-shared.js";
@@ -20,7 +22,7 @@ const $ = (id) => document.getElementById(id),
   lc = light.getContext("2d");
 let saved = {};
 try {
-  saved = JSON.parse(localStorage.getItem("last-lantern") || "{}");
+  saved = JSON.parse(localStorage.getItem("ironbound") || "{}");
 } catch {}
 let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
   binds = { ...DEFAULT_BINDS };
@@ -40,13 +42,14 @@ let ws,
   zoom = 1,
   mouse = { x: 0, y: 0 },
   particles = [],
+  lightArcs = [],
   floats = [],
   waiting = null,
   audio = null,
   lastTrainSound = 0,
-  slot = 0,
+  slot = 1,
   toastUntil = 0,
-  lastWeaponCount = 1,
+  lastWeaponCount = 3,
   inventorySignature = "";
 const held = new Set(),
   touch = new Set(),
@@ -60,14 +63,13 @@ const labels = {
   interact: "Interact / hold to revive",
   reload: "Reload",
   heal: "Use medical kit",
-  repair: "Repair / extinguish train",
-  fuel: "Load coal",
+
   sprint: "Sprint",
 };
 function save() {
   try {
     localStorage.setItem(
-      "last-lantern",
+      "ironbound",
       JSON.stringify({
         name: $("name").value,
         color,
@@ -112,11 +114,18 @@ function join(code = "PUBLIC") {
 function leave() {
   send({ type: "leave" });
   inGame = false;
-  document.body.classList.remove("cinematic");
+  document.body.classList.remove("in-game", "cinematic");
   state = null;
   held.clear();
   touch.clear();
-  for (const id of ["hud", "crew-screen", "result", "touch", "settings"])
+  for (const id of [
+    "hud",
+    "crew-screen",
+    "result",
+    "touch",
+    "settings",
+    "upgrade-screen",
+  ])
     $(id).hidden = true;
   $("menu").hidden = false;
 }
@@ -143,10 +152,11 @@ function connect() {
     if (m.type === "welcome") {
       me = m.id;
       inGame = true;
+      document.body.classList.add("in-game");
       state = null;
       lastEvent = 0;
-      slot = 0;
-      lastWeaponCount = 1;
+      slot = 1;
+      lastWeaponCount = 3;
       inventorySignature = "";
       positions.clear();
       particles = [];
@@ -161,8 +171,8 @@ function connect() {
       if (!state || world.seed !== m.seed) {
         world = makeWorld(m.seed);
         positions.clear();
-        slot = 0;
-        lastWeaponCount = 1;
+        slot = 1;
+        lastWeaponCount = 3;
         inventorySignature = "";
         cam.x = m.train.x;
         cam.y = 590;
@@ -216,7 +226,7 @@ $("start").onclick = () => {
   send({ type: "start" });
 };
 $("restart").onclick = () => {
-  slot = 0;
+  slot = 1;
   send({ type: "restart" });
 };
 for (const value of COLORS) {
@@ -272,7 +282,10 @@ function keyName(a) {
   return binds[a]
     .replace("Key", "")
     .replace("Mouse0", "LEFT CLICK")
-    .replace("Mouse2", "RIGHT CLICK");
+    .replace("Mouse2", "RIGHT CLICK")
+    .replace("ShiftLeft", "SHIFT")
+    .replace("ShiftRight", "SHIFT")
+    .replace("ControlLeft", "CTRL");
 }
 function bind(key) {
   if (!waiting) return false;
@@ -390,21 +403,78 @@ function updateHud() {
   lastWeaponCount = p.weapons.length;
   document.body.classList.toggle("cinematic", !!s.cinematic);
   $("room").textContent = `${s.roomName} · ${s.code}`;
+  const spec = STAGES[s.stage],
+    boss = s.enemies.find((e) => e.boss);
   $("route").textContent =
-    `${(Math.max(0, s.train.x - 480) / 1000).toFixed(1)} / 7.6 KM · ${world.stations[s.station].name.toUpperCase()}`;
-  const boss = s.enemies.find((e) => e.maxHp > 500);
+    `CROSSING ${s.stage + 1} / ${STAGES.length} · ${spec.name.toUpperCase()}`;
   $("objective").textContent = boss
-    ? "Defeat " +
-      (boss.type === "marshal" ? "the Iron Marshal" : "the Bellkeeper")
-    : s.station === 5
-      ? "Return to the engine and escape"
-      : s.train.moving
-        ? "Protect the train. Stay aboard."
-        : s.station === 0
-          ? "Scavenge supplies, then use the locomotive."
-          : "Scavenge this stop. Refuel and repair before leaving.";
+    ? "Defeat " + spec.bossName
+    : s.phase === "intermission"
+      ? "The crew is choosing an upgrade."
+      : `Hold the train · boss arrives in ${Math.max(0, Math.ceil(spec.duration - s.stageTime))}s`;
+  $("stage-progress").firstElementChild.style.width =
+    (boss ? 100 : Math.min(100, (s.stageTime / spec.duration) * 100)) + "%";
   $("resources").innerHTML =
-    `<div class="resource">BOILER FUEL<strong>${Math.ceil(s.train.fuel)}%</strong><div class="bar"><i style="width:${s.train.fuel}%"></i></div></div><div class="resource">TRAIN HULL<strong>${Math.max(0, Math.ceil(s.train.hp))} / 400</strong><div class="bar"><i style="width:${Math.max(0, s.train.hp / 4)}%"></i></div></div><div class="resource">CREW FUNDS<strong>$${s.cash}</strong><div class="bar"><i style="width:100%"></i></div></div>`;
+    `<div class="resource">ENGINE<strong>${Math.ceil(s.train.fuel)}%</strong><div class="bar"><i style="width:${s.train.fuel}%"></i></div></div><div class="resource">TRAIN HULL<strong>${Math.max(0, Math.ceil(s.train.hp))} / ${s.train.maxHp}</strong><div class="bar"><i style="width:${Math.max(0, (s.train.hp / s.train.maxHp) * 100)}%"></i></div></div><div class="resource">EMERGENCIES<strong>${s.completedTasks} SOLVED</strong><div class="bar"><i style="width:100%"></i></div></div>`;
+  $("task-board").replaceChildren();
+  for (const t of s.tasks) {
+    const row = document.createElement("div");
+    row.className = "task-card";
+    row.style.setProperty("--task-color", TASKS[t.kind].color);
+    row.innerHTML = `<div>${TASKS[t.kind].name}<strong>${Math.max(0, Math.ceil(t.deadline - s.time))}s</strong></div><small>${t.worker ? "CREW WORKING" : "HOLD " + keyName("interact") + " AT THE MARKER"}</small><div class="bar"><i style="width:${(t.progress / t.required) * 100}%"></i></div>`;
+    $("task-board").append(row);
+  }
+  $("power-status").replaceChildren();
+  for (const [kind, until] of Object.entries(p.powers))
+    if (until > s.time) {
+      const tag = document.createElement("div");
+      tag.className = "power-pill";
+      tag.style.color = POWERS[kind].color;
+      tag.textContent = `${POWERS[kind].name.toUpperCase()} · ${Math.ceil(until - s.time)}s`;
+      $("power-status").append(tag);
+    }
+  if (p.shield > 0) {
+    const tag = document.createElement("div");
+    tag.className = "power-pill";
+    tag.style.color = "#87d6c2";
+    tag.textContent = "SHIELD · " + Math.ceil(p.shield);
+    $("power-status").append(tag);
+  }
+  $("upgrade-screen").hidden = s.phase !== "intermission";
+  if (s.phase === "intermission") {
+    $("upgrade-timer").textContent =
+      `Next crossing in ${Math.ceil(s.intermission)}s · vote for one crew upgrade`;
+    const cards = $("upgrade-cards"),
+      signature = s.upgradeChoices.join(",");
+    if (cards.dataset.signature !== signature) {
+      cards.dataset.signature = signature;
+      cards.replaceChildren();
+      for (const key of s.upgradeChoices) {
+        const b = document.createElement("button");
+        b.className = "upgrade-card";
+        b.dataset.key = key;
+        const icon = document.createElement("div");
+        icon.className = "upgrade-icon";
+        icon.textContent = UPGRADES[key].icon;
+        const title = document.createElement("h3");
+        title.textContent = UPGRADES[key].name;
+        const desc = document.createElement("p");
+        desc.textContent = UPGRADES[key].description;
+        const votes = document.createElement("div");
+        votes.className = "vote-count";
+        b.append(icon, title, desc, votes);
+        b.onclick = () => send({ type: "upgrade", key });
+        cards.append(b);
+      }
+    }
+    for (const b of cards.children) {
+      b.classList.toggle("selected", s.votes[me] === b.dataset.key);
+      b.querySelector(".vote-count").textContent =
+        Object.values(s.votes).filter((v) => v === b.dataset.key).length +
+        " VOTES" +
+        (s.votes[me] === b.dataset.key ? " · YOUR CHOICE" : "");
+    }
+  }
   const crew = $("crew");
   crew.replaceChildren();
   for (const q of s.players) {
@@ -419,7 +489,7 @@ function updateHud() {
     const bar = document.createElement("div");
     bar.className = "bar";
     const fill = document.createElement("i");
-    fill.style.width = q.hp + "%";
+    fill.style.width = (q.hp / q.maxHp) * 100 + "%";
     bar.append(fill);
     row.append(text, bar);
     crew.append(row);
@@ -459,15 +529,13 @@ function updateHud() {
         : p.loaded[gun] + " / " + p.ammo;
   }
   const bag = inv.lastElementChild;
-  bag.querySelector("b").textContent =
-    `COAL ${p.inventory.coal} · PARTS ${p.inventory.scrap}`;
+  bag.querySelector("b").textContent = `MEDICAL KITS ${p.inventory.medkit}`;
   bag.querySelector("em").textContent =
-    `KITS ${p.inventory.medkit} · STAMINA ${Math.ceil(p.stamina)}%`;
+    `${keyName("heal")} HEAL · STAMINA ${Math.ceil(p.stamina)}%`;
   $("boss").hidden = !boss;
-  if (boss) {
+  if (boss)
     $("boss").innerHTML =
-      `${boss.type === "marshal" ? "THE IRON MARSHAL" : "THE BELLKEEPER"}<div class="bar"><i style="width:${Math.max(0, (boss.hp / boss.maxHp) * 100)}%"></i></div>`;
-  }
+      `${spec.bossName}<div class="bar"><i style="width:${Math.max(0, (boss.hp / boss.maxHp) * 100)}%"></i></div>`;
   $("event").hidden = s.eventUntil < s.time || !!s.cinematic;
   $("event").textContent = s.eventTitle;
   let prompt = "";
@@ -476,28 +544,24 @@ function updateHud() {
         q.id !== me &&
         q.down > 0 &&
         !q.dead &&
-        Math.hypot(q.x - p.x, q.y - p.y) < 70,
+        Math.hypot(q.x - p.x, q.y - p.y) < 64,
     ),
-    item = s.items
-      .filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 65)
-      .sort(
-        (a, b) =>
-          Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
-      )[0];
+    task = s.tasks.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 64);
   if (p.down > 0)
-    prompt = "DOWNED · " + Math.ceil(p.down) + "s · a crewmate can revive you";
-  else if (p.dead)
-    prompt = "Your journey ended. The crew can recover you at the next stop.";
+    prompt = `DOWNED · ${Math.ceil(p.down)}s · a crewmate can revive you`;
+  else if (p.dead) prompt = "You return when the crew clears this stage.";
   else if (down)
-    prompt = `HOLD ${keyName("interact")} · REVIVE ${down.name} ${Math.floor((down.revive / 2.4) * 100)}%`;
-  else if (item)
-    prompt = `${keyName("interact")} · ${ITEM_INFO[item.type]?.name || item.type}${item.cost ? " · $" + item.cost : ""}`;
-  else if (nearEngine(p, s.train))
-    prompt = boss
-      ? "The way forward is blocked by the boss."
-      : `${keyName("interact")} · ${s.station === 5 ? "ESCAPE" : s.train.moving ? "STOP TRAIN" : "DRIVE TRAIN"} · ${keyName("fuel")} LOAD COAL · ${keyName("repair")} REPAIR`;
-  else if (onTrain(p, s.train, 50))
-    prompt = `${keyName("fuel")} LOAD COAL · ${keyName("repair")} REPAIR · ${keyName("heal")} HEAL`;
+    prompt = `HOLD ${keyName("interact")} · REVIVE ${down.name} ${Math.floor((down.revive / 2.3) * 100)}%`;
+  else if (task)
+    prompt = `HOLD ${keyName("interact")} · ${TASKS[task.kind].name} · shooting interrupts work`;
+  else if (Math.abs(p.x - s.train.x + 450) < 65)
+    prompt = s.tasks.some((t) => t.kind === "fire")
+      ? "CARGO FIRE · extinguish it to unlock ammunition"
+      : p.serviceUntil > s.time
+        ? `AMMO LOCKER RECHARGING · ${Math.ceil(p.serviceUntil - s.time)}s`
+        : `${keyName("interact")} · TAKE AMMUNITION`;
+  else
+    prompt = `${keyName("interact")} AT AN EMERGENCY · ${keyName("heal")} HEAL · 1–3 SWITCH WEAPON`;
   $("prompt").textContent = prompt;
   $("crew-screen").hidden = s.phase !== "lobby";
   if (s.phase === "lobby") {
@@ -527,12 +591,12 @@ function updateHud() {
   if (!$("result").hidden) {
     $("result-eyebrow").textContent =
       s.phase === "won"
-        ? "THE FRONTIER IS BEHIND YOU"
-        : "ANOTHER TRAIN LOST TO THE DESERT";
+        ? "ALL THREE CROSSINGS CLEARED"
+        : "THE CREW HELD AS LONG AS IT COULD";
     $("result-title").textContent =
-      s.phase === "won" ? "You kept the light." : "End of the line.";
+      s.phase === "won" ? "The line holds." : "End of the line.";
     $("result-stats").textContent =
-      `${((s.train.x - 480) / 1000).toFixed(1)} km traveled · ${s.kills} enemies defeated · $${s.cash} collected`;
+      `${s.stage + 1} crossings reached · ${s.kills} enemies defeated · ${s.completedTasks} emergencies solved`;
     $("restart").hidden = s.host !== me;
   }
   $("touch").hidden =
@@ -555,6 +619,26 @@ function burst(x, y, color, n = 12, speed = 100) {
   if (particles.length > 650) particles.splice(0, particles.length - 650);
 }
 function effect(e) {
+  if (e.type === "task") {
+    toast("EMERGENCY · " + e.name);
+    tone(160, 0.4, "triangle");
+  }
+  if (e.type === "taskdone") {
+    burst(e.x, e.y, "#91d2ba", 24, 140);
+    toast(e.name + " resolved · hull restored");
+    tone(580, 0.2, "sine");
+  }
+  if (e.type === "taskfail") {
+    burst(e.x, e.y, "#ec8c70", 35, 180);
+    toast(e.name + " failed · train damaged");
+    tone(70, 0.5, "sawtooth");
+  }
+  if (e.type === "arc") {
+    lightArcs.push({ ...e, life: 0.18 });
+    if (lightArcs.length > 40) lightArcs.shift();
+    burst(e.x2, e.y2, "#c4adf1", 14, 80);
+  }
+
   if (e.type === "shot") {
     burst(e.x + Math.cos(e.a) * 35, e.y + Math.sin(e.a) * 35, "#f2d295", 4, 50);
     tone(e.weapon === "shotgun" ? 95 : 160, 0.12, "sawtooth", 0.014);
@@ -570,8 +654,8 @@ function effect(e) {
     tone(70, 0.4, "sawtooth", 0.025);
   }
   if (e.type === "pickup") {
-    if (e.player === state.players.find((q) => q.id === me)?.name) {
-      toast("Collected " + (ITEM_INFO[e.name]?.name || e.name));
+    if (e.player === me) {
+      toast(e.name + " activated");
       tone(540, 0.1, "sine", 0.02);
     }
   }
@@ -625,15 +709,17 @@ function render(now) {
     s = state,
     p = s?.players.find((q) => q.id === me),
     train = s?.train || { x: 480, moving: true, fire: 0 };
-  zoom = Math.max(w / 1450, h / 1000) * (s?.cinematic ? 0.92 : 1);
+  zoom =
+    (w < 800 ? w / 900 : Math.max(w / 1250, h / 900)) *
+    (s?.cinematic ? 0.92 : 1);
   zoom = clamp(zoom, 0.55, 1.8);
   cam.w = w / zoom;
   cam.h = h / zoom;
   const goal = s?.cinematic
     ? { x: s.cinematic.x, y: s.cinematic.y }
     : p && !p.dead
-      ? p
-      : { x: train.x, y: 610 };
+      ? { x: w < 800 ? p.x : train.x - 150, y: TRACK_Y - 45 }
+      : { x: train.x - 150, y: 610 };
   const f = 1 - Math.exp(-5 * dt);
   cam.x += (goal.x - cam.x) * f;
   cam.y += (goal.y - cam.y) * f;
@@ -647,11 +733,13 @@ function render(now) {
   ctx.translate(w / 2, h / 2);
   ctx.scale(zoom, zoom);
   ctx.translate(-cam.x, -cam.y);
+  world.visualStage = s?.stage || 0;
   art.ground(world, cam, time);
   const visible = (x) => Math.abs(x - cam.x) < cam.w / 2 + 320;
   for (const b of world.buildings) if (visible(b.x)) art.building(b, time);
   for (const q of world.props) if (visible(q.x)) art.prop(q);
   for (const q of s?.items || []) if (visible(q.x)) art.item(q, time);
+  art.train(train, time);
   for (const z of s?.zones || []) {
     if (z.done) continue;
     ctx.fillStyle = z.kind === "grave" ? "#8cc5a338" : "#de795b35";
@@ -671,7 +759,43 @@ function render(now) {
     );
     ctx.stroke();
   }
-  art.train(train, time);
+
+  for (const t of s?.tasks || []) {
+    const color = TASKS[t.kind].color;
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color + "35";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 30 + Math.sin(now * 0.005) * 2, 0, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.lineWidth = 4;
+    ctx.arc(
+      t.x,
+      t.y,
+      36,
+      -Math.PI / 2,
+      -Math.PI / 2 + (Math.PI * 2 * t.progress) / t.required,
+    );
+    ctx.stroke();
+    ctx.restore();
+    art.text("!", t.x, t.y - 3, 24, color);
+    art.text(TASKS[t.kind].name, t.x, t.y - 65, 8, color);
+  }
+  if (s) {
+    art.text(
+      "AMMO · " + keyName("interact"),
+      train.x - 450,
+      TRACK_Y + 88,
+      8,
+      "#d8c394",
+    );
+  }
+
   const actors = [
     ...(s?.players || []).map((q) => ({ ...smooth(q, dt), isPlayer: true })),
     ...(s?.enemies || []).map((q) => smooth(q, dt)),
@@ -680,6 +804,13 @@ function render(now) {
     if (visible(q.x)) {
       if (q.isPlayer) {
         art.person(q, time);
+        if (q.shield > 0) {
+          ctx.strokeStyle = "#90d7cd99";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(q.x, q.y - 12, 25, 34, 0, 0, 7);
+          ctx.stroke();
+        }
         if (q.inv > 0 && !q.down) {
           ctx.strokeStyle = q.color + "66";
           ctx.lineWidth = 1;
@@ -727,6 +858,47 @@ function render(now) {
     );
     art.ellipse(b.x, b.y, 3, 3, b.kind === "soul" ? "#c2dfbe" : "#fff1c0");
   }
+  for (const a of lightArcs) {
+    a.life -= dt;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a.life / 0.18);
+    ctx.shadowColor = "#c4aff3";
+    ctx.shadowBlur = 12;
+    const points = [];
+    for (let i = 0; i <= 7; i++) {
+      const k = i / 7;
+      points.push({
+        x:
+          a.x +
+          (a.x2 - a.x) * k +
+          (i && i < 7 ? Math.sin(i * 17 + a.id) * 12 : 0),
+        y:
+          a.y +
+          (a.y2 - a.y) * k +
+          (i && i < 7 ? Math.cos(i * 11 + a.id) * 12 : 0),
+      });
+    }
+    for (let i = 1; i < points.length; i++) {
+      art.line(
+        points[i - 1].x,
+        points[i - 1].y,
+        points[i].x,
+        points[i].y,
+        "#b9a0f1",
+        5,
+      );
+      art.line(
+        points[i - 1].x,
+        points[i - 1].y,
+        points[i].x,
+        points[i].y,
+        "#e8e4ff",
+        1.5,
+      );
+    }
+    ctx.restore();
+  }
+  lightArcs = lightArcs.filter((a) => a.life > 0);
   for (const q of particles) {
     q.life -= dt;
     q.x += q.vx * dt;
@@ -750,7 +922,7 @@ function render(now) {
   const darkness =
     0.28 +
     Math.max(0, Math.sin((time - 35) / 85)) * 0.43 +
-    (s?.weather === "storm" ? 0.1 : 0);
+    (s?.weather === "storm" ? 0.1 : s?.weather === "blackout" ? 0.4 : 0);
   lc.setTransform(1, 0, 0, 1, 0, 0);
   lc.clearRect(0, 0, w, h);
   lc.fillStyle = `rgba(7,21,27,${darkness})`;
@@ -768,6 +940,7 @@ function render(now) {
     lc.fill();
   }
   glow(train.x + 160, 650, 270, 0.85);
+  for (const e of s?.enemies || []) if (e.boss) glow(e.x, e.y, 220, 0.65);
   glow(train.x - 140, 650, 150, 0.6);
   for (const q of s?.players || []) if (!q.dead) glow(q.x, q.y, 150, 0.7);
   for (const b of world.buildings)
@@ -802,6 +975,28 @@ function render(now) {
       ctx.fillStyle = "#eef2dc35";
       ctx.fillRect(0, 0, w, h);
     }
+  }
+  if (
+    p &&
+    s.phase === "playing" &&
+    !s.cinematic &&
+    $("settings").hidden &&
+    !matchMedia("(pointer:coarse)").matches
+  ) {
+    ctx.save();
+    ctx.strokeStyle = "#f0dfbc";
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = "#071b28";
+    ctx.shadowBlur = 3;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(mouse.x + side * 5, mouse.y);
+      ctx.lineTo(mouse.x + side * 13, mouse.y);
+      ctx.moveTo(mouse.x, mouse.y + side * 5);
+      ctx.lineTo(mouse.x, mouse.y + side * 13);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   if (s?.cinematic) {
     const c = s.cinematic,

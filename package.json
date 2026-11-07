@@ -1,6 +1,6 @@
 {
-  "name": "the-last-lantern",
-  "version": "11.0.0",
+  "name": "ironbound",
+  "version": "12.0.0",
   "private": true,
   "type": "module",
   "scripts": {

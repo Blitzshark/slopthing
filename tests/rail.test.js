@@ -3,184 +3,208 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { WebSocket } from "ws";
 import { Arena } from "../arena.js";
-import { Navigator } from "../navigation.js";
 import {
-  makeWorld,
-  TRACK_Y,
+  STAGES,
+  POWERS,
+  TASKS,
   cleanInput,
-  WEAPONS,
+  TRACK_Y,
 } from "../public/rail-shared.js";
 import { createGameServer } from "../server.js";
-const advance = (a, seconds) => {
-  for (let t = 0; t < seconds; t += 1 / 60) a.step(1 / 60);
+const advance = (a, t) => {
+  for (let n = 0; n < t; n += 1 / 60) a.step(1 / 60);
 };
-test("seeded frontier has six distinct stops, walk-in buildings, and reachable supplies", () => {
-  const w = makeWorld(371);
-  assert.deepEqual(w, makeWorld(371));
-  assert.notDeepEqual(w, makeWorld(372));
-  assert.equal(w.stations.length, 6);
-  const nav = new Navigator(w.colliders);
-  for (const b of w.buildings) {
-    const target = { x: b.x + b.w / 2, y: b.y + b.h / 2 },
-      start = { x: b.x + b.w / 2, y: 650 };
-    assert.ok(
-      nav.path(start, target).length > 0,
-      `door reachable: ${b.type} ${b.x}`,
-    );
-  }
-  assert.ok(w.loot.some((q) => q.type === "rifle"));
-  assert.ok(w.loot.some((q) => q.type === "coal"));
-});
-test("configurable crews fill with bots and humans replace a seat", () => {
+function solo() {
+  const a = new Arena({ slots: 1, botFill: false, seed: 77 });
+  const p = a.join("p", "Pilot");
+  a.nextWave = a.nextTask = a.nextPower = a.nextEvent = 9999;
+  return [a, p];
+}
+test("crew sizes and bot fill replace departures without adding seats", () => {
   const a = new Arena({ slots: 6 });
   assert.equal(a.players.size, 6);
-  a.join("p", "Pilot");
+  a.join("p");
   assert.equal(a.players.size, 6);
   assert.equal([...a.players.values()].filter((p) => p.bot).length, 5);
   a.remove("p");
   assert.equal(a.players.size, 6);
   assert.equal(new Arena({ slots: 1, botFill: false }).players.size, 0);
 });
-test("train carries aboard players, burns fuel, and stops at the next town", () => {
-  const a = new Arena({ slots: 1, botFill: false }),
-    p = a.join("p");
-  p.x = a.train.x;
-  p.y = TRACK_Y;
-  const old = p.x,
-    fuel = a.train.fuel;
-  a.train.moving = true;
-  advance(a, 1);
-  assert.ok(p.x > old + 80);
-  assert.ok(a.train.fuel < fuel);
-  a.train.x = a.world.stations[1].x - 2;
-  p.x = a.train.x;
-  a.step(0.1);
-  assert.equal(a.station, 1);
-  assert.equal(a.train.moving, false);
-  assert.ok(a.enemies.some((e) => e.hp > 0));
-});
-test("loot has proximity and cost checks; fuel and repairs consume supplies once per press", () => {
-  const a = new Arena({ slots: 1, botFill: false }),
-    p = a.join("p");
-  a.items = [];
-  a.drop("coal", p.x + 200, p.y);
-  assert.equal(a.loot(p, a.items[0]), false);
-  p.x += 200;
-  assert.equal(a.loot(p, a.items[0]), true);
-  assert.equal(a.loot(p, a.items[0]), false);
-  a.drop("rifle", p.x, p.y, 25);
-  assert.equal(a.loot(p, a.items[1]), false);
-  a.cash = 25;
-  assert.equal(a.loot(p, a.items[1]), true);
-  assert.ok(p.weapons.includes("rifle"));
-  assert.equal(a.cash, 0);
-  p.x = a.train.x;
-  p.y = TRACK_Y;
-  a.train.fuel = 15;
-  a.train.hp = 200;
-  a.train.fire = 10;
-  p.input = cleanInput({ fuel: true, repair: true });
-  a.step(1 / 60);
-  assert.equal(a.train.fuel, 40);
-  assert.equal(a.train.fire, 0);
-  assert.ok(a.train.hp > 240);
-  const coal = p.inventory.coal;
-  a.step(1 / 60);
-  assert.equal(p.inventory.coal, coal);
-});
-test("guns use ammunition, reload finite reserves, and bullets stop at walls", () => {
-  const a = new Arena({ slots: 1, botFill: false }),
-    p = a.join("p");
-  p.x = 300;
-  p.y = 600;
-  p.aim = 0;
-  a.world.colliders = [{ x: 350, y: 550, w: 20, h: 100 }];
-  const e = a.enemy("walker", 450, 600);
-  e.speed = 0;
+test("the train always moves; crew and enemies are carried, while players stay on deck", () => {
+  const [a, p] = solo();
+  const x = p.x,
+    t = a.train.x,
+    e = a.enemy("outlaw", t + 450, 200);
   e.cooldown = 99;
-  a.shoot(p);
-  assert.equal(p.loaded.revolver, 5);
-  advance(a, 0.3);
-  assert.equal(e.hp, e.maxHp);
-  p.loaded.revolver = 0;
-  p.ammo = 3;
-  a.reload(p);
-  advance(a, 1.3);
-  assert.equal(p.loaded.revolver, 3);
-  assert.equal(p.ammo, 0);
+  e.speed = 0;
+  const old = e.x;
+  advance(a, 1);
+  assert.ok(a.train.x > t + 100);
+  assert.ok(p.x > x + 100);
+  assert.ok(e.x > old + 100);
+  p.input = cleanInput({ left: true, up: true, sprint: true });
+  advance(a, 5);
+  assert.ok(p.x >= a.train.x - 530);
+  assert.ok(p.y >= TRACK_Y - 48);
 });
-test("hold-to-revive restores a teammate, while a total crew down ends the expedition", () => {
-  const a = new Arena({ slots: 2, botFill: false }),
-    p = a.join("p"),
-    q = a.join("q");
+test("emergency work requires proximity and holding interact without shooting", () => {
+  const [a, p] = solo();
+  const t = a.task("boiler");
+  a.train.hp = 500;
+  p.input = cleanInput({ interact: true });
+  advance(a, 0.5);
+  assert.equal(t.progress, 0);
+  p.x = t.x;
+  p.y = t.y;
+  p.input = cleanInput({ interact: true, fire: true });
+  advance(a, 0.3);
+  assert.equal(t.progress, 0);
+  p.input = cleanInput({ interact: true });
+  advance(a, 2.1);
+  assert.equal(a.completedTasks, 1);
+  assert.ok(a.train.hp >= 525);
+  assert.equal(a.tasks.length, 0);
+});
+test("failed tasks hurt the shared hull, and solo crews have at most one emergency", () => {
+  const [a] = solo();
+  const t = a.task("fire");
+  assert.ok(t);
+  assert.equal(a.task("signal"), null);
+  t.deadline = a.time + 0.1;
+  advance(a, 0.2);
+  assert.ok(a.train.hp < 606 && a.train.hp > 600);
+  assert.equal(a.train.fire, 0);
+  assert.equal(a.tasks.length, 0);
+});
+test("powerups use proximity, cannot be collected twice, and give their real effects", () => {
+  const [a, p] = solo();
+  const q = a.power("barrier", p.x + 200, p.y);
+  assert.equal(a.collect(p, q), false);
+  q.x = p.x;
+  assert.equal(a.collect(p, q), true);
+  assert.equal(p.shield, 60);
+  assert.equal(a.collect(p, q), false);
+  p.inv = 0;
+  a.damage(p, 25);
+  assert.equal(p.hp, 100);
+  assert.equal(p.shield, 35);
+  a.collect(p, a.power("overdrive", p.x, p.y));
+  assert.ok(p.powers.overdrive > a.time);
+  p.weapon = "revolver";
+  a.shoot(p);
+  assert.ok(p.shot < 0.2);
+  a.train.hp = 400;
+  a.collect(p, a.power("repair", p.x, p.y));
+  assert.equal(a.train.hp, 470);
+});
+test("piercing shots hit separate targets once rather than repeating damage every tick", () => {
+  const [a, p] = solo();
+  p.x = a.train.x;
+  p.y = 650;
+  p.aim = -Math.PI / 2;
+  p.weapon = "revolver";
+  p.powers.piercing = 99;
+  const e = a.enemy("brute", p.x, 520),
+    q = a.enemy("brute", p.x, 420);
+  e.speed = q.speed = 0;
+  e.cooldown = q.cooldown = 99;
+  a.shoot(p);
+  advance(a, 0.3);
+  assert.equal(e.hp, 156);
+  assert.equal(q.hp, 156);
+});
+test("chain-lightning arcs damage nearby enemies", () => {
+  const [a, p] = solo();
+  p.x = a.train.x;
+  p.y = 650;
+  p.aim = -Math.PI / 2;
+  p.weapon = "revolver";
+  p.powers.shock = 99;
+  const e = a.enemy("brute", p.x, 530),
+    q = a.enemy("brute", p.x + 80, 520);
+  e.speed = q.speed = 0;
+  e.cooldown = q.cooldown = 99;
+  a.shoot(p);
+  advance(a, 0.15);
+  assert.ok(e.hp < 190 && q.hp < 190);
+  assert.ok(a.events.some((e) => e.type === "arc"));
+});
+test("stages introduce bosses and cinematics pause combat clocks", () => {
+  const [a] = solo();
+  a.stageTime = STAGES[0].duration;
+  a.step(1 / 60);
+  assert.equal(a.stageMode, "boss");
+  assert.ok(a.enemies.some((e) => e.type === "rider" && e.boss));
+  const time = a.time,
+    x = a.train.x;
+  a.step(1);
+  assert.equal(a.time, time);
+  assert.equal(a.train.x, x);
+});
+test("each boss cycles four distinct attacks with warnings and summons", () => {
+  for (let stage = 0; stage < 3; stage++) {
+    const [a] = solo();
+    a.stage = stage;
+    const boss = a.enemy(STAGES[stage].boss, a.train.x + 200, 450, true);
+    for (let i = 0; i < 4; i++) a.bossAttack(boss);
+    assert.ok(a.zones.length >= 4);
+    assert.ok(a.bullets.length >= 9);
+    assert.ok(a.enemies.length > 1);
+    assert.equal(
+      new Set(a.events.filter((e) => e.type === "bossmove").map((e) => e.name))
+        .size,
+      4,
+    );
+  }
+});
+test("shared upgrade voting is one vote per crew member and persists to the next stage", () => {
+  const [a, p] = solo();
+  a.stageClear();
+  assert.equal(a.phase, "intermission");
+  a.upgradeChoices = ["damage", "hull", "medic"];
+  a.vote("p", "damage");
+  a.vote("p", "hull");
+  a.vote("fake", "medic");
+  assert.equal(Object.keys(a.votes).length, 1);
+  a.nextStage();
+  assert.equal(a.stage, 1);
+  assert.equal(a.train.maxHp, 750);
+  assert.ok(a.upgrades.includes("hull"));
+  assert.equal(a.phase, "playing");
+});
+test("final boss defeat wins; a crew wipe loses; hold-to-revive recovers a teammate", () => {
+  let [a, p] = solo();
+  a.stage = 2;
+  const e = a.enemy("engine", a.train.x + 300, 400, true);
+  a.hit(e, 100000, "p");
+  assert.equal(a.phase, "won");
+  [a, p] = solo();
+  p.inv = 0;
+  a.damage(p, 200);
+  a.step(1 / 60);
+  assert.equal(a.phase, "lost");
+  a = new Arena({ slots: 2, botFill: false });
+  p = a.join("p");
+  const q = a.join("q");
   q.x = p.x + 25;
   q.y = p.y;
   q.inv = 0;
-  a.damage(q, 100);
-  assert.equal(q.down, 40);
+  a.damage(q, 200);
   p.input = cleanInput({ interact: true });
+  a.nextWave = a.nextTask = a.nextPower = a.nextEvent = 9999;
   advance(a, 2.5);
   assert.equal(q.down, 0);
-  assert.equal(q.hp, 55);
-  p.inv = 0;
-  q.inv = 0;
-  a.damage(p, 200);
-  a.damage(q, 200);
-  a.step(1 / 60);
-  assert.equal(a.phase, "lost");
+  assert.ok(q.hp > 0);
 });
-test("boss introductions pause combat and bosses have four distinct attack patterns", () => {
-  const a = new Arena({ slots: 1, botFill: false });
-  a.join("p");
-  a.train.x = a.world.stations[3].x;
-  a.arrive(3);
-  assert.ok(a.cinematic);
-  const time = a.time,
-    enemy = a.enemies[0],
-    x = enemy.x;
-  a.step(1);
-  assert.equal(a.time, time);
-  assert.equal(enemy.x, x);
-  a.cinematic = null;
-  const boss = a.enemies.find((e) => e.type === "marshal");
-  for (let i = 0; i < 4; i++) a.bossAttack(boss);
-  assert.ok(a.zones.length >= 10);
-  assert.ok(a.bullets.length >= 9);
-  assert.ok(a.enemies.some((e) => e.type === "outlaw"));
-  a.damageEnemy(boss, 2000, "p");
-  assert.ok(a.bossCleared.includes("marshal"));
-  assert.ok(a.cash >= 100);
-});
-test("final gate only opens after the Bellkeeper is defeated", () => {
-  const a = new Arena({ slots: 1, botFill: false }),
-    p = a.join("p");
-  a.train.x = a.world.stations[5].x;
-  a.arrive(5);
-  p.x = a.train.x + 155;
-  p.y = TRACK_Y;
-  a.items = [];
-  a.interact(p);
-  assert.equal(a.phase, "playing");
-  const boss = a.enemies.find((e) => e.type === "bellkeeper");
-  a.damageEnemy(boss, 3000, "p");
-  a.cinematic = null;
-  a.interact(p);
-  assert.equal(a.phase, "won");
-});
-test("encounters change the run and bot simulation stays finite", () => {
-  const a = new Arena({ slots: 3 });
-  a.join("p");
-  a.event("fire");
-  assert.ok(a.train.fire > 0);
-  a.event("storm");
-  assert.equal(a.weather, "storm");
-  a.event("merchant");
-  assert.ok(a.items.some((q) => q.cost > 0));
-  a.event("wolves");
-  assert.ok(a.enemies.some((e) => e.type === "hound"));
+test("long bot-assisted combat remains finite and bots complete emergency work", () => {
+  const a = new Arena({ slots: 4, seed: 3 });
+  const p = a.join("p");
+  p.inv = 9999;
+  a.task("furnace");
   advance(a, 30);
+  assert.ok(a.completedTasks > 0);
   for (const p of a.players.values())
-    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && p.ammo >= 0);
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.hp) && p.ammo >= 0);
   assert.ok(Number.isFinite(a.train.hp));
   assert.ok(cleanInput(null));
 });
@@ -201,28 +225,27 @@ function message(ws, type) {
     ws.on("message", handler);
   });
 }
-test("online crews respect size, privacy, host-only departure, host migration, and shared snapshots", async () => {
-  const game = createGameServer();
-  game.server.listen(0, "127.0.0.1");
-  await once(game.server, "listening");
-  const url = `http://127.0.0.1:${game.server.address().port}`,
+test("online lobbies share stage state, restrict host start, accept only crew upgrade votes, and migrate hosts", async () => {
+  const g = createGameServer();
+  g.server.listen(0, "127.0.0.1");
+  await once(g.server, "listening");
+  const url = `http://127.0.0.1:${g.server.address().port}`,
     a = new WebSocket(url.replace("http", "ws")),
     b = new WebSocket(url.replace("http", "ws"));
   try {
     await Promise.all([once(a, "open"), once(b, "open")]);
     assert.equal(
       (await fetch(url + "/health").then((r) => r.json())).game,
-      "The Last Lantern",
+      "Ironbound",
     );
     let wait = message(a, "welcome");
     a.send(
       JSON.stringify({
         type: "create",
-        name: "Conductor",
-        roomName: "Night Crew",
         slots: 3,
-        private: true,
         botFill: true,
+        private: true,
+        name: "Driver",
       }),
     );
     const welcome = await wait;
@@ -230,30 +253,57 @@ test("online crews respect size, privacy, host-only departure, host migration, a
     b.send(JSON.stringify({ type: "list" }));
     assert.ok(!(await wait).rooms.some((r) => r.code === welcome.code));
     wait = message(b, "welcome");
-    b.send(JSON.stringify({ type: "join", name: "Scout", code: welcome.code }));
+    b.send(
+      JSON.stringify({ type: "join", code: welcome.code, name: "Gunner" }),
+    );
     await wait;
     let s = await message(b, "state");
     assert.equal(s.players.length, 3);
-    assert.equal(s.phase, "lobby");
     b.send(JSON.stringify({ type: "start" }));
-    s = await message(b, "state");
-    assert.equal(s.phase, "lobby");
+    assert.equal((await message(b, "state")).phase, "lobby");
     a.send(JSON.stringify({ type: "start" }));
     s = await message(b, "state");
     assert.equal(s.phase, "playing");
     assert.ok(s.cinematic);
+    const room = g.rooms.get(welcome.code);
+    room.arena.cinematic = null;
+    room.arena.stageClear();
+    room.arena.upgradeChoices = ["hull", "damage", "shield"];
+    b.send(JSON.stringify({ type: "upgrade", key: "shield" }));
+    s = await message(b, "state");
+    const id = s.players.find((p) => p.name === "Gunner").id;
+    assert.equal(s.votes[id], "shield");
     a.close();
     await once(a, "close");
     s = await message(b, "state");
-    assert.equal(s.host, s.players.find((p) => p.name === "Scout").id);
+    assert.equal(s.host, id);
     assert.equal(s.players.length, 3);
-    b.send(JSON.stringify({ type: "input", input: null }));
     b.send("null");
-    b.send("bad json");
+    b.send(JSON.stringify({ type: "input", input: null }));
     assert.equal((await message(b, "state")).type, "state");
   } finally {
     a.terminate();
     b.terminate();
-    await game.close();
+    await g.close();
   }
+});
+
+test("incoming shots cross the deck and can hit crew instead of disappearing on the train edge", () => {
+  const [a, p] = solo();
+  p.x = a.train.x;
+  p.y = 650;
+  p.inv = 0;
+  a.bullets.push({
+    id: 1,
+    x: p.x,
+    y: 510,
+    vx: 0,
+    vy: 330,
+    life: 2,
+    damage: 20,
+    enemy: true,
+    kind: "enemy",
+  });
+  advance(a, 0.45);
+  assert.equal(p.hp, 80);
 });

@@ -47,8 +47,8 @@ export function createGameServer({ slots = 4 } = {}) {
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "The Last Lantern",
-          version: "11.0.0",
+          game: "Ironbound",
+          version: "12.0.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -208,6 +208,10 @@ export function createGameServer({ slots = 4 } = {}) {
             m,
           );
           break;
+        case "upgrade":
+          if (c.room && typeof m.key === "string")
+            c.room.arena.vote(c.id, m.key);
+          break;
         case "start":
           if (c.room?.host === c.id) c.room.arena.start();
           break;
@@ -220,7 +224,7 @@ export function createGameServer({ slots = 4 } = {}) {
             c.room.arena.cutscene(
               "ANOTHER CHANCE",
               "One train. One crew. Keep moving.",
-              480,
+              c.room.arena.train.x - 150,
               650,
               3,
             );
@@ -286,7 +290,7 @@ export function createGameServer({ slots = 4 } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const game = createGameServer();
   game.server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("The Last Lantern listening on " + game.server.address().port),
+    console.log("Ironbound listening on " + game.server.address().port),
   );
   for (const s of ["SIGINT", "SIGTERM"])
     process.once(s, async () => {

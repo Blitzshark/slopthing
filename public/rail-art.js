@@ -1,4 +1,4 @@
-import { TRACK_Y, WEAPONS, ITEM_INFO } from "./rail-shared.js";
+import { TRACK_Y, WEAPONS, ITEM_INFO, POWERS } from "./rail-shared.js";
 export function createArt(c) {
   const ellipse = (x, y, rx, ry, color) => {
     c.fillStyle = color;
@@ -44,9 +44,14 @@ export function createArt(c) {
     c.fillStyle = "#927759";
     c.fillRect(left, 0, right - left, 1080);
     const gradient = c.createLinearGradient(0, 0, 0, 1080);
-    gradient.addColorStop(0, "#6c7767");
-    gradient.addColorStop(0.4, "#9a8463");
-    gradient.addColorStop(1, "#6f7060");
+    const palette = [
+      ["#8b7260", "#a08261", "#736a55"],
+      ["#3a5d56", "#627e69", "#354e4b"],
+      ["#3f5064", "#647080", "#283e51"],
+    ][world.visualStage || 0];
+    gradient.addColorStop(0, palette[0]);
+    gradient.addColorStop(0.4, palette[1]);
+    gradient.addColorStop(1, palette[2]);
     c.fillStyle = gradient;
     c.fillRect(left, 0, right - left, 1080);
     for (const s of world.stations) {
@@ -93,6 +98,14 @@ export function createArt(c) {
           line(x, y, x + 5, y - 6, "#686e493f", 1);
         }
       }
+    }
+    if (world.visualStage === 2) {
+      box(left, 548, right - left, 220, "#1d3542");
+      for (let x = Math.floor(left / 115) * 115; x < right; x += 115) {
+        line(x, 550, x - 25, 755, "#374c58", 18);
+        line(x, 550, x + 90, 755, "#61717b", 5);
+      }
+      box(left, 598, right - left, 103, "#53616a");
     }
     // Ballast, old ties, paired steel rails, and telegraph cables.
     box(left, 605, right - left, 90, "#5b5950");
@@ -434,7 +447,141 @@ export function createArt(c) {
     gun(p.weapon, hx, hy, a, p.shot > WEAPONS[p.weapon].cooldown - 0.06);
     c.restore();
   }
+  function battleBoss(e, time) {
+    c.save();
+    c.translate(e.x, e.y);
+    ellipse(0, 20, 90, 28, "#13242b66");
+    if (e.type === "rider") {
+      for (const side of [-1, 1]) {
+        line(-40, 12, -57 + Math.sin(time * 12) * 12, 40 * side, "#35342f", 13);
+        line(43, 12, 56 - Math.sin(time * 12) * 12, 40 * side, "#35342f", 13);
+      }
+      ellipse(0, 10, 66, 28, "#66544a");
+      ellipse(63, -2, 24, 31, "#796253");
+      line(63, -24, 56, -44, "#3b3833", 10);
+      line(72, -24, 81, -41, "#3b3833", 8);
+      ellipse(74, -10, 4, 3, "#efba78");
+      box(-24, -36, 50, 52, "#354a4e", "#c6a36e");
+      box(-19, -31, 40, 34, "#5d6462");
+      for (let i = 0; i < 3; i++) box(-14, -25 + i * 10, 29, 3, "#bd9a62");
+      ellipse(1, -51, 17, 17, "#bc9c73");
+      ellipse(1, -63, 35, 7, "#2e3b3e");
+      box(-20, -76, 40, 14, "#465251", "#b09971");
+      line(-21, -21, -48, -6, "#a78a66", 11);
+      line(21, -21, 47, -7, "#a78a66", 11);
+      for (let y = -15; y < 10; y += 7) line(35, y, 89, y, "#505c5d", 5);
+      ellipse(88, -3, 8, 16, "#b5a37b");
+    } else if (e.type === "mire") {
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + Math.sin(time * 0.8) * 0.12,
+          r = 90 + Math.sin(time * 2 + i) * 15;
+        c.strokeStyle = i % 2 ? "#547b69" : "#6b8f70";
+        c.lineWidth = 14;
+        c.beginPath();
+        c.moveTo(Math.cos(a) * 25, Math.sin(a) * 20);
+        c.quadraticCurveTo(
+          Math.cos(a + 0.4) * r * 0.8,
+          Math.sin(a + 0.4) * r * 0.7,
+          Math.cos(a) * r,
+          Math.sin(a) * r * 0.6,
+        );
+        c.stroke();
+      }
+      ellipse(0, -15, 58, 65, "#294f48");
+      ellipse(0, -18, 44, 51, "#63846b");
+      ellipse(0, -8, 28, 33, "#c1b67a");
+      ellipse(0, -8, 18, 25, "#b6d7a0");
+      ellipse(0, -8, 9, 18, "#314f47");
+      for (const x of [-25, 25]) {
+        ellipse(x, -42, 12, 14, "#c9c18a");
+        ellipse(x, -42, 5, 8, "#314f47");
+      }
+      line(-26, 24, 25, 24, "#29443d", 8);
+    } else {
+      for (const y of [-45, 45])
+        for (let x = -70; x <= 70; x += 35) {
+          ellipse(x, y, 17, 15, "#24313f");
+          ellipse(x, y, 8, 8, "#8c91a9");
+        }
+      box(-100, -40, 200, 80, "#34495b", "#aaa6c7");
+      for (let x = -85; x < 75; x += 35) {
+        box(x, -37, 9, 74, "#687787");
+        ellipse(x + 4, -28, 3, 3, "#d4c7b4");
+        ellipse(x + 4, 28, 3, 3, "#d4c7b4");
+      }
+      box(70, -29, 42, 58, "#6c667c", "#b5a3c9");
+      ellipse(104, 0, 15, 22, "#c8a7ed");
+      ellipse(104, 0, 7, 13, "#f4ddff");
+      for (const x of [-63, 0, 57]) {
+        ellipse(x, 0, 19, 26, "#1c3646");
+        ellipse(x, 0, 11, 18, "#9b8bd2");
+        line(x - 5, -17, x + 6, 17, "#d3c3f7", 3);
+      }
+      box(-31, -61, 60, 30, "#394a58", "#b4a4c3");
+      line(-12, -56, -22, -88, "#778193", 10);
+      line(12, -56, 22, -88, "#778193", 10);
+      for (let i = 0; i < 4; i++)
+        ellipse(-20 - i * 14, -90 - i * 7, 12 + i * 5, 9 + i * 4, "#b5a8d421");
+    }
+    c.restore();
+  }
+  function battleTrain(t, time) {
+    const x = t.x,
+      y = TRACK_Y;
+    ellipse(x - 150, y + 58, 420, 40, "#162b2c55");
+    box(x - 555, y - 65, 770, 130, "#30484b", "#152e33");
+    for (let i = 0; i < 39; i++)
+      line(x - 552 + i * 20, y - 60, x - 552 + i * 20, y + 60, "#57716a", 1);
+    line(x - 550, y - 65, x + 205, y - 65, "#b3a078", 4);
+    line(x - 550, y + 65, x + 205, y + 65, "#b3a078", 4);
+    for (const offset of [-475, -320]) {
+      for (const yy of [-48, 48])
+        for (const xx of [-42, 42]) {
+          ellipse(x + offset + xx, y + yy, 15, 12, "#263536");
+          ellipse(x + offset + xx, y + yy, 7, 6, "#879480");
+        }
+      box(x + offset - 68, y - 44, 136, 88, "#253f44", "#9b926c");
+      box(x + offset - 60, y - 35, 120, 70, "#695844");
+      for (let i = 0; i < 6; i++)
+        line(
+          x + offset - 57 + i * 20,
+          y - 33,
+          x + offset - 57 + i * 20,
+          y + 33,
+          "#95805d",
+          1,
+        );
+      for (const xx of [-55, 55])
+        for (const yy of [-34, 34])
+          ellipse(x + offset + xx, y + yy, 3, 3, "#b2a279");
+    }
+    box(x - 509, y - 23, 65, 44, "#455f58", "#b0b68a");
+    box(x - 485, y - 14, 16, 27, "#c6b889");
+    box(x - 492, y - 5, 30, 9, "#c6b889");
+    box(x - 360, y - 30, 63, 59, "#364c50", "#c8aa6d");
+    for (let i = 0; i < 5; i++) box(x - 350 + i * 10, y - 20, 5, 40, "#c4a267");
+    train(t, time);
+    for (const off of [-500, -340, -175, 0, 155]) {
+      ellipse(x + off, y + 58, 4, 4, "#f2c77e");
+      ellipse(x + off, y + 58, 14, 12, "#f2c77e18");
+    }
+  }
   function enemy(e, time) {
+    if (e.boss) {
+      battleBoss(e, time);
+      return;
+    }
+    if (e.type === "outlaw" && Math.abs(e.y - TRACK_Y) > 75) {
+      c.save();
+      c.translate(e.x, e.y + 16);
+      ellipse(0, 2, 30, 13, "#615446");
+      ellipse(26, -6, 12, 16, "#786550");
+      for (const x of [-20, 20]) {
+        line(x, 5, x - 8, 25 + Math.sin(time * 12 + x) * 6, "#3e4137", 5);
+        line(x, 5, x + 6, 23 - Math.sin(time * 12 + x) * 6, "#3e4137", 5);
+      }
+      c.restore();
+    }
     c.save();
     c.translate(e.x, e.y);
     const a = e.angle || 0,
@@ -532,6 +679,42 @@ export function createArt(c) {
     c.restore();
   }
   function item(q, t) {
+    if (POWERS[q.type]) {
+      const power = POWERS[q.type],
+        y = q.y + Math.sin(t * 3 + q.x) * 4;
+      c.save();
+      c.translate(q.x, y);
+      c.shadowColor = power.color;
+      c.shadowBlur = 17;
+      ellipse(0, 0, 23, 23, power.color + "30");
+      c.fillStyle = "#18313a";
+      c.strokeStyle = power.color;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(0, -17);
+      c.lineTo(17, 0);
+      c.lineTo(0, 17);
+      c.lineTo(-17, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      text(
+        {
+          overdrive: "»",
+          piercing: "↗",
+          shock: "ϟ",
+          barrier: "◇",
+          repair: "+",
+        }[q.type],
+        0,
+        6,
+        22,
+        power.color,
+      );
+      c.restore();
+      return;
+    }
+
     const y = q.y + Math.sin(t * 2 + q.x) * 2;
     c.save();
     c.translate(q.x, y);
@@ -572,7 +755,7 @@ export function createArt(c) {
     ground,
     building,
     prop,
-    train,
+    train: battleTrain,
     person,
     enemy,
     item,

@@ -1,3 +1,13 @@
+# 12.0.0 — Ironbound
+
+- Replace stop-and-scavenge survival with a three-stage moving-train cooperative shooter.
+- Extend the walkable train, keep the crew aboard, and add mounted attackers/boarders on both flanks.
+- Add five physically located emergencies with progress/deadlines and distinct consequences, plus cover-versus-work decisions.
+- Add five functional combat power-ups, three starting guns, automatic empty reloads, and a rear ammo locker.
+- Add three unique bosses, twelve attack patterns, synchronized reveals, and shared between-stage upgrade voting.
+- Add task boards, power timers, stage progress, clearer warnings, a custom crosshair, shields, and lightning arcs.
+- Improve bot support/dodging, solo task scaling, small-screen cameras, and whole-run simulations.
+
 # 11.0.0 — The Last Lantern
 
 - Replace the stickman duel with an original 2D cooperative rail-survival expedition.

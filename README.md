@@ -1,53 +1,78 @@
-# The Last Lantern
+# Ironbound
 
-An original 2D cooperative train-survival game for browsers. Drive a shared locomotive through a haunted frontier, scavenge settlements, keep the boiler supplied, fight encounters, and escape through the Last Gate. The current game replaces Stickshift; it uses original Canvas artwork, not Roblox assets.
+A 2D online cooperative moving-train shooter. The crew stays aboard a long, walkable train, shoots enemies on both flanks, handles physical emergencies, collects combat power-ups, defeats stage bosses, and votes on upgrades between crossings. This replaces the town-scavenging journey from The Last Lantern.
 
 ## Run
 
-Use Node 22.13 or newer. Run `npm ci`, then `npm start`, and open http://localhost:3000. Set `PORT` for another port. Railway uses `npm start` and the existing `/health` deployment check. The game has no external asset requests or build step.
+Node 22.13+ is required. Run `npm ci`, then `npm start`, and open http://localhost:3000. Railway uses the existing `npm start` and `/health` settings. `PORT` overrides the default port. No external assets or build step are required; all art is drawn locally in Canvas.
 
-## Expeditions
+## Crews
 
-Quick join puts you into an open four-seat expedition. Create a public or private crew with **1–6 seats**, choose whether bots fill empty seats, and share the six-character invite code. Custom expeditions wait for the host to depart. Public crews appear in the browser; private crews require their code. A departing host is replaced by another human, and a departing traveler is replaced by a bot when bot fill is enabled. Rooms disappear when their last human leaves; the default public room remains available. A new run is generated when the host retries after victory or defeat.
+Quick Play joins an open expedition. Create a public/private crew with 1–6 seats and optional bot fill. Invite friends with the six-character code. Custom crews wait for the host to start; host privileges migrate when the host leaves. Bots fill vacant seats when enabled. Rooms and runs live in server memory. Browser settings save name, color, keybinds, and audio preference; accounts and persistent volumes are not required.
 
-Bots can navigate through doorways, collect supplies, upgrade weapons, shoot enemies, reload, look for ammunition, use medical kits, revive teammates, catch the train, load coal, and repair damage. The human crew controls driving. You can also play completely alone by choosing one seat with bot fill off.
+## The run
 
-## Journey
+The train moves automatically throughout combat and upgrade intervals. The crew can move between cars but cannot leave the deck. Three crossings have timed waves followed by a boss:
 
-The route has a depot and five stops over 7.6 in-game kilometers: Cinder Depot, Mercy Crossing, Saints Hollow, Blackwater Mine, Widow's Rest, and the Last Gate. Building widths, positions, furniture, supplies, scenery, events, and enemy placements vary by seed. Regions have grassland, desert, graveyard, quarry, marsh, and ruins scenery. Buildings have walk-in interiors and solid walls/furniture.
+| Crossing | Wave duration | Boss |
+| --- | --- | --- |
+| Ember Badlands | 45 seconds | The Iron Rider, a mounted gunner |
+| The Drowned Reach | 50 seconds | Heart of the Mire, a tentacled creature |
+| Stormbreak Viaduct | 55 seconds | The Storm Engine, an armored locomotive |
 
-The train carries anyone aboard, consumes fuel while driving, and stops at settlements. Use coal sacks to add 25 fuel, repair parts to restore 45 hull and extinguish fires, and medical kits to restore 60 health. Funds are shared. Pick up dollars and spend them at traveling merchants. The crew starts with supplies, but scavenging is necessary for ammunition and the longer journey.
+Each boss has four attack patterns, with faster attacks below half health: targeted warning zones, projectile fans/rings, reinforcements, and stage-specific hazards. Boss health scales with crew size. Camera pans, letterboxing, stage reveals, and endings are synchronized, and combat timers pause during cinematics.
 
-Twelve encounter types can appear: dust fronts, railway bandits, wolves, fallen supplies, electrical storms, merchants, infected swarms, boiler fires, bounty brutes, stranded engineers, the Phantom Express, and buried strongboxes. Storm strikes and boss attacks warn before they land. Day/night lighting, local lantern glows, dust, rain, projectile trails, muzzle flashes, impacts, smoke, and sound distinguish the events.
+Between crossings, everyone gets 12 seconds to vote for one of three shared upgrades. Each crew member has one changeable vote, including bots. A tie resolves by card order. The chosen upgrade persists for the rest of the run: reinforced hull, increased crew damage, extra health/kits, stage shields, or longer emergency deadlines. Downed/lost crewmates return between stages, and health/ammunition/kits are replenished in part.
 
-Enemies include infected walkers, fast hounds, armed outlaws, and armored brutes. The Iron Marshal guards Blackwater Mine; the Bellkeeper guards the Last Gate. Each boss has four cycling attack patterns with a faster second phase, including warning zones, projectile fans/rings, and summoned enemies. Boss health and station enemy counts scale with crew size. Introductions, boss deaths, and the ending use synchronized cinematic camera pans and letterboxing; simulation timers pause while a cinematic plays.
+Defeat the third boss to win. Lose the shared hull or have every crew member downed to lose. The host can restart after either ending. A bot-assisted run typically takes around four minutes, varying with combat and crew size.
 
-A traveler who loses all health is downed for 40 seconds and can be revived by holding interact nearby for 2.4 seconds. A lost traveler returns at the next station. If everyone is down or the train hull reaches zero, the expedition ends. Defeat the Bellkeeper, return to the locomotive, and interact to escape. The host can retry after either ending.
+## Cooperation
+
+An emergency appears at a marked station on the deck. Hold interact nearby to work; firing interrupts your own work, so teammates must provide cover. Multiple people can contribute to the same repair. Completion restores some hull and engine power; missing the deadline damages the train.
+
+- **Vent pressure:** overheating increases reload time until resolved.
+- **Stoke the furnace:** the engine drains faster; low engine power slows the train.
+- **Patch the brake line:** the hull takes continuing damage while the line is broken.
+- **Extinguish fire:** hull damage continues and the ammunition locker is unavailable.
+- **Reset relay:** failure triggers a blackout and a boarding brute.
+
+Solo crews get shorter work requirements and at most one active emergency. Larger crews can face up to three at once. Bots prioritize revives and emergency assignments, dodge imminent warnings/shots, shoot while covering, use medical kits, and visit the ammo locker.
+
+A downed crewmate can be revived by holding interact nearby for 2.3 seconds. They are lost after 30 seconds if not helped, returning at a stage clear. The whole team being downed ends the run immediately.
+
+## Weapons and powers
+
+Everyone starts with a revolver, repeater, and coach gun. Each has its own magazine, spread, range, cadence, and reload. Reserve ammunition is shared between your weapons. Empty guns automatically attempt a reload. The rear ammunition locker gives reserve ammo on an eight-second personal cooldown. Crew members cannot shoot each other.
+
+Power-ups spawn on the deck and from enemy kills; walk over them to collect:
+
+- **Overdrive:** double fire rate for 14 seconds.
+- **Ghost rounds:** pierce up to three enemies for 16 seconds.
+- **Chain lightning:** hits arc to up to three nearby enemies for 14 seconds.
+- **Aegis:** add 60 personal shield.
+- **Field repair:** restore 70 shared hull.
+
+Changing encounters include crossfire, supply drops, blackouts, hound packs, and relay surges. Original art includes an extended locomotive/cargo train, mounted outlaws, three boss silhouettes, readable power diamonds, task rings/progress, warning zones, projectile trails, electrical arcs, impacts, smoke, rain, local lighting, and synthesized audio. There is no walking camera shake.
 
 ## Controls
 
 | Action | Default |
 | --- | --- |
-| Move | WASD or arrow keys |
-| Aim / fire | Mouse / left click |
-| Interact, collect, drive/stop | E |
-| Revive teammate | Hold E nearby |
+| Move aboard | WASD / arrows |
+| Aim / shoot | Mouse / left click |
+| Work, resupply, revive | Hold E nearby |
 | Reload | R |
-| Medical kit | Q |
-| Repair / extinguish train | F near train |
-| Load coal | G near train |
+| Use medical kit | Q |
 | Sprint | Shift |
-| Select weapon | 1–3 or inventory buttons |
+| Switch gun | 1–3 / inventory buttons |
 | Settings | Escape |
 
-Revolver, repeater, and coach gun have separate magazines, reload timing, damage, spread, and range. Reserve ammunition is shared between your weapons. Pick up weapon upgrades in settlements or buy them from a merchant. Bullets hit walls and furniture; teammates do not damage one another.
+Movement/action bindings are remappable. Touch devices show movement and action buttons and aim at the nearest enemy. Small-screen cameras follow the local crewmate along the deck. Changing tabs clears held inputs without a resume dialog.
 
-Movement and action bindings can be changed in settings. Name, coat color, bindings, and audio preference save locally. Touch devices show movement/action buttons and aim at the nearest enemy. Leaving the tab clears inputs without a resume popup. This build does not require accounts or a persistent volume. Expeditions live in server memory and reset when the server restarts.
+## Validation
 
-## Verification and networking
+`npm test` covers crew filling, moving-deck transport/bounds, task proximity and fire interruption, failure consequences, real power effects, piercing/chain damage, incoming projectiles reaching crew, stage/boss flow, cinematic pause, upgrade vote authority/persistence, win/loss/revive behavior, bot combat/support, and two-client private lobbies with host migration. The networking tests need permission to bind to localhost. Browser checks cover crew joining, combat, boss reveals, shared voting, stage transitions, controls, and mobile layout.
 
-`npm test` exercises seeded generation and room access, bot fill, train transport and arrivals, proximity/economy checks, resource consumption, finite ammunition/reloads, wall collision, revives, crew wipes, cinematic pause, boss patterns and progression, final extraction, encounters, and two-client WebSocket crews with privacy/host migration. Network integration tests need permission to bind to localhost.
+The server owns combat, tasks, pickups, shared resources, stages, and votes at 60 Hz and broadcasts snapshots at 20 Hz. Clients smooth movement and camera motion. Actual latency depends on connection/server location. No production debug or teleport controls are exposed.
 
-The server owns all combat, loot, resources, train motion, enemies, progression, and room membership. It simulates at 60 Hz and sends snapshots at 20 Hz. The client smooths positions and camera motion. Latency depends on connection and server location. Message sizes/rates are bounded and stale movement inputs are cleared. No production debug/teleport controls are exposed.
-
-Previous 3D assets and source utilities remain archived in the repository for possible reuse; they are not served or loaded by this game.
+Older source tools and 3D assets remain archived in the repository but are not served by this game.

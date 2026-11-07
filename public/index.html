@@ -4,27 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#151b1a" />
-    <title>The Last Lantern — An online rail expedition</title>
+    <title>Ironbound — Cooperative train defense</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <canvas id="game" aria-label="The Last Lantern survival world"></canvas>
+    <canvas id="game" aria-label="Ironbound survival world"></canvas>
     <main id="menu">
       <header>
         <div class="sigil">✦</div>
-        <span>AN ONLINE RAIL EXPEDITION</span
-        ><span class="edition">WESTERN SURVIVAL / 2D</span>
+        <span>COOPERATIVE TRAIN DEFENSE</span
+        ><span class="edition">STAGE COMBAT / 2D</span>
       </header>
       <section class="hero">
-        <div class="eyebrow">THE END OF THE LINE IS ONLY THE BEGINNING.</div>
-        <h1>THE LAST<br /><em>LANTERN</em></h1>
+        <div class="eyebrow">KEEP MOVING. HOLD THE LINE.</div>
+        <h1>IRON<br /><em>BOUND</em></h1>
         <p>
-          Keep the fire alive.<br />Scavenge the frontier. Defend your crew.<br />Take
-          the last train through the dark.
+          Shoot from a train that never stops.<br />Cover your crew. Handle
+          emergencies.<br />Clear three crossings and their bosses.
         </p>
         <div class="tags">
-          <span>1–6 TRAVELERS</span><span>CHANGING ENCOUNTERS</span
-          ><span>ONE SHARED TRAIN</span>
+          <span>1–6 CREWMATES</span><span>POWER-UPS & BOSSES</span
+          ><span>COOPERATIVE TASKS</span>
         </div>
       </section>
       <section class="panel">
@@ -84,8 +84,8 @@
         <div id="status" role="status">Connecting to the frontier…</div>
       </section>
       <footer>
-        <span>SCAVENGE · REFUEL · REPAIR · SURVIVE</span
-        ><span>THE LAST GATE IS WAITING.</span>
+        <span>SHOOT · COOPERATE · UPGRADE · SURVIVE</span
+        ><span>THE LINE MUST HOLD.</span>
       </footer>
     </main>
     <div id="hud" hidden>
@@ -100,6 +100,9 @@
       </div>
       <div id="resources"></div>
       <div id="crew"></div>
+      <div id="task-board"></div>
+      <div id="power-status"></div>
+      <div id="stage-progress"><i></i></div>
       <div id="boss" hidden></div>
       <div id="event" hidden></div>
       <div id="inventory"></div>
@@ -119,7 +122,7 @@
           A shared train, shared supplies, and one chance to reach the Last
           Gate.
         </p>
-        <button id="start" class="primary">DEPART THE DEPOT →</button
+        <button id="start" class="primary">START THE RUN →</button
         ><button id="lobby-leave">RETURN TO MENU</button>
       </div>
     </section>
@@ -130,6 +133,17 @@
         <p id="result-stats"></p>
         <button id="restart" class="primary">ANOTHER EXPEDITION</button
         ><button id="result-leave">RETURN TO MENU</button>
+      </div>
+    </section>
+    <section id="upgrade-screen" hidden>
+      <div class="upgrade-panel">
+        <div class="eyebrow">CROSSING SECURED</div>
+        <h2>Choose the crew's edge.</h2>
+        <p id="upgrade-timer"></p>
+        <div id="upgrade-cards"></div>
+        <p class="muted">
+          Every crewmate votes. The winning upgrade applies to the entire team.
+        </p>
       </div>
     </section>
     <section id="settings" hidden>
@@ -157,9 +171,7 @@
         <button data-action="interact">USE</button
         ><button data-action="fire">FIRE</button
         ><button data-action="reload">RELOAD</button
-        ><button data-action="heal">HEAL</button
-        ><button data-action="fuel">COAL</button
-        ><button data-action="repair">FIX</button>
+        ><button data-action="heal">HEAL</button>
       </div>
     </div>
     <script type="module" src="/game.js"></script>

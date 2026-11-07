@@ -24,11 +24,12 @@ function solo(kit = "swordsman") {
   a.cinematic = null;
   a.boss.inv = 0;
   a.boss.attackTimer = 99;
+  a.encounter.expose(a);
   return [a, p];
 }
-test("three defaults and four earned kits have distinct complete movesets", () => {
+test("three defaults and eight earned kits have distinct complete movesets", () => {
   assert.equal(DEFAULT_KITS.length, 3);
-  assert.equal(Object.keys(KITS).length, 7);
+  assert.equal(Object.keys(KITS).length, 11);
   for (const k of Object.values(KITS)) {
     assert.equal(k.skills.length, 3);
     assert.ok(k.ultimate.name);
@@ -114,13 +115,14 @@ test("dash consumes stamina, protects briefly, and does not retrigger while held
   a.step(1 / 60);
   assert.ok(p.x - after < 10);
 });
-test("all four bosses produce eight attacks, warnings, rings, beams, and adds", () => {
-  for (let stage = 0; stage < 4; stage++) {
+test("all eight bosses produce eight attacks, warnings, rings, beams, and adds", () => {
+  for (let stage = 0; stage < BOSSES.length; stage++) {
     const [a] = solo();
     a.stage = stage;
     a.beginBoss();
     a.cinematic = null;
     a.boss.inv = 0;
+    a.encounter.expose(a);
     for (let i = 0; i < 8; i++) a.bossAttack();
     assert.equal(
       new Set(a.events.filter((e) => e.type === "bossmove").map((e) => e.name))
@@ -203,10 +205,12 @@ test("defeating a boss awards the moveset once to all party members, then advanc
   a.cinematic = null;
   a.boss.inv = 0;
   const boss = a.boss;
+  a.encounter.expose(a);
   a.hit(boss, 100000, "a");
   assert.equal(a.phase, "camp");
   assert.ok(p.unlocks.includes("ember"));
   assert.equal(earned.length, 2);
+  a.encounter.expose(a);
   a.hit(boss, 100000, "a");
   assert.equal(earned.length, 2);
   assert.equal(a.equip("b", "ember"), true);
@@ -221,13 +225,14 @@ test("defeating a boss awards the moveset once to all party members, then advanc
 });
 test("final soul wins the campaign and ascension increases boss strength", () => {
   const [a, p] = solo();
-  a.stage = 3;
+  a.stage = BOSSES.length - 1;
   a.beginBoss();
   a.cinematic = null;
   a.boss.inv = 0;
+  a.encounter.expose(a);
   a.hit(a.boss, 100000, "p");
   assert.equal(a.phase, "won");
-  assert.ok(p.unlocks.includes("eclipse"));
+  assert.ok(p.unlocks.includes(BOSSES.at(-1).id));
   a.ascend();
   assert.equal(a.ascension, 1);
   assert.equal(a.stage, 0);
@@ -342,6 +347,7 @@ test("online parties sync classes, boss unlocks, saved profiles, loadout changes
     const arena = g.rooms.get(welcome.code).arena;
     arena.cinematic = null;
     arena.boss.inv = 0;
+    arena.encounter.expose(arena);
     arena.hit(arena.boss, 100000, s.host);
     s = await message(a, "state");
     assert.equal(s.phase, "camp");
@@ -393,33 +399,32 @@ test("elemental bosses add distinct lingering fire, chill/crystals, and accelera
   assert.ok(Math.hypot(q.vx, q.vy) > speed);
 });
 
-test("combat bag swaps preserve health and ultimate, carry cooldowns, and cannot be spammed", () => {
+test("loadouts are locked during every boss fight but available at camp", () => {
   const [a, p] = solo();
   p.unlocks = ["ember"];
   p.hp = 55;
   p.energy = 73;
-  p.cooldowns = [6, 1, 4];
-  assert.equal(a.equip("p", "ember"), true);
+  assert.equal(a.equip(p.id, "ember"), false);
+  assert.equal(a.equip(p.id, "defender"), false);
+  assert.equal(p.kit, "swordsman");
   assert.equal(p.hp, 55);
   assert.equal(p.energy, 73);
-  assert.deepEqual(p.cooldowns, [6, 3, 4]);
-  assert.equal(a.equip("p", "defender"), false);
-  p.swapCd = 0;
-  assert.equal(a.equip("p", "defender"), true);
-  assert.equal(p.hp, 55);
-  assert.equal(p.maxHp, KITS.defender.hp);
+  a.phase = "camp";
+  assert.equal(a.equip(p.id, "ember"), true);
+  assert.equal(p.kit, "ember");
 });
 test("offensive area abilities use mouse direction/position, not the player center", () => {
-  for (const kit of ["swordsman", "ember", "frost", "storm"]) {
+  for (const kit of ["swordsman", "ember", "storm"]) {
     const [a, p] = solo(kit);
     p.x = 1300;
     p.y = 1400;
     p.aim = 0;
     p.input = cleanInput({ aim: 0, aimX: 1800, aimY: 1400 });
     a.skill(p, kit === "swordsman" ? 1 : 2);
-    assert.ok(a.fields.length);
-    assert.ok(a.fields[0].x > p.x + 100, kit + " points toward cursor");
-    assert.ok(Math.abs(a.fields[0].y - p.y) < 1);
+    const target = a.fields[0] || a.deployables[0];
+    assert.ok(target);
+    assert.ok(target.x > p.x + 100, kit + " points toward cursor");
+    assert.ok(Math.abs(target.y - p.y) < 1);
   }
 });
 test("the larger arena allows exploration and bosses actively chase and strafe", () => {
@@ -453,6 +458,7 @@ test("multi-player sanctuaries provide safe circles for separated teammates", ()
 test("earned movesets preserve the adventurer body", () => {
   const [a, p] = solo("defender");
   p.unlocks.push("ember");
+  a.phase = "camp";
   assert.equal(a.equip(p.id, "ember"), true);
   assert.equal(p.baseKit, "defender");
   assert.equal(p.kit, "ember");
@@ -490,7 +496,7 @@ test("lightning misses when the cursor is away from enemies", () => {
 });
 test("long boss encounters expose a named health pool for each stage", () => {
   const [a] = solo();
-  assert.ok(a.boss.maxHp >= 18000);
+  assert.ok(a.boss.maxHp >= 16000);
   a.boss.hp = a.boss.maxHp * 0.5;
   a.step(1 / 60);
   assert.equal(a.boss.phase, 2);

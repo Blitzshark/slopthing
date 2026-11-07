@@ -99,6 +99,10 @@ export function createArt(c) {
       ["#405865", "#455e6a", "#4b6470"],
       ["#303743", "#353d49", "#39424d"],
       ["#393344", "#3e374a", "#443c50"],
+      ["#30463a", "#344b3e", "#3a5142"],
+      ["#443d32", "#494237", "#50483c"],
+      ["#36545d", "#3a5b65", "#416570"],
+      ["#63553d", "#695d44", "#70634b"],
     ][stage];
     const tileW = stage === 2 ? 210 : 190,
       tileH = stage === 1 ? 180 : 120;
@@ -123,7 +127,16 @@ export function createArt(c) {
     g.strokeStyle = arena.accent + "35";
     g.lineWidth = 3;
     g.strokeRect(185, 190, W - 370, H - 380);
-    g.fillStyle = ["#2c262b", "#3a5361", "#242d3b", "#2c2538"][stage];
+    g.fillStyle = [
+      "#2c262b",
+      "#3a5361",
+      "#242d3b",
+      "#2c2538",
+      "#23372c",
+      "#322d24",
+      "#254550",
+      "#50432e",
+    ][stage];
     g.beginPath();
     g.ellipse(CX, CY, 470, 340, 0, 0, TAU);
     g.fill();
@@ -264,6 +277,71 @@ export function createArt(c) {
           }
           g.fillStyle = "#45394f";
           g.fillRect(-30, 45, 55, 26);
+        }
+        g.restore();
+      }
+    }
+    if (stage >= 4) {
+      for (let i = 0; i < 10; i++) {
+        const x = 380 + i * 290,
+          y = i % 2 ? H - 350 : 350;
+        g.save();
+        g.translate(x, y);
+        if (stage === 4) {
+          g.strokeStyle = "#172b1f";
+          g.lineWidth = 22;
+          g.beginPath();
+          g.moveTo(-80, 80);
+          g.quadraticCurveTo(0, -150, 80, 40);
+          g.stroke();
+          for (let n = 0; n < 4; n++) {
+            g.fillStyle = n % 2 ? "#51744e" : "#3c603f";
+            g.beginPath();
+            g.ellipse(
+              -70 + n * 45,
+              -30 - (n % 2) * 40,
+              55,
+              24,
+              n * 0.9,
+              0,
+              TAU,
+            );
+            g.fill();
+          }
+        } else if (stage === 5) {
+          g.fillStyle = "#202225";
+          g.fillRect(-80, -100, 160, 190);
+          g.fillStyle = "#887961";
+          g.fillRect(-100, -110, 200, 25);
+          g.fillStyle = "#c5a36b";
+          for (let n = 0; n < 4; n++) g.fillRect(-65 + n * 38, -80, 18, 130);
+        } else if (stage === 6) {
+          g.fillStyle = "#193a48";
+          g.beginPath();
+          g.ellipse(0, 0, 130, 80, 0, 0, TAU);
+          g.fill();
+          g.strokeStyle = "#88b8bd";
+          g.lineWidth = 7;
+          g.stroke();
+          g.fillStyle = "#8d9b91";
+          g.fillRect(-30, -90, 60, 110);
+          g.fillStyle = "#bfc2a6";
+          g.fillRect(-50, -90, 100, 18);
+        } else {
+          g.fillStyle = "#b5a178";
+          g.beginPath();
+          g.moveTo(-50, 70);
+          g.lineTo(-35, -110);
+          g.lineTo(0, -150);
+          g.lineTo(35, -110);
+          g.lineTo(50, 70);
+          g.closePath();
+          g.fill();
+          g.strokeStyle = "#5e503d";
+          g.lineWidth = 8;
+          g.stroke();
+          g.fillStyle = "#6f5d41";
+          g.fillRect(-15, -65, 30, 85);
         }
         g.restore();
       }
@@ -539,7 +617,172 @@ export function createArt(c) {
     c.save();
     c.translate(b.x, b.y);
     ellipse(0, 38, 78, 23, "#06091180");
-    if (b.id === "ember") {
+    if (["thorn", "iron", "tide", "sand"].includes(b.id)) {
+      if (b.id === "thorn") {
+        for (const side of [-1, 1])
+          for (let i = 0; i < 3; i++) {
+            const y = -35 + i * 32,
+              flex = Math.sin(time * 4 + i) * 9;
+            line(side * 25, y, side * (80 + i * 10), y + flex, "#526949", 13);
+            line(
+              side * (80 + i * 10),
+              y + flex,
+              side * (105 + i * 8),
+              y + 55,
+              "#344d37",
+              9,
+            );
+            polygon(
+              [
+                [side * 95, y + 40],
+                [side * 120, y + 70],
+                [side * 99, y + 63],
+              ],
+              "#b0bd7e",
+            );
+          }
+        ellipse(0, 0, 47, 69, "#3c513c");
+        for (let i = 0; i < 7; i++) {
+          const a = (i * TAU) / 7;
+          polygon(
+            [
+              [0, -45],
+              [Math.cos(a) * 60, -60 + Math.sin(a) * 50],
+              [Math.cos(a + 0.5) * 35, -60 + Math.sin(a + 0.5) * 28],
+            ],
+            i % 2 ? "#976275" : "#b1818c",
+          );
+        }
+        ellipse(0, -59, 24, 28, "#d5bb84");
+        line(-12, -65, 12, -65, "#2c2631", 5);
+        ellipse(0, -14, 12, 20, color);
+      } else if (b.id === "iron") {
+        for (const side of [-1, 1])
+          for (const y of [-25, 45]) {
+            line(side * 40, y, side * 85, y + 20, "#877965", 24);
+            line(side * 85, y + 20, side * 95, y + 48, "#4b4c51", 19);
+            polygon(
+              [
+                [side * 75, y + 40],
+                [side * 112, y + 40],
+                [side * 116, y + 60],
+                [side * 70, y + 60],
+              ],
+              "#a0957f",
+              "#34343a",
+            );
+          }
+        polygon(
+          [
+            [-65, -60],
+            [50, -75],
+            [80, 10],
+            [45, 70],
+            [-55, 55],
+            [-80, 0],
+          ],
+          "#62646a",
+          "#b7a990",
+        );
+        for (let i = 0; i < 4; i++)
+          line(-42, -35 + i * 15, 35, -35 + i * 15, "#30313b", 7);
+        c.save();
+        c.rotate(b.angle);
+        line(0, 0, 120, 0, "#393b44", 30);
+        line(70, 0, 125, 0, "#aa9c82", 17);
+        ellipse(123, 0, 9, 16, "#252631");
+        c.restore();
+        ellipse(0, -73, 25, 19, "#b9ac8a");
+        line(-12, -75, 12, -75, "#472e22", 6);
+      } else if (b.id === "tide") {
+        for (let i = 5; i >= 0; i--) {
+          const x = Math.sin(time * 2 - i * 0.7) * 24,
+            y = i * 22;
+          ellipse(x, y, 40 - i * 4, 25 - i * 2, i % 2 ? "#4e878b" : "#356d7c");
+          polygon(
+            [
+              [x - 35, y],
+              [x - 65, y + 14],
+              [x - 28, y + 24],
+            ],
+            "#7fb9b2",
+          );
+        }
+        polygon(
+          [
+            [-37, -50],
+            [0, -80],
+            [37, -50],
+            [43, 0],
+            [0, 20],
+            [-43, 0],
+          ],
+          "#497f88",
+          "#a7d1ca",
+        );
+        for (const side of [-1, 1]) {
+          polygon(
+            [
+              [side * 26, -55],
+              [side * 77, -80],
+              [side * 45, -10],
+            ],
+            "#83b6bd",
+          );
+          ellipse(side * 17, -40, 6, 9, "#e1d792");
+        }
+        polygon(
+          [
+            [-20, -12],
+            [0, 3],
+            [20, -12],
+            [0, 16],
+          ],
+          "#182b38",
+        );
+      } else {
+        polygon(
+          [
+            [-20, -70],
+            [25, -70],
+            [60, 65],
+            [14, 40],
+            [-12, 75],
+            [-58, 62],
+          ],
+          "#9b855f",
+          "#d6bf8c",
+        );
+        polygon(
+          [
+            [-27, -76],
+            [0, -115],
+            [29, -76],
+            [22, -42],
+            [-22, -42],
+          ],
+          "#d2ba84",
+        );
+        ellipse(0, -68, 15, 23, "#292733");
+        line(-9, -70, 9, -70, "#e8d29b", 3);
+        for (const side of [-1, 1]) {
+          line(side * 20, -25, side * 65, -5, "#ac956b", 9);
+          polygon(
+            [
+              [side * 70, -40],
+              [side * 84, 10],
+              [side * 60, 0],
+            ],
+            "#ded9c1",
+          );
+        }
+        c.strokeStyle = "#cfb88766";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.ellipse(0, 40, 95, 35, time * 0.2, 0, TAU);
+        c.stroke();
+      }
+    } else if (b.id === "ember") {
       polygon(
         [
           [-34, -58],
@@ -739,6 +982,16 @@ export function createArt(c) {
       c.arc(42, -49, 43, -2.6, -0.15);
       c.stroke();
     }
+    if (b.shielded) {
+      c.strokeStyle = color + "99";
+      c.lineWidth = 3;
+      c.setLineDash([15, 12]);
+      c.beginPath();
+      c.ellipse(0, -15, 100, 115, 0, 0, TAU);
+      c.stroke();
+      c.setLineDash([]);
+      text("SHIELDED", 0, -145, 11, color);
+    }
     // Faceted chest panels and small highlights, shared material language.
     const metal =
       b.id === "ember"
@@ -833,8 +1086,280 @@ export function createArt(c) {
     }
     c.restore();
   }
+  function objective(o, time, interact = "F") {
+    if (o.done) return;
+    const color = o.realm === 2 ? "#e5c88c" : "#b5bcf2";
+    c.save();
+    c.translate(o.x, o.y);
+    ellipse(0, 17, 45, 14, "#080d2266");
+    if (o.kind === "portal") {
+      ellipse(0, -17, 40, 65, "#15152e");
+      c.strokeStyle = o.to === 2 ? "#e1be83" : "#a6a4ec";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.ellipse(0, -17, 40, 65, 0, 0, TAU);
+      c.stroke();
+      for (let i = 0; i < 3; i++) {
+        c.strokeStyle = color + "55";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(0, -17, 18 + i * 5, 42, Math.sin(time + i) * 0.3, 0, TAU);
+        c.stroke();
+      }
+      text(
+        o.to === 0 ? interact + " · RETURN" : interact + " · DIMENSION " + o.to,
+        0,
+        68,
+        12,
+        color,
+      );
+    } else if (["rift-crystal", "ice-lock", "seal"].includes(o.kind)) {
+      const col =
+        o.active === false ? "#596477" : o.kind === "seal" ? "#f1d286" : color;
+      polygon(
+        [
+          [-20, 10],
+          [-24, -35],
+          [0, -66],
+          [24, -35],
+          [20, 10],
+          [0, 25],
+        ],
+        col,
+        "#e0e4ee",
+      );
+      line(0, -60, 0, 20, "#ffffff77", 3);
+      if (o.active) {
+        ellipse(0, -28, 7, 14, "#fff0c8");
+      }
+      if (o.maxHp > 1) {
+        c.fillStyle = "#141b29";
+        c.fillRect(-30, 35, 60, 5);
+        c.fillStyle = col;
+        c.fillRect(-30, 35, (60 * o.hp) / o.maxHp, 5);
+      }
+      if (o.kind === "ice-lock") text(String(o.order + 1), 0, -85, 14, col);
+    } else if (o.kind === "obstacle") {
+      polygon(
+        [
+          [-o.r, 35],
+          [-o.r * 0.5, -o.r],
+          [o.r * 0.55, -o.r * 0.7],
+          [o.r, 20],
+          [o.r * 0.4, o.r * 0.6],
+        ],
+        o.realm === 1 ? "#46527a" : "#716046",
+        "#a7a2ad",
+      );
+    } else if (o.kind === "root-heart") {
+      for (let i = 0; i < 5; i++) {
+        const a = (i * TAU) / 5;
+        line(0, 0, Math.cos(a) * 55, Math.sin(a) * 50, "#5d7851", 12);
+      }
+      ellipse(0, -15, 24, 35, "#a87578");
+      ellipse(0, -15, 10, 20, "#dec184");
+    } else if (o.kind === "burning-seed") {
+      ellipse(0, -12, 20, 24, "#e09a56");
+      polygon(
+        [
+          [-17, -15],
+          [0, -70],
+          [18, -20],
+        ],
+        "#f4c37b",
+      );
+      text(interact + " · TAKE SEED", 0, 45, 11, "#ebce9e");
+    } else {
+      polygon(
+        [
+          [-42, -30],
+          [42, -30],
+          [50, 30],
+          [-50, 30],
+        ],
+        "#435363",
+        "#a4abb5",
+      );
+      if (o.kind === "vent" || o.kind === "drain") {
+        for (let i = 0; i < 5; i++)
+          line(-32 + i * 16, -20, -32 + i * 16, 20, "#18212d", 6);
+      } else if (o.kind === "anchor") {
+        polygon(
+          [
+            [-18, -28],
+            [0, -90],
+            [18, -28],
+          ],
+          "#c4ac86",
+        );
+      } else {
+        ellipse(0, 0, 22, 22, o.active ? "#c8e0ae" : "#56546e");
+        text(String(o.order + 1), 0, 5, 15, "#252c3a");
+      }
+    }
+    if (o.progress > 0) {
+      c.strokeStyle = "#b9e1ac";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(
+        0,
+        0,
+        55,
+        -Math.PI / 2,
+        -Math.PI / 2 +
+          Math.min(
+            1,
+            o.progress / (o.kind === "drain" ? 4 : o.kind === "vent" ? 1.8 : 2),
+          ) *
+            TAU,
+      );
+      c.stroke();
+    }
+    c.restore();
+  }
+  function minion(e, time, color) {
+    c.save();
+    c.translate(e.x, e.y);
+    ellipse(0, 15, 22, 8, "#080b2066");
+    if (e.type === "crystal") {
+      polygon(
+        [
+          [-19, 10],
+          [-23, -24],
+          [0, -49],
+          [23, -24],
+          [19, 10],
+          [0, 25],
+        ],
+        "#739eaf",
+        color,
+      );
+      line(0, -44, 0, 20, "#d3eaf0", 3);
+    } else if (e.type === "sporeling") {
+      for (const side of [-1, 1]) {
+        line(side * 13, 0, side * 28, 25, "#55704b", 6);
+        line(side * 15, -10, side * 32, -20, "#71845a", 5);
+      }
+      ellipse(0, -8, 21, 30, "#536c4c");
+      ellipse(0, -30, 28, 13, "#bc8c89");
+      ellipse(-7, -11, 3, 5, "#e4d6a4");
+      ellipse(7, -11, 3, 5, "#e4d6a4");
+    } else if (e.type === "drone") {
+      ellipse(0, 14, 29, 10, "#847866");
+      polygon(
+        [
+          [-20, -14],
+          [20, -14],
+          [27, 12],
+          [-27, 12],
+        ],
+        "#555b64",
+        color,
+      );
+      for (const x of [-32, 32]) {
+        ellipse(x, -16, 19, 5, "#b4aa94");
+        line(x, -16, x, 8, "#767d88", 4);
+      }
+      ellipse(0, -3, 6, 6, "#e6b16b");
+    } else if (e.type === "reef-guard") {
+      polygon(
+        [
+          [-24, 13],
+          [-16, -30],
+          [0, -42],
+          [16, -30],
+          [24, 13],
+          [0, 24],
+        ],
+        "#477f8b",
+        color,
+      );
+      polygon(
+        [
+          [-15, -15],
+          [-40, -25],
+          [-24, 13],
+        ],
+        "#87b3ba",
+      );
+      polygon(
+        [
+          [15, -15],
+          [40, -25],
+          [24, 13],
+        ],
+        "#87b3ba",
+      );
+      ellipse(-7, -20, 3, 5, "#dedbb1");
+      ellipse(7, -20, 3, 5, "#dedbb1");
+    } else if (e.type === "rift-hound") {
+      for (const side of [-1, 1]) {
+        line(
+          side * 14,
+          0,
+          side * 26,
+          22 + Math.sin(time * 8) * 4,
+          "#695a83",
+          7,
+        );
+        polygon(
+          [
+            [side * 12, -20],
+            [side * 28, -48],
+            [side * 26, -10],
+          ],
+          "#b3a2c7",
+        );
+      }
+      ellipse(0, -9, 24, 26, "#443c60");
+      polygon(
+        [
+          [-15, -15],
+          [0, 4],
+          [15, -15],
+          [0, 13],
+        ],
+        "#b3a5c1",
+      );
+      line(-12, -21, -4, -20, "#e9c39f", 3);
+      line(4, -20, 12, -21, "#e9c39f", 3);
+    } else {
+      line(-9, 5, -13, 27 + Math.sin(time * 9) * 3, "#3c4553", 7);
+      line(9, 5, 13, 27 - Math.sin(time * 9) * 3, "#3c4553", 7);
+      polygon(
+        [
+          [-20, -25],
+          [20, -25],
+          [24, 12],
+          [0, 20],
+          [-24, 12],
+        ],
+        "#596374",
+        color,
+      );
+      ellipse(0, -32, 13, 14, "#323c50");
+      line(-7, -33, 7, -33, color, 3);
+      line(-20, -12, -31, 8, "#8191a0", 6);
+      line(20, -12, 34, 5, "#8191a0", 6);
+      polygon(
+        [
+          [34, -16],
+          [42, 13],
+          [29, 8],
+        ],
+        color,
+      );
+    }
+    c.fillStyle = "#111827";
+    c.fillRect(-22, 38, 44, 4);
+    c.fillStyle = color;
+    c.fillRect(-22, 38, (44 * e.hp) / e.maxHp, 4);
+    c.restore();
+  }
   return {
     floor,
+    objective,
+    minion,
     player,
     boss,
     warning,

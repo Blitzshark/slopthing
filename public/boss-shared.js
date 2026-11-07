@@ -99,11 +99,19 @@ export const KITS = {
     damage: 37,
     range: 135,
     skills: [
-      skill("Flame lance", 6, "Hurl a narrow lance of fire."),
-      skill("Ember step", 8, "Dash through enemies, leaving a burning impact."),
-      skill("Cinder ring", 11, "Raise a fire eruption at the cursor."),
+      skill("Flame jet", 6, "Four directed flame bursts reach along your aim."),
+      skill(
+        "Ember step",
+        8,
+        "Dash forward and leave a damaging trail of fire.",
+      ),
+      skill("Delayed meteor", 11, "A narrow meteor lands after a long windup."),
     ],
-    ultimate: skill("Meteor", 0, "A concentrated meteor strikes your target."),
+    ultimate: skill(
+      "Inferno wall",
+      0,
+      "Place a lasting wall of damaging flames across the cursor.",
+    ),
   },
   frost: {
     name: "Ice Guardian",
@@ -118,13 +126,21 @@ export const KITS = {
     ranged: true,
     skills: [
       skill("Crystal lance", 6, "Pierce enemies with a glacial spear."),
-      skill("Crystal ward", 10, "Shield allies around you."),
-      skill("Frost nova", 11, "Shatter ice spikes at the cursor."),
+      skill(
+        "Ice wall",
+        10,
+        "Block enemy projectiles with a wall at the cursor.",
+      ),
+      skill(
+        "Frost nova",
+        11,
+        "Shatter chilled enemies for bonus damage at the cursor.",
+      ),
     ],
     ultimate: skill(
       "Whiteout",
       0,
-      "A lingering blizzard strikes your target repeatedly.",
+      "Freeze enemies at the cursor for five seconds.",
     ),
   },
   storm: {
@@ -145,7 +161,11 @@ export const KITS = {
         "A lightning strike arcs between nearby enemies.",
       ),
       skill("Static blink", 7, "Blink through danger with brief protection."),
-      skill("Storm field", 12, "Place four lightning pulses at the cursor."),
+      skill(
+        "Storm field",
+        12,
+        "Place a sentry that zaps nearby enemies for six seconds.",
+      ),
     ],
     ultimate: skill(
       "Thunderstrike",
@@ -165,16 +185,122 @@ export const KITS = {
     range: 145,
     skills: [
       skill("Void spear", 6, "Launch a piercing spear of dark energy."),
-      skill("Gravity strike", 9, "Crush foes at your aim point."),
-      skill("Veil", 12, "Protect nearby allies with a void barrier."),
+      skill(
+        "Gravity strike",
+        9,
+        "Pull enemies into a persistent vortex at the cursor.",
+      ),
+      skill("Veil", 12, "Phase through attacks and move faster for a moment."),
     ],
     ultimate: skill(
       "Singularity",
       0,
-      "Create a pulsing gravitational collapse.",
+      "Create a lasting vortex that pulls enemies into its core.",
     ),
   },
 };
+// Earned kits have separate combat rules, not only elemental artwork.
+Object.assign(KITS, {
+  thorn: {
+    name: "Thorn Matriarch",
+    role: "Traps and lifesteal",
+    color: "#a6cf83",
+    hp: 125,
+    speed: 220,
+    primary: "Seed dart",
+    attack: 0.42,
+    damage: 27,
+    range: 800,
+    ranged: true,
+    skills: [
+      skill("Bramble trap", 7, "Plant a snaring trap at the cursor."),
+      skill("Leech", 9, "Drain health from the enemy under the cursor."),
+      skill("Thorn wall", 12, "Grow a wall that blocks enemy projectiles."),
+    ],
+    ultimate: skill(
+      "Overgrowth",
+      0,
+      "Grow six damaging roots around the cursor.",
+    ),
+  },
+  iron: {
+    name: "Iron Behemoth",
+    role: "Charge and counter",
+    color: "#d6b581",
+    hp: 175,
+    speed: 195,
+    primary: "Hammer",
+    attack: 0.6,
+    damage: 60,
+    range: 140,
+    skills: [
+      skill("Ram", 7, "Charge through enemies toward the mouse."),
+      skill("Counter stance", 10, "Return incoming damage for two seconds."),
+      skill("Shock rail", 12, "A narrow line of sequential ground impacts."),
+    ],
+    ultimate: skill(
+      "Siege stance",
+      0,
+      "Gain armor and triple hammer damage for eight seconds.",
+    ),
+  },
+  tide: {
+    name: "Tide Leviathan",
+    role: "Returning shots and currents",
+    color: "#7fd6cf",
+    hp: 130,
+    speed: 225,
+    primary: "Water blade",
+    attack: 0.44,
+    damage: 32,
+    range: 850,
+    ranged: true,
+    skills: [
+      skill(
+        "Returning wave",
+        7,
+        "A piercing wave returns to you for a second hit.",
+      ),
+      skill("Undertow", 10, "Pull enemies toward the cursor."),
+      skill("Water step", 9, "Dash and leave a healing pool behind."),
+    ],
+    ultimate: skill(
+      "Tidal sweep",
+      0,
+      "Send three broad returning waves toward the mouse.",
+    ),
+  },
+  sand: {
+    name: "Sand Wraith",
+    role: "Decoys and delayed strikes",
+    color: "#e2ca92",
+    hp: 115,
+    speed: 245,
+    primary: "Glass needle",
+    attack: 0.3,
+    damage: 26,
+    range: 900,
+    ranged: true,
+    skills: [
+      skill(
+        "Afterimage",
+        8,
+        "Dash toward the mouse and leave an attacking decoy.",
+      ),
+      skill("Glass mine", 9, "Place a proximity mine at the cursor."),
+      skill(
+        "Sand lance",
+        11,
+        "A fast narrow shot pierces every enemy in its path.",
+      ),
+    ],
+    ultimate: skill(
+      "Mirage army",
+      0,
+      "Three temporary copies fire toward your cursor.",
+    ),
+  },
+});
 export const DEFAULT_KITS = ["swordsman", "magician", "defender"];
 export const BOSSES = [
   {
@@ -183,7 +309,7 @@ export const BOSSES = [
     subtitle: "Avoid the charge and sword sweeps.",
     title: "Volcanic Forge",
     color: "#ffb16c",
-    hp: 18000,
+    hp: 16200,
     phases: 3,
   },
   {
@@ -192,7 +318,7 @@ export const BOSSES = [
     subtitle: "Watch the ice fissures and crystals.",
     title: "Frozen Reservoir",
     color: "#9cdaef",
-    hp: 26000,
+    hp: 23400,
     phases: 3,
   },
   {
@@ -201,7 +327,7 @@ export const BOSSES = [
     subtitle: "Move before the lightning lands.",
     title: "Power Station",
     color: "#c0afff",
-    hp: 36000,
+    hp: 32400,
     phases: 3,
   },
   {
@@ -210,10 +336,48 @@ export const BOSSES = [
     subtitle: "Stay out of the rift. Find the safe zones.",
     title: "Rift Ruins",
     color: "#e8a3df",
-    hp: 48000,
+    hp: 43200,
     phases: 4,
   },
 ];
+BOSSES.push(
+  {
+    id: "thorn",
+    name: "THORN MATRIARCH",
+    subtitle: "Carry burning seeds to the three roots.",
+    title: "Overgrown Conservatory",
+    color: "#a6cf83",
+    hp: 46000,
+    phases: 3,
+  },
+  {
+    id: "iron",
+    name: "IRON BEHEMOTH",
+    subtitle: "Lure its charge into the anchor pylons.",
+    title: "Siege Foundry",
+    color: "#d6b581",
+    hp: 49000,
+    phases: 3,
+  },
+  {
+    id: "tide",
+    name: "TIDE LEVIATHAN",
+    subtitle: "Drain the flood before attacking the exposed core.",
+    title: "Sunken Causeway",
+    color: "#7fd6cf",
+    hp: 52000,
+    phases: 3,
+  },
+  {
+    id: "sand",
+    name: "SAND WRAITH",
+    subtitle: "Strike the real seal when its mark is revealed.",
+    title: "Buried Observatory",
+    color: "#e2ca92",
+    hp: 55000,
+    phases: 4,
+  },
+);
 export const ATTACK_NAMES = {
   ember: [
     "Slam combo",
@@ -262,6 +426,54 @@ export const PHASE_NAMES = {
   storm: ["Charged", "Overload", "Unstable"],
   eclipse: ["Veiled", "Rift", "Collapse", "Final form"],
 };
+Object.assign(ATTACK_NAMES, {
+  thorn: [
+    "Root pursuit",
+    "Seed spray",
+    "Vine ring",
+    "Thorn wall",
+    "Burrow",
+    "Sporelings",
+    "Root cage",
+    "Bramble cross",
+  ],
+  iron: [
+    "Hammerfall",
+    "Shrapnel",
+    "Shock ring",
+    "Rail strike",
+    "Ram",
+    "Drones",
+    "Mortar barrage",
+    "Siege cross",
+  ],
+  tide: [
+    "Geysers",
+    "Water blades",
+    "Surge",
+    "Current",
+    "Breach",
+    "Reef guards",
+    "Flood",
+    "Tidal cross",
+  ],
+  sand: [
+    "Buried blades",
+    "Glass needles",
+    "Sand ring",
+    "Sun ray",
+    "Mirage dash",
+    "Shades",
+    "Sandstorm",
+    "Glass cross",
+  ],
+});
+Object.assign(PHASE_NAMES, {
+  thorn: ["Bark armor", "Wild growth", "Heartwood"],
+  iron: ["Anchored", "Siege engine", "Reactor"],
+  tide: ["Submerged", "High tide", "Exposed heart"],
+  sand: ["Mirage", "Shifting sands", "False sun", "True form"],
+});
 export const DEFAULT_BINDS = {
   up: "KeyW",
   down: "KeyS",
@@ -385,3 +597,34 @@ export const ARENAS = [
   },
 ];
 export const BOT_DAMAGE = 0.42;
+
+ARENAS.push(
+  {
+    name: "Overgrown Conservatory",
+    background: "#14241c",
+    floor: "#304239",
+    accent: "#a6cf83",
+    hazards: [],
+  },
+  {
+    name: "Siege Foundry",
+    background: "#24201a",
+    floor: "#454039",
+    accent: "#d6b581",
+    hazards: [],
+  },
+  {
+    name: "Sunken Causeway",
+    background: "#122d34",
+    floor: "#34545c",
+    accent: "#7fd6cf",
+    hazards: [],
+  },
+  {
+    name: "Buried Observatory",
+    background: "#302a20",
+    floor: "#5c5141",
+    accent: "#e2ca92",
+    hazards: [],
+  },
+);

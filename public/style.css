@@ -1249,3 +1249,29 @@ body.cinematic #hud * {
     top: 147px;
   }
 }
+
+#encounter-status {
+  position: fixed;
+  left: 16px;
+  bottom: 80px;
+  width: min(340px, 33vw);
+  font-size: 11px;
+  line-height: 1.55;
+  color: #dadfda;
+  background: #111824df;
+  padding: 10px 13px;
+  border-left: 2px solid #a5c6b0;
+  pointer-events: none;
+}
+#encounter-status:empty {
+  display: none;
+}
+@media (max-width: 800px) {
+  #encounter-status {
+    left: 12px;
+    bottom: 245px;
+    width: 220px;
+    font-size: 10px;
+    max-width: 58vw;
+  }
+}

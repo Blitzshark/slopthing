@@ -200,7 +200,49 @@ export function drawProjectile(c, a, q, x, y, time) {
   c.globalCompositeOperation = "source-over";
   c.shadowColor = color;
   c.shadowBlur = 0;
-  if (kind === "ice-shard" || kind === "frost") {
+  if (kind === "tide") {
+    c.strokeStyle = "#a8e6df";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(-35, 0);
+    c.quadraticCurveTo(0, -25, 30, 0);
+    c.quadraticCurveTo(0, 25, -35, 0);
+    c.stroke();
+    a.line(-30, 0, 20, 0, "#3c96aa", 3);
+  } else if (kind === "thorn") {
+    a.polygon(
+      [
+        [28, 0],
+        [-8, -10],
+        [-2, 0],
+        [-8, 10],
+      ],
+      "#c5d89c",
+    );
+    a.line(-25, 0, 8, 0, "#63894e", 5);
+  } else if (kind === "sand") {
+    a.polygon(
+      [
+        [40, 0],
+        [-18, -4],
+        [-28, 0],
+        [-18, 4],
+      ],
+      "#f1e3b9",
+    );
+  } else if (kind === "iron") {
+    a.polygon(
+      [
+        [15, -6],
+        [21, 5],
+        [0, 14],
+        [-16, 4],
+        [-12, -11],
+      ],
+      "#beb19a",
+      "#514c48",
+    );
+  } else if (kind === "ice-shard" || kind === "frost") {
     c.fillStyle = "#cfedff";
     c.beginPath();
     c.moveTo(27, 0);

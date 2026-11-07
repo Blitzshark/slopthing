@@ -77,7 +77,7 @@ const labels = {
   skill3: "Ability 3",
   ultimate: "Ultimate",
   dash: "Dodge",
-  revive: "Hold to revive",
+  revive: "Interact / hold to revive",
   bag: "Moveset bag",
 };
 const icons = {
@@ -88,6 +88,10 @@ const icons = {
   frost: "❄",
   storm: "ϟ",
   eclipse: "◒",
+  thorn: "♧",
+  iron: "▣",
+  tide: "≈",
+  sand: "⌛",
 };
 function portrait(icon, kit) {
   icon.textContent = icons[kit];
@@ -189,7 +193,8 @@ function renderClasses() {
     " health. " +
     k.skills.map((s) => s.name).join(" · ");
   $("hero-class").append(b, p);
-  $("unlocked-count").textContent = 3 + profileUnlocks.length + " / 7 MOVESETS";
+  $("unlocked-count").textContent =
+    3 + profileUnlocks.length + " / " + Object.keys(KITS).length + " MOVESETS";
 }
 async function boot() {
   try {
@@ -357,9 +362,9 @@ function renderBag() {
     active = p?.kit || selectedKit,
     signature = owned.join(",") + "|" + active;
   $("bag-status").textContent =
-    p?.swapCd > 0
-      ? `Swap ready in ${p.swapCd.toFixed(1)}s`
-      : `${owned.length} / 7 movesets owned · ${inGame ? "equip a kit to swap" : "choose a kit for your next challenge"}`;
+    state?.phase === "playing"
+      ? "Loadout locked until the boss is defeated."
+      : `${owned.length} / ${Object.keys(KITS).length} movesets owned · equip between fights`;
   const root = $("bag-cards");
   if (signature !== bagSignature) {
     bagSignature = signature;
@@ -395,7 +400,10 @@ function renderBag() {
     b.disabled =
       !owned.includes(b.dataset.kit) ||
       b.dataset.kit === active ||
-      !!(p && (p.swapCd > 0 || p.dead || p.down || state.cinematic));
+      !!(
+        p &&
+        (state.phase === "playing" || p.dead || p.down || state.cinematic)
+      );
 }
 $("bag-button").onclick = $("menu-bag").onclick = bag;
 $("bag-close").onclick = () => {
@@ -571,13 +579,18 @@ function updateHud() {
   $("room").textContent = s.roomName + " · " + s.code;
   $("boss-title").textContent = spec.name;
   $("boss-subtitle").textContent =
-    `${spec.title.toUpperCase()} · ${s.stage + 1} / 4${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
+    `${spec.title.toUpperCase()} · ${s.stage + 1} / ${BOSSES.length}${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.shielded ? " · SHIELDED" : boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
   $("boss-hud").style.setProperty("--boss-color", spec.color);
   $("boss-hud").querySelector(".boss-health i").style.width =
     (boss ? Math.max(0, (boss.phaseHp / boss.phaseMaxHp) * 100) : 100) + "%";
   $("boss-hp").textContent = boss
     ? `Stage ${boss.phase} / ${boss.phases} · ${boss.phaseName} · ${Math.ceil(boss.phaseHp).toLocaleString()} / ${Math.ceil(boss.phaseMaxHp).toLocaleString()} HP`
     : "";
+  const encounter = s.encounter;
+  $("encounter-status").textContent =
+    encounter && s.phase === "playing"
+      ? `${encounter.solved ? "" : encounter.count + " / " + encounter.required + " · "}${encounter.instruction.replaceAll("F:", key("revive") + ":").replaceAll("Hold F", "Hold " + key("revive"))}${p.realm ? " · " + (p.realm === 1 ? "SHATTERED GARDEN" : "GLASS EXPANSE") + " · " + (p.carried || 0) + " CRYSTALS CARRIED" : ""}`
+      : "";
   $("phase-pips").replaceChildren();
   for (let i = 1; i <= spec.phases; i++) {
     const n = document.createElement("i");
@@ -666,7 +679,11 @@ function updateHud() {
     }
   const down = s.players.find(
     (q) =>
-      q.id !== me && q.down && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < 75,
+      q.id !== me &&
+      (q.realm || 0) === (p.realm || 0) &&
+      q.down &&
+      !q.dead &&
+      Math.hypot(q.x - p.x, q.y - p.y) < 75,
   );
   $("prompt").textContent = p.down
     ? `DOWNED · ${Math.ceil(p.down)}s · a teammate can revive you`
@@ -674,7 +691,14 @@ function updateHud() {
       ? "Spectating · return when the boss falls"
       : down
         ? `HOLD ${key("revive")} · REVIVE ${down.name} ${Math.floor((down.revive / 2.5) * 100)}%`
-        : "";
+        : state.encounter?.objects.some(
+              (o) =>
+                !o.done &&
+                o.realm === (p.realm || 0) &&
+                Math.hypot(o.x - p.x, o.y - p.y) < 95,
+            )
+          ? `${key("revive")} · INTERACT`
+          : "";
   $("party-screen").hidden = s.phase !== "lobby";
   if (s.phase === "lobby") {
     $("party-name").textContent = s.roomName;
@@ -791,6 +815,13 @@ function ring(x, y, r, color, life = 0.6, kind = "pulse", angle = 0) {
   if (rings.length > 7) rings.shift();
 }
 function effect(e) {
+  const player = state?.players.find((p) => p.id === me);
+  if ((e.realm || 0) !== (player?.realm || 0)) return;
+  if (e.type === "shieldbreak") {
+    toast("Shield broken");
+    ring(e.x, e.y, 110, e.color, 0.7, "ward");
+  }
+
   if (e.type === "equip") {
     burst(e.x, e.y, e.color, 32, 140);
     toast(KITS[e.kind].name + " equipped");
@@ -945,23 +976,66 @@ function render(now) {
   ctx.translate(w / 2, h / 2);
   ctx.scale(scale, scale);
   ctx.translate(-cam.x, -cam.y);
-  art.floor(stage, time, s?.boss?.phase || 1, {
-    x: cam.x,
-    y: cam.y,
-    w: w / scale,
-    h: h / scale,
-  });
-  for (const scar of s?.scars || [])
+  art.floor(
+    p?.realm === 1 ? 4 : p?.realm === 2 ? 7 : stage,
+    time,
+    s?.boss?.phase || 1,
+    {
+      x: cam.x,
+      y: cam.y,
+      w: w / scale,
+      h: h / scale,
+    },
+  );
+  if (s?.encounter && !s.encounter.solved)
+    for (const o of s.encounter.objects)
+      if (o.realm === (p?.realm || 0)) art.objective(o, time, key("revive"));
+  for (const d of s?.deployables || [])
+    if (d.realm === (p?.realm || 0)) {
+      ctx.save();
+      ctx.globalAlpha = 0.65;
+      if (d.kind === "flame-wall")
+        drawAbility(
+          ctx,
+          art,
+          { ...d, r: 65, kind: "fire", impact: true },
+          time,
+          0.5,
+        );
+      else if (d.kind === "decoy")
+        art.player({ ...p, x: d.x, y: d.y, aim: d.angle }, time);
+      else if (d.kind === "wall") {
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(d.x - Math.sin(d.angle) * 85, d.y + Math.cos(d.angle) * 85);
+        ctx.lineTo(d.x + Math.sin(d.angle) * 85, d.y - Math.cos(d.angle) * 85);
+        ctx.stroke();
+      } else {
+        art.ellipse(
+          d.x,
+          d.y,
+          d.kind === "vortex" ? 85 : 28,
+          d.kind === "vortex" ? 40 : 18,
+          d.color + "33",
+        );
+        art.ellipse(d.x, d.y, 8, 12, d.color);
+      }
+      ctx.restore();
+    }
+  for (const scar of p?.realm ? [] : s?.scars || [])
     if (
       Math.abs(scar.x - cam.x) <
         w / scale / 2 + (scar.length || scar.r || 200) &&
       Math.abs(scar.y - cam.y) < h / scale / 2 + (scar.r || 200)
     )
       drawScar(ctx, art, scar, time);
-  for (const z of s?.zones || []) if (!z.done) art.warning(z, time);
+  for (const z of s?.zones || [])
+    if (!z.done && (z.realm || 0) === (p?.realm || 0)) art.warning(z, time);
   for (const f of s?.fields || [])
     if (
       !f.done &&
+      (f.realm || 0) === (p?.realm || 0) &&
       Math.abs(f.x - cam.x) < w / scale / 2 + f.r &&
       Math.abs(f.y - cam.y) < h / scale / 2 + f.r
     ) {
@@ -970,23 +1044,9 @@ function render(now) {
       drawAbility(ctx, art, { ...f, impact: false }, time);
       ctx.restore();
     }
-  for (const e of s?.adds || []) {
-    const color = BOSSES[stage].color;
-    art.ellipse(e.x, e.y + 10, 18, 7, "#0008");
-    if (e.type === "crystal")
-      art.polygon(
-        [
-          [e.x, e.y - 28],
-          [e.x + 19, e.y],
-          [e.x, e.y + 21],
-          [e.x - 19, e.y],
-        ],
-        "#b7e2f299",
-        color,
-      );
-    else art.ellipse(e.x, e.y, 15, 19, color + "88");
-    art.ellipse(e.x, e.y - 6, 6, 9, "#e5e4ee");
-  }
+  for (const e of s?.adds || [])
+    if ((e.realm || 0) === (p?.realm || 0))
+      art.minion(e, time, BOSSES[stage].color);
   const boss = s?.boss || {
     id: "ember",
     x: CX + 130,
@@ -995,7 +1055,7 @@ function render(now) {
     phase: 2,
     hp: 1,
   };
-  if (boss.hp > 0)
+  if (boss.hp > 0 && !p?.realm)
     art.boss(
       {
         ...boss,
@@ -1005,6 +1065,7 @@ function render(now) {
       time,
     );
   for (const q of s?.players || []) {
+    if ((q.realm || 0) !== (p?.realm || 0)) continue;
     const draw = smooth(q, dt);
     if (q.id === me && !matchMedia("(pointer:coarse)").matches)
       draw.aim = Math.atan2(
@@ -1064,6 +1125,7 @@ function render(now) {
         time,
       );
   for (const q of s?.projectiles || []) {
+    if ((q.realm || 0) !== (p?.realm || 0)) continue;
     if (
       Math.abs(q.x - cam.x) > w / scale / 2 + 65 ||
       Math.abs(q.y - cam.y) > h / scale / 2 + 65
@@ -1179,7 +1241,72 @@ function render(now) {
   ctx.globalAlpha = 1;
   floats = floats.filter((f) => f.life > 0);
   ctx.restore();
-  if (s?.boss?.hp > 0 && p && !s.cinematic) {
+  if (
+    s?.encounter &&
+    !s.encounter.solved &&
+    p &&
+    !p.dead &&
+    !p.down &&
+    !s.cinematic
+  ) {
+    const e = s.encounter,
+      realm = p.realm || 0;
+    let choices = e.objects.filter(
+      (o) => !o.done && o.realm === realm && o.kind !== "obstacle",
+    );
+    if (e.id === "eclipse") {
+      if (realm) {
+        const crystals = choices.filter((o) => o.kind === "rift-crystal");
+        choices = crystals.length
+          ? crystals
+          : choices.filter((o) => o.kind === "portal");
+      } else {
+        const next = e.objects.find(
+          (o) => o.kind === "rift-crystal" && !o.done,
+        );
+        choices = choices.filter(
+          (o) => o.kind === "portal" && o.to === next?.realm,
+        );
+      }
+    } else if (e.id === "thorn")
+      choices = choices.filter(
+        (o) => o.kind === (p.carried ? "root-heart" : "burning-seed"),
+      );
+    else if (["frost", "storm", "sand"].includes(e.id))
+      choices = choices.filter((o) => o.active);
+    const goal = choices.sort(
+      (a, b) =>
+        Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
+    )[0];
+    if (goal) {
+      const gx = (goal.x - cam.x) * scale + w / 2,
+        gy = (goal.y - cam.y) * scale + h / 2;
+      if (gx < 60 || gx > w - 60 || gy < 120 || gy > h - 150) {
+        const x = clamp(gx, 65, w - 65),
+          y = clamp(gy, 130, h - 170),
+          angle = Math.atan2(gy - h / 2, gx - w / 2);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.fillStyle = "#c2deac";
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-7, -6);
+        ctx.lineTo(-7, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        art.text(
+          goal.kind === "portal" ? "PORTAL" : "OBJECTIVE",
+          x,
+          y + 22,
+          9,
+          "#c2deac",
+        );
+      }
+    }
+  }
+  if (s?.boss?.hp > 0 && p && !p.realm && !s.cinematic) {
     const bx = (s.boss.x - cam.x) * scale + w / 2,
       by = (s.boss.y - cam.y) * scale + h / 2;
     if (bx < 55 || bx > w - 55 || by < 85 || by > h - 115) {

@@ -1,3 +1,4 @@
+import { Encounter } from "./encounters.js";
 import {
   W,
   ARENAS,
@@ -40,7 +41,7 @@ export class Arena {
     if (!waiting && !this.boss) this.beginBoss();
   }
   emit(type, data = {}) {
-    this.events.push({ id: ++this.serial, type, ...data });
+    this.events.push({ ...data, id: ++this.serial, type });
     if (this.events.length > 36) this.events.shift();
   }
   reset(waiting = false) {
@@ -96,6 +97,12 @@ export class Arena {
     p.y = CY + 230 + Math.cos(a) * 30;
     const k = KITS[p.kit];
     Object.assign(p, {
+      realm: 0,
+      carried: 0,
+      portalAt: 0,
+      counterUntil: 0,
+      siegeUntil: 0,
+      hasteUntil: 0,
       hp: k.hp,
       maxHp: k.hp,
       shield: 0,
@@ -142,6 +149,12 @@ export class Arena {
     return p;
   }
   remove(id) {
+    const p = this.players.get(id);
+    if (p?.carried && this.encounter?.id === "eclipse")
+      for (let i = 0; i < p.carried; i++)
+        this.encounter.object("rift-crystal", p.x + i * 30, p.y, {
+          realm: p.realm || 0,
+        });
     this.players.delete(id);
     this.ready = this.ready.filter((x) => x !== id);
     this.fillBots();
@@ -155,18 +168,7 @@ export class Arena {
       p.kit === kit
     )
       return false;
-    if (this.phase === "playing") {
-      if (p.down || p.dead || p.swapCd > 0 || this.cinematic) return false;
-      p.kit = kit;
-      if (DEFAULT_KITS.includes(kit)) p.baseKit = kit;
-      p.maxHp = KITS[kit].hp;
-      p.hp = Math.min(p.hp, p.maxHp);
-      p.cooldowns = p.cooldowns.map((n) => Math.max(n, 3));
-      p.attackCd = Math.max(p.attackCd, 0.5);
-      p.swapCd = 8;
-      this.emit("equip", { x: p.x, y: p.y, kind: kit, color: KITS[kit].color });
-      return true;
-    }
+    if (this.phase === "playing") return false;
     if (!["lobby", "camp", "won", "lost"].includes(this.phase)) return false;
     p.kit = kit;
     this.spawn(p);
@@ -210,13 +212,15 @@ export class Arena {
       remaining: 3,
       duration: 3,
     };
+    this.encounter = new Encounter(this);
+    this.deployables = [];
     this.emit("intro", { boss: spec.id });
   }
   damage(p, n, source = { x: CX, y: CY }) {
     if (p.dead || p.down || p.inv > 0) return;
     const k = KITS[p.kit];
     if (
-      !["lava", "rift", "arc"].includes(source.kind) &&
+      !["lava", "rift", "arc", "seed", "flood"].includes(source.kind) &&
       p.guard &&
       p.stamina > 5 &&
       Math.cos(Math.atan2(source.y - p.y, source.x - p.x) - p.aim) > 0.1
@@ -225,15 +229,41 @@ export class Arena {
       n *= p.kit === "defender" ? 0.18 : 0.4;
       this.emit("guard", { x: p.x, y: p.y, color: k.color });
     }
-    const absorb = Math.min(n, p.shield);
+    if (
+      p.counterUntil > this.time &&
+      this.boss &&
+      source.kind === this.boss.id &&
+      (p.realm || 0) === 0
+    )
+      this.hit(this.boss, n * 0.8, p.id);
+    const absorb = Math.min(n * 0.8, p.shield);
     p.shield -= absorb;
     p.energy = clamp(p.energy + absorb * 0.25, 0, 100);
     n -= absorb;
     p.hp = Math.max(0, p.hp - n);
+    if (source.kind === "tide" && n > 0) {
+      const a = Math.atan2(p.y - source.y, p.x - source.x);
+      p.x += Math.cos(a) * 90;
+      p.y += Math.sin(a) * 90;
+      confine(p);
+    }
     if (n > 0 && source.kind === "frost") p.slowUntil = this.time + 1.4;
     p.inv = 0.35;
-    this.emit("hurt", { x: p.x, y: p.y, color: k.color });
+    this.emit("hurt", {
+      x: p.x,
+      y: p.y,
+      color: k.color,
+      realm: p.realm || 0,
+      target: p.id,
+    });
     if (p.hp === 0) {
+      if (p.carried && this.encounter?.id === "eclipse") {
+        for (let i = 0; i < p.carried; i++)
+          this.encounter.object("rift-crystal", p.x + i * 30, p.y, {
+            realm: p.realm || 0,
+          });
+        p.carried = 0;
+      }
       p.down = 30;
       p.revive = 0;
       this.emit("down", { x: p.x, y: p.y, name: p.name });
@@ -241,6 +271,12 @@ export class Arena {
   }
   hit(target, n, owner) {
     const attacker = this.players.get(owner);
+    if ((attacker?.realm || 0) !== (target.realm || 0)) return;
+    if (target.objective) {
+      this.encounter?.hit(this, target, n, attacker);
+      return;
+    }
+    if (target === this.boss && target.shielded) return;
     if (attacker?.bot) n *= BOT_DAMAGE;
     if (
       target.hp <= 0 ||
@@ -256,6 +292,7 @@ export class Arena {
       y: target.y,
       damage: Math.round(n),
       color: p ? KITS[p.kit].color : "#ddd",
+      realm: target.realm || 0,
     });
     if (target.hp === 0) {
       if (target === this.boss) this.clearBoss();
@@ -327,6 +364,15 @@ export class Arena {
       y: p.y + (dy / d) * Math.min(d, 720),
     };
   }
+  targets(p) {
+    return [
+      this.boss,
+      ...this.adds,
+      ...(this.encounter?.objects || []).filter(
+        (o) => ["ice-lock", "seal"].includes(o.kind) && !o.done,
+      ),
+    ].filter((t) => t && t.hp > 0 && (t.realm || 0) === (p?.realm || 0));
+  }
   pulse(p, x, y, r, damage, type = "pulse", delay = 0.25) {
     this.fields.push({
       id: ++this.serial,
@@ -335,6 +381,7 @@ export class Arena {
       r,
       damage,
       owner: p.id,
+      realm: p.realm || 0,
       shape:
         type === "shield-wave"
           ? "beam"
@@ -372,6 +419,7 @@ export class Arena {
       life: 1.5,
       damage,
       owner: p.id,
+      realm: p.realm || 0,
       pierce,
       hit: [],
       kind,
@@ -406,7 +454,7 @@ export class Arena {
         kind: p.kit,
         combo: (p.combo = (p.combo || 0) + 1) % 3,
       });
-      for (const t of [this.boss, ...this.adds])
+      for (const t of this.targets(p))
         if (
           t &&
           t.hp > 0 &&
@@ -414,7 +462,7 @@ export class Arena {
             k.range + (t === this.boss ? 70 : 16) &&
           Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - p.aim) > 0.15
         )
-          this.hit(t, k.damage, p.id);
+          this.hit(t, k.damage * (p.siegeUntil > this.time ? 3 : 1), p.id);
     }
   }
   shield(p, amount, r = 250) {
@@ -435,6 +483,97 @@ export class Arena {
     this.emit("blink", { x, y, x2: p.x, y2: p.y, color: KITS[p.kit].color });
     if (damage) this.pulse(p, p.x, p.y, 110, damage, "fire", 0.1);
   }
+  deploy(p, kind, point, options = {}) {
+    const d = {
+      id: ++this.serial,
+      kind,
+      x: point.x,
+      y: point.y,
+      realm: p.realm || 0,
+      owner: p.id,
+      color: KITS[p.kit].color,
+      until: this.time + 6,
+      next: 0,
+      angle: p.aim,
+      ...options,
+    };
+    this.deployables.push(d);
+    return d;
+  }
+  pull(p, point, r = 260, strength = 140) {
+    for (const t of this.targets(p))
+      if (!t.objective && Math.hypot(t.x - point.x, t.y - point.y) < r) {
+        const angle = Math.atan2(point.y - t.y, point.x - t.x);
+        t.x += Math.cos(angle) * strength;
+        t.y += Math.sin(angle) * strength;
+        confine(t);
+      }
+  }
+  stepDeployables(dt) {
+    for (const d of this.deployables) {
+      const p = this.players.get(d.owner);
+      if (!p || d.until < this.time || (p.realm || 0) !== d.realm) continue;
+      const targets = this.targets(p).filter(
+        (t) =>
+          !t.objective && Math.hypot(t.x - d.x, t.y - d.y) < (d.range || 230),
+      );
+      if (d.kind === "wall") {
+        for (const q of this.projectiles)
+          if (
+            q.enemy &&
+            (q.realm || 0) === d.realm &&
+            Math.hypot(q.x - d.x, q.y - d.y) < 95
+          )
+            q.life = 0;
+      } else if (["mine", "bramble"].includes(d.kind) && targets.length) {
+        for (const t of targets) {
+          this.hit(t, d.kind === "mine" ? 200 : 90, p.id);
+          t.frozenUntil = this.time + (d.kind === "bramble" ? 2.5 : 0.5);
+        }
+        this.emit("impact", {
+          ...d,
+          r: 100,
+          kind: d.kind === "mine" ? "arcane" : "ice-spikes",
+        });
+        d.until = 0;
+      } else if (d.kind === "flame-wall" && this.time > d.next) {
+        for (const t of targets) this.hit(t, 30, p.id);
+        d.next = this.time + 0.5;
+      } else if (d.kind === "vortex") this.pull(p, d, 260, 65 * dt);
+      else if (d.kind === "heal-pool") {
+        for (const ally of this.players.values())
+          if (
+            !ally.down &&
+            !ally.dead &&
+            (ally.realm || 0) === d.realm &&
+            Math.hypot(ally.x - d.x, ally.y - d.y) < 100
+          )
+            ally.hp = Math.min(ally.maxHp, ally.hp + dt * 5);
+      } else if (d.kind === "pylon" && targets.length && this.time > d.next) {
+        const t = targets[0];
+        this.hit(t, 45, p.id);
+        this.emit("arc", {
+          x: d.x,
+          y: d.y,
+          x2: t.x,
+          y2: t.y,
+          color: d.color,
+          realm: d.realm,
+        });
+        d.next = this.time + 0.8;
+      } else if (d.kind === "decoy" && this.time > d.next) {
+        const a = p.aim;
+        this.projectile(p, 24, 850, 1, a, "sand");
+        const q = this.projectiles.at(-1);
+        q.x = d.x;
+        q.y = d.y;
+        d.next = this.time + 0.65;
+      }
+    }
+    this.deployables = this.deployables.filter(
+      (d) => d.until > this.time && this.players.has(d.owner),
+    );
+  }
   skill(p, index) {
     if (p.cooldowns[index] > 0 || p.down || p.dead || this.phase !== "playing")
       return false;
@@ -446,7 +585,13 @@ export class Arena {
       };
     p.cooldowns[index] = k.skills[index].cooldown * (p.bot ? 1.3 : 1);
     p.castUntil = this.time + 0.35;
-    this.emit("cast", { x: p.x, y: p.y, color: k.color, kind: p.kit });
+    this.emit("cast", {
+      x: p.x,
+      y: p.y,
+      color: k.color,
+      kind: p.kit,
+      realm: p.realm || 0,
+    });
     if (p.kit === "swordsman") {
       if (index === 0) this.projectile(p, 90, 1000, 5, p.aim, "crescent");
       if (index === 1) this.pulse(p, front.x, front.y, 165, 125, "whirl");
@@ -492,18 +637,58 @@ export class Arena {
       }
     }
     if (p.kit === "ember") {
-      if (index === 0) this.projectile(p, 105, 950, 4, p.aim, "fire");
-      if (index === 1) this.blink(p, 85);
-      if (index === 2) this.pulse(p, point.x, point.y, 200, 150, "inferno");
+      if (index === 0)
+        for (let i = 0; i < 4; i++)
+          this.pulse(
+            p,
+            p.x + Math.cos(p.aim) * (100 + i * 80),
+            p.y + Math.sin(p.aim) * (100 + i * 80),
+            70,
+            42,
+            "fire",
+            0.15 + i * 0.12,
+          );
+      if (index === 1) {
+        const x = p.x,
+          y = p.y;
+        this.blink(p);
+        for (let i = 0; i < 4; i++)
+          this.pulse(
+            p,
+            x + ((p.x - x) * i) / 3,
+            y + ((p.y - y) * i) / 3,
+            65,
+            40,
+            "fire",
+            0.2 + i * 0.25,
+          );
+      }
+      if (index === 2) this.pulse(p, point.x, point.y, 125, 240, "meteor", 1.4);
     }
     if (p.kit === "frost") {
-      if (index === 0) this.projectile(p, 115, 1000, 4, p.aim, "frost");
-      if (index === 1) this.shield(p, 45);
-      if (index === 2) this.pulse(p, point.x, point.y, 220, 155, "ice-spikes");
+      if (index === 0) {
+        this.projectile(p, 90, 1050, 4, p.aim, "frost");
+        this.projectiles.at(-1).freeze = 2.5;
+      }
+      if (index === 1) this.deploy(p, "wall", point, { until: this.time + 5 });
+      if (index === 2)
+        for (const t of this.targets(p))
+          if (Math.hypot(t.x - point.x, t.y - point.y) < 180) {
+            this.hit(t, t.frozenUntil > this.time ? 280 : 80, p.id);
+            t.frozenUntil = 0;
+            this.emit("impact", {
+              x: t.x,
+              y: t.y,
+              r: 90,
+              color: k.color,
+              kind: "ice-spikes",
+              realm: p.realm || 0,
+            });
+          }
     }
     if (p.kit === "storm") {
       if (index === 0) {
-        const targets = [this.boss, ...this.adds].filter((t) => t && t.hp > 0),
+        const targets = this.targets(p),
           first = targets
             .filter((t) => Math.hypot(t.x - point.x, t.y - point.y) < 85)
             .sort(
@@ -537,26 +722,98 @@ export class Arena {
           }
         }
       }
-      if (index === 1) this.blink(p);
+      if (index === 1) {
+        this.blink(p);
+        p.hasteUntil = this.time + 2;
+      }
       if (index === 2)
-        for (let i = 0; i < 4; i++)
-          this.pulse(
-            p,
-            point.x,
-            point.y,
-            200,
-            45,
-            "storm-pylon",
-            0.3 + i * 0.5,
-          );
+        this.deploy(p, "pylon", point, { until: this.time + 6, range: 340 });
     }
     if (p.kit === "eclipse") {
-      if (index === 0) this.projectile(p, 120, 900, 5, p.aim, "void");
-      if (index === 1) this.pulse(p, point.x, point.y, 165, 140, "void");
-      if (index === 2) {
-        this.shield(p, 50);
-        p.inv = 0.4;
+      if (index === 0) {
+        this.projectile(p, 130, 1050, 5, p.aim, "void");
+        const q = this.projectiles.at(-1);
+        q.x = point.x;
+        q.y = point.y;
       }
+      if (index === 1) {
+        this.pull(p, point, 300, 170);
+        this.deploy(p, "vortex", point, { until: this.time + 3 });
+      }
+      if (index === 2) {
+        p.inv = 1.2;
+        p.hasteUntil = this.time + 1.2;
+      }
+    }
+    if (p.kit === "thorn") {
+      if (index === 0)
+        this.deploy(p, "bramble", point, { until: this.time + 10, range: 100 });
+      if (index === 1) {
+        const t = this.targets(p).find(
+          (t) => Math.hypot(t.x - point.x, t.y - point.y) < 100,
+        );
+        if (t) {
+          const hp = t.hp;
+          this.hit(t, 120, p.id);
+          p.hp = Math.min(p.maxHp, p.hp + Math.min(35, hp - t.hp));
+        }
+      }
+      if (index === 2) this.deploy(p, "wall", point);
+    }
+    if (p.kit === "iron") {
+      if (index === 0) {
+        const start = { x: p.x, y: p.y };
+        this.blink(p);
+        this.pulse(
+          p,
+          (p.x + start.x) / 2,
+          (p.y + start.y) / 2,
+          130,
+          175,
+          "shield-wave",
+          0.1,
+        );
+      }
+      if (index === 1) {
+        p.counterUntil = this.time + 2;
+        p.shield = Math.min(180, p.shield + 45);
+      }
+      if (index === 2)
+        for (let i = 0; i < 5; i++)
+          this.pulse(
+            p,
+            p.x + Math.cos(p.aim) * (100 + i * 110),
+            p.y + Math.sin(p.aim) * (100 + i * 110),
+            70,
+            55,
+            "riposte",
+            0.2 + i * 0.12,
+          );
+    }
+    if (p.kit === "tide") {
+      if (index === 0) {
+        this.projectile(p, 80, 650, 5, p.aim, "tide");
+        const q = this.projectiles.at(-1);
+        q.returnAt = this.time + 0.65;
+        q.life = 2.5;
+      }
+      if (index === 1) {
+        this.pull(p, point, 340, 220);
+        this.pulse(p, point.x, point.y, 120, 70, "tide", 0.2);
+      }
+      if (index === 2) {
+        this.deploy(p, "heal-pool", p, { until: this.time + 5 });
+        this.blink(p);
+      }
+    }
+    if (p.kit === "sand") {
+      if (index === 0) {
+        this.deploy(p, "decoy", p);
+        this.blink(p);
+      }
+      if (index === 1)
+        this.deploy(p, "mine", point, { until: this.time + 12, range: 100 });
+      if (index === 2) this.projectile(p, 180, 1550, 12, p.aim, "sand");
     }
     return true;
   }
@@ -573,6 +830,7 @@ export class Arena {
       y2: point.y,
       color,
       name: KITS[p.kit].ultimate.name,
+      realm: p.realm || 0,
     });
     if (p.kit === "defender") {
       this.shield(p, 100, 6000);
@@ -582,16 +840,62 @@ export class Arena {
     } else if (p.kit === "swordsman") {
       for (let i = 0; i < 6; i++)
         this.pulse(p, point.x, point.y, 190, 70, "slash", 0.2 + i * 0.15);
-    } else if (p.kit === "frost" || p.kit === "eclipse") {
-      for (let i = 0; i < 6; i++)
-        this.pulse(
+    } else if (p.kit === "ember") {
+      for (const offset of [-135, -45, 45, 135])
+        this.deploy(
           p,
-          point.x,
-          point.y,
-          210,
-          70,
-          p.kit === "frost" ? "frost" : "void",
-          0.4 + i * 0.35,
+          "flame-wall",
+          {
+            x: point.x - Math.sin(p.aim) * offset,
+            y: point.y + Math.cos(p.aim) * offset,
+          },
+          { range: 95, until: this.time + 6 },
+        );
+    } else if (p.kit === "frost") {
+      for (const t of this.targets(p))
+        if (Math.hypot(t.x - point.x, t.y - point.y) < 300) {
+          t.frozenUntil = this.time + 5;
+          this.hit(t, 260, p.id);
+        }
+      this.emit("impact", {
+        x: point.x,
+        y: point.y,
+        r: 200,
+        color,
+        kind: "ice-spikes",
+        realm: p.realm || 0,
+      });
+    } else if (p.kit === "eclipse") {
+      this.deploy(p, "vortex", point, { until: this.time + 8 });
+      for (let i = 0; i < 4; i++)
+        this.pulse(p, point.x, point.y, 125, 70, "void", 1 + i * 1.5);
+    } else if (p.kit === "thorn") {
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        this.deploy(
+          p,
+          "bramble",
+          { x: point.x + Math.cos(a) * 150, y: point.y + Math.sin(a) * 150 },
+          { until: this.time + 12, range: 120 },
+        );
+      }
+    } else if (p.kit === "iron") {
+      p.siegeUntil = this.time + 8;
+      p.shield = Math.min(180, p.shield + 100);
+    } else if (p.kit === "tide") {
+      for (const offset of [-0.15, 0, 0.15]) {
+        this.projectile(p, 120, 700, 10, p.aim + offset, "tide");
+        const q = this.projectiles.at(-1);
+        q.returnAt = this.time + 0.8;
+        q.life = 3;
+      }
+    } else if (p.kit === "sand") {
+      for (const dx of [-100, 0, 100])
+        this.deploy(
+          p,
+          "decoy",
+          { x: p.x + dx, y: p.y - 60 },
+          { until: this.time + 8 },
         );
     } else if (p.kit === "storm") {
       this.pulse(p, point.x, point.y, 300, 370, "thunderstrike", 0.5);
@@ -622,13 +926,14 @@ export class Arena {
       ...options,
     };
     z.warn = Math.max(0.1, z.at - this.time);
+    z.realm ??= 0;
     this.zones.push(z);
     return z;
   }
   bossTarget() {
     const b = this.boss;
     if (!b) return null;
-    const alive = (p) => p && !p.down && !p.dead;
+    const alive = (p) => p && !p.down && !p.dead && !p.realm;
     const taunt =
       b.taunt?.until > this.time ? this.players.get(b.taunt.id) : null;
     if (alive(taunt)) {
@@ -655,11 +960,13 @@ export class Arena {
   }
   bossAttack() {
     const b = this.boss,
-      live = [...this.players.values()].filter((p) => !p.dead && !p.down);
+      live = [...this.players.values()].filter(
+        (p) => !p.dead && !p.down && !p.realm,
+      );
     if (!live.length) return;
     const p = this.bossTarget(),
       phase = b.phase,
-      n = b.sequence++ % 8;
+      n = b.id === "iron" && b.shielded ? 4 : b.sequence++ % 8;
     b.angle = Math.atan2(p.y - b.y, p.x - b.x);
     b.attackTimer = Math.max(1.75, 3.25 - phase * 0.25 - this.ascension * 0.06);
     this.attackName = ATTACK_NAMES[b.id][n];
@@ -670,6 +977,90 @@ export class Arena {
       y: b.y,
       color: BOSSES[this.stage].color,
     });
+    if (n === 0 && b.id === "thorn") {
+      const dx = Number(p.input.right) - Number(p.input.left),
+        dy = Number(p.input.down) - Number(p.input.up);
+      for (let i = 0; i < 4; i++)
+        this.zone(
+          "circle",
+          clamp(p.x + dx * i * 90, 220, W - 220),
+          clamp(p.y + dy * i * 90, 230, H - 200),
+          { r: 65, at: this.time + 0.8 + i * 0.35, damage: 23 },
+        );
+      return;
+    }
+    if (n === 0 && b.id === "iron") {
+      this.zone("cone", b.x, b.y, {
+        r: 420,
+        angle: b.angle,
+        spread: 1,
+        at: this.time + 1,
+        damage: 42,
+      });
+      this.zone("circle", p.x, p.y, { r: 90, at: this.time + 1.7, damage: 25 });
+      return;
+    }
+    if (n === 0 && b.id === "tide") {
+      for (let i = -1; i <= 1; i++)
+        this.zone("beam", p.x + i * 240, p.y, {
+          angle: Math.PI / 2,
+          length: 1000,
+          width: 100,
+          at: this.time + 1 + Math.abs(i) * 0.4,
+          damage: 26,
+        });
+      return;
+    }
+    if (n === 0 && b.id === "sand") {
+      for (let i = 0; i < 3; i++)
+        this.zone("circle", p.x + (i - 1) * 200, p.y, {
+          r: 90,
+          at: this.time + 1.2,
+          damage: i === 1 ? 35 : 0,
+          decoy: i !== 1,
+        });
+      return;
+    }
+    if (n === 3 && b.id === "thorn") {
+      for (let i = -2; i <= 2; i++)
+        this.zone("circle", p.x + i * 125, p.y, {
+          r: 60,
+          at: this.time + 0.8,
+          damage: 27,
+        });
+      return;
+    }
+    if (n === 3 && b.id === "tide") {
+      this.zone("beam", p.x, p.y, {
+        length: 1500,
+        width: 170,
+        angle: b.angle,
+        at: this.time + 1,
+        damage: 30,
+      });
+      return;
+    }
+    if (n === 3 && b.id === "sand") {
+      const x = b.x,
+        y = b.y;
+      b.x = clamp(p.x + 450, 220, W - 220);
+      b.y = clamp(p.y - 200, 230, H - 200);
+      this.emit("blink", {
+        x,
+        y,
+        x2: b.x,
+        y2: b.y,
+        color: BOSSES[this.stage].color,
+      });
+      this.zone("beam", (b.x + p.x) / 2, (b.y + p.y) / 2, {
+        length: 1200,
+        width: 65,
+        angle: Math.atan2(p.y - b.y, p.x - b.x),
+        at: this.time + 1,
+        damage: 34,
+      });
+      return;
+    }
     if (n === 0 && b.id === "ember") {
       b.motion = "cleave";
       b.motionUntil = this.time + 1.35;
@@ -804,7 +1195,16 @@ export class Arena {
           y: clamp(b.y + Math.sin(a) * 220, 220, H - 200),
           hp: b.id === "frost" ? 120 : 85,
           maxHp: b.id === "frost" ? 120 : 85,
-          type: b.id === "frost" ? "crystal" : "echo",
+          type:
+            b.id === "frost"
+              ? "crystal"
+              : b.id === "thorn"
+                ? "sporeling"
+                : b.id === "iron"
+                  ? "drone"
+                  : b.id === "tide"
+                    ? "reef-guard"
+                    : "echo",
           attack: 1.5 + i * 0.2,
         });
       }
@@ -844,6 +1244,26 @@ export class Arena {
     }
   }
   bot(p, dt) {
+    const objective = this.encounter?.botGoal(this, p);
+    if (objective) {
+      const dx = objective.x - p.x,
+        dy = objective.y - p.y,
+        d = Math.hypot(dx, dy) || 1;
+      p.input = cleanInput({
+        revive: true,
+        aim: Math.atan2(dy, dx),
+        aimX: objective.x,
+        aimY: objective.y,
+      });
+      p.aim = p.input.aim;
+      if (d > 45) {
+        p.x += (dx / d) * KITS[p.kit].speed * 0.85 * dt;
+        p.y += (dy / d) * KITS[p.kit].speed * 0.85 * dt;
+      }
+      if (["ice-lock", "seal"].includes(objective.kind)) this.attack(p);
+      return;
+    }
+
     if (p.aiNext > this.time && p.aiGoal) {
       p.input = cleanInput();
       p.input.revive = !!p.aiRevive;
@@ -994,6 +1414,7 @@ export class Arena {
       b.attackTimer = 1.8;
       this.zones = [];
       this.projectiles = this.projectiles.filter((q) => !q.enemy);
+      this.encounter = new Encounter(this);
       this.emit("phase", { x: b.x, y: b.y, color: spec.color, phase: b.phase });
     }
     for (const p of this.players.values()) {
@@ -1008,6 +1429,7 @@ export class Arena {
         continue;
       }
       p.inv = Math.max(0, p.inv - dt);
+      p.shield = Math.max(0, p.shield - dt * 7);
       p.attackCd = Math.max(0, p.attackCd - dt);
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.swapCd = Math.max(0, (p.swapCd || 0) - dt);
@@ -1063,7 +1485,7 @@ export class Arena {
         p.y += Math.sin(angle) * 25 * dt;
       }
       for (const terrain of ARENAS[this.stage].hazards) {
-        if (!zoneContains(terrain, p)) continue;
+        if (p.realm || !zoneContains(terrain, p)) continue;
         if (terrain.kind === "ice")
           p.slowUntil = Math.max(p.slowUntil || 0, this.time + 0.15);
         if (terrain.kind === "rift") {
@@ -1087,6 +1509,7 @@ export class Arena {
         const q = [...this.players.values()].find(
           (q) =>
             q !== p &&
+            (q.realm || 0) === (p.realm || 0) &&
             q.down &&
             !q.dead &&
             Math.hypot(q.x - p.x, q.y - p.y) < 75,
@@ -1114,6 +1537,7 @@ export class Arena {
           y2: b.charge.y,
           color: spec.color,
         });
+        this.encounter?.chargeImpact(this, b.charge.x, b.charge.y);
         b.x = b.charge.x;
         b.y = b.charge.y;
         b.charge = null;
@@ -1123,7 +1547,10 @@ export class Arena {
           d = Math.hypot(dx, dy) || 1;
         b.x += (dx / d) * Math.min(d, 1400 * dt);
         b.y += (dy / d) * Math.min(d, 1400 * dt);
-        if (d < 15) b.charge = null;
+        if (d < 15) {
+          this.encounter?.chargeImpact(this, b.x, b.y);
+          b.charge = null;
+        }
       }
     } else {
       const target = this.bossTarget();
@@ -1158,27 +1585,39 @@ export class Arena {
             Math.cos(b.angle) * speed * strafe * side;
         b.vx += (vx - b.vx) * (1 - Math.exp(-5 * dt));
         b.vy += (vy - b.vy) * (1 - Math.exp(-5 * dt));
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
+        const slow = b.frozenUntil > this.time ? 0.35 : 1;
+        b.x += b.vx * dt * slow;
+        b.y += b.vy * dt * slow;
       }
     }
     confine(b);
+    for (const p of this.players.values())
+      if (
+        !p.realm &&
+        !p.dead &&
+        !p.down &&
+        Math.hypot(p.x - b.x, p.y - b.y) < 72
+      )
+        this.damage(p, 18, { x: b.x, y: b.y, kind: b.id });
+    if (b.charge) this.encounter?.chargeImpact(this, b.x, b.y);
     b.attackTimer -= dt;
     if (b.attackTimer <= 0 && !this.zones.some((z) => !z.done && !z.repeat))
       this.bossAttack();
     for (const e of this.adds) {
       if (e.hp <= 0) continue;
       const p = [...this.players.values()]
-        .filter((p) => !p.down && !p.dead)
+        .filter((p) => !p.down && !p.dead && (p.realm || 0) === (e.realm || 0))
         .sort(
           (p, q) =>
             Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y),
         )[0];
       if (!p) continue;
+      if (Math.hypot(p.x - e.x, p.y - e.y) < 34)
+        this.damage(p, 12, { ...e, kind: b.id });
       const a = Math.atan2(p.y - e.y, p.x - e.x);
       if (e.type !== "crystal") {
-        e.x += Math.cos(a) * 65 * dt;
-        e.y += Math.sin(a) * 65 * dt;
+        e.x += Math.cos(a) * 65 * dt * (e.frozenUntil > this.time ? 0.25 : 1);
+        e.y += Math.sin(a) * 65 * dt * (e.frozenUntil > this.time ? 0.25 : 1);
       }
       e.attack -= dt;
       if (e.attack <= 0) {
@@ -1192,11 +1631,14 @@ export class Arena {
           life: 4,
           damage: 16,
           enemy: true,
+          realm: e.realm || 0,
           kind: b.id,
           color: spec.color,
         });
       }
     }
+    this.encounter?.step(this, dt);
+    this.stepDeployables(dt);
     const living = [...this.players.values()].filter((p) => !p.down && !p.dead);
     for (const z of this.zones)
       if (!z.done && z.at <= this.time) {
@@ -1211,7 +1653,8 @@ export class Arena {
               repeat: true,
             });
         for (const p of living)
-          if (zoneContains(z, p)) this.damage(p, z.damage, z);
+          if ((p.realm || 0) === (z.realm || 0) && zoneContains(z, p))
+            this.damage(p, z.damage, z);
         if (z.shape !== "donut") {
           this.scars.push({
             x: z.x,
@@ -1232,6 +1675,7 @@ export class Arena {
           r: z.r,
           color: z.color,
           shape: z.shape,
+          realm: z.realm || 0,
           angle: z.angle,
           length: z.length,
           width: z.width,
@@ -1241,6 +1685,8 @@ export class Arena {
     for (const f of this.fields)
       if (!f.done && f.at <= this.time) {
         f.done = true;
+        const caster = this.players.get(f.owner);
+        if (!caster || (caster.realm || 0) !== (f.realm || 0)) continue;
         if (
           ["meteor", "arcane", "inferno", "ice-spikes", "void"].includes(f.kind)
         ) {
@@ -1256,7 +1702,7 @@ export class Arena {
           });
           if (this.scars.length > 12) this.scars.shift();
         }
-        for (const target of [b, ...this.adds])
+        for (const target of this.targets(this.players.get(f.owner)))
           if (
             target.hp > 0 &&
             (f.shape === "beam"
@@ -1276,6 +1722,7 @@ export class Arena {
           kind: f.kind,
           angle: f.angle,
           kit: f.kit,
+          realm: f.realm || 0,
           shape: f.shape === "beam" ? "beam" : undefined,
           length: f.length,
           width: f.width,
@@ -1287,13 +1734,34 @@ export class Arena {
         q.vx *= 1 + dt * 0.22;
         q.vy *= 1 + dt * 0.22;
       }
+      if (q.returnAt && this.time >= q.returnAt) {
+        if (!q.returned) {
+          q.returned = true;
+          q.hit = [];
+        }
+        const owner = this.players.get(q.owner);
+        if (owner) {
+          const a = Math.atan2(owner.y - q.y, owner.x - q.x);
+          q.vx = Math.cos(a) * 750;
+          q.vy = Math.sin(a) * 750;
+          if (Math.hypot(owner.x - q.x, owner.y - q.y) < 25) q.life = 0;
+        }
+      }
+      if (
+        !q.enemy &&
+        (this.players.get(q.owner)?.realm || 0) !== (q.realm || 0)
+      )
+        q.life = 0;
+      if (q.life <= 0) continue;
       const ox = q.x,
         oy = q.y;
       q.x += q.vx * dt;
       q.y += q.vy * dt;
       for (const target of q.enemy
-        ? living
-        : [b, ...this.adds].filter((t) => t.hp > 0 && !q.hit.includes(t.id))) {
+        ? living.filter((p) => (p.realm || 0) === (q.realm || 0))
+        : this.targets(this.players.get(q.owner)).filter(
+            (t) => !q.hit.includes(t.id),
+          )) {
         const dx = q.x - ox,
           dy = q.y - oy,
           t = clamp(
@@ -1302,7 +1770,7 @@ export class Arena {
             0,
             1,
           ),
-          r = q.enemy ? 17 : target === b ? 70 : 18;
+          r = q.enemy ? 20 : target === b ? 70 : target.objective ? 32 : 22;
         if (Math.hypot(target.x - ox - dx * t, target.y - oy - dy * t) < r) {
           if (q.enemy) {
             this.damage(target, q.damage, q);
@@ -1310,6 +1778,7 @@ export class Arena {
             break;
           } else {
             this.hit(target, q.damage, q.owner);
+            if (q.freeze) target.frozenUntil = this.time + q.freeze;
             q.hit.push(target.id);
             if (--q.pierce <= 0) {
               q.life = 0;
@@ -1346,6 +1815,8 @@ export class Arena {
       ready: this.ready,
       cinematic: this.cinematic,
       boss: this.boss,
+      encounter: this.encounter?.summary(),
+      deployables: this.deployables || [],
       attackName: this.attackName,
       attackUntil: this.attackUntil,
       kills: this.kills,

@@ -1,3 +1,14 @@
+# 14.0.0 — Encounter mechanics and eight-boss campaign
+
+- Add different shield-breaking objectives to every boss, rearming with each health stage.
+- Add two real rift dimensions with portals, collectible/returnable crystals, obstacles, hounds, realm-specific damage, and recovery of crystals on death/disconnect.
+- Add Thorn Matriarch, Iron Behemoth, Tide Leviathan, and Sand Wraith with earned kits and themed arenas.
+- Replace repeated elemental area attacks with mechanical differences: walls, traps, freeze/shatter, sentries, pulls, counters, returning shots, and firing decoys.
+- Reduce original boss base health by 10%; add contact damage, shield decay, and damage through shields.
+- Lock loadout swaps during combat on the server and in the bag.
+- Add distinct boss/minion silhouettes, objective artwork, interaction prompts, and objective navigation.
+- Add encounter, realm isolation, crystal recovery, bot navigation, damage, kit-mechanic, and model regression tests.
+
 # 13.4.0 — Focus and combat readability
 
 - Share a sustained 12-second boss target between pursuit and directed attacks; honor taunts and retarget fallen/departed players.

@@ -5,6 +5,7 @@ import {
   drawMelee,
   drawProjectile,
 } from "../public/boss-effects.js";
+import { BOSSES } from "../public/boss-shared.js";
 import { createArt } from "../public/boss-art.js";
 // Canvas throws on negative radii. Model that browser contract in this regression.
 function canvasContext() {
@@ -76,4 +77,54 @@ test("melee and projectile drawings remain valid across all movesets", () => {
         ),
       );
   }
+});
+
+test("all eight boss silhouettes, objective models and minion models render safely", () => {
+  const c = canvasContext(),
+    a = createArt(c);
+  for (const b of BOSSES)
+    assert.doesNotThrow(() =>
+      a.boss({ ...b, x: 0, y: 0, angle: 0, phase: 2, shielded: true }, 1),
+    );
+  for (const type of [
+    "crystal",
+    "rift-hound",
+    "sporeling",
+    "drone",
+    "reef-guard",
+    "echo",
+  ])
+    assert.doesNotThrow(() =>
+      a.minion({ x: 0, y: 0, type, hp: 50, maxHp: 100 }, 1, "#aabbcc"),
+    );
+  for (const kind of [
+    "portal",
+    "rift-crystal",
+    "ice-lock",
+    "seal",
+    "vent",
+    "relay",
+    "root-heart",
+    "burning-seed",
+    "anchor",
+    "drain",
+    "obstacle",
+  ])
+    assert.doesNotThrow(() =>
+      a.objective(
+        {
+          kind,
+          x: 0,
+          y: 0,
+          r: 115,
+          realm: 1,
+          active: true,
+          progress: 1,
+          hp: 50,
+          maxHp: 100,
+          order: 0,
+        },
+        1,
+      ),
+    );
 });

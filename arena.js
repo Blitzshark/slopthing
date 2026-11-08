@@ -217,6 +217,9 @@ export class Arena {
       swapCd: 0,
       aiNext: 0,
       aiGoal: null,
+      objectivePath: null,
+      selfRevives: 1,
+      selfRevive: 0,
       terrainHitAt: 0,
       last: cleanInput(),
     });
@@ -245,11 +248,7 @@ export class Arena {
   }
   remove(id) {
     const p = this.players.get(id);
-    if (p?.carried && this.encounter?.id === "eclipse")
-      for (let i = 0; i < p.carried; i++)
-        this.encounter.object("rift-crystal", p.x + i * 30, p.y, {
-          realm: p.realm || 0,
-        });
+    this.encounter?.dropCarried(this, p);
     this.players.delete(id);
     this.ready = this.ready.filter((x) => x !== id);
     this.fillBots();
@@ -300,6 +299,8 @@ export class Arena {
       taunt: null,
     };
     this.phase = "playing";
+    this.attackName = "";
+    this.attackUntil = 0;
     this.scars = [];
     this.zones = [];
     this.fields = [];
@@ -307,6 +308,12 @@ export class Arena {
     this.pendingShots = [];
     this.adds = [];
     this.battleTime = 0;
+    this.recoveriesLeft = 2;
+    this.recoveryAt = null;
+    for (const p of this.players.values()) {
+      p.selfRevives = 1;
+      p.selfRevive = 0;
+    }
     this.cinematic = null;
     this.sceneQueue = [];
     this.dodgeLesson = null;
@@ -362,15 +369,9 @@ export class Arena {
       target: p.id,
     });
     if (p.hp === 0) {
-      if (p.carried && this.encounter?.id === "eclipse") {
-        for (let i = 0; i < p.carried; i++)
-          this.encounter.object("rift-crystal", p.x + i * 30, p.y, {
-            realm: p.realm || 0,
-          });
-        p.carried = 0;
-      }
+      this.encounter?.dropCarried(this, p);
       p.fallenAt = this.time;
-      p.down = 30;
+      p.down = 60;
       p.revive = 0;
       this.emit("down", { realm: p.realm || 0, x: p.x, y: p.y, name: p.name });
     }
@@ -489,7 +490,7 @@ export class Arena {
       this.boss,
       ...this.adds,
       ...(this.encounter?.objects || []).filter(
-        (o) => ["ice-lock", "seal"].includes(o.kind) && !o.done,
+        (o) => ["ice-lock", "seal", "trial-hit"].includes(o.kind) && !o.done,
       ),
     ].filter((t) => t && t.hp > 0 && (t.realm || 0) === (p?.realm || 0));
   }
@@ -1548,7 +1549,7 @@ export class Arena {
         (i) => !(b.recentMoves || []).includes(i),
       ),
       n =
-        b.id === "iron" && b.shielded
+        b.id === "iron" && b.shielded && !this.encounter?.trial
           ? 4
           : b.nextAttack !== undefined
             ? b.nextAttack
@@ -1587,7 +1588,10 @@ export class Arena {
         this.dodge(p, Number(p.id.replace(/\D/g, "")) % 2 ? -1 : 1);
     }
 
-    const rawGoal = this.encounter?.botGoal(this, p);
+    const rescue = [...this.players.values()].some(
+      (q) => q !== p && q.down && !q.dead && (q.realm || 0) === (p.realm || 0),
+    );
+    const rawGoal = rescue ? null : this.encounter?.botGoal(this, p);
     const objective = rawGoal ? this.encounter.navigate(p, rawGoal) : null;
     if (objective) {
       const dx = objective.x - p.x,
@@ -1604,7 +1608,12 @@ export class Arena {
         p.x += (dx / d) * this.speedFor(p) * 0.85 * dt;
         p.y += (dy / d) * this.speedFor(p) * 0.85 * dt;
       }
-      if (["ice-lock", "seal"].includes(objective.kind)) this.attack(p);
+      if (
+        ["ice-lock", "seal", "trial-hit", "trial-guard"].includes(
+          objective.kind,
+        )
+      )
+        this.attack(p);
       return;
     }
 
@@ -1627,7 +1636,8 @@ export class Arena {
     const b = this.boss,
       k = KITS[p.kit],
       down = [...this.players.values()].find(
-        (q) => q !== p && q.down && !q.dead,
+        (q) =>
+          q !== p && q.down && !q.dead && (q.realm || 0) === (p.realm || 0),
       );
     p.input = cleanInput();
     p.input.aim = Math.atan2(b.y - p.y, b.x - p.x);
@@ -1741,6 +1751,7 @@ export class Arena {
         p = this.players.get(lesson.target),
         z = this.zones.find((z) => z.id === lesson.zone);
       lesson.remaining -= realDt;
+      if (z && !z.done) z.at += realDt * (1 - lesson.scale);
       if (!p || p.dead || p.down || !z || z.done || lesson.remaining <= 0)
         this.finishDodgeLesson(p);
       return;
@@ -1798,7 +1809,6 @@ export class Arena {
     }
     if (this.phase !== "playing" || !this.boss) return;
     this.stepDodgeLesson(dt);
-    if (this.dodgeLesson) dt *= this.dodgeLesson.scale;
     this.time += dt;
     this.battleTime += dt;
     const b = this.boss;
@@ -1839,7 +1849,7 @@ export class Arena {
           title: PHASE_NAMES[b.id][b.phase - 1],
           subtitle: BOSS_STORIES[b.id].phases[b.phase - 1],
         },
-        2.6,
+        1.0,
       );
       this.emit("phase", { x: b.x, y: b.y, color: spec.color, phase: b.phase });
     }
@@ -1848,6 +1858,17 @@ export class Arena {
       if (p.dead) continue;
       if (p.down) {
         if (this.time - (p.helpAt || 0) > 0.2) p.revive = 0;
+        if (
+          p.selfRevives > 0 &&
+          (p.input.revive || (p.bot && this.time - p.fallenAt > 5))
+        ) {
+          p.selfRevive = (p.selfRevive || 0) + dt;
+          if (p.selfRevive >= 3) {
+            p.selfRevives--;
+            this.revivePlayer(p);
+            continue;
+          }
+        } else p.selfRevive = Math.max(0, (p.selfRevive || 0) - dt * 0.5);
         p.down -= dt;
         if (p.down <= 0) {
           p.down = 0;
@@ -1943,16 +1964,7 @@ export class Arena {
           q.helpAt = this.time;
           q.revive += dt;
           if (q.revive >= REVIVE_SECONDS) {
-            q.down = 0;
-            q.hp = q.maxHp * 0.5;
-            q.inv = 2;
-            q.revive = 0;
-            this.emit("revive", {
-              realm: q.realm || 0,
-              x: q.x,
-              y: q.y,
-              color: KITS[q.kit].color,
-            });
+            this.revivePlayer(q);
           }
         }
       }
@@ -2256,13 +2268,51 @@ export class Arena {
       (q) => q.life > 0 && q.x > 20 && q.x < W - 20 && q.y > 70 && q.y < H - 20,
     );
     this.adds = this.adds.filter((e) => e.hp > 0);
-    if (!living.length && this.phase === "playing") {
-      this.phase = "lost";
-      this.sceneQueue = [];
-      this.cinematic = null;
-      this.dodgeLesson = null;
-    }
+    const able = [...this.players.values()].some((p) => !p.down && !p.dead);
+    if (!able && this.players.size && this.phase === "playing") {
+      this.recoveryAt ??= this.time + 5;
+      if (this.time >= this.recoveryAt) {
+        if (this.recoveriesLeft > 0) {
+          this.recoveriesLeft--;
+          this.recoveryAt = null;
+          this.zones = [];
+          this.projectiles = [];
+          this.pendingShots = [];
+          for (const p of this.players.values()) {
+            p.realm = 0;
+            p.x = CX;
+            p.y = CY + 350;
+            this.revivePlayer(p);
+            p.inv = 5;
+          }
+          b.attackTimer = Math.max(2, b.attackTimer);
+          this.emit("recovery", { remaining: this.recoveriesLeft });
+        } else if (
+          ![...this.players.values()].some((p) => p.down && p.selfRevives > 0)
+        ) {
+          this.phase = "lost";
+          this.sceneQueue = [];
+          this.cinematic = null;
+          this.dodgeLesson = null;
+        }
+      }
+    } else this.recoveryAt = null;
   }
+  revivePlayer(p) {
+    p.down = 0;
+    p.dead = false;
+    p.hp = p.maxHp * 0.65;
+    p.inv = 4;
+    p.revive = 0;
+    p.selfRevive = 0;
+    this.emit("revive", {
+      realm: p.realm || 0,
+      x: p.x,
+      y: p.y,
+      color: KITS[p.kit].color,
+    });
+  }
+
   snapshot() {
     return {
       time: this.time,
@@ -2277,6 +2327,10 @@ export class Arena {
       ready: this.ready,
       cinematic: this.cinematic,
       dodgeLesson: this.dodgeLesson,
+      recoveriesLeft: this.recoveriesLeft ?? 2,
+      recoveryIn: this.recoveryAt
+        ? Math.max(0, this.recoveryAt - this.time)
+        : null,
       boss: this.boss,
       encounter: this.encounter?.summary(this.time),
       deployables: this.deployables || [],

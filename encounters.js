@@ -1,3 +1,4 @@
+import { StageTrial, STAGE_TRIALS } from "./stage-trials.js";
 import { MINION_TYPES } from "./boss-patterns.js";
 import {
   CX,
@@ -12,6 +13,10 @@ export class Encounter {
     a.adds = a.adds.filter((e) => !e.realm);
     this.id = a.boss.id;
     this.phase = a.boss.phase;
+    this.routeId = ++a.serial;
+    Object.defineProperty(this, "navigation", { value: new Map() });
+    if (STAGE_TRIALS[this.id]?.[this.phase - 2])
+      Object.defineProperty(this, "trial", { value: new StageTrial(this) });
     this.solved = false;
     this.count = 0;
     this.required = this.id === "eclipse" ? 4 : this.id === "sand" ? 1 : 3;
@@ -110,7 +115,12 @@ export class Encounter {
       p.objectivePath = null;
       return goal;
     }
-    const key = (p.realm || 0) + ":" + (goal.id || goal.x + ":" + goal.y);
+    const key =
+      this.routeId +
+      ":" +
+      (p.realm || 0) +
+      ":" +
+      (goal.id || goal.x + ":" + goal.y);
     if (p.objectivePath?.key === key) {
       while (
         p.objectivePath.points.length &&
@@ -119,16 +129,41 @@ export class Encounter {
         p.objectivePath.points.shift();
       if (p.objectivePath.points.length) return p.objectivePath.points[0];
     }
-    const nodes = [];
-    for (let x = 260; x <= 3140; x += 180)
-      for (let y = 260; y <= 2240; y += 180)
-        if (!obstacles.some((o) => distance({ x, y }, o) < o.r + 50))
-          nodes.push({ x, y });
-    const nearest = (point) =>
-      nodes
-        .map((n, i) => ({ i, d: distance(n, point) }))
-        .filter((n) => clear(point, nodes[n.i]))
-        .sort((a, b) => a.d - b.d)[0]?.i;
+    let graph = this.navigation.get(p.realm || 0);
+    if (!graph) {
+      const nodes = [];
+      for (let x = 260; x <= 3140; x += 180)
+        for (let y = 260; y <= 2240; y += 180)
+          if (!obstacles.some((o) => distance({ x, y }, o) < o.r + 50))
+            nodes.push({ x, y });
+      const indexByCell = new Map(nodes.map((n, i) => [`${n.x}:${n.y}`, i]));
+      const neighbors = nodes.map((node) => {
+        const result = [];
+        for (const dx of [-180, 0, 180])
+          for (const dy of [-180, 0, 180]) {
+            if (!dx && !dy) continue;
+            const index = indexByCell.get(`${node.x + dx}:${node.y + dy}`);
+            if (index !== undefined && clear(node, nodes[index]))
+              result.push(index);
+          }
+        return result;
+      });
+      graph = { nodes, neighbors };
+      this.navigation.set(p.realm || 0, graph);
+    }
+    const { nodes, neighbors } = graph;
+    const nearest = (point) => {
+      let index,
+        closest = Infinity;
+      for (let i = 0; i < nodes.length; i++) {
+        const d = distance(nodes[i], point);
+        if (d < closest && clear(point, nodes[i])) {
+          index = i;
+          closest = d;
+        }
+      }
+      return index;
+    };
     const start = nearest(p),
       end = nearest(goal);
     if (start === undefined || end === undefined) return goal;
@@ -137,12 +172,8 @@ export class Encounter {
     for (let head = 0; head < queue.length && !prev.has(end); head++) {
       const index = queue[head],
         node = nodes[index];
-      for (let j = 0; j < nodes.length; j++)
-        if (
-          !prev.has(j) &&
-          distance(node, nodes[j]) <= 255 &&
-          clear(node, nodes[j])
-        ) {
+      for (const j of neighbors[index])
+        if (!prev.has(j)) {
           prev.set(j, index);
           queue.push(j);
         }
@@ -186,6 +217,10 @@ export class Encounter {
     return o;
   }
   setup(a) {
+    if (this.trial) {
+      this.trial.setup(a);
+      return;
+    }
     const points = this.randomized
       ? this.positions(
           a,
@@ -333,6 +368,10 @@ export class Encounter {
       o.realm !== (p.realm || 0)
     )
       return;
+    if (this.trial) {
+      this.trial.hit(a, o, n, p);
+      return;
+    }
     if (
       (o.kind === "ice-lock" && o.order === this.order) ||
       (o.kind === "seal" &&
@@ -358,13 +397,14 @@ export class Encounter {
     if (this.count >= this.required) this.expose(a);
   }
   chargeImpact(a, x, y) {
-    if (!this.active || this.id !== "iron" || this.solved) return;
+    if (!this.active || this.id !== "iron" || this.solved || this.trial) return;
     for (const o of this.objects)
       if (!o.done && distance(o, { x, y }) < 170) this.complete(a, o);
     if (this.count >= this.required) this.expose(a);
   }
   botGoal(a, p) {
     if (!this.active || this.solved) return null;
+    if (this.trial) return this.trial.goal(a, p);
     const realm = p.realm || 0;
     if (this.id === "eclipse") {
       if (realm) {
@@ -413,6 +453,10 @@ export class Encounter {
       return;
     }
     if (this.solved) return;
+    if (this.trial) {
+      this.trial.step(a, dt);
+      return;
+    }
     this.tide = (Math.sin((a.time - this.started) * 0.45) + 1) / 2;
     for (const o of this.objects) {
       o.active =
@@ -516,6 +560,18 @@ export class Encounter {
     }
     if (this.count >= this.required) this.expose(a);
   }
+  dropCarried(a, p) {
+    if (!p?.carried) return;
+    if (this.trial) this.trial.drop(a, p);
+    else {
+      if (this.id === "eclipse")
+        for (let i = 0; i < p.carried; i++)
+          this.object("rift-crystal", p.x + i * 30, p.y, {
+            realm: p.realm || 0,
+          });
+      p.carried = 0;
+    }
+  }
   summary(time = this.started) {
     const instructions = {
       ember: "Hold F at each furnace vent to cool the armor.",
@@ -529,12 +585,27 @@ export class Encounter {
       sand: "Shoot the real seal while its gold mark is revealed.",
     };
     return {
-      ...this,
-      title: OBJECTIVE_TITLES[this.id],
+      id: this.id,
+      phase: this.phase,
+      variant: this.variant,
+      mode: this.trial?.mode,
+      active: this.active,
+      solved: this.solved,
+      count: this.count,
+      required: this.required,
+      challenge: this.challenge,
+      objects: this.objects,
+      order: this.order,
+      real: this.real,
+      tide: this.tide,
+      floodLanes: this.floodLanes,
+      windowOpen: this.windowOpen,
+      carrierLabel: this.carrierLabel,
+      title: this.title || OBJECTIVE_TITLES[this.id],
       opensIn: Math.max(0, this.activateAt - time),
       instruction: this.solved
         ? "Shield broken. Attack the boss."
-        : instructions[this.id],
+        : this.instruction || instructions[this.id],
     };
   }
 }

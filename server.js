@@ -63,6 +63,7 @@ export function createGameServer({
     "/": ["index.html", "text/html"],
     "/game.js": ["game.js", "text/javascript"],
     "/boss-shared.js": ["boss-shared.js", "text/javascript"],
+    "/trial-art.js": ["trial-art.js", "text/javascript"],
     "/objective-designs.js": ["objective-designs.js", "text/javascript"],
     "/boss-designs.js": ["boss-designs.js", "text/javascript"],
     "/boss-lore.js": ["boss-lore.js", "text/javascript"],
@@ -89,7 +90,7 @@ export function createGameServer({
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "15.3.0",
+          version: "15.4.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -437,7 +438,9 @@ export function createGameServer({
     const now = performance.now();
     acc += Math.min(0.15, (now - last) / 1000);
     last = now;
-    while (acc >= 1 / 60) {
+    let steps = 0,
+      broadcast = false;
+    while (acc >= 1 / 60 && steps++ < 5) {
       for (const c of clients.values())
         if (c.room && Date.now() - (c.inputAt || 0) > 300) {
           const p = c.room.arena.players.get(c.id);
@@ -445,25 +448,28 @@ export function createGameServer({
         }
       for (const r of rooms.values()) if (r.clients.size) r.arena.step(1 / 60);
       acc -= 1 / 60;
-      if (++tick % 3 === 0)
-        for (const r of rooms.values())
-          if (r.clients.size) {
-            const snapshot = r.arena.snapshot(),
-              fresh = snapshot.events.filter((e) => e.id > (r.lastEvent || 0));
-            r.lastEvent = snapshot.events.at(-1)?.id || r.lastEvent || 0;
-            snapshot.events = fresh;
-            const data = JSON.stringify({
-              type: "state",
-              code: r.code,
-              roomName: r.name,
-              host: r.host,
-              capacity: r.capacity,
-              botFill: r.botFill,
-              ...snapshot,
-            });
-            for (const ws of r.clients) send(ws, data);
-          }
+      if (++tick % 3 === 0) broadcast = true;
     }
+    if (steps >= 5) acc = Math.min(acc, 1 / 60);
+    if (broadcast)
+      for (const r of rooms.values())
+        if (r.clients.size) {
+          const snapshot = r.arena.snapshot(),
+            fresh = snapshot.events.filter((e) => e.id > (r.lastEvent || 0));
+          r.lastEvent = snapshot.events.at(-1)?.id || r.lastEvent || 0;
+          snapshot.events = fresh;
+          const data = JSON.stringify({
+            type: "state",
+            code: r.code,
+            roomName: r.name,
+            host: r.host,
+            capacity: r.capacity,
+            botFill: r.botFill,
+            ...snapshot,
+          });
+          for (const ws of r.clients)
+            if (ws.bufferedAmount < 256 * 1024) send(ws, data);
+        }
   }, 1000 / 60);
   const heartbeat = setInterval(() => {
     for (const [ws, c] of clients)

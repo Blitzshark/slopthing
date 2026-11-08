@@ -1,3 +1,14 @@
+# 15.4.0 — Stage-specific tasks, recovery chances and fewer stalls
+
+- Add 18 later-stage objectives with changed rules: supply delivery, timed weak points, brazier work, moving collectibles, switch sequences, guarded dimension sigils, moving anchors, escorts and attached parasites.
+- Give every health stage its own task title, instructions, props, carrier labels and bot goals; preserve delayed objective activation and randomized layouts/difficulty.
+- Extend bleed-out to 60 seconds, add one three-second held-key personal recovery per player per boss, and provide two automatic party rallies per boss after a five-second countdown. Keep encounter progress through rallies.
+- Prioritize bot rescues before objective work and restore allies at 65% health with protection.
+- Slow only the imminent circle attack during the first dodge lesson, keeping movement, other combat and the server clock running normally; shorten automatic phase reveals to one second.
+- Cache dimension navigation graphs and three floor canvases; warm dimension floors while idle, cull offscreen artwork and avoid rebuilding unchanged objective/phase HUD elements.
+- Bound simulation catch-up, broadcast one fresh snapshot after catch-up, and skip stale snapshots on congested sockets.
+- Add later-stage completion, lost-sigil recovery, rally/personal-revive, rescue-priority, navigation-cache, floor-cache and task-art regressions.
+
 # 15.3.0 — Separate boss identities and uninterrupted combat
 
 - Replace the shared boss armor/mask overlay with eight separate constructions: furnace duelist, floating ice crown, suspended turbine, living doorway, root spider flower, tracked siege engine, chained sea serpent and hourglass wraith.

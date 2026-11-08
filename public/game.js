@@ -72,6 +72,7 @@ let ws,
   slashes = [],
   floats = [],
   toastUntil = 0,
+  warmedRiftFloors = false,
   waiting = null,
   audio = null,
   abilitySignature = "",
@@ -291,6 +292,16 @@ function connect() {
       }
       state = m;
       packetAt = performance.now();
+      if (m.boss?.id === "eclipse" && !warmedRiftFloors) {
+        warmedRiftFloors = true;
+        const warm = () => {
+          art.prepareFloor(4);
+          art.prepareFloor(7);
+        };
+        if (window.requestIdleCallback)
+          requestIdleCallback(warm, { timeout: 2000 });
+        else setTimeout(warm, 100);
+      }
       for (const ev of m.events) if (lastEvent && ev.id > lastEvent) effect(ev);
       lastEvent = m.events.at(-1)?.id || lastEvent;
       if (oldPhase !== m.phase && ["camp", "won"].includes(m.phase))
@@ -670,54 +681,75 @@ function updateHud() {
     : "";
   const encounter = s.encounter;
   const objectiveCard = $("encounter-status");
-  objectiveCard.replaceChildren();
-  if (encounter?.active && s.phase === "playing") {
-    const header = document.createElement("div");
-    header.className = "objective-header";
-    const title = document.createElement("strong");
-    title.textContent = encounter.solved ? "BOSS EXPOSED" : encounter.title;
-    const counter = document.createElement("span");
-    counter.textContent = encounter.solved
-      ? "COMPLETE"
-      : `${encounter.count} / ${encounter.required}`;
-    header.append(title, counter);
-    const progress = document.createElement("div");
-    progress.className = "objective-progress";
-    for (let i = 0; i < encounter.required; i++) {
-      const tick = document.createElement("i");
-      tick.className = i < encounter.count ? "complete" : "";
-      progress.append(tick);
+  const objectiveSignature = JSON.stringify([
+    encounter?.active,
+    encounter?.variant,
+    encounter?.title,
+    encounter?.solved,
+    encounter?.count,
+    encounter?.required,
+    encounter?.challenge,
+    s.phase,
+    p.realm,
+    p.carried,
+  ]);
+  if (objectiveCard.dataset.signature !== objectiveSignature) {
+    objectiveCard.dataset.signature = objectiveSignature;
+    objectiveCard.replaceChildren();
+    if (encounter?.active && s.phase === "playing") {
+      const header = document.createElement("div");
+      header.className = "objective-header";
+      const title = document.createElement("strong");
+      title.textContent = encounter.solved ? "BOSS EXPOSED" : encounter.title;
+      const counter = document.createElement("span");
+      counter.textContent = encounter.solved
+        ? "COMPLETE"
+        : `${encounter.count} / ${encounter.required}`;
+      header.append(title, counter);
+      const progress = document.createElement("div");
+      progress.className = "objective-progress";
+      for (let i = 0; i < encounter.required; i++) {
+        const tick = document.createElement("i");
+        tick.className = i < encounter.count ? "complete" : "";
+        progress.append(tick);
+      }
+      const copy = document.createElement("p");
+      const concise = {
+        ember: "Hold " + key("revive") + " at a marked vent.",
+        frost: "Shoot the glowing lock in order.",
+        storm: "Stand on the glowing relay.",
+        eclipse: p.realm
+          ? p.carried
+            ? "Crystals carried: " + p.carried + " · Return through the portal."
+            : "Collect the marked crystals."
+          : key("revive") + " · Enter a portal and return its crystals.",
+        thorn: p.carried
+          ? "Seed carried · Deliver it to a root."
+          : key("revive") + " · Take a seed, then bring it to a root.",
+        iron: "Bait the charge into a marked anchor.",
+        tide: "Hold " + key("revive") + " at a drain during low tide.",
+        sand: "Shoot the seal when its mark glows.",
+      };
+      copy.textContent = encounter.solved
+        ? "Attack the boss."
+        : encounter.variant
+          ? encounter.instruction.replace(/\bF\b/g, key("revive"))
+          : concise[encounter.id];
+      const challenge = document.createElement("small");
+      challenge.className = "objective-challenge";
+      challenge.textContent = encounter.challenge + " objective";
+      objectiveCard.append(header, challenge, progress, copy);
     }
-    const copy = document.createElement("p");
-    const concise = {
-      ember: "Hold " + key("revive") + " at a marked vent.",
-      frost: "Shoot the glowing lock in order.",
-      storm: "Stand on the glowing relay.",
-      eclipse: p.realm
-        ? p.carried
-          ? "Crystals carried: " + p.carried + " · Return through the portal."
-          : "Collect the marked crystals."
-        : key("revive") + " · Enter a portal and return its crystals.",
-      thorn: p.carried
-        ? "Seed carried · Deliver it to a root."
-        : key("revive") + " · Take a seed, then bring it to a root.",
-      iron: "Bait the charge into a marked anchor.",
-      tide: "Hold " + key("revive") + " at a drain during low tide.",
-      sand: "Shoot the seal when its mark glows.",
-    };
-    copy.textContent = encounter.solved
-      ? "Attack the boss."
-      : concise[encounter.id];
-    const challenge = document.createElement("small");
-    challenge.className = "objective-challenge";
-    challenge.textContent = encounter.challenge + " objective";
-    objectiveCard.append(header, challenge, progress, copy);
   }
-  $("phase-pips").replaceChildren();
-  for (let i = 1; i <= spec.phases; i++) {
-    const n = document.createElement("i");
-    n.className = i <= (boss?.phase || 1) ? "active" : "";
-    $("phase-pips").append(n);
+  const phaseSignature = String(boss?.phase) + ":" + spec.phases;
+  if ($("phase-pips").dataset.signature !== phaseSignature) {
+    $("phase-pips").dataset.signature = phaseSignature;
+    $("phase-pips").replaceChildren();
+    for (let i = 1; i <= spec.phases; i++) {
+      const n = document.createElement("i");
+      n.className = i <= (boss?.phase || 1) ? "active" : "";
+      $("phase-pips").append(n);
+    }
   }
   const heavy = s.zones.find(
     (z) =>
@@ -770,7 +802,8 @@ function updateHud() {
         : Math.ceil(q.hp) + " / " + q.maxHp;
     row.querySelector(".crew-carry").textContent = q.carried
       ? " · " +
-        (s.encounter?.id === "thorn" ? "SEED" : q.carried + " CRYSTALS") +
+        (s.encounter?.carrierLabel ||
+          (s.encounter?.id === "thorn" ? "SEED" : q.carried + " CRYSTALS")) +
         (q.realm ? " · DIM " + q.realm : "")
       : "";
     row.querySelector(".bar i").style.width = (q.hp / q.maxHp) * 100 + "%";
@@ -833,8 +866,15 @@ function updateHud() {
       !q.dead &&
       Math.hypot(q.x - p.x, q.y - p.y) < 75,
   );
+  $("recovery-status").textContent =
+    s.recoveryIn !== null && s.recoveryIn !== undefined
+      ? `${s.recoveriesLeft > 0 ? "PARTY RECOVERY" : "LAST CHANCE"} · ${Math.ceil(s.recoveryIn)}s`
+      : `PARTY RECOVERIES · ${s.recoveriesLeft ?? 2}`;
   $("prompt").textContent = p.down
-    ? `DOWNED · ${Math.ceil(p.down)}s · a teammate can revive you`
+    ? `DOWNED · ${Math.ceil(p.down)}s` +
+      (p.selfRevives > 0
+        ? ` · HOLD ${key("revive")} TO RECOVER ${Math.floor(((p.selfRevive || 0) / 3) * 100)}%`
+        : " · a teammate can revive you")
     : p.dead
       ? "Spectating · return when the boss falls"
       : down
@@ -1078,14 +1118,18 @@ function effect(e) {
     ring(e.x, e.y, 75, e.color, 0.7);
     toast("Teammate revived");
   }
+  if (e.type === "recovery") {
+    toast("Party recovered · " + e.remaining + " recoveries left");
+    return;
+  }
   if (e.type === "down") toast(e.name + " is down · hold revive nearby");
   if (e.type === "bossmove") tone(180, 0.15, "triangle", 0.012);
 }
-function smooth(p, dt) {
-  let d = positions.get(p.id);
+function smooth(p, dt, cacheKey = p.id) {
+  let d = positions.get(cacheKey);
   if (!d) {
     d = { x: p.x, y: p.y };
-    positions.set(p.id, d);
+    positions.set(cacheKey, d);
   }
   if (Math.hypot(p.x - d.x, p.y - d.y) > 130) {
     d.x = p.x;
@@ -1103,7 +1147,7 @@ function smooth(p, dt) {
 }
 function render(now) {
   const dt = Math.min(0.04, (now - previous) / 1000);
-  const simulationScale = state?.dodgeLesson?.scale || 1;
+  const simulationScale = 1;
   previous = now;
   const w = innerWidth,
     h = innerHeight,
@@ -1171,6 +1215,9 @@ function render(now) {
       h: h / scale,
     },
   );
+  const visible = (o, r = 100) =>
+    Math.abs(o.x - cam.x) < w / scale / 2 + r &&
+    Math.abs(o.y - cam.y) < h / scale / 2 + r;
   if (
     s?.encounter?.active &&
     s.encounter.id === "tide" &&
@@ -1194,7 +1241,8 @@ function render(now) {
   }
   if (s?.encounter?.active && !s.encounter.solved)
     for (const o of s.encounter.objects)
-      if (o.realm === viewRealm) art.objective(o, time, key("revive"), p);
+      if (o.realm === viewRealm && visible(o, 160))
+        art.objective(o, time, key("revive"), p);
   for (const d of s?.deployables || [])
     if (d.realm === viewRealm) {
       ctx.save();
@@ -1237,7 +1285,12 @@ function render(now) {
     )
       drawScar(ctx, art, scar, time);
   for (const z of s?.zones || [])
-    if (!scene && !z.done && (z.realm || 0) === viewRealm)
+    if (
+      !scene &&
+      !z.done &&
+      (z.realm || 0) === viewRealm &&
+      visible(z, Math.max(z.r || 0, (z.length || 0) / 2) + 100)
+    )
       art.warning(z, time, `${key("dodgeLeft")} / ${key("dodgeRight")}`);
   for (const f of s?.fields || [])
     if (
@@ -1253,7 +1306,8 @@ function render(now) {
       ctx.restore();
     }
   for (const e of s?.adds || [])
-    if ((e.realm || 0) === viewRealm) art.minion(e, time, BOSSES[stage].color);
+    if ((e.realm || 0) === viewRealm && visible(e))
+      art.minion(e, time, BOSSES[stage].color);
   const boss = s?.boss || {
     id: BOSSES[stage].id,
     x: CX + 130,
@@ -1262,16 +1316,13 @@ function render(now) {
     phase: 2,
     hp: 1,
   };
-  if ((boss.hp > 0 || scene?.kind === "victory") && !viewRealm)
+  if ((boss.hp > 0 || scene?.kind === "victory") && !viewRealm) {
+    const draw = s ? smooth(boss, dt, "boss") : boss;
     art.boss(
-      {
-        ...boss,
-        fallen: scene?.kind === "victory" ? sceneProgress : 0,
-        x: s ? smooth({ ...boss, id: "boss" }, dt).x : boss.x,
-        y: s ? smooth({ ...boss, id: "boss" }, dt).y : boss.y,
-      },
+      { ...draw, fallen: scene?.kind === "victory" ? sceneProgress : 0 },
       time,
     );
+  }
   for (const q of s?.players || []) {
     if ((q.realm || 0) !== viewRealm) continue;
     const draw = smooth(q, dt);
@@ -1323,8 +1374,9 @@ function render(now) {
       art.carrier(
         {
           ...ally,
-          x: smooth(ally, dt).x,
-          y: smooth(ally, dt).y,
+          x: positions.get(ally.id)?.x ?? ally.x,
+          y: positions.get(ally.id)?.y ?? ally.y,
+          carrierLabel: s.encounter?.carrierLabel,
           carrierKind: s.encounter?.id === "thorn" ? "seed" : "crystal",
         },
         time,
@@ -1476,7 +1528,31 @@ function render(now) {
     let choices = e.objects.filter(
       (o) => !o.done && o.realm === realm && o.kind !== "obstacle",
     );
-    if (e.id === "eclipse") {
+    if (e.variant) {
+      if (e.mode === "hunt") {
+        if (realm)
+          choices = choices.filter((o) =>
+            p.carried ? o.kind === "portal" : o.kind === "trial-cache",
+          );
+        else {
+          const cache = e.objects.find(
+            (o) => o.kind === "trial-cache" && !o.done,
+          );
+          choices = choices.filter(
+            (o) => o.kind === "portal" && o.to === cache?.realm,
+          );
+        }
+      } else if (e.mode === "carry")
+        choices = choices.filter(
+          (o) => o.kind === (p.carried ? "trial-deposit" : "trial-cache"),
+        );
+      else if (e.mode === "escort")
+        choices = choices.filter((o) => o.kind === "trial-escort");
+      else {
+        const active = choices.filter((o) => o.active);
+        if (active.length) choices = active;
+      }
+    } else if (e.id === "eclipse") {
       if (realm) {
         const crystals = choices.filter((o) => o.kind === "rift-crystal");
         choices = crystals.length

@@ -291,9 +291,12 @@ test("revives recover a teammate, a total party down ends combat, and cinematics
   assert.equal(q.down, 0);
   assert.ok(q.hp > 0);
   p.inv = q.inv = 0;
+  a.recoveriesLeft = 0;
+  p.selfRevives = 0;
+  q.selfRevives = 0;
   a.damage(p, 1000);
   a.damage(q, 1000);
-  a.step(1 / 60);
+  advance(a, 5.2);
   assert.equal(a.phase, "lost");
   const time = a.time;
   a.step(1);

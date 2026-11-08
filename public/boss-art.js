@@ -1,9 +1,11 @@
+import { drawTrialObject } from "./trial-art.js";
 import { drawObjectiveDesign } from "./objective-designs.js";
 import { drawBossDesign, drawTransformation } from "./boss-designs.js";
 import { W, H, CX, CY, KITS, BOSSES, ARENAS } from "./boss-shared.js";
 const TAU = Math.PI * 2;
 export function createArt(c) {
   let floorCache = null;
+  const floorCaches = new Map();
   const textureCache = new Map();
   const line = (x, y, X, Y, color, width = 2) => {
     c.strokeStyle = color;
@@ -54,7 +56,13 @@ export function createArt(c) {
     return canvas;
   }
   function buildFloor(stage) {
-    if (floorCache) floorCache.canvas.width = 1;
+    if (floorCaches.has(stage)) {
+      const cached = floorCaches.get(stage);
+      floorCaches.delete(stage);
+      floorCaches.set(stage, cached);
+      floorCache = cached;
+      return cached;
+    }
     const canvas = document.createElement("canvas");
     canvas.width = W / 2;
     canvas.height = H / 2;
@@ -417,6 +425,12 @@ export function createArt(c) {
     g.fillStyle = glow;
     g.fillRect(150, 150, W - 300, H - 300);
     floorCache = { stage, canvas };
+    floorCaches.set(stage, floorCache);
+    if (floorCaches.size > 3) {
+      const oldest = floorCaches.keys().next().value;
+      floorCaches.get(oldest).canvas.width = 1;
+      floorCaches.delete(oldest);
+    }
     return floorCache;
   }
   function floor(stage, time, phase, view = { x: CX, y: CY, w: W, h: H }) {
@@ -811,7 +825,10 @@ export function createArt(c) {
       );
     }
     ellipse(0, 17, 45, 14, "#080d2266");
-    if (drawObjectiveDesign(c, { line, ellipse, polygon, text }, o, time)) {
+    if (
+      drawTrialObject(c, { line, ellipse, polygon, text }, o, time) ||
+      drawObjectiveDesign(c, { line, ellipse, polygon, text }, o, time)
+    ) {
       // Each machine, memory lock and seal has its own construction.
     } else if (o.kind === "portal") {
       ellipse(0, -17, 40, 65, "#15152e");
@@ -1215,7 +1232,11 @@ export function createArt(c) {
     );
     line(0, -78, 0, -65, color + "88", 2);
     text(
-      p.carrierKind === "seed" ? "SEED CARRIER" : "CRYSTALS × " + p.carried,
+      p.carrierLabel
+        ? p.carrierLabel + " CARRIER"
+        : p.carrierKind === "seed"
+          ? "SEED CARRIER"
+          : "CRYSTALS × " + p.carried,
       0,
       -116 + lift,
       10,
@@ -1234,6 +1255,7 @@ export function createArt(c) {
   }
   return {
     floor,
+    prepareFloor: buildFloor,
     cinematic,
     carrier,
     objective,

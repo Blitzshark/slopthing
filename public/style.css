@@ -1568,3 +1568,10 @@ body.cinematic #attack-warning {
   margin: 5px 0;
   line-height: 1.5;
 }
+
+#recovery-status {
+  font-size: 10px;
+  color: #c2d4bc;
+  margin-top: 5px;
+  letter-spacing: 0.06em;
+}

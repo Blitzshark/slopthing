@@ -177,3 +177,76 @@ test("carrier indicators render without altering character state", () => {
   assert.equal(p.carried, 3);
   assert.doesNotThrow(() => a.carrier({ ...p, carrierKind: "seed" }, 2));
 });
+
+test("portal floor cache reuses all three dimension canvases", () => {
+  const previous = globalThis.document;
+  let allocated = 0;
+  globalThis.document = {
+    createElement: () => {
+      allocated++;
+      return { width: 0, height: 0, getContext: () => canvasContext() };
+    },
+  };
+  try {
+    const a = createArt(canvasContext()),
+      main = a.prepareFloor(3),
+      garden = a.prepareFloor(4),
+      glass = a.prepareFloor(7);
+    for (let i = 0; i < 10; i++) {
+      assert.equal(a.prepareFloor(3), main);
+      assert.equal(a.prepareFloor(4), garden);
+      assert.equal(a.prepareFloor(7), glass);
+    }
+    assert.equal(allocated, 3);
+    a.prepareFloor(0);
+    assert.equal(main.canvas.width, 1);
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
+test("later-stage task props render through active, closed and completed states", () => {
+  const a = createArt(canvasContext());
+  for (const visual of [
+    "vial",
+    "battery",
+    "bellows",
+    "brazier",
+    "mirror",
+    "core",
+    "pod",
+    "parasite",
+    "soil",
+    "bell",
+    "sigil",
+    "clock",
+    "hourglass",
+    "rune",
+    "fuse",
+    "wheel",
+    "rift",
+    "relay",
+  ])
+    for (const active of [true, false])
+      for (const time of [0, 1, 100])
+        assert.doesNotThrow(() =>
+          a.objective(
+            {
+              id: "trial",
+              kind: "trial-hit",
+              visual,
+              x: 0,
+              y: 0,
+              realm: 0,
+              active,
+              label: "TASK",
+              order: 1,
+              hp: 50,
+              maxHp: 100,
+              progress: 1,
+              workRequired: 4,
+            },
+            time,
+          ),
+        );
+});

@@ -178,7 +178,7 @@ test("weapon, blink, lightning and support effects retain dimension 1 and 2", ()
         assert.equal(event.realm, realm, kit + " " + event.type);
     }
 });
-test("first imminent circle slows simulation after lock and a dodge ends the lesson", () => {
+test("first imminent circle slows only its impact timer and a dodge ends the lesson", () => {
   let learned = 0;
   const [a, p] = setup("ember", {
     tutorials: true,
@@ -196,9 +196,11 @@ test("first imminent circle slows simulation after lock and a dodge ends the les
   while (a.time < z.lockAt + 0.01) a.step(1 / 60);
   a.step(1 / 60);
   assert.equal(a.dodgeLesson?.target, p.id);
-  const before = a.time;
+  const before = a.time,
+    remaining = z.at - a.time;
   a.step(1 / 60);
-  assert.ok(a.time - before < 0.002);
+  assert.ok(a.time - before > 0.016);
+  assert.ok(remaining - (z.at - a.time) < 0.002);
   p.input = cleanInput({ dodgeRight: true });
   a.step(1 / 60);
   assert.equal(a.dodgeLesson, null);

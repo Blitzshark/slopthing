@@ -63,6 +63,7 @@ export class Progress {
           ? [usernameKey(old.username)]
           : [],
       unlimitedCoins: old.unlimitedCoins === true,
+      dodgeTrained: old.dodgeTrained === true,
       upgrades: {},
       moves: {},
       loadouts: {},
@@ -163,6 +164,11 @@ export class Progress {
       return { error: "Unlock each move and equip it only once." };
     p.loadouts[kit] = slots.map((id) => id || null);
     return this.store(token, p) ? p : { error: "Progress could not be saved." };
+  }
+  learnDodge(token) {
+    const p = this.get(token);
+    p.dodgeTrained = true;
+    return this.store(token, p);
   }
   reward(token, amount) {
     const p = this.get(token);

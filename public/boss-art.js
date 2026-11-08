@@ -1,13 +1,6 @@
-import {
-  W,
-  H,
-  CX,
-  CY,
-  KITS,
-  BOSSES,
-  ARENAS,
-  BOSS_PALETTES,
-} from "./boss-shared.js";
+import { drawObjectiveDesign } from "./objective-designs.js";
+import { drawBossDesign, drawTransformation } from "./boss-designs.js";
+import { W, H, CX, CY, KITS, BOSSES, ARENAS } from "./boss-shared.js";
 const TAU = Math.PI * 2;
 export function createArt(c) {
   let floorCache = null;
@@ -723,584 +716,7 @@ export function createArt(c) {
     c.restore();
   }
   function boss(b, time) {
-    if (!b) return;
-    const color = BOSSES.find((s) => s.id === b.id).color,
-      walk = Math.sin(time * 9) * 7;
-    c.save();
-    c.translate(b.x, b.y);
-    if (b.fallen) {
-      c.rotate(b.fallen * 1.25);
-      c.scale(1, 1 - b.fallen * 0.15);
-      c.globalAlpha *= 1 - b.fallen * 0.6;
-    }
-    ellipse(0, 38, 78, 23, "#06091180");
-    if (["thorn", "iron", "tide", "sand"].includes(b.id)) {
-      if (b.id === "thorn") {
-        for (const side of [-1, 1])
-          for (let i = 0; i < 3; i++) {
-            const y = -35 + i * 32,
-              flex = Math.sin(time * 4 + i) * 9;
-            line(side * 25, y, side * (80 + i * 10), y + flex, "#526949", 13);
-            line(
-              side * (80 + i * 10),
-              y + flex,
-              side * (105 + i * 8),
-              y + 55,
-              "#344d37",
-              9,
-            );
-            polygon(
-              [
-                [side * 95, y + 40],
-                [side * 120, y + 70],
-                [side * 99, y + 63],
-              ],
-              "#b0bd7e",
-            );
-          }
-        ellipse(0, 0, 47, 69, "#3c513c");
-        for (let i = 0; i < 7; i++) {
-          const a = (i * TAU) / 7;
-          polygon(
-            [
-              [0, -45],
-              [Math.cos(a) * 60, -60 + Math.sin(a) * 50],
-              [Math.cos(a + 0.5) * 35, -60 + Math.sin(a + 0.5) * 28],
-            ],
-            i % 2 ? "#976275" : "#b1818c",
-          );
-        }
-        ellipse(0, -59, 24, 28, "#d5bb84");
-        line(-12, -65, 12, -65, "#2c2631", 5);
-        ellipse(0, -14, 12, 20, color);
-      } else if (b.id === "iron") {
-        for (const side of [-1, 1])
-          for (const y of [-25, 45]) {
-            line(side * 40, y, side * 85, y + 20, "#877965", 24);
-            line(side * 85, y + 20, side * 95, y + 48, "#4b4c51", 19);
-            polygon(
-              [
-                [side * 75, y + 40],
-                [side * 112, y + 40],
-                [side * 116, y + 60],
-                [side * 70, y + 60],
-              ],
-              "#a0957f",
-              "#34343a",
-            );
-          }
-        polygon(
-          [
-            [-65, -60],
-            [50, -75],
-            [80, 10],
-            [45, 70],
-            [-55, 55],
-            [-80, 0],
-          ],
-          "#62646a",
-          "#b7a990",
-        );
-        for (let i = 0; i < 4; i++)
-          line(-42, -35 + i * 15, 35, -35 + i * 15, "#30313b", 7);
-        c.save();
-        c.rotate(b.angle);
-        line(0, 0, 120, 0, "#393b44", 30);
-        line(70, 0, 125, 0, "#aa9c82", 17);
-        ellipse(123, 0, 9, 16, "#252631");
-        c.restore();
-        ellipse(0, -73, 25, 19, "#b9ac8a");
-        line(-12, -75, 12, -75, "#472e22", 6);
-      } else if (b.id === "tide") {
-        for (let i = 5; i >= 0; i--) {
-          const x = Math.sin(time * 2 - i * 0.7) * 24,
-            y = i * 22;
-          ellipse(x, y, 40 - i * 4, 25 - i * 2, i % 2 ? "#4e878b" : "#356d7c");
-          polygon(
-            [
-              [x - 35, y],
-              [x - 65, y + 14],
-              [x - 28, y + 24],
-            ],
-            "#7fb9b2",
-          );
-        }
-        polygon(
-          [
-            [-37, -50],
-            [0, -80],
-            [37, -50],
-            [43, 0],
-            [0, 20],
-            [-43, 0],
-          ],
-          "#497f88",
-          "#a7d1ca",
-        );
-        for (const side of [-1, 1]) {
-          polygon(
-            [
-              [side * 26, -55],
-              [side * 77, -80],
-              [side * 45, -10],
-            ],
-            "#83b6bd",
-          );
-          ellipse(side * 17, -40, 6, 9, "#e1d792");
-        }
-        polygon(
-          [
-            [-20, -12],
-            [0, 3],
-            [20, -12],
-            [0, 16],
-          ],
-          "#182b38",
-        );
-      } else {
-        polygon(
-          [
-            [-20, -70],
-            [25, -70],
-            [60, 65],
-            [14, 40],
-            [-12, 75],
-            [-58, 62],
-          ],
-          "#9b855f",
-          "#d6bf8c",
-        );
-        polygon(
-          [
-            [-27, -76],
-            [0, -115],
-            [29, -76],
-            [22, -42],
-            [-22, -42],
-          ],
-          "#d2ba84",
-        );
-        ellipse(0, -68, 15, 23, "#292733");
-        line(-9, -70, 9, -70, "#e8d29b", 3);
-        for (const side of [-1, 1]) {
-          line(side * 20, -25, side * 65, -5, "#ac956b", 9);
-          polygon(
-            [
-              [side * 70, -40],
-              [side * 84, 10],
-              [side * 60, 0],
-            ],
-            "#ded9c1",
-          );
-        }
-        c.strokeStyle = "#cfb88766";
-        c.lineWidth = 3;
-        c.beginPath();
-        c.ellipse(0, 40, 95, 35, time * 0.2, 0, TAU);
-        c.stroke();
-      }
-    } else if (b.id === "ember") {
-      polygon(
-        [
-          [-34, -58],
-          [34, -58],
-          [58, 56],
-          [0, 39],
-          [-58, 56],
-        ],
-        "#704849",
-      );
-      line(-21, 12, -28, 64 + walk, "#333c4b", 20);
-      line(21, 12, 28, 64 - walk, "#333c4b", 20);
-      polygon(
-        [
-          [-38, -51],
-          [38, -51],
-          [43, 18],
-          [0, 37],
-          [-43, 18],
-        ],
-        "#525869",
-        "#af997a",
-      );
-      polygon(
-        [
-          [-48, -58],
-          [-21, -64],
-          [-14, -36],
-          [-45, -28],
-        ],
-        "#7d715e",
-        color,
-      );
-      polygon(
-        [
-          [48, -58],
-          [21, -64],
-          [14, -36],
-          [45, -28],
-        ],
-        "#7d715e",
-        color,
-      );
-      ellipse(0, -73, 21, 25, "#464857");
-      line(-13, -75, 13, -75, "#efad71", 5);
-      line(-10, -91, -23, -110, color, 6);
-      line(10, -91, 23, -110, color, 6);
-      line(-34, -30, -59, 1, "#7f8490", 14);
-      line(34, -30, 61, -3, "#7f8490", 14);
-      c.save();
-      c.translate(60, 0);
-      c.rotate(
-        b.angle +
-          (b.motionUntil > time
-            ? Math.sin((b.motionUntil - time) * 6) * 0.8
-            : -0.3),
-      );
-      line(-16, 0, 18, 0, "#b89a6f", 8);
-      line(17, -17, 17, 17, color, 5);
-      polygon(
-        [
-          [23, -10],
-          [132, 0],
-          [23, 10],
-        ],
-        "#ebc995",
-        color,
-      );
-      c.restore();
-    } else if (b.id === "frost") {
-      for (const side of [-1, 1])
-        for (let i = 0; i < 3; i++)
-          polygon(
-            [
-              [side * (22 + i * 17), -45 + i * 10],
-              [side * (45 + i * 24), -86 + i * 18],
-              [side * (52 + i * 18), 15 + i * 17],
-              [side * 23, 20],
-            ],
-            i % 2 ? "#789fae" : "#4b768e",
-            color,
-          );
-      polygon(
-        [
-          [-29, -52],
-          [29, -52],
-          [43, 58],
-          [0, 39],
-          [-43, 58],
-        ],
-        "#536f88",
-        "#a7cbd8",
-      );
-      polygon(
-        [
-          [-19, -52],
-          [0, -101],
-          [19, -52],
-          [0, -20],
-        ],
-        "#b9d5e0",
-        color,
-      );
-      line(42, -12, 66, 15, "#9eafc1", 12);
-      line(67, -67, 67, 67, "#c3cbd7", 6);
-      polygon(
-        [
-          [67, -92],
-          [88, -65],
-          [67, -40],
-          [47, -65],
-        ],
-        "#d3e6ee",
-        color,
-      );
-      ellipse(0, -48, 8, 12, "#eef7ff");
-    } else if (b.id === "storm") {
-      c.strokeStyle = "#8b83a3";
-      c.lineWidth = 5;
-      c.beginPath();
-      c.ellipse(0, -8, 83, 51, time * 0.3, 0, TAU);
-      c.stroke();
-      polygon(
-        [
-          [-35, -61],
-          [35, -61],
-          [50, 17],
-          [0, 48],
-          [-50, 17],
-        ],
-        "#535771",
-        color,
-      );
-      ellipse(0, -21, 23, 31, "#8d81b0");
-      ellipse(0, -21, 11, 20, "#d8c8ef");
-      line(-42, -28, -80, -4, "#72768a", 17);
-      line(42, -28, 80, -4, "#72768a", 17);
-      for (const x of [-80, 80]) {
-        polygon(
-          [
-            [x - 17, -26],
-            [x + 17, -26],
-            [x + 21, 20],
-            [x - 21, 20],
-          ],
-          "#5d647a",
-          color,
-        );
-        line(x, -17, x, 12, "#d4bdec", 4);
-      }
-      polygon(
-        [
-          [-18, -63],
-          [0, -96],
-          [18, -63],
-        ],
-        "#b0a8cd",
-        color,
-      );
-    } else {
-      for (const side of [-1, 1])
-        for (let i = 0; i < 3; i++)
-          polygon(
-            [
-              [side * 18, -50 + i * 12],
-              [side * (104 - i * 12), -104 + i * 27],
-              [side * (77 - i * 9), 8 + i * 22],
-              [side * 20, 25],
-            ],
-            i % 2 ? "#63506c" : "#433b57",
-            color + "88",
-          );
-      polygon(
-        [
-          [-28, -56],
-          [28, -56],
-          [42, 68],
-          [0, 45],
-          [-42, 68],
-        ],
-        "#343049",
-        color,
-      );
-      ellipse(0, -69, 21, 26, "#c1b7c9");
-      ellipse(-7, -72, 4, 7, "#3a2b47");
-      ellipse(7, -72, 4, 7, "#3a2b47");
-      c.strokeStyle = color;
-      c.lineWidth = 3;
-      c.beginPath();
-      c.ellipse(0, -104, 36, 11, -0.1, 0, TAU);
-      c.stroke();
-      line(37, -18, 60, 16, "#9d88ad", 13);
-      line(60, -62, 60, 72, "#9c8aa6", 5);
-      c.strokeStyle = color;
-      c.lineWidth = 6;
-      c.beginPath();
-      c.arc(42, -49, 43, -2.6, -0.15);
-      c.stroke();
-    }
-    if (b.shielded) {
-      c.strokeStyle = color + "99";
-      c.lineWidth = 3;
-      c.setLineDash([15, 12]);
-      c.beginPath();
-      c.ellipse(0, -15, 100, 115, 0, 0, TAU);
-      c.stroke();
-      c.setLineDash([]);
-      text("SHIELDED", 0, -145, 11, color);
-    }
-    // Faceted chest panels and small highlights, shared material language.
-    const metal =
-      b.id === "ember"
-        ? "#b8a18a"
-        : b.id === "frost"
-          ? "#c4e5eb"
-          : b.id === "storm"
-            ? "#a1aabb"
-            : "#ad9cb9";
-    polygon(
-      [
-        [-24, -32],
-        [0, -43],
-        [24, -32],
-        [15, -4],
-        [0, 8],
-        [-15, -4],
-      ],
-      "#1a23304d",
-      metal,
-    );
-    line(-20, -30, 0, -38, metal, 2);
-    line(0, -38, 20, -30, "#ffffff55", 2);
-    line(-13, -17, 0, -8, color, 3);
-    line(0, -8, 13, -17, color, 3);
-    for (const side of [-1, 1]) {
-      line(side * 33, 5, side * 30, 20, "#090d1b66", 4);
-      ellipse(side * 33, -27, 3, 3, metal);
-    }
-    const pal = BOSS_PALETTES[b.id];
-    // Layered carapace, reinforced joints, asymmetric spines and recessed eye sockets.
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        const x = side * (37 + i * 5),
-          y = -54 + i * 20;
-        polygon(
-          [
-            [x, y - 12],
-            [x + side * 32, y - 22],
-            [x + side * 18, y + 9],
-            [x - side * 5, y + 15],
-          ],
-          i % 2 ? pal.plate : pal.dark,
-          pal.edge,
-        );
-        polygon(
-          [
-            [x + side * 20, y - 14],
-            [x + side * (43 + i * 3), y - 39],
-            [x + side * 32, y + 3],
-          ],
-          pal.bone,
-          pal.dark,
-        );
-      }
-      for (let i = 0; i < 4; i++) {
-        const y = -36 + i * 18;
-        polygon(
-          [
-            [side * 3, y],
-            [side * 30, y - 9],
-            [side * 36, y + 2],
-            [side * 6, y + 11],
-          ],
-          i % 2 ? pal.dark : pal.plate,
-          pal.edge,
-        );
-      }
-      line(side * 39, -42, side * 61, 17, pal.dark, 6);
-      for (let i = 0; i < 5; i++)
-        ellipse(side * (42 + i * 3), -31 + i * 11, 2.5, 3, pal.bone);
-    }
-    // Each face retains a different silhouette rather than sharing a single mask.
-    const faceY =
-      b.id === "thorn"
-        ? -63
-        : b.id === "tide"
-          ? -44
-          : b.id === "sand"
-            ? -70
-            : b.id === "storm"
-              ? -50
-              : -76;
-    polygon(
-      [
-        [-22, faceY - 19],
-        [0, faceY - 30],
-        [22, faceY - 19],
-        [18, faceY + 15],
-        [0, faceY + 26],
-        [-18, faceY + 15],
-      ],
-      pal.dark,
-      pal.edge,
-    );
-    for (const side of [-1, 1]) {
-      polygon(
-        [
-          [side * 3, faceY - 8],
-          [side * 19, faceY - 14],
-          [side * 16, faceY - 2],
-          [side * 5, faceY + 1],
-        ],
-        pal.core,
-      );
-      polygon(
-        [
-          [side * 20, faceY - 18],
-          [side * (b.id === "sand" ? 48 : 38), faceY - 58],
-          [side * 29, faceY + 2],
-        ],
-        pal.plate,
-        pal.bone,
-      );
-    }
-    polygon(
-      [
-        [-14, faceY + 7],
-        [0, faceY + 11],
-        [14, faceY + 7],
-        [9, faceY + 21],
-        [-9, faceY + 21],
-      ],
-      "#090e18",
-    );
-    for (let i = 0; i < 5; i++)
-      polygon(
-        [
-          [-12 + i * 5, faceY + 8],
-          [-9 + i * 5, faceY + 17],
-          [-6 + i * 5, faceY + 8],
-        ],
-        pal.bone,
-      );
-    if (b.id === "tide" || b.id === "thorn")
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU,
-          x = Math.cos(a) * 82,
-          y = Math.sin(a) * 55 + 30;
-        c.strokeStyle = pal.dark;
-        c.lineWidth = 9;
-        c.beginPath();
-        c.moveTo(x * 0.5, y * 0.5);
-        c.bezierCurveTo(
-          x * 1.4,
-          y - 40,
-          x * 1.5,
-          y + 35,
-          x * 1.2 + Math.sin(time * 2 + i) * 6,
-          y + 55,
-        );
-        c.stroke();
-        polygon(
-          [
-            [x * 1.2 - 5, y + 49],
-            [x * 1.2 + 7, y + 70],
-            [x * 1.2 + 6, y + 44],
-          ],
-          pal.bone,
-        );
-      }
-    if (b.id === "storm" || b.id === "iron")
-      for (let i = 0; i < 3; i++) {
-        polygon(
-          [
-            [-16 + i * 16, -7],
-            [i * 16, -17],
-            [12 + i * 16, 1],
-            [-8 + i * 16, 10],
-          ],
-          pal.plate,
-          pal.edge,
-        );
-        ellipse(-5 + i * 16, -2, 4, 5, pal.core);
-      }
-    if (b.id === "eclipse" || b.id === "sand")
-      for (const side of [-1, 1])
-        for (let i = 0; i < 4; i++)
-          polygon(
-            [
-              [side * (27 + i * 9), -25 + i * 8],
-              [side * (95 + i * 12), -65 + i * 27],
-              [side * (65 + i * 11), 40 + i * 15],
-            ],
-            i % 2 ? pal.dark : pal.plate,
-            pal.edge,
-          );
-    if (b.phase > 1) {
-      line(-9, -13, 8, -3, color, 2);
-      line(8, -3, -3, 14, color, 2);
-    }
-    c.restore();
+    if (b) drawBossDesign(c, { line, ellipse, polygon }, b, time);
   }
   function warning(z, time, dodgeKeys = "Q / E") {
     const progress = Math.max(
@@ -1395,7 +811,9 @@ export function createArt(c) {
       );
     }
     ellipse(0, 17, 45, 14, "#080d2266");
-    if (o.kind === "portal") {
+    if (drawObjectiveDesign(c, { line, ellipse, polygon, text }, o, time)) {
+      // Each machine, memory lock and seal has its own construction.
+    } else if (o.kind === "portal") {
       ellipse(0, -17, 40, 65, "#15152e");
       c.strokeStyle = o.to === 2 ? "#e1be83" : "#a6a4ec";
       c.lineWidth = 5;
@@ -1559,7 +977,85 @@ export function createArt(c) {
     c.save();
     c.translate(e.x, e.y);
     ellipse(0, 15, 22, 8, "#080b2066");
-    if (e.type === "crystal") {
+    if (e.type === "ember-guard") {
+      const gait = Math.sin(time * 8) * 4;
+      line(-9, 0, -15, 26 + gait, "#473436", 9);
+      line(9, 0, 15, 26 - gait, "#473436", 9);
+      polygon(
+        [
+          [-18, -29],
+          [18, -29],
+          [25, 9],
+          [-25, 9],
+        ],
+        "#58373b",
+        "#aa6652",
+      );
+      polygon(
+        [
+          [-13, -32],
+          [-12, -52],
+          [12, -52],
+          [15, -32],
+        ],
+        "#251f29",
+        "#b4a38a",
+      );
+      line(-9, -40, 9, -40, color, 3);
+      line(21, -14, 39, 8, "#a49b86", 6);
+      polygon(
+        [
+          [38, -25],
+          [46, 14],
+          [33, 11],
+        ],
+        color,
+      );
+    } else if (e.type === "storm-mote") {
+      const spin = time * 1.7;
+      ellipse(0, -8, 14, 22, color);
+      for (let i = 0; i < 3; i++) {
+        const angle = spin + (i * TAU) / 3,
+          x = Math.cos(angle) * 33,
+          y = Math.sin(angle) * 24 - 8;
+        line(0, -8, x, y, "#929b84", 3);
+        polygon(
+          [
+            [x - 8, y - 9],
+            [x + 8, y - 9],
+            [x + 8, y + 9],
+            [x - 8, y + 9],
+          ],
+          "#343c46",
+          color,
+        );
+      }
+    } else if (e.type === "sand-shade") {
+      c.translate(0, Math.sin(time * 3) * 4);
+      polygon(
+        [
+          [-17, -36],
+          [17, -36],
+          [29, 29],
+          [0, 17],
+          [-29, 29],
+        ],
+        "#77664e",
+        "#bea67b",
+      );
+      ellipse(0, -30, 10, 14, "#211f2a");
+      line(-6, -31, 6, -31, color, 2);
+      for (const side of [-1, 1])
+        polygon(
+          [
+            [side * 25, -25],
+            [side * 36, 0],
+            [side * 26, 17],
+            [side * 29, -1],
+          ],
+          "#e1cea3",
+        );
+    } else if (e.type === "crystal") {
       polygon(
         [
           [-19, 10],
@@ -1688,58 +1184,6 @@ export function createArt(c) {
         color,
       );
     }
-    const organic = ["rift-hound", "sporeling", "reef-guard"].includes(e.type);
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const x = side * (17 + i * 3),
-          y = -19 + i * 13;
-        polygon(
-          [
-            [x, y - 6],
-            [x + side * 16, y - 10],
-            [x + side * 12, y + 8],
-            [x, y + 10],
-          ],
-          organic ? "#394c50" : "#4e525e",
-          "#879394",
-        );
-        polygon(
-          [
-            [x + side * 8, y - 8],
-            [x + side * 22, y - 21],
-            [x + side * 14, y + 1],
-          ],
-          "#bcc0ac",
-          "#29313f",
-        );
-      }
-      ellipse(side * 7, -28, 5, 7, "#141b2a");
-      line(side * 5, -28, side * 10, -30, color, 2);
-      line(side * 13, 10, side * 19, 25, "#202a38", 4);
-      for (let i = 0; i < 3; i++)
-        line(side * 19, 25, side * (22 + i * 4), 32 - i * 2, "#c1c0ae", 2);
-    }
-    for (let i = 0; i < 4; i++)
-      line(-10, -7 + i * 6, 10, -9 + i * 6, i % 2 ? "#b0aa9b" : "#202936", 2);
-    polygon(
-      [
-        [-8, -20],
-        [0, -15],
-        [8, -20],
-        [4, -8],
-        [-4, -8],
-      ],
-      "#111823",
-    );
-    for (let i = 0; i < 3; i++)
-      polygon(
-        [
-          [-7 + i * 5, -18],
-          [-4 + i * 5, -11],
-          [-1 + i * 5, -18],
-        ],
-        "#d0c6ae",
-      );
     c.fillStyle = "#111827";
     c.fillRect(-22, 38, 44, 4);
     c.fillStyle = color;
@@ -1779,117 +1223,13 @@ export function createArt(c) {
     );
     c.restore();
   }
-  function cinematic(scene, p) {
-    const color = scene.color || "#c7c1e1",
-      kind = scene.kind || "intro";
+  function cinematic(scene, progress) {
+    if (!["phase", "transformation"].includes(scene.kind)) return;
     c.save();
-    c.translate(scene.x || CX, scene.y || CY);
-    c.globalAlpha = Math.sin(Math.PI * p) * 0.7;
+    c.translate(scene.x ?? CX, scene.y ?? CY);
+    c.globalAlpha = Math.max(0, Math.sin(Math.PI * progress)) * 0.7;
     c.globalCompositeOperation = "lighter";
-    if (kind === "ultimate") {
-      const id = scene.boss;
-      for (let i = 0; i < 8; i++) {
-        const a = (i * TAU) / 8 + p * 0.7,
-          r = 90 + p * 65,
-          x = Math.cos(a) * r,
-          y = Math.sin(a) * r;
-        c.strokeStyle = color;
-        c.lineWidth = 2;
-        c.fillStyle = color + "55";
-        c.beginPath();
-        if (id === "ember") {
-          c.moveTo(x - 15, y);
-          c.quadraticCurveTo(x + 30, y - 50, x, y - 130 - p * 70);
-          c.quadraticCurveTo(x - 35, y - 20, x + 15, y);
-          c.fill();
-        } else if (id === "frost" || id === "sand") {
-          polygon(
-            [
-              [x, y],
-              [x + Math.cos(a) * 65, y + Math.sin(a) * 65],
-              [x - 15, y + 18],
-            ],
-            color + "55",
-            color,
-          );
-        } else if (id === "storm") {
-          c.moveTo(x, y);
-          c.lineTo(x * 0.6 + 15, y * 0.6 - 20);
-          c.lineTo(x * 0.3 - 18, y * 0.3);
-          c.lineTo(0, -25);
-          c.stroke();
-        } else if (id === "thorn") {
-          c.moveTo(x * 1.3, y * 1.3);
-          c.bezierCurveTo(x, y - 70, -x * 0.3, -30, 0, -15);
-          c.stroke();
-        } else if (id === "iron") {
-          c.strokeRect(x - 18, y - 18, 36, 36);
-          line(x, y, x * 0.6, y * 0.6, color, 3);
-        }
-      }
-      if (["tide", "eclipse"].includes(scene.boss))
-        for (let i = 0; i < 3; i++) {
-          c.strokeStyle = color;
-          c.lineWidth = 3;
-          c.beginPath();
-          c.ellipse(
-            0,
-            -20,
-            80 + i * 35 + p * 20,
-            scene.boss === "tide" ? 25 + i * 10 : 65 + i * 25,
-            scene.boss === "eclipse" ? p * 2 + i : 0,
-            0,
-            TAU,
-          );
-          c.stroke();
-        }
-    } else if (kind === "shield") {
-      for (let i = 0; i < 10; i++) {
-        const a = (i * TAU) / 10,
-          r = 100 + p * 95;
-        polygon(
-          [
-            [Math.cos(a) * r, Math.sin(a) * r - 15],
-            [Math.cos(a + 0.13) * (r + 25), Math.sin(a + 0.13) * (r + 25) - 15],
-            [Math.cos(a + 0.2) * r, Math.sin(a + 0.2) * r - 15],
-          ],
-          color + "55",
-          color,
-        );
-      }
-    } else if (kind === "phase") {
-      for (let i = 0; i < 6; i++) {
-        const x = (i - 2.5) * 42;
-        line(x, 50, x, -80 - Math.sin(p * Math.PI) * 130, color, 2);
-        ellipse(x, -80 - Math.sin(p * Math.PI) * 130, 4, 6, color);
-      }
-    } else if (kind === "objective") {
-      for (let i = 0; i < 4; i++) {
-        const a = (i * TAU) / 4 + p * 2;
-        polygon(
-          [
-            [Math.cos(a) * 65, Math.sin(a) * 40 - 30],
-            [Math.cos(a) * 65 + 7, Math.sin(a) * 40 - 42],
-            [Math.cos(a) * 65 + 14, Math.sin(a) * 40 - 30],
-          ],
-          color + "88",
-        );
-      }
-      c.strokeStyle = color;
-      c.lineWidth = 2;
-      c.beginPath();
-      c.ellipse(0, 5, 60 + p * 45, 22 + p * 15, 0, 0, TAU);
-      c.stroke();
-    } else if (kind === "victory") {
-      for (let i = 0; i < 12; i++)
-        ellipse(Math.sin(i * 7.2) * 90, -p * 160 + (i % 4) * 25, 3, 5, color);
-    } else if (kind === "intro") {
-      c.strokeStyle = color + "77";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.ellipse(0, 30, 140 + p * 35, 55 + p * 10, 0, 0, TAU);
-      c.stroke();
-    }
+    drawTransformation(c, { line, ellipse, polygon }, scene, progress);
     c.restore();
   }
   return {

@@ -1,3 +1,5 @@
+import { bossPattern, stepMinion } from "./boss-patterns.js";
+import { BOSS_STORIES } from "./public/boss-lore.js";
 import { Encounter } from "./encounters.js";
 import {
   W,
@@ -11,7 +13,6 @@ import {
   DEFAULT_KITS,
   BOSSES,
   bossSelection,
-  BOSS_ULTIMATES,
   REVIVE_SECONDS,
   cleanUsername,
   usernameKey,
@@ -40,6 +41,8 @@ export class Arena {
     objectiveDelay = 10,
     randomObjectives = true,
     onReward = () => {},
+    tutorials = true,
+    onDodgeLearned = () => {},
   } = {}) {
     this.slots = clamp(Number(slots) || 4, 1, 6);
     this.botFill = botFill;
@@ -47,6 +50,8 @@ export class Arena {
     this.players = new Map();
     this.onUnlock = onUnlock;
     this.onReward = onReward;
+    this.tutorials = tutorials;
+    this.onDodgeLearned = onDodgeLearned;
     this.objectiveDelay = objectiveDelay;
     this.randomObjectives = randomObjectives;
     this.difficulty = Object.hasOwn(DIFFICULTIES, difficulty)
@@ -84,6 +89,7 @@ export class Arena {
     this.kills = 0;
     this.scars = [];
     this.ready = [];
+    this.dodgeLesson = null;
     this.battleTime = 0;
     for (const p of this.players.values()) this.spawn(p);
     if (!waiting && this.players.size) this.beginBoss();
@@ -99,7 +105,7 @@ export class Arena {
     return true;
   }
   startScene(kind, data = {}, duration = 2.5) {
-    if (!this.cinematics) return;
+    if (!this.cinematics || !["phase", "transformation"].includes(kind)) return;
     const scene = {
       id: ++this.serial,
       kind,
@@ -301,19 +307,9 @@ export class Arena {
     this.pendingShots = [];
     this.adds = [];
     this.battleTime = 0;
-    this.cinematic = {
-      id: ++this.serial,
-      kind: "intro",
-      x: CX,
-      y: CY - 100,
-      realm: 0,
-      boss: spec.id,
-      color: spec.color,
-      title: spec.name,
-      subtitle: spec.subtitle,
-      remaining: 3,
-      duration: 3,
-    };
+    this.cinematic = null;
+    this.sceneQueue = [];
+    this.dodgeLesson = null;
     this.encounter = new Encounter(this);
     this.deployables = [];
     this.emit("intro", { boss: spec.id });
@@ -331,7 +327,12 @@ export class Arena {
     ) {
       p.stamina = Math.max(0, p.stamina - 18);
       n *= p.kit === "defender" ? 0.18 : 0.4;
-      this.emit("guard", { x: p.x, y: p.y, color: k.color });
+      this.emit("guard", {
+        realm: p.realm || 0,
+        x: p.x,
+        y: p.y,
+        color: k.color,
+      });
     }
     if (
       p.counterUntil > this.time &&
@@ -371,13 +372,18 @@ export class Arena {
       p.fallenAt = this.time;
       p.down = 30;
       p.revive = 0;
-      this.emit("down", { x: p.x, y: p.y, name: p.name });
+      this.emit("down", { realm: p.realm || 0, x: p.x, y: p.y, name: p.name });
     }
   }
   hit(target, n, owner) {
     if (this.cinematic) return;
     const attacker = this.players.get(owner);
     if ((attacker?.realm || 0) !== (target.realm || 0)) return;
+    if (
+      attacker &&
+      Math.hypot(target.x - attacker.x, target.y - attacker.y) > 900
+    )
+      return;
     if (attacker) n *= 1 + (attacker.stats?.power || 0) * 0.08;
     if (target.objective) {
       this.encounter?.hit(this, target, n, attacker);
@@ -412,6 +418,7 @@ export class Arena {
       else {
         this.kills++;
         this.emit("shatter", {
+          realm: target.realm || 0,
           x: target.x,
           y: target.y,
           color: BOSSES[this.stage].color,
@@ -439,19 +446,8 @@ export class Arena {
     this.campTime = 22;
     this.ready = [];
     this.sceneQueue = [];
-    this.cinematic = {
-      id: ++this.serial,
-      kind: "victory",
-      x: this.boss.x,
-      y: this.boss.y,
-      realm: 0,
-      boss: id,
-      color: BOSSES[this.stage].color,
-      title: "BOSS DEFEATED",
-      subtitle: "Moveset unlocked: " + KITS[id].name,
-      remaining: 3,
-      duration: 3,
-    };
+    this.cinematic = null;
+    this.dodgeLesson = null;
     this.emit("bossdeath", {
       x: this.boss.x,
       y: this.boss.y,
@@ -521,6 +517,7 @@ export class Arena {
       color: KITS[p.kit].color,
     });
     this.emit("spell", {
+      realm: p.realm || 0,
       x,
       y,
       r,
@@ -541,6 +538,7 @@ export class Arena {
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       life: 1.5,
+      travelLeft: 900,
       damage,
       owner: p.id,
       realm: p.realm || 0,
@@ -571,6 +569,7 @@ export class Arena {
       );
     else {
       this.emit("slash", {
+        realm: p.realm || 0,
         x: p.x,
         y: p.y,
         angle: p.aim,
@@ -592,9 +591,19 @@ export class Arena {
   }
   shield(p, amount, r = 250) {
     for (const q of this.players.values())
-      if (!q.down && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < r) {
+      if (
+        !q.down &&
+        !q.dead &&
+        (q.realm || 0) === (p.realm || 0) &&
+        Math.hypot(q.x - p.x, q.y - p.y) < Math.min(r, 600)
+      ) {
         q.shield = Math.min(180, q.shield + amount);
-        this.emit("ward", { x: q.x, y: q.y, color: KITS[p.kit].color });
+        this.emit("ward", {
+          realm: q.realm || 0,
+          x: q.x,
+          y: q.y,
+          color: KITS[p.kit].color,
+        });
       }
     p.energy = clamp(p.energy + 12, 0, 100);
   }
@@ -605,7 +614,14 @@ export class Arena {
     p.y += Math.sin(p.aim) * 250;
     confine(p);
     p.inv = 0.4;
-    this.emit("blink", { x, y, x2: p.x, y2: p.y, color: KITS[p.kit].color });
+    this.emit("blink", {
+      realm: p.realm || 0,
+      x,
+      y,
+      x2: p.x,
+      y2: p.y,
+      color: KITS[p.kit].color,
+    });
     if (damage) this.pulse(p, p.x, p.y, 110, damage, "fire", 0.1);
   }
   deploy(p, kind, point, options = {}) {
@@ -627,7 +643,11 @@ export class Arena {
   }
   pull(p, point, r = 260, strength = 140) {
     for (const t of this.targets(p))
-      if (!t.objective && Math.hypot(t.x - point.x, t.y - point.y) < r) {
+      if (
+        t !== this.boss &&
+        !t.objective &&
+        Math.hypot(t.x - point.x, t.y - point.y) < r
+      ) {
         const angle = Math.atan2(point.y - t.y, point.x - t.x);
         t.x += Math.cos(angle) * strength;
         t.y += Math.sin(angle) * strength;
@@ -886,6 +906,7 @@ export class Arena {
       else {
         for (const t of this.targets(p))
           if (
+            t !== this.boss &&
             !t.objective &&
             Math.hypot(t.x - p.x, t.y - p.y) < 260 &&
             Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - aim) > 0.2
@@ -963,7 +984,21 @@ export class Arena {
         const t = this.targets(p).find(
           (t) => !t.objective && Math.hypot(t.x - point.x, t.y - point.y) < 100,
         );
-        if (t) {
+        if (t === this.boss) {
+          const old = { x: p.x, y: p.y };
+          p.x = t.x - Math.cos(p.aim) * 140;
+          p.y = t.y - Math.sin(p.aim) * 140;
+          confine(p);
+          p.inv = 0.3;
+          this.emit("blink", {
+            realm: p.realm || 0,
+            ...old,
+            x2: p.x,
+            y2: p.y,
+            color: KITS[p.kit].color,
+          });
+          this.pulse(p, t.x, t.y, 95, 90, "void", 0.2);
+        } else if (t) {
           const old = { x: p.x, y: p.y };
           p.x = t.x;
           p.y = t.y;
@@ -1135,6 +1170,7 @@ export class Arena {
                 Math.hypot(b.x - point.x, b.y - point.y),
             )[0];
         this.emit("arc", {
+          realm: p.realm || 0,
           x: p.x,
           y: p.y,
           x2: first?.x ?? point.x,
@@ -1151,6 +1187,7 @@ export class Arena {
             .slice(0, 2)) {
             this.hit(t, 55, p.id);
             this.emit("arc", {
+              realm: p.realm || 0,
               x: first.x,
               y: first.y,
               x2: t.x,
@@ -1273,7 +1310,13 @@ export class Arena {
     if (p.kit === "defender") {
       this.shield(p, 100, 6000);
       for (const q of this.players.values())
-        if (!q.dead && !q.down) q.hp = Math.min(q.maxHp, q.hp + 45);
+        if (
+          !q.dead &&
+          !q.down &&
+          (q.realm || 0) === (p.realm || 0) &&
+          Math.hypot(q.x - p.x, q.y - p.y) <= 600
+        )
+          q.hp = Math.min(q.maxHp, q.hp + 45);
       p.energy = 0;
     } else if (p.kit === "swordsman") {
       for (let i = 0; i < 6; i++)
@@ -1337,7 +1380,12 @@ export class Arena {
         );
     } else if (p.kit === "storm") {
       this.pulse(p, point.x, point.y, 300, 370, "thunderstrike", 0.5);
-      for (const q of this.players.values()) q.hasteUntil = this.time + 7;
+      for (const q of this.players.values())
+        if (
+          (q.realm || 0) === (p.realm || 0) &&
+          Math.hypot(q.x - p.x, q.y - p.y) <= 600
+        )
+          q.hasteUntil = this.time + 7;
     } else
       this.pulse(
         p,
@@ -1409,6 +1457,7 @@ export class Arena {
     p.dashCd = 0.65;
     p.inv = Math.max(p.inv, 0.28);
     p.dodgeUntil = this.time + 0.28;
+    if (this.dodgeLesson?.target === p.id) this.finishDodgeLesson(p);
     this.emit("dodge", {
       ...start,
       x2: p.x,
@@ -1511,302 +1560,17 @@ export class Arena {
     b.attackTimer =
       Math.max(1.8, 2.75 - phase * 0.14 - this.ascension * 0.04) *
       DIFFICULTIES[this.difficulty].cadence;
-    if (n === 2 || n === 7)
-      this.zone("circle", p.x, p.y, {
-        r: 175,
-        at: this.time + 1.05,
-        trackTarget: p.id,
-        lockAt: this.time + 0.87,
-        dodgeOnly: true,
-        damage: 85 + phase * 10,
-      });
-    if (n === 7 && b.ultimateScenePhase !== phase) {
-      b.ultimateScenePhase = phase;
-      this.startScene(
-        "ultimate",
-        {
-          title: BOSS_ULTIMATES[b.id],
-          subtitle: "BOSS ULTIMATE",
-          x: b.x,
-          y: b.y,
-        },
-        2.4,
-      );
-    }
-    this.attackName = ATTACK_NAMES[b.id][n];
+    this.attackName = n === 7 ? "" : ATTACK_NAMES[b.id][n];
     this.attackUntil = this.time + 2;
     this.emit("bossmove", {
-      name: this.attackName,
+      name: n === 7 ? "" : this.attackName,
       x: b.x,
       y: b.y,
       color: BOSSES[this.stage].color,
     });
-    if (n === 0 && b.id === "thorn") {
-      const dx = Number(p.input.right) - Number(p.input.left),
-        dy = Number(p.input.down) - Number(p.input.up);
-      for (let i = 0; i < 4; i++)
-        this.zone(
-          "circle",
-          clamp(p.x + dx * i * 90, 220, W - 220),
-          clamp(p.y + dy * i * 90, 230, H - 200),
-          { r: 65, at: this.time + 0.8 + i * 0.35, damage: 23 },
-        );
-      return;
-    }
-    if (n === 0 && b.id === "iron") {
-      this.zone("cone", b.x, b.y, {
-        r: 420,
-        angle: b.angle,
-        spread: 1,
-        at: this.time + 1,
-        damage: 42,
-      });
-      this.zone("circle", p.x, p.y, { r: 90, at: this.time + 1.7, damage: 25 });
-      return;
-    }
-    if (n === 0 && b.id === "tide") {
-      for (let i = -1; i <= 1; i++)
-        this.zone("beam", p.x + i * 240, p.y, {
-          angle: Math.PI / 2,
-          length: 1000,
-          width: 100,
-          at: this.time + 1 + Math.abs(i) * 0.4,
-          damage: 26,
-        });
-      return;
-    }
-    if (n === 0 && b.id === "sand") {
-      for (let i = 0; i < 3; i++)
-        this.zone("circle", p.x + (i - 1) * 200, p.y, {
-          r: 90,
-          at: this.time + 1.2,
-          damage: i === 1 ? 35 : 0,
-          decoy: i !== 1,
-        });
-      return;
-    }
-    if (n === 3 && b.id === "thorn") {
-      for (let i = -2; i <= 2; i++)
-        this.zone("circle", p.x + i * 125, p.y, {
-          r: 60,
-          at: this.time + 0.8,
-          damage: 27,
-        });
-      return;
-    }
-    if (n === 3 && b.id === "tide") {
-      this.zone("beam", p.x, p.y, {
-        length: 1500,
-        width: 170,
-        angle: b.angle,
-        at: this.time + 1,
-        damage: 30,
-      });
-      return;
-    }
-    if (n === 3 && b.id === "sand") {
-      const x = b.x,
-        y = b.y;
-      b.x = clamp(p.x + 450, 220, W - 220);
-      b.y = clamp(p.y - 200, 230, H - 200);
-      this.emit("blink", {
-        x,
-        y,
-        x2: b.x,
-        y2: b.y,
-        color: BOSSES[this.stage].color,
-      });
-      this.zone("beam", (b.x + p.x) / 2, (b.y + p.y) / 2, {
-        length: 1200,
-        width: 65,
-        angle: Math.atan2(p.y - b.y, p.x - b.x),
-        at: this.time + 1,
-        damage: 34,
-      });
-      return;
-    }
-    if (n === 0 && b.id === "ember") {
-      b.motion = "cleave";
-      b.motionUntil = this.time + 1.35;
-      this.zone("cone", b.x, b.y, {
-        angle: b.angle,
-        r: 430,
-        spread: 0.65,
-        at: this.time + 0.8,
-        damage: 35,
-      });
-      if (phase > 1)
-        this.zone("cone", b.x, b.y, {
-          angle: b.angle + 0.7,
-          r: 450,
-          spread: 0.6,
-          at: this.time + 1.25,
-          damage: 32,
-        });
-      return;
-    }
-    if (n === 0 && b.id === "frost") {
-      for (let i = -1; i <= 1; i++) {
-        const side = b.angle + Math.PI / 2,
-          offset = i * 160;
-        this.zone(
-          "beam",
-          b.x + Math.cos(b.angle) * 420 + Math.cos(side) * offset,
-          b.y + Math.sin(b.angle) * 420 + Math.sin(side) * offset,
-          {
-            angle: b.angle,
-            length: 1050,
-            width: 90,
-            at: this.time + 1.05 + Math.abs(i) * 0.25,
-            damage: 30,
-          },
-        );
-      }
-      return;
-    }
-    if (n === 0 && b.id === "storm") {
-      for (const target of [p])
-        for (let i = 0; i < Math.min(phase, 2); i++)
-          this.zone("circle", target.x + (i ? 95 : 0), target.y, {
-            r: 75,
-            at: this.time + 0.8 + i * 0.45,
-            damage: 27,
-          });
-      return;
-    }
-    if (n === 0 && b.id === "eclipse") {
-      for (let i = 0; i < 2; i++)
-        this.zone(
-          "circle",
-          clamp(p.x + (i ? 160 : -160), 220, W - 220),
-          clamp(p.y + (i ? 80 : -80), 230, H - 200),
-          { r: 125, at: this.time + 1.4, damage: 34 },
-        );
-      return;
-    }
-    if (n === 0) {
-      for (let i = 0; i < 2 + phase; i++)
-        this.zone(
-          "circle",
-          clamp(p.x + (this.random() - 0.5) * 330, 220, W - 220),
-          clamp(p.y + (this.random() - 0.5) * 280, 230, H - 220),
-          {
-            r: 65 + phase * 7,
-            at: this.time + 0.82 + i * 0.14,
-            damage: 28 + phase * 3,
-          },
-        );
-    }
-    if (n === 1 || n === 2) {
-      const count = n === 1 ? 4 + phase : 14 + phase * 2,
-        hole = Math.floor(this.random() * count);
-      for (let i = 0; i < count; i++) {
-        if (
-          n === 2 &&
-          (i === hole || i === (hole + 1) % count || i === (hole + 2) % count)
-        )
-          continue;
-        const a =
-          n === 1
-            ? b.angle + (i - (count - 1) / 2) * 0.13
-            : (i * Math.PI * 2) / count;
-        this.queueEnemyShot({
-          id: ++this.serial,
-          x: b.x,
-          y: b.y,
-          vx: Math.cos(a) * (285 + phase * 35),
-          vy: Math.sin(a) * (285 + phase * 35),
-          life: 3.4,
-          damage: 22 + phase * 2,
-          enemy: true,
-          kind: b.id,
-          color: BOSSES[this.stage].color,
-        });
-      }
-    }
-    if (n === 3)
-      this.zone(
-        "beam",
-        b.x + Math.cos(b.angle) * 220,
-        b.y + Math.sin(b.angle) * 220,
-        {
-          angle: b.angle,
-          length: 1150,
-          width: 65 + phase * 10,
-          at: this.time + 0.85,
-          damage: 36,
-        },
-      );
-    if (n === 4) {
-      const tx = clamp(p.x, 220, W - 220),
-        ty = clamp(p.y, 240, H - 220),
-        angle = Math.atan2(ty - b.y, tx - b.x);
-      this.zone("beam", (b.x + tx) / 2, (b.y + ty) / 2, {
-        angle,
-        length: Math.hypot(tx - b.x, ty - b.y) + 100,
-        width: 90,
-        at: this.time + 0.85,
-        damage: 28,
-      });
-      b.charge = { x: tx, y: ty, at: this.time + 1 };
-    }
-    if (n === 5 && this.adds.length < 6)
-      for (let i = 0; i < Math.min(3, 1 + phase) && this.adds.length < 6; i++) {
-        const a = (i * Math.PI * 2) / (2 + phase);
-        this.adds.push({
-          id: "echo" + ++this.serial,
-          x: clamp(b.x + Math.cos(a) * 220, 200, W - 200),
-          y: clamp(b.y + Math.sin(a) * 220, 220, H - 200),
-          hp: b.id === "frost" ? 120 : 85,
-          maxHp: b.id === "frost" ? 120 : 85,
-          type:
-            b.id === "frost"
-              ? "crystal"
-              : b.id === "thorn"
-                ? "sporeling"
-                : b.id === "iron"
-                  ? "drone"
-                  : b.id === "tide"
-                    ? "reef-guard"
-                    : "echo",
-          attack: 1.5 + i * 0.2,
-        });
-      }
-    if (n === 6) {
-      const safes = live.map((q) => ({
-        x: clamp(q.x + (this.random() - 0.5) * 130, 240, W - 240),
-        y: clamp(q.y + (this.random() - 0.5) * 130, 260, H - 240),
-        r: 135 - phase * 8,
-      }));
-      const first = safes[0];
-      this.zone("donut", CX, CY, {
-        r: 5000,
-        safeX: first.x,
-        safeY: first.y,
-        safeR: first.r,
-        safes,
-        at: this.time + 1.9,
-        damage: 50,
-      });
-    }
-    if (n === 7) {
-      for (const a of [b.angle, b.angle + Math.PI / 2])
-        this.zone("beam", CX, CY, {
-          angle: a,
-          length: 4100,
-          width: 70,
-          at: this.time + 1.05,
-          damage: 35,
-        });
-      if (phase >= 2)
-        for (let i = 0; i < phase; i++)
-          this.zone("circle", p.x + (i - 1) * 110, p.y, {
-            r: 55,
-            at: this.time + 1.3 + i * 0.16,
-            damage: 25,
-          });
-    }
+    bossPattern(this, b, p, n, live);
   }
+
   bot(p, dt) {
     const danger = this.zones.find(
       (z) =>
@@ -1961,6 +1725,53 @@ export class Arena {
       }
     }
   }
+  finishDodgeLesson(p) {
+    if (!p) {
+      this.dodgeLesson = null;
+      return;
+    }
+    p.dodgeTrained = true;
+    this.dodgeLesson = null;
+    this.onDodgeLearned(p);
+  }
+  stepDodgeLesson(realDt) {
+    if (!this.tutorials) return;
+    if (this.dodgeLesson) {
+      const lesson = this.dodgeLesson,
+        p = this.players.get(lesson.target),
+        z = this.zones.find((z) => z.id === lesson.zone);
+      lesson.remaining -= realDt;
+      if (!p || p.dead || p.down || !z || z.done || lesson.remaining <= 0)
+        this.finishDodgeLesson(p);
+      return;
+    }
+    for (const p of this.players.values()) {
+      if (p.bot || p.down || p.dead || p.dodgeTrained) continue;
+      const zone = this.zones.find(
+        (z) =>
+          z.shape === "circle" &&
+          !z.warningOnly &&
+          !z.done &&
+          z.damage > 0 &&
+          (z.realm || 0) === (p.realm || 0) &&
+          z.at - this.time > 0 &&
+          z.at - this.time < 0.3 &&
+          this.time >= (z.lockAt || 0) &&
+          zoneContains(z, p),
+      );
+      if (zone) {
+        p.stamina = Math.max(40, p.stamina);
+        p.dashCd = 0;
+        this.dodgeLesson = {
+          target: p.id,
+          zone: zone.id,
+          remaining: 3.5,
+          scale: 0.06,
+        };
+        break;
+      }
+    }
+  }
   step(dt) {
     if (this.phase === "lobby") return;
     if (this.cinematic) {
@@ -1986,6 +1797,8 @@ export class Arena {
       return;
     }
     if (this.phase !== "playing" || !this.boss) return;
+    this.stepDodgeLesson(dt);
+    if (this.dodgeLesson) dt *= this.dodgeLesson.scale;
     this.time += dt;
     this.battleTime += dt;
     const b = this.boss;
@@ -2024,7 +1837,7 @@ export class Arena {
         "phase",
         {
           title: PHASE_NAMES[b.id][b.phase - 1],
-          subtitle: `STAGE ${b.phase} / ${b.phases}`,
+          subtitle: BOSS_STORIES[b.id].phases[b.phase - 1],
         },
         2.6,
       );
@@ -2134,7 +1947,12 @@ export class Arena {
             q.hp = q.maxHp * 0.5;
             q.inv = 2;
             q.revive = 0;
-            this.emit("revive", { x: q.x, y: q.y, color: KITS[q.kit].color });
+            this.emit("revive", {
+              realm: q.realm || 0,
+              x: q.x,
+              y: q.y,
+              color: KITS[q.kit].color,
+            });
           }
         }
       }
@@ -2177,34 +1995,31 @@ export class Arena {
       if (target) {
         b.angle = Math.atan2(target.y - b.y, target.x - b.x);
         const distance = Math.hypot(target.x - b.x, target.y - b.y),
-          preferred =
-            b.id === "ember"
-              ? 155
-              : b.id === "frost"
-                ? 310
-                : b.id === "storm"
-                  ? 240
-                  : 280,
-          speed =
-            b.id === "ember"
-              ? 180
-              : b.id === "frost"
-                ? 140
-                : b.id === "storm"
-                  ? 235
-                  : 170,
-          side = Math.sin(this.time * 0.7 + b.phase) > 0 ? 1 : -1;
+          movement = {
+            ember: [155, 185, 0.15, 6],
+            frost: [430, 110, 0.4, 3],
+            storm: [350, 235, 1.1, 6],
+            eclipse: [410, 150, 0.65, 4],
+            thorn: [470, 55, 0.08, 2],
+            iron: [235, 125, 0.08, 1.8],
+            tide: [280, 215, 0.95, 3],
+            sand: [480, 155, 0.7, 3],
+          }[b.id],
+          [preferred, speed, strafe, steering] = movement,
+          side =
+            Math.sin(this.time * (b.id === "tide" ? 1.7 : 0.7) + b.phase) > 0
+              ? 1
+              : -1;
         const forward =
-            distance > preferred ? 1 : distance < preferred - 65 ? -0.7 : 0,
-          strafe = b.id === "ember" ? 0.35 : 0.8;
+          distance > preferred ? 1 : distance < preferred - 65 ? -0.7 : 0;
         const vx =
             Math.cos(b.angle) * speed * forward -
             Math.sin(b.angle) * speed * strafe * side,
           vy =
             Math.sin(b.angle) * speed * forward +
             Math.cos(b.angle) * speed * strafe * side;
-        b.vx += (vx - b.vx) * (1 - Math.exp(-5 * dt));
-        b.vy += (vy - b.vy) * (1 - Math.exp(-5 * dt));
+        b.vx += (vx - b.vx) * (1 - Math.exp(-steering * dt));
+        b.vy += (vy - b.vy) * (1 - Math.exp(-steering * dt));
         const slow =
           b.windupUntil > this.time ? 0 : b.frozenUntil > this.time ? 0.35 : 1;
         b.x += b.vx * dt * slow;
@@ -2256,41 +2071,7 @@ export class Arena {
             Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y),
         )[0];
       if (!p) continue;
-      if (
-        Math.hypot(p.x - e.x, p.y - e.y) < 60 &&
-        (e.meleeAt || 0) < this.time
-      ) {
-        this.zone("circle", e.x, e.y, {
-          realm: e.realm || 0,
-          r: 80,
-          at: this.time + 0.6,
-          damage: 20,
-          repeat: true,
-        });
-        e.meleeAt = this.time + 1.8;
-      }
-      const a = Math.atan2(p.y - e.y, p.x - e.x);
-      if (e.type !== "crystal") {
-        e.x += Math.cos(a) * 65 * dt * (e.frozenUntil > this.time ? 0.25 : 1);
-        e.y += Math.sin(a) * 65 * dt * (e.frozenUntil > this.time ? 0.25 : 1);
-      }
-      e.attack -= dt;
-      if (e.attack <= 0) {
-        e.attack = 1.8;
-        this.queueEnemyShot({
-          id: ++this.serial,
-          x: e.x,
-          y: e.y,
-          vx: Math.cos(a) * 180,
-          vy: Math.sin(a) * 180,
-          life: 4,
-          damage: 16,
-          enemy: true,
-          realm: e.realm || 0,
-          kind: b.id,
-          color: spec.color,
-        });
-      }
+      stepMinion(this, e, p, dt);
     }
     this.encounter?.step(this, dt);
     if (this.cinematic) return;
@@ -2332,6 +2113,7 @@ export class Arena {
             this.damage(p, z.damage, z);
         if (z.shape !== "donut") {
           this.scars.push({
+            realm: z.realm || 0,
             x: z.x,
             y: z.y,
             r: z.shape === "beam" ? 60 : z.r,
@@ -2366,6 +2148,7 @@ export class Arena {
           ["meteor", "arcane", "inferno", "ice-spikes", "void"].includes(f.kind)
         ) {
           this.scars.push({
+            realm: f.realm || 0,
             x: f.x,
             y: f.y,
             r: Math.min(f.r, 200),
@@ -2405,6 +2188,10 @@ export class Arena {
       }
     for (const q of this.projectiles) {
       q.life -= dt;
+      if (!q.enemy) {
+        q.travelLeft = (q.travelLeft ?? 900) - Math.hypot(q.vx, q.vy) * dt;
+        if (q.travelLeft <= 0) q.life = 0;
+      }
       if (q.enemy && q.kind === "storm" && Math.hypot(q.vx, q.vy) < 500) {
         q.vx *= 1 + dt * 0.22;
         q.vy *= 1 + dt * 0.22;
@@ -2472,19 +2259,8 @@ export class Arena {
     if (!living.length && this.phase === "playing") {
       this.phase = "lost";
       this.sceneQueue = [];
-      this.cinematic = {
-        id: ++this.serial,
-        kind: "wipe",
-        x: b.x,
-        y: b.y,
-        realm: 0,
-        boss: b.id,
-        color: spec.color,
-        title: "PARTY DEFEATED",
-        subtitle: "Your unlocked movesets are saved.",
-        remaining: 3,
-        duration: 3,
-      };
+      this.cinematic = null;
+      this.dodgeLesson = null;
     }
   }
   snapshot() {
@@ -2500,6 +2276,7 @@ export class Arena {
       campTime: this.campTime,
       ready: this.ready,
       cinematic: this.cinematic,
+      dodgeLesson: this.dodgeLesson,
       boss: this.boss,
       encounter: this.encounter?.summary(this.time),
       deployables: this.deployables || [],

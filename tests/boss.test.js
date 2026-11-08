@@ -18,6 +18,7 @@ const advance = (a, t) => {
 };
 function solo(kit = "swordsman") {
   const a = new Arena({
+    tutorials: false,
     randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
@@ -47,6 +48,7 @@ test("three defaults and eight earned kits have distinct complete movesets", () 
 });
 test("bot filling respects party size and replaces departing players", () => {
   const a = new Arena({
+    tutorials: false,
     randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
@@ -61,6 +63,7 @@ test("bot filling respects party size and replaces departing players", () => {
 });
 test("locked forms and swaps during introductions are rejected", () => {
   const a = new Arena({
+    tutorials: false,
     randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
@@ -133,7 +136,7 @@ test("dash consumes stamina, protects briefly, and does not retrigger while held
   a.step(1 / 60);
   assert.ok(p.x - after < 10);
 });
-test("all eight bosses produce eight attacks, warnings, rings, beams, and adds", () => {
+test("all eight bosses produce eight named choices, warned shots and bounded summons", () => {
   for (let stage = 0; stage < BOSSES.length; stage++) {
     const [a] = solo();
     a.stage = stage;
@@ -151,9 +154,9 @@ test("all eight bosses produce eight attacks, warnings, rings, beams, and adds",
       8,
     );
     assert.ok(a.zones.some((z) => z.shape === "beam"));
-    assert.ok(a.zones.some((z) => z.shape === "donut"));
+    assert.ok(a.zones.every((z) => z.shape !== "donut"));
     assert.equal(a.projectiles.filter((q) => q.enemy).length, 0);
-    assert.ok(a.pendingShots.length >= 12 && a.pendingShots.length <= 24);
+    assert.ok(a.pendingShots.length > 0 && a.pendingShots.length <= 24);
     assert.ok(a.zones.some((z) => z.warningOnly));
     assert.ok(a.adds.length);
   }
@@ -219,6 +222,7 @@ test("safe circles protect players and beam geometry matches warning orientation
 test("defeating a boss awards the moveset once to all party members, then advances with equipped soul", () => {
   const earned = [],
     a = new Arena({
+      tutorials: false,
       randomObjectives: false,
       objectiveDelay: 0,
       cinematics: false,
@@ -267,6 +271,7 @@ test("final soul wins the campaign and ascension increases boss strength", () =>
 });
 test("revives recover a teammate, a total party down ends combat, and cinematics pause timers", () => {
   const a = new Arena({
+    tutorials: false,
     randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
@@ -474,26 +479,34 @@ test("the larger arena allows exploration and bosses actively chase and strafe",
   advance(a, 1);
   assert.ok(p.x > 2500);
 });
-test("multi-player sanctuaries provide safe circles for separated teammates", () => {
-  const a = new Arena({
-    randomObjectives: false,
-    objectiveDelay: 0,
-    cinematics: false,
-    slots: 2,
-    botFill: false,
-  });
-  const p = a.join("a"),
-    q = a.join("b");
-  p.x = 300;
-  p.y = 300;
-  q.x = 3000;
-  q.y = 2000;
-  a.cinematic = null;
-  a.boss.nextAttack = 6;
-  a.bossAttack();
-  const z = a.zones.find((z) => z.shape === "donut");
-  assert.equal(z.safes.length, 2);
-  for (const safe of z.safes) assert.equal(zoneContains(z, safe), false);
+test("boss finishers leave escape space instead of damaging the whole map", () => {
+  for (const boss of BOSSES)
+    for (const attack of [6, 7]) {
+      const a = new Arena({
+        tutorials: false,
+        cinematics: false,
+        objectiveDelay: 0,
+        randomObjectives: false,
+        slots: 1,
+        botFill: false,
+        bosses: [boss.id],
+      });
+      const p = a.join("p");
+      a.encounter.expose(a);
+      a.boss.nextAttack = attack;
+      a.bossAttack();
+      const damaging = a.zones.filter((z) => z.damage > 0);
+      assert.ok(damaging.length > 0, boss.id);
+      assert.ok(damaging.every((z) => z.shape !== "donut"));
+      let safe = 0,
+        total = 0;
+      for (let x = 250; x < 3200; x += 250)
+        for (let y = 250; y < 2200; y += 250) {
+          total++;
+          if (!damaging.some((z) => zoneContains(z, { x, y }))) safe++;
+        }
+      assert.ok(safe / total > 0.35, boss.id + " leaves room to escape");
+    }
 });
 
 test("earned movesets preserve the adventurer body", () => {
@@ -537,7 +550,7 @@ test("lightning misses when the cursor is away from enemies", () => {
 });
 test("long boss encounters expose a named health pool for each stage", () => {
   const [a] = solo();
-  assert.ok(a.boss.maxHp >= 16000);
+  assert.ok(a.boss.maxHp >= 12000 && a.boss.maxHp < 16000);
   a.boss.hp = a.boss.maxHp * 0.5;
   a.step(1 / 60);
   assert.equal(a.boss.phase, 2);
@@ -575,6 +588,7 @@ test("automatic basics respect guard and the inactive input flag", () => {
 
 test("boss pursuit and attacks keep one target despite a closer teammate", () => {
   const a = new Arena({
+    tutorials: false,
     randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
@@ -599,6 +613,7 @@ test("boss pursuit and attacks keep one target despite a closer teammate", () =>
 });
 test("taunts override focus and departed targets are replaced", () => {
   const a = new Arena({
+    tutorials: false,
     randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,

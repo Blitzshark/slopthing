@@ -17,6 +17,7 @@ const advance = (a, t) => {
 };
 function setup(options = {}) {
   const a = new Arena({
+      tutorials: false,
       randomObjectives: false,
       slots: 1,
       botFill: false,
@@ -62,6 +63,7 @@ test("dimension enemies and portals are delayed along with their objective", () 
 });
 test("reviving takes 1.25 seconds with matching progress in shared rules", () => {
   const a = new Arena({
+      tutorials: false,
       randomObjectives: false,
       objectiveDelay: 0,
       slots: 2,

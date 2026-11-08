@@ -88,6 +88,9 @@ test("all eight boss silhouettes, objective models and minion models render safe
     );
   for (const type of [
     "crystal",
+    "ember-guard",
+    "storm-mote",
+    "sand-shade",
     "rift-hound",
     "sporeling",
     "drone",
@@ -156,6 +159,7 @@ test("fallen allies and every cinematic render safely", () => {
       "objective",
       "shield",
       "phase",
+      "transformation",
       "ultimate",
       "victory",
       "wipe",

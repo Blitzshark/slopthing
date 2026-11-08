@@ -1,3 +1,16 @@
+# 15.3.0 — Separate boss identities and uninterrupted combat
+
+- Replace the shared boss armor/mask overlay with eight separate constructions: furnace duelist, floating ice crown, suspended turbine, living doorway, root spider flower, tracked siege engine, chained sea serpent and hourglass wraith.
+- Give every boss eight separate spatial attack patterns, distinct pursuit/animation styles, visible stage changes and themed transformation effects.
+- Give summoned enemies separate silhouettes and movement/firing behavior; redraw valves, drains, relays, anchors, memory locks and clock seals.
+- Add an optional encounter journal with authored lore; phase-change captions reveal the boss's changing state.
+- Keep cinematics exclusively for phases/transformations. Remove entry, objective, shield, ultimate, victory and defeat scenes; boss ultimates have no attack-name announcement.
+- Reduce all boss base health by 25%. Remove arena-wide damage patterns and restrict high-tide damage to marked channels.
+- Add a one-time circle-attack dodge lesson with authoritative slow motion, custom-bind prompts, bounded duration and saved completion.
+- Make bosses immune to player pulls, pushes and position swaps; Exchange blinks beside bosses instead. Bound offensive damage/projectile travel to 900 units and party support to 600 units in the same dimension.
+- Fix missing dimension identifiers on weapon/support events and impact scars; clear transient effects when crossing portals.
+- Add identity, range, boss-displacement, cinematic policy, tutorial persistence, flood-channel and dimension-effect regressions.
+
 # 15.2.0 — Randomized objectives and darker creatures
 
 - Extend objective introductions to 4.2 seconds and full shield-break scenes to 3.4 seconds.

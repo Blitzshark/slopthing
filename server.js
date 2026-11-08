@@ -48,6 +48,7 @@ export function createGameServer({
           : shuffleBosses(),
         cinematics,
         difficulty,
+        onDodgeLearned: (p) => progress.learnDodge(p.profileId),
         onReward: (p, amount) => {
           p.coins = progress.reward(p.profileId, amount);
         },
@@ -62,6 +63,9 @@ export function createGameServer({
     "/": ["index.html", "text/html"],
     "/game.js": ["game.js", "text/javascript"],
     "/boss-shared.js": ["boss-shared.js", "text/javascript"],
+    "/objective-designs.js": ["objective-designs.js", "text/javascript"],
+    "/boss-designs.js": ["boss-designs.js", "text/javascript"],
+    "/boss-lore.js": ["boss-lore.js", "text/javascript"],
     "/boss-art.js": ["boss-art.js", "text/javascript"],
     "/boss-effects.js": ["boss-effects.js", "text/javascript"],
     "/assets/bossfx/spark.png": ["assets/bossfx/spark.png", "image/png"],
@@ -85,7 +89,7 @@ export function createGameServer({
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "15.2.0",
+          version: "15.3.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -180,6 +184,7 @@ export function createGameServer({
     p.moveLoadouts = record.loadouts;
     p.coins = record.coins;
     p.unlimitedCoins = record.unlimitedCoins;
+    p.dodgeTrained = record.dodgeTrained;
     if (
       typeof m.kit === "string" &&
       (DEFAULT_KITS.includes(m.kit) || p.unlocks.includes(m.kit))

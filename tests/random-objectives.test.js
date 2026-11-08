@@ -4,6 +4,7 @@ import { Arena } from "../arena.js";
 import { BOSSES } from "../public/boss-shared.js";
 function setup(id, seed = 42, cinematics = false) {
   const a = new Arena({
+    tutorials: false,
     objectiveDelay: 0,
     slots: 1,
     botFill: false,
@@ -34,7 +35,7 @@ test("objective layouts and requirements vary by seed and always remain in bound
     assert.ok(new Set(layouts).size > 1, b.id);
   }
 });
-test("introductions are longer but collecting crystals or seeds does not pause combat", () => {
+test("collecting items, activating objectives and breaking shields never pause combat", () => {
   {
     const [a, p, e] = setup("eclipse", 42, true);
     p.realm = 1;
@@ -63,17 +64,18 @@ test("introductions are longer but collecting crystals or seeds does not pause c
     e.active = false;
     e.objects = [];
     e.activate(a);
-    assert.ok(a.cinematic.duration >= 4);
+    assert.equal(a.cinematic, null);
     a.cinematic = null;
     e.complete(a, e.objects[0]);
     assert.equal(a.cinematic, null);
     e.expose(a);
-    assert.ok(a.cinematic.duration >= 3);
+    assert.equal(a.cinematic, null);
   }
 });
 test("random dimension routes remain navigable for companions", () => {
   for (const seed of [1, 42, 125]) {
     const a = new Arena({
+      tutorials: false,
       objectiveDelay: 0,
       cinematics: false,
       slots: 4,

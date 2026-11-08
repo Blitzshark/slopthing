@@ -1,3 +1,4 @@
+import { BOSS_STORIES, storyBeat } from "./boss-lore.js";
 import {
   W,
   H,
@@ -280,6 +281,14 @@ function connect() {
     }
     if (m.type === "state" && inGame) {
       const oldPhase = state?.phase;
+      const oldRealm = state?.players.find((p) => p.id === me)?.realm || 0;
+      if (oldRealm !== (m.players.find((p) => p.id === me)?.realm || 0)) {
+        particles = [];
+        rings = [];
+        arcs = [];
+        slashes = [];
+        floats = [];
+      }
       state = m;
       packetAt = performance.now();
       for (const ev of m.events) if (lastEvent && ev.id > lastEvent) effect(ev);
@@ -719,9 +728,11 @@ function updateHud() {
   );
   $("attack-warning").textContent = heavy
     ? `DODGE · ${key("dodgeLeft")} / ${key("dodgeRight")}`
-    : s.attackUntil > s.time
-      ? s.attackName
-      : "";
+    : s.dodgeLesson?.target === me
+      ? `DODGE · ${key("dodgeLeft")} / ${key("dodgeRight")}`
+      : s.attackUntil > s.time
+        ? s.attackName
+        : "";
   $("attack-warning").classList.toggle("heavy", !!heavy);
   const crew = $("crew"),
     crewSignature = s.players.map((q) => q.id + q.name + q.kit).join("|");
@@ -1092,6 +1103,7 @@ function smooth(p, dt) {
 }
 function render(now) {
   const dt = Math.min(0.04, (now - previous) / 1000);
+  const simulationScale = state?.dodgeLesson?.scale || 1;
   previous = now;
   const w = innerWidth,
     h = innerHeight,
@@ -1120,7 +1132,10 @@ function render(now) {
       : 0,
     time =
       s?.time !== undefined
-        ? s.time + (scene ? sceneProgress * scene.duration : 0)
+        ? s.time +
+          (scene
+            ? sceneProgress * scene.duration
+            : Math.min(0.06, (now - packetAt) / 1000) * simulationScale)
         : now / 1000,
     p = s?.players.find((q) => q.id === me),
     viewRealm = scene?.realm ?? p?.realm ?? 0;
@@ -1156,6 +1171,27 @@ function render(now) {
       h: h / scale,
     },
   );
+  if (
+    s?.encounter?.active &&
+    s.encounter.id === "tide" &&
+    !s.encounter.solved &&
+    !viewRealm
+  ) {
+    for (const lane of s.encounter.floodLanes || []) {
+      ctx.fillStyle = s.encounter.tide > 0.8 ? "#4d9aa96a" : "#4d9aa91c";
+      ctx.fillRect(210, lane.y - lane.halfHeight, W - 420, lane.halfHeight * 2);
+      ctx.strokeStyle = "#80c6c777";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([13, 12]);
+      ctx.strokeRect(
+        210,
+        lane.y - lane.halfHeight,
+        W - 420,
+        lane.halfHeight * 2,
+      );
+      ctx.setLineDash([]);
+    }
+  }
   if (s?.encounter?.active && !s.encounter.solved)
     for (const o of s.encounter.objects)
       if (o.realm === viewRealm) art.objective(o, time, key("revive"), p);
@@ -1192,8 +1228,9 @@ function render(now) {
       }
       ctx.restore();
     }
-  for (const scar of viewRealm ? [] : s?.scars || [])
+  for (const scar of s?.scars || [])
     if (
+      (scar.realm || 0) === viewRealm &&
       Math.abs(scar.x - cam.x) <
         w / scale / 2 + (scar.length || scar.r || 200) &&
       Math.abs(scar.y - cam.y) < h / scale / 2 + (scar.r || 200)
@@ -1315,11 +1352,11 @@ function render(now) {
       continue;
     const lag = scene
       ? 0
-      : Math.min(0.06, (performance.now() - packetAt) / 1000);
+      : Math.min(0.06, (performance.now() - packetAt) / 1000) * simulationScale;
     drawProjectile(ctx, art, q, q.x + q.vx * lag, q.y + q.vy * lag, time);
   }
   for (const a of arcs) {
-    a.life -= dt;
+    a.life -= dt * simulationScale;
     ctx.save();
     ctx.globalAlpha = Math.max(0, a.life / a.max);
     ctx.globalCompositeOperation = "lighter";
@@ -1337,7 +1374,7 @@ function render(now) {
   }
   arcs = arcs.filter((a) => a.life > 0);
   for (const r of rings) {
-    r.life -= dt;
+    r.life -= dt * simulationScale;
     if (r.life <= 0) continue;
     const n = 1 - r.life / r.max;
     if (!["pulse", "star", "ward"].includes(r.kind)) {
@@ -1380,7 +1417,7 @@ function render(now) {
   }
   rings = rings.filter((r) => r.life > 0);
   for (const a of slashes) {
-    a.life -= dt;
+    a.life -= dt * simulationScale;
     if (a.life <= 0) continue;
     if (!a.beam) {
       drawMelee(ctx, art, a, 1 - a.life / a.max);
@@ -1403,9 +1440,9 @@ function render(now) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const q of particles) {
-    q.life -= dt;
-    q.x += q.vx * dt;
-    q.y += q.vy * dt;
+    q.life -= dt * simulationScale;
+    q.x += q.vx * dt * simulationScale;
+    q.y += q.vy * dt * simulationScale;
     q.vx *= 0.97;
     q.vy *= 0.97;
     ctx.globalAlpha = Math.max(0, q.life / q.max) * 0.62;
@@ -1417,7 +1454,7 @@ function render(now) {
   ctx.restore();
   particles = particles.filter((q) => q.life > 0);
   for (const f of floats) {
-    f.life -= dt;
+    f.life -= dt * simulationScale;
     f.y -= 35 * dt;
     ctx.globalAlpha = Math.max(0, f.life / 0.55);
     art.text(f.text, f.x, f.y, 15, "#fff0e5");
@@ -1566,7 +1603,8 @@ function render(now) {
   if (s?.cinematic) {
     const c = s.cinematic,
       alpha = Math.min(1, (c.duration - c.remaining) * 5, c.remaining * 5),
-      bar = Math.min(90, h * 0.13);
+      bar = Math.min(90, h * 0.13),
+      beat = storyBeat(c, sceneProgress);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#090e1af8";
@@ -1579,14 +1617,63 @@ function render(now) {
     ctx.fillStyle = shade;
     ctx.fillRect(0, captionY - 65, w, 120);
     art.text(
-      c.title.toUpperCase(),
+      beat.title.toUpperCase(),
       w / 2,
       captionY,
       Math.min(38, w / 24),
       c.color || "#efcce9",
       "Georgia",
     );
-    art.text(c.subtitle, w / 2, captionY + 29, Math.min(13, w / 40), "#bdb4cf");
+    ctx.font = `${Math.min(15, w / 40)}px Arial`;
+    const words = (beat.subtitle || "").split(" "),
+      lines = [];
+    let caption = "";
+    for (const word of words) {
+      const next = caption ? caption + " " + word : word;
+      if (ctx.measureText(next).width > Math.min(w - 44, 760) && caption) {
+        lines.push(caption);
+        caption = word;
+      } else caption = next;
+    }
+    if (caption) lines.push(caption);
+    lines.forEach((line, i) =>
+      art.text(
+        line,
+        w / 2,
+        captionY + 29 + i * 20,
+        Math.min(15, w / 40),
+        "#d4cedd",
+      ),
+    );
+    if (c.beats)
+      art.text(
+        `${(beat.index || 0) + 1} / ${c.beats.length}`,
+        w / 2,
+        bar - 18,
+        11,
+        "#8d8d9b",
+      );
+    if (c.reward) art.text(c.reward, w / 2, bar - 18, 12, c.color);
+    ctx.restore();
+  }
+  if (s?.dodgeLesson?.target === me) {
+    ctx.save();
+    ctx.fillStyle = "#0a1022e8";
+    ctx.fillRect(w / 2 - 170, h * 0.27 - 27, 340, 75);
+    art.text(
+      `${key("dodgeLeft")} / ${key("dodgeRight")}  ·  DODGE`,
+      w / 2,
+      h * 0.27,
+      21,
+      "#ffe7c0",
+    );
+    art.text(
+      "Dodge out before the red circle closes.",
+      w / 2,
+      h * 0.27 + 25,
+      13,
+      "#d5ccd1",
+    );
     ctx.restore();
   }
   if (now > toastUntil) $("toast").textContent = "";
@@ -1686,6 +1773,27 @@ function renderBossBuilder(root, queue, editable, onChange) {
     list.append(row);
   });
   root.append(list);
+  const journal = document.createElement("details");
+  journal.className = "boss-journal";
+  const heading = document.createElement("summary");
+  heading.textContent = "Encounter journal";
+  journal.append(heading);
+  for (const id of queue) {
+    const story = BOSS_STORIES[id],
+      entry = document.createElement("section"),
+      title = document.createElement("h4"),
+      body = document.createElement("p"),
+      mechanic = document.createElement("p");
+    title.textContent = KITS[id].name + " · " + story.epithet;
+    body.textContent = story.beats
+      .slice(0, 2)
+      .map((beat) => beat[1])
+      .join(" ");
+    mechanic.textContent = story.objective;
+    entry.append(title, body, mechanic);
+    journal.append(entry);
+  }
+  root.append(journal);
 }
 function renderCreateBosses() {
   $("create-boss-summary").textContent =

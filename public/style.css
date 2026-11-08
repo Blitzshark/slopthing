@@ -1543,3 +1543,28 @@ body.cinematic #attack-warning {
   font-size: 9px;
   margin-top: 5px;
 }
+
+.boss-journal {
+  margin-top: 12px;
+  border-top: 1px solid #39404c;
+  padding-top: 10px;
+  color: #c3c5cb;
+  font-size: 12px;
+}
+.boss-journal summary {
+  cursor: pointer;
+  color: #e5d5ad;
+}
+.boss-journal section {
+  padding: 7px 0;
+  border-bottom: 1px solid #2c3441;
+}
+.boss-journal h4 {
+  margin: 6px 0;
+  color: #d6cbb4;
+  font-size: 12px;
+}
+.boss-journal p {
+  margin: 5px 0;
+  line-height: 1.5;
+}

@@ -17,6 +17,7 @@ const advance = (a, t) => {
 };
 function arena(options = {}) {
   const a = new Arena({
+      tutorials: false,
       randomObjectives: false,
       objectiveDelay: 0,
       slots: 1,
@@ -125,8 +126,8 @@ test("shared cinematics freeze simulation and clear player input", () => {
     enemy: true,
     damage: 20,
   });
-  a.startScene("objective", { title: "RELAY CHARGED" }, 0.7);
-  a.startScene("shield", { title: "SHIELD BROKEN" }, 0.9);
+  a.startScene("phase", { title: "TRANSFORMATION" }, 0.7);
+  a.startScene("transformation", { title: "SECOND FORM" }, 0.9);
   p.input.right = true;
   a.damage(p, 50);
   a.hit(a.boss, 100, p.id);
@@ -135,12 +136,12 @@ test("shared cinematics freeze simulation and clear player input", () => {
   assert.equal(p.hp, hp);
   assert.equal(a.boss.hp, bhp);
   assert.equal(a.projectiles[0].x, 500);
-  assert.equal(a.cinematic.kind, "shield");
+  assert.equal(a.cinematic.kind, "transformation");
   advance(a, 0.6);
   assert.ok(a.time > time);
   assert.equal(p.input.right, false);
 });
-test("objectives, new stages and first ultimate in each stage trigger scenes", () => {
+test("only new stages and transformations trigger cinematics", () => {
   const [a] = arena({ cinematics: true });
   a.cinematic = null;
   a.sceneQueue = [];
@@ -149,7 +150,7 @@ test("objectives, new stages and first ultimate in each stage trigger scenes", (
   a.encounter.active = false;
   a.encounter.objects = [];
   a.encounter.activate(a);
-  assert.equal(a.cinematic.kind, "objective");
+  assert.equal(a.cinematic, null);
   a.cinematic = null;
   a.sceneQueue = [];
   a.boss.hp = a.boss.maxHp * 0.5;
@@ -158,7 +159,7 @@ test("objectives, new stages and first ultimate in each stage trigger scenes", (
   a.cinematic = null;
   a.boss.nextAttack = 7;
   a.bossAttack();
-  assert.equal(a.cinematic.kind, "ultimate");
+  assert.equal(a.cinematic, null);
   a.cinematic = null;
   a.boss.nextAttack = 7;
   a.bossAttack();

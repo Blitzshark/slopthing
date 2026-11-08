@@ -1,3 +1,4 @@
+import { MINION_TYPES } from "./boss-patterns.js";
 import {
   CX,
   CY,
@@ -35,6 +36,13 @@ export class Encounter {
     this.order = 0;
     this.banked = 0;
     this.tide = 0;
+    this.floodLanes =
+      this.id === "tide"
+        ? [
+            { y: CY - 460, halfHeight: 90 },
+            { y: CY + 460, halfHeight: 90 },
+          ]
+        : [];
     this.nextHazard = 0;
     this.active = false;
     this.activateAt = a.time + (a.objectiveDelay ?? 10);
@@ -47,17 +55,6 @@ export class Encounter {
     this.started = a.time;
     this.setup(a);
     a.boss.waitingForObjective = false;
-    if (announce)
-      a.startScene(
-        "objective",
-        {
-          title: OBJECTIVE_TITLES[this.id],
-          subtitle: "Objectives are now active.",
-          x: this.objects.find((o) => o.realm === 0)?.x || a.boss.x,
-          y: this.objects.find((o) => o.realm === 0)?.y || a.boss.y,
-        },
-        4.2,
-      );
   }
   positions(a, count, realm = false) {
     const result = [],
@@ -289,14 +286,7 @@ export class Encounter {
           x: CX + (i ? 300 : -300),
           y: CY - 200,
           realm: 0,
-          type:
-            this.id === "frost"
-              ? "crystal"
-              : this.id === "thorn"
-                ? "sporeling"
-                : this.id === "iron"
-                  ? "drone"
-                  : "rift-hound",
+          type: MINION_TYPES[this.id],
           hp: 150,
           maxHp: 150,
           attack: 2 + i,
@@ -328,16 +318,6 @@ export class Encounter {
       }
       p.carried = 0;
     }
-    a.startScene(
-      "shield",
-      {
-        title: "SHIELD BROKEN",
-        subtitle: "The boss is exposed.",
-        x: a.boss.x,
-        y: a.boss.y,
-      },
-      3.4,
-    );
     a.emit("shieldbreak", {
       x: a.boss.x,
       y: a.boss.y,
@@ -511,7 +491,14 @@ export class Encounter {
         a.damage(p, 4, { x: p.x, y: p.y, kind: "seed" });
         p.seedBurnAt = a.time + 1;
       }
-      if (this.id === "tide" && this.tide > 0.8 && (p.floodAt || 0) < a.time) {
+      if (
+        this.id === "tide" &&
+        this.tide > 0.8 &&
+        this.floodLanes.some(
+          (lane) => Math.abs(p.y - lane.y) < lane.halfHeight,
+        ) &&
+        (p.floodAt || 0) < a.time
+      ) {
         a.damage(p, 10, { x: p.x, y: p.y, kind: "flood" });
         p.floodAt = a.time + 1.5;
       }
@@ -532,13 +519,13 @@ export class Encounter {
   summary(time = this.started) {
     const instructions = {
       ember: "Hold F at each furnace vent to cool the armor.",
-      frost: "Shoot the glowing crystal. Break the three locks in order.",
+      frost: "Shoot the lit memory lock. Follow the revealed rune order.",
       storm: "Stand on the lit relay until it charges. Follow the circuit.",
       eclipse:
         "F: enter a portal. Collect the marked crystals in each dimension and return them.",
       thorn: "F: take a burning seed, then deliver it to a root heart.",
       iron: "Stand behind an anchor and bait the boss charge into it.",
-      tide: "Hold F at drains during low tide. Floodwater deals damage.",
+      tide: "Hold F at drains during low tide. Avoid the marked flood channels at high tide.",
       sand: "Shoot the real seal while its gold mark is revealed.",
     };
     return {

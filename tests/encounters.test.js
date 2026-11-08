@@ -4,6 +4,7 @@ import { Arena } from "../arena.js";
 import { BOSSES, KITS, cleanInput } from "../public/boss-shared.js";
 function setup(id) {
   const a = new Arena({
+    tutorials: false,
     randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
@@ -51,9 +52,15 @@ test("fire vents require held interaction, then expose the knight", () => {
 });
 test("frost locks only break in order", () => {
   const [a, p, e] = setup("frost");
+  p.x = e.objects[2].x;
+  p.y = e.objects[2].y;
   a.hit(e.objects[2], 1000, p.id);
   assert.equal(e.objects[2].done, false);
-  for (const o of e.objects) a.hit(o, 1000, p.id);
+  for (const o of e.objects) {
+    p.x = o.x;
+    p.y = o.y;
+    a.hit(o, 1000, p.id);
+  }
   assert.ok(e.solved);
 });
 test("storm circuit requires charging relays in order", () => {
@@ -260,6 +267,7 @@ test("shields decay instead of indefinitely hiding player damage", () => {
 test("companions can complete every objective without player puzzle input", () => {
   for (let stage = 0; stage < BOSSES.length; stage++) {
     const a = new Arena({
+      tutorials: false,
       randomObjectives: false,
       objectiveDelay: 0,
       cinematics: false,

@@ -4,6 +4,7 @@ import { Arena } from "../arena.js";
 import { BOSSES, KITS, cleanInput } from "../public/boss-shared.js";
 function setup(id) {
   const a = new Arena({
+    randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
     slots: 1,
@@ -259,6 +260,7 @@ test("shields decay instead of indefinitely hiding player damage", () => {
 test("companions can complete every objective without player puzzle input", () => {
   for (let stage = 0; stage < BOSSES.length; stage++) {
     const a = new Arena({
+      randomObjectives: false,
       objectiveDelay: 0,
       cinematics: false,
       slots: 4,

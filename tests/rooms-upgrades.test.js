@@ -17,6 +17,7 @@ const advance = (a, t) => {
 };
 function arena(options = {}) {
   const a = new Arena({
+      randomObjectives: false,
       objectiveDelay: 0,
       slots: 1,
       botFill: false,
@@ -145,7 +146,9 @@ test("objectives, new stages and first ultimate in each stage trigger scenes", (
   a.sceneQueue = [];
   a.encounter.solved = false;
   a.boss.shielded = true;
-  a.encounter.complete(a, a.encounter.objects[0]);
+  a.encounter.active = false;
+  a.encounter.objects = [];
+  a.encounter.activate(a);
   assert.equal(a.cinematic.kind, "objective");
   a.cinematic = null;
   a.sceneQueue = [];

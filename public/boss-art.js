@@ -1,4 +1,13 @@
-import { W, H, CX, CY, KITS, BOSSES, ARENAS } from "./boss-shared.js";
+import {
+  W,
+  H,
+  CX,
+  CY,
+  KITS,
+  BOSSES,
+  ARENAS,
+  BOSS_PALETTES,
+} from "./boss-shared.js";
 const TAU = Math.PI * 2;
 export function createArt(c) {
   let floorCache = null;
@@ -1129,6 +1138,164 @@ export function createArt(c) {
       line(side * 33, 5, side * 30, 20, "#090d1b66", 4);
       ellipse(side * 33, -27, 3, 3, metal);
     }
+    const pal = BOSS_PALETTES[b.id];
+    // Layered carapace, reinforced joints, asymmetric spines and recessed eye sockets.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const x = side * (37 + i * 5),
+          y = -54 + i * 20;
+        polygon(
+          [
+            [x, y - 12],
+            [x + side * 32, y - 22],
+            [x + side * 18, y + 9],
+            [x - side * 5, y + 15],
+          ],
+          i % 2 ? pal.plate : pal.dark,
+          pal.edge,
+        );
+        polygon(
+          [
+            [x + side * 20, y - 14],
+            [x + side * (43 + i * 3), y - 39],
+            [x + side * 32, y + 3],
+          ],
+          pal.bone,
+          pal.dark,
+        );
+      }
+      for (let i = 0; i < 4; i++) {
+        const y = -36 + i * 18;
+        polygon(
+          [
+            [side * 3, y],
+            [side * 30, y - 9],
+            [side * 36, y + 2],
+            [side * 6, y + 11],
+          ],
+          i % 2 ? pal.dark : pal.plate,
+          pal.edge,
+        );
+      }
+      line(side * 39, -42, side * 61, 17, pal.dark, 6);
+      for (let i = 0; i < 5; i++)
+        ellipse(side * (42 + i * 3), -31 + i * 11, 2.5, 3, pal.bone);
+    }
+    // Each face retains a different silhouette rather than sharing a single mask.
+    const faceY =
+      b.id === "thorn"
+        ? -63
+        : b.id === "tide"
+          ? -44
+          : b.id === "sand"
+            ? -70
+            : b.id === "storm"
+              ? -50
+              : -76;
+    polygon(
+      [
+        [-22, faceY - 19],
+        [0, faceY - 30],
+        [22, faceY - 19],
+        [18, faceY + 15],
+        [0, faceY + 26],
+        [-18, faceY + 15],
+      ],
+      pal.dark,
+      pal.edge,
+    );
+    for (const side of [-1, 1]) {
+      polygon(
+        [
+          [side * 3, faceY - 8],
+          [side * 19, faceY - 14],
+          [side * 16, faceY - 2],
+          [side * 5, faceY + 1],
+        ],
+        pal.core,
+      );
+      polygon(
+        [
+          [side * 20, faceY - 18],
+          [side * (b.id === "sand" ? 48 : 38), faceY - 58],
+          [side * 29, faceY + 2],
+        ],
+        pal.plate,
+        pal.bone,
+      );
+    }
+    polygon(
+      [
+        [-14, faceY + 7],
+        [0, faceY + 11],
+        [14, faceY + 7],
+        [9, faceY + 21],
+        [-9, faceY + 21],
+      ],
+      "#090e18",
+    );
+    for (let i = 0; i < 5; i++)
+      polygon(
+        [
+          [-12 + i * 5, faceY + 8],
+          [-9 + i * 5, faceY + 17],
+          [-6 + i * 5, faceY + 8],
+        ],
+        pal.bone,
+      );
+    if (b.id === "tide" || b.id === "thorn")
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU,
+          x = Math.cos(a) * 82,
+          y = Math.sin(a) * 55 + 30;
+        c.strokeStyle = pal.dark;
+        c.lineWidth = 9;
+        c.beginPath();
+        c.moveTo(x * 0.5, y * 0.5);
+        c.bezierCurveTo(
+          x * 1.4,
+          y - 40,
+          x * 1.5,
+          y + 35,
+          x * 1.2 + Math.sin(time * 2 + i) * 6,
+          y + 55,
+        );
+        c.stroke();
+        polygon(
+          [
+            [x * 1.2 - 5, y + 49],
+            [x * 1.2 + 7, y + 70],
+            [x * 1.2 + 6, y + 44],
+          ],
+          pal.bone,
+        );
+      }
+    if (b.id === "storm" || b.id === "iron")
+      for (let i = 0; i < 3; i++) {
+        polygon(
+          [
+            [-16 + i * 16, -7],
+            [i * 16, -17],
+            [12 + i * 16, 1],
+            [-8 + i * 16, 10],
+          ],
+          pal.plate,
+          pal.edge,
+        );
+        ellipse(-5 + i * 16, -2, 4, 5, pal.core);
+      }
+    if (b.id === "eclipse" || b.id === "sand")
+      for (const side of [-1, 1])
+        for (let i = 0; i < 4; i++)
+          polygon(
+            [
+              [side * (27 + i * 9), -25 + i * 8],
+              [side * (95 + i * 12), -65 + i * 27],
+              [side * (65 + i * 11), 40 + i * 15],
+            ],
+            i % 2 ? pal.dark : pal.plate,
+            pal.edge,
+          );
     if (b.phase > 1) {
       line(-9, -13, 8, -3, color, 2);
       line(8, -3, -3, 14, color, 2);
@@ -1140,13 +1307,13 @@ export function createArt(c) {
         0,
         Math.min(1, 1 - (z.at - time) / (z.warn || 1)),
       ),
-      color = z.dodgeOnly ? "#ff6679" : "#ffc88c";
+      color = z.dodgeOnly ? "#ff6679" : z.color || "#ffc88c";
     c.save();
     c.fillStyle = z.dodgeOnly
       ? "#e43b5733"
       : z.warningOnly
         ? "#e7a15c12"
-        : "#d8776930";
+        : (z.color || "#d87769") + "30";
     c.strokeStyle = color;
     c.lineWidth = z.dodgeOnly ? 4 : 2.5;
     if (z.shape === "donut") {
@@ -1378,7 +1545,9 @@ export function createArt(c) {
         -Math.PI / 2 +
           Math.min(
             1,
-            o.progress / (o.kind === "drain" ? 4 : o.kind === "vent" ? 1.8 : 2),
+            o.progress /
+              (o.workRequired ||
+                (o.kind === "drain" ? 4 : o.kind === "vent" ? 1.8 : 2)),
           ) *
             TAU,
       );
@@ -1519,10 +1688,95 @@ export function createArt(c) {
         color,
       );
     }
+    const organic = ["rift-hound", "sporeling", "reef-guard"].includes(e.type);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const x = side * (17 + i * 3),
+          y = -19 + i * 13;
+        polygon(
+          [
+            [x, y - 6],
+            [x + side * 16, y - 10],
+            [x + side * 12, y + 8],
+            [x, y + 10],
+          ],
+          organic ? "#394c50" : "#4e525e",
+          "#879394",
+        );
+        polygon(
+          [
+            [x + side * 8, y - 8],
+            [x + side * 22, y - 21],
+            [x + side * 14, y + 1],
+          ],
+          "#bcc0ac",
+          "#29313f",
+        );
+      }
+      ellipse(side * 7, -28, 5, 7, "#141b2a");
+      line(side * 5, -28, side * 10, -30, color, 2);
+      line(side * 13, 10, side * 19, 25, "#202a38", 4);
+      for (let i = 0; i < 3; i++)
+        line(side * 19, 25, side * (22 + i * 4), 32 - i * 2, "#c1c0ae", 2);
+    }
+    for (let i = 0; i < 4; i++)
+      line(-10, -7 + i * 6, 10, -9 + i * 6, i % 2 ? "#b0aa9b" : "#202936", 2);
+    polygon(
+      [
+        [-8, -20],
+        [0, -15],
+        [8, -20],
+        [4, -8],
+        [-4, -8],
+      ],
+      "#111823",
+    );
+    for (let i = 0; i < 3; i++)
+      polygon(
+        [
+          [-7 + i * 5, -18],
+          [-4 + i * 5, -11],
+          [-1 + i * 5, -18],
+        ],
+        "#d0c6ae",
+      );
     c.fillStyle = "#111827";
     c.fillRect(-22, 38, 44, 4);
     c.fillStyle = color;
     c.fillRect(-22, 38, (44 * e.hp) / e.maxHp, 4);
+    c.restore();
+  }
+  function carrier(p, time) {
+    if (!p.carried || p.down || p.dead) return;
+    c.save();
+    c.translate(p.x, p.y);
+    const color = p.carrierKind === "seed" ? "#ffc47a" : "#b4e9ee";
+    c.strokeStyle = color + "bb";
+    c.lineWidth = 2;
+    c.setLineDash([5, 5]);
+    c.beginPath();
+    c.ellipse(0, 13, 32, 13, 0, 0, TAU);
+    c.stroke();
+    c.setLineDash([]);
+    const lift = Math.sin(time * 3) * 3;
+    polygon(
+      [
+        [-8, -91 + lift],
+        [0, -105 + lift],
+        [8, -91 + lift],
+        [0, -80 + lift],
+      ],
+      color,
+      "#233846",
+    );
+    line(0, -78, 0, -65, color + "88", 2);
+    text(
+      p.carrierKind === "seed" ? "SEED CARRIER" : "CRYSTALS × " + p.carried,
+      0,
+      -116 + lift,
+      10,
+      color,
+    );
     c.restore();
   }
   function cinematic(scene, p) {
@@ -1641,6 +1895,7 @@ export function createArt(c) {
   return {
     floor,
     cinematic,
+    carrier,
     objective,
     minion,
     player,

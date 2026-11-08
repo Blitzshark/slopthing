@@ -883,3 +883,66 @@ export const OBJECTIVE_TITLES = {
   tide: "DRAIN THE FLOOD",
   sand: "FIND THE REAL SEAL",
 };
+
+export const BOSS_PALETTES = {
+  ember: {
+    dark: "#231c26",
+    plate: "#493039",
+    edge: "#ad645a",
+    core: "#ff654a",
+    bone: "#e3c5a0",
+  },
+  frost: {
+    dark: "#182536",
+    plate: "#37516a",
+    edge: "#82acbd",
+    core: "#a9efff",
+    bone: "#d8edf0",
+  },
+  storm: {
+    dark: "#232332",
+    plate: "#444655",
+    edge: "#837b99",
+    core: "#c9f575",
+    bone: "#c9d3bf",
+  },
+  eclipse: {
+    dark: "#211b32",
+    plate: "#46334f",
+    edge: "#9674b1",
+    core: "#e47ce8",
+    bone: "#ddd0d9",
+  },
+  thorn: {
+    dark: "#202b23",
+    plate: "#45533a",
+    edge: "#897359",
+    core: "#c0d879",
+    bone: "#d0bda0",
+  },
+  iron: {
+    dark: "#27262b",
+    plate: "#555053",
+    edge: "#a48b6f",
+    core: "#ff9c58",
+    bone: "#c6b59d",
+  },
+  tide: {
+    dark: "#162a37",
+    plate: "#30515d",
+    edge: "#6c9695",
+    core: "#6ae5d6",
+    bone: "#c6d7c3",
+  },
+  sand: {
+    dark: "#292631",
+    plate: "#61523f",
+    edge: "#b49b70",
+    core: "#f0cf83",
+    bone: "#dfd1ab",
+  },
+};
+for (const b of BOSSES) {
+  b.color = BOSS_PALETTES[b.id].core;
+  KITS[b.id].color = b.color;
+}

@@ -85,7 +85,7 @@ export function createGameServer({
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "15.1.0",
+          version: "15.2.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );

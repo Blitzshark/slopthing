@@ -14,6 +14,22 @@ export class Encounter {
     this.solved = false;
     this.count = 0;
     this.required = this.id === "eclipse" ? 4 : this.id === "sand" ? 1 : 3;
+    this.randomized = a.randomObjectives !== false;
+    this.roll = this.randomized ? a.random() : 0;
+    this.challenge =
+      this.roll > 0.78 ? "Extreme" : this.roll > 0.38 ? "Hard" : "Standard";
+    this.workScale = this.randomized
+      ? this.challenge === "Extreme"
+        ? 1.65
+        : this.challenge === "Hard"
+          ? 1.3
+          : 1
+      : 1;
+    this.crystalsPerRealm = this.randomized
+      ? 2 + Math.floor(a.random() * 2)
+      : 2;
+    this.revealWindow =
+      this.challenge === "Extreme" ? 1.5 : this.challenge === "Hard" ? 2 : 2.5;
     this.objects = [];
     this.started = a.time;
     this.order = 0;
@@ -40,8 +56,106 @@ export class Encounter {
           x: this.objects.find((o) => o.realm === 0)?.x || a.boss.x,
           y: this.objects.find((o) => o.realm === 0)?.y || a.boss.y,
         },
-        1.1,
+        4.2,
       );
+  }
+  positions(a, count, realm = false) {
+    const result = [],
+      blocked = realm
+        ? [
+            { x: 1050, y: 1000, r: 190 },
+            { x: 1800, y: 1450, r: 190 },
+            { x: 2400, y: 800, r: 190 },
+          ]
+        : [];
+    for (let tries = 0; result.length < count && tries < 500; tries++) {
+      const p = {
+        x: Math.round(450 + a.random() * 2500),
+        y: Math.round(400 + a.random() * 1550),
+      };
+      if (
+        Math.hypot(p.x - CX, p.y - CY) < 350 ||
+        result.some((q) => distance(p, q) < 400) ||
+        blocked.some((q) => distance(p, q) < q.r + 120)
+      )
+        continue;
+      // Keep tasks off damaging terrain and leave space around their interaction area.
+      if (
+        !realm &&
+        this.id === "ember" &&
+        [
+          { x: CX - 620, y: CY - 260 },
+          { x: CX + 620, y: CY + 260 },
+        ].some((q) => distance(p, q) < 310)
+      )
+        continue;
+      result.push(p);
+    }
+    return result;
+  }
+  navigate(p, goal) {
+    const obstacles = this.objects.filter(
+      (o) => o.kind === "obstacle" && o.realm === (p.realm || 0),
+    );
+    if (!obstacles.length) return goal;
+    const clear = (from, to) => {
+      const dx = to.x - from.x,
+        dy = to.y - from.y,
+        dd = dx * dx + dy * dy || 1;
+      return !obstacles.some((o) => {
+        const t = clamp(((o.x - from.x) * dx + (o.y - from.y) * dy) / dd, 0, 1);
+        return (
+          Math.hypot(o.x - from.x - dx * t, o.y - from.y - dy * t) < o.r + 40
+        );
+      });
+    };
+    if (clear(p, goal)) {
+      p.objectivePath = null;
+      return goal;
+    }
+    const key = (p.realm || 0) + ":" + (goal.id || goal.x + ":" + goal.y);
+    if (p.objectivePath?.key === key) {
+      while (
+        p.objectivePath.points.length &&
+        distance(p, p.objectivePath.points[0]) < 65
+      )
+        p.objectivePath.points.shift();
+      if (p.objectivePath.points.length) return p.objectivePath.points[0];
+    }
+    const nodes = [];
+    for (let x = 260; x <= 3140; x += 180)
+      for (let y = 260; y <= 2240; y += 180)
+        if (!obstacles.some((o) => distance({ x, y }, o) < o.r + 50))
+          nodes.push({ x, y });
+    const nearest = (point) =>
+      nodes
+        .map((n, i) => ({ i, d: distance(n, point) }))
+        .filter((n) => clear(point, nodes[n.i]))
+        .sort((a, b) => a.d - b.d)[0]?.i;
+    const start = nearest(p),
+      end = nearest(goal);
+    if (start === undefined || end === undefined) return goal;
+    const queue = [start],
+      prev = new Map([[start, -1]]);
+    for (let head = 0; head < queue.length && !prev.has(end); head++) {
+      const index = queue[head],
+        node = nodes[index];
+      for (let j = 0; j < nodes.length; j++)
+        if (
+          !prev.has(j) &&
+          distance(node, nodes[j]) <= 255 &&
+          clear(node, nodes[j])
+        ) {
+          prev.set(j, index);
+          queue.push(j);
+        }
+    }
+    if (!prev.has(end)) return goal;
+    const path = [];
+    for (let at = end; at !== -1; at = prev.get(at)) path.unshift(nodes[at]);
+    path.push({ x: goal.x, y: goal.y });
+    p.objectivePath = { key, points: path };
+    return path[0];
   }
   object(kind, x, y, extra = {}) {
     const o = {
@@ -75,29 +189,43 @@ export class Encounter {
     return o;
   }
   setup(a) {
-    const points = [
-      { x: CX - 600, y: CY + 160 },
-      { x: CX + 600, y: CY + 160 },
-      { x: CX, y: CY - 650 },
-    ];
+    const points = this.randomized
+      ? this.positions(
+          a,
+          this.id === "sand"
+            ? 4 + Math.floor(a.random() * 2)
+            : 3 + Math.floor(a.random() * 3),
+        )
+      : [
+          { x: CX - 600, y: CY + 160 },
+          { x: CX + 600, y: CY + 160 },
+          { x: CX, y: CY - 650 },
+        ];
+    this.required = points.length;
     if (this.id === "ember")
       points.forEach((p) => this.object("vent", p.x, p.y));
     if (this.id === "frost")
       points.forEach((p, i) =>
-        this.object("ice-lock", p.x, p.y, { hp: 180, maxHp: 180, order: i }),
+        this.object("ice-lock", p.x, p.y, {
+          hp: Math.round(180 * this.workScale),
+          maxHp: Math.round(180 * this.workScale),
+          order: i,
+        }),
       );
     if (this.id === "storm")
       points.forEach((p, i) => this.object("relay", p.x, p.y, { order: i }));
     if (this.id === "eclipse") {
-      this.required = 4;
+      this.required = this.crystalsPerRealm * 2;
       this.object("portal", CX - 500, CY + 300, { to: 1 });
       this.object("portal", CX + 500, CY + 300, { to: 2 });
       for (const realm of [1, 2]) {
         this.object("portal", 470, CY, { realm, to: 0 });
-        for (const p of [
-          { x: 1300, y: 650 },
-          { x: 2550, y: 1700 },
-        ])
+        for (const p of this.randomized
+          ? this.positions(a, this.crystalsPerRealm, true)
+          : [
+              { x: 1300, y: 650 },
+              { x: 2550, y: 1700 },
+            ])
           this.object("rift-crystal", p.x, p.y, { realm });
         for (const p of [
           { x: 1700, y: 900 },
@@ -129,38 +257,56 @@ export class Encounter {
     if (this.id === "tide")
       points.forEach((p) => this.object("drain", p.x, p.y));
     if (this.id === "sand") {
-      this.required = 1;
-      this.real = (a.boss.phase - 1) % 3;
+      this.required = this.randomized
+        ? this.challenge === "Extreme"
+          ? 3
+          : this.challenge === "Hard"
+            ? 2
+            : 1
+        : 1;
+      this.real = this.randomized
+        ? Math.floor(a.random() * points.length)
+        : (a.boss.phase - 1) % 3;
       points.forEach((p, i) =>
-        this.object("seal", p.x, p.y, { hp: 210, maxHp: 210, order: i }),
+        this.object("seal", p.x, p.y, {
+          hp: Math.round(210 * this.workScale),
+          maxHp: Math.round(210 * this.workScale),
+          order: i,
+        }),
       );
     }
+    for (const o of this.objects)
+      o.workRequired =
+        ({ vent: 1.8, relay: 2, drain: 4 }[o.kind] || 1) * this.workScale;
+    if (this.randomized && this.challenge !== "Standard")
+      for (
+        let i = 0;
+        i < (this.challenge === "Extreme" ? 2 : 1) && a.adds.length < 6;
+        i++
+      )
+        a.adds.push({
+          id: "sentinel" + a.serial++ + "-" + i,
+          x: CX + (i ? 300 : -300),
+          y: CY - 200,
+          realm: 0,
+          type:
+            this.id === "frost"
+              ? "crystal"
+              : this.id === "thorn"
+                ? "sporeling"
+                : this.id === "iron"
+                  ? "drone"
+                  : "rift-hound",
+          hp: 150,
+          maxHp: 150,
+          attack: 2 + i,
+        });
     a.boss.shielded = true;
   }
   complete(a, o) {
     if (!this.active || o.done) return;
     o.done = true;
     this.count++;
-    a.startScene(
-      "objective",
-      {
-        title:
-          {
-            vent: "VENT CLOSED",
-            "ice-lock": "CRYSTAL LOCK BROKEN",
-            relay: "RELAY CHARGED",
-            "root-heart": "ROOT DESTROYED",
-            anchor: "ANCHOR BROKEN",
-            drain: "DRAIN OPEN",
-            seal: "TRUE SEAL BROKEN",
-          }[o.kind] || "OBJECTIVE COMPLETE",
-        subtitle: `${this.count} / ${this.required}`,
-        x: o.x,
-        y: o.y,
-        realm: o.realm,
-      },
-      1.1,
-    );
     a.emit("objective", {
       x: o.x,
       y: o.y,
@@ -190,7 +336,7 @@ export class Encounter {
         x: a.boss.x,
         y: a.boss.y,
       },
-      2.1,
+      3.4,
     );
     a.emit("shieldbreak", {
       x: a.boss.x,
@@ -211,12 +357,16 @@ export class Encounter {
       (o.kind === "ice-lock" && o.order === this.order) ||
       (o.kind === "seal" &&
         o.order === this.real &&
-        (a.time - this.started) % 7 < 2.5)
+        (a.time - this.started) % 7 < this.revealWindow)
     ) {
       o.hp = Math.max(0, o.hp - n);
       if (!o.hp) {
         this.complete(a, o);
         this.order++;
+        if (o.kind === "seal") {
+          const next = this.objects.find((o) => o.kind === "seal" && !o.done);
+          if (next) this.real = next.order;
+        }
       }
     } else if (o.kind === "seal")
       a.zone("circle", p.x, p.y, {
@@ -290,7 +440,8 @@ export class Encounter {
         (o.kind === "ice-lock" || o.kind === "relay"
           ? o.order === this.order
           : o.kind === "seal"
-            ? o.order === this.real && (a.time - this.started) % 7 < 2.5
+            ? o.order === this.real &&
+              (a.time - this.started) % 7 < this.revealWindow
             : true);
     }
     for (const p of a.players.values()) {
@@ -326,17 +477,13 @@ export class Encounter {
         if (o.kind === "rift-crystal") {
           o.done = true;
           p.carried = (p.carried || 0) + 1;
-          a.startScene(
-            "objective",
-            {
-              title: "RIFT CRYSTAL RECOVERED",
-              subtitle: "Return through the portal.",
-              x: o.x,
-              y: o.y,
-              realm: o.realm,
-            },
-            0.9,
-          );
+          a.emit("pickup", {
+            target: p.id,
+            realm: p.realm || 0,
+            x: p.x,
+            y: p.y,
+            carried: p.carried,
+          });
         }
         if (o.kind === "burning-seed" && interacting && !p.carried)
           p.carried = 1;
@@ -346,18 +493,18 @@ export class Encounter {
         }
         if (o.kind === "vent" && interacting) {
           o.progress += dt;
-          if (o.progress >= 1.8) this.complete(a, o);
+          if (o.progress >= o.workRequired) this.complete(a, o);
         }
         if (o.kind === "relay" && o.active) {
           o.progress += dt;
-          if (o.progress >= 2) {
+          if (o.progress >= o.workRequired) {
             this.complete(a, o);
             this.order++;
           }
         }
         if (o.kind === "drain" && interacting && this.tide < 0.7) {
           o.progress += dt;
-          if (o.progress >= 4) this.complete(a, o);
+          if (o.progress >= o.workRequired) this.complete(a, o);
         }
       }
       if (this.id === "thorn" && p.carried && (p.seedBurnAt || 0) < a.time) {
@@ -388,7 +535,7 @@ export class Encounter {
       frost: "Shoot the glowing crystal. Break the three locks in order.",
       storm: "Stand on the lit relay until it charges. Follow the circuit.",
       eclipse:
-        "F: enter a portal. Collect two crystals in each dimension and return them.",
+        "F: enter a portal. Collect the marked crystals in each dimension and return them.",
       thorn: "F: take a burning seed, then deliver it to a root heart.",
       iron: "Stand behind an anchor and bait the boss charge into it.",
       tide: "Hold F at drains during low tide. Floodwater deals damage.",

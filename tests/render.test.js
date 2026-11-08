@@ -165,3 +165,11 @@ test("fallen allies and every cinematic render safely", () => {
           a.cinematic({ kind, boss: b.id, color: b.color, x: 0, y: 0 }, p),
         );
 });
+
+test("carrier indicators render without altering character state", () => {
+  const a = createArt(canvasContext()),
+    p = { x: 0, y: 0, carried: 3, carrierKind: "crystal" };
+  assert.doesNotThrow(() => a.carrier(p, 1));
+  assert.equal(p.carried, 3);
+  assert.doesNotThrow(() => a.carrier({ ...p, carrierKind: "seed" }, 2));
+});

@@ -38,6 +38,7 @@ export class Arena {
     cinematics = true,
     difficulty = "normal",
     objectiveDelay = 10,
+    randomObjectives = true,
     onReward = () => {},
   } = {}) {
     this.slots = clamp(Number(slots) || 4, 1, 6);
@@ -47,6 +48,7 @@ export class Arena {
     this.onUnlock = onUnlock;
     this.onReward = onReward;
     this.objectiveDelay = objectiveDelay;
+    this.randomObjectives = randomObjectives;
     this.difficulty = Object.hasOwn(DIFFICULTIES, difficulty)
       ? difficulty
       : "normal";
@@ -1821,7 +1823,8 @@ export class Arena {
         this.dodge(p, Number(p.id.replace(/\D/g, "")) % 2 ? -1 : 1);
     }
 
-    const objective = this.encounter?.botGoal(this, p);
+    const rawGoal = this.encounter?.botGoal(this, p);
+    const objective = rawGoal ? this.encounter.navigate(p, rawGoal) : null;
     if (objective) {
       const dx = objective.x - p.x,
         dy = objective.y - p.y,
@@ -2508,6 +2511,8 @@ export class Arena {
           input,
           last,
           profileId,
+          objectivePath,
+          objectiveDetour,
           mastery,
           moveLoadouts,
           moveLibrary,

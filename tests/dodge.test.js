@@ -4,6 +4,7 @@ import { Arena } from "../arena.js";
 import { DEFAULT_BINDS, loadBinds, cleanInput } from "../public/boss-shared.js";
 function setup() {
   const a = new Arena({
+      randomObjectives: false,
       objectiveDelay: 0,
       cinematics: false,
       slots: 1,

@@ -18,6 +18,7 @@ const advance = (a, t) => {
 };
 function solo(kit = "swordsman") {
   const a = new Arena({
+    randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
     slots: 1,
@@ -45,7 +46,12 @@ test("three defaults and eight earned kits have distinct complete movesets", () 
   assert.equal(KITS.magician.ranged, true);
 });
 test("bot filling respects party size and replaces departing players", () => {
-  const a = new Arena({ objectiveDelay: 0, cinematics: false, slots: 6 });
+  const a = new Arena({
+    randomObjectives: false,
+    objectiveDelay: 0,
+    cinematics: false,
+    slots: 6,
+  });
   assert.equal(a.players.size, 6);
   a.join("a");
   assert.equal(a.players.size, 6);
@@ -55,6 +61,7 @@ test("bot filling respects party size and replaces departing players", () => {
 });
 test("locked forms and swaps during introductions are rejected", () => {
   const a = new Arena({
+    randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
     slots: 1,
@@ -212,6 +219,7 @@ test("safe circles protect players and beam geometry matches warning orientation
 test("defeating a boss awards the moveset once to all party members, then advances with equipped soul", () => {
   const earned = [],
     a = new Arena({
+      randomObjectives: false,
       objectiveDelay: 0,
       cinematics: false,
       slots: 2,
@@ -259,6 +267,7 @@ test("final soul wins the campaign and ascension increases boss strength", () =>
 });
 test("revives recover a teammate, a total party down ends combat, and cinematics pause timers", () => {
   const a = new Arena({
+    randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
     slots: 2,
@@ -467,6 +476,7 @@ test("the larger arena allows exploration and bosses actively chase and strafe",
 });
 test("multi-player sanctuaries provide safe circles for separated teammates", () => {
   const a = new Arena({
+    randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
     slots: 2,
@@ -565,6 +575,7 @@ test("automatic basics respect guard and the inactive input flag", () => {
 
 test("boss pursuit and attacks keep one target despite a closer teammate", () => {
   const a = new Arena({
+    randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
     slots: 2,
@@ -588,6 +599,7 @@ test("boss pursuit and attacks keep one target despite a closer teammate", () =>
 });
 test("taunts override focus and departed targets are replaced", () => {
   const a = new Arena({
+    randomObjectives: false,
     objectiveDelay: 0,
     cinematics: false,
     slots: 2,

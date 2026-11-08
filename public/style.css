@@ -1527,3 +1527,19 @@ body.cinematic #attack-warning {
   margin: 0;
   line-height: 1.45;
 }
+
+.crew-carry {
+  display: block;
+  color: #e4cf9a;
+  font-size: 8px;
+  margin: 4px 0 2px;
+}
+.crew-carry:empty {
+  display: none;
+}
+.objective-challenge {
+  display: block;
+  color: #c8b087;
+  font-size: 9px;
+  margin-top: 5px;
+}

@@ -69,7 +69,7 @@ export function drawAbility(c, a, f, time, progress = 0) {
     c.stroke();
   } else if (["storm-pylon", "thunderstrike", "storm"].includes(kind)) {
     for (let n = 0; n < 3; n++) {
-      c.strokeStyle = n ? "#ebddff" : "#9e80e5";
+      c.strokeStyle = n ? "#f3f4e7" : color;
       c.lineWidth = n ? 2 : 7;
       c.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -265,7 +265,7 @@ export function drawProjectile(c, a, q, x, y, time) {
       c.stroke();
     }
   } else if (kind === "fire" || kind === "ember") {
-    c.fillStyle = "#f0793a99";
+    c.fillStyle = q.enemy ? color + "bb" : "#f0793a99";
     c.beginPath();
     c.moveTo(25, 0);
     c.bezierCurveTo(5, -14, -15, -8, -46, Math.sin(time * 15) * 9);

@@ -12,18 +12,20 @@ Mount a persistent Railway volume and set `DATA_DIR` to its path (for example `/
 
 The original four bosses have 10% less base health. Each boss has three or four health stages; its shield mechanic resets at a new stage. Objectives are hidden for the first ten seconds of active combat in each stage; the boss is initially vulnerable, then raises its shield as the marked objectives appear. Opening damage cannot skip a health stage before its objective appears. Health scales with party size and ascension. Shields block boss damage until the objective is complete.
 
-| Boss            | Shield-breaking mechanic                                                             | Base HP | Stages |
-| --------------- | ------------------------------------------------------------------------------------ | ------: | -----: |
-| Fire Knight     | Hold interact at three furnace vents to cool the armor.                              |  16,200 |      3 |
-| Ice Guardian    | Break three crystal locks in their glowing order.                                    |  23,400 |      3 |
-| Storm Golem     | Stand on the active relay pads to complete the circuit.                              |  32,400 |      3 |
-| Rift Guardian   | Enter two dimensions, collect two crystals in each, and return them through portals. |  43,200 |      4 |
-| Thorn Matriarch | Carry burning seeds to three root hearts; carrying a seed deals damage.              |  46,000 |      3 |
-| Iron Behemoth   | Bait directed charges into three anchor pylons.                                      |  49,000 |      3 |
-| Tide Leviathan  | Hold interact at drains during low tide; rising floodwater damages the party.        |  52,000 |      3 |
-| Sand Wraith     | Identify and shoot the real seal during its short reveal window.                     |  55,000 |      4 |
+| Boss            | Shield-breaking mechanic                                                                      | Base HP | Stages |
+| --------------- | --------------------------------------------------------------------------------------------- | ------: | -----: |
+| Fire Knight     | Hold interact at the furnace vents to cool the armor.                                         |  16,200 |      3 |
+| Ice Guardian    | Break the crystal locks in their glowing order.                                               |  23,400 |      3 |
+| Storm Golem     | Stand on the active relay pads to complete the circuit.                                       |  32,400 |      3 |
+| Rift Guardian   | Enter two dimensions, collect two or three crystals in each, and return them through portals. |  43,200 |      4 |
+| Thorn Matriarch | Carry burning seeds to the root hearts; carrying a seed deals damage.                         |  46,000 |      3 |
+| Iron Behemoth   | Bait directed charges into the anchor pylons.                                                 |  49,000 |      3 |
+| Tide Leviathan  | Hold interact at drains during low tide; rising floodwater damages the party.                 |  52,000 |      3 |
+| Sand Wraith     | Identify and shoot the real seal during its short reveal window.                              |  55,000 |      4 |
 
 The rift dimensions have separate visible worlds, obstacles, crystals, hounds, and attack warnings. Players in different realms cannot hit or revive each other. Returned crystals count toward the shared objective. Carried crystals drop on death or disconnect so the encounter remains completable. Companion bots can navigate and complete all eight objectives. A compact objective card shows a clear action title, progress segments, and one instruction. World targets have numbered labels, active highlights, nearby interaction hints, and offscreen direction markers.
+
+Each stage rolls a Standard, Hard, or Extreme objective variant independently of room combat difficulty. Target locations and counts vary; harder variants increase work time or lock health, can require more crystals or real-seal breaks, shorten seal reveal windows, and can add sentinel guards. Carried seeds and crystals visibly mark the carrier overhead and in the party list. Pickup and individual-target completion do not pause combat. Companion navigation routes around dimension obstacles.
 
 Boss attack choices are randomized, excluding their two most recent choices; attack order is not a repeating eight-move loop. Iron’s shield mechanic still requires directed charges. Bosses focus one player for about 12 seconds, with shared targeting for pursuit and directed attacks. Human targets are preferred over bots. Taunts override focus; fallen, departed, or dimension-traveling targets are replaced. Occasional arena-wide mechanics involve the team. Major warnings resolve before another attack starts, followed by a recovery gap of roughly 1.1 seconds (scaled by difficulty). Boss attack cooldowns are also longer, and close-range strikes respect recovery. Projectile density and lifetime, summon count, effect count, and persistent scars are capped.
 
@@ -43,7 +45,7 @@ Purchases, ownership, balances, and loadouts are validated by the server and sav
 
 ## Cinematics and presentation
 
-Shared cinematics cover boss introductions, completed objectives, shield breaks, new health stages, the first boss ultimate in each stage, victories, and wipes. The server pauses simulation and damage for everyone, then resumes with the attack warnings intact. Each boss has a themed ultimate effect, camera movement, letterboxing, and clear captions. Objective scenes are brief and queued/coalesced to avoid long chains of repeated shots.
+Shared cinematics cover boss introductions, objective introductions, shield breaks, new health stages, the first boss ultimate in each stage, victories, and wipes. The server pauses simulation and damage for everyone, then resumes with the attack warnings intact. Each boss has a themed ultimate effect, camera movement, letterboxing, and clear captions. Objective introductions last 4.2 seconds and completing the full shield mechanic gets a 3.4-second shield-break scene. Picking up items or completing individual targets only updates the shared objective and carrier markers. Scenes are queued/coalesced to avoid repeated shots.
 
 Fallen allies retain articulated bodies, class armor, faces, boots, and dropped weapons. Their fall settles into a breathing downed pose; fully lost allies become still. Revival prompts remain visible. Arena lighting is baked into cached floors, and a cached vignette adds depth without per-frame blur.
 
@@ -85,14 +87,14 @@ Bindings, class preference, coat color, audio, automatic attacks, and effects qu
 
 ## Rendering and networking
 
-The 3400 × 2400 arena uses a player-following camera. Geometric bosses have distinct silhouettes; minions include armored guards, crystal constructs, rift hounds, sporelings, drones, and reef guards. Boss-themed material floors and landmarks are baked into a static canvas cache. Offscreen effects are culled, particles/pixel density are capped, HUD updates are throttled, and enhanced effects are opt-in. Expiring effects clamp their drawing progress to prevent invalid Canvas radii from stopping rendering. The camera does not shake while walking.
+The 3400 × 2400 arena uses a player-following camera. Geometric bosses have layered carapaces, rib plates, horns, recessed eyes and fanged masks, with additional tendrils, cloaks or mechanical panels by boss. Dark material palettes and distinct glowing cores carry through their attacks; red heavy-attack warnings remain red. Minions have layered armor, spines, claws and facial details, and include armored guards, crystal constructs, rift hounds, sporelings, drones, and reef guards. Boss-themed material floors and landmarks are baked into a static canvas cache. Offscreen effects are culled, particles/pixel density are capped, HUD updates are throttled, and enhanced effects are opt-in. Expiring effects clamp their drawing progress to prevent invalid Canvas radii from stopping rendering. The camera does not shake while walking.
 
 The server simulates at 60 Hz and sends snapshots at 20 Hz. Room snapshots are serialized once, with only fresh events broadcast. Inputs are sanitized and stale input is cleared. Gameplay, objectives, realm transitions, loadouts, and unlocks are server-authoritative. No test teleport, stage-selection, damage, or unlock endpoints are exposed. Network latency depends on hosting region and player connection.
 
 ## Verification and credits
 
-`npm test` covers delayed objective spawning, stage boundaries, recovery windows, faster revives, all alternate moves, username uniqueness, Bryan’s unlimited spending, randomized attacks, selected room lineups, host permissions, difficulties, cinematic simulation pauses, persistent purchases/loadouts, mastery scaling, all kits and boss attacks, objective completion, shield enforcement and rearming, dimension isolation and crystal recovery, damage and shield decay, bot objective navigation, combat loadout locks, progression/persistence, two-client WebSocket parties, aimed attacks, revives, and rendering-expiry/model regressions. Network tests bind to localhost.
+`npm test` covers seeded objective variants, pickup without simulation pauses, carrier state, longer objective cinematics, randomized dimension navigation, delayed objective spawning, stage boundaries, recovery windows, faster revives, all alternate moves, username uniqueness, Bryan’s unlimited spending, randomized attacks, selected room lineups, host permissions, difficulties, cinematic simulation pauses, persistent purchases/loadouts, mastery scaling, all kits and boss attacks, objective completion, shield enforcement and rearming, dimension isolation and crystal recovery, damage and shield decay, bot objective navigation, combat loadout locks, progression/persistence, two-client WebSocket parties, aimed attacks, revives, and rendering-expiry/model regressions. Network tests bind to localhost.
 
-Browser checks exercise hidden opening objectives and their activation, fast revives, duplicate-name rejection, unlimited spending/reload persistence, the room lineup builder, difficulty selection, stat purchases, alternate-move unlocking/equipping, fallen allies, shared objective/stage/ultimate scenes, all eight arenas, two-player dimension travel and crystal return, combat/camp loadout restrictions, and script-error monitoring. Test fixtures and screenshots are local development tools, not production routes.
+Browser checks exercise all eight updated boss models, world/party carrier markers, uninterrupted crystal pickups, hidden opening objectives and their activation, fast revives, duplicate-name rejection, unlimited spending/reload persistence, the room lineup builder, difficulty selection, stat purchases, alternate-move unlocking/equipping, fallen allies, shared objective/stage/ultimate scenes, all eight arenas, two-player dimension travel and crystal return, combat/camp loadout restrictions, and script-error monitoring. Test fixtures and screenshots are local development tools, not production routes.
 
 Current art and effects use procedural Canvas geometry. Archived Three.js example textures retain their MIT license under `public/assets/bossfx` but are not loaded by the current renderer. Older assets remain archived and are not served by the game.

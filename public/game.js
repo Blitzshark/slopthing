@@ -699,7 +699,10 @@ function updateHud() {
     copy.textContent = encounter.solved
       ? "Attack the boss."
       : concise[encounter.id];
-    objectiveCard.append(header, progress, copy);
+    const challenge = document.createElement("small");
+    challenge.className = "objective-challenge";
+    challenge.textContent = encounter.challenge + " objective";
+    objectiveCard.append(header, challenge, progress, copy);
   }
   $("phase-pips").replaceChildren();
   for (let i = 1; i <= spec.phases; i++) {
@@ -734,6 +737,9 @@ function updateHud() {
       name.className = "crew-name";
       name.textContent =
         (q.id === me ? "YOU" : q.name) + (q.bot ? " · BOT" : "");
+      const carry = document.createElement("small");
+      carry.className = "crew-carry";
+      name.append(carry);
       const hp = document.createElement("span");
       hp.className = "crew-number";
       name.append(hp);
@@ -751,6 +757,11 @@ function updateHud() {
       : q.down
         ? "DOWN"
         : Math.ceil(q.hp) + " / " + q.maxHp;
+    row.querySelector(".crew-carry").textContent = q.carried
+      ? " · " +
+        (s.encounter?.id === "thorn" ? "SEED" : q.carried + " CRYSTALS") +
+        (q.realm ? " · DIM " + q.realm : "")
+      : "";
     row.querySelector(".bar i").style.width = (q.hp / q.maxHp) * 100 + "%";
   }
   const root = $("abilities"),
@@ -1270,6 +1281,17 @@ function render(now) {
       }
     }
   }
+  for (const ally of s?.players || [])
+    if ((ally.realm || 0) === viewRealm && ally.carried)
+      art.carrier(
+        {
+          ...ally,
+          x: smooth(ally, dt).x,
+          y: smooth(ally, dt).y,
+          carrierKind: s.encounter?.id === "thorn" ? "seed" : "crystal",
+        },
+        time,
+      );
   if (!s)
     for (let i = 0; i < 3; i++)
       art.player(

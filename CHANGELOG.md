@@ -1,3 +1,13 @@
+# 15.2.0 — Randomized objectives and darker creatures
+
+- Extend objective introductions to 4.2 seconds and full shield-break scenes to 3.4 seconds.
+- Keep combat running during item pickups and individual-target completion; show seed/crystal carriers overhead and in the party list.
+- Randomize objective layouts, target counts, hold times, lock health, crystal quantities and seal requirements; add Standard/Hard/Extreme variants with optional sentinel guards.
+- Route companion bots around dimension obstacles so randomized crystal layouts remain completable.
+- Add layered boss carapaces, ribs, horns, masks, fangs and themed appendages; give minions more armor, spines, claws and facial detail.
+- Apply distinct dark boss palettes to attacks while retaining red warnings for dodge-required strikes.
+- Add seeded-layout, carrier, cinematic-duration, navigation and rendering regression coverage.
+
 # 15.1.0 — Clearer objectives and steadier pacing
 
 - Hide objectives for ten combat seconds in each health stage, then introduce the shield and marked targets; prevent opening damage from skipping the mechanic.

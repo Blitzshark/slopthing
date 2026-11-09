@@ -1,5 +1,18 @@
+import { drawFireEffect, drawElementAccent } from "./combat-vfx.js";
 const TAU = Math.PI * 2;
 export function drawAbility(c, a, f, time, progress = 0) {
+  if (drawFireEffect(c, a, f, time, progress)) return;
+  if (["fire", "ember", "inferno"].includes(f.kind)) {
+    drawFireEffect(
+      c,
+      a,
+      { ...f, kind: f.impact ? "heat-wave" : "heat-ground" },
+      time,
+      progress,
+    );
+    return;
+  }
+  drawElementAccent(c, a, f, time, progress);
   const kind = f.kind,
     color = f.color,
     age = Math.min(
@@ -200,7 +213,59 @@ export function drawProjectile(c, a, q, x, y, time) {
   c.globalCompositeOperation = "source-over";
   c.shadowColor = color;
   c.shadowBlur = 0;
-  if (kind === "tide") {
+  // Layered, finite trails share each projectile's actual travel direction.
+  for (let i = 0; i < 3; i++)
+    a.line(
+      -25 - i * 14,
+      Math.sin(time * 5 + i) * 3,
+      -9 - i * 12,
+      0,
+      color + (i ? "33" : "77"),
+      Math.max(1, 4 - i),
+    );
+  if (kind === "arcane-orb") {
+    c.globalCompositeOperation = "lighter";
+    a.polygon(
+      [
+        [25, 0],
+        [6, -12],
+        [-13, -8],
+        [-20, 0],
+        [-13, 8],
+        [6, 12],
+      ],
+      color + "bb",
+      "#cadacb99",
+    );
+    a.line(-10, 0, 16, 0, "#eff3d9bb", 3);
+    for (let i = 0; i < 3; i++) {
+      const angle = time * 3 + (i * TAU) / 3;
+      a.ellipse(Math.cos(angle) * 16, Math.sin(angle) * 11, 2, 3, "#c7dceaaa");
+    }
+  } else if (kind === "fire-blade") {
+    c.globalCompositeOperation = "lighter";
+    a.line(-48, 0, 20, 0, "#d55d3d77", 13);
+    a.line(-32, 0, 28, 0, "#ffd08dbb", 5);
+    a.polygon(
+      [
+        [40, 0],
+        [-12, -15],
+        [-2, 0],
+        [-12, 15],
+      ],
+      "#ffdfa2",
+      "#f99255",
+    );
+    for (let i = 0; i < 5; i++)
+      a.line(
+        -18 - i * 9,
+        Math.sin(time * 9 + i) * 8,
+        -28 - i * 9,
+        Math.sin(time * 9 + i) * 8,
+        "#f7b364aa",
+        1.5,
+      );
+  } else if (kind === "tide") {
     c.strokeStyle = "#a8e6df";
     c.lineWidth = 5;
     c.beginPath();
@@ -364,6 +429,16 @@ export function drawScar(c, a, s, time) {
   c.restore();
 }
 export function drawMelee(c, a, s, progress) {
+  if (s.kind === "ember") {
+    drawFireEffect(
+      c,
+      a,
+      { ...s, kind: "flame-rend", r: s.r || 120 },
+      0,
+      progress,
+    );
+    return;
+  }
   const kind = s.kind || "swordsman",
     r = s.r || 120,
     angle = (s.angle || 0) + (s.combo === 1 ? 0.12 : s.combo === 2 ? -0.14 : 0);

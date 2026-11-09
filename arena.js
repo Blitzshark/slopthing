@@ -1,3 +1,13 @@
+import {
+  fireSkill,
+  fireUltimate,
+  stepFire,
+  stepFireField,
+  answerFireQte,
+  fireSnapshot,
+  fireLocked,
+  cancelFire,
+} from "./fire-combat.js";
 import { bossPattern, stepMinion } from "./boss-patterns.js";
 import { BOSS_STORIES } from "./public/boss-lore.js";
 import { Encounter } from "./encounters.js";
@@ -212,6 +222,8 @@ export class Arena {
       dodgeUntil: 0,
       cooldowns: [0, 0, 0],
       castUntil: 0,
+      fireAction: null,
+      fireDash: null,
       guard: false,
       slowUntil: 0,
       swapCd: 0,
@@ -324,11 +336,13 @@ export class Arena {
   damage(p, n, source = { x: CX, y: CY }) {
     if (this.cinematic || p.dead || p.down || p.inv > 0) return;
     n *= DIFFICULTIES[this.difficulty].damage;
+    if (fireLocked(p)) n *= 1.5;
     const k = KITS[p.kit];
     if (
       !source.dodgeOnly &&
       !["lava", "rift", "arc", "seed", "flood"].includes(source.kind) &&
       p.guard &&
+      !fireLocked(p) &&
       p.stamina > 5 &&
       Math.cos(Math.atan2(source.y - p.y, source.x - p.x) - p.aim) > 0.1
     ) {
@@ -353,7 +367,7 @@ export class Arena {
     p.energy = clamp(p.energy + absorb * 0.25, 0, 100);
     n -= absorb;
     p.hp = Math.max(0, p.hp - n);
-    if (source.kind === "tide" && n > 0) {
+    if (source.kind === "tide" && n > 0 && !fireLocked(p)) {
       const a = Math.atan2(p.y - source.y, p.x - source.x);
       p.x += Math.cos(a) * 90;
       p.y += Math.sin(a) * 90;
@@ -370,6 +384,7 @@ export class Arena {
     });
     if (p.hp === 0) {
       this.encounter?.dropCarried(this, p);
+      cancelFire(this, p);
       p.fallenAt = this.time;
       p.down = 60;
       p.revive = 0;
@@ -550,7 +565,7 @@ export class Arena {
     });
   }
   attack(p) {
-    if (p.attackCd > 0 || p.down || p.dead) return;
+    if (p.attackCd > 0 || p.down || p.dead || p.fireAction) return;
     const k = KITS[p.kit];
     p.attackCd =
       k.attack * (p.bot ? 1.4 : 1) * (p.attackHasteUntil > this.time ? 0.6 : 1);
@@ -1042,7 +1057,13 @@ export class Arena {
     }
   }
   skill(p, index) {
-    if (p.cooldowns[index] > 0 || p.down || p.dead || this.phase !== "playing")
+    if (
+      p.cooldowns[index] > 0 ||
+      p.down ||
+      p.dead ||
+      p.fireAction ||
+      this.phase !== "playing"
+    )
       return false;
     const k = KITS[p.kit],
       point = this.aimPoint(p),
@@ -1110,35 +1131,7 @@ export class Arena {
         this.pulse(p, front.x, front.y, 185, 105, "shield-wave");
       }
     }
-    if (p.kit === "ember") {
-      if (index === 0)
-        for (let i = 0; i < 4; i++)
-          this.pulse(
-            p,
-            p.x + Math.cos(p.aim) * (100 + i * 80),
-            p.y + Math.sin(p.aim) * (100 + i * 80),
-            70,
-            42,
-            "fire",
-            0.15 + i * 0.12,
-          );
-      if (index === 1) {
-        const x = p.x,
-          y = p.y;
-        this.blink(p);
-        for (let i = 0; i < 4; i++)
-          this.pulse(
-            p,
-            x + ((p.x - x) * i) / 3,
-            y + ((p.y - y) * i) / 3,
-            65,
-            40,
-            "fire",
-            0.2 + i * 0.25,
-          );
-      }
-      if (index === 2) this.pulse(p, point.x, point.y, 125, 240, "meteor", 1.4);
-    }
+    if (p.kit === "ember") return fireSkill(this, p, index);
     if (p.kit === "frost") {
       if (index === 0) {
         this.projectile(p, 90, 1050, 4, p.aim, "frost");
@@ -1294,7 +1287,13 @@ export class Arena {
     return true;
   }
   ultimate(p) {
-    if (p.energy < 100 || p.dead || p.down || this.phase !== "playing")
+    if (
+      p.energy < 100 ||
+      p.dead ||
+      p.down ||
+      p.fireAction ||
+      this.phase !== "playing"
+    )
       return false;
     p.energy = 0;
     const point = this.aimPoint(p),
@@ -1323,16 +1322,7 @@ export class Arena {
       for (let i = 0; i < 6; i++)
         this.pulse(p, point.x, point.y, 190, 70, "slash", 0.2 + i * 0.15);
     } else if (p.kit === "ember") {
-      for (const offset of [-135, -45, 45, 135])
-        this.deploy(
-          p,
-          "flame-wall",
-          {
-            x: point.x - Math.sin(p.aim) * offset,
-            y: point.y + Math.cos(p.aim) * offset,
-          },
-          { range: 95, until: this.time + 6 },
-        );
+      fireUltimate(this, p);
     } else if (p.kit === "frost") {
       for (const t of this.targets(p))
         if (Math.hypot(t.x - point.x, t.y - point.y) < 300) {
@@ -1428,7 +1418,11 @@ export class Arena {
     this.zones.push(z);
     return z;
   }
+  fireQte(id, qteId, key) {
+    return answerFireQte(this, this.players.get(id), qteId, key);
+  }
   dodge(p, side = 0) {
+    if (fireLocked(p)) return false;
     if (p.dead || p.down || p.dashCd > 0 || p.stamina < 40) {
       if (!p.bot)
         this.emit("dodgefail", {
@@ -1438,6 +1432,7 @@ export class Arena {
         });
       return false;
     }
+    if (p.fireAction) cancelFire(this, p);
     const i = p.input || {},
       x = Number(i.right) - Number(i.left),
       y = Number(i.down) - Number(i.up);
@@ -1886,7 +1881,7 @@ export class Arena {
       p.stamina = clamp(
         p.stamina +
           dt *
-            (p.input.guard
+            (p.input.guard && !p.fireAction
               ? -12
               : this.time >= (p.staminaReadyAt || 0)
                 ? 22
@@ -1894,17 +1889,22 @@ export class Arena {
         0,
         100,
       );
-      if (p.bot) this.bot(p, dt);
-      else {
+      if (p.bot) {
+        if (!p.fireAction) this.bot(p, dt);
+      } else {
         const i = p.input,
           k = KITS[p.kit];
-        p.aim = i.aim;
-        p.guard = i.guard;
+        if (!fireLocked(p)) p.aim = i.aim;
+        p.guard = !p.fireAction && i.guard;
         const x = Number(i.right) - Number(i.left),
           y = Number(i.down) - Number(i.up),
           d = Math.hypot(x, y) || 1,
           speed =
-            this.speedFor(p) *
+            (fireLocked(p)
+              ? 0
+              : p.fireAction
+                ? this.speedFor(p) * 0.45
+                : this.speedFor(p)) *
             1.15 *
             (p.slowUntil > this.time ? 0.7 : 1) *
             (i.guard ? 0.55 : 1) *
@@ -1951,7 +1951,7 @@ export class Arena {
         }
       }
       confine(p);
-      if (p.input.revive) {
+      if (p.input.revive && !p.fireAction) {
         const q = [...this.players.values()].find(
           (q) =>
             q !== p &&
@@ -1969,6 +1969,7 @@ export class Arena {
         }
       }
     }
+    for (const p of this.players.values()) stepFire(this, p, dt);
     if (this.phase !== "playing") return;
     if (b.charge) {
       if (b.id === "storm" && this.time >= b.charge.at) {
@@ -2151,7 +2152,11 @@ export class Arena {
           kind: z.kind,
         });
       }
-    for (const f of this.fields)
+    for (const f of this.fields) {
+      if (f.fire) {
+        stepFireField(this, f);
+        continue;
+      }
       if (!f.done && f.at <= this.time) {
         f.done = true;
         const caster = this.players.get(f.owner);
@@ -2198,6 +2203,7 @@ export class Arena {
           width: f.width,
         });
       }
+    }
     for (const q of this.projectiles) {
       q.life -= dt;
       if (!q.enemy) {
@@ -2263,7 +2269,9 @@ export class Arena {
       }
     }
     this.zones = this.zones.filter((z) => z.at > this.time - 0.4);
-    this.fields = this.fields.filter((f) => f.at > this.time - 0.35);
+    this.fields = this.fields.filter((f) =>
+      f.fire ? f.until > this.time : f.at > this.time - 0.35,
+    );
     this.projectiles = this.projectiles.filter(
       (q) => q.life > 0 && q.x > 20 && q.x < W - 20 && q.y > 70 && q.y < H - 20,
     );
@@ -2342,6 +2350,8 @@ export class Arena {
           input,
           last,
           profileId,
+          fireAction,
+          lastFireCombo,
           objectivePath,
           objectiveDetour,
           mastery,
@@ -2352,7 +2362,10 @@ export class Arena {
           aiRevive,
           aiAttack,
           ...p
-        }) => p,
+        }) => ({
+          ...p,
+          fireAction: fireSnapshot({ ...p, fireAction }, this.time),
+        }),
       ),
       zones: this.zones,
       fields: this.fields,

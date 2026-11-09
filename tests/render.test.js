@@ -1,3 +1,4 @@
+import { drawFireEffect, drawFireQte } from "../public/combat-vfx.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -249,4 +250,56 @@ test("later-stage task props render through active, closed and completed states"
             time,
           ),
         );
+});
+
+test("fire effects and timing circles keep finite geometry and balanced canvas state", () => {
+  const c = canvasContext();
+  let depth = 0;
+  c.globalAlpha = 1;
+  c.save = () => depth++;
+  c.restore = () => {
+    depth--;
+    assert.ok(depth >= 0);
+  };
+  const a = createArt(c);
+  for (const kind of [
+    "flame-rend",
+    "fire-ground",
+    "heat-wave",
+    "heat-ground",
+    "incineration-blast",
+    "incineration-ground",
+    "incineration-charge",
+    "fire-dash",
+    "combo-start",
+    "combo-perfect",
+    "combo-miss",
+    "fire-projectile",
+  ])
+    for (const progress of [0, 0.5, 0.999, 1, 1.2]) {
+      drawFireEffect(
+        c,
+        a,
+        {
+          kind,
+          x: 0,
+          y: 0,
+          x2: 300,
+          y2: 0,
+          angle: 0.7,
+          r: 230,
+          shape: kind.startsWith("incineration") ? "beam" : "cone",
+          length: 820,
+          width: 220,
+          level: 2,
+        },
+        5,
+        progress,
+      );
+      assert.equal(depth, 0, kind);
+    }
+  for (const time of [0, 0.5, 0.75, 1.2]) {
+    drawFireQte(c, a, { key: "KeyJ", at: 0.75, opens: 0 }, time, 100, 100);
+    assert.equal(depth, 0);
+  }
 });

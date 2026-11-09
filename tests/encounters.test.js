@@ -227,6 +227,8 @@ test("earned movesets use walls, returning shots, traps, decoys, pulls and count
   use("sand", 0);
   assert.ok(a.deployables.some((d) => d.kind === "decoy"));
   for (const kit of Object.keys(KITS)) {
+    p.fireAction = null;
+    p.fireDash = null;
     p.kit = kit;
     p.energy = 100;
     assert.equal(a.ultimate(p), true);

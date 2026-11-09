@@ -1,3 +1,4 @@
+import { drawMinion } from "./minion-designs.js";
 import { drawTrialObject } from "./trial-art.js";
 import { drawObjectiveDesign } from "./objective-designs.js";
 import { drawBossDesign, drawTransformation } from "./boss-designs.js";
@@ -667,8 +668,15 @@ export function createArt(c) {
       line(-6, -31, -3, -31, "#47434c", 2);
       line(4, -31, 7, -31, "#47434c", 2);
     }
+    const action = p.fireAction;
     const swing =
-      p.castUntil > time ? Math.sin((p.castUntil - time) * 15) * 0.25 : 0;
+      action?.type === "incineration"
+        ? -0.65
+        : action?.type === "scorching-combo"
+          ? Math.sin((time - action.started) * 12) * 0.55
+          : p.castUntil > time
+            ? Math.sin((p.castUntil - time) * 15) * 0.25
+            : 0;
     const hx = Math.cos(a + swing) * 25,
       hy = -11 + Math.sin(a + swing) * 25;
     line(-12, -15, hx, hy, "#a3aab5", 6);
@@ -692,6 +700,32 @@ export function createArt(c) {
     } else if (k.ranged) {
       line(-12, 0, 35, 0, "#a4a9bb", 4);
       ellipse(35, 0, 6, 7, color);
+    } else if (p.kit === "ember") {
+      line(-12, 0, 10, 0, "#776b59", 6);
+      line(8, -11, 8, 11, "#cba16b", 4);
+      polygon(
+        [
+          [13, -7],
+          [58, -6],
+          [70, 0],
+          [57, 8],
+          [13, 7],
+        ],
+        "#30303a",
+        "#ad8764",
+      );
+      polygon(
+        [
+          [17, -2],
+          [56, -3],
+          [64, 0],
+          [53, 3],
+          [17, 2],
+        ],
+        p.fireAction ? "#ffe1a6" : "#c77e49",
+      );
+      for (let i = 0; i < 3; i++)
+        line(26 + i * 9, -3, 30 + i * 9, -7, "#b8a182", 1);
     } else if (p.kit === "eclipse") {
       line(-10, 0, 43, 0, "#8b8da5", 4);
       c.strokeStyle = color;
@@ -991,221 +1025,7 @@ export function createArt(c) {
     c.restore();
   }
   function minion(e, time, color) {
-    c.save();
-    c.translate(e.x, e.y);
-    ellipse(0, 15, 22, 8, "#080b2066");
-    if (e.type === "ember-guard") {
-      const gait = Math.sin(time * 8) * 4;
-      line(-9, 0, -15, 26 + gait, "#473436", 9);
-      line(9, 0, 15, 26 - gait, "#473436", 9);
-      polygon(
-        [
-          [-18, -29],
-          [18, -29],
-          [25, 9],
-          [-25, 9],
-        ],
-        "#58373b",
-        "#aa6652",
-      );
-      polygon(
-        [
-          [-13, -32],
-          [-12, -52],
-          [12, -52],
-          [15, -32],
-        ],
-        "#251f29",
-        "#b4a38a",
-      );
-      line(-9, -40, 9, -40, color, 3);
-      line(21, -14, 39, 8, "#a49b86", 6);
-      polygon(
-        [
-          [38, -25],
-          [46, 14],
-          [33, 11],
-        ],
-        color,
-      );
-    } else if (e.type === "storm-mote") {
-      const spin = time * 1.7;
-      ellipse(0, -8, 14, 22, color);
-      for (let i = 0; i < 3; i++) {
-        const angle = spin + (i * TAU) / 3,
-          x = Math.cos(angle) * 33,
-          y = Math.sin(angle) * 24 - 8;
-        line(0, -8, x, y, "#929b84", 3);
-        polygon(
-          [
-            [x - 8, y - 9],
-            [x + 8, y - 9],
-            [x + 8, y + 9],
-            [x - 8, y + 9],
-          ],
-          "#343c46",
-          color,
-        );
-      }
-    } else if (e.type === "sand-shade") {
-      c.translate(0, Math.sin(time * 3) * 4);
-      polygon(
-        [
-          [-17, -36],
-          [17, -36],
-          [29, 29],
-          [0, 17],
-          [-29, 29],
-        ],
-        "#77664e",
-        "#bea67b",
-      );
-      ellipse(0, -30, 10, 14, "#211f2a");
-      line(-6, -31, 6, -31, color, 2);
-      for (const side of [-1, 1])
-        polygon(
-          [
-            [side * 25, -25],
-            [side * 36, 0],
-            [side * 26, 17],
-            [side * 29, -1],
-          ],
-          "#e1cea3",
-        );
-    } else if (e.type === "crystal") {
-      polygon(
-        [
-          [-19, 10],
-          [-23, -24],
-          [0, -49],
-          [23, -24],
-          [19, 10],
-          [0, 25],
-        ],
-        "#739eaf",
-        color,
-      );
-      line(0, -44, 0, 20, "#d3eaf0", 3);
-    } else if (e.type === "sporeling") {
-      for (const side of [-1, 1]) {
-        line(side * 13, 0, side * 28, 25, "#55704b", 6);
-        line(side * 15, -10, side * 32, -20, "#71845a", 5);
-      }
-      ellipse(0, -8, 21, 30, "#536c4c");
-      ellipse(0, -30, 28, 13, "#bc8c89");
-      ellipse(-7, -11, 3, 5, "#e4d6a4");
-      ellipse(7, -11, 3, 5, "#e4d6a4");
-    } else if (e.type === "drone") {
-      ellipse(0, 14, 29, 10, "#847866");
-      polygon(
-        [
-          [-20, -14],
-          [20, -14],
-          [27, 12],
-          [-27, 12],
-        ],
-        "#555b64",
-        color,
-      );
-      for (const x of [-32, 32]) {
-        ellipse(x, -16, 19, 5, "#b4aa94");
-        line(x, -16, x, 8, "#767d88", 4);
-      }
-      ellipse(0, -3, 6, 6, "#e6b16b");
-    } else if (e.type === "reef-guard") {
-      polygon(
-        [
-          [-24, 13],
-          [-16, -30],
-          [0, -42],
-          [16, -30],
-          [24, 13],
-          [0, 24],
-        ],
-        "#477f8b",
-        color,
-      );
-      polygon(
-        [
-          [-15, -15],
-          [-40, -25],
-          [-24, 13],
-        ],
-        "#87b3ba",
-      );
-      polygon(
-        [
-          [15, -15],
-          [40, -25],
-          [24, 13],
-        ],
-        "#87b3ba",
-      );
-      ellipse(-7, -20, 3, 5, "#dedbb1");
-      ellipse(7, -20, 3, 5, "#dedbb1");
-    } else if (e.type === "rift-hound") {
-      for (const side of [-1, 1]) {
-        line(
-          side * 14,
-          0,
-          side * 26,
-          22 + Math.sin(time * 8) * 4,
-          "#695a83",
-          7,
-        );
-        polygon(
-          [
-            [side * 12, -20],
-            [side * 28, -48],
-            [side * 26, -10],
-          ],
-          "#b3a2c7",
-        );
-      }
-      ellipse(0, -9, 24, 26, "#443c60");
-      polygon(
-        [
-          [-15, -15],
-          [0, 4],
-          [15, -15],
-          [0, 13],
-        ],
-        "#b3a5c1",
-      );
-      line(-12, -21, -4, -20, "#e9c39f", 3);
-      line(4, -20, 12, -21, "#e9c39f", 3);
-    } else {
-      line(-9, 5, -13, 27 + Math.sin(time * 9) * 3, "#3c4553", 7);
-      line(9, 5, 13, 27 - Math.sin(time * 9) * 3, "#3c4553", 7);
-      polygon(
-        [
-          [-20, -25],
-          [20, -25],
-          [24, 12],
-          [0, 20],
-          [-24, 12],
-        ],
-        "#596374",
-        color,
-      );
-      ellipse(0, -32, 13, 14, "#323c50");
-      line(-7, -33, 7, -33, color, 3);
-      line(-20, -12, -31, 8, "#8191a0", 6);
-      line(20, -12, 34, 5, "#8191a0", 6);
-      polygon(
-        [
-          [34, -16],
-          [42, 13],
-          [29, 8],
-        ],
-        color,
-      );
-    }
-    c.fillStyle = "#111827";
-    c.fillRect(-22, 38, 44, 4);
-    c.fillStyle = color;
-    c.fillRect(-22, 38, (44 * e.hp) / e.maxHp, 4);
-    c.restore();
+    drawMinion(c, { line, ellipse, polygon }, e, time, color);
   }
   function carrier(p, time) {
     if (!p.carried || p.down || p.dead) return;

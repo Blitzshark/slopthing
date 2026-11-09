@@ -99,18 +99,26 @@ export const KITS = {
     damage: 37,
     range: 135,
     skills: [
-      skill("Flame jet", 6, "Four directed flame bursts reach along your aim."),
       skill(
-        "Ember step",
-        8,
-        "Dash forward and leave a damaging trail of fire.",
+        "Flame Rend",
+        7,
+        "Dash forward into a sweeping slash. The slash burns for 3 seconds.",
       ),
-      skill("Delayed meteor", 11, "A narrow meteor lands after a long windup."),
+      skill(
+        "Heat Wave",
+        12,
+        "Ignite a large aimed area with low fire damage over 8 seconds.",
+      ),
+      skill(
+        "Scorching Combo",
+        16,
+        "A randomized chain of dashes, slashes and fire blades. Timed key prompts empower the remaining attacks.",
+      ),
     ],
     ultimate: skill(
-      "Inferno wall",
+      "Incineration",
       0,
-      "Place a lasting wall of damaging flames across the cursor.",
+      "Anchor yourself for a forward blast and 5 seconds of afterburn. Take 1.5× damage while casting.",
     ),
   },
   frost: {

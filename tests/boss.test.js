@@ -463,7 +463,7 @@ test("offensive area abilities use mouse direction/position, not the player cent
     p.y = 1400;
     p.aim = 0;
     p.input = cleanInput({ aim: 0, aimX: 1800, aimY: 1400 });
-    a.skill(p, kit === "swordsman" ? 1 : 2);
+    a.skill(p, kit === "swordsman" || kit === "ember" ? 1 : 2);
     const target = a.fields[0] || a.deployables[0];
     assert.ok(target);
     assert.ok(target.x > p.x + 100, kit + " points toward cursor");

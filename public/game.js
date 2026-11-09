@@ -1,3 +1,4 @@
+import { drawFireEffect, drawFireQte } from "./combat-vfx.js";
 import { BOSS_STORIES, storyBeat } from "./boss-lore.js";
 import {
   W,
@@ -71,6 +72,7 @@ let ws,
   arcs = [],
   slashes = [],
   floats = [],
+  fireEffects = [],
   toastUntil = 0,
   warmedRiftFloors = false,
   waiting = null,
@@ -270,6 +272,7 @@ function connect() {
       state = null;
       lastEvent = 0;
       particles = [];
+      fireEffects = [];
       rings = [];
       arcs = [];
       positions.clear();
@@ -289,6 +292,7 @@ function connect() {
         arcs = [];
         slashes = [];
         floats = [];
+        fireEffects = [];
       }
       state = m;
       packetAt = performance.now();
@@ -545,6 +549,22 @@ function bind(code) {
   save();
 }
 window.addEventListener("keydown", (e) => {
+  const qte = state?.players.find((p) => p.id === me)?.fireAction?.qte;
+  if (
+    inGame &&
+    qte &&
+    !waiting &&
+    $("settings").hidden &&
+    $("bag").hidden &&
+    $("workshop").hidden &&
+    !e.target.matches("input,select") &&
+    ["KeyJ", "KeyK", "KeyL", "KeyU"].includes(e.code)
+  ) {
+    e.preventDefault();
+    if (!e.repeat) send({ type: "combat-qte", id: qte.id, key: e.code });
+    return;
+  }
+
   if (
     e.code === binds.bag &&
     !waiting &&
@@ -1016,6 +1036,23 @@ function effect(e) {
 
   const player = state?.players.find((p) => p.id === me);
   if ((e.realm || 0) !== (player?.realm || 0)) return;
+  if (e.type === "firefx") {
+    fireEffects.push({ ...e, life: e.life || 0.65, max: e.life || 0.65 });
+    if (fireEffects.length > 24) fireEffects.splice(0, fireEffects.length - 24);
+    if (e.kind !== "combo-miss")
+      burst(e.x, e.y, e.color, e.kind === "incineration-blast" ? 60 : 18, 150);
+    tone(
+      e.kind === "incineration-blast"
+        ? 65
+        : e.kind === "combo-perfect"
+          ? 640
+          : 210,
+      0.12,
+      "triangle",
+      0.012,
+    );
+    return;
+  }
   if (e.type === "shieldbreak") {
     toast("Shield broken");
     ring(e.x, e.y, 110, e.color, 0.7, "ward");
@@ -1301,7 +1338,9 @@ function render(now) {
       Math.abs(f.y - cam.y) < h / scale / 2 + f.r
     ) {
       ctx.save();
-      ctx.globalAlpha = f.owner === me ? 0.75 : 0.3;
+      ctx.globalAlpha =
+        (f.owner === me ? 0.75 : 0.3) *
+        (f.fire ? clamp((f.until - time) / 0.35, 0, 1) : 1);
       drawAbility(ctx, art, { ...f, impact: false }, time);
       ctx.restore();
     }
@@ -1323,10 +1362,34 @@ function render(now) {
       time,
     );
   }
+  for (const player of s?.players || [])
+    if (
+      (player.realm || 0) === viewRealm &&
+      player.fireAction?.type === "incineration"
+    ) {
+      const action = player.fireAction;
+      if (time < action.blastAt)
+        drawFireEffect(
+          ctx,
+          art,
+          {
+            kind: "incineration-charge",
+            x: player.x,
+            y: player.y,
+            angle: action.angle,
+          },
+          time,
+          clamp(
+            (time - action.started) / (action.blastAt - action.started),
+            0,
+            1,
+          ),
+        );
+    }
   for (const q of s?.players || []) {
     if ((q.realm || 0) !== viewRealm) continue;
     const draw = smooth(q, dt);
-    if (q.id === me)
+    if (q.id === me && q.fireAction?.type !== "incineration")
       draw.aim = Math.atan2(
         cam.y + (mouse.y - h / 2) / scale - draw.y,
         cam.x + (mouse.x - w / 2) / scale - draw.x,
@@ -1407,8 +1470,32 @@ function render(now) {
       : Math.min(0.06, (performance.now() - packetAt) / 1000) * simulationScale;
     drawProjectile(ctx, art, q, q.x + q.vx * lag, q.y + q.vy * lag, time);
   }
+  for (const effect of fireEffects) {
+    effect.life -= dt;
+    if (effect.life <= 0 || (effect.realm || 0) !== viewRealm) continue;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, effect.life / effect.max);
+    drawFireEffect(ctx, art, effect, time, 1 - effect.life / effect.max);
+    ctx.restore();
+  }
+  fireEffects = fireEffects.filter((e) => e.life > 0);
   for (const a of arcs) {
     a.life -= dt * simulationScale;
+    if (a.type === "dodge") {
+      if (a.life > 0)
+        drawFireEffect(
+          ctx,
+          art,
+          {
+            ...a,
+            kind: "fire-dash",
+            angle: Math.atan2(a.y2 - a.y, a.x2 - a.x),
+          },
+          time,
+          1 - a.life / a.max,
+        );
+      continue;
+    }
     ctx.save();
     ctx.globalAlpha = Math.max(0, a.life / a.max);
     ctx.globalCompositeOperation = "lighter";
@@ -1731,6 +1818,30 @@ function render(now) {
       );
     if (c.reward) art.text(c.reward, w / 2, bar - 18, 12, c.color);
     ctx.restore();
+  }
+  if (p?.fireAction?.qte && !scene)
+    drawFireQte(ctx, art, p.fireAction.qte, time, w / 2, h * 0.68);
+  if (p?.fireAction?.type === "incineration" && !scene) {
+    art.text(
+      "INCINERATION · ROOTED · 1.5× DAMAGE TAKEN",
+      w / 2,
+      h - 178,
+      11,
+      "#e4ae7e",
+    );
+    ctx.fillStyle = "#e8bb7c66";
+    ctx.fillRect(
+      w / 2 - 125,
+      h - 166,
+      250 *
+        clamp(
+          (time - p.fireAction.started) /
+            (p.fireAction.blastAt - p.fireAction.started),
+          0,
+          1,
+        ),
+      2,
+    );
   }
   if (s?.dodgeLesson?.target === me) {
     ctx.save();

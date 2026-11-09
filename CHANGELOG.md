@@ -1,3 +1,13 @@
+# 15.5.0 — Fire moveset and combat presentation
+
+- Replace Fire Knight's three default abilities with Flame Rend, Heat Wave and Scorching Combo, and replace its ultimate with Incineration. Existing alternate loadouts remain available.
+- Make Flame Rend a smooth 340-unit dash into a wide slash, followed by three seconds of burning ground. Add an aimed, large Heat Wave with low fire ticks over eight seconds.
+- Shuffle a six-part dash/slash/projectile combo each cast. Add one or two shrinking-circle prompts with randomized J/K/L/U keys, server timing validation, duplicate-response protection, and escalating damage/effects for successful prompts.
+- Anchor Incineration's position and aim for a 1.8-second windup and brief recovery; fire a finite 820-unit, 1,200-damage blast with five seconds of afterburn. Disable movement, dodge, guard, interactions and other casts while active, increase incoming damage by 50%, and cancel unreleased blasts on death. The ultimate cannot refill its own energy bar.
+- Add layered flame ribbons, wind streaks, burning terrain, charge particles, fire blades and blast effects; improve elemental impact accents, projectile trails and dodge motion effects without imported online assets.
+- Refine boss and minion materials and anatomy with recessed visors, articulated armor, segmented jaws, darker root carapaces and a broken rift threshold. Preserve distinct silhouettes and gameplay collision.
+- Bound active fire fields and transient effects, retain realm isolation and cache/culling behavior, and add damage, timing, vulnerability, cancellation and drawing-state regressions.
+
 # 15.4.0 — Stage-specific tasks, recovery chances and fewer stalls
 
 - Add 18 later-stage objectives with changed rules: supply delivery, timed weak points, brazier work, moving collectibles, switch sequences, guarded dimension sigils, moving anchors, escorts and attached parasites.

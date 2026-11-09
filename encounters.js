@@ -471,7 +471,7 @@ export class Encounter {
     for (const p of a.players.values()) {
       if (p.dead || p.down) continue;
       const realm = p.realm || 0,
-        interacting = p.input.revive || p.bot;
+        interacting = !p.fireAction && (p.input.revive || p.bot);
       for (const o of this.objects) {
         if (o.realm !== realm || o.done) continue;
         const d = distance(p, o);

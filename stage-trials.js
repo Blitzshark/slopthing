@@ -388,7 +388,7 @@ export class StageTrial {
           Math.hypot(p.x - o.x, p.y - o.y) > 85
         )
           continue;
-        const interact = p.bot || p.input.revive;
+        const interact = !p.fireAction && (p.bot || p.input.revive);
         if (o.kind === "portal" && interact && (p.portalAt || 0) < a.time) {
           const oldRealm = p.realm || 0;
           p.portalAt = a.time + 1.5;

@@ -9,7 +9,31 @@ export function drawBossDesign(c, a, b, time) {
     cast = Math.max(0, Math.min(1, ((b.actionUntil || 0) - time) / 1.4)),
     pulse = Math.sin(time * 2),
     stage = Math.max(0, (b.phase || 1) - 1),
-    { line, ellipse, polygon } = a;
+    { line, ellipse, polygon: flatPolygon } = a;
+  const polygon = (points, fill, stroke) => {
+    flatPolygon(points, fill);
+    if (!stroke) return;
+    c.strokeStyle = stroke;
+    c.lineWidth = 1;
+    c.globalAlpha *= 0.8;
+    c.beginPath();
+    points.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p)));
+    c.closePath();
+    c.stroke();
+    c.globalAlpha /= 0.8;
+    const cx = points.reduce((v, p) => v + p[0], 0) / points.length,
+      cy = points.reduce((v, p) => v + p[1], 0) / points.length;
+    const [A, B] = points;
+    flatPolygon(
+      [
+        A,
+        B,
+        [B[0] + (cx - B[0]) * 0.09, B[1] + (cy - B[1]) * 0.09],
+        [A[0] + (cx - A[0]) * 0.09, A[1] + (cy - A[1]) * 0.09],
+      ],
+      "#e5e3d711",
+    );
+  };
   c.save();
   c.translate(b.x, b.y);
   if (b.fallen) {
@@ -113,7 +137,44 @@ export function drawBossDesign(c, a, b, time) {
       p.dark,
       p.edge,
     );
-    line(-14, -104, 18, -107, p.core, 4);
+    polygon(
+      [
+        [-19, -105],
+        [22, -112],
+        [16, -98],
+        [-15, -93],
+      ],
+      "#080e16",
+    );
+    line(-13, -102, 16, -106, p.core, 2);
+    line(2, -102, 4, -87, p.core, 1.5);
+    polygon(
+      [
+        [-13, -120],
+        [0, -136],
+        [16, -123],
+        [7, -108],
+      ],
+      p.plate,
+      p.edge,
+    );
+    for (let i = 0; i < 4; i++)
+      line(-28, -60 + i * 18, -18, -65 + i * 18, "#918175", 1);
+    for (const side of [-1, 1]) {
+      polygon(
+        [
+          [side * 17, 17],
+          [side * 30, 24],
+          [side * 29, 48],
+          [side * 14, 43],
+        ],
+        p.dark,
+        p.edge,
+      );
+      line(side * 19, 22, side * 24, 39, "#a39b8a", 2);
+      ellipse(side * 25, 12, 5, 5, "#222931");
+      ellipse(side * 25, 12, 2, 2, "#a49479");
+    }
     polygon(
       [
         [0, -131],
@@ -130,7 +191,9 @@ export function drawBossDesign(c, a, b, time) {
     c.translate(28, -59);
     c.rotate((b.angle || 0) - 0.6 + cast * 1.4 + Math.sin(time * 2) * 0.025);
     line(0, 0, 37, 27, p.plate, 19);
-    ellipse(37, 27, 10, 10, p.bone);
+    ellipse(37, 27, 10, 10, p.dark);
+    ellipse(37, 27, 6, 6, p.edge);
+    line(24, 14, 48, 40, p.bone, 2);
     line(37, 27, 58, 51, p.dark, 15);
     line(40, 49, 77, 62, p.bone, 6);
     polygon(
@@ -201,7 +264,31 @@ export function drawBossDesign(c, a, b, time) {
       p.edge,
     );
     ellipse(0, -57, 48, 31, "#081522");
-    for (let i = 0; i < 3; i++) ellipse((i - 1) * 22, -57, 3, 9, p.core);
+    polygon(
+      [
+        [-34, -61],
+        [-8, -82],
+        [26, -73],
+        [39, -43],
+        [4, -29],
+        [-27, -39],
+      ],
+      p.dark,
+      p.edge,
+    );
+    polygon(
+      [
+        [-9, -69],
+        [7, -78],
+        [14, -52],
+        [0, -35],
+        [-8, -47],
+      ],
+      "#8cb8c47a",
+    );
+    line(0, -74, 3, -42, p.core, 2);
+    for (let i = 0; i < 5; i++)
+      line(-32 + i * 15, -40, -27 + i * 14, -28, p.edge, 1);
     for (const s of [-1, 1]) {
       const x = s * (113 + cast * 28),
         y = -12 + Math.sin(time * 2 + s) * 11;
@@ -278,7 +365,32 @@ export function drawBossDesign(c, a, b, time) {
       );
     }
     ellipse(0, 0, 40, 53, p.dark);
-    ellipse(0, 0, 23 + cast * 8, 39, p.core);
+    polygon(
+      [
+        [-21, -35],
+        [8, -46],
+        [30, -21],
+        [22, 27],
+        [-5, 43],
+        [-28, 17],
+      ],
+      p.edge,
+      p.dark,
+    );
+    polygon(
+      [
+        [-9, -28],
+        [9, -32],
+        [15, -10],
+        [7, 28],
+        [-9, 24],
+        [-17, -1],
+      ],
+      p.core,
+    );
+    for (let i = 0; i < 6; i++)
+      line(-24 + i * 10, -30, -18 + i * 9, 28, p.dark, 3);
+    for (const side of [-1, 1]) line(side * 30, -15, side * 46, 20, p.bone, 2);
     for (let i = 0; i < 5; i++)
       line(-27, -34 + i * 17, 27, -34 + i * 17, p.plate, 7);
     polygon(
@@ -298,60 +410,104 @@ export function drawBossDesign(c, a, b, time) {
       p.edge,
     );
   } else if (b.id === "eclipse") {
-    // A doorway with an eye; disembodied hands reach around its torn edges.
-    c.save();
-    c.rotate(Math.sin(time * 0.7) * 0.06);
-    ellipse(0, -22, 78, 112, p.dark);
-    ellipse(0, -22, 58 + stage * 5, 94 + stage * 6, "#05060c");
-    for (let i = 0; i < 12; i++) {
-      const angle = (i * TAU) / 12,
-        x = Math.cos(angle) * 80,
-        y = Math.sin(angle) * 110 - 22;
+    // A broken threshold and the pressure of something beyond it, without a cartoon face.
+    ellipse(0, -20, 82, 117, "#05070d");
+    for (const side of [-1, 1]) {
       polygon(
         [
-          [x, y],
-          [x * 1.3, y - 18],
-          [x + Math.sin(angle) * 15, y + 18],
+          [side * 58, -115],
+          [side * 91, -101],
+          [side * 104, -45],
+          [side * 82, 55],
+          [side * 53, 94],
+          [side * 59, -29],
         ],
-        i % 2 ? p.plate : p.edge,
+        p.dark,
+        p.edge,
       );
-    }
-    for (const s of [-1, 1]) {
-      const reach = cast * 36 + Math.sin(time * 2 + s) * 8;
-      line(s * 50, -38, s * (121 + reach), -30, p.plate, 15);
-      line(s * (121 + reach), -30, s * (99 + reach), 25, p.bone, 10);
-      for (let i = 0; i < 4; i++) {
-        line(
-          s * (99 + reach),
-          25,
-          s * (84 + reach + i * 10),
-          50 + i * 6,
-          p.bone,
-          4,
-        );
-        line(
-          s * (84 + reach + i * 10),
-          50 + i * 6,
-          s * (82 + reach + i * 10),
-          69 + i * 4,
+      for (let i = 0; i < 6; i++) {
+        const y = -106 + i * 31;
+        polygon(
+          [
+            [side * 62, y],
+            [side * 89, y + 7],
+            [side * 85, y + 24],
+            [side * 59, y + 19],
+          ],
+          i % 2 ? p.plate : p.dark,
           p.edge,
-          3,
         );
+        line(side * 69, y + 8, side * 78, y + 12, "#a59baf44", 1);
       }
+      c.strokeStyle = p.plate;
+      c.lineWidth = 10;
+      c.beginPath();
+      c.moveTo(side * 72, -12);
+      c.bezierCurveTo(
+        side * (125 + cast * 15),
+        -65,
+        side * (152 + cast * 22),
+        55,
+        side * (111 + cast * 30),
+        104,
+      );
+      c.stroke();
+      for (let i = 0; i < 4; i++)
+        polygon(
+          [
+            [side * (123 + i * 3), 15 + i * 19],
+            [side * (146 + i * 2), 9 + i * 19],
+            [side * (127 + i * 3), 28 + i * 18],
+          ],
+          p.dark,
+          p.edge,
+        );
     }
-    ellipse(0, -28, 45, 19, p.bone);
-    ellipse(Math.sin(b.angle || 0) * 9, -28, 13, 18, p.core);
-    ellipse(Math.sin(b.angle || 0) * 9, -28, 5, 17, "#080611");
+    polygon(
+      [
+        [-72, -105],
+        [-40, -143],
+        [4, -157],
+        [49, -133],
+        [79, -101],
+        [47, -108],
+        [8, -128],
+        [-39, -116],
+      ],
+      p.plate,
+      p.edge,
+    );
+    for (let i = 0; i < 7; i++) {
+      const x = (i - 3) * 16,
+        dy = Math.sin(time * 0.8 + i) * 8;
+      line(x, -94 + dy, x * 0.3, -28, "#55436666", 1.5);
+      line(x * 0.3, -28, x * 0.8, 69 + dy, "#c37db23d", 1);
+    }
+    polygon(
+      [
+        [-9, -87],
+        [8, -110],
+        [18, -33],
+        [4, -17],
+        [15, 25],
+        [-4, 65],
+        [-12, 16],
+        [-5, -19],
+      ],
+      "#3f294c77",
+    );
+    line(2, -73, 4, -25, p.core + "77", 2);
+    line(4, -25, -2, 24, p.core + "55", 1);
     for (let i = 0; i < 5; i++)
       polygon(
         [
-          [-40 + i * 20, 24],
-          [-30 + i * 20, 61 + Math.sin(time + i) * 9],
-          [-20 + i * 20, 24],
+          [-48 + i * 23, 69],
+          [-57 + i * 25, 95 + (i % 2) * 15],
+          [-37 + i * 24, 85],
         ],
         p.plate,
+        p.edge,
       );
-    c.restore();
   } else if (b.id === "thorn") {
     // Grounded root spider, with a breathing carnivorous flower instead of a face.
     for (let i = 0; i < 8 + stage * 2; i++) {
@@ -371,40 +527,72 @@ export function drawBossDesign(c, a, b, time) {
           p.bone,
         );
     }
-    ellipse(0, 4, 62, 61, p.plate);
-    for (let i = 0; i < 8; i++) {
-      const angle = (i * TAU) / 8 + time * 0.05,
-        open = 1 + cast * 0.35;
+    polygon(
+      [
+        [-53, 30],
+        [-64, -21],
+        [-38, -71],
+        [-5, -90],
+        [38, -67],
+        [61, -15],
+        [49, 35],
+        [0, 61],
+      ],
+      p.dark,
+      p.edge,
+    );
+    for (let i = 0; i < 7; i++) {
+      const angle = (i * TAU) / 7 + 0.3,
+        open = 1 + cast * 0.2;
       c.save();
-      c.translate(0, -39);
+      c.translate(0, -28);
       c.rotate(angle);
       polygon(
         [
-          [0, -13],
-          [-27, -55 * open],
-          [-10, -100 * open],
-          [12, -90 * open],
-          [29, -49 * open],
+          [-9, -21],
+          [-23, -67 * open],
+          [-5, -115 * open],
+          [15, -81 * open],
+          [12, -18],
         ],
-        i % 2 ? "#74434b" : "#a46569",
-        p.dark,
+        i % 2 ? "#3d3334" : "#544039",
+        p.edge,
       );
-      line(0, -25, 0, -79 * open, p.edge, 3);
-      c.restore();
-    }
-    ellipse(0, -39, 34 + cast * 8, 35 + cast * 12, "#110e13");
-    for (let i = 0; i < 12; i++) {
-      const angle = (i * TAU) / 12;
       polygon(
         [
-          [Math.cos(angle) * 34, Math.sin(angle) * 34 - 39],
-          [Math.cos(angle + 0.13) * 17, Math.sin(angle + 0.13) * 17 - 39],
-          [Math.cos(angle + 0.25) * 34, Math.sin(angle + 0.25) * 34 - 39],
+          [-9, -53],
+          [-28, -82],
+          [-13, -74],
         ],
         p.bone,
       );
+      line(0, -30, -3, -91 * open, "#7f7760", 1.5);
+      c.restore();
     }
-    ellipse(0, -39, 9, 12, p.core);
+    ellipse(0, -28, 25 + cast * 9, 48 + cast * 7, "#090e13");
+    for (const side of [-1, 1]) {
+      polygon(
+        [
+          [side * 18, -73],
+          [side * 36, -52],
+          [side * 33, -4],
+          [side * 15, 23],
+          [side * 22, -23],
+        ],
+        p.plate,
+        p.edge,
+      );
+      for (let i = 0; i < 6; i++)
+        polygon(
+          [
+            [side * 23, -62 + i * 14],
+            [side * (8 + (i % 2) * 5), -55 + i * 14],
+            [side * 24, -50 + i * 14],
+          ],
+          "#aba58b",
+        );
+    }
+    line(0, -52, 2, -9, "#81906c55", 2);
   } else if (b.id === "iron") {
     // Low and wide: articulated tracks, boiler, asymmetric ram and cannon.
     for (const s of [-1, 1]) {
@@ -442,6 +630,20 @@ export function drawBossDesign(c, a, b, time) {
     ellipse(-23, -8, 25 + stage * 4, 20 + stage * 3, p.core);
     for (let i = 0; i < 5; i++)
       line(-52, -28 + i * 10, 6, -28 + i * 10, p.edge, 5);
+    for (let i = 0; i < 4; i++) {
+      polygon(
+        [
+          [-91 + i * 47, -43],
+          [-56 + i * 47, -44],
+          [-46 + i * 47, -21],
+          [-91 + i * 47, -15],
+        ],
+        p.dark,
+        p.edge,
+      );
+      line(-82 + i * 47, -32, -62 + i * 47, -34, "#9b8c75", 1);
+      ellipse(-78 + i * 47, -23, 2, 2, p.bone);
+    }
     for (const x of [-68, -40]) {
       line(x, -42, x, -100, p.dark, 18);
       ellipse(x, -100, 13, 6, p.edge);
@@ -503,42 +705,87 @@ export function drawBossDesign(c, a, b, time) {
         p.edge,
       );
     }
-    c.translate(0, -39 + Math.sin(time * 2) * 4);
+    c.translate(0, -44 + Math.sin(time * 2) * 4);
     polygon(
       [
-        [-58, 9],
-        [-66, -43],
-        [-30, -76],
-        [30, -76],
-        [66, -43],
-        [58, 9],
-        [0, 37],
+        [-42, -66],
+        [-17, -103],
+        [14, -108],
+        [42, -69],
+        [49, -17],
+        [28, 43],
+        [0, 83],
+        [-27, 45],
+        [-49, -14],
       ],
-      p.plate,
+      p.dark,
       p.edge,
     );
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       polygon(
         [
-          [s * 38, -52],
-          [s * 108, -86],
-          [s * 70, -20],
+          [side * 32, -76],
+          [side * 78, -116],
+          [side * 55, -50],
+          [side * 44, -6],
         ],
+        p.plate,
         p.edge,
-        p.bone,
       );
-      ellipse(s * 32, -39, 7, 5, p.core);
-    }
-    ellipse(0, 4 + cast * 9, 43, 20 + cast * 16, "#07151d");
-    for (let i = 0; i < 8; i++)
       polygon(
         [
-          [-39 + i * 11, -9],
-          [-34 + i * 11, 10 + cast * 10],
-          [-29 + i * 11, -9],
+          [side * 15, -86],
+          [side * 37, -66],
+          [side * 43, -25],
+          [side * 28, 2],
+          [side * 12, -30],
         ],
-        p.bone,
+        p.plate,
+        p.edge,
       );
+      line(side * 24, -62, side * 34, -66, p.core + "a0", 1.5);
+      for (let i = 0; i < 5; i++)
+        line(
+          side * (32 + (i % 2) * 5),
+          -48 + i * 12,
+          side * 43,
+          -40 + i * 12,
+          "#111f29",
+          3,
+        );
+      polygon(
+        [
+          [side * 9, -24],
+          [side * 28, -1],
+          [side * 22, 42 + cast * 15],
+          [side * 2, 71 + cast * 15],
+          [side * 11, 24],
+        ],
+        p.plate,
+        p.edge,
+      );
+      for (let i = 0; i < 6; i++)
+        polygon(
+          [
+            [side * 15, -13 + i * 11],
+            [side * (3 + (i % 2) * 4), -7 + i * 11],
+            [side * 16, -3 + i * 11],
+          ],
+          p.bone,
+        );
+    }
+    polygon(
+      [
+        [-7, -39],
+        [9, -45],
+        [12, 2],
+        [0, 65],
+        [-11, 5],
+      ],
+      "#07131b",
+    );
+    for (let i = 0; i < 3; i++)
+      line(-7, -92 + i * 12, 8, -95 + i * 12, p.edge, 1);
     line(-36, 20, -50, 62, p.edge, 3);
     line(-50, 62, -30, 90, p.edge, 3);
     polygon(
@@ -555,6 +802,30 @@ export function drawBossDesign(c, a, b, time) {
   } else if (b.id === "sand") {
     // A walking hourglass with a veil and detached crescent blades, no humanoid mask.
     c.translate(Math.sin(time) * 5, Math.sin(time * 1.7) * 7 - 13);
+    polygon(
+      [
+        [-62, -104],
+        [-27, -141],
+        [23, -138],
+        [63, -102],
+        [46, -71],
+        [-48, -70],
+      ],
+      p.dark,
+      p.edge,
+    );
+    for (const side of [-1, 1])
+      polygon(
+        [
+          [side * 47, -94],
+          [side * 82, 30],
+          [side * 57, 109],
+          [side * 19, 44],
+          [side * 34, -39],
+        ],
+        p.dark,
+        p.edge,
+      );
     for (let i = 0; i < 7; i++)
       polygon(
         [
@@ -617,7 +888,7 @@ export function drawBossDesign(c, a, b, time) {
       );
       c.restore();
     }
-    ellipse(0, -92, 9, 4, "#fff0bc");
+    line(-6, -93, 8, -95, "#d8d1aa", 1.5);
   }
   if (b.shielded) {
     c.strokeStyle = p.core + "88";

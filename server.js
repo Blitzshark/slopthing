@@ -65,9 +65,11 @@ export function createGameServer({
     "/boss-shared.js": ["boss-shared.js", "text/javascript"],
     "/trial-art.js": ["trial-art.js", "text/javascript"],
     "/objective-designs.js": ["objective-designs.js", "text/javascript"],
+    "/minion-designs.js": ["minion-designs.js", "text/javascript"],
     "/boss-designs.js": ["boss-designs.js", "text/javascript"],
     "/boss-lore.js": ["boss-lore.js", "text/javascript"],
     "/boss-art.js": ["boss-art.js", "text/javascript"],
+    "/combat-vfx.js": ["combat-vfx.js", "text/javascript"],
     "/boss-effects.js": ["boss-effects.js", "text/javascript"],
     "/assets/bossfx/spark.png": ["assets/bossfx/spark.png", "image/png"],
     "/assets/bossfx/frost.png": ["assets/bossfx/frost.png", "image/png"],
@@ -90,7 +92,7 @@ export function createGameServer({
         JSON.stringify({
           ok: true,
           game: "Bossbound",
-          version: "15.4.0",
+          version: "15.5.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -407,6 +409,15 @@ export function createGameServer({
               c.room.arena.reset();
             }
           }
+          break;
+        case "combat-qte":
+          if (
+            c.room &&
+            typeof m.id === "string" &&
+            m.id.length < 64 &&
+            typeof m.key === "string"
+          )
+            c.room.arena.fireQte(c.id, m.id, m.key);
           break;
         case "input":
           if (c.room) {

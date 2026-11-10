@@ -10,6 +10,9 @@ import {
   integrate,
   cleanCommand,
   obstructs,
+  resolveCircles,
+  MAX_PLAYERS,
+  PLAYER_RADIUS,
 } from "../public/ring-shared.js";
 const advance = (a, t) => {
   for (let i = 0; i < t; i += TICK) a.step(TICK);
@@ -21,24 +24,29 @@ function duel() {
   a.start();
   advance(a, 4.1);
   a.mapIndex = 0;
-  Object.assign(p, { x: CX - 300, y: CY + 300, spawnUntil: 0 });
-  Object.assign(q, { x: CX + 300, y: CY + 300, spawnUntil: 0 });
+  Object.assign(p, { x: CX - 200, y: CY + 200, spawnUntil: 0 });
+  Object.assign(q, { x: CX + 200, y: CY + 200, spawnUntil: 0 });
   return [a, p, q];
 }
-test("only Bomber is available and bot fill respects 2–20 slot limits", () => {
+test("ability-free circles and bot fill respect the reduced 2–8 slot limits", () => {
   const a = new RingArena();
-  assert.equal(a.players.size, 20);
+  assert.equal(a.players.size, MAX_PLAYERS);
   assert.ok(
-    [...a.players.values()].every((p) => p.class === "bomber" && p.bot),
+    [...a.players.values()].every(
+      (p) => p.bot && !("class" in p) && !("charges" in p),
+    ),
   );
   a.configure({ slots: 4 });
   assert.equal(a.players.size, 4);
   a.configure({ slots: 100 });
-  assert.equal(a.players.size, 20);
+  assert.equal(a.players.size, 8);
   a.configure({ slots: 2, botFill: false });
   assert.equal(a.players.size, 0);
   a.join("p");
   assert.equal(a.start(), false);
+  assert.equal("mines" in a.snapshot(), false);
+  assert.equal(BASE_RADIUS, 620);
+  assert.ok(MAPS.every((map) => map.obstacles.length <= 2));
 });
 test("a new human takes over a bot without exceeding capacity", () => {
   const a = new RingArena({ slots: 3 });
@@ -47,12 +55,10 @@ test("a new human takes over a bot without exceeding capacity", () => {
   const bot = [...a.players.values()][0];
   bot.x = 1200;
   bot.kx = 250;
-  bot.charges = 1;
   const p = a.join("p", "Player");
   assert.equal(a.players.size, 3);
   assert.equal(p.x, 1200);
   assert.equal(p.kx, 250);
-  assert.equal(p.charges, 1);
   a.join("q");
   a.join("r");
   assert.equal(a.join("overflow"), null);
@@ -86,7 +92,7 @@ test("client prediction uses the same movement and obstacle solver as the server
   const [a, p] = duel();
   let predicted = { ...p };
   for (let s = 1; s <= 120; s++) {
-    const command = { s, x: 1, y: s < 50 ? 0.4 : 0, m: false };
+    const command = { s, x: s < 60 ? 1 : -1, y: 0 };
     const c = cleanCommand(command);
     a.queueInput(p.id, [command]);
     integrate(predicted, c, TICK, MAPS[0]);
@@ -96,7 +102,7 @@ test("client prediction uses the same movement and obstacle solver as the server
   }
   assert.equal(p.ack, 120);
 });
-test("input batches cannot advance physics faster or replay mine placement", () => {
+test("input batches cannot accelerate physics or reactivate removed abilities", () => {
   const [a, p] = duel();
   const x = p.x;
   a.queueInput(
@@ -106,10 +112,10 @@ test("input batches cannot advance physics faster or replay mine placement", () 
   a.step();
   assert.equal(p.ack, 1);
   assert.ok(p.x - x < 2);
-  assert.equal(a.mines.length, 1);
+  assert.equal("m" in p.input, false);
   a.queueInput(p.id, [{ s: 1, x: 1, y: 0, m: true }]);
   a.step();
-  assert.equal(a.mines.length, 1);
+  assert.equal("m" in p.input, false);
   a.queueInput(p.id, [{ s: 9999999, x: 1, y: 0 }]);
   assert.ok(!p.queue.some((q) => q.s === 9999999));
 });
@@ -124,60 +130,64 @@ test("idle input times out and stopping has no abrupt velocity jump", () => {
   advance(a, 0.6);
   assert.ok(p.mx < 1);
 });
-test("a touched mine launches the enemy in its travel direction and spares its owner", () => {
-  const [a, p, q] = duel();
-  p.x = CX;
-  p.y = CY + 300;
-  a.placeMine(p);
-  const mine = a.mines[0];
-  advance(a, 0.7);
-  Object.assign(q, {
-    x: mine.x + 20,
-    y: mine.y,
-    mx: 220,
-    my: 0,
-    input: { x: 1, y: 0 },
-    inputAt: a.time,
+test("glancing collisions preserve tangential velocity and separate overlapping circles", () => {
+  const make = (id, x, mx, my) => ({
+    id,
+    x,
+    y: CY,
+    mx,
+    my,
+    kx: 0,
+    ky: 0,
+    impact: 0,
   });
-  a.step();
-  assert.ok(q.kx > 1000);
-  assert.ok(Math.abs(q.ky) < 1);
-  assert.equal(p.kx, 0);
-  assert.equal(a.mines.length, 0);
-  assert.equal(q.lastHit, p.id);
+  const p = make("p", CX - 25, 250, 120),
+    q = make("q", CX + 25, -100, 45);
+  const hit = resolveCircles(p, q);
+  assert.ok(hit.power > 300);
+  assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= PLAYER_RADIUS * 2);
+  assert.equal(p.my + p.ky, 120);
+  assert.equal(q.my + q.ky, 45);
+  assert.ok(p.mx + p.kx < q.mx + q.kx);
+  const speed = p.kx;
+  resolveCircles(p, q);
+  assert.equal(p.kx, speed);
 });
-test("stationary mine victims use their last heading without invalid velocity", () => {
-  const [a, p, q] = duel();
-  a.placeMine(p);
-  q.x = p.x + 20;
-  q.y = p.y;
-  q.hx = 0;
-  q.hy = 1;
-  q.mx = q.my = q.kx = q.ky = 0;
-  a.explode(a.mines[0], q);
-  assert.ok(q.ky > 1000);
-  assert.ok(Number.isFinite(q.kx));
+test("separating and stationary contacts do not inject bounce energy", () => {
+  const p = {
+      id: "p",
+      x: CX - 20,
+      y: CY,
+      mx: -120,
+      my: 0,
+      kx: 0,
+      ky: 0,
+      impact: 0,
+    },
+    q = { id: "q", x: CX + 20, y: CY, mx: 120, my: 0, kx: 0, ky: 0, impact: 0 };
+  assert.equal(resolveCircles(p, q), null);
   assert.equal(p.kx, 0);
+  assert.equal(q.kx, 0);
+  p.x = q.x = CX;
+  p.mx = q.mx = 0;
+  resolveCircles(p, q);
+  assert.ok(Number.isFinite(p.x) && Math.abs(p.x - q.x) >= PLAYER_RADIUS * 2);
+  assert.equal(p.impact, 0);
 });
-test("mines have an arming window, charges, cooldown and bounded active count", () => {
+test("steering changes continuously during knockback and impacts remain bounded", () => {
   const [a, p, q] = duel();
-  a.placeMine(p);
-  q.x = p.x + 20;
-  q.y = p.y;
+  Object.assign(p, { x: CX - 20, y: CY, mx: 310, kx: 900 });
+  Object.assign(q, { x: CX + 20, y: CY, mx: -310, kx: -900 });
+  const before = p.kx;
   a.step();
-  assert.equal(a.mines.length, 1);
-  assert.equal(p.charges, 2);
-  assert.equal(a.placeMine(p), false);
-  for (let i = 0; i < 8; i++) {
-    p.charges = 3;
-    a.time += 0.34;
-    a.placeMine(p);
+  assert.ok(Math.abs(p.kx) <= 1050 && Math.abs(q.kx) <= 1050);
+  assert.notEqual(p.kx, before);
+  for (let i = 0; i < 120; i++) {
+    a.queueInput(p.id, [{ s: i + 1, x: 1, y: 0 }]);
+    a.queueInput(q.id, [{ s: i + 1, x: -1, y: 0 }]);
+    a.step();
+    assert.ok([p.x, p.y, q.x, q.y, p.kx, q.kx].every(Number.isFinite));
   }
-  assert.equal(a.mines.filter((m) => m.owner === p.id).length, 4);
-  q.x = CX + 600;
-  q.y = CY;
-  advance(a, 4.1);
-  assert.equal(p.charges, 3);
 });
 test("contact bounces circles apart and only the boundary eliminates them", () => {
   const [a, p, q] = duel();
@@ -203,7 +213,7 @@ test("contact bounces circles apart and only the boundary eliminates them", () =
   assert.equal(a.phase, "results");
   assert.equal(a.winner, q.id);
 });
-test("the next round restores everyone and selects a different large map", () => {
+test("the next round restores everyone and selects a different compact map", () => {
   const [a, p, q] = duel();
   const map = a.mapIndex;
   p.x = CX + BASE_RADIUS + 1;
@@ -214,7 +224,7 @@ test("the next round restores everyone and selects a different large map", () =>
   assert.equal(a.phase, "countdown");
   assert.equal(a.round, 2);
   assert.notEqual(a.mapIndex, map);
-  assert.ok([...a.players.values()].every((p) => p.alive && p.charges === 3));
+  assert.ok([...a.players.values()].every((p) => p.alive));
   assert.equal(a.radius, BASE_RADIUS);
 });
 test("an eliminated bot is not resurrected by a late join", () => {
@@ -225,26 +235,25 @@ test("an eliminated bot is not resurrected by a late join", () => {
   const p = a.join("late");
   assert.equal(p.alive, false);
 });
-test("overtime closes the arena and a 20-bot match remains bounded", () => {
+test("overtime closes the arena and an eight-bot match remains bounded", () => {
   const a = new RingArena({ seed: 42 });
   a.start();
-  let blasts = 0,
+  let bumps = 0,
     outs = 0,
     last = 0;
   for (let t = 0; t < 100; t += TICK) {
     a.step();
     for (const e of a.events)
       if (e.id > last) {
-        if (e.type === "blast") blasts++;
+        if (e.type === "bump") bumps++;
         if (e.type === "out") outs++;
       }
     last = a.events.at(-1)?.id || last;
-    assert.ok(a.players.size <= 20);
-    assert.ok(a.mines.length <= 80);
+    assert.ok(a.players.size <= 8);
     for (const p of a.players.values())
       assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
   }
-  assert.ok(blasts > 5, `blasts=${blasts}`);
+  assert.ok(bumps > 5, `bumps=${bumps}`);
   assert.ok(outs > 0, `outs=${outs}`);
   assert.ok(JSON.stringify(a.snapshot()).length < 35000);
 });

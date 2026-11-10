@@ -1,6 +1,6 @@
 # Ringfall
 
-A 2D online circle brawler for 2–20 participants. Bump other circles out of a large circular arena and be the last one standing. Bomber is the only class: place landmines that launch enemies along their direction of travel. There are no health bars or boss fights.
+A 2D online circle brawler for 2–8 participants. Bump other circles out of a compact circular arena and be the last one standing. Combat comes entirely from momentum and body collisions. There are no abilities, classes, health bars or boss fights.
 
 ## Run and deploy
 
@@ -17,20 +17,20 @@ For persistent names, colors and round statistics, mount a Railway volume at `/d
 
 ## Play
 
-- **WASD / arrows:** move. Movement accelerates and decelerates smoothly; contact can bounce circles apart.
-- **Space / E:** place a landmine. Change movement and mine bindings in Settings, including mouse buttons. Touch devices have a movement stick and mine button.
-- **Bomber:** three charges, one charge restored every four seconds, at most four active mines. Mines arm after 0.65 seconds and expire after 22 seconds. The owner is immune to their own explosions.
-- A touched mine explodes and launches nearby enemies along each victim's current movement direction. Stationary victims use their last heading. Mines and body collisions can push opponents over the boundary.
+- **WASD / arrows:** move. Change movement keys or mouse bindings in Settings. Touch devices have a movement stick.
+- Movement uses smooth acceleration, responsive braking and continuous steering during knockback.
+- Body contact exchanges momentum along the collision normal while preserving glancing motion. Closing contacts bounce; separating contacts do not get an extra kick. Shared client/server contact prediction keeps local bounces responsive, with smooth reconciliation.
+- Players are plain colored circles. Short velocity trails show the actual direction of movement; your circle has a thin outer ring.
 - Crossing the ring with your circle's center eliminates you until the next round. Spectate surviving players using the on-screen arrows. Last circle standing wins.
 - Rounds start with a four-second countdown. After 75 seconds, the ring gradually closes to settle the match. Results last nine seconds before the next round starts on a different arena.
 
-Quick Play joins an available public match. Create a room to choose 2–20 slots, public/private visibility and bot fill. Bots fill only to the selected size. Share the invite code with friends; private rooms stay out of the public list. The host can change settings between matches and start with at least two participants. Host control transfers when the host leaves.
+Quick Play joins an available public match. Create a room to choose 2–8 slots, public/private visibility and bot fill. Bots fill only to the selected size. Share the invite code with friends; private rooms stay out of the public list. The host can change settings between matches and start with at least two participants. Host control transfers when the host leaves.
 
-Joining humans take over bot spots, preserving the bot's current round state. If only eliminated spots remain, newcomers spectate until the next round. A disconnected human is replaced by a bot when bot fill is enabled. Bots pursue opponents, plant and evade mines, steer around props and avoid the ring edge.
+Joining humans take over bot spots, preserving the bot's current round state. If only eliminated spots remain, newcomers spectate until the next round. A disconnected human is replaced by a bot when bot fill is enabled. Bots approach and bump opponents, reposition toward their center-facing side, steer around props and avoid the ring edge.
 
 ## Arenas and rendering
 
-Eight large themed arenas retain the previous boss game's floor artwork: Volcanic Forge, Frozen Reservoir, Power Station, Rift Ruins, Overgrown Conservatory, Siege Foundry, Sunken Causeway and Buried Observatory. Solid props share their collision shapes with the artwork. There is no old boss damage or objective logic.
+Eight compact themed arenas retain the previous boss game's floor artwork: Volcanic Forge, Frozen Reservoir, Power Station, Rift Ruins, Overgrown Conservatory, Siege Foundry, Sunken Causeway and Buried Observatory. The ring radius is 620 units, down from 1,030. Each map has zero or two small solid props, which share their collision shapes with the artwork. There is no old boss damage or objective logic.
 
 The camera follows your circle without shake. Static arena floors are cached, transient effects are bounded, and the minimap shows the whole ring. The server simulates at 60 Hz and sends snapshots at 20 Hz. Local movement uses shared client/server physics, prediction and reconciliation; other circles interpolate snapshots. Actual network delay still depends on the connection and server location.
 
@@ -40,4 +40,4 @@ The camera follows your circle without shake. Static arena floors are cached, tr
 npm test
 ```
 
-Tests cover movement/prediction, input sequencing, mines and knockback, ring-outs, bot fill and simulations, rematches, profile persistence, and multi-client room behavior. Only `tests/*.test.js` is active. The prior Bossbound source and tests are archived under `archive/bossbound-v15.5/`; they are not served or loaded by Ringfall. Unused historical model assets remain in the repository and are not exposed by the active server.
+Tests cover movement/prediction, input sequencing, contact impulses and knockback, ring-outs, bot fill and simulations, rematches, profile persistence, and multi-client room behavior. Only `tests/*.test.js` is active. The prior Bossbound source and tests are archived under `archive/bossbound-v15.5/`; they are not served or loaded by Ringfall. Unused historical model assets remain in the repository and are not exposed by the active server.

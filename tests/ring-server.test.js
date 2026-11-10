@@ -122,7 +122,7 @@ test("two clients share a real room, replace bots, and enforce host-only configu
     rmSync(dir, { recursive: true, force: true });
   }
 });
-test("quick play fills a 20-seat round and public join shares that running match", async () => {
+test("quick play fills an eight-seat round and public join shares that running match", async () => {
   const dir = mkdtempSync("/tmp/ring-quick-"),
     g = createGameServer({ dataDir: dir });
   g.server.listen(0, "127.0.0.1");
@@ -137,14 +137,14 @@ test("quick play fills a 20-seat round and public join shares that running match
     const first = await wait;
     let state = await message(a, "state");
     if (state.phase === "lobby") state = await message(a, "state");
-    assert.equal(state.players.length, 20);
+    assert.equal(state.players.length, 8);
     assert.equal(state.phase, "countdown");
     wait = message(b, "welcome");
     b.send(JSON.stringify({ type: "quick", name: "Player Two" }));
     assert.equal((await wait).code, first.code);
     state = await message(b, "state");
     assert.equal(state.players.filter((p) => !p.bot).length, 2);
-    assert.equal(state.players.length, 20);
+    assert.equal(state.players.length, 8);
   } finally {
     a.terminate();
     b.terminate();

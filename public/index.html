@@ -43,8 +43,8 @@
           <button id="quick" class="primary">QUICK PLAY <span>→</span></button>
           <div class="divider">OR CREATE A ROOM</div>
           <div class="room-options">
-            <label for="slots">LOBBY SIZE <b id="slots-value">20</b></label
-            ><input id="slots" type="range" min="2" max="20" value="20" />
+            <label for="slots">LOBBY SIZE <b id="slots-value">8</b></label
+            ><input id="slots" type="range" min="2" max="8" value="8" />
             <div class="checks">
               <label
                 ><input id="bots" type="checkbox" checked /> Fill with
@@ -67,30 +67,15 @@
           <div id="room-list" hidden></div>
         </section>
         <aside>
-          <section class="panel class-panel">
+          <section class="panel rules-panel">
             <div class="panel-heading">
-              <span>CLASS</span><small>01 / 01</small>
+              <span>HOW TO PLAY</span><small>2–8 PLAYERS</small>
             </div>
-            <div class="bomber-symbol">
-              <div class="bomber-circle"></div>
-              <span>✦</span>
-            </div>
-            <span class="eyebrow">EQUIPPED</span>
-            <h2>BOMBER</h2>
-            <div class="class-rule"></div>
-            <div class="class-skill">
-              <span class="mine-symbol">✳</span>
-              <div>
-                <h3>LANDMINE</h3>
-                <p>
-                  Place a mine. Enemies touching it are launched in their
-                  direction of travel.
-                </p>
-              </div>
-            </div>
-            <div class="class-specs">
-              <span>3 CHARGES</span><span>4s RECHARGE</span>
-            </div>
+            <div class="rules-orbs"><i></i><i></i></div>
+            <h2>BUMP. SURVIVE.</h2>
+            <p>Use your momentum to knock other circles out of the ring.</p>
+            <p>Stay inside. Last circle standing wins.</p>
+            <div class="rules-hint"><span>MOVE WITH WASD / ARROWS</span></div>
           </section>
           <button id="menu-settings" class="quiet">SETTINGS & KEYBINDS</button>
           <p class="profile-stats" id="profile-stats"></p>
@@ -98,7 +83,7 @@
       </div>
       <footer>
         <span id="move-hint">WASD / ARROWS TO MOVE</span
-        ><span>UP TO 20 PLAYERS</span>
+        ><span>UP TO 8 PLAYERS</span>
       </footer>
     </main>
     <section id="lobby" class="screen" hidden>
@@ -118,8 +103,8 @@
               id="lobby-slots"
               type="number"
               min="2"
-              max="20"
-              value="20" /></label
+              max="8"
+              value="8" /></label
           ><label
             ><input id="lobby-bots" type="checkbox" checked /> Bot fill</label
           ><button id="apply-room" class="small">APPLY</button>
@@ -136,7 +121,7 @@
       <div class="round-status">
         <span id="map-name"></span>
         <div>
-          <strong id="alive">20</strong><span> ALIVE</span
+          <strong id="alive">8</strong><span> ALIVE</span
           ><b id="round-time">0:00</b>
         </div>
         <small id="round-number"></small>
@@ -150,14 +135,6 @@
           <button id="spectate-prev" class="small">←</button
           ><button id="spectate-next" class="small">→</button>
         </div>
-      </div>
-      <div class="ability-panel">
-        <span class="eyebrow">BOMBER</span
-        ><button id="mine-button">
-          <kbd id="mine-key">SPACE</kbd><span>LANDMINE</span
-          ><span id="charges"></span>
-        </button>
-        <div class="recharge"><i id="recharge-fill"></i></div>
       </div>
       <canvas
         id="minimap"
@@ -192,7 +169,7 @@
           ><input id="sound" type="checkbox" checked /> Sound effects</label
         ><button id="reset-binds" class="quiet">RESET KEYBINDS</button
         ><button id="reload" class="quiet">RELOAD LATEST VERSION</button
-        ><small class="version">RINGFALL · 16.0.0</small>
+        ><small class="version">RINGFALL · 16.1.0</small>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>

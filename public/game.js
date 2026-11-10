@@ -7,8 +7,8 @@ import {
   MAPS,
   COLORS,
   DEFAULT_BINDS,
-  MAX_CHARGES,
-  MINE_RECHARGE,
+  MAX_PLAYERS,
+  resolveCircles,
   TICK,
   clamp,
   integrate,
@@ -23,7 +23,12 @@ let saved = {};
 try {
   saved = JSON.parse(localStorage.getItem("ringfall") || "{}");
 } catch {}
-let binds = { ...DEFAULT_BINDS, ...saved.binds },
+let binds = Object.fromEntries(
+    Object.entries(DEFAULT_BINDS).map(([id, code]) => [
+      id,
+      typeof saved.binds?.[id] === "string" ? saved.binds[id] : code,
+    ]),
+  ),
   color =
     COLORS.includes(saved.color) || /^#[0-9a-f]{6}$/i.test(saved.color || "")
       ? saved.color
@@ -40,8 +45,6 @@ let binds = { ...DEFAULT_BINDS, ...saved.binds },
   snapshots = [],
   lastPacket = 0,
   held = new Set(),
-  mineLatch = false,
-  ghosts = [],
   effects = [],
   feed = [],
   lastEvent = 0,
@@ -146,7 +149,7 @@ function chooseColor(hex) {
 }
 $("name").value = saved.name || "";
 $("sound").checked = saved.sound !== false;
-$("slots").value = clamp(saved.slots || 20, 2, 20);
+$("slots").value = clamp(saved.slots || MAX_PLAYERS, 2, MAX_PLAYERS);
 $("slots-value").textContent = $("slots").value;
 paintColors();
 $("custom-color").oninput = (e) => chooseColor(e.target.value);
@@ -205,10 +208,8 @@ function leave() {
   pending = [];
   snapshots = [];
   effects = [];
-  ghosts = [];
   feed = [];
   held.clear();
-  mineLatch = false;
   sceneSignature = "";
   configSignature = "";
   spectate = null;
@@ -221,7 +222,6 @@ for (const id of ["leave-lobby", "leave-game", "leave-results"])
   $(id).onclick = leave;
 function settings() {
   held.clear();
-  mineLatch = false;
   $("settings").hidden = !$("settings").hidden;
   waiting = null;
   renderBindings();
@@ -245,8 +245,6 @@ function renderBindings() {
     left: "Move left",
     down: "Move down",
     right: "Move right",
-    mine: "Landmine",
-    altMine: "Alternate mine",
   };
   for (const [id, name] of Object.entries(names)) {
     const row = document.createElement("div");
@@ -262,7 +260,6 @@ function renderBindings() {
     row.append(label, b);
     root.append(row);
   }
-  $("mine-key").textContent = key(binds.mine);
 }
 function bind(code) {
   const other = Object.keys(binds).find(
@@ -293,8 +290,6 @@ window.addEventListener("keydown", (e) => {
   if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
     e.preventDefault();
     held.add(e.code);
-    if (!e.repeat && (e.code === binds.mine || e.code === binds.altMine))
-      mineLatch = true;
   }
   if (!e.repeat && !state.players.find((p) => p.id === me)?.alive) {
     if (e.code === "ArrowRight") cycleSpectate(1);
@@ -304,7 +299,6 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => held.delete(e.code));
 function clearInput() {
   held.clear();
-  mineLatch = false;
   touch.x = touch.y = 0;
   touch.pointer = null;
   $("joystick").querySelector("i").style.transform = "";
@@ -328,10 +322,6 @@ window.addEventListener("pointerdown", (e) => {
   const code = "Mouse" + e.button;
   if (e.target === canvas && Object.values(binds).includes(code))
     held.add(code);
-  if (e.target === canvas && (binds.mine === code || binds.altMine === code)) {
-    mineLatch = true;
-    e.preventDefault();
-  }
   if (
     e.pointerType === "touch" &&
     e.target === canvas &&
@@ -357,10 +347,6 @@ window.addEventListener("pointerup", (e) => {
   held.delete("Mouse" + e.button);
   if (e.pointerId === touch.pointer) clearInput();
 });
-$("mine-button").onpointerdown = (e) => {
-  e.preventDefault();
-  if (inGame && $("settings").hidden) mineLatch = true;
-};
 function cycleSpectate(step) {
   const alive = state?.players.filter((p) => p.alive) || [];
   if (!alive.length) return;
@@ -435,7 +421,6 @@ function connect() {
       lastEvent = 0;
       sceneSignature = rosterSignature = resultSignature = hudSignature = "";
       effects = [];
-      ghosts = [];
       feed = [];
       clearInput();
       $("name").value = m.username;
@@ -444,8 +429,7 @@ function connect() {
       $("settings").hidden = true;
     }
     if (m.type === "state" && inGame) {
-      const old = state,
-        oldMe = old?.players.find((p) => p.id === me);
+      const old = state;
       state = m;
       lastPacket = performance.now();
       const p = m.players.find((p) => p.id === me);
@@ -453,7 +437,6 @@ function connect() {
       if (!old || m.round !== old.round || m.phase !== old.phase) {
         snapshots = [];
         effects = [];
-        ghosts = [];
         pending = [];
         correction = { x: 0, y: 0 };
       }
@@ -467,19 +450,12 @@ function connect() {
       const before = predicted;
       predicted = { ...p };
       if (p.alive && m.phase === "playing")
-        for (const cmd of pending) integrate(predicted, cmd, TICK, MAPS[m.map]);
-      if (
-        before &&
-        p.impact === oldMe?.impact &&
-        p.alive &&
-        old?.phase === m.phase
-      ) {
+        for (let i = 0; i < pending.length; i++)
+          predictMovement(pending[i], (i + 1) * TICK);
+      if (before && p.alive && old?.phase === m.phase) {
         correction.x = clamp(before.x + correction.x - predicted.x, -100, 100);
         correction.y = clamp(before.y + correction.y - predicted.y, -100, 100);
       } else correction = { x: 0, y: 0 };
-      ghosts = ghosts.filter(
-        (g) => !m.mines.some((m) => m.owner === me && m.seq === g.seq),
-      );
       for (const event of m.events)
         if (lastEvent && event.id > lastEvent) effect(event);
       lastEvent = m.events.at(-1)?.id || lastEvent;
@@ -576,16 +552,6 @@ function updateUI() {
   $("map-name").textContent = MAPS[state.map].name;
   $("alive").textContent = state.players.filter((p) => p.alive).length;
   $("round-number").textContent = `ROUND ${state.round} · ${ping} MS`;
-  $("mine-button").disabled = !p.alive || state.phase !== "playing";
-  $("charges").replaceChildren(
-    ...Array.from({ length: MAX_CHARGES }, (_, i) => {
-      const dot = document.createElement("i");
-      dot.className = i < p.charges ? "ready" : "";
-      return dot;
-    }),
-  );
-  $("recharge-fill").style.width =
-    (p.charges >= MAX_CHARGES ? 100 : (p.recharge / MINE_RECHARGE) * 100) + "%";
   $("spectator").hidden = p.alive || state.phase !== "playing";
   if (!p.alive) {
     if (!state.players.some((q) => q.id === spectate && q.alive))
@@ -624,10 +590,6 @@ function updateUI() {
   }
 }
 function effect(e) {
-  if (e.type === "blast") {
-    effects.push({ ...e, born: performance.now(), life: 650 });
-    sound(90, 0.22);
-  }
   if (e.type === "bump")
     effects.push({ ...e, born: performance.now(), life: 240 });
   if (e.type === "out") {
@@ -658,34 +620,32 @@ function remote(p, renderTime) {
   if (Math.hypot(B.x - A.x, B.y - A.y) > 250) return B;
   return { ...p, x: A.x + (B.x - A.x) * blend, y: A.y + (B.y - A.y) * blend };
 }
+function predictMovement(command, ahead = TICK) {
+  integrate(predicted, command, TICK, MAPS[state.map]);
+  for (const peer of state.players) {
+    if (!peer.alive || peer.id === me) continue;
+    const t = Math.min(0.12, ahead),
+      proxy = {
+        ...peer,
+        x: peer.x + (peer.mx + peer.kx) * t,
+        y: peer.y + (peer.my + peer.ky) * t,
+      };
+    resolveCircles(
+      predicted,
+      proxy,
+      predicted.spawnUntil <= state.time && peer.spawnUntil <= state.time,
+    );
+  }
+}
 function predict() {
   if (!state || !me) return;
   const p = state.players.find((p) => p.id === me);
   if (!p) return;
-  const axes = input(),
-    command = { s: ++seq, ...axes, m: mineLatch };
-  mineLatch = false;
+  const command = { s: ++seq, ...input() };
   pending.push(command);
   if (pending.length > 180) pending.shift();
-  if (state.phase === "playing" && p.alive && predicted) {
-    if (
-      command.m &&
-      p.charges > 0 &&
-      !ghosts.some((g) => performance.now() - g.born < 320)
-    ) {
-      ghosts.push({
-        id: "ghost-" + seq,
-        owner: me,
-        x: predicted.x,
-        y: predicted.y,
-        seq,
-        born: performance.now(),
-        armedAt: serverTime() + 0.65,
-      });
-    }
-    integrate(predicted, command, TICK, MAPS[state.map]);
-  }
-  if (command.m) flushInputs();
+  if (state.phase === "playing" && p.alive && predicted)
+    predictMovement(command, (performance.now() - lastPacket) / 1000 + TICK);
 }
 function render(now) {
   const dt = Math.min(0.05, (now - previous) / 1000);
@@ -712,7 +672,7 @@ function render(now) {
     map = state?.map ?? 0,
     radius = state?.radius ?? BASE_RADIUS,
     p = state?.players.find((p) => p.id === me),
-    zoom = clamp(Math.min(w / 1350, h / 870), 0.52, 1.15),
+    zoom = clamp(Math.min(w / 1180, h / 780), 0.52, 1.22),
     scenePlaying = state && ["playing", "countdown"].includes(state.phase);
   correction.x *= Math.exp(-20 * dt);
   correction.y *= Math.exp(-20 * dt);
@@ -765,16 +725,6 @@ function render(now) {
   const visible = (x, y, r = 100) =>
     Math.abs(x - camera.x) < view.w / 2 + r &&
     Math.abs(y - camera.y) < view.h / 2 + r;
-  for (const mine of state?.mines || [])
-    if (visible(mine.x, mine.y))
-      art.mine(
-        mine,
-        time,
-        mine.owner === me,
-        state.players.find((p) => p.id === mine.owner)?.color,
-      );
-  ghosts = ghosts.filter((g) => now - g.born < 300);
-  for (const mine of ghosts) art.mine(mine, time, true, color, true);
   const drawn = [];
   for (const q of state?.players || [])
     if (q.alive) {
@@ -806,11 +756,6 @@ function render(now) {
         time,
       );
     }
-    for (let i = 0; i < 4; i++)
-      art.mine(
-        { x: CX + (i - 1) * 170, y: CY + 160 + (i % 2) * 180, armedAt: 0 },
-        time,
-      );
   }
   effects = effects.filter((e) => now - e.born < e.life);
   for (const e of effects) {
@@ -818,34 +763,7 @@ function render(now) {
     if (!visible(e.x, e.y, 250)) continue;
     ctx.save();
     ctx.globalAlpha = 1 - t;
-    if (e.type === "blast") {
-      ctx.strokeStyle = "#f7cd91";
-      ctx.lineWidth = 4 * (1 - t) + 1;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, 20 + t * 150, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let i = 0; i < 16; i++) {
-        const angle = (i * Math.PI * 2) / 16 + e.id * 0.12,
-          r = 20 + t * (80 + (i % 3) * 25);
-        ctx.strokeStyle = i % 3 ? "#d6ae77" : "#fff1c9";
-        ctx.lineWidth = i % 3 ? 1.5 : 3;
-        ctx.beginPath();
-        ctx.moveTo(e.x + Math.cos(angle) * r, e.y + Math.sin(angle) * r);
-        ctx.lineTo(
-          e.x + Math.cos(angle) * (r + 19),
-          e.y + Math.sin(angle) * (r + 19),
-        );
-        ctx.stroke();
-      }
-      for (const v of e.victims || []) {
-        ctx.strokeStyle = "#f5dda366";
-        ctx.lineWidth = 7 * (1 - t);
-        ctx.beginPath();
-        ctx.moveTo(v.x, v.y);
-        ctx.lineTo(v.x + v.dx * t * 130, v.y + v.dy * t * 130);
-        ctx.stroke();
-      }
-    } else if (e.type === "out") {
+    if (e.type === "out") {
       art.player(
         { x: e.x, y: e.y, color: e.color, mx: 0, my: 0, kx: 0, ky: 0 },
         time,

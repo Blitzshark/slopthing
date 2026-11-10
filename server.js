@@ -7,12 +7,13 @@ import { RingArena } from "./ring-arena.js";
 import { Profiles } from "./ring-profiles.js";
 import {
   MAPS,
+  MAX_PLAYERS,
   cleanName,
   cleanColor,
   usernameKey,
   clamp,
 } from "./public/ring-shared.js";
-export function createGameServer({ slots = 20, dataDir } = {}) {
+export function createGameServer({ slots = MAX_PLAYERS, dataDir } = {}) {
   const profiles = new Profiles(dataDir),
     rooms = new Map(),
     clients = new Map();
@@ -65,7 +66,7 @@ export function createGameServer({ slots = 20, dataDir } = {}) {
         JSON.stringify({
           ok: true,
           game: "Ringfall",
-          version: "16.0.0",
+          version: "16.1.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
@@ -245,7 +246,9 @@ export function createGameServer({ slots = 20, dataDir } = {}) {
             makeRoom(randomBytes(3).toString("hex").toUpperCase(), {
               name: m.roomName,
               private: m.private === true,
-              slots: Number.isInteger(m.slots) ? clamp(m.slots, 2, 20) : 20,
+              slots: Number.isInteger(m.slots)
+                ? clamp(m.slots, 2, MAX_PLAYERS)
+                : MAX_PLAYERS,
               botFill: m.botFill !== false,
             }),
             m,

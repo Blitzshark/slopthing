@@ -2,14 +2,11 @@ export const W = 3400,
   H = 2400,
   CX = W / 2,
   CY = H / 2,
-  BASE_RADIUS = 1030,
+  BASE_RADIUS = 620,
   PLAYER_RADIUS = 27,
   TICK = 1 / 60;
-export const MOVE_SPEED = 330,
-  MINE_COOLDOWN = 0.32,
-  MINE_RECHARGE = 4,
-  MAX_CHARGES = 3,
-  MAX_MINES = 4;
+export const MOVE_SPEED = 310,
+  MAX_PLAYERS = 8;
 export const COLORS = [
   "#efac76",
   "#76c7dc",
@@ -25,8 +22,6 @@ export const DEFAULT_BINDS = {
   left: "KeyA",
   down: "KeyS",
   right: "KeyD",
-  mine: "Space",
-  altMine: "KeyE",
 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const usernameKey = (s) => cleanName(s).toLowerCase();
@@ -59,12 +54,7 @@ export const MAPS = [
     floor: "#363137",
     accent: "#d18c61",
     hazards: [],
-    obstacles: [
-      rock(-590, -240, 92),
-      rock(590, 240, 92),
-      wall(-240, 460, 180, 76),
-      wall(240, -460, 180, 76),
-    ],
+    obstacles: [rock(-235, -110, 52), rock(235, 110, 52)],
   },
   {
     name: "Frozen Reservoir",
@@ -72,12 +62,7 @@ export const MAPS = [
     floor: "#304151",
     accent: "#8cbcd0",
     hazards: [],
-    obstacles: [
-      rock(-510, 280, 78),
-      rock(510, -280, 78),
-      rock(-270, -440, 56),
-      rock(270, 440, 56),
-    ],
+    obstacles: [rock(-240, 140, 48), rock(240, -140, 48)],
   },
   {
     name: "Power Station",
@@ -85,12 +70,7 @@ export const MAPS = [
     floor: "#303649",
     accent: "#b3a6cf",
     hazards: [],
-    obstacles: [
-      wall(-490, 0, 95, 250),
-      wall(490, 0, 95, 250),
-      wall(0, -430, 250, 95),
-      wall(0, 430, 250, 95),
-    ],
+    obstacles: [wall(-250, 0, 65, 120), wall(250, 0, 65, 120)],
   },
   {
     name: "Rift Ruins",
@@ -98,13 +78,7 @@ export const MAPS = [
     floor: "#343240",
     accent: "#bc8bb9",
     hazards: [],
-    obstacles: [
-      rock(0, 0, 86),
-      rock(-490, -260, 58),
-      rock(490, 260, 58),
-      wall(-200, 510, 150, 65),
-      wall(200, -510, 150, 65),
-    ],
+    obstacles: [],
   },
   {
     name: "Overgrown Conservatory",
@@ -112,12 +86,7 @@ export const MAPS = [
     floor: "#304239",
     accent: "#a6cf83",
     hazards: [],
-    obstacles: [
-      wall(-440, -260, 220, 90),
-      wall(440, 260, 220, 90),
-      rock(-260, 410, 62),
-      rock(260, -410, 62),
-    ],
+    obstacles: [rock(-240, -140, 52), rock(240, 140, 52)],
   },
   {
     name: "Siege Foundry",
@@ -125,12 +94,7 @@ export const MAPS = [
     floor: "#454039",
     accent: "#d6b581",
     hazards: [],
-    obstacles: [
-      wall(-400, -300, 150, 120),
-      wall(400, 300, 150, 120),
-      wall(-400, 300, 150, 120),
-      wall(400, -300, 150, 120),
-    ],
+    obstacles: [wall(-235, -140, 95, 70), wall(235, 140, 95, 70)],
   },
   {
     name: "Sunken Causeway",
@@ -138,12 +102,7 @@ export const MAPS = [
     floor: "#34545c",
     accent: "#7fd6cf",
     hazards: [],
-    obstacles: [
-      rock(-540, 0, 70),
-      rock(540, 0, 70),
-      wall(0, -420, 220, 85),
-      wall(0, 420, 220, 85),
-    ],
+    obstacles: [],
   },
   {
     name: "Buried Observatory",
@@ -151,12 +110,7 @@ export const MAPS = [
     floor: "#5c5141",
     accent: "#e2ca92",
     hazards: [],
-    obstacles: [
-      rock(-470, -300, 68),
-      rock(470, 300, 68),
-      rock(-470, 300, 68),
-      rock(470, -300, 68),
-    ],
+    obstacles: [rock(-250, -120, 48), rock(250, 120, 48)],
   },
 ];
 export function cleanCommand(v) {
@@ -168,7 +122,7 @@ export function cleanCommand(v) {
     x /= d;
     y /= d;
   }
-  return { s: v.s, x, y, m: v.m === true };
+  return { s: v.s, x, y };
 }
 export function obstructs(x, y, r, map) {
   return map.obstacles.some((o) =>
@@ -228,18 +182,50 @@ export function collideWorld(p, map) {
   }
 }
 export function integrate(p, command, dt, map) {
-  const steering = Math.hypot(p.kx, p.ky) > 400 ? 0.32 : 1,
-    blend = 1 - Math.exp(-17 * steering * dt);
+  const knockSpeed = Math.hypot(p.kx, p.ky),
+    steering = 1 / (1 + knockSpeed / 300),
+    rate = Math.hypot(command.x, command.y) > 0.01 ? 19 : 25,
+    blend = 1 - Math.exp(-rate * steering * dt);
   p.mx += (command.x * MOVE_SPEED - p.mx) * blend;
   p.my += (command.y * MOVE_SPEED - p.my) * blend;
-  const damping = Math.exp(-1.55 * dt);
+  const damping = Math.exp(-1.85 * dt);
   p.kx *= damping;
   p.ky *= damping;
-  if (Math.hypot(command.x, command.y) > 0.1) {
-    p.hx = command.x;
-    p.hy = command.y;
-  }
   p.x += (p.mx + p.kx) * dt;
   p.y += (p.my + p.ky) * dt;
   collideWorld(p, map);
+}
+
+// Equal-mass contact: preserve glancing/tangential motion, exchange normal momentum.
+// Shared by authoritative physics and local collision prediction.
+export function resolveCircles(a, b, bounce = true) {
+  let dx = b.x - a.x,
+    dy = b.y - a.y,
+    d = Math.hypot(dx, dy);
+  if (d >= PLAYER_RADIUS * 2) return null;
+  const nx = d > 0.0001 ? dx / d : a.id < b.id ? 1 : -1,
+    ny = d > 0.0001 ? dy / d : 0,
+    depth = (PLAYER_RADIUS * 2 - d) / 2 + 0.02;
+  a.x -= nx * depth;
+  a.y -= ny * depth;
+  b.x += nx * depth;
+  b.y += ny * depth;
+  const closing =
+    (a.mx + a.kx - b.mx - b.kx) * nx + (a.my + a.ky - b.my - b.ky) * ny;
+  if (!bounce || closing <= 20) return null;
+  const power = Math.min(750, closing * 1.06);
+  for (const [p, sign] of [
+    [a, -1],
+    [b, 1],
+  ]) {
+    p.kx += nx * power * sign;
+    p.ky += ny * power * sign;
+    const speed = Math.hypot(p.kx, p.ky);
+    if (speed > 1050) {
+      p.kx *= 1050 / speed;
+      p.ky *= 1050 / speed;
+    }
+    p.impact++;
+  }
+  return { power, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }

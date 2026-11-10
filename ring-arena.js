@@ -6,10 +6,6 @@ import {
   TICK,
   MAPS,
   COLORS,
-  MAX_CHARGES,
-  MAX_MINES,
-  MINE_RECHARGE,
-  MINE_COOLDOWN,
   clamp,
   cleanName,
   cleanColor,
@@ -17,15 +13,18 @@ import {
   randomSource,
   obstructs,
   integrate,
+  collideWorld,
+  resolveCircles,
+  MAX_PLAYERS,
 } from "./public/ring-shared.js";
 export class RingArena {
   constructor({
-    slots = 20,
+    slots = MAX_PLAYERS,
     botFill = true,
     seed = (Math.random() * 2 ** 31) | 0,
     onRound = () => {},
   } = {}) {
-    this.slots = clamp(Math.floor(slots) || 20, 2, 20);
+    this.slots = clamp(Math.floor(slots) || MAX_PLAYERS, 2, MAX_PLAYERS);
     this.botFill = botFill;
     this.random = randomSource(seed);
     this.onRound = onRound;
@@ -37,7 +36,6 @@ export class RingArena {
     this.mapIndex = Math.floor(this.random() * MAPS.length);
     this.phase = "lobby";
     this.radius = BASE_RADIUS;
-    this.mines = [];
     this.fillBots();
   }
   emit(type, data = {}) {
@@ -50,7 +48,6 @@ export class RingArena {
       name: cleanName(name) || "Player",
       color: cleanColor(color),
       bot,
-      class: "bomber",
       wins: 0,
       kos: 0,
       ack: 0,
@@ -84,12 +81,7 @@ export class RingArena {
       my: 0,
       kx: 0,
       ky: 0,
-      hx: 0,
-      hy: -1,
       alive: true,
-      charges: MAX_CHARGES,
-      recharge: 0,
-      mineCd: 0,
       spawnUntil: this.time + 1.25,
       lastHit: null,
       lastHitAt: 0,
@@ -137,18 +129,11 @@ export class RingArena {
           "my",
           "kx",
           "ky",
-          "hx",
-          "hy",
           "alive",
-          "charges",
-          "recharge",
-          "mineCd",
           "eliminatedAt",
         ])
           p[k] = inherited[k];
         p.spawnUntil = this.time + 0.8;
-        for (const mine of this.mines)
-          if (mine.owner === bot.id) mine.owner = id;
       } else p.alive = false;
     }
     this.fillBots();
@@ -174,22 +159,16 @@ export class RingArena {
         "my",
         "kx",
         "ky",
-        "hx",
-        "hy",
         "alive",
-        "charges",
-        "recharge",
-        "mineCd",
         "eliminatedAt",
       ])
         bot[k] = p[k];
-      for (const mine of this.mines) if (mine.owner === id) mine.owner = bot.id;
-    } else this.mines = this.mines.filter((m) => m.owner !== id);
+    }
     this.fillBots();
   }
   configure({ slots = this.slots, botFill = this.botFill } = {}) {
     if (this.phase !== "lobby") return false;
-    const size = clamp(Math.floor(slots) || 20, 2, 20);
+    const size = clamp(Math.floor(slots) || MAX_PLAYERS, 2, MAX_PLAYERS);
     if ([...this.players.values()].filter((p) => !p.bot).length > size)
       return false;
     this.slots = size;
@@ -199,7 +178,6 @@ export class RingArena {
   }
   lobby() {
     this.phase = "lobby";
-    this.mines = [];
     this.events = [];
     this.radius = BASE_RADIUS;
     for (const [i, p] of [...this.players.values()].entries()) this.spawn(p, i);
@@ -219,7 +197,6 @@ export class RingArena {
     this.phase = "countdown";
     this.phaseEnds = this.time + 4;
     this.radius = BASE_RADIUS;
-    this.mines = [];
     this.winner = null;
     this.results = [];
     this.events = [];
@@ -244,74 +221,6 @@ export class RingArena {
     if (p.queue.length > 16) p.queue.splice(0, p.queue.length - 16);
     if (p.queue.length) p.inputAt = this.time;
   }
-  placeMine(p, seq = 0) {
-    if (
-      !p?.alive ||
-      this.phase !== "playing" ||
-      p.charges < 1 ||
-      p.mineCd > this.time
-    )
-      return false;
-    const owned = this.mines.filter((m) => m.owner === p.id);
-    if (owned.length >= MAX_MINES)
-      this.mines = this.mines.filter((m) => m.id !== owned[0].id);
-    p.charges--;
-    p.mineCd = this.time + MINE_COOLDOWN;
-    const m = {
-      id: "mine-" + ++this.serial,
-      owner: p.id,
-      x: p.x,
-      y: p.y,
-      armedAt: this.time + 0.65,
-      until: this.time + 22,
-      seq,
-    };
-    this.mines.push(m);
-    this.emit("plant", { x: m.x, y: m.y, owner: p.id });
-    return true;
-  }
-  impulse(p, x, y, power, owner) {
-    p.kx += x * power;
-    p.ky += y * power;
-    const speed = Math.hypot(p.kx, p.ky);
-    if (speed > 1550) {
-      p.kx *= 1550 / speed;
-      p.ky *= 1550 / speed;
-    }
-    p.impact++;
-    if (owner && owner !== p.id) {
-      p.lastHit = owner;
-      p.lastHitAt = this.time;
-    }
-  }
-  explode(m, trigger) {
-    const victims = [];
-    for (const p of this.players.values())
-      if (
-        p.alive &&
-        p.id !== m.owner &&
-        p.spawnUntil <= this.time &&
-        Math.hypot(p.x - m.x, p.y - m.y) < 150
-      ) {
-        let x = p.mx + p.kx,
-          y = p.my + p.ky,
-          d = Math.hypot(x, y);
-        if (d < 25) {
-          x = p.hx;
-          y = p.hy;
-          d = Math.hypot(x, y);
-        }
-        if (d < 0.1) {
-          x = p.x - m.x;
-          y = p.y - m.y;
-          d = Math.hypot(x, y) || 1;
-        }
-        const power = p === trigger ? 1120 : 800;
-        this.impulse(p, x / d, y / d, power, m.owner);
-        victims.push({ id: p.id, x: p.x, y: p.y, dx: x / d, dy: y / d });
-      }
-    this.emit("blast", { x: m.x, y: m.y, owner: m.owner, victims });
-  }
   botInput(p) {
     if (p.aiAt > this.time) return p.input;
     p.aiAt = this.time + 0.13 + this.random() * 0.08;
@@ -328,28 +237,28 @@ export class RingArena {
       d = Math.hypot(dx, dy) || 1;
     let x = dx / d,
       y = dy / d;
-    if (d < 180) {
-      const side = Number(p.id.replace(/\D/g, "")) % 2 ? 1 : -1;
-      x = x * 0.25 - (dy / d) * side * 0.85;
-      y = y * 0.25 + (dx / d) * side * 0.85;
+    // Approach from the center-facing side, then commit to a collision.
+    // Periodically reposition instead of circling opponents indefinitely.
+    if (
+      d > 95 &&
+      d < 260 &&
+      Math.sin(this.time * 0.9 + Number(p.id.slice(4))) > 0.25
+    ) {
+      const ex = nearest.x - CX,
+        ey = nearest.y - CY,
+        ed = Math.hypot(ex, ey) || 1;
+      const tx = nearest.x - (ex / ed) * 100 - p.x,
+        ty = nearest.y - (ey / ed) * 100 - p.y,
+        td = Math.hypot(tx, ty) || 1;
+      x = tx / td;
+      y = ty / td;
     }
     const edge = Math.hypot(p.x - CX, p.y - CY);
-    if (edge > this.radius - 190) {
-      const urgency = clamp((edge - this.radius + 190) / 90, 0, 3);
+    if (edge > this.radius - 110) {
+      const urgency = clamp((edge - this.radius + 110) / 70, 0, 3);
       x += ((CX - p.x) / edge) * urgency;
       y += ((CY - p.y) / edge) * urgency;
     }
-    for (const mine of this.mines)
-      if (mine.owner !== p.id) {
-        const dx = p.x + p.mx * 0.3 - mine.x,
-          dy = p.y + p.my * 0.3 - mine.y,
-          dist = Math.hypot(dx, dy) || 1;
-        if (dist < 185) {
-          const force = (185 - dist) / 65;
-          x += (dx / dist) * force;
-          y += (dy / dist) * force;
-        }
-      }
     for (const o of MAPS[this.mapIndex].obstacles) {
       const dx = p.x - o.x,
         dy = p.y - o.y,
@@ -364,15 +273,6 @@ export class RingArena {
       }
     }
     const n = Math.hypot(x, y) || 1;
-    if (
-      d < 210 &&
-      p.charges > 0 &&
-      this.random() < 0.7 &&
-      !this.mines.some(
-        (m) => m.owner === p.id && Math.hypot(m.x - p.x, m.y - p.y) < 95,
-      )
-    )
-      this.placeMine(p);
     return { x: x / n, y: y / n };
   }
   eliminate(p) {
@@ -425,7 +325,6 @@ export class RingArena {
           p.ack = c.s;
           p.input = c;
         } else if (this.time - p.inputAt > 0.25) p.input = { x: 0, y: 0 };
-        p.newMine = c?.m === true;
       }
     if (this.phase === "lobby") return;
     if (this.phase === "countdown") {
@@ -444,14 +343,7 @@ export class RingArena {
     this.radius = Math.max(20, BASE_RADIUS - Math.max(0, elapsed - 75) * 12);
     for (const p of this.players.values())
       if (p.alive) {
-        p.recharge += dt;
-        if (p.charges >= MAX_CHARGES) p.recharge = 0;
-        else if (p.recharge >= MINE_RECHARGE) {
-          p.charges++;
-          p.recharge = 0;
-        }
         if (p.bot) p.input = this.botInput(p);
-        else if (p.newMine) this.placeMine(p, p.ack);
         integrate(p, p.input, dt, MAPS[this.mapIndex]);
       }
     const alive = [...this.players.values()].filter((p) => p.alive);
@@ -459,53 +351,25 @@ export class RingArena {
       for (let j = i + 1; j < alive.length; j++) {
         const a = alive[i],
           b = alive[j];
-        let dx = b.x - a.x,
-          dy = b.y - a.y,
-          d = Math.hypot(dx, dy);
-        if (d >= PLAYER_RADIUS * 2) continue;
-        if (d < 0.001) {
-          dx = 1;
-          dy = 0;
-          d = 1;
-        }
-        const nx = dx / d,
-          ny = dy / d,
-          depth = (PLAYER_RADIUS * 2 - d) / 2 + 0.01;
-        a.x -= nx * depth;
-        a.y -= ny * depth;
-        b.x += nx * depth;
-        b.y += ny * depth;
-        const closing =
-          (a.mx + a.kx - b.mx - b.kx) * nx + (a.my + a.ky - b.my - b.ky) * ny;
-        if (
-          closing > 35 &&
-          a.spawnUntil <= this.time &&
-          b.spawnUntil <= this.time
-        ) {
-          const power = clamp(closing * 0.65 + 80, 80, 490);
-          this.impulse(a, -nx, -ny, power, b.id);
-          this.impulse(b, nx, ny, power, a.id);
-          if (power > 190)
-            this.emit("bump", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-        }
-      }
-    const exploded = new Set();
-    for (const mine of this.mines)
-      if (mine.armedAt <= this.time && mine.until > this.time) {
-        const trigger = alive.find(
-          (p) =>
-            p.id !== mine.owner &&
-            p.spawnUntil <= this.time &&
-            Math.hypot(p.x - mine.x, p.y - mine.y) < PLAYER_RADIUS + 18,
+        const contact = resolveCircles(
+          a,
+          b,
+          a.spawnUntil <= this.time && b.spawnUntil <= this.time,
         );
-        if (trigger) {
-          exploded.add(mine.id);
-          this.explode(mine, trigger);
+        if (contact) {
+          a.lastHit = b.id;
+          a.lastHitAt = this.time;
+          b.lastHit = a.id;
+          b.lastHitAt = this.time;
+          if (contact.power > 100) this.emit("bump", contact);
         }
       }
-    this.mines = this.mines.filter(
-      (m) => !exploded.has(m.id) && m.until > this.time,
-    );
+    // A second positional pass settles multi-body piles without adding energy.
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++)
+        resolveCircles(alive[i], alive[j], false);
+      collideWorld(alive[i], MAPS[this.mapIndex]);
+    }
     for (const p of alive)
       if (Math.hypot(p.x - CX, p.y - CY) > this.radius) this.eliminate(p);
     const remaining = alive.filter((p) => p.alive);
@@ -522,14 +386,12 @@ export class RingArena {
       phaseEnds: this.phaseEnds,
       winner: this.winner,
       results: this.results || [],
-      mines: this.mines,
       events: this.events,
       players: [...this.players.values()].map(
         ({
           queue,
           input,
           aiAt,
-          newMine,
           profileId,
           lastHit,
           lastHitAt,

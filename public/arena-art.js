@@ -501,112 +501,54 @@ export function createArenaArt(c) {
       speed = Math.hypot(vx, vy);
     c.save();
     c.globalAlpha *= alpha;
-    if (speed > 130) {
-      c.strokeStyle = p.color + "44";
-      c.lineWidth = PLAYER_RADIUS * 1.1;
+    // A short trail communicates actual travel, without a face or aim arrow.
+    if (speed > 45) {
+      const length = Math.min(60, speed * 0.12),
+        nx = vx / speed,
+        ny = vy / speed;
+      const trail = c.createLinearGradient(
+        p.x,
+        p.y,
+        p.x - nx * (27 + length),
+        p.y - ny * (27 + length),
+      );
+      trail.addColorStop(0, p.color + "66");
+      trail.addColorStop(1, p.color + "00");
+      c.strokeStyle = trail;
+      c.lineWidth = PLAYER_RADIUS * 1.3;
       c.lineCap = "round";
       c.beginPath();
       c.moveTo(p.x, p.y);
-      c.lineTo(p.x - vx * 0.07, p.y - vy * 0.07);
+      c.lineTo(p.x - nx * (27 + length), p.y - ny * (27 + length));
       c.stroke();
     }
     c.translate(p.x, p.y);
-    c.fillStyle = "#03091466";
+    c.fillStyle = "#03091444";
     c.beginPath();
-    c.ellipse(0, 9, 29, 25, 0, 0, TAU);
+    c.arc(0, 4, PLAYER_RADIUS + 1, 0, TAU);
     c.fill();
-    if (me) {
-      c.strokeStyle = "#f2dbac99";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.arc(0, 0, 34, 0, TAU);
-      c.stroke();
-    }
     c.fillStyle = p.color;
     c.beginPath();
     c.arc(0, 0, PLAYER_RADIUS, 0, TAU);
     c.fill();
-    c.strokeStyle = "#0b152b99";
-    c.lineWidth = 3;
-    c.stroke();
-    c.fillStyle = "#ffffff22";
-    c.beginPath();
-    c.ellipse(-7, -9, 13, 9, -0.4, 0, TAU);
-    c.fill();
-    c.strokeStyle = "#19223477";
-    c.lineWidth = 4;
-    c.beginPath();
-    c.arc(0, 0, 21, 0.1, Math.PI * 0.8);
-    c.stroke();
-    const angle = Math.atan2(p.hy ?? -1, p.hx ?? 0);
-    c.save();
-    c.rotate(angle);
-    c.fillStyle = "#182130b3";
-    c.beginPath();
-    c.moveTo(14, -6);
-    c.lineTo(23, 0);
-    c.lineTo(14, 6);
-    c.closePath();
-    c.fill();
-    c.restore();
-    c.fillStyle = "#2b3040";
-    c.beginPath();
-    c.arc(-1, -2, 6, 0, TAU);
-    c.fill();
-    c.fillStyle = "#f5dab7";
-    c.beginPath();
-    c.arc(-1, -2, 2, 0, TAU);
-    c.fill();
-    if (p.spawnUntil > time) {
-      c.strokeStyle = "#cce7e099";
-      c.lineWidth = 1.5;
-      c.setLineDash([5, 6]);
-      c.beginPath();
-      c.arc(0, 0, 39, 0, TAU);
-      c.stroke();
-      c.setLineDash([]);
-    }
-    c.restore();
-  }
-  function mine(m, time, owned = false, color = "#edb679", ghost = false) {
-    c.save();
-    c.translate(m.x, m.y);
-    c.globalAlpha = ghost ? 0.35 : 1;
-    c.fillStyle = "#060e196b";
-    c.beginPath();
-    c.ellipse(0, 7, 22, 12, 0, 0, TAU);
-    c.fill();
-    c.fillStyle = "#19212d";
-    c.beginPath();
-    c.arc(0, 0, 18, 0, TAU);
-    c.fill();
-    c.strokeStyle = owned ? color : "#c89465";
+    c.strokeStyle = "#ffffff44";
     c.lineWidth = 2;
     c.stroke();
-    for (let i = 0; i < 4; i++) {
-      const a = (i * TAU) / 4;
-      c.fillStyle = "#9f9b87";
+    if (me) {
+      c.strokeStyle = "#f2dbacbb";
+      c.lineWidth = 2;
       c.beginPath();
-      c.arc(Math.cos(a) * 13, Math.sin(a) * 13, 2, 0, TAU);
-      c.fill();
+      c.arc(0, 0, PLAYER_RADIUS + 5, 0, TAU);
+      c.stroke();
     }
-    c.fillStyle = m.armedAt > time ? "#645c4d" : "#e8ac69";
-    c.beginPath();
-    c.arc(0, 0, 6, 0, TAU);
-    c.fill();
-    c.strokeStyle = owned ? color + "88" : "#d89a5d77";
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.arc(
-      0,
-      0,
-      23,
-      -Math.PI / 2,
-      -Math.PI / 2 +
-        TAU * Math.min(1, Math.max(0, 1 - (m.armedAt - time) / 0.65)),
-    );
-    c.stroke();
+    if (p.spawnUntil > time) {
+      c.strokeStyle = "#cce7e088";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(0, 0, PLAYER_RADIUS + 9, 0, TAU);
+      c.stroke();
+    }
     c.restore();
   }
-  return { floor, obstacles, player, mine };
+  return { floor, obstacles, player };
 }

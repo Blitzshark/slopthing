@@ -326,68 +326,7 @@ p {
   color: var(--muted);
   margin-top: 3px;
 }
-.class-panel {
-  padding: 24px;
-}
-.class-panel h2 {
-  font-size: 29px;
-  letter-spacing: 0.04em;
-  margin-top: 7px;
-}
-.bomber-symbol {
-  height: 147px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-.bomber-circle {
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 32% 25%,
-    #ffd1a7,
-    var(--color) 40%,
-    #976248
-  );
-  box-shadow:
-    0 10px 30px #050b1899,
-    inset 0 0 0 4px #1c24344d;
-  outline: 1px solid #dec1a15a;
-  outline-offset: 8px;
-}
-.bomber-symbol > span {
-  position: absolute;
-  top: 23px;
-  left: 64%;
-  color: #f9deb3;
-  font-size: 24px;
-}
-.class-rule {
-  height: 1px;
-  background: linear-gradient(90deg, var(--gold), transparent);
-  margin: 20px 0;
-}
-.class-skill {
-  display: flex;
-  gap: 13px;
-}
-.class-skill h3 {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  margin-bottom: 9px;
-}
-.class-skill p {
-  font-size: 11px;
-  line-height: 1.8;
-  color: #a9b6bd;
-}
-.mine-symbol {
-  font-size: 27px;
-  color: var(--gold);
-}
-.class-specs {
+.rules-hint {
   display: flex;
   justify-content: space-between;
   font-size: 8px;
@@ -490,7 +429,6 @@ footer {
 .hud-left,
 .hud-settings,
 .round-status,
-.ability-panel,
 #minimap,
 #spectator,
 #feed,
@@ -562,28 +500,6 @@ footer {
   color: #bcc8cf;
   line-height: 2.1;
 }
-.ability-panel {
-  bottom: 27px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 260px;
-  text-align: center;
-}
-.ability-panel > .eyebrow {
-  margin-bottom: 8px;
-  color: #c4ccd1;
-}
-#mine-button {
-  display: flex;
-  gap: 13px;
-  align-items: center;
-  width: 100%;
-  justify-content: space-between;
-  background: #14202eeb;
-  box-shadow: 0 10px 28px #06101c66;
-  border-color: #ad926b66;
-  padding: 12px;
-}
 kbd {
   font:
     9px ui-monospace,
@@ -593,37 +509,6 @@ kbd {
   padding: 4px;
   color: #d6dde1;
   min-width: 30px;
-}
-#mine-button > span:nth-child(2) {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-}
-#charges {
-  display: flex;
-  gap: 5px;
-}
-#charges i {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4d5660;
-}
-#charges i.ready {
-  background: #edbf84;
-  box-shadow: 0 0 8px #ecac6333;
-}
-.recharge {
-  height: 2px;
-  background: #26313c;
-  margin: 7px 12px 0;
-}
-.recharge i {
-  display: block;
-  height: 100%;
-  background: var(--gold);
-  width: 100%;
-  transition: width 0.08s linear;
 }
 #minimap {
   bottom: 19px;
@@ -827,12 +712,6 @@ kbd {
   .divider {
     margin: 15px 0;
   }
-  .class-panel {
-    padding: 21px;
-  }
-  .bomber-symbol {
-    height: 128px;
-  }
   footer {
     padding: 12px 0;
   }
@@ -850,9 +729,6 @@ kbd {
   .menu-layout {
     grid-template-columns: 1fr;
     gap: 12px;
-  }
-  .class-panel {
-    display: none;
   }
   .menu-layout aside {
     display: flex;
@@ -928,10 +804,6 @@ kbd {
     right: 10px;
     bottom: 100px;
   }
-  .ability-panel {
-    bottom: 20px;
-    width: 230px;
-  }
   #lobby-roster {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -959,18 +831,6 @@ kbd {
   }
 }
 @media (pointer: coarse) {
-  .ability-panel {
-    left: auto;
-    right: 19px;
-    transform: none;
-    width: 200px;
-  }
-  #mine-button {
-    min-height: 58px;
-  }
-  .ability-panel .eyebrow {
-    display: none;
-  }
   #minimap {
     bottom: 100px;
   }
@@ -978,6 +838,44 @@ kbd {
     display: block;
   }
   body:not(.playing) #joystick {
+    display: none;
+  }
+}
+
+.rules-panel {
+  padding: 24px;
+}
+.rules-panel p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.rules-panel h2 {
+  font-size: 23px;
+  letter-spacing: 0.02em;
+}
+.rules-orbs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 130px;
+}
+.rules-orbs i {
+  width: 64px;
+  height: 64px;
+  background: var(--color);
+  border: 2px solid #ffffff44;
+  border-radius: 50%;
+}
+.rules-orbs i + i {
+  width: 54px;
+  height: 54px;
+  margin-left: 16px;
+  background: #76c7dc;
+}
+
+@media (max-width: 750px) {
+  .rules-panel {
     display: none;
   }
 }

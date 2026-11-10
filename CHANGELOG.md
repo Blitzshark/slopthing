@@ -1,3 +1,13 @@
+# 16.1.0 — Smaller, simpler circle brawls
+
+- Remove Bomber, landmines, charges, ability bindings and the ability HUD from active gameplay. All combat now comes from body collisions.
+- Reduce default and maximum room size to eight, while keeping configurable 2–8 slots and bot fill. Clamp older saved 20-player settings.
+- Shrink arena radius from 1,030 to 620 units and reduce each map to zero or two small obstacles.
+- Replace detailed circle characters with plain colored discs, a local-player outline and short motion trails for readable movement.
+- Tune acceleration, braking and continuous knockback steering. Preserve tangential momentum in glancing hits, prevent separating contacts from generating extra energy, bound strong impacts, and settle overlapping bodies.
+- Share body-contact resolution between server simulation and local prediction; smooth collision reconciliation instead of snapping on impacts. Update bots for ability-free bump combat.
+- Add collision and overlap regressions, retain multiplayer/profile tests, and verify desktop/mobile controls and a live two-player bounce.
+
 # 16.0.0 — Ringfall circle arena
 
 - Replace boss encounters with online last-circle-standing deathmatches for 2–20 participants. Keep eight large themed arenas with solid props.

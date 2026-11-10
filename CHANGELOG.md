@@ -1,3 +1,13 @@
+# 16.0.0 — Ringfall circle arena
+
+- Replace boss encounters with online last-circle-standing deathmatches for 2–20 participants. Keep eight large themed arenas with solid props.
+- Add smooth shared client/server movement, circle collisions and Bomber landmines that launch victims along their current travel direction. Remove health bars and boss systems from the active game.
+- Add public/private rooms, configurable bot fill, quick play, invite codes and host migration. Humans replace bots without resetting eliminated slots.
+- Add mine charges, directional explosion effects, ring-out spectating, closing-ring overtime and automatic rematches on a different map.
+- Replace the interface with a compact arena menu, circle colors, editable movement/mine bindings, touch controls, minimap and results.
+- Preserve saved names and statistics in a separate persistent profile file. Archive the previous game without serving its code or assets.
+- Verify authoritative inputs, collision/prediction agreement, mines, bots, ring-outs, rematches, persistence and multiplayer room behavior.
+
 # 15.5.0 — Fire moveset and combat presentation
 
 - Replace Fire Knight's three default abilities with Flame Rend, Heat Wave and Scorching Combo, and replace its ultimate with Incineration. Existing alternate loadouts remain available.

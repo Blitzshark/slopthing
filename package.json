@@ -1,12 +1,12 @@
 {
-  "name": "bossbound",
-  "version": "15.5.0",
+  "name": "ringfall",
+  "version": "16.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test tests/*.test.js"
   },
   "engines": {
     "node": ">=22.13.0"

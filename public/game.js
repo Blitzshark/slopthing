@@ -1,261 +1,419 @@
-import { drawFireEffect, drawFireQte } from "./combat-vfx.js";
-import { BOSS_STORIES, storyBeat } from "./boss-lore.js";
 import {
   W,
   H,
   CX,
   CY,
-  KITS,
-  DEFAULT_KITS,
-  BOSSES,
-  bossSelection,
-  shuffleBosses,
-  DIFFICULTIES,
-  ALTERNATE_MOVES,
-  UPGRADE_STATS,
-  equippedSkills,
-  REVIVE_SECONDS,
+  BASE_RADIUS,
+  MAPS,
   COLORS,
   DEFAULT_BINDS,
-  loadBinds,
+  MAX_CHARGES,
+  MINE_RECHARGE,
+  TICK,
   clamp,
-} from "./boss-shared.js";
-import { createArt } from "./boss-art.js";
-import {
-  drawAbility,
-  drawProjectile,
-  drawScar,
-  drawMelee,
-} from "./boss-effects.js";
+  integrate,
+} from "./ring-shared.js";
+import { createArenaArt } from "./arena-art.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
-  art = createArt(ctx);
+  art = createArenaArt(ctx),
+  mapctx = $("minimap").getContext("2d");
 let saved = {};
 try {
-  saved = JSON.parse(localStorage.getItem("bossbound") || "{}");
+  saved = JSON.parse(localStorage.getItem("ringfall") || "{}");
 } catch {}
-let binds = loadBinds(saved);
-let selectedBosses = bossSelection(saved.bosses);
-if (!selectedBosses.length) selectedBosses = [shuffleBosses()[0]];
-let profile = {
-  coins: 150,
-  upgrades: {},
-  moves: {},
-  loadouts: {},
-  unlocks: [],
-};
-let color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
-  selectedKit = DEFAULT_KITS.includes(saved.kit) ? saved.kit : "swordsman",
-  profileUnlocks = [],
-  selectedBase = DEFAULT_KITS.includes(saved.baseKit)
-    ? saved.baseKit
-    : DEFAULT_KITS.includes(selectedKit)
-      ? selectedKit
-      : "swordsman";
-$("name").value = saved.name || "Challenger";
-$("sound").checked = saved.sound !== false;
-$("auto-fire").checked = saved.autoFire !== false;
-$("high-fx").checked = saved.highFx === true;
-let ws,
-  me,
+let binds = { ...DEFAULT_BINDS, ...saved.binds },
+  color =
+    COLORS.includes(saved.color) || /^#[0-9a-f]{6}$/i.test(saved.color || "")
+      ? saved.color
+      : COLORS[0],
+  profile = {},
+  ws,
   state = null,
+  me = null,
   inGame = false,
+  seq = 0,
+  pending = [],
+  predicted = null,
+  correction = { x: 0, y: 0 },
+  snapshots = [],
+  lastPacket = 0,
+  held = new Set(),
+  mineLatch = false,
+  ghosts = [],
+  effects = [],
+  feed = [],
   lastEvent = 0,
-  previous = performance.now(),
-  packetAt = 0,
-  scale = 1,
-  cam = { x: CX, y: CY },
-  mouse = { x: innerWidth / 2, y: innerHeight / 2 },
-  particles = [],
-  rings = [],
-  arcs = [],
-  slashes = [],
-  floats = [],
-  fireEffects = [],
-  toastUntil = 0,
-  warmedRiftFloors = false,
   waiting = null,
+  spectate = null,
+  toastUntil = 0,
   audio = null,
-  abilitySignature = "",
-  campSignature = "",
-  bagSignature = "",
-  lastHud = 0;
-const held = new Set(),
-  pressed = new Map(),
-  tapped = new Set(),
-  positions = new Map();
-const labels = {
-  up: "Move north",
-  down: "Move south",
-  left: "Move west",
-  right: "Move east",
-  attack: "Basic attack",
-  guard: "Guard",
-  skill1: "Ability 1",
-  skill2: "Ability 2",
-  skill3: "Ability 3",
-  ultimate: "Ultimate",
-  dash: "Movement dodge",
-  dodgeLeft: "Dodge left",
-  dodgeRight: "Dodge right",
-  revive: "Interact / hold to revive",
-  bag: "Moveset bag",
-};
-const icons = {
-  swordsman: "╱",
-  magician: "✧",
-  defender: "◇",
-  ember: "♨",
-  frost: "❄",
-  storm: "ϟ",
-  eclipse: "◒",
-  thorn: "♧",
-  iron: "▣",
-  tide: "≈",
-  sand: "⌛",
-};
-function portrait(icon, kit) {
-  icon.textContent = icons[kit];
-}
-function save() {
-  try {
-    localStorage.setItem(
-      "bossbound",
-      JSON.stringify({
-        name: $("name").value,
-        color,
-        kit: selectedKit,
-        baseKit: selectedBase,
-        binds,
-        bosses: selectedBosses,
-        bindVersion: 2,
-        sound: $("sound").checked,
-        autoFire: $("auto-fire").checked,
-        highFx: $("high-fx").checked,
-      }),
-    );
-  } catch {}
-}
-function key(a) {
-  return binds[a]
-    .replace("Key", "")
+  previous = performance.now(),
+  accumulator = 0,
+  ping = 0,
+  sceneSignature = "",
+  hudSignature = "",
+  rosterSignature = "",
+  configSignature = "",
+  resultSignature = "",
+  lastPhase = null;
+const camera = { x: CX, y: CY },
+  touch = { x: 0, y: 0, pointer: null },
+  arrow = {
+    up: "ArrowUp",
+    left: "ArrowLeft",
+    down: "ArrowDown",
+    right: "ArrowRight",
+  };
+const key = (code) =>
+  (
+    ({ ArrowUp: "↑", ArrowLeft: "←", ArrowDown: "↓", ArrowRight: "→" })[code] ||
+    code
+  )
+    ?.replace("Key", "")
     .replace("Digit", "")
     .replace("Mouse0", "LMB")
+    .replace("Mouse1", "MMB")
     .replace("Mouse2", "RMB")
-    .replace("ShiftLeft", "SHIFT")
-    .replace("Space", "SPACE");
+    .toUpperCase() || "—";
+const send = (m) => {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
+};
+const serverTime = () =>
+  state
+    ? state.time + Math.min(0.12, (performance.now() - lastPacket) / 1000)
+    : performance.now() / 1000;
+function save() {
+  localStorage.setItem(
+    "ringfall",
+    JSON.stringify({
+      name: $("name").value,
+      color,
+      binds,
+      sound: $("sound").checked,
+      slots: +$("slots").value,
+    }),
+  );
 }
-function initAudio() {
+function toast(text) {
+  $("toast").textContent = text;
+  toastUntil = performance.now() + 3500;
+}
+function sound(hz = 180, duration = 0.1) {
+  if (!$("sound").checked) return;
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
+    const osc = audio.createOscillator(),
+      gain = audio.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(hz, audio.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(30, hz * 0.4),
+      audio.currentTime + duration,
+    );
+    gain.gain.setValueAtTime(0.025, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      audio.currentTime + duration,
+    );
+    osc.connect(gain).connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime + duration);
   } catch {}
 }
-function tone(f, d = 0.1, type = "sine", vol = 0.025) {
-  if (!audio || !$("sound").checked) return;
-  const o = audio.createOscillator(),
-    g = audio.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(f, audio.currentTime);
-  o.frequency.exponentialRampToValueAtTime(
-    Math.max(25, f * 0.4),
-    audio.currentTime + d,
-  );
-  g.gain.setValueAtTime(vol, audio.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d);
-  o.connect(g).connect(audio.destination);
-  o.start();
-  o.stop(audio.currentTime + d);
-}
-function send(m) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify(m));
-}
-function identity() {
-  return {
-    name: $("name").value.trim() || "Challenger",
-    color,
-    kit: selectedKit,
-    baseKit: selectedBase,
-  };
-}
-function chooseKit(kit) {
-  selectedKit = kit;
-  if (DEFAULT_KITS.includes(kit)) selectedBase = kit;
-  save();
-  renderClasses();
-}
-function renderClasses() {
-  const root = $("class-picker");
+function paintColors() {
+  const root = $("colors");
   root.replaceChildren();
-  for (const kit of [...DEFAULT_KITS, ...profileUnlocks]) {
-    const k = KITS[kit];
-    if (!k) continue;
+  for (const hex of COLORS) {
     const b = document.createElement("button");
-    b.className = "class-button" + (selectedKit === kit ? " selected" : "");
-    b.style.setProperty("--kit-color", k.color);
-    const i = document.createElement("i");
-    portrait(i, kit);
-    const n = document.createElement("div");
-    n.textContent = k.name;
-    const sub = document.createElement("small");
-    sub.textContent = DEFAULT_KITS.includes(kit)
-      ? k.role.split(" · ")[0]
-      : "UNLOCKED";
-    b.append(i, n, sub);
-    b.onclick = () => chooseKit(kit);
+    b.style.background = hex;
+    b.className = hex === color ? "selected" : "";
+    b.title = hex;
+    b.setAttribute("aria-label", "Circle color " + hex);
+    b.onclick = () => chooseColor(hex);
     root.append(b);
   }
-  const k = KITS[selectedKit];
-  $("hero-class").replaceChildren();
-  const b = document.createElement("b");
-  b.textContent = k.name;
-  const p = document.createElement("span");
-  p.textContent =
-    k.role +
-    " · " +
-    Math.round(
-      k.hp * (1 + (profile.upgrades?.[selectedKit]?.vitality || 0) * 0.12),
-    ) +
-    " health. " +
-    equippedSkills({
-      kit: selectedKit,
-      skillSlots: profile.loadouts?.[selectedKit],
-    })
-      .map((s) => s.name)
-      .join(" · ");
-  $("hero-class").append(b, p);
-  $("unlocked-count").textContent =
-    3 + profileUnlocks.length + " / " + Object.keys(KITS).length + " MOVESETS";
+  $("custom-color").value = color;
+  document.documentElement.style.setProperty("--color", color);
 }
-async function boot() {
+function chooseColor(hex) {
+  color = hex;
+  paintColors();
+  save();
+  if (inGame) send({ type: "color", color });
+}
+$("name").value = saved.name || "";
+$("sound").checked = saved.sound !== false;
+$("slots").value = clamp(saved.slots || 20, 2, 20);
+$("slots-value").textContent = $("slots").value;
+paintColors();
+$("custom-color").oninput = (e) => chooseColor(e.target.value);
+$("name").onchange = save;
+$("sound").onchange = save;
+$("slots").oninput = () => {
+  $("slots-value").textContent = $("slots").value;
+  save();
+};
+const identity = () => ({ name: $("name").value, color });
+$("quick").onclick = () => {
+  save();
+  send({ type: "quick", ...identity() });
+};
+$("create").onclick = () => {
+  save();
+  send({
+    type: "create",
+    roomName: ($("name").value || "Arena") + "'s Room",
+    slots: +$("slots").value,
+    botFill: $("bots").checked,
+    private: $("private").checked,
+    ...identity(),
+  });
+};
+$("join").onclick = () =>
+  send({ type: "join", code: $("code").value.trim(), ...identity() });
+$("code").addEventListener("keydown", (e) => {
+  if (e.code === "Enter") $("join").click();
+});
+$("browse").onclick = () => {
+  $("room-list").hidden = !$("room-list").hidden;
+  if (!$("room-list").hidden) send({ type: "list" });
+};
+$("start").onclick = () => send({ type: "start" });
+$("room-setup").onclick = () => send({ type: "lobby" });
+$("apply-room").onclick = () =>
+  send({
+    type: "configure",
+    slots: +$("lobby-slots").value,
+    botFill: $("lobby-bots").checked,
+  });
+$("invite").onclick = async () => {
   try {
-    const data = await fetch("/api/profile").then((r) => r.json());
-    profile = data;
-    if (data.username) $("name").value = data.username;
-    profileUnlocks = data.unlocks.filter(
-      (x) => KITS[x] && !DEFAULT_KITS.includes(x),
-    );
-    if (typeof saved.kit === "string" && profileUnlocks.includes(saved.kit))
-      selectedKit = saved.kit;
-  } catch {}
-  renderClasses();
-  connect();
+    await navigator.clipboard.writeText(state.code);
+    toast("Invite code copied");
+  } catch {
+    toast("Invite code: " + state.code);
+  }
+};
+function leave() {
+  send({ type: "leave" });
+  inGame = false;
+  state = null;
+  predicted = null;
+  pending = [];
+  snapshots = [];
+  effects = [];
+  ghosts = [];
+  feed = [];
+  held.clear();
+  mineLatch = false;
+  sceneSignature = "";
+  configSignature = "";
+  spectate = null;
+  for (const id of ["hud", "lobby", "results", "settings"]) $(id).hidden = true;
+  $("menu").hidden = false;
+  document.body.classList.remove("playing");
+  fetchProfile();
 }
-boot();
+for (const id of ["leave-lobby", "leave-game", "leave-results"])
+  $(id).onclick = leave;
+function settings() {
+  held.clear();
+  mineLatch = false;
+  $("settings").hidden = !$("settings").hidden;
+  waiting = null;
+  renderBindings();
+}
+for (const id of ["menu-settings", "game-settings", "close-settings"])
+  $(id).onclick = settings;
+$("reset-binds").onclick = () => {
+  binds = { ...DEFAULT_BINDS };
+  renderBindings();
+  save();
+};
+$("reload").onclick = () => {
+  save();
+  location.reload();
+};
+function renderBindings() {
+  const root = $("bindings");
+  root.replaceChildren();
+  const names = {
+    up: "Move up",
+    left: "Move left",
+    down: "Move down",
+    right: "Move right",
+    mine: "Landmine",
+    altMine: "Alternate mine",
+  };
+  for (const [id, name] of Object.entries(names)) {
+    const row = document.createElement("div");
+    row.className = "binding";
+    const label = document.createElement("span"),
+      b = document.createElement("button");
+    label.textContent = name;
+    b.textContent = waiting === id ? "PRESS KEY" : key(binds[id]);
+    b.onclick = () => {
+      waiting = id;
+      renderBindings();
+    };
+    row.append(label, b);
+    root.append(row);
+  }
+  $("mine-key").textContent = key(binds.mine);
+}
+function bind(code) {
+  const other = Object.keys(binds).find(
+    (id) => id !== waiting && binds[id] === code,
+  );
+  if (other) binds[other] = binds[waiting];
+  binds[waiting] = code;
+  waiting = null;
+  save();
+  renderBindings();
+}
+window.addEventListener("keydown", (e) => {
+  if (e.target.matches("input") && !waiting) return;
+  if (e.code === "Escape") {
+    e.preventDefault();
+    if (waiting) {
+      waiting = null;
+      renderBindings();
+    } else settings();
+    return;
+  }
+  if (waiting) {
+    e.preventDefault();
+    bind(e.code);
+    return;
+  }
+  if (!inGame || !$("settings").hidden) return;
+  if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
+    e.preventDefault();
+    held.add(e.code);
+    if (!e.repeat && (e.code === binds.mine || e.code === binds.altMine))
+      mineLatch = true;
+  }
+  if (!e.repeat && !state.players.find((p) => p.id === me)?.alive) {
+    if (e.code === "ArrowRight") cycleSpectate(1);
+    if (e.code === "ArrowLeft") cycleSpectate(-1);
+  }
+});
+window.addEventListener("keyup", (e) => held.delete(e.code));
+function clearInput() {
+  held.clear();
+  mineLatch = false;
+  touch.x = touch.y = 0;
+  touch.pointer = null;
+  $("joystick").querySelector("i").style.transform = "";
+}
+window.addEventListener("blur", clearInput);
+document.addEventListener("visibilitychange", () => {
+  clearInput();
+  previous = performance.now();
+  accumulator = 0;
+});
+window.addEventListener("contextmenu", (e) => {
+  if (inGame || waiting) e.preventDefault();
+});
+window.addEventListener("pointerdown", (e) => {
+  if (waiting) {
+    e.preventDefault();
+    bind("Mouse" + e.button);
+    return;
+  }
+  if (!inGame || !$("settings").hidden) return;
+  const code = "Mouse" + e.button;
+  if (e.target === canvas && Object.values(binds).includes(code))
+    held.add(code);
+  if (e.target === canvas && (binds.mine === code || binds.altMine === code)) {
+    mineLatch = true;
+    e.preventDefault();
+  }
+  if (
+    e.pointerType === "touch" &&
+    e.target === canvas &&
+    e.clientX < innerWidth * 0.5
+  ) {
+    touch.pointer = e.pointerId;
+    touch.startX = e.clientX;
+    touch.startY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  }
+});
+window.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== touch.pointer) return;
+  const dx = e.clientX - touch.startX,
+    dy = e.clientY - touch.startY,
+    d = Math.hypot(dx, dy) || 1;
+  touch.x = dx / Math.max(55, d);
+  touch.y = dy / Math.max(55, d);
+  $("joystick").querySelector("i").style.transform =
+    `translate(${touch.x * 30}px,${touch.y * 30}px)`;
+});
+window.addEventListener("pointerup", (e) => {
+  held.delete("Mouse" + e.button);
+  if (e.pointerId === touch.pointer) clearInput();
+});
+$("mine-button").onpointerdown = (e) => {
+  e.preventDefault();
+  if (inGame && $("settings").hidden) mineLatch = true;
+};
+function cycleSpectate(step) {
+  const alive = state?.players.filter((p) => p.alive) || [];
+  if (!alive.length) return;
+  const i = alive.findIndex((p) => p.id === spectate);
+  spectate = alive[(i + step + alive.length) % alive.length].id;
+  hudSignature = "";
+}
+$("spectate-prev").onclick = () => cycleSpectate(-1);
+$("spectate-next").onclick = () => cycleSpectate(1);
+function input() {
+  if (!inGame || !$("settings").hidden || document.hidden)
+    return { x: 0, y: 0 };
+  const pressed = (action) =>
+    held.has(binds[action]) ||
+    (arrow[action] &&
+      !Object.values(binds).includes(arrow[action]) &&
+      held.has(arrow[action]));
+  let x = Number(pressed("right")) - Number(pressed("left")) + touch.x,
+    y = Number(pressed("down")) - Number(pressed("up")) + touch.y;
+  const d = Math.hypot(x, y);
+  if (d > 1) {
+    x /= d;
+    y /= d;
+  }
+  return { x, y };
+}
+function flushInputs() {
+  if (inGame && pending.length)
+    send({ type: "input", commands: pending.slice(-12) });
+}
+setInterval(flushInputs, 1000 / 30);
+setInterval(() => send({ type: "ping", at: performance.now() }), 4000);
+async function fetchProfile() {
+  try {
+    profile = await fetch("/api/profile").then((r) => r.json());
+    if (profile.username && !$("name").value)
+      $("name").value = profile.username;
+    $("profile-stats").textContent = profile.rounds
+      ? `${profile.wins} WINS · ${profile.kos} KNOCKOUTS`
+      : "";
+  } catch {}
+}
 function connect() {
   ws = new WebSocket(
     `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`,
   );
   ws.onopen = () => {
     $("status").textContent = "Online";
-    if ($("name").value && $("name").value !== "Challenger")
-      send({ type: "identity", name: $("name").value });
   };
   ws.onclose = () => {
-    leave(false);
-    $("status").textContent = "Connection lost. Reconnecting…";
-    setTimeout(connect, 1600);
+    if (inGame) leave();
+    $("status").textContent = "Reconnecting…";
+    setTimeout(connect, 1500);
   };
   ws.onerror = () => {};
   ws.onmessage = (e) => {
@@ -267,928 +425,279 @@ function connect() {
     }
     if (m.type === "welcome") {
       me = m.id;
-      if (m.username) $("name").value = m.username;
       inGame = true;
       state = null;
+      predicted = null;
+      pending = [];
+      seq = 0;
+      correction = { x: 0, y: 0 };
+      snapshots = [];
       lastEvent = 0;
-      particles = [];
-      fireEffects = [];
-      rings = [];
-      arcs = [];
-      positions.clear();
-      abilitySignature = campSignature = "";
-      for (const id of ["menu", "settings", "result", "party-screen", "camp"])
-        $(id).hidden = true;
-      $("hud").hidden = false;
-      document.body.classList.add("in-game");
+      sceneSignature = rosterSignature = resultSignature = hudSignature = "";
+      effects = [];
+      ghosts = [];
+      feed = [];
+      clearInput();
+      $("name").value = m.username;
       save();
+      $("menu").hidden = true;
+      $("settings").hidden = true;
     }
     if (m.type === "state" && inGame) {
-      const oldPhase = state?.phase;
-      const oldRealm = state?.players.find((p) => p.id === me)?.realm || 0;
-      if (oldRealm !== (m.players.find((p) => p.id === me)?.realm || 0)) {
-        particles = [];
-        rings = [];
-        arcs = [];
-        slashes = [];
-        floats = [];
-        fireEffects = [];
-      }
+      const old = state,
+        oldMe = old?.players.find((p) => p.id === me);
       state = m;
-      packetAt = performance.now();
-      if (m.boss?.id === "eclipse" && !warmedRiftFloors) {
-        warmedRiftFloors = true;
-        const warm = () => {
-          art.prepareFloor(4);
-          art.prepareFloor(7);
-        };
-        if (window.requestIdleCallback)
-          requestIdleCallback(warm, { timeout: 2000 });
-        else setTimeout(warm, 100);
-      }
-      for (const ev of m.events) if (lastEvent && ev.id > lastEvent) effect(ev);
-      lastEvent = m.events.at(-1)?.id || lastEvent;
-      if (oldPhase !== m.phase && ["camp", "won"].includes(m.phase))
-        fetch("/api/profile")
-          .then((r) => r.json())
-          .then((data) => {
-            profile = data;
-            if (data.username) $("name").value = data.username;
-            if (!$("workshop").hidden) renderWorkshop();
-          })
-          .catch(() => {});
+      lastPacket = performance.now();
       const p = m.players.find((p) => p.id === me);
-      if (p) {
-        profileUnlocks = p.unlocks;
-        selectedBase = p.baseKit || selectedBase;
-        if (selectedKit !== p.kit) {
-          selectedKit = p.kit;
-          save();
-        }
+      if (!p) return;
+      if (!old || m.round !== old.round || m.phase !== old.phase) {
+        snapshots = [];
+        effects = [];
+        ghosts = [];
+        pending = [];
+        correction = { x: 0, y: 0 };
       }
-      if (performance.now() - lastHud > 90 || oldPhase !== m.phase) {
-        lastHud = performance.now();
-        updateHud();
+      snapshots.push(m);
+      if (snapshots.length > 8) snapshots.shift();
+      pending = pending.filter((c) => c.s > p.ack);
+      if (seq - p.ack > 160) {
+        seq = p.ack;
+        pending = [];
       }
+      const before = predicted;
+      predicted = { ...p };
+      if (p.alive && m.phase === "playing")
+        for (const cmd of pending) integrate(predicted, cmd, TICK, MAPS[m.map]);
+      if (
+        before &&
+        p.impact === oldMe?.impact &&
+        p.alive &&
+        old?.phase === m.phase
+      ) {
+        correction.x = clamp(before.x + correction.x - predicted.x, -100, 100);
+        correction.y = clamp(before.y + correction.y - predicted.y, -100, 100);
+      } else correction = { x: 0, y: 0 };
+      ghosts = ghosts.filter(
+        (g) => !m.mines.some((m) => m.owner === me && m.seq === g.seq),
+      );
+      for (const event of m.events)
+        if (lastEvent && event.id > lastEvent) effect(event);
+      lastEvent = m.events.at(-1)?.id || lastEvent;
+      if (m.phase === "results" && old?.phase !== "results") fetchProfile();
+      updateUI();
     }
+    if (m.type === "rooms") renderRooms(m.rooms);
     if (m.type === "profile") {
       profile = m;
-      if (!inGame) $("status").textContent = "Online";
-      if (m.username) {
-        $("name").value = m.username;
-        save();
-      }
-      profileUnlocks = m.unlocks;
-      renderClasses();
-      renderWorkshop();
+      $("profile-stats").textContent = `${m.wins} WINS · ${m.kos} KNOCKOUTS`;
     }
-    if (m.type === "error") {
-      $("status").textContent = m.message;
-      toast(m.message);
-      $("workshop-feedback").textContent = m.message;
-    }
-    if (m.type === "pong")
-      $("network").textContent = Math.round(Date.now() - m.at) + " MS";
-    if (m.type === "rooms") {
-      const root = $("rooms");
-      root.replaceChildren();
-      for (const r of m.rooms) {
-        const b = document.createElement("button");
-        b.textContent = `${r.name} · ${r.players}/${r.capacity} · ${r.phase.toUpperCase()}`;
-        b.onclick = () => join(r.code);
-        root.append(b);
-      }
-    }
+    if (m.type === "error") toast(m.message);
+    if (m.type === "pong") ping = Math.round(performance.now() - m.at);
   };
 }
-function join(code = "PUBLIC") {
-  initAudio();
-  send({ type: "join", code, ...identity() });
-}
-function leave(notify = true) {
-  if (notify) send({ type: "leave" });
-  inGame = false;
-  state = null;
-  held.clear();
-  pressed.clear();
-  tapped.clear();
-  document.body.classList.remove("in-game", "cinematic");
-  for (const id of [
-    "hud",
-    "party-screen",
-    "camp",
-    "result",
-    "settings",
-    "workshop",
-    "bag",
-  ])
-    $(id).hidden = true;
-  $("menu").hidden = false;
-  renderClasses();
-}
-$("name").onchange = () => send({ type: "identity", name: $("name").value });
-$("play").onclick = () => join();
-$("create").onclick = () => {
-  initAudio();
-  send({
-    type: "create",
-    ...identity(),
-    roomName: $("room-name").value,
-    slots: Number($("slots").value),
-    private: $("visibility").value === "private",
-    botFill: $("bot-fill").checked,
-    bosses: selectedBosses,
-    difficulty: $("create-difficulty").value,
-  });
-};
-$("join").onclick = () => join($("code").value.trim());
-$("code").onkeydown = (e) => {
-  if (e.key === "Enter") join($("code").value.trim());
-};
-$("browse").onclick = () => send({ type: "list" });
-for (const id of ["exit", "party-leave", "result-leave"])
-  $(id).onclick = () => leave();
-$("start").onclick = () => {
-  initAudio();
-  send({ type: "start" });
-};
-$("party-kit").onchange = () =>
-  send({ type: "equip", kit: $("party-kit").value });
-$("claim-soul").onclick = () =>
-  send({ type: "equip", kit: BOSSES[state.stage].id });
-$("return-room").onclick = () => send({ type: "lobby" });
-$("room-difficulty").onchange = () =>
-  send({
-    type: "configure",
-    bosses: state.bossQueue,
-    difficulty: $("room-difficulty").value,
-  });
-$("ready").onclick = () => send({ type: "ready" });
-$("restart").onclick = () => send({ type: "restart" });
-$("ascend").onclick = () => send({ type: "restart", ascend: true });
-for (const value of COLORS) {
-  const b = document.createElement("button");
-  b.style.background = value;
-  b.className = value === color ? "selected" : "";
-  b.setAttribute("aria-label", value);
-  b.onclick = () => {
-    color = value;
-    for (const child of $("colors").children)
-      child.classList.toggle("selected", child === b);
-    save();
-  };
-  $("colors").append(b);
-}
-function bag() {
-  held.clear();
-  pressed.clear();
-  tapped.clear();
-  $("bag").hidden = !$("bag").hidden;
-  if (!$("bag").hidden) renderBag();
-}
-function renderBag() {
-  const p = state?.players.find((q) => q.id === me),
-    owned = [...DEFAULT_KITS, ...(p?.unlocks || profileUnlocks)],
-    active = p?.kit || selectedKit,
-    signature = owned.join(",") + "|" + active;
-  $("bag-status").textContent =
-    state?.phase === "playing"
-      ? "Loadout locked until the boss is defeated."
-      : `${owned.length} / ${Object.keys(KITS).length} movesets owned · equip between fights`;
-  const root = $("bag-cards");
-  if (signature !== bagSignature) {
-    bagSignature = signature;
-    root.replaceChildren();
-    for (const [kit, k] of Object.entries(KITS)) {
-      const b = document.createElement("button");
-      b.className =
-        "loadout-card" +
-        (active === kit ? " selected" : "") +
-        (!owned.includes(kit) ? " locked" : "");
-      b.dataset.kit = kit;
-      b.style.setProperty("--kit-color", k.color);
-      const icon = document.createElement("i");
-      portrait(icon, kit);
-      const title = document.createElement("h3");
-      title.textContent = k.name;
-      const description = document.createElement("p");
-      description.textContent = k.skills.map((s) => s.name).join(" · ");
-      const label = document.createElement("small");
-      label.textContent = owned.includes(kit)
-        ? k.role + " · " + k.hp + " HP"
-        : "DEFEAT THIS BOSS TO CLAIM";
-      b.append(icon, title, description, label);
-      b.onclick = () => {
-        if (inGame) send({ type: "equip", kit });
-        else chooseKit(kit);
-        $("bag").hidden = true;
-      };
-      root.append(b);
-    }
-  }
-  for (const b of root.children)
-    b.disabled =
-      !owned.includes(b.dataset.kit) ||
-      b.dataset.kit === active ||
-      !!(
-        p &&
-        (state.phase === "playing" || p.dead || p.down || state.cinematic)
-      );
-}
-$("bag-button").onclick = $("menu-bag").onclick = bag;
-$("bag-close").onclick = () => {
-  $("bag").hidden = true;
-};
-function settings() {
-  held.clear();
-  pressed.clear();
-  tapped.clear();
-  $("settings").hidden = false;
-  renderBindings();
-}
-for (const id of ["settings-open", "ingame-settings"]) $(id).onclick = settings;
-$("settings-close").onclick = () => {
-  waiting = null;
-  $("settings").hidden = true;
-  save();
-};
-$("auto-fire").onchange = $("sound").onchange = $("high-fx").onchange = save;
-$("reset").onclick = () => {
-  binds = { ...DEFAULT_BINDS };
-  renderBindings();
-  save();
-};
-function renderBindings() {
-  const root = $("bindings");
+function renderRooms(rooms) {
+  const root = $("room-list");
   root.replaceChildren();
-  for (const [a, label] of Object.entries(labels)) {
+  if (!rooms.length) {
+    root.textContent = "No public rooms.";
+    return;
+  }
+  for (const room of rooms) {
     const row = document.createElement("div");
-    row.className = "binding";
-    const s = document.createElement("span");
-    s.textContent = label;
-    const b = document.createElement("button");
-    b.textContent = key(a);
-    b.onclick = () => {
-      waiting = a;
-      b.textContent = "PRESS A KEY…";
-    };
-    row.append(s, b);
+    row.className = "room-entry";
+    const copy = document.createElement("div"),
+      name = document.createElement("strong"),
+      info = document.createElement("small"),
+      button = document.createElement("button");
+    name.textContent = room.name;
+    info.textContent = `${room.players}/${room.capacity} PLAYERS · ${room.map}`;
+    copy.append(name, info);
+    button.textContent = "JOIN";
+    button.className = "small";
+    button.disabled = room.players >= room.capacity;
+    button.onclick = () =>
+      send({ type: "join", code: room.code, ...identity() });
+    row.append(copy, button);
     root.append(row);
   }
 }
-function bind(code) {
-  if (!waiting) return;
-  const other = Object.keys(binds).find(
-    (a) => a !== waiting && binds[a] === code,
-  );
-  if (other) binds[other] = binds[waiting];
-  binds[waiting] = code;
-  waiting = null;
-  renderBindings();
-  abilitySignature = "";
-  save();
-}
-window.addEventListener("keydown", (e) => {
-  const qte = state?.players.find((p) => p.id === me)?.fireAction?.qte;
-  if (
-    inGame &&
-    qte &&
-    !waiting &&
-    $("settings").hidden &&
-    $("bag").hidden &&
-    $("workshop").hidden &&
-    !e.target.matches("input,select") &&
-    ["KeyJ", "KeyK", "KeyL", "KeyU"].includes(e.code)
-  ) {
-    e.preventDefault();
-    if (!e.repeat) send({ type: "combat-qte", id: qte.id, key: e.code });
-    return;
-  }
-
-  if (
-    e.code === binds.bag &&
-    !waiting &&
-    !e.target.matches("input,select") &&
-    $("settings").hidden &&
-    $("workshop").hidden
-  ) {
-    e.preventDefault();
-    if (!e.repeat) bag();
-    return;
-  }
-  if (e.code === "Escape") {
-    if (!$("workshop").hidden) {
-      $("workshop").hidden = true;
-      return;
-    }
-    if (!$("bag").hidden) {
-      $("bag").hidden = true;
-      return;
-    }
-    if (!$("settings").hidden) {
-      $("settings").hidden = true;
-      waiting = null;
-    } else if (inGame) settings();
-    return;
-  }
-  if (waiting) {
-    e.preventDefault();
-    bind(e.code);
-    return;
-  }
-  if (
-    !inGame ||
-    !$("settings").hidden ||
-    !$("workshop").hidden ||
-    e.target.matches("input,select")
-  )
-    return;
-  if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
-    e.preventDefault();
-    held.add(e.code);
-    if (!e.repeat) pressed.set(e.code, performance.now() + 55);
-  }
-});
-window.addEventListener("keyup", (e) => held.delete(e.code));
-window.addEventListener("blur", () => {
-  held.clear();
-  pressed.clear();
-  tapped.clear();
-});
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    held.clear();
-    pressed.clear();
-    tapped.clear();
-  }
-});
-window.addEventListener("contextmenu", (e) => {
-  if (inGame || waiting) e.preventDefault();
-});
-window.addEventListener("pointermove", (e) => {
-  mouse = { x: e.clientX, y: e.clientY };
-});
-window.addEventListener("pointerdown", (e) => {
-  if (waiting) {
-    e.preventDefault();
-    bind("Mouse" + e.button);
-    return;
-  }
-  if (inGame && $("settings").hidden && e.target === canvas) {
-    held.add("Mouse" + e.button);
-    pressed.set("Mouse" + e.button, performance.now() + 55);
-    initAudio();
-  }
-});
-window.addEventListener("pointerup", (e) => held.delete("Mouse" + e.button));
-function tap(action) {
-  tapped.add(action);
-  setTimeout(() => tapped.delete(action), 140);
-}
-setInterval(() => {
-  if (!inGame || !state) return;
+function updateUI() {
+  if (!state) return;
   const p = state.players.find((p) => p.id === me);
   if (!p) return;
-  const i = {},
-    active =
-      state.phase === "playing" &&
-      !state.cinematic &&
-      $("settings").hidden &&
-      $("bag").hidden &&
-      $("workshop").hidden;
-  for (const a of Object.keys(binds))
-    i[a] =
-      active &&
-      (held.has(binds[a]) ||
-        tapped.has(a) ||
-        (pressed.get(binds[a]) || 0) > performance.now());
-  if (active) {
-    i.left ||= held.has("ArrowLeft");
-    i.right ||= held.has("ArrowRight");
-    i.up ||= held.has("ArrowUp");
-    i.down ||= held.has("ArrowDown");
+  const scene = state.code + state.phase;
+  if (scene !== sceneSignature) {
+    sceneSignature = scene;
+    $("menu").hidden = true;
+    $("lobby").hidden = state.phase !== "lobby";
+    $("results").hidden = state.phase !== "results";
+    $("hud").hidden = state.phase === "lobby" || state.phase === "results";
+    document.body.classList.toggle("playing", state.phase !== "lobby");
   }
-  i.autoFire = active && !document.hidden && $("auto-fire").checked;
-  i.aimX = cam.x + (mouse.x - innerWidth / 2) / scale;
-  i.aimY = cam.y + (mouse.y - innerHeight / 2) / scale;
-  i.aim = Math.atan2(i.aimY - p.y, i.aimX - p.x);
-  send({ type: "input", input: i });
-}, 1000 / 60);
-setInterval(() => send({ type: "ping", at: Date.now() }), 2000);
-function toast(s) {
-  $("toast").textContent = s;
-  toastUntil = performance.now() + 2400;
-}
-function updateHud() {
-  const s = state,
-    p = s.players.find((p) => p.id === me);
-  if (!p) return;
-  const k = KITS[p.kit],
-    spec = BOSSES[s.stage],
-    boss = s.boss;
-  document.body.classList.toggle("cinematic", !!s.cinematic);
-  if (!$("bag").hidden) renderBag();
-  $("bag-button").textContent = "BAG · " + key("bag");
-  $("room").textContent = s.roomName + " · " + s.code;
-  $("boss-title").textContent = spec.name;
-  $("boss-subtitle").textContent =
-    `${spec.title.toUpperCase()} · ${(s.round || 0) + 1} / ${s.bossQueue?.length || 1} · ${DIFFICULTIES[s.difficulty || "normal"].name}${s.ascension ? " · ASCENSION " + s.ascension : ""}${boss?.waitingForObjective ? " · SHIELD FORMING" : boss?.shielded ? " · SHIELDED" : boss?.inv > 0 ? " · WARD ACTIVE" : ""}`;
-  $("boss-hud").style.setProperty("--boss-color", spec.color);
-  $("boss-hud").querySelector(".boss-health i").style.width =
-    (boss ? Math.max(0, (boss.phaseHp / boss.phaseMaxHp) * 100) : 100) + "%";
-  $("boss-hp").textContent = boss
-    ? `Stage ${boss.phase} / ${boss.phases} · ${boss.phaseName} · ${Math.ceil(boss.phaseHp).toLocaleString()} / ${Math.ceil(boss.phaseMaxHp).toLocaleString()} HP`
-    : "";
-  const encounter = s.encounter;
-  const objectiveCard = $("encounter-status");
-  const objectiveSignature = JSON.stringify([
-    encounter?.active,
-    encounter?.variant,
-    encounter?.title,
-    encounter?.solved,
-    encounter?.count,
-    encounter?.required,
-    encounter?.challenge,
-    s.phase,
-    p.realm,
-    p.carried,
-  ]);
-  if (objectiveCard.dataset.signature !== objectiveSignature) {
-    objectiveCard.dataset.signature = objectiveSignature;
-    objectiveCard.replaceChildren();
-    if (encounter?.active && s.phase === "playing") {
-      const header = document.createElement("div");
-      header.className = "objective-header";
-      const title = document.createElement("strong");
-      title.textContent = encounter.solved ? "BOSS EXPOSED" : encounter.title;
-      const counter = document.createElement("span");
-      counter.textContent = encounter.solved
-        ? "COMPLETE"
-        : `${encounter.count} / ${encounter.required}`;
-      header.append(title, counter);
-      const progress = document.createElement("div");
-      progress.className = "objective-progress";
-      for (let i = 0; i < encounter.required; i++) {
-        const tick = document.createElement("i");
-        tick.className = i < encounter.count ? "complete" : "";
-        progress.append(tick);
+  if (state.phase === "lobby") {
+    $("lobby-title").textContent = state.roomName;
+    $("invite").textContent = state.code;
+    $("lobby-info").textContent =
+      `${state.players.filter((p) => !p.bot).length} players · ${state.players.filter((p) => p.bot).length} bots · ${state.capacity} slots`;
+    const signature = state.players
+      .map((p) => p.id + p.name + p.color)
+      .join("|");
+    if (signature !== rosterSignature) {
+      rosterSignature = signature;
+      const root = $("lobby-roster");
+      root.replaceChildren();
+      for (const q of state.players) {
+        const row = document.createElement("div");
+        row.className = "roster-person";
+        const dot = document.createElement("i");
+        dot.className = "orb-dot";
+        dot.style.setProperty("--c", q.color);
+        const label = document.createElement("span");
+        label.textContent = q.id === me ? q.name + " · YOU" : q.name;
+        const bot = document.createElement("small");
+        bot.textContent = q.bot ? "BOT" : q.id === state.host ? "HOST" : "";
+        label.append(bot);
+        row.append(dot, label);
+        root.append(row);
       }
-      const copy = document.createElement("p");
-      const concise = {
-        ember: "Hold " + key("revive") + " at a marked vent.",
-        frost: "Shoot the glowing lock in order.",
-        storm: "Stand on the glowing relay.",
-        eclipse: p.realm
-          ? p.carried
-            ? "Crystals carried: " + p.carried + " · Return through the portal."
-            : "Collect the marked crystals."
-          : key("revive") + " · Enter a portal and return its crystals.",
-        thorn: p.carried
-          ? "Seed carried · Deliver it to a root."
-          : key("revive") + " · Take a seed, then bring it to a root.",
-        iron: "Bait the charge into a marked anchor.",
-        tide: "Hold " + key("revive") + " at a drain during low tide.",
-        sand: "Shoot the seal when its mark glows.",
-      };
-      copy.textContent = encounter.solved
-        ? "Attack the boss."
-        : encounter.variant
-          ? encounter.instruction.replace(/\bF\b/g, key("revive"))
-          : concise[encounter.id];
-      const challenge = document.createElement("small");
-      challenge.className = "objective-challenge";
-      challenge.textContent = encounter.challenge + " objective";
-      objectiveCard.append(header, challenge, progress, copy);
+    }
+    $("host-options").hidden = state.host !== me;
+    $("start").hidden = state.host !== me;
+    $("waiting-host").hidden = state.host === me;
+    $("start").disabled = state.players.length < 2;
+    const roomConfig = `${state.code}:${state.capacity}:${state.botFill}`;
+    if (configSignature !== roomConfig) {
+      configSignature = roomConfig;
+      $("lobby-slots").value = state.capacity;
+      $("lobby-bots").checked = state.botFill;
     }
   }
-  const phaseSignature = String(boss?.phase) + ":" + spec.phases;
-  if ($("phase-pips").dataset.signature !== phaseSignature) {
-    $("phase-pips").dataset.signature = phaseSignature;
-    $("phase-pips").replaceChildren();
-    for (let i = 1; i <= spec.phases; i++) {
-      const n = document.createElement("i");
-      n.className = i <= (boss?.phase || 1) ? "active" : "";
-      $("phase-pips").append(n);
-    }
-  }
-  const heavy = s.zones.find(
-    (z) =>
-      z.dodgeOnly &&
-      !z.done &&
-      z.at > s.time &&
-      (z.realm || 0) === (p.realm || 0),
+  $("room-code").textContent = state.code;
+  $("map-name").textContent = MAPS[state.map].name;
+  $("alive").textContent = state.players.filter((p) => p.alive).length;
+  $("round-number").textContent = `ROUND ${state.round} · ${ping} MS`;
+  $("mine-button").disabled = !p.alive || state.phase !== "playing";
+  $("charges").replaceChildren(
+    ...Array.from({ length: MAX_CHARGES }, (_, i) => {
+      const dot = document.createElement("i");
+      dot.className = i < p.charges ? "ready" : "";
+      return dot;
+    }),
   );
-  $("attack-warning").textContent = heavy
-    ? `DODGE · ${key("dodgeLeft")} / ${key("dodgeRight")}`
-    : s.dodgeLesson?.target === me
-      ? `DODGE · ${key("dodgeLeft")} / ${key("dodgeRight")}`
-      : s.attackUntil > s.time
-        ? s.attackName
-        : "";
-  $("attack-warning").classList.toggle("heavy", !!heavy);
-  const crew = $("crew"),
-    crewSignature = s.players.map((q) => q.id + q.name + q.kit).join("|");
-  if (crew.dataset.signature !== crewSignature) {
-    crew.dataset.signature = crewSignature;
-    crew.replaceChildren();
-    for (const q of s.players) {
-      const row = document.createElement("div");
-      row.className = "crew-member";
-      row.dataset.id = q.id;
-      row.style.setProperty("--c", KITS[q.kit].color);
-      const name = document.createElement("div");
-      name.className = "crew-name";
-      name.textContent =
-        (q.id === me ? "YOU" : q.name) + (q.bot ? " · BOT" : "");
-      const carry = document.createElement("small");
-      carry.className = "crew-carry";
-      name.append(carry);
-      const hp = document.createElement("span");
-      hp.className = "crew-number";
-      name.append(hp);
-      const bar = document.createElement("div");
-      bar.className = "bar";
-      bar.append(document.createElement("i"));
-      row.append(name, bar);
-      crew.append(row);
+  $("recharge-fill").style.width =
+    (p.charges >= MAX_CHARGES ? 100 : (p.recharge / MINE_RECHARGE) * 100) + "%";
+  $("spectator").hidden = p.alive || state.phase !== "playing";
+  if (!p.alive) {
+    if (!state.players.some((q) => q.id === spectate && q.alive))
+      spectate = state.players.find((q) => q.alive)?.id;
+    $("spectating-name").textContent =
+      state.players.find((q) => q.id === spectate)?.name || "Round ending";
+  }
+  if (state.phase === "results") {
+    const signature = state.code + state.round + state.winner;
+    if (signature !== resultSignature) {
+      resultSignature = signature;
+      const winner = state.results.find((p) => p.id === state.winner);
+      $("winner-name").textContent = winner?.name || "Draw";
+      $("result-kicker").textContent =
+        winner?.id === me ? "ROUND WON" : "LAST CIRCLE STANDING";
+      $("winner-orb").style.setProperty("--winner", winner?.color || "#8c9fa9");
+      const root = $("result-list");
+      root.replaceChildren();
+      state.results.forEach((q, i) => {
+        const row = document.createElement("div");
+        row.className = "result-row";
+        const rank = document.createElement("b"),
+          name = document.createElement("span"),
+          dot = document.createElement("i"),
+          ko = document.createElement("b");
+        rank.textContent = String(i + 1).padStart(2, "0");
+        dot.className = "orb-dot";
+        dot.style.setProperty("--c", q.color);
+        name.append(dot, document.createTextNode(q.name));
+        ko.textContent = q.kos + " KO";
+        row.append(rank, name, ko);
+        root.append(row);
+      });
     }
+    $("room-setup").hidden = state.host !== me;
   }
-  for (const q of s.players) {
-    const row = [...crew.children].find((r) => r.dataset.id === q.id);
-    row.querySelector(".crew-number").textContent = q.dead
-      ? "LOST"
-      : q.down
-        ? "DOWN"
-        : Math.ceil(q.hp) + " / " + q.maxHp;
-    row.querySelector(".crew-carry").textContent = q.carried
-      ? " · " +
-        (s.encounter?.carrierLabel ||
-          (s.encounter?.id === "thorn" ? "SEED" : q.carried + " CRYSTALS")) +
-        (q.realm ? " · DIM " + q.realm : "")
-      : "";
-    row.querySelector(".bar i").style.width = (q.hp / q.maxHp) * 100 + "%";
-  }
-  const root = $("abilities"),
-    signature =
-      p.kit + JSON.stringify(p.skillSlots) + Object.values(binds).join(",");
-  if (signature !== abilitySignature) {
-    abilitySignature = signature;
-    root.replaceChildren();
-    equippedSkills(p).forEach((skill, i) => {
-      const b = document.createElement("button");
-      b.className = "ability";
-      const small = document.createElement("small");
-      small.textContent = key("skill" + (i + 1));
-      const name = document.createElement("b");
-      name.textContent = skill.name;
-      const cd = document.createElement("em");
-      const line = document.createElement("i");
-      line.className = "recharge";
-      b.append(small, name, cd, line);
-      b.title = skill.description;
-      b.onclick = () => tap("skill" + (i + 1));
-      root.append(b);
-    });
-  }
-  for (let i = 0; i < 3; i++) {
-    const b = root.children[i],
-      remaining = p.cooldowns[i];
-    b.querySelector("em").textContent =
-      remaining > 0.05 ? remaining.toFixed(1) : "";
-    b.querySelector(".recharge").style.width =
-      Math.max(0, 1 - remaining / equippedSkills(p)[i].cooldown) * 100 + "%";
-    b.style.opacity = remaining > 0 ? ".6" : "1";
-  }
-  $("ultimate").classList.toggle("ready", p.energy >= 100);
-  $("ultimate").querySelector("i").style.width = p.energy + "%";
-  $("ultimate").querySelector("span").textContent =
-    `${key("ultimate")} · ${k.ultimate.name.toUpperCase()} · ${p.energy >= 100 ? "READY" : Math.floor(p.energy) + "%"}`;
-  $("stamina-fill").style.width = p.stamina + "%";
-  $("stamina-label").textContent = `${Math.floor(p.stamina)} / 100 · DODGE 40`;
-  $("stamina-meter").classList.toggle("exhausted", p.stamina < 40);
-  $("combat-status").replaceChildren();
-  for (const label of [
-    k.name.toUpperCase(),
-    Math.ceil(p.stamina) + " STAMINA",
-    p.shield > 0 ? Math.ceil(p.shield) + " SHIELD" : "",
-    p.slowUntil > s.time ? "CHILLED" : "",
-  ])
-    if (label) {
-      const n = document.createElement("div");
-      n.textContent = label;
-      $("combat-status").append(n);
-    }
-  const down = s.players.find(
-    (q) =>
-      q.id !== me &&
-      (q.realm || 0) === (p.realm || 0) &&
-      q.down &&
-      !q.dead &&
-      Math.hypot(q.x - p.x, q.y - p.y) < 75,
-  );
-  $("recovery-status").textContent =
-    s.recoveryIn !== null && s.recoveryIn !== undefined
-      ? `${s.recoveriesLeft > 0 ? "PARTY RECOVERY" : "LAST CHANCE"} · ${Math.ceil(s.recoveryIn)}s`
-      : `PARTY RECOVERIES · ${s.recoveriesLeft ?? 2}`;
-  $("prompt").textContent = p.down
-    ? `DOWNED · ${Math.ceil(p.down)}s` +
-      (p.selfRevives > 0
-        ? ` · HOLD ${key("revive")} TO RECOVER ${Math.floor(((p.selfRevive || 0) / 3) * 100)}%`
-        : " · a teammate can revive you")
-    : p.dead
-      ? "Spectating · return when the boss falls"
-      : down
-        ? `HOLD ${key("revive")} · REVIVE ${down.name} ${Math.floor((down.revive / REVIVE_SECONDS) * 100)}%`
-        : state.encounter?.objects.some(
-              (o) =>
-                !o.done &&
-                o.realm === (p.realm || 0) &&
-                Math.hypot(o.x - p.x, o.y - p.y) < 95,
-            )
-          ? `${key("revive")} · INTERACT`
-          : "";
-  $("party-screen").hidden = s.phase !== "lobby";
-  if (s.phase === "lobby") {
-    $("party-name").textContent = s.roomName;
-    $("invite").textContent =
-      `INVITE ${s.code} · ${s.capacity} PLAYERS · ${s.botFill ? "BOT FILL ON" : "NO BOTS"}`;
-    const list = $("party-players");
-    list.replaceChildren();
-    for (const q of s.players) {
-      const row = document.createElement("div");
-      row.className = "party-person";
-      const n = document.createElement("span");
-      n.textContent = q.name;
-      n.style.color = KITS[q.kit].color;
-      const role = document.createElement("small");
-      role.textContent =
-        KITS[q.kit].name +
-        (q.id === s.host ? " · HOST" : q.bot ? " · BOT" : "");
-      row.append(n, role);
-      list.append(row);
-    }
-    const select = $("party-kit"),
-      signature = [...p.unlocks, p.kit].join(",");
-    if (select.dataset.signature !== signature) {
-      select.dataset.signature = signature;
-      select.replaceChildren();
-      for (const kit of [...DEFAULT_KITS, ...p.unlocks]) {
-        const option = document.createElement("option");
-        option.value = kit;
-        option.textContent = KITS[kit].name;
-        select.append(option);
-      }
-      select.value = p.kit;
-    }
-    $("start").hidden = s.host !== me;
-    $("room-difficulty").disabled = s.host !== me;
-    $("room-difficulty").value = s.difficulty || "normal";
-    const queueSignature = s.bossQueue.join(",") + "|" + s.host;
-    if ($("room-bosses").dataset.signature !== queueSignature) {
-      $("room-bosses").dataset.signature = queueSignature;
-      renderBossBuilder($("room-bosses"), s.bossQueue, s.host === me, (next) =>
-        send({ type: "configure", bosses: next, difficulty: s.difficulty }),
-      );
-    }
-  }
-  $("camp").hidden = s.phase !== "camp" || !!s.cinematic;
-  if (!$("camp").hidden) {
-    $("camp-title").textContent = KITS[spec.id].name + " unlocked.";
-    $("camp-copy").textContent = "Choose a moveset for the next fight.";
-    $("camp-timer").textContent =
-      `Next: ${KITS[s.bossQueue[(s.round || 0) + 1]].name} · ${Math.ceil(s.campTime)}s`;
-    const sig = [...p.unlocks, p.kit].join(",");
-    if (sig !== campSignature) {
-      campSignature = sig;
-      const list = $("loadout-picker");
-      list.replaceChildren();
-      for (const kit of [...DEFAULT_KITS, ...p.unlocks]) {
-        const data = KITS[kit],
-          b = document.createElement("button");
-        b.className = "loadout-card" + (p.kit === kit ? " selected" : "");
-        b.style.setProperty("--kit-color", data.color);
-        const icon = document.createElement("i");
-        portrait(icon, kit);
-        const title = document.createElement("h3");
-        title.textContent = data.name;
-        const desc = document.createElement("p");
-        desc.textContent = data.skills.map((v) => v.name).join(" · ");
-        const stat = document.createElement("small");
-        stat.textContent = data.role + " · " + data.hp + " HP";
-        b.append(icon, title, desc, stat);
-        b.onclick = () => send({ type: "equip", kit });
-        list.append(b);
-      }
-    }
-    $("ready").textContent = s.ready.includes(me)
-      ? "READY · WAITING FOR THE PARTY"
-      : "READY FOR THE NEXT BOSS →";
-  }
-  $("result").hidden = !["won", "lost"].includes(s.phase) || !!s.cinematic;
-  if (!$("result").hidden) {
-    $("result-eyebrow").textContent =
-      s.phase === "won" ? "CHALLENGE COMPLETE" : "UNLOCKS SAVED";
-    $("result-title").textContent =
-      s.phase === "won" ? "All bosses defeated" : "Party defeated";
-    $("result-stats").textContent =
-      `${(s.round || 0) + 1} bosses reached · ${p.unlocks.length} boss movesets unlocked${s.ascension ? " · ascension " + s.ascension : ""}`;
-    $("claim-soul").hidden = !p.unlocks.includes(spec.id);
-    $("claim-soul").textContent =
-      p.kit === spec.id
-        ? KITS[spec.id].name.toUpperCase() + " EQUIPPED"
-        : "EQUIP " + KITS[spec.id].name.toUpperCase();
-    $("ascend").hidden = s.phase !== "won" || s.host !== me;
-    $("restart").hidden = s.host !== me;
-    $("return-room").hidden = s.host !== me;
-  }
-  $("help").textContent =
-    `WASD MOVE · ${$("auto-fire").checked ? "AUTO ATTACK" : key("attack") + " ATTACK"} · ${key("guard")} GUARD · ${key("dodgeLeft")}/${key("dodgeRight")} DODGE · ${key("skill1")}/${key("skill2")}/${key("skill3")} ABILITIES · ${key("ultimate")} ULTIMATE · ${key("revive")} REVIVE`;
-}
-function burst(x, y, color, n = 24, speed = 180, ice = false) {
-  const limit = $("high-fx").checked ? 128 : 48;
-  n = Math.ceil(n * ($("high-fx").checked ? 0.3 : 0.12));
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2,
-      v = (0.3 + Math.random()) * speed;
-    particles.push({
-      x,
-      y,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
-      color,
-      life: 0.35 + Math.random() * 0.55,
-      max: 0.9,
-      size: 8 + Math.random() * 20,
-      ice,
-    });
-  }
-  if (particles.length > limit) particles.splice(0, particles.length - limit);
-}
-function ring(x, y, r, color, life = 0.6, kind = "pulse", angle = 0) {
-  rings.push({ x, y, r, color, life, max: life, kind, angle });
-  if (rings.length > 7) rings.shift();
 }
 function effect(e) {
-  if (e.type === "dodgefail") {
-    if (e.target === me) toast(e.reason);
-    return;
+  if (e.type === "blast") {
+    effects.push({ ...e, born: performance.now(), life: 650 });
+    sound(90, 0.22);
   }
-
-  const player = state?.players.find((p) => p.id === me);
-  if ((e.realm || 0) !== (player?.realm || 0)) return;
-  if (e.type === "firefx") {
-    fireEffects.push({ ...e, life: e.life || 0.65, max: e.life || 0.65 });
-    if (fireEffects.length > 24) fireEffects.splice(0, fireEffects.length - 24);
-    if (e.kind !== "combo-miss")
-      burst(e.x, e.y, e.color, e.kind === "incineration-blast" ? 60 : 18, 150);
-    tone(
-      e.kind === "incineration-blast"
-        ? 65
-        : e.kind === "combo-perfect"
-          ? 640
-          : 210,
-      0.12,
-      "triangle",
-      0.012,
-    );
-    return;
-  }
-  if (e.type === "shieldbreak") {
-    toast("Shield broken");
-    ring(e.x, e.y, 110, e.color, 0.7, "ward");
-  }
-
-  if (e.type === "dodge") {
-    arcs.push({ ...e, life: 0.16, max: 0.16 });
-    if (arcs.length > 10) arcs.shift();
-  }
-  if (e.type === "equip") {
-    burst(e.x, e.y, e.color, 32, 140);
-    toast(KITS[e.kind].name + " equipped");
-  }
-
-  if (e.type === "hit") {
-    burst(e.x, e.y, e.color, 8, 80);
-    floats.push({
-      x: e.x,
-      y: e.y - 35,
-      text: String(e.damage),
-      life: 0.55,
+  if (e.type === "bump")
+    effects.push({ ...e, born: performance.now(), life: 240 });
+  if (e.type === "out") {
+    effects.push({ ...e, born: performance.now(), life: 850 });
+    feed.unshift({
+      text: e.killer ? `${e.killer} → ${e.name}` : `${e.name} · OUT`,
+      until: performance.now() + 4500,
     });
-    if (floats.length > 10) floats.shift();
-    tone(160, 0.035, "triangle", 0.009);
+    feed = feed.slice(0, 4);
+    sound(150, 0.14);
   }
-  if (["cast", "ward", "guard"].includes(e.type)) {
-    if (e.type === "ward" || e.type === "guard")
-      ring(e.x, e.y, e.type === "ward" ? 55 : 36, e.color, 0.35, "ward");
-    burst(e.x, e.y, e.color, 10, 95);
-  }
-  if (e.type === "slash") {
-    slashes.push({ ...e, life: 0.24, max: 0.24 });
-    if (slashes.length > 24) slashes.shift();
-    burst(
-      e.x + Math.cos(e.angle) * 70,
-      e.y + Math.sin(e.angle) * 70,
-      e.color,
-      8,
-      75,
-    );
-    tone(270, 0.08, "triangle", 0.013);
-  }
-  // Spell geometry is drawn from authoritative fields, not a generic ring per cast.
-  if (e.type === "impact" && e.shape !== "donut") {
-    ring(
-      e.x,
-      e.y,
-      Math.min(e.r || 130, 240),
-      e.color,
-      0.65,
-      e.kind,
-      e.angle || 0,
-    );
-    burst(e.x, e.y, e.color, 36, 230, e.kind === "frost");
-    tone(e.r > 200 ? 85 : 170, 0.15, "triangle", 0.017);
-    if (e.kind === "slash" || e.kind === "whirl")
-      for (let i = 0; i < 1; i++)
-        slashes.push({
-          x: e.x,
-          y: e.y,
-          r: (e.r || 130) * (0.65 + Math.random() * 0.35),
-          angle: (e.angle || 0) + (i - 1) * 0.35,
-          color: e.color,
-          life: 0.3,
-          max: 0.3,
-        });
-    if (e.shape === "beam")
-      slashes.push({
-        ...e,
-        r: e.length / 2,
-        life: 0.35,
-        max: 0.35,
-        beam: true,
-      });
-  }
-  if (e.type === "arc" || e.type === "blink") {
-    arcs.push({ ...e, life: 0.2, max: 0.2 });
-    if (arcs.length > 10) arcs.shift();
-    burst(e.x2, e.y2, e.color, 20, 150);
-  }
-  if (e.type === "ultimate") {
-    toast(e.name.toUpperCase());
-    ring(e.x, e.y, 180, e.color, 0.8, "star");
-    burst(e.x, e.y, e.color, 70, 260);
-    tone(100, 0.65, "sawtooth", 0.015);
-  }
-  if (e.type === "phase") {
-    toast("PHASE " + e.phase);
-    ring(e.x, e.y, 450, e.color, 1, "star");
-    burst(e.x, e.y, e.color, 90, 350);
-    tone(70, 0.6, "triangle");
-  }
-  if (e.type === "bossdeath") {
-    ring(e.x, e.y, 520, e.color, 1.5, "star");
-    burst(e.x, e.y, e.color, 140, 400, e.boss === "frost");
-    tone(75, 1, "triangle");
-  }
-  if (e.type === "hurt") burst(e.x, e.y, e.color, 12, 110);
-  if (e.type === "revive") {
-    ring(e.x, e.y, 75, e.color, 0.7);
-    toast("Teammate revived");
-  }
-  if (e.type === "recovery") {
-    toast("Party recovered · " + e.remaining + " recoveries left");
-    return;
-  }
-  if (e.type === "down") toast(e.name + " is down · hold revive nearby");
-  if (e.type === "bossmove") tone(180, 0.15, "triangle", 0.012);
+  if (e.type === "plant") sound(490, 0.05);
+  if (effects.length > 32) effects.splice(0, effects.length - 32);
 }
-function smooth(p, dt, cacheKey = p.id) {
-  let d = positions.get(cacheKey);
-  if (!d) {
-    d = { x: p.x, y: p.y };
-    positions.set(cacheKey, d);
+function remote(p, renderTime) {
+  let a = snapshots[0],
+    b = snapshots.at(-1);
+  for (let i = 1; i < snapshots.length; i++)
+    if (snapshots[i].time >= renderTime) {
+      a = snapshots[i - 1];
+      b = snapshots[i];
+      break;
+    }
+  const A = a?.players.find((q) => q.id === p.id),
+    B = b?.players.find((q) => q.id === p.id);
+  if (!A || !B) return p;
+  const blend = clamp((renderTime - a.time) / (b.time - a.time || 1), 0, 1);
+  if (Math.hypot(B.x - A.x, B.y - A.y) > 250) return B;
+  return { ...p, x: A.x + (B.x - A.x) * blend, y: A.y + (B.y - A.y) * blend };
+}
+function predict() {
+  if (!state || !me) return;
+  const p = state.players.find((p) => p.id === me);
+  if (!p) return;
+  const axes = input(),
+    command = { s: ++seq, ...axes, m: mineLatch };
+  mineLatch = false;
+  pending.push(command);
+  if (pending.length > 180) pending.shift();
+  if (state.phase === "playing" && p.alive && predicted) {
+    if (
+      command.m &&
+      p.charges > 0 &&
+      !ghosts.some((g) => performance.now() - g.born < 320)
+    ) {
+      ghosts.push({
+        id: "ghost-" + seq,
+        owner: me,
+        x: predicted.x,
+        y: predicted.y,
+        seq,
+        born: performance.now(),
+        armedAt: serverTime() + 0.65,
+      });
+    }
+    integrate(predicted, command, TICK, MAPS[state.map]);
   }
-  if (Math.hypot(p.x - d.x, p.y - d.y) > 130) {
-    d.x = p.x;
-    d.y = p.y;
-  }
-  const f = 1 - Math.exp(-25 * dt);
-  d.x += (p.x - d.x) * f;
-  d.y += (p.y - d.y) * f;
-  return {
-    ...p,
-    x: d.x,
-    y: d.y,
-    moving: Math.hypot(p.x - d.x, p.y - d.y) > 1.5,
-  };
+  if (command.m) flushInputs();
 }
 function render(now) {
-  const dt = Math.min(0.04, (now - previous) / 1000);
-  const simulationScale = 1;
+  const dt = Math.min(0.05, (now - previous) / 1000);
   previous = now;
+  accumulator += dt;
+  while (accumulator >= TICK) {
+    predict();
+    accumulator -= TICK;
+  }
   const w = innerWidth,
     h = innerHeight,
-    dpr = Math.min(devicePixelRatio || 1, $("high-fx").checked ? 1.25 : 1);
+    dpr = Math.min(devicePixelRatio || 1, 1.5);
   if (
     canvas.width !== Math.round(w * dpr) ||
     canvas.height !== Math.round(h * dpr)
@@ -1197,914 +706,229 @@ function render(now) {
     canvas.height = Math.round(h * dpr);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#0d1020";
+  ctx.fillStyle = "#0b121d";
   ctx.fillRect(0, 0, w, h);
-  const s = state,
-    stage = s?.stage ?? BOSSES.findIndex((b) => b.id === selectedBosses[0]),
-    scene = s?.cinematic,
-    sceneProgress = scene
-      ? clamp(
-          1 -
-            (scene.remaining - Math.min(0.06, (now - packetAt) / 1000)) /
-              scene.duration,
-          0,
-          1,
-        )
-      : 0,
-    time =
-      s?.time !== undefined
-        ? s.time +
-          (scene
-            ? sceneProgress * scene.duration
-            : Math.min(0.06, (now - packetAt) / 1000) * simulationScale)
-        : now / 1000,
-    p = s?.players.find((q) => q.id === me),
-    viewRealm = scene?.realm ?? p?.realm ?? 0;
-  scale =
-    w < 800
-      ? Math.max(0.55, w / 760)
-      : clamp(Math.min(w / 1250, h / 850), 0.78, 1.3);
-  const goal = scene
-    ? {
-        x: (scene.x || CX) + Math.sin(sceneProgress * Math.PI) * 45,
-        y: (scene.y || CY) - 35 + Math.cos(sceneProgress * Math.PI) * 22,
-      }
-    : p && !p.dead
-      ? { x: p.x, y: p.y - 70 }
-      : s?.boss
-        ? { x: s.boss.x, y: s.boss.y }
-        : { x: CX, y: CY };
-  if (scene) scale *= 1.05 + Math.sin(sceneProgress * Math.PI) * 0.22;
-  cam.x += (goal.x - cam.x) * (1 - Math.exp(-9 * dt));
-  cam.y += (goal.y - cam.y) * (1 - Math.exp(-9 * dt));
+  const time = serverTime(),
+    map = state?.map ?? 0,
+    radius = state?.radius ?? BASE_RADIUS,
+    p = state?.players.find((p) => p.id === me),
+    zoom = clamp(Math.min(w / 1350, h / 870), 0.52, 1.15),
+    scenePlaying = state && ["playing", "countdown"].includes(state.phase);
+  correction.x *= Math.exp(-20 * dt);
+  correction.y *= Math.exp(-20 * dt);
+  const local = predicted
+      ? {
+          ...predicted,
+          x: predicted.x + correction.x,
+          y: predicted.y + correction.y,
+        }
+      : null,
+    target = p?.alive
+      ? local
+      : state?.players.find((p) => p.id === spectate) || p;
+  const goal = target && scenePlaying ? target : { x: CX - 150, y: CY + 80 };
+  camera.x += (goal.x - camera.x) * (1 - Math.exp(-8 * dt));
+  camera.y += (goal.y - camera.y) * (1 - Math.exp(-8 * dt));
   ctx.save();
   ctx.translate(w / 2, h / 2);
-  ctx.scale(scale, scale);
-  ctx.translate(-cam.x, -cam.y);
-  art.floor(
-    viewRealm === 1 ? 4 : viewRealm === 2 ? 7 : stage,
-    time,
-    s?.boss?.phase || 1,
-    {
-      x: cam.x,
-      y: cam.y,
-      w: w / scale,
-      h: h / scale,
-    },
-  );
-  const visible = (o, r = 100) =>
-    Math.abs(o.x - cam.x) < w / scale / 2 + r &&
-    Math.abs(o.y - cam.y) < h / scale / 2 + r;
-  if (
-    s?.encounter?.active &&
-    s.encounter.id === "tide" &&
-    !s.encounter.solved &&
-    !viewRealm
-  ) {
-    for (const lane of s.encounter.floodLanes || []) {
-      ctx.fillStyle = s.encounter.tide > 0.8 ? "#4d9aa96a" : "#4d9aa91c";
-      ctx.fillRect(210, lane.y - lane.halfHeight, W - 420, lane.halfHeight * 2);
-      ctx.strokeStyle = "#80c6c777";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([13, 12]);
-      ctx.strokeRect(
-        210,
-        lane.y - lane.halfHeight,
-        W - 420,
-        lane.halfHeight * 2,
-      );
-      ctx.setLineDash([]);
-    }
-  }
-  if (s?.encounter?.active && !s.encounter.solved)
-    for (const o of s.encounter.objects)
-      if (o.realm === viewRealm && visible(o, 160))
-        art.objective(o, time, key("revive"), p);
-  for (const d of s?.deployables || [])
-    if (d.realm === viewRealm) {
-      ctx.save();
-      ctx.globalAlpha = 0.65;
-      if (d.kind === "flame-wall")
-        drawAbility(
-          ctx,
-          art,
-          { ...d, r: 65, kind: "fire", impact: true },
-          time,
-          0.5,
-        );
-      else if (d.kind === "decoy")
-        art.player({ ...p, x: d.x, y: d.y, aim: d.angle }, time);
-      else if (d.kind === "wall" || d.kind === "reflector") {
-        ctx.strokeStyle = d.color;
-        ctx.lineWidth = 12;
-        ctx.beginPath();
-        ctx.moveTo(d.x - Math.sin(d.angle) * 85, d.y + Math.cos(d.angle) * 85);
-        ctx.lineTo(d.x + Math.sin(d.angle) * 85, d.y - Math.cos(d.angle) * 85);
-        ctx.stroke();
-      } else {
-        art.ellipse(
-          d.x,
-          d.y,
-          d.kind === "vortex" ? 85 : 28,
-          d.kind === "vortex" ? 40 : 18,
-          d.color + "33",
-        );
-        art.ellipse(d.x, d.y, 8, 12, d.color);
-      }
-      ctx.restore();
-    }
-  for (const scar of s?.scars || [])
-    if (
-      (scar.realm || 0) === viewRealm &&
-      Math.abs(scar.x - cam.x) <
-        w / scale / 2 + (scar.length || scar.r || 200) &&
-      Math.abs(scar.y - cam.y) < h / scale / 2 + (scar.r || 200)
-    )
-      drawScar(ctx, art, scar, time);
-  for (const z of s?.zones || [])
-    if (
-      !scene &&
-      !z.done &&
-      (z.realm || 0) === viewRealm &&
-      visible(z, Math.max(z.r || 0, (z.length || 0) / 2) + 100)
-    )
-      art.warning(z, time, `${key("dodgeLeft")} / ${key("dodgeRight")}`);
-  for (const f of s?.fields || [])
-    if (
-      !scene &&
-      !f.done &&
-      (f.realm || 0) === viewRealm &&
-      Math.abs(f.x - cam.x) < w / scale / 2 + f.r &&
-      Math.abs(f.y - cam.y) < h / scale / 2 + f.r
-    ) {
-      ctx.save();
-      ctx.globalAlpha =
-        (f.owner === me ? 0.75 : 0.3) *
-        (f.fire ? clamp((f.until - time) / 0.35, 0, 1) : 1);
-      drawAbility(ctx, art, { ...f, impact: false }, time);
-      ctx.restore();
-    }
-  for (const e of s?.adds || [])
-    if ((e.realm || 0) === viewRealm && visible(e))
-      art.minion(e, time, BOSSES[stage].color);
-  const boss = s?.boss || {
-    id: BOSSES[stage].id,
-    x: CX + 130,
-    y: CY - 80,
-    angle: 2,
-    phase: 2,
-    hp: 1,
-  };
-  if ((boss.hp > 0 || scene?.kind === "victory") && !viewRealm) {
-    const draw = s ? smooth(boss, dt, "boss") : boss;
-    art.boss(
-      { ...draw, fallen: scene?.kind === "victory" ? sceneProgress : 0 },
-      time,
-    );
-  }
-  for (const player of s?.players || [])
-    if (
-      (player.realm || 0) === viewRealm &&
-      player.fireAction?.type === "incineration"
-    ) {
-      const action = player.fireAction;
-      if (time < action.blastAt)
-        drawFireEffect(
-          ctx,
-          art,
-          {
-            kind: "incineration-charge",
-            x: player.x,
-            y: player.y,
-            angle: action.angle,
-          },
-          time,
-          clamp(
-            (time - action.started) / (action.blastAt - action.started),
-            0,
-            1,
-          ),
-        );
-    }
-  for (const q of s?.players || []) {
-    if ((q.realm || 0) !== viewRealm) continue;
-    const draw = smooth(q, dt);
-    if (q.id === me && q.fireAction?.type !== "incineration")
-      draw.aim = Math.atan2(
-        cam.y + (mouse.y - h / 2) / scale - draw.y,
-        cam.x + (mouse.x - w / 2) / scale - draw.x,
-      );
-    if (q.id === s.boss?.targetId && !q.down && !q.dead) {
-      ctx.save();
-      ctx.strokeStyle = "#eea277";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([7, 5]);
-      ctx.beginPath();
-      ctx.ellipse(draw.x, draw.y + 17, 30, 12, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-    art.player(draw, time);
-    if (!q.dead) {
-      if (!q.bot)
-        art.text(
-          q.id === me ? "YOU" : q.name,
-          draw.x,
-          draw.y - (q.down ? 50 : 69),
-          11,
-          KITS[q.kit].color,
-        );
-      if (q.down) {
-        art.text("REVIVE", draw.x, draw.y - 40, 10, "#e9cee7");
-        if (q.revive > 0) {
-          ctx.strokeStyle = "#d3c5ef";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(
-            draw.x,
-            draw.y,
-            31,
-            -Math.PI / 2,
-            -Math.PI / 2 + (q.revive / REVIVE_SECONDS) * Math.PI * 2,
-          );
-          ctx.stroke();
-        }
-      }
-    }
-  }
-  for (const ally of s?.players || [])
-    if ((ally.realm || 0) === viewRealm && ally.carried)
-      art.carrier(
-        {
-          ...ally,
-          x: positions.get(ally.id)?.x ?? ally.x,
-          y: positions.get(ally.id)?.y ?? ally.y,
-          carrierLabel: s.encounter?.carrierLabel,
-          carrierKind: s.encounter?.id === "thorn" ? "seed" : "crystal",
-        },
+  ctx.scale(zoom, zoom);
+  ctx.translate(-camera.x, -camera.y);
+  const view = { x: camera.x, y: camera.y, w: w / zoom, h: h / zoom };
+  ctx.fillStyle = "#030912";
+  ctx.beginPath();
+  ctx.arc(CX, CY, radius + 35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(CX, CY, radius, 0, Math.PI * 2);
+  ctx.clip();
+  art.floor(map, time, 1, view);
+  art.obstacles(map, time);
+  ctx.restore();
+  ctx.strokeStyle = "#f0d4aa";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(CX, CY, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "#e6bd7866";
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.arc(CX, CY, radius + 12, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "#b68b5b33";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([18, 21]);
+  ctx.beginPath();
+  ctx.arc(CX, CY, radius - 70, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const visible = (x, y, r = 100) =>
+    Math.abs(x - camera.x) < view.w / 2 + r &&
+    Math.abs(y - camera.y) < view.h / 2 + r;
+  for (const mine of state?.mines || [])
+    if (visible(mine.x, mine.y))
+      art.mine(
+        mine,
         time,
+        mine.owner === me,
+        state.players.find((p) => p.id === mine.owner)?.color,
       );
-  if (!s)
-    for (let i = 0; i < 3; i++)
+  ghosts = ghosts.filter((g) => now - g.born < 300);
+  for (const mine of ghosts) art.mine(mine, time, true, color, true);
+  const drawn = [];
+  for (const q of state?.players || [])
+    if (q.alive) {
+      const draw = q.id === me && local ? local : remote(q, time - 0.065);
+      drawn.push(draw);
+      if (!visible(draw.x, draw.y)) continue;
+      art.player(draw, time, q.id === me);
+      ctx.font = "10px ui-sans-serif,system-ui";
+      ctx.textAlign = "center";
+      ctx.fillStyle = q.id === me ? "#efdab9" : q.bot ? "#a6bac4aa" : "#e2e8e9";
+      ctx.fillText(q.id === me ? "YOU" : q.name, draw.x, draw.y - 43);
+    }
+  if (!state) {
+    for (let i = 0; i < 7; i++) {
+      const angle = i * 2.399 + now * 0.00002;
       art.player(
         {
-          id: "demo" + i,
-          x: CX - 250 + i * 125,
-          y: CY + 180,
-          kit: DEFAULT_KITS[i],
-          aim: -0.8 - i * 0.6,
-          hp: 100,
-          shield: i === 2 ? 40 : 0,
+          id: i,
+          x: CX + Math.cos(angle) * (260 + i * 67),
+          y: CY + Math.sin(angle) * (220 + i * 40),
+          color: COLORS[i],
+          mx: 0,
+          my: 0,
+          kx: 0,
+          ky: 0,
+          hx: Math.cos(angle),
+          hy: Math.sin(angle),
         },
         time,
       );
-  for (const q of s?.projectiles || []) {
-    if ((q.realm || 0) !== viewRealm) continue;
-    if (
-      Math.abs(q.x - cam.x) > w / scale / 2 + 65 ||
-      Math.abs(q.y - cam.y) > h / scale / 2 + 65
-    )
-      continue;
-    const lag = scene
-      ? 0
-      : Math.min(0.06, (performance.now() - packetAt) / 1000) * simulationScale;
-    drawProjectile(ctx, art, q, q.x + q.vx * lag, q.y + q.vy * lag, time);
-  }
-  for (const effect of fireEffects) {
-    effect.life -= dt;
-    if (effect.life <= 0 || (effect.realm || 0) !== viewRealm) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, effect.life / effect.max);
-    drawFireEffect(ctx, art, effect, time, 1 - effect.life / effect.max);
-    ctx.restore();
-  }
-  fireEffects = fireEffects.filter((e) => e.life > 0);
-  for (const a of arcs) {
-    a.life -= dt * simulationScale;
-    if (a.type === "dodge") {
-      if (a.life > 0)
-        drawFireEffect(
-          ctx,
-          art,
-          {
-            ...a,
-            kind: "fire-dash",
-            angle: Math.atan2(a.y2 - a.y, a.x2 - a.x),
-          },
-          time,
-          1 - a.life / a.max,
-        );
-      continue;
     }
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, a.life / a.max);
-    ctx.globalCompositeOperation = "lighter";
-    for (let i = 1; i <= 7; i++) {
-      const k = (i - 1) / 7,
-        K = i / 7,
-        x = a.x + (a.x2 - a.x) * k,
-        y = a.y + (a.y2 - a.y) * k,
-        X = a.x + (a.x2 - a.x) * K + (i < 7 ? Math.sin(i * 13) * 12 : 0),
-        Y = a.y + (a.y2 - a.y) * K + (i < 7 ? Math.cos(i * 17) * 12 : 0);
-      art.line(x, y, X, Y, a.color, 5);
-      art.line(x, y, X, Y, "#fff2ff", 1);
-    }
-    ctx.restore();
-  }
-  arcs = arcs.filter((a) => a.life > 0);
-  for (const r of rings) {
-    r.life -= dt * simulationScale;
-    if (r.life <= 0) continue;
-    const n = 1 - r.life / r.max;
-    if (!["pulse", "star", "ward"].includes(r.kind)) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, (1 - n) * 0.8);
-      drawAbility(ctx, art, { ...r, impact: true }, time, n);
-      ctx.restore();
-      continue;
-    }
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, (1 - n) * 0.75);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = r.color;
-    ctx.lineWidth = r.kind === "star" ? 5 : 3;
-    ctx.beginPath();
-    ctx.ellipse(
-      r.x,
-      r.y,
-      r.r * (0.2 + n * 0.8),
-      r.r * (0.2 + n * 0.8),
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.stroke();
-    if (r.kind === "star" || r.kind === "storm") {
-      for (let i = 0; i < 10; i++) {
-        const a = (i * Math.PI) / 5 + n;
-        art.line(
-          r.x + Math.cos(a) * r.r * n * 0.4,
-          r.y + Math.sin(a) * r.r * n * 0.4,
-          r.x + Math.cos(a) * r.r * n,
-          r.y + Math.sin(a) * r.r * n,
-          r.color,
-          2,
-        );
-      }
-    }
-    ctx.restore();
-  }
-  rings = rings.filter((r) => r.life > 0);
-  for (const a of slashes) {
-    a.life -= dt * simulationScale;
-    if (a.life <= 0) continue;
-    if (!a.beam) {
-      drawMelee(ctx, art, a, 1 - a.life / a.max);
-      continue;
-    }
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = Math.max(0, a.life / a.max);
-    ctx.strokeStyle = a.color;
-    ctx.lineWidth = a.beam ? a.width || 60 : 12;
-    ctx.beginPath();
-    if (a.beam) {
-      ctx.moveTo(a.x - Math.cos(a.angle) * a.r, a.y - Math.sin(a.angle) * a.r);
-      ctx.lineTo(a.x + Math.cos(a.angle) * a.r, a.y + Math.sin(a.angle) * a.r);
-    } else ctx.arc(a.x, a.y, a.r, a.angle - 0.9, a.angle + 0.9);
-    ctx.stroke();
-    ctx.restore();
-  }
-  slashes = slashes.filter((a) => a.life > 0);
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (const q of particles) {
-    q.life -= dt * simulationScale;
-    q.x += q.vx * dt * simulationScale;
-    q.y += q.vy * dt * simulationScale;
-    q.vx *= 0.97;
-    q.vy *= 0.97;
-    ctx.globalAlpha = Math.max(0, q.life / q.max) * 0.62;
-    const t = $("high-fx").checked ? art.texture(q.color, q.ice) : null,
-      size = q.size * (0.3 + q.life);
-    if (t) ctx.drawImage(t, q.x - size, q.y - size, size * 2, size * 2);
-    else art.ellipse(q.x, q.y, 2, 2, q.color);
-  }
-  ctx.restore();
-  particles = particles.filter((q) => q.life > 0);
-  for (const f of floats) {
-    f.life -= dt * simulationScale;
-    f.y -= 35 * dt;
-    ctx.globalAlpha = Math.max(0, f.life / 0.55);
-    art.text(f.text, f.x, f.y, 15, "#fff0e5");
-  }
-  ctx.globalAlpha = 1;
-  floats = floats.filter((f) => f.life > 0);
-  if (scene) art.cinematic(scene, sceneProgress);
-  ctx.restore();
-  if (
-    s?.encounter?.active &&
-    !s.encounter.solved &&
-    p &&
-    !p.dead &&
-    !p.down &&
-    !s.cinematic
-  ) {
-    const e = s.encounter,
-      realm = p.realm || 0;
-    let choices = e.objects.filter(
-      (o) => !o.done && o.realm === realm && o.kind !== "obstacle",
-    );
-    if (e.variant) {
-      if (e.mode === "hunt") {
-        if (realm)
-          choices = choices.filter((o) =>
-            p.carried ? o.kind === "portal" : o.kind === "trial-cache",
-          );
-        else {
-          const cache = e.objects.find(
-            (o) => o.kind === "trial-cache" && !o.done,
-          );
-          choices = choices.filter(
-            (o) => o.kind === "portal" && o.to === cache?.realm,
-          );
-        }
-      } else if (e.mode === "carry")
-        choices = choices.filter(
-          (o) => o.kind === (p.carried ? "trial-deposit" : "trial-cache"),
-        );
-      else if (e.mode === "escort")
-        choices = choices.filter((o) => o.kind === "trial-escort");
-      else {
-        const active = choices.filter((o) => o.active);
-        if (active.length) choices = active;
-      }
-    } else if (e.id === "eclipse") {
-      if (realm) {
-        const crystals = choices.filter((o) => o.kind === "rift-crystal");
-        choices = crystals.length
-          ? crystals
-          : choices.filter((o) => o.kind === "portal");
-      } else {
-        const next = e.objects.find(
-          (o) => o.kind === "rift-crystal" && !o.done,
-        );
-        choices = choices.filter(
-          (o) => o.kind === "portal" && o.to === next?.realm,
-        );
-      }
-    } else if (e.id === "thorn")
-      choices = choices.filter(
-        (o) => o.kind === (p.carried ? "root-heart" : "burning-seed"),
+    for (let i = 0; i < 4; i++)
+      art.mine(
+        { x: CX + (i - 1) * 170, y: CY + 160 + (i % 2) * 180, armedAt: 0 },
+        time,
       );
-    else if (["frost", "storm", "sand"].includes(e.id))
-      choices = choices.filter((o) => o.active);
-    const goal = choices.sort(
-      (a, b) =>
-        Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
-    )[0];
-    if (goal) {
-      const gx = (goal.x - cam.x) * scale + w / 2,
-        gy = (goal.y - cam.y) * scale + h / 2;
-      if (gx < 60 || gx > w - 60 || gy < 120 || gy > h - 150) {
-        const x = clamp(gx, 65, w - 65),
-          y = clamp(gy, 130, h - 170),
-          angle = Math.atan2(gy - h / 2, gx - w / 2);
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.fillStyle = "#c2deac";
+  }
+  effects = effects.filter((e) => now - e.born < e.life);
+  for (const e of effects) {
+    const t = clamp((now - e.born) / e.life, 0, 1);
+    if (!visible(e.x, e.y, 250)) continue;
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    if (e.type === "blast") {
+      ctx.strokeStyle = "#f7cd91";
+      ctx.lineWidth = 4 * (1 - t) + 1;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, 20 + t * 150, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 16; i++) {
+        const angle = (i * Math.PI * 2) / 16 + e.id * 0.12,
+          r = 20 + t * (80 + (i % 3) * 25);
+        ctx.strokeStyle = i % 3 ? "#d6ae77" : "#fff1c9";
+        ctx.lineWidth = i % 3 ? 1.5 : 3;
         ctx.beginPath();
-        ctx.moveTo(10, 0);
-        ctx.lineTo(-7, -6);
-        ctx.lineTo(-7, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-        art.text(
-          goal.kind === "portal"
-            ? "PORTAL"
-            : goal.label + (goal.index ? " " + goal.index : ""),
-          x,
-          y + 22,
-          9,
-          "#c2deac",
+        ctx.moveTo(e.x + Math.cos(angle) * r, e.y + Math.sin(angle) * r);
+        ctx.lineTo(
+          e.x + Math.cos(angle) * (r + 19),
+          e.y + Math.sin(angle) * (r + 19),
         );
+        ctx.stroke();
       }
-    }
-  }
-  if (s?.boss?.hp > 0 && p && !p.realm && !s.cinematic) {
-    const bx = (s.boss.x - cam.x) * scale + w / 2,
-      by = (s.boss.y - cam.y) * scale + h / 2;
-    if (bx < 55 || bx > w - 55 || by < 85 || by > h - 115) {
-      const angle = Math.atan2(by - h / 2, bx - w / 2),
-        x = clamp(bx, 60, w - 60),
-        y = clamp(by, 105, h - 150);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.fillStyle = BOSSES[stage].color;
-      ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.lineTo(-9, -8);
-      ctx.lineTo(-5, 0);
-      ctx.lineTo(-9, 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      art.text(
-        "BOSS · " + Math.round(Math.hypot(s.boss.x - p.x, s.boss.y - p.y)),
-        x,
-        y + 24,
-        9,
-        BOSSES[stage].color,
+      for (const v of e.victims || []) {
+        ctx.strokeStyle = "#f5dda366";
+        ctx.lineWidth = 7 * (1 - t);
+        ctx.beginPath();
+        ctx.moveTo(v.x, v.y);
+        ctx.lineTo(v.x + v.dx * t * 130, v.y + v.dy * t * 130);
+        ctx.stroke();
+      }
+    } else if (e.type === "out") {
+      art.player(
+        { x: e.x, y: e.y, color: e.color, mx: 0, my: 0, kx: 0, ky: 0 },
+        time,
+        false,
+        1 - t,
       );
-    }
-  }
-  if (
-    inGame &&
-    s?.phase === "playing" &&
-    !s.cinematic &&
-    $("settings").hidden &&
-    $("workshop").hidden
-  ) {
-    ctx.strokeStyle = KITS[p?.kit || "swordsman"].color;
-    ctx.lineWidth = 1.5;
-    for (const n of [-1, 1]) {
+      ctx.strokeStyle = e.color;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(mouse.x + n * 5, mouse.y);
-      ctx.lineTo(mouse.x + n * 12, mouse.y);
-      ctx.moveTo(mouse.x, mouse.y + n * 5);
-      ctx.lineTo(mouse.x, mouse.y + n * 12);
+      ctx.arc(e.x, e.y, 29 + t * 65, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#e0d2b0";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, 8 + t * 32, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.restore();
   }
-  if (
-    !window.__vignette ||
-    window.__vignette.width !== w ||
-    window.__vignette.height !== h
-  ) {
-    const v = document.createElement("canvas");
-    v.width = w;
-    v.height = h;
-    const vc = v.getContext("2d");
-    const g = vc.createRadialGradient(
-      w * 0.5,
-      h * 0.45,
-      Math.min(w, h) * 0.15,
-      w * 0.5,
-      h * 0.45,
-      Math.max(w, h) * 0.68,
-    );
-    g.addColorStop(0, "#050b1200");
-    g.addColorStop(1, "#050b1266");
-    vc.fillStyle = g;
-    vc.fillRect(0, 0, w, h);
-    window.__vignette = v;
-  }
-  ctx.drawImage(window.__vignette, 0, 0, w, h);
-  if (s?.cinematic) {
-    const c = s.cinematic,
-      alpha = Math.min(1, (c.duration - c.remaining) * 5, c.remaining * 5),
-      bar = Math.min(90, h * 0.13),
-      beat = storyBeat(c, sceneProgress);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#090e1af8";
-    ctx.fillRect(0, 0, w, bar);
-    ctx.fillRect(0, h - bar, w, bar);
-    const captionY = h - bar - 54;
-    const shade = ctx.createLinearGradient(0, captionY - 65, 0, h - bar);
-    shade.addColorStop(0, "#09111b00");
-    shade.addColorStop(1, "#09111bc0");
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, captionY - 65, w, 120);
-    art.text(
-      beat.title.toUpperCase(),
-      w / 2,
-      captionY,
-      Math.min(38, w / 24),
-      c.color || "#efcce9",
-      "Georgia",
-    );
-    ctx.font = `${Math.min(15, w / 40)}px Arial`;
-    const words = (beat.subtitle || "").split(" "),
-      lines = [];
-    let caption = "";
-    for (const word of words) {
-      const next = caption ? caption + " " + word : word;
-      if (ctx.measureText(next).width > Math.min(w - 44, 760) && caption) {
-        lines.push(caption);
-        caption = word;
-      } else caption = next;
-    }
-    if (caption) lines.push(caption);
-    lines.forEach((line, i) =>
-      art.text(
-        line,
-        w / 2,
-        captionY + 29 + i * 20,
-        Math.min(15, w / 40),
-        "#d4cedd",
-      ),
-    );
-    if (c.beats)
-      art.text(
-        `${(beat.index || 0) + 1} / ${c.beats.length}`,
-        w / 2,
-        bar - 18,
-        11,
-        "#8d8d9b",
+  ctx.restore();
+  if (state) {
+    const elapsed = Math.max(0, time - (state.started || time)),
+      seconds = Math.max(0, Math.ceil(75 - elapsed));
+    $("round-time").textContent =
+      elapsed >= 75
+        ? "OVERTIME"
+        : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    const count =
+      state.phase === "countdown"
+        ? Math.max(1, Math.ceil(state.phaseEnds - time))
+        : state.phase === "playing" && elapsed < 0.5
+          ? "GO"
+          : null;
+    $("countdown").hidden = count === null;
+    $("countdown").textContent = count || "";
+    if (state.phase === "results")
+      $("next-round").textContent =
+        `Next round in ${Math.max(0, Math.ceil(state.phaseEnds - time))}s`;
+    feed = feed.filter((f) => f.until > now);
+    const signature = feed.map((f) => f.text).join("|");
+    if ($("feed").dataset.signature !== signature) {
+      $("feed").dataset.signature = signature;
+      $("feed").replaceChildren(
+        ...feed.map((f) => {
+          const row = document.createElement("div");
+          row.textContent = f.text;
+          return row;
+        }),
       );
-    if (c.reward) art.text(c.reward, w / 2, bar - 18, 12, c.color);
-    ctx.restore();
-  }
-  if (p?.fireAction?.qte && !scene)
-    drawFireQte(ctx, art, p.fireAction.qte, time, w / 2, h * 0.68);
-  if (p?.fireAction?.type === "incineration" && !scene) {
-    art.text(
-      "INCINERATION · ROOTED · 1.5× DAMAGE TAKEN",
-      w / 2,
-      h - 178,
-      11,
-      "#e4ae7e",
-    );
-    ctx.fillStyle = "#e8bb7c66";
-    ctx.fillRect(
-      w / 2 - 125,
-      h - 166,
-      250 *
-        clamp(
-          (time - p.fireAction.started) /
-            (p.fireAction.blastAt - p.fireAction.started),
-          0,
-          1,
-        ),
-      2,
-    );
-  }
-  if (s?.dodgeLesson?.target === me) {
-    ctx.save();
-    ctx.fillStyle = "#0a1022e8";
-    ctx.fillRect(w / 2 - 170, h * 0.27 - 27, 340, 75);
-    art.text(
-      `${key("dodgeLeft")} / ${key("dodgeRight")}  ·  DODGE`,
-      w / 2,
-      h * 0.27,
-      21,
-      "#ffe7c0",
-    );
-    art.text(
-      "Dodge out before the red circle closes.",
-      w / 2,
-      h * 0.27 + 25,
-      13,
-      "#d5ccd1",
-    );
-    ctx.restore();
+    }
+    drawMinimap(drawn, radius);
   }
   if (now > toastUntil) $("toast").textContent = "";
   requestAnimationFrame(render);
 }
-requestAnimationFrame(render);
-
-renderBindings();
-
-function bossThumbnail(id) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 96;
-  canvas.height = 92;
-  const c = canvas.getContext("2d");
-  c.translate(48, 52);
-  c.scale(0.31, 0.31);
-  createArt(c).boss({ id, x: 0, y: 0, angle: 0.4, phase: 1, hp: 1 }, 0);
-  return canvas;
-}
-function renderBossBuilder(root, queue, editable, onChange) {
-  root.replaceChildren();
-  const tools = document.createElement("div");
-  tools.className = "boss-tools";
-  for (const [label, next] of [
-    ["All bosses", () => shuffleBosses()],
-    ["Shuffle order", () => shuffleBosses(queue)],
-  ]) {
-    const b = document.createElement("button");
-    b.textContent = label;
-    b.disabled = !editable;
-    b.onclick = () => onChange(next());
-    tools.append(b);
-  }
-  root.append(tools);
-  const library = document.createElement("div");
-  library.className = "boss-library";
-  for (const boss of BOSSES) {
-    const card = document.createElement("div");
-    card.className =
-      "boss-choice" + (queue.includes(boss.id) ? " selected" : "");
-    card.style.setProperty("--boss-color", boss.color);
-    const select = document.createElement("button");
-    select.className = "boss-card";
-    select.dataset.boss = boss.id;
-    select.disabled = !editable;
-    select.title = "Choose " + KITS[boss.id].name + " as a single fight";
-    const name = document.createElement("span");
-    name.textContent = KITS[boss.id].name;
-    select.append(bossThumbnail(boss.id), name);
-    select.onclick = () => onChange([boss.id]);
-    const toggle = document.createElement("button");
-    toggle.className = "boss-add";
-    toggle.dataset.add = boss.id;
-    toggle.textContent = queue.includes(boss.id) ? "−" : "+";
-    toggle.disabled = !editable || (queue.length === 1 && queue[0] === boss.id);
-    toggle.setAttribute(
-      "aria-label",
-      (queue.includes(boss.id) ? "Remove " : "Add ") + KITS[boss.id].name,
+function drawMinimap(players, radius) {
+  const c = mapctx,
+    size = 160,
+    scale = 64 / BASE_RADIUS;
+  c.clearRect(0, 0, size, size);
+  c.fillStyle = "#0a1423ba";
+  c.beginPath();
+  c.arc(80, 80, 75, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#c7b99a99";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(80, 80, radius * scale, 0, Math.PI * 2);
+  c.stroke();
+  for (const p of players) {
+    c.fillStyle = p.id === me ? "#fff0c5" : p.color;
+    c.beginPath();
+    c.arc(
+      80 + (p.x - CX) * scale,
+      80 + (p.y - CY) * scale,
+      p.id === me ? 3.5 : 2.3,
+      0,
+      Math.PI * 2,
     );
-    toggle.onclick = () =>
-      onChange(
-        queue.includes(boss.id)
-          ? queue.filter((id) => id !== boss.id)
-          : [...queue, boss.id],
-      );
-    card.append(select, toggle);
-    library.append(card);
-  }
-  root.append(library);
-  const list = document.createElement("ol");
-  list.className = "boss-order";
-  queue.forEach((id, i) => {
-    const row = document.createElement("li"),
-      name = document.createElement("span");
-    name.textContent = `${i + 1}. ${KITS[id].name}`;
-    row.append(name);
-    for (const [label, offset] of [
-      ["↑", -1],
-      ["↓", 1],
-    ]) {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.dataset.shift = String(offset);
-      b.dataset.boss = id;
-      b.disabled = !editable || i + offset < 0 || i + offset >= queue.length;
-      b.setAttribute(
-        "aria-label",
-        (offset < 0 ? "Move earlier: " : "Move later: ") + KITS[id].name,
-      );
-      b.onclick = () => {
-        const next = [...queue];
-        [next[i], next[i + offset]] = [next[i + offset], next[i]];
-        onChange(next);
-      };
-      row.append(b);
-    }
-    list.append(row);
-  });
-  root.append(list);
-  const journal = document.createElement("details");
-  journal.className = "boss-journal";
-  const heading = document.createElement("summary");
-  heading.textContent = "Encounter journal";
-  journal.append(heading);
-  for (const id of queue) {
-    const story = BOSS_STORIES[id],
-      entry = document.createElement("section"),
-      title = document.createElement("h4"),
-      body = document.createElement("p"),
-      mechanic = document.createElement("p");
-    title.textContent = KITS[id].name + " · " + story.epithet;
-    body.textContent = story.beats
-      .slice(0, 2)
-      .map((beat) => beat[1])
-      .join(" ");
-    mechanic.textContent = story.objective;
-    entry.append(title, body, mechanic);
-    journal.append(entry);
-  }
-  root.append(journal);
-}
-function renderCreateBosses() {
-  $("create-boss-summary").textContent =
-    selectedBosses.length === 1
-      ? KITS[selectedBosses[0]].name + " · choose boss"
-      : selectedBosses.length + " bosses · edit lineup";
-  renderBossBuilder($("create-bosses"), selectedBosses, true, (next) => {
-    selectedBosses = next;
-    save();
-    renderCreateBosses();
-  });
-}
-renderCreateBosses();
-function renderWorkshop() {
-  const select = $("workshop-kit"),
-    previous = select.value || selectedKit;
-  const owned = [
-    ...DEFAULT_KITS,
-    ...(state?.players.find((p) => p.id === me)?.unlocks || profileUnlocks),
-  ];
-  select.replaceChildren();
-  for (const id of owned) {
-    const o = document.createElement("option");
-    o.value = id;
-    o.textContent = KITS[id].name;
-    select.append(o);
-  }
-  select.value = owned.includes(previous) ? previous : owned[0];
-  const kit = select.value,
-    k = KITS[kit],
-    levels = profile.upgrades?.[kit] || {};
-  const locked = inGame && state?.phase === "playing";
-  $("workshop-coins").textContent = profile.unlimitedCoins
-    ? "∞ COINS"
-    : (profile.coins || 0) + " COINS";
-  $("workshop-feedback").textContent = locked
-    ? "Loadout locked during combat."
-    : "Stats: damage +8%, health +12%, speed +4% per level. Maximum level 3.";
-  const stats = $("workshop-stats");
-  stats.replaceChildren();
-  for (const [stat, spec] of Object.entries(UPGRADE_STATS)) {
-    const level = levels[stat] || 0,
-      cost = 75 * (level + 1),
-      row = document.createElement("div");
-    row.className = "upgrade-stat";
-    const label = document.createElement("div");
-    label.textContent = spec.name;
-    const value = document.createElement("small");
-    value.textContent = `LEVEL ${level}/3 · +${Math.round(level * spec.step * 100)}%`;
-    label.append(value);
-    const b = document.createElement("button");
-    b.dataset.stat = stat;
-    b.textContent = level >= 3 ? "MAX" : "+ · " + cost;
-    b.disabled =
-      locked ||
-      level >= 3 ||
-      (!profile.unlimitedCoins && (profile.coins || 0) < cost);
-    b.onclick = () => send({ type: "upgrade", kit, stat });
-    row.append(label, b);
-    stats.append(row);
-  }
-  const moves = $("workshop-moves");
-  moves.replaceChildren();
-  for (const move of ALTERNATE_MOVES[kit]) {
-    const row = document.createElement("div");
-    row.className = "alternate-move";
-    const label = document.createElement("div"),
-      title = document.createElement("b"),
-      desc = document.createElement("p");
-    title.textContent = move.name;
-    desc.textContent = move.description;
-    label.append(title, desc);
-    const owned = profile.moves?.[kit]?.includes(move.id),
-      buy = document.createElement("button");
-    buy.textContent = owned ? "UNLOCKED" : "UNLOCK · 100";
-    buy.dataset.move = move.id;
-    buy.disabled =
-      locked ||
-      owned ||
-      (!profile.unlimitedCoins && (profile.coins || 0) < 100);
-    buy.onclick = () => send({ type: "unlockMove", kit, move: move.id });
-    row.append(label, buy);
-    moves.append(row);
-  }
-  const slots = $("workshop-slots");
-  slots.replaceChildren();
-  const equipped = profile.loadouts?.[kit] || [null, null, null];
-  for (let i = 0; i < 3; i++) {
-    const label = document.createElement("label");
-    label.textContent = key("skill" + (i + 1));
-    const slot = document.createElement("select");
-    slot.dataset.slot = String(i);
-    slot.disabled = locked;
-    const base = document.createElement("option");
-    base.value = "";
-    base.textContent = k.skills[i].name + " · default";
-    slot.append(base);
-    for (const move of ALTERNATE_MOVES[kit])
-      if (profile.moves?.[kit]?.includes(move.id)) {
-        const o = document.createElement("option");
-        o.value = move.id;
-        o.textContent = move.name;
-        o.disabled = equipped.includes(move.id) && equipped[i] !== move.id;
-        slot.append(o);
-      }
-    slot.value = equipped[i] || "";
-    slot.onchange = () => {
-      const next = [...equipped];
-      next[i] = slot.value || null;
-      send({ type: "loadout", kit, slots: next });
-    };
-    label.append(slot);
-    slots.append(label);
+    c.fill();
   }
 }
-for (const id of ["menu-workshop", "room-workshop", "camp-workshop"])
-  $(id).onclick = () => {
-    held.clear();
-    pressed.clear();
-    tapped.clear();
-    $("workshop").hidden = false;
-    renderWorkshop();
-  };
-$("workshop-close").onclick = () => {
-  $("workshop").hidden = true;
-};
-$("workshop-kit").onchange = renderWorkshop;
+renderBindings();
+fetchProfile().finally(connect);
+requestAnimationFrame(render);

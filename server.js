@@ -3,86 +3,59 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
-import { Arena } from "./arena.js";
+import { RingArena } from "./ring-arena.js";
+import { Profiles } from "./ring-profiles.js";
 import {
-  cleanInput,
-  DEFAULT_KITS,
-  bossSelection,
-  shuffleBosses,
-  cleanUsername,
+  MAPS,
+  cleanName,
+  cleanColor,
   usernameKey,
-} from "./public/boss-shared.js";
-import { Progress } from "./progress.js";
-export function createGameServer({
-  slots = 4,
-  dataDir,
-  cinematics = true,
-} = {}) {
-  const progress = new Progress(dataDir);
-  const rooms = new Map(),
+  clamp,
+} from "./public/ring-shared.js";
+export function createGameServer({ slots = 20, dataDir } = {}) {
+  const profiles = new Profiles(dataDir),
+    rooms = new Map(),
     clients = new Map();
+  const send = (ws, m) => {
+    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 128 * 1024)
+      ws.send(typeof m === "string" ? m : JSON.stringify(m));
+  };
   function makeRoom(
     code,
-    name,
-    privateRoom = false,
-    size = slots,
-    botFill = true,
-    waiting = true,
-    bosses,
-    difficulty = "normal",
+    {
+      name = "Public Arena",
+      private: privateRoom = false,
+      slots: size = slots,
+      botFill = true,
+    } = {},
   ) {
-    const r = {
+    const room = {
       code,
-      name,
-      private: privateRoom,
-      capacity: size,
-      botFill,
-      host: null,
+      name: cleanName(name) || "Arena",
+      private: !!privateRoom,
       clients: new Set(),
-      arena: new Arena({
-        slots: size,
-        botFill,
-        waiting,
-        bosses: bossSelection(bosses).length
-          ? bossSelection(bosses)
-          : shuffleBosses(),
-        cinematics,
-        difficulty,
-        onDodgeLearned: (p) => progress.learnDodge(p.profileId),
-        onReward: (p, amount) => {
-          p.coins = progress.reward(p.profileId, amount);
-        },
-        onUnlock: (p, boss) => progress.unlock(p.profileId, boss),
-      }),
+      host: null,
     };
-    rooms.set(code, r);
-    return r;
+    room.arena = new RingArena({
+      slots: size,
+      botFill,
+      onRound: (rows, winner) =>
+        profiles.award(rows, winner, room.arena.players),
+    });
+    rooms.set(code, room);
+    return room;
   }
-  makeRoom("PUBLIC", "Public Lobby");
+  makeRoom("PUBLIC");
   const routes = {
     "/": ["index.html", "text/html"],
     "/game.js": ["game.js", "text/javascript"],
-    "/boss-shared.js": ["boss-shared.js", "text/javascript"],
-    "/trial-art.js": ["trial-art.js", "text/javascript"],
-    "/objective-designs.js": ["objective-designs.js", "text/javascript"],
-    "/minion-designs.js": ["minion-designs.js", "text/javascript"],
-    "/boss-designs.js": ["boss-designs.js", "text/javascript"],
-    "/boss-lore.js": ["boss-lore.js", "text/javascript"],
-    "/boss-art.js": ["boss-art.js", "text/javascript"],
-    "/combat-vfx.js": ["combat-vfx.js", "text/javascript"],
-    "/boss-effects.js": ["boss-effects.js", "text/javascript"],
-    "/assets/bossfx/spark.png": ["assets/bossfx/spark.png", "image/png"],
-    "/assets/bossfx/frost.png": ["assets/bossfx/frost.png", "image/png"],
-    "/assets/bossfx/LICENSE.txt": ["assets/bossfx/LICENSE.txt", "text/plain"],
-    "/credits.html": ["credits.html", "text/html"],
+    "/ring-shared.js": ["ring-shared.js", "text/javascript"],
+    "/arena-art.js": ["arena-art.js", "text/javascript"],
     "/style.css": ["style.css", "text/css"],
   };
   const server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
-    if (path === "/api/profile") {
-      progress.handle(req, res);
-      return;
-    }
+    if (path === "/api/profile") return profiles.handle(req, res);
     if (path === "/health") {
       res.writeHead(200, {
         "Content-Type": "application/json",
@@ -91,29 +64,29 @@ export function createGameServer({
       return res.end(
         JSON.stringify({
           ok: true,
-          game: "Bossbound",
-          version: "15.5.0",
+          game: "Ringfall",
+          version: "16.0.0",
           players: [...clients.values()].filter((c) => c.room).length,
         }),
       );
     }
-    const entry = routes[path];
-    if (!entry) {
+    const route = routes[path];
+    if (!route) {
       res.writeHead(path === "/favicon.ico" ? 204 : 404);
       return res.end();
     }
     try {
-      const bytes = await readFile(
-        new URL("./public/" + entry[0], import.meta.url),
+      const body = await readFile(
+        new URL("./public/" + route[0], import.meta.url),
       );
       res.writeHead(200, {
-        "Content-Type": entry[1],
+        "Content-Type": route[1],
         "Cache-Control": "no-cache",
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy":
           "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'",
       });
-      res.end(bytes);
+      res.end(body);
     } catch {
       res.writeHead(500);
       res.end("Unable to load game");
@@ -124,129 +97,95 @@ export function createGameServer({
     maxPayload: 4096,
     perMessageDeflate: false,
   });
-  const send = (ws, m) => {
-    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536)
-      ws.send(typeof m === "string" ? m : JSON.stringify(m));
-  };
+  const roomState = (r) => ({
+    type: "state",
+    code: r.code,
+    roomName: r.name,
+    host: r.host,
+    capacity: r.arena.slots,
+    botFill: r.arena.botFill,
+    ...r.arena.snapshot(),
+  });
   function leave(ws) {
-    const c = clients.get(ws);
-    if (!c?.room) return;
-    const r = c.room;
+    const c = clients.get(ws),
+      r = c?.room;
+    if (!r) return;
     r.clients.delete(ws);
     r.arena.remove(c.id);
+    c.room = null;
     if (r.host === c.id)
       r.host = clients.get(r.clients.values().next().value)?.id || null;
-    c.room = null;
     if (!r.clients.size) {
       if (r.code !== "PUBLIC") rooms.delete(r.code);
-      else r.arena.reset(true);
+      else r.arena.lobby();
     }
   }
   function join(ws, r, m) {
     const c = clients.get(ws);
-    const fail = (message) => {
-      if (r && r.code !== "PUBLIC" && !r.clients.size) rooms.delete(r.code);
-      return send(ws, { type: "error", message });
-    };
-    if (!r) return fail("Room not found.");
-    if (r.clients.size >= r.capacity && c.room !== r)
-      return fail("This room is full.");
-    const existing = progress.get(c.token);
-    const requested = cleanUsername(m.name);
-    const username =
-      !requested || requested === "Challenger"
-        ? existing.username || "Player-" + c.token.slice(0, 6)
-        : requested;
+    if (!r) return send(ws, { type: "error", message: "Room not found." });
+    if (c.room === r) return send(ws, roomState(r));
+    if (r.clients.size >= r.arena.slots)
+      return send(ws, { type: "error", message: "This room is full." });
+    const name =
+      cleanName(m.name) ||
+      profiles.get(c.token).username ||
+      "Player-" + c.token.slice(0, 6);
     if (
-      [...clients.entries()].some(
-        ([other, client]) =>
-          other !== ws &&
-          client.room &&
-          usernameKey(client.room.arena.players.get(client.id)?.name) ===
-            usernameKey(username),
+      [...clients.values()].some(
+        (q) =>
+          q !== c &&
+          q.room &&
+          usernameKey(q.room.arena.players.get(q.id)?.name) ===
+            usernameKey(name),
       )
     )
-      return fail(
-        "That username is already online. Choose another or close the other session.",
-      );
-    const claimed = progress.claimUsername(c.token, username);
-    if (claimed.error) return fail(claimed.error);
+      return send(ws, {
+        type: "error",
+        message: "That username is already online.",
+      });
+    const record = profiles.claim(c.token, name, m.color);
+    if (record.error) return send(ws, { type: "error", message: record.error });
     leave(ws);
     c.room = r;
     r.clients.add(ws);
     if (!r.host) r.host = c.id;
-    for (const bot of r.arena.players.values())
-      if (bot.bot && usernameKey(bot.name) === usernameKey(claimed.username))
-        bot.name = "Bot " + randomBytes(3).toString("hex");
-    const p = r.arena.join(c.id, claimed.username, m.color);
+    const p = r.arena.join(c.id, record.username, record.color);
     p.profileId = c.token;
-    const record = progress.get(c.token);
-    p.unlocks = record.unlocks;
-    p.mastery = record.upgrades;
-    p.moveLibrary = record.moves;
-    p.moveLoadouts = record.loadouts;
-    p.coins = record.coins;
-    p.unlimitedCoins = record.unlimitedCoins;
-    p.dodgeTrained = record.dodgeTrained;
-    if (
-      typeof m.kit === "string" &&
-      (DEFAULT_KITS.includes(m.kit) || p.unlocks.includes(m.kit))
-    ) {
-      p.kit = m.kit;
-      p.baseKit = DEFAULT_KITS.includes(m.baseKit) ? m.baseKit : "swordsman";
-    }
-    r.arena.spawn(p);
-    send(ws, {
-      type: "welcome",
-      id: c.id,
-      code: r.code,
-      name: r.name,
-      username: p.name,
-    });
+    send(ws, { type: "welcome", id: c.id, code: r.code, username: p.name });
     send(ws, { type: "profile", ...record });
-    sendState(ws, r);
-  }
-  function sendState(ws, r) {
-    send(ws, {
-      type: "state",
-      code: r.code,
-      roomName: r.name,
-      host: r.host,
-      capacity: r.capacity,
-      botFill: r.botFill,
-      ...r.arena.snapshot(),
-    });
+    send(ws, roomState(r));
   }
   wss.on("headers", (headers, req) => {
-    if (!progress.token(req)) {
-      req.newProfileToken = randomBytes(24).toString("hex");
+    if (!profiles.token(req)) {
+      req.profileToken = randomBytes(24).toString("hex");
       headers.push(
-        `Set-Cookie: bossbound=${req.newProfileToken}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}`,
+        `Set-Cookie: ringfall=${req.profileToken}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}`,
       );
     }
   });
   wss.on("connection", (ws, req) => {
-    if (clients.size >= 200) {
+    if (clients.size >= 300) {
       ws.close(1013, "Server full");
       return;
     }
     const c = {
       id: randomBytes(7).toString("hex"),
       token:
-        progress.token(req) ||
-        req.newProfileToken ||
+        profiles.token(req) ||
+        req.profileToken ||
         randomBytes(24).toString("hex"),
-      room: null,
       last: Date.now(),
-      count: 0,
       window: Date.now(),
+      count: 0,
+      room: null,
     };
     clients.set(ws, c);
+    send(ws, { type: "connected" });
     ws.on("message", (raw) => {
       const now = Date.now();
       if (now - c.window > 1000) {
-        c.count = 0;
         c.window = now;
+        c.count = 0;
       }
       if (++c.count > 100) return;
       let m;
@@ -257,8 +196,6 @@ export function createGameServer({
       }
       if (!m || typeof m !== "object") return;
       c.last = now;
-      for (const k of ["name", "color", "roomName", "code"])
-        if (typeof m[k] !== "string") m[k] = undefined;
       switch (m.type) {
         case "list":
           send(ws, {
@@ -269,163 +206,81 @@ export function createGameServer({
                 code: r.code,
                 name: r.name,
                 players: r.clients.size,
-                capacity: r.capacity,
+                capacity: r.arena.slots,
+                bots: [...r.arena.players.values()].filter((p) => p.bot).length,
                 phase: r.arena.phase,
-                bosses: r.arena.bossQueue,
-                difficulty: r.arena.difficulty,
+                map: MAPS[r.arena.mapIndex].name,
               })),
           });
           break;
-        case "join": {
-          let code = (m.code || "PUBLIC").toUpperCase(),
-            r = rooms.get(code);
-          if (
-            code === "PUBLIC" &&
-            (r.clients.size >= r.capacity || r.arena.phase !== "lobby")
-          )
-            r =
-              [...rooms.values()].find(
-                (q) =>
-                  q.name === "Public Lobby" &&
-                  q.clients.size < q.capacity &&
-                  q.arena.phase === "lobby",
-              ) ||
-              makeRoom(
-                randomBytes(3).toString("hex").toUpperCase(),
-                "Public Lobby",
-              );
+        case "quick": {
+          const r =
+            [...rooms.values()].find(
+              (r) => !r.private && r.clients.size < r.arena.slots,
+            ) || makeRoom(randomBytes(3).toString("hex").toUpperCase());
           join(ws, r, m);
+          if (c.room === r && r.host === c.id && r.arena.phase === "lobby") {
+            r.arena.start();
+            send(ws, roomState(r));
+          }
           break;
         }
-        case "create":
-          if (rooms.size > 80)
-            return send(ws, {
-              type: "error",
-              message: "Join an existing expedition; the server is full.",
-            });
+        case "join":
           join(
             ws,
-            makeRoom(
-              randomBytes(3).toString("hex").toUpperCase(),
-              (m.roomName || "Boss Room")
-                .replace(/[<>\x00-\x1f]/g, "")
-                .slice(0, 28),
-              !!m.private,
-              Number.isInteger(m.slots) ? Math.max(1, Math.min(6, m.slots)) : 4,
-              m.botFill !== false,
-              true,
-              m.bosses,
-              m.difficulty,
-            ),
+            rooms.get(typeof m.code === "string" ? m.code.toUpperCase() : ""),
             m,
           );
           break;
-        case "identity": {
-          if (c.room)
-            return send(ws, {
-              type: "error",
-              message: "Change your username from the main lobby.",
-            });
-          const result = progress.claimUsername(c.token, m.name);
-          send(
-            ws,
-            result.error
-              ? { type: "error", message: result.error }
-              : { type: "profile", ...result },
-          );
-          break;
-        }
-        case "configure":
-          if (
-            c.room?.host === c.id &&
-            !c.room.arena.configureBosses(
-              m.bosses,
-              m.difficulty || c.room.arena.difficulty,
-            )
-          )
+        case "create":
+          if (rooms.size > 60) {
             send(ws, {
               type: "error",
-              message: "Choose at least one boss before starting.",
+              message: "Join an existing room; the server is full.",
+            });
+            break;
+          }
+          join(
+            ws,
+            makeRoom(randomBytes(3).toString("hex").toUpperCase(), {
+              name: m.roomName,
+              private: m.private === true,
+              slots: Number.isInteger(m.slots) ? clamp(m.slots, 2, 20) : 20,
+              botFill: m.botFill !== false,
+            }),
+            m,
+          );
+          break;
+        case "configure":
+          if (c.room?.host === c.id) {
+            if (c.room.arena.configure({ slots: m.slots, botFill: m.botFill }))
+              send(ws, roomState(c.room));
+            else
+              send(ws, {
+                type: "error",
+                message: "Room settings can only change in the lobby.",
+              });
+          }
+          break;
+        case "start":
+          if (c.room?.host === c.id && !c.room.arena.start())
+            send(ws, {
+              type: "error",
+              message:
+                "Two participants are needed. Enable bots or invite a friend.",
             });
           break;
         case "lobby":
-          if (
-            c.room?.host === c.id &&
-            ["won", "lost"].includes(c.room.arena.phase)
-          ) {
-            c.room.arena.ascension = 0;
-            c.room.arena.reset(true);
-          }
-          break;
-        case "upgrade":
-        case "unlockMove":
-        case "loadout": {
-          if (
-            c.room &&
-            !["lobby", "camp", "won", "lost"].includes(c.room.arena.phase)
-          )
-            return send(ws, {
-              type: "error",
-              message: "Change moves and upgrades between fights.",
-            });
-          const result =
-            m.type === "upgrade"
-              ? progress.upgrade(c.token, m.kit, m.stat)
-              : m.type === "unlockMove"
-                ? progress.unlockMove(c.token, m.kit, m.move)
-                : progress.setLoadout(c.token, m.kit, m.slots);
-          if (result.error)
-            return send(ws, { type: "error", message: result.error });
-          const p = c.room?.arena.players.get(c.id);
-          if (p) {
-            p.mastery = result.upgrades;
-            p.moveLibrary = result.moves;
-            p.moveLoadouts = result.loadouts;
-            p.coins = result.coins;
-            p.unlimitedCoins = result.unlimitedCoins;
-            c.room.arena.spawn(p);
-          }
-          send(ws, { type: "profile", ...result });
-          break;
-        }
-        case "equip":
-          if (c.room && typeof m.kit === "string")
-            c.room.arena.equip(c.id, m.kit);
-          break;
-        case "ready":
-          if (c.room) c.room.arena.readyUp(c.id);
-          break;
-        case "start":
-          if (c.room?.host === c.id) c.room.arena.start();
-          break;
-        case "restart":
-          if (
-            c.room?.host === c.id &&
-            ["lost", "won"].includes(c.room.arena.phase)
-          ) {
-            if (c.room.arena.phase === "won" && m.ascend) c.room.arena.ascend();
-            else {
-              c.room.arena.ascension = 0;
-              c.room.arena.reset();
-            }
-          }
-          break;
-        case "combat-qte":
-          if (
-            c.room &&
-            typeof m.id === "string" &&
-            m.id.length < 64 &&
-            typeof m.key === "string"
-          )
-            c.room.arena.fireQte(c.id, m.id, m.key);
+          if (c.room?.host === c.id) c.room.arena.lobby();
           break;
         case "input":
+          if (c.room) c.room.arena.queueInput(c.id, m.commands);
+          break;
+        case "color":
           if (c.room) {
             const p = c.room.arena.players.get(c.id);
-            if (p) {
-              p.input = cleanInput(m.input);
-              c.inputAt = now;
-            }
+            p.color = cleanColor(m.color);
+            profiles.claim(c.token, p.name, p.color);
           }
           break;
         case "leave":
@@ -447,16 +302,11 @@ export function createGameServer({
     tick = 0;
   const loop = setInterval(() => {
     const now = performance.now();
-    acc += Math.min(0.15, (now - last) / 1000);
+    acc += Math.min(0.12, (now - last) / 1000);
     last = now;
     let steps = 0,
       broadcast = false;
     while (acc >= 1 / 60 && steps++ < 5) {
-      for (const c of clients.values())
-        if (c.room && Date.now() - (c.inputAt || 0) > 300) {
-          const p = c.room.arena.players.get(c.id);
-          if (p) p.input = cleanInput();
-        }
       for (const r of rooms.values()) if (r.clients.size) r.arena.step(1 / 60);
       acc -= 1 / 60;
       if (++tick % 3 === 0) broadcast = true;
@@ -465,45 +315,36 @@ export function createGameServer({
     if (broadcast)
       for (const r of rooms.values())
         if (r.clients.size) {
-          const snapshot = r.arena.snapshot(),
-            fresh = snapshot.events.filter((e) => e.id > (r.lastEvent || 0));
-          r.lastEvent = snapshot.events.at(-1)?.id || r.lastEvent || 0;
-          snapshot.events = fresh;
-          const data = JSON.stringify({
-            type: "state",
-            code: r.code,
-            roomName: r.name,
-            host: r.host,
-            capacity: r.capacity,
-            botFill: r.botFill,
-            ...snapshot,
-          });
-          for (const ws of r.clients)
-            if (ws.bufferedAmount < 256 * 1024) send(ws, data);
+          const s = roomState(r);
+          s.events = s.events.filter((e) => e.id > (r.lastEvent || 0));
+          r.lastEvent = r.arena.events.at(-1)?.id || r.lastEvent || 0;
+          const data = JSON.stringify(s);
+          for (const ws of r.clients) send(ws, data);
         }
   }, 1000 / 60);
   const heartbeat = setInterval(() => {
     for (const [ws, c] of clients)
       if (Date.now() - c.last > 30000) ws.terminate();
   }, 10000);
-  const close = () =>
-    new Promise((resolve) => {
-      clearInterval(loop);
-      clearInterval(heartbeat);
-      for (const ws of clients.keys()) ws.terminate();
+  const close = async () => {
+    clearInterval(loop);
+    clearInterval(heartbeat);
+    for (const ws of clients.keys()) ws.terminate();
+    await profiles.flush();
+    await new Promise((resolve) => {
       wss.close();
       server.close(resolve);
     });
-  return { server, wss, rooms, close };
+  };
+  return { server, wss, rooms, close, profiles };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const game = createGameServer();
   game.server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
-    console.log("Bossbound listening on " + game.server.address().port),
+    console.log("Ringfall listening on " + game.server.address().port),
   );
-  for (const s of ["SIGINT", "SIGTERM"])
-    process.once(s, async () => {
-      console.log(`Received ${s}; shutting down normally.`);
+  for (const signal of ["SIGINT", "SIGTERM"])
+    process.once(signal, async () => {
       await game.close();
       process.exit(0);
     });

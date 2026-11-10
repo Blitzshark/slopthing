@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#111321" />
+    <title>Bossbound — Boss battles</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Bossbound cooperative boss arena"></canvas>
+    <main id="menu">
+      <header>
+        <b class="sigil">✧</b><span>COOPERATIVE BOSS RUSH</span
+        ><a href="/credits.html" target="_blank">ART & EFFECTS</a>
+      </header>
+      <section class="hero">
+        <div class="eyebrow">COOPERATIVE BOSS BATTLES</div>
+        <h1>BOSS<br /><em>BOUND.</em></h1>
+        <p>
+          Choose a class and fight with your party.<br />Defeat bosses to unlock
+          their movesets.
+        </p>
+        <div class="features">
+          <span>8 MULTI-PHASE BOSSES</span><span>11 MOVESETS</span
+          ><span>1–6 PLAYERS</span>
+        </div>
+        <div id="hero-class"></div>
+      </section>
+      <section class="panel">
+        <div class="eyebrow">CHOOSE YOUR STARTING POWER</div>
+        <div id="class-picker"></div>
+        <label
+          >CHALLENGER NAME<input
+            id="name"
+            value="Challenger"
+            maxlength="18"
+            autocomplete="nickname"
+        /></label>
+        <div id="colors"></div>
+        <button id="play" class="primary">FIND A ROOM <span>→</span></button>
+        <div class="separator">CREATE A ROOM</div>
+        <div class="row">
+          <input
+            id="room-name"
+            placeholder="Party name"
+            maxlength="28"
+            aria-label="Party name"
+          /><select id="visibility" aria-label="Visibility">
+            <option value="public">Public</option>
+            <option value="private">Private</option>
+          </select>
+        </div>
+        <div class="row">
+          <select id="slots" aria-label="Party size">
+            <option value="1">1 player</option>
+            <option value="2">2 players</option>
+            <option value="3">3 players</option>
+            <option value="4" selected>4 players</option>
+            <option value="5">5 players</option>
+            <option value="6">6 players</option></select
+          ><label class="check"
+            ><input id="bot-fill" type="checkbox" checked /> Fill with
+            bots</label
+          >
+        </div>
+        <label
+          >DIFFICULTY<select id="create-difficulty">
+            <option value="easy">Easy</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Hard</option>
+          </select></label
+        >
+        <details class="boss-builder">
+          <summary id="create-boss-summary">Choose bosses</summary>
+          <div id="create-bosses"></div>
+        </details>
+        <button id="create">CREATE ROOM <span>+</span></button>
+        <div class="row">
+          <input
+            id="code"
+            placeholder="INVITE CODE"
+            maxlength="6"
+            aria-label="Invite code"
+          /><button id="join">JOIN</button>
+        </div>
+        <button id="browse" class="quiet">BROWSE PUBLIC ROOMS</button>
+        <div id="rooms"></div>
+        <button id="menu-workshop" class="quiet">UPGRADES & MOVES</button>
+        <button id="menu-bag" class="quiet">MOVESET BAG</button>
+        <button id="settings-open" class="quiet">KEYBINDS & EFFECTS</button>
+        <div id="status" role="status">Connecting…</div>
+      </section>
+      <footer>
+        <span>UNLOCKED MOVESETS ARE SAVED.</span
+        ><span id="unlocked-count">3 / 11 MOVESETS</span>
+      </footer>
+    </main>
+    <div id="hud" hidden>
+      <div class="top">
+        <button id="exit">← PARTY</button><span id="room"></span
+        ><span id="network"></span><button id="bag-button">BAG · B</button
+        ><button id="ingame-settings">SETTINGS</button>
+      </div>
+      <div id="boss-hud">
+        <div id="boss-title"></div>
+        <div id="boss-subtitle"></div>
+        <div class="boss-health"><i></i></div>
+        <div id="boss-hp"></div>
+        <div id="phase-pips"></div>
+        <div id="recovery-status"></div>
+      </div>
+      <div id="attack-warning"></div>
+      <div id="encounter-status" role="status"></div>
+      <div id="crew"></div>
+      <div id="combat-status"></div>
+      <div id="stamina-meter">
+        <i id="stamina-fill"></i><span id="stamina-label"></span>
+      </div>
+      <div id="ultimate"><i></i><span></span></div>
+      <div id="abilities"></div>
+      <div id="prompt"></div>
+      <div id="toast" role="status"></div>
+      <div id="help"></div>
+    </div>
+    <section id="party-screen" class="overlay" hidden>
+      <div class="party-card">
+        <div class="eyebrow">ROOM LOBBY</div>
+        <h2 id="party-name"></h2>
+        <p id="invite"></p>
+        <div class="room-layout">
+          <div class="room-crew">
+            <div id="party-players"></div>
+            <label
+              >YOUR MOVESET<select
+                id="party-kit"
+                aria-label="Party moveset"
+              ></select
+            ></label>
+            <label
+              >DIFFICULTY<select id="room-difficulty">
+                <option value="easy">Easy</option>
+                <option value="normal">Normal</option>
+                <option value="hard">Hard</option>
+              </select></label
+            >
+            <button id="room-workshop">UPGRADES & MOVES</button>
+          </div>
+          <div class="room-boss-panel">
+            <h3>Boss lineup</h3>
+            <p>Choose one boss, or add several and change their order.</p>
+            <div id="room-bosses"></div>
+          </div>
+        </div>
+        <button id="start" class="primary">ENTER THE ARENA →</button
+        ><button id="party-leave">RETURN TO MENU</button>
+      </div>
+    </section>
+    <section id="camp" class="overlay" hidden>
+      <div class="camp-panel">
+        <div class="eyebrow">BOSS DEFEATED</div>
+        <h2 id="camp-title"></h2>
+        <p id="camp-copy"></p>
+        <div id="loadout-picker"></div>
+        <p id="camp-timer"></p>
+        <button id="camp-workshop">UPGRADES & MOVES</button>
+        <button id="ready" class="primary">READY FOR THE NEXT BOSS →</button>
+      </div>
+    </section>
+    <section id="result" class="overlay" hidden>
+      <div class="party-card">
+        <div class="eyebrow" id="result-eyebrow"></div>
+        <h2 id="result-title"></h2>
+        <p id="result-stats"></p>
+        <button id="claim-soul" class="primary">EQUIP UNLOCKED MOVESET</button>
+        <button id="ascend" class="primary">ASCEND · STRONGER BOSSES</button
+        ><button id="return-room" class="primary">RETURN TO ROOM</button
+        ><button id="restart">RESTART THE CHALLENGE</button
+        ><button id="result-leave">RETURN TO MENU</button>
+      </div>
+    </section>
+    <section id="bag" class="overlay" hidden>
+      <div class="bag-panel">
+        <div class="eyebrow">MOVESET BAG</div>
+        <h2>Movesets</h2>
+        <p id="bag-status"></p>
+        <div id="bag-cards"></div>
+        <p class="bag-note">
+          Combat continues while the bag is open. Change your moveset between
+          fights.
+        </p>
+        <button id="bag-close" class="primary">BACK TO THE FIGHT</button>
+      </div>
+    </section>
+    <section id="workshop" class="overlay" hidden>
+      <div class="workshop-panel">
+        <div class="eyebrow">MOVESET UPGRADES</div>
+        <div class="workshop-heading">
+          <h2>Upgrades & moves</h2>
+          <span id="workshop-coins"></span>
+        </div>
+        <p>
+          Earn coins by defeating bosses. All changes apply when you next spawn.
+        </p>
+        <label>MOVESET<select id="workshop-kit"></select></label>
+        <div id="workshop-stats"></div>
+        <h3>Alternate moves</h3>
+        <div id="workshop-moves"></div>
+        <h3>Equipped abilities</h3>
+        <div id="workshop-slots"></div>
+        <div id="workshop-feedback" role="status"></div>
+        <button id="workshop-close" class="primary">DONE</button>
+      </div>
+    </section>
+    <section id="settings" class="overlay" hidden>
+      <div class="settings-card">
+        <h2>Settings</h2>
+        <p>
+          Select a binding, then press a key or mouse button. Red attacks bypass
+          guard and shields: dodge near impact.
+        </p>
+        <div id="bindings"></div>
+        <label class="check"
+          ><input id="auto-fire" type="checkbox" checked /> Automatic basic
+          attacks</label
+        ><label class="check"
+          ><input id="sound" type="checkbox" checked /> Sound effects</label
+        ><label class="check"
+          ><input id="high-fx" type="checkbox" checked /> Enhanced particles and
+          glow</label
+        ><button id="reset">RESET KEYBINDS</button
+        ><button id="settings-close" class="primary">DONE</button>
+      </div>
+    </section>
+    <script type="module" src="/game.js"></script>
+  </body>
+</html>

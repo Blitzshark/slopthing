@@ -2,8 +2,179 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title></title>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101d24" />
+    <title>Vault Rush</title>
+    <link rel="stylesheet" href="/style.css" />
   </head>
-  <body></body>
+  <body>
+    <canvas id="game" aria-label="Vault Rush play area"></canvas>
+    <main id="menu" class="screen">
+      <div class="menu-wrap">
+        <div class="edition"><i></i> AFTER HOURS · ONLINE HEISTS</div>
+        <h1>VAULT<br /><span>RUSH</span><b>→</b></h1>
+        <p class="tagline">Take the money.<br />Make the getaway.</p>
+        <section class="identity">
+          <input
+            id="name"
+            maxlength="16"
+            placeholder="Your name"
+            autocomplete="nickname"
+            aria-label="Your name"
+          />
+          <div id="colors" aria-label="Thief color"></div>
+        </section>
+        <button id="play" class="primary">PLAY NOW <span>→</span></button>
+        <div class="secondary">
+          <button id="host">HOST A HEIST</button
+          ><button id="join-open">JOIN ROOM</button>
+        </div>
+        <div class="menu-foot">
+          <button id="settings-open">SETTINGS</button
+          ><a href="/credits" target="_blank" rel="noopener">CREDITS</a
+          ><span id="record">BEST HAUL $0</span
+          ><small id="connection">CONNECTING</small>
+        </div>
+      </div>
+      <aside class="field-notes">
+        <span class="tiny">THE PLAN</span>
+        <div>
+          <b>01</b>
+          <p>
+            <strong>GRAB THE LOOT</strong
+            ><span>Cash, gems and one very valuable crown.</span>
+          </p>
+        </div>
+        <div>
+          <b>02</b>
+          <p>
+            <strong>MAKE TROUBLE</strong
+            ><span>Dash into rivals. Take what they drop.</span>
+          </p>
+        </div>
+        <div>
+          <b>03</b>
+          <p>
+            <strong>BANK IT</strong
+            ><span>Hold E at the van. Only banked cash counts.</span>
+          </p>
+        </div>
+        <footer>1–6 PLAYERS <i></i> BOTS FILL EMPTY SEATS</footer>
+      </aside>
+      <div class="menu-caption">
+        <span>90 SECONDS. ONE BIG SCORE.</span
+        ><span>WASD MOVE · SPACE DASH · E INTERACT</span>
+      </div>
+    </main>
+    <section id="room-modal" class="screen modal" hidden>
+      <div class="panel">
+        <div class="panel-top">
+          <span id="room-heading">HOST A HEIST</span
+          ><button class="close" id="room-close">×</button>
+        </div>
+        <div id="create-fields">
+          <label for="slots">CREW SIZE <b id="slots-value">4</b></label
+          ><input id="slots" type="range" min="2" max="6" value="4" /><label
+            class="check"
+            ><input id="private" type="checkbox" checked /> Invite only</label
+          >
+          <p class="muted">Empty seats are filled by rival thieves.</p>
+          <button id="create" class="primary">CREATE ROOM →</button>
+        </div>
+        <div id="join-fields" hidden>
+          <label for="code">ROOM CODE</label
+          ><input
+            id="code"
+            maxlength="6"
+            autocomplete="off"
+            placeholder="ABC123"
+          /><button id="join" class="primary">JOIN HEIST →</button
+          ><button id="browse" class="text-button">BROWSE PUBLIC ROOMS</button>
+          <div id="room-list"></div>
+        </div>
+      </div>
+    </section>
+    <section id="lobby" class="screen modal" hidden>
+      <div class="panel lobby-panel">
+        <div class="panel-top">
+          <span>GETAWAY CREW</span
+          ><button id="leave-lobby" class="text-button">LEAVE</button>
+        </div>
+        <h2 id="lobby-title">Your heist</h2>
+        <p class="muted">Share the code. Everyone plays in the same heist.</p>
+        <button id="invite" class="code-button"></button>
+        <div id="roster"></div>
+        <button id="start" class="primary">START HEIST →</button>
+        <p id="waiting" class="muted" hidden>Waiting for the host.</p>
+      </div>
+    </section>
+    <div id="hud" hidden>
+      <div class="top-left">
+        <button id="leave" class="icon-button" title="Leave heist">←</button>
+        <div>
+          <span class="tiny">YOUR TAKE</span><strong id="banked">$0</strong>
+        </div>
+      </div>
+      <div class="top-center">
+        <span id="map-name" class="tiny"></span><strong id="timer">1:30</strong
+        ><small id="alarm-label">SECURITY PATROL</small>
+      </div>
+      <button id="pause" class="icon-button top-right" title="Settings">
+        ☰
+      </button>
+      <div id="standings"></div>
+      <div id="countdown" hidden></div>
+      <div id="notices"></div>
+      <div id="bottom">
+        <div class="bag-card">
+          <div>
+            <span class="tiny">IN THE BAG</span><strong id="carried">$0</strong>
+          </div>
+          <div id="bag-slots"></div>
+        </div>
+        <button id="dash" class="action">
+          <kbd id="dash-key">SPACE</kbd><span>DASH</span
+          ><b id="dash-state">READY</b><i id="dash-fill"></i></button
+        ><button id="interact" class="action" hidden>
+          <kbd id="interact-key">E</kbd><span id="interact-text">BANK CASH</span
+          ><i id="interact-fill"></i>
+        </button>
+      </div>
+      <div id="joystick"><i></i></div>
+      <div id="hint"></div>
+    </div>
+    <section id="results" class="screen modal" hidden>
+      <div class="panel results-panel">
+        <span class="tiny">HEIST COMPLETE</span>
+        <div class="result-mark">$</div>
+        <h2 id="result-title">The final take</h2>
+        <p id="result-personal" class="muted"></p>
+        <div id="result-list"></div>
+        <button id="again" class="primary">RUN IT BACK →</button>
+        <div class="results-footer">
+          <button id="leave-results" class="text-button">LEAVE</button
+          ><span id="next-round"></span>
+        </div>
+      </div>
+    </section>
+    <section id="settings" class="screen modal" hidden>
+      <div class="panel">
+        <div class="panel-top">
+          <span>SETTINGS</span
+          ><button id="settings-close" class="close">×</button>
+        </div>
+        <h2>Make your move.</h2>
+        <div id="bindings"></div>
+        <label class="check"
+          ><input id="sound" type="checkbox" checked /> Sound effects</label
+        ><button id="reset-binds" class="text-button">RESET CONTROLS</button
+        ><small class="version">VAULT RUSH · 1.0</small>
+      </div>
+    </section>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/game.js"></script>
+  </body>
 </html>

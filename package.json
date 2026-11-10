@@ -1,17 +1,13 @@
 {
-  "name": "ringfall",
-  "version": "16.2.0",
+  "name": "placeholder",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js",
-    "test": "node --test tests/*.test.js"
+    "dev": "node --watch server.js"
   },
   "engines": {
     "node": ">=22.13.0"
-  },
-  "dependencies": {
-    "ws": "8.22.0"
   }
 }

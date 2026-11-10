@@ -879,3 +879,136 @@ kbd {
     display: none;
   }
 }
+
+#bottom-hud {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.knockout-score,
+.speed-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 65px;
+}
+.knockout-score strong,
+.speed-meter strong {
+  font-size: 25px;
+  font-variant-numeric: tabular-nums;
+}
+.knockout-score span,
+.speed-meter span {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+#ability-panel {
+  width: 260px;
+}
+#ability-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #14202eeb;
+}
+#ability-button > span {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+#ability-status {
+  margin-left: auto;
+  font-size: 9px;
+  color: #b8d7ce;
+}
+#ability-button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#ability-panel[data-phase="boost"] #ability-status {
+  color: #91ecf6;
+}
+#ability-panel[data-phase="recovery"] #ability-status {
+  color: #e2a279;
+}
+.ability-track {
+  height: 2px;
+  background: #26313c;
+  margin: 6px 8px 0;
+}
+#ability-fill {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  width: 100%;
+}
+#ability-panel[data-phase="boost"] #ability-fill {
+  background: #91ecf6;
+}
+#ability-panel[data-phase="recovery"] #ability-fill {
+  background: #e2a279;
+}
+@media (max-width: 750px) {
+  #bottom-hud {
+    gap: 10px;
+    bottom: 18px;
+  }
+  #ability-panel {
+    width: 220px;
+  }
+  .speed-meter {
+    display: none;
+  }
+  #spectator {
+    bottom: 105px;
+  }
+}
+@media (pointer: coarse) {
+  #bottom-hud {
+    left: auto;
+    right: 12px;
+    transform: none;
+    gap: 8px;
+  }
+  #ability-panel {
+    width: 190px;
+  }
+  #ability-button {
+    min-height: 56px;
+    gap: 7px;
+    padding: 9px;
+  }
+  #ability-button > span {
+    font-size: 9px;
+  }
+  #ability-status {
+    font-size: 8px;
+  }
+  .knockout-score {
+    min-width: 50px;
+  }
+  .knockout-score span {
+    font-size: 7px;
+  }
+  .speed-meter {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  #joystick {
+    width: 100px;
+    height: 100px;
+    left: 20px;
+  }
+  #joystick i {
+    left: 30px;
+    top: 30px;
+  }
+}

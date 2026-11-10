@@ -1,3 +1,12 @@
+# 16.2.0 — Momentum, contact and Speedster
+
+- Build movement speed over a run-up, with responsive braking and loss of momentum on reversals. Keep bounce strength proportional to closing velocity.
+- Advance every circle on the same prediction timeline. Replace delayed opponent rendering, use shared half-tick collision simulation, preserve edge-to-edge contact poses and smooth reconciliation, and prevent fast circles from tunneling through each other.
+- Add Speedster with a rebindable Space activation and mobile button: five seconds of 2× speed and outgoing push, then five seconds at 65% speed with 1.6× incoming knockback. The ten-second cooldown starts on activation and is validated by the server.
+- Add a bottom round knockout score, ability/recovery timer, refill bar and desktop speed readout. Keep plain circle bodies, with subtle boost/recovery rings.
+- Let bots use Speedster, retain active cooldowns when humans and bots replace each other, and reset class state between rounds.
+- Test momentum, true contact, prediction agreement, speed/push/recovery modifiers, cooldown replay protection and single-credit knockouts.
+
 # 16.1.0 — Smaller, simpler circle brawls
 
 - Remove Bomber, landmines, charges, ability bindings and the ability HUD from active gameplay. All combat now comes from body collisions.

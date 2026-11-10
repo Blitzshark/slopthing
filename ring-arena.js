@@ -12,9 +12,8 @@ import {
   cleanCommand,
   randomSource,
   obstructs,
-  integrate,
-  collideWorld,
-  resolveCircles,
+  simulateBodies,
+  speedsterState,
   MAX_PLAYERS,
 } from "./public/ring-shared.js";
 export class RingArena {
@@ -48,6 +47,7 @@ export class RingArena {
       name: cleanName(name) || "Player",
       color: cleanColor(color),
       bot,
+      class: "speedster",
       wins: 0,
       kos: 0,
       ack: 0,
@@ -81,6 +81,8 @@ export class RingArena {
       my: 0,
       kx: 0,
       ky: 0,
+      momentum: 0,
+      boostAt: -10000,
       alive: true,
       spawnUntil: this.time + 1.25,
       lastHit: null,
@@ -129,6 +131,8 @@ export class RingArena {
           "my",
           "kx",
           "ky",
+          "momentum",
+          "boostAt",
           "alive",
           "eliminatedAt",
         ])
@@ -159,6 +163,8 @@ export class RingArena {
         "my",
         "kx",
         "ky",
+        "momentum",
+        "boostAt",
         "alive",
         "eliminatedAt",
       ])
@@ -273,7 +279,14 @@ export class RingArena {
       }
     }
     const n = Math.hypot(x, y) || 1;
-    return { x: x / n, y: y / n };
+    return {
+      x: x / n,
+      y: y / n,
+      a:
+        d < 320 &&
+        edge < this.radius - 140 &&
+        speedsterState(p, this.time).phase === "ready",
+    };
   }
   eliminate(p) {
     if (!p.alive) return;
@@ -321,6 +334,7 @@ export class RingArena {
     for (const p of this.players.values())
       if (!p.bot) {
         const c = p.queue.shift();
+        p.newAbility = c?.a === true;
         if (c) {
           p.ack = c.s;
           p.input = c;
@@ -341,35 +355,26 @@ export class RingArena {
     }
     const elapsed = this.time - this.started;
     this.radius = Math.max(20, BASE_RADIUS - Math.max(0, elapsed - 75) * 12);
-    for (const p of this.players.values())
-      if (p.alive) {
-        if (p.bot) p.input = this.botInput(p);
-        integrate(p, p.input, dt, MAPS[this.mapIndex]);
-      }
-    const alive = [...this.players.values()].filter((p) => p.alive);
-    for (let i = 0; i < alive.length; i++)
-      for (let j = i + 1; j < alive.length; j++) {
-        const a = alive[i],
-          b = alive[j];
-        const contact = resolveCircles(
-          a,
-          b,
-          a.spawnUntil <= this.time && b.spawnUntil <= this.time,
-        );
-        if (contact) {
-          a.lastHit = b.id;
-          a.lastHitAt = this.time;
-          b.lastHit = a.id;
-          b.lastHitAt = this.time;
-          if (contact.power > 100) this.emit("bump", contact);
-        }
-      }
-    // A second positional pass settles multi-body piles without adding energy.
-    for (let i = 0; i < alive.length; i++) {
-      for (let j = i + 1; j < alive.length; j++)
-        resolveCircles(alive[i], alive[j], false);
-      collideWorld(alive[i], MAPS[this.mapIndex]);
+    const alive = [...this.players.values()].filter((p) => p.alive),
+      commands = new Map();
+    for (const p of alive) {
+      if (p.bot) p.input = this.botInput(p);
+      commands.set(p.id, { ...p.input, a: p.bot ? p.input.a : p.newAbility });
     }
+    simulateBodies(
+      alive,
+      commands,
+      dt,
+      MAPS[this.mapIndex],
+      this.time,
+      (contact, a, b) => {
+        a.lastHit = b.id;
+        a.lastHitAt = this.time;
+        b.lastHit = a.id;
+        b.lastHitAt = this.time;
+        if (contact.power > 100) this.emit("bump", contact);
+      },
+    );
     for (const p of alive)
       if (Math.hypot(p.x - CX, p.y - CY) > this.radius) this.eliminate(p);
     const remaining = alive.filter((p) => p.alive);
@@ -396,8 +401,9 @@ export class RingArena {
           lastHit,
           lastHitAt,
           inputAt,
+          newAbility,
           ...p
-        }) => p,
+        }) => ({ ...p, moveX: input.x, moveY: input.y }),
       ),
     };
   }

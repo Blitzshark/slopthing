@@ -1,6 +1,4 @@
 import {
-  W,
-  H,
   CX,
   CY,
   BASE_RADIUS,
@@ -9,9 +7,10 @@ import {
   DEFAULT_BINDS,
   MAX_PLAYERS,
   resolveCircles,
+  simulateBodies,
+  speedsterState,
   TICK,
   clamp,
-  integrate,
 } from "./ring-shared.js";
 import { createArenaArt } from "./arena-art.js";
 const $ = (id) => document.getElementById(id),
@@ -40,9 +39,11 @@ let binds = Object.fromEntries(
   inGame = false,
   seq = 0,
   pending = [],
-  predicted = null,
-  correction = { x: 0, y: 0 },
-  snapshots = [],
+  offsets = new Map(),
+  world = [],
+  worldTime = 0,
+  abilityLatch = false,
+  contactPoses = new Map(),
   lastPacket = 0,
   held = new Set(),
   effects = [],
@@ -56,11 +57,9 @@ let binds = Object.fromEntries(
   accumulator = 0,
   ping = 0,
   sceneSignature = "",
-  hudSignature = "",
   rosterSignature = "",
   configSignature = "",
-  resultSignature = "",
-  lastPhase = null;
+  resultSignature = "";
 const camera = { x: CX, y: CY },
   touch = { x: 0, y: 0, pointer: null },
   arrow = {
@@ -204,9 +203,11 @@ function leave() {
   send({ type: "leave" });
   inGame = false;
   state = null;
-  predicted = null;
   pending = [];
-  snapshots = [];
+  world = [];
+  offsets.clear();
+  clearInput();
+  contactPoses.clear();
   effects = [];
   feed = [];
   held.clear();
@@ -221,7 +222,7 @@ function leave() {
 for (const id of ["leave-lobby", "leave-game", "leave-results"])
   $(id).onclick = leave;
 function settings() {
-  held.clear();
+  clearInput();
   $("settings").hidden = !$("settings").hidden;
   waiting = null;
   renderBindings();
@@ -245,6 +246,7 @@ function renderBindings() {
     left: "Move left",
     down: "Move down",
     right: "Move right",
+    ability: "Speedster burst",
   };
   for (const [id, name] of Object.entries(names)) {
     const row = document.createElement("div");
@@ -260,6 +262,7 @@ function renderBindings() {
     row.append(label, b);
     root.append(row);
   }
+  $("ability-key").textContent = key(binds.ability);
 }
 function bind(code) {
   const other = Object.keys(binds).find(
@@ -290,6 +293,7 @@ window.addEventListener("keydown", (e) => {
   if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
     e.preventDefault();
     held.add(e.code);
+    if (e.code === binds.ability && !e.repeat) abilityLatch = true;
   }
   if (!e.repeat && !state.players.find((p) => p.id === me)?.alive) {
     if (e.code === "ArrowRight") cycleSpectate(1);
@@ -298,6 +302,7 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => held.delete(e.code));
 function clearInput() {
+  abilityLatch = false;
   held.clear();
   touch.x = touch.y = 0;
   touch.pointer = null;
@@ -322,6 +327,7 @@ window.addEventListener("pointerdown", (e) => {
   const code = "Mouse" + e.button;
   if (e.target === canvas && Object.values(binds).includes(code))
     held.add(code);
+  if (e.target === canvas && code === binds.ability) abilityLatch = true;
   if (
     e.pointerType === "touch" &&
     e.target === canvas &&
@@ -347,12 +353,15 @@ window.addEventListener("pointerup", (e) => {
   held.delete("Mouse" + e.button);
   if (e.pointerId === touch.pointer) clearInput();
 });
+$("ability-button").onpointerdown = (e) => {
+  e.preventDefault();
+  if (inGame && $("settings").hidden) abilityLatch = true;
+};
 function cycleSpectate(step) {
   const alive = state?.players.filter((p) => p.alive) || [];
   if (!alive.length) return;
   const i = alive.findIndex((p) => p.id === spectate);
   spectate = alive[(i + step + alive.length) % alive.length].id;
-  hudSignature = "";
 }
 $("spectate-prev").onclick = () => cycleSpectate(-1);
 $("spectate-next").onclick = () => cycleSpectate(1);
@@ -413,13 +422,13 @@ function connect() {
       me = m.id;
       inGame = true;
       state = null;
-      predicted = null;
       pending = [];
       seq = 0;
-      correction = { x: 0, y: 0 };
-      snapshots = [];
+      offsets.clear();
+      world = [];
+      contactPoses.clear();
       lastEvent = 0;
-      sceneSignature = rosterSignature = resultSignature = hudSignature = "";
+      sceneSignature = rosterSignature = resultSignature = "";
       effects = [];
       feed = [];
       clearInput();
@@ -435,27 +444,44 @@ function connect() {
       const p = m.players.find((p) => p.id === me);
       if (!p) return;
       if (!old || m.round !== old.round || m.phase !== old.phase) {
-        snapshots = [];
+        contactPoses.clear();
         effects = [];
         pending = [];
-        correction = { x: 0, y: 0 };
+        offsets.clear();
+        world = [];
       }
-      snapshots.push(m);
-      if (snapshots.length > 8) snapshots.shift();
       pending = pending.filter((c) => c.s > p.ack);
       if (seq - p.ack > 160) {
         seq = p.ack;
         pending = [];
       }
-      const before = predicted;
-      predicted = { ...p };
-      if (p.alive && m.phase === "playing")
-        for (let i = 0; i < pending.length; i++)
-          predictMovement(pending[i], (i + 1) * TICK);
-      if (before && p.alive && old?.phase === m.phase) {
-        correction.x = clamp(before.x + correction.x - predicted.x, -100, 100);
-        correction.y = clamp(before.y + correction.y - predicted.y, -100, 100);
-      } else correction = { x: 0, y: 0 };
+      const before = new Map(
+        world.map((q) => [
+          q.id,
+          {
+            x: q.x + (offsets.get(q.id)?.x || 0),
+            y: q.y + (offsets.get(q.id)?.y || 0),
+          },
+        ]),
+      );
+      world = m.players.map((q) => ({ ...q }));
+      worldTime = m.time;
+      if (m.phase === "playing")
+        for (const cmd of pending) predictMovement(cmd, true);
+      offsets.clear();
+      if (old?.phase === m.phase && old?.round === m.round)
+        for (const q of world) {
+          const prev = before.get(q.id);
+          if (prev && q.alive && Math.hypot(prev.x - q.x, prev.y - q.y) < 180)
+            offsets.set(q.id, {
+              x: clamp(prev.x - q.x, -60, 60),
+              y: clamp(prev.y - q.y, -60, 60),
+            });
+        }
+      for (let i = 0; i < world.length; i++)
+        for (let j = i + 1; j < world.length; j++)
+          if (Math.hypot(world[i].x - world[j].x, world[i].y - world[j].y) < 80)
+            alignContactOffsets(world[i], world[j]);
       for (const event of m.events)
         if (lastEvent && event.id > lastEvent) effect(event);
       lastEvent = m.events.at(-1)?.id || lastEvent;
@@ -601,51 +627,48 @@ function effect(e) {
     feed = feed.slice(0, 4);
     sound(150, 0.14);
   }
-  if (e.type === "plant") sound(490, 0.05);
   if (effects.length > 32) effects.splice(0, effects.length - 32);
 }
-function remote(p, renderTime) {
-  let a = snapshots[0],
-    b = snapshots.at(-1);
-  for (let i = 1; i < snapshots.length; i++)
-    if (snapshots[i].time >= renderTime) {
-      a = snapshots[i - 1];
-      b = snapshots[i];
-      break;
-    }
-  const A = a?.players.find((q) => q.id === p.id),
-    B = b?.players.find((q) => q.id === p.id);
-  if (!A || !B) return p;
-  const blend = clamp((renderTime - a.time) / (b.time - a.time || 1), 0, 1);
-  if (Math.hypot(B.x - A.x, B.y - A.y) > 250) return B;
-  return { ...p, x: A.x + (B.x - A.x) * blend, y: A.y + (B.y - A.y) * blend };
+function alignContactOffsets(a, b) {
+  const A = offsets.get(a.id) || { x: 0, y: 0 },
+    B = offsets.get(b.id) || { x: 0, y: 0 },
+    avg = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+  offsets.set(a.id, { ...avg });
+  offsets.set(b.id, { ...avg });
 }
-function predictMovement(command, ahead = TICK) {
-  integrate(predicted, command, TICK, MAPS[state.map]);
-  for (const peer of state.players) {
-    if (!peer.alive || peer.id === me) continue;
-    const t = Math.min(0.12, ahead),
-      proxy = {
-        ...peer,
-        x: peer.x + (peer.mx + peer.kx) * t,
-        y: peer.y + (peer.my + peer.ky) * t,
-      };
-    resolveCircles(
-      predicted,
-      proxy,
-      predicted.spawnUntil <= state.time && peer.spawnUntil <= state.time,
-    );
-  }
+function predictMovement(command, replaying = false) {
+  worldTime += TICK;
+  const commands = new Map(
+    world.map((q) => [
+      q.id,
+      q.id === me ? command : { x: q.moveX || 0, y: q.moveY || 0 },
+    ]),
+  );
+  simulateBodies(
+    world,
+    commands,
+    TICK,
+    MAPS[state.map],
+    worldTime,
+    (_, a, b) => {
+      alignContactOffsets(a, b);
+      if (!replaying) {
+        contactPoses.set(a.id, { x: a.x, y: a.y });
+        contactPoses.set(b.id, { x: b.x, y: b.y });
+      }
+    },
+  );
 }
 function predict() {
   if (!state || !me) return;
   const p = state.players.find((p) => p.id === me);
   if (!p) return;
-  const command = { s: ++seq, ...input() };
+  const command = { s: ++seq, ...input(), a: abilityLatch };
+  abilityLatch = false;
   pending.push(command);
   if (pending.length > 180) pending.shift();
-  if (state.phase === "playing" && p.alive && predicted)
-    predictMovement(command, (performance.now() - lastPacket) / 1000 + TICK);
+  if (state.phase === "playing") predictMovement(command);
+  if (command.a) flushInputs();
 }
 function render(now) {
   const dt = Math.min(0.05, (now - previous) / 1000);
@@ -674,18 +697,25 @@ function render(now) {
     p = state?.players.find((p) => p.id === me),
     zoom = clamp(Math.min(w / 1180, h / 780), 0.52, 1.22),
     scenePlaying = state && ["playing", "countdown"].includes(state.phase);
-  correction.x *= Math.exp(-20 * dt);
-  correction.y *= Math.exp(-20 * dt);
-  const local = predicted
-      ? {
-          ...predicted,
-          x: predicted.x + correction.x,
-          y: predicted.y + correction.y,
-        }
-      : null,
+  for (const offset of offsets.values()) {
+    offset.x *= Math.exp(-24 * dt);
+    offset.y *= Math.exp(-24 * dt);
+  }
+  const framePlayers = world.map((q) => ({
+    ...q,
+    x: (contactPoses.get(q.id)?.x ?? q.x) + (offsets.get(q.id)?.x || 0),
+    y: (contactPoses.get(q.id)?.y ?? q.y) + (offsets.get(q.id)?.y || 0),
+  }));
+  contactPoses.clear();
+  // Resolve only visible penetration here; never apply a second visual bounce.
+  for (let i = 0; i < framePlayers.length; i++)
+    for (let j = i + 1; j < framePlayers.length; j++)
+      if (framePlayers[i].alive && framePlayers[j].alive)
+        resolveCircles(framePlayers[i], framePlayers[j], false, time);
+  const local = framePlayers.find((q) => q.id === me),
     target = p?.alive
       ? local
-      : state?.players.find((p) => p.id === spectate) || p;
+      : framePlayers.find((q) => q.id === spectate) || p;
   const goal = target && scenePlaying ? target : { x: CX - 150, y: CY + 80 };
   camera.x += (goal.x - camera.x) * (1 - Math.exp(-8 * dt));
   camera.y += (goal.y - camera.y) * (1 - Math.exp(-8 * dt));
@@ -726,12 +756,12 @@ function render(now) {
     Math.abs(x - camera.x) < view.w / 2 + r &&
     Math.abs(y - camera.y) < view.h / 2 + r;
   const drawn = [];
-  for (const q of state?.players || [])
+  for (const q of framePlayers)
     if (q.alive) {
-      const draw = q.id === me && local ? local : remote(q, time - 0.065);
+      const draw = q;
       drawn.push(draw);
       if (!visible(draw.x, draw.y)) continue;
-      art.player(draw, time, q.id === me);
+      art.player(draw, worldTime, q.id === me);
       ctx.font = "10px ui-sans-serif,system-ui";
       ctx.textAlign = "center";
       ctx.fillStyle = q.id === me ? "#efdab9" : q.bot ? "#a6bac4aa" : "#e2e8e9";
@@ -786,6 +816,23 @@ function render(now) {
   }
   ctx.restore();
   if (state) {
+    const self = world.find((q) => q.id === me),
+      ability = speedsterState(self || {}, worldTime);
+    $("ko-score").textContent = p?.kos || 0;
+    $("ability-button").disabled =
+      !p?.alive || state.phase !== "playing" || ability.cooldown > 0;
+    $("ability-status").textContent =
+      ability.phase === "boost"
+        ? `BOOST · ${Math.ceil(ability.left)}s`
+        : ability.phase === "recovery"
+          ? `RECOVERY · ${Math.ceil(ability.left)}s`
+          : "READY";
+    $("ability-panel").dataset.phase = ability.phase;
+    $("ability-fill").style.width =
+      (ability.phase === "ready" ? 100 : (ability.left / 5) * 100) + "%";
+    $("speed-value").textContent = Math.round(
+      Math.hypot(self?.mx || 0, self?.my || 0),
+    );
     const elapsed = Math.max(0, time - (state.started || time)),
       seconds = Math.max(0, Math.ceil(75 - elapsed));
     $("round-time").textContent =

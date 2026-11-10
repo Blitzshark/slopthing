@@ -1,4 +1,12 @@
-import { W, H, CX, CY, MAPS as ARENAS, PLAYER_RADIUS } from "./ring-shared.js";
+import {
+  W,
+  H,
+  CX,
+  CY,
+  MAPS as ARENAS,
+  PLAYER_RADIUS,
+  speedsterState,
+} from "./ring-shared.js";
 const TAU = Math.PI * 2;
 export function createArenaArt(c) {
   let floorCache = null;
@@ -523,6 +531,14 @@ export function createArenaArt(c) {
       c.stroke();
     }
     c.translate(p.x, p.y);
+    const ability = speedsterState(p, time);
+    if (ability.phase !== "ready") {
+      c.strokeStyle = ability.phase === "boost" ? "#91ecf6bb" : "#e2a279aa";
+      c.lineWidth = ability.phase === "boost" ? 3 : 2;
+      c.beginPath();
+      c.arc(0, 0, PLAYER_RADIUS + 3, 0, TAU);
+      c.stroke();
+    }
     c.fillStyle = "#03091444";
     c.beginPath();
     c.arc(0, 4, PLAYER_RADIUS + 1, 0, TAU);

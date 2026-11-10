@@ -69,12 +69,15 @@
         <aside>
           <section class="panel rules-panel">
             <div class="panel-heading">
-              <span>HOW TO PLAY</span><small>2–8 PLAYERS</small>
+              <span>CLASS · SPEEDSTER</span><small>EQUIPPED</small>
             </div>
             <div class="rules-orbs"><i></i><i></i></div>
-            <h2>BUMP. SURVIVE.</h2>
-            <p>Use your momentum to knock other circles out of the ring.</p>
-            <p>Stay inside. Last circle standing wins.</p>
+            <h2>SPEEDSTER</h2>
+            <p>Build momentum. Burst for 2× speed and push for 5 seconds.</p>
+            <p>
+              Recover for 5 seconds with slower movement and increased
+              knockback. 10-second cooldown.
+            </p>
             <div class="rules-hint"><span>MOVE WITH WASD / ARROWS</span></div>
           </section>
           <button id="menu-settings" class="quiet">SETTINGS & KEYBINDS</button>
@@ -142,6 +145,21 @@
         height="160"
         aria-label="Arena minimap"
       ></canvas>
+      <div id="bottom-hud">
+        <div class="knockout-score">
+          <strong id="ko-score">0</strong><span>KNOCKOUTS</span>
+        </div>
+        <div id="ability-panel" data-phase="ready">
+          <button id="ability-button">
+            <kbd id="ability-key">SPACE</kbd><span>SPEEDSTER</span
+            ><b id="ability-status">READY</b>
+          </button>
+          <div class="ability-track"><i id="ability-fill"></i></div>
+        </div>
+        <div class="speed-meter">
+          <strong id="speed-value">0</strong><span>SPEED</span>
+        </div>
+      </div>
       <div id="joystick"><i></i></div>
     </div>
     <section id="results" class="screen" hidden>
@@ -169,7 +187,7 @@
           ><input id="sound" type="checkbox" checked /> Sound effects</label
         ><button id="reset-binds" class="quiet">RESET KEYBINDS</button
         ><button id="reload" class="quiet">RELOAD LATEST VERSION</button
-        ><small class="version">RINGFALL · 16.1.0</small>
+        ><small class="version">RINGFALL · 16.2.0</small>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>

@@ -5,7 +5,7 @@ export const W = 3400,
   BASE_RADIUS = 620,
   PLAYER_RADIUS = 27,
   TICK = 1 / 60;
-export const MOVE_SPEED = 310,
+export const MOVE_SPEED = 350,
   MAX_PLAYERS = 8;
 export const COLORS = [
   "#efac76",
@@ -22,6 +22,7 @@ export const DEFAULT_BINDS = {
   left: "KeyA",
   down: "KeyS",
   right: "KeyD",
+  ability: "Space",
 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const usernameKey = (s) => cleanName(s).toLowerCase();
@@ -122,7 +123,7 @@ export function cleanCommand(v) {
     x /= d;
     y /= d;
   }
-  return { s: v.s, x, y };
+  return { s: v.s, x, y, a: v.a === true };
 }
 export function obstructs(x, y, r, map) {
   return map.obstacles.some((o) =>
@@ -181,14 +182,55 @@ export function collideWorld(p, map) {
     }
   }
 }
-export function integrate(p, command, dt, map) {
-  const knockSpeed = Math.hypot(p.kx, p.ky),
-    steering = 1 / (1 + knockSpeed / 300),
-    rate = Math.hypot(command.x, command.y) > 0.01 ? 19 : 25,
-    blend = 1 - Math.exp(-rate * steering * dt);
-  p.mx += (command.x * MOVE_SPEED - p.mx) * blend;
-  p.my += (command.y * MOVE_SPEED - p.my) * blend;
-  const damping = Math.exp(-1.85 * dt);
+export function speedsterState(p, time) {
+  const elapsed = time - (p.boostAt ?? -10000);
+  if (elapsed >= 0 && elapsed < 5)
+    return {
+      phase: "boost",
+      speed: 2,
+      push: 2,
+      taken: 1,
+      left: 5 - elapsed,
+      cooldown: 10 - elapsed,
+    };
+  if (elapsed >= 5 && elapsed < 10)
+    return {
+      phase: "recovery",
+      speed: 0.65,
+      push: 1,
+      taken: 1.6,
+      left: 10 - elapsed,
+      cooldown: 10 - elapsed,
+    };
+  return { phase: "ready", speed: 1, push: 1, taken: 1, left: 0, cooldown: 0 };
+}
+export function activateSpeedster(p, time) {
+  if (!p.alive || speedsterState(p, time).cooldown > 0) return false;
+  p.boostAt = time;
+  return true;
+}
+export function integrate(p, command, dt, map, time = 0) {
+  const inputLength = Math.hypot(command.x, command.y),
+    motorSpeed = Math.hypot(p.mx, p.my),
+    forward =
+      motorSpeed > 1 ? (p.mx * command.x + p.my * command.y) / motorSpeed : 1,
+    moving = inputLength > 0.01;
+  p.momentum = clamp(
+    (p.momentum || 0) + (moving && forward > 0.1 ? dt / 1.1 : -dt * 2.8),
+    0,
+    1,
+  );
+  const modifier = speedsterState(p, time),
+    target = (125 + (MOVE_SPEED - 125) * p.momentum) * modifier.speed,
+    steering = 1 / (1 + Math.hypot(p.kx, p.ky) / 360),
+    dx = command.x * target - p.mx,
+    dy = command.y * target - p.my,
+    distance = Math.hypot(dx, dy),
+    maxChange = (moving ? 980 * modifier.speed : 1150) * steering * dt,
+    blend = distance > 0 ? Math.min(1, maxChange / distance) : 0;
+  p.mx += dx * blend;
+  p.my += dy * blend;
+  const damping = Math.exp(-2.15 * dt);
   p.kx *= damping;
   p.ky *= damping;
   p.x += (p.mx + p.kx) * dt;
@@ -198,7 +240,7 @@ export function integrate(p, command, dt, map) {
 
 // Equal-mass contact: preserve glancing/tangential motion, exchange normal momentum.
 // Shared by authoritative physics and local collision prediction.
-export function resolveCircles(a, b, bounce = true) {
+export function resolveCircles(a, b, bounce = true, time = 0) {
   let dx = b.x - a.x,
     dy = b.y - a.y,
     d = Math.hypot(dx, dy);
@@ -213,19 +255,60 @@ export function resolveCircles(a, b, bounce = true) {
   const closing =
     (a.mx + a.kx - b.mx - b.kx) * nx + (a.my + a.ky - b.my - b.ky) * ny;
   if (!bounce || closing <= 20) return null;
-  const power = Math.min(750, closing * 1.06);
-  for (const [p, sign] of [
-    [a, -1],
-    [b, 1],
+  const base = closing * 1.08,
+    A = speedsterState(a, time),
+    B = speedsterState(b, time),
+    forceA = base * B.push * A.taken,
+    forceB = base * A.push * B.taken;
+  for (const [p, sign, force] of [
+    [a, -1, forceA],
+    [b, 1, forceB],
   ]) {
-    p.kx += nx * power * sign;
-    p.ky += ny * power * sign;
+    p.kx += nx * force * sign;
+    p.ky += ny * force * sign;
     const speed = Math.hypot(p.kx, p.ky);
-    if (speed > 1050) {
-      p.kx *= 1050 / speed;
-      p.ky *= 1050 / speed;
+    if (speed > 2200) {
+      p.kx *= 2200 / speed;
+      p.ky *= 2200 / speed;
     }
-    p.impact++;
+    p.impact = (p.impact || 0) + 1;
   }
-  return { power, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  return {
+    power: Math.max(forceA, forceB),
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    a: a.id,
+    b: b.id,
+  };
+}
+
+// Everyone advances on the same clock. Half-ticks catch fast contact before bodies cross.
+export function simulateBodies(
+  players,
+  commands,
+  dt,
+  map,
+  time,
+  onContact = () => {},
+) {
+  const alive = players.filter((p) => p.alive);
+  for (const p of alive)
+    if (commands.get(p.id)?.a) activateSpeedster(p, time - dt);
+  for (let sub = 0; sub < 2; sub++) {
+    const t = time - dt + ((sub + 1) * dt) / 2;
+    for (const p of alive)
+      integrate(p, commands.get(p.id) || { x: 0, y: 0 }, dt / 2, map, t);
+    for (let i = 0; i < alive.length; i++)
+      for (let j = i + 1; j < alive.length; j++) {
+        const a = alive[i],
+          b = alive[j],
+          hit = resolveCircles(a, b, a.spawnUntil <= t && b.spawnUntil <= t, t);
+        if (hit) onContact(hit, a, b);
+      }
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++)
+        resolveCircles(alive[i], alive[j], false, t);
+      collideWorld(alive[i], map);
+    }
+  }
 }

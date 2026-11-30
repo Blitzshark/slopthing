@@ -2,179 +2,236 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#101d24" />
-    <title>Vault Rush</title>
-    <link rel="stylesheet" href="/style.css" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101b27" />
+    <title>Last Light — local co-op</title>
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <canvas id="game" aria-label="Vault Rush play area"></canvas>
+    <canvas id="arena" aria-label="Last Light survival arena"></canvas>
     <main id="menu" class="screen">
       <div class="menu-wrap">
-        <div class="edition"><i></i> AFTER HOURS · ONLINE HEISTS</div>
-        <h1>VAULT<br /><span>RUSH</span><b>→</b></h1>
-        <p class="tagline">Take the money.<br />Make the getaway.</p>
-        <section class="identity">
-          <input
-            id="name"
-            maxlength="16"
-            placeholder="Your name"
-            autocomplete="nickname"
-            aria-label="Your name"
-          />
-          <div id="colors" aria-label="Thief color"></div>
-        </section>
-        <button id="play" class="primary">PLAY NOW <span>→</span></button>
-        <div class="secondary">
-          <button id="host">HOST A HEIST</button
-          ><button id="join-open">JOIN ROOM</button>
+        <div class="eyebrow"><i></i> LOCAL CO-OP SURVIVAL</div>
+        <h1>
+          LAST<br /><span>LIGHT<span class="dot">.</span></span>
+        </h1>
+        <p class="intro">Hold the line together.</p>
+        <p class="description">
+          Survive the waves. Build your loadout.<br />Get your teammate back on
+          their feet.
+        </p>
+        <div class="controls-strip">
+          <div>
+            <b>P1</b
+            ><span
+              ><span id="p1-move-hint">W A S D</span
+              ><small id="p1-dash-hint">SPACE TO DASH</small></span
+            >
+          </div>
+          <i></i>
+          <div>
+            <b>P2</b
+            ><span
+              ><span id="p2-move-hint">ARROW KEYS</span
+              ><small id="p2-dash-hint">ENTER / RSHIFT TO DASH</small></span
+            >
+          </div>
         </div>
-        <div class="menu-foot">
-          <button id="settings-open">SETTINGS</button
-          ><a href="/credits" target="_blank" rel="noopener">CREDITS</a
-          ><span id="record">BEST HAUL $0</span
-          ><small id="connection">CONNECTING</small>
+        <button id="continue" class="primary" hidden>
+          CONTINUE RUN <span>→</span></button
+        ><button id="coop" class="primary">PLAY TOGETHER <span>→</span></button>
+        <div class="second-row">
+          <button id="solo">PLAY SOLO</button
+          ><select id="difficulty" aria-label="Difficulty">
+            <option value="relaxed">RELAXED</option>
+            <option value="standard" selected>STANDARD</option>
+            <option value="veteran">VETERAN</option>
+          </select>
+        </div>
+        <div class="menu-footer">
+          <button id="menu-settings">SETTINGS</button
+          ><button id="credits-open">CREDITS</button
+          ><span id="best">BEST WAVE —</span>
         </div>
       </div>
-      <aside class="field-notes">
-        <span class="tiny">THE PLAN</span>
+      <aside class="side-note">
+        <span class="eyebrow">THE BASICS</span>
         <div>
           <b>01</b>
           <p>
-            <strong>GRAB THE LOOT</strong
-            ><span>Cash, gems and one very valuable crown.</span>
+            <strong>KEEP MOVING</strong
+            ><span>Your weapons fire automatically.</span>
           </p>
         </div>
         <div>
           <b>02</b>
           <p>
-            <strong>MAKE TROUBLE</strong
-            ><span>Dash into rivals. Take what they drop.</span>
+            <strong>BUILD YOUR WAY</strong
+            ><span>Pick a personal upgrade after every wave.</span>
           </p>
         </div>
         <div>
           <b>03</b>
           <p>
-            <strong>BANK IT</strong
-            ><span>Hold E at the van. Only banked cash counts.</span>
+            <strong>STAY TOGETHER</strong
+            ><span>Stand beside a fallen teammate to revive them.</span>
           </p>
         </div>
-        <footer>1–6 PLAYERS <i></i> BOTS FILL EMPTY SEATS</footer>
       </aside>
-      <div class="menu-caption">
-        <span>90 SECONDS. ONE BIG SCORE.</span
-        ><span>WASD MOVE · SPACE DASH · E INTERACT</span>
-      </div>
+      <footer class="menu-caption">
+        <span>LOCAL CO-OP · 1–2 PLAYERS</span
+        ><span>NO CONNECTION REQUIRED</span>
+      </footer>
     </main>
-    <section id="room-modal" class="screen modal" hidden>
-      <div class="panel">
-        <div class="panel-top">
-          <span id="room-heading">HOST A HEIST</span
-          ><button class="close" id="room-close">×</button>
-        </div>
-        <div id="create-fields">
-          <label for="slots">CREW SIZE <b id="slots-value">4</b></label
-          ><input id="slots" type="range" min="2" max="6" value="4" /><label
-            class="check"
-            ><input id="private" type="checkbox" checked /> Invite only</label
-          >
-          <p class="muted">Empty seats are filled by rival thieves.</p>
-          <button id="create" class="primary">CREATE ROOM →</button>
-        </div>
-        <div id="join-fields" hidden>
-          <label for="code">ROOM CODE</label
-          ><input
-            id="code"
-            maxlength="6"
-            autocomplete="off"
-            placeholder="ABC123"
-          /><button id="join" class="primary">JOIN HEIST →</button
-          ><button id="browse" class="text-button">BROWSE PUBLIC ROOMS</button>
-          <div id="room-list"></div>
-        </div>
-      </div>
-    </section>
-    <section id="lobby" class="screen modal" hidden>
-      <div class="panel lobby-panel">
-        <div class="panel-top">
-          <span>GETAWAY CREW</span
-          ><button id="leave-lobby" class="text-button">LEAVE</button>
-        </div>
-        <h2 id="lobby-title">Your heist</h2>
-        <p class="muted">Share the code. Everyone plays in the same heist.</p>
-        <button id="invite" class="code-button"></button>
-        <div id="roster"></div>
-        <button id="start" class="primary">START HEIST →</button>
-        <p id="waiting" class="muted" hidden>Waiting for the host.</p>
-      </div>
-    </section>
     <div id="hud" hidden>
-      <div class="top-left">
-        <button id="leave" class="icon-button" title="Leave heist">←</button>
-        <div>
-          <span class="tiny">YOUR TAKE</span><strong id="banked">$0</strong>
+      <section id="p1-hud" class="hero-hud">
+        <div class="hero-top">
+          <b>P1</b><span>GUNNER</span><strong id="p1-hp">100 / 100</strong>
         </div>
-      </div>
-      <div class="top-center">
-        <span id="map-name" class="tiny"></span><strong id="timer">1:30</strong
-        ><small id="alarm-label">SECURITY PATROL</small>
-      </div>
-      <button id="pause" class="icon-button top-right" title="Settings">
-        ☰
-      </button>
-      <div id="standings"></div>
-      <div id="countdown" hidden></div>
-      <div id="notices"></div>
-      <div id="bottom">
-        <div class="bag-card">
-          <div>
-            <span class="tiny">IN THE BAG</span><strong id="carried">$0</strong>
-          </div>
-          <div id="bag-slots"></div>
+        <div class="health"><i id="p1-health"></i></div>
+        <div class="hero-bottom">
+          <span id="p1-upgrades">STARTER PISTOL</span
+          ><b id="p1-dash">SPACE · DASH READY</b>
         </div>
-        <button id="dash" class="action">
-          <kbd id="dash-key">SPACE</kbd><span>DASH</span
-          ><b id="dash-state">READY</b><i id="dash-fill"></i></button
-        ><button id="interact" class="action" hidden>
-          <kbd id="interact-key">E</kbd><span id="interact-text">BANK CASH</span
-          ><i id="interact-fill"></i>
-        </button>
+      </section>
+      <section id="p2-hud" class="hero-hud">
+        <div class="hero-top">
+          <b>P2</b><span>BREACHER</span><strong id="p2-hp">100 / 100</strong>
+        </div>
+        <div class="health"><i id="p2-health"></i></div>
+        <div class="hero-bottom">
+          <span id="p2-upgrades">STARTER SHOTGUN</span
+          ><b id="p2-dash">ENTER · DASH READY</b>
+        </div>
+      </section>
+      <div class="wave-hud">
+        <span id="map-label">NORTH DEPOT</span
+        ><strong id="wave-label">WAVE 01</strong
+        ><small id="remaining">SURVIVE THE WAVE</small>
       </div>
-      <div id="joystick"><i></i></div>
-      <div id="hint"></div>
+      <div id="boss-hud" hidden>
+        <div><b>SIEGE CAPTAIN</b><span id="boss-phase">PHASE 1</span></div>
+        <i><b id="boss-health"></b></i>
+      </div>
+      <div class="bottom-stats">
+        <span
+          ><i class="gem-symbol"></i>
+          <strong id="salvage">0</strong> SALVAGE</span
+        ><span id="clock">00:00</span
+        ><button id="pause-button">ESC · PAUSE</button>
+      </div>
+      <div id="wave-intro" hidden>
+        <span id="intro-small">NORTH DEPOT</span
+        ><strong id="intro-wave">WAVE 01</strong>
+      </div>
+      <div id="away" hidden>PAUSED WHILE WINDOW IS INACTIVE</div>
+      <div id="revive-hint" hidden>
+        Stand near your teammate and stop moving to revive.
+      </div>
     </div>
-    <section id="results" class="screen modal" hidden>
-      <div class="panel results-panel">
-        <span class="tiny">HEIST COMPLETE</span>
-        <div class="result-mark">$</div>
-        <h2 id="result-title">The final take</h2>
-        <p id="result-personal" class="muted"></p>
-        <div id="result-list"></div>
-        <button id="again" class="primary">RUN IT BACK →</button>
-        <div class="results-footer">
-          <button id="leave-results" class="text-button">LEAVE</button
-          ><span id="next-round"></span>
+    <section id="upgrades" class="screen overlay" hidden>
+      <div class="draft-wrap">
+        <div class="draft-header">
+          <span class="eyebrow" id="cleared">WAVE COMPLETE</span>
+          <h2>Choose your upgrades.</h2>
+          <p>Each player chooses one upgrade. Health partially restored.</p>
+          <span class="salvage-count" id="draft-salvage">0 SALVAGE</span>
+        </div>
+        <div id="drafts"></div>
+        <div class="draft-footer">
+          <span id="draft-help">P1: A / D + SPACE · P2: ← / → + ENTER</span
+          ><button id="draft-settings" class="text-button">SETTINGS</button>
         </div>
       </div>
     </section>
-    <section id="settings" class="screen modal" hidden>
+    <section id="pause" class="screen overlay" hidden>
+      <div class="panel pause-panel">
+        <span class="eyebrow">LAST LIGHT</span>
+        <h2>Paused.</h2>
+        <button id="resume" class="primary">KEEP GOING <span>→</span></button
+        ><button id="pause-settings">SETTINGS</button
+        ><button id="save-exit" class="quiet">SAVE & RETURN TO MENU</button
+        ><small>Your run stays on this computer.</small>
+      </div>
+    </section>
+    <section id="over" class="screen overlay" hidden>
+      <div class="panel over-panel">
+        <span class="eyebrow">RUN COMPLETE</span>
+        <h2 id="over-title">Run complete.</h2>
+        <div class="run-stats">
+          <div><strong id="over-wave">01</strong><span>WAVE REACHED</span></div>
+          <div>
+            <strong id="over-kills">0</strong><span>ENEMIES DEFEATED</span>
+          </div>
+          <div>
+            <strong id="over-time">00:00</strong><span>TIME SURVIVED</span>
+          </div>
+        </div>
+        <div id="personal-stats"></div>
+        <button id="again" class="primary">RUN IT BACK <span>→</span></button
+        ><button id="over-menu" class="quiet">RETURN TO MENU</button>
+      </div>
+    </section>
+    <section id="settings" class="screen overlay" hidden>
+      <div class="panel settings-panel">
+        <div class="panel-top">
+          <span class="eyebrow">SETTINGS</span
+          ><button
+            id="settings-close"
+            class="close"
+            aria-label="Close settings"
+          >
+            ×
+          </button>
+        </div>
+        <div class="setting-toggles">
+          <label
+            ><input id="sound" type="checkbox" checked /> Sound effects</label
+          ><label
+            ><input id="low-effects" type="checkbox" /> Fewer effects</label
+          ><button id="fullscreen" class="text-button">FULLSCREEN</button>
+        </div>
+        <h3>Shared-keyboard controls</h3>
+        <p class="small-copy">
+          Click a binding, then press a key. Firing and revives are automatic.
+        </p>
+        <div id="bindings"></div>
+        <button id="reset-binds" class="quiet">RESET CONTROLS</button
+        ><small>ESC pauses · SPACE / ENTER confirm upgrade choices</small>
+      </div>
+    </section>
+    <section id="credits" class="screen overlay" hidden>
       <div class="panel">
         <div class="panel-top">
-          <span>SETTINGS</span
-          ><button id="settings-close" class="close">×</button>
+          <span class="eyebrow">CREDITS</span
+          ><button id="credits-close" class="close" aria-label="Close credits">
+            ×
+          </button>
         </div>
-        <h2>Make your move.</h2>
-        <div id="bindings"></div>
-        <label class="check"
-          ><input id="sound" type="checkbox" checked /> Sound effects</label
-        ><button id="reset-binds" class="text-button">RESET CONTROLS</button
-        ><small class="version">VAULT RUSH · 1.0</small>
+        <h2>Asset credits.</h2>
+        <p class="small-copy">
+          Character sprites, furniture, plants, floor textures, gems and sound
+          effects by
+          <a href="https://kenney.nl/" target="_blank" rel="noopener">Kenney</a
+          >, released under CC0.
+        </p>
+        <p class="small-copy">
+          Imported from Topdown Shooter, RPG Audio and UI Audio. Original
+          licenses and source details are included in the repository. Game code,
+          arena layouts, interface and visual effects are original.
+        </p>
+        <p class="small-copy">
+          Everything needed to play is included in this file. No account,
+          service or connection is needed.
+        </p>
+        <span class="version">LAST LIGHT · 2.0</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="/game.js"></script>
+    <!-- EMBEDDED_ASSETS -->
+    <script defer src="core.js"></script>
+    <script defer src="assets.js"></script>
+    <script defer src="art.js"></script>
+    <script defer src="game.js"></script>
   </body>
 </html>

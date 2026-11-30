@@ -1,968 +1,920 @@
-import {
-  W,
-  H,
-  TICK,
-  ROUND,
-  MAPS,
-  COLORS,
-  BINDS,
-  clamp,
-  move,
-  dist,
-  load,
-  value,
-} from "./shared.js";
-import { createArt } from "./art.js";
-import { assets, loadAssets } from "./assets.js";
-const $ = (id) => document.getElementById(id),
-  canvas = $("game"),
-  ctx = canvas.getContext("2d"),
-  art = createArt(ctx);
-let saved = {};
-try {
-  const v = JSON.parse(localStorage.getItem("vault-rush") || "{}");
-  if (v && typeof v === "object") saved = v;
-} catch {}
-let binds = Object.fromEntries(
-    Object.entries(BINDS).map(([k, v]) => [
-      k,
-      typeof saved.binds?.[k] === "string" ? saved.binds[k] : v,
-    ]),
-  ),
-  color = COLORS.includes(saved.color) ? saved.color : COLORS[0],
-  best = Number.isFinite(saved.best) ? saved.best : 0,
-  ws,
-  state = null,
-  me = null,
-  inGame = false,
-  predicted = null,
-  pending = [],
-  seq = 0,
-  correction = { x: 0, y: 0 },
-  snapshots = [],
-  lastPacket = 0,
-  lastEvent = 0,
-  held = new Set(),
-  dashLatch = false,
-  touchInteract = false,
-  interactPointer = null,
-  waiting = null,
-  effects = [],
-  trails = [],
-  notices = [],
-  lastPhase = "",
-  rosterKey = "",
-  resultKey = "",
-  lastTime = performance.now(),
-  acc = 0,
-  ping = 0,
-  toastUntil = 0,
-  lastSound = 0;
-const camera = { x: 930, y: 500 },
-  touch = { id: null, x: 0, y: 0 },
-  arrow = {
-    up: "ArrowUp",
-    left: "ArrowLeft",
-    down: "ArrowDown",
-    right: "ArrowRight",
-  },
-  money = (n) => "$" + Math.floor(n).toLocaleString("en-US");
-const key = (c) =>
-  ({
-    Space: "SPACE",
-    Mouse0: "LMB",
-    Mouse1: "MMB",
-    Mouse2: "RMB",
-    ArrowUp: "↑",
-    ArrowDown: "↓",
-    ArrowLeft: "←",
-    ArrowRight: "→",
-  })[c] ||
-  c?.replace("Key", "").replace("Digit", "") ||
-  "—";
-$("name").value = saved.name || "Thief" + Math.floor(100 + Math.random() * 900);
-$("sound").checked = saved.sound !== false;
-$("record").textContent = "BEST HAUL " + money(best);
-function save() {
+(function (root) {
+  "use strict";
+  const { Game, W, H, DT, MAPS, UPGRADES, clamp } = root.LastLight,
+    assets = root.LastLightAssets,
+    $ = (id) => document.getElementById(id),
+    canvas = $("arena"),
+    ctx = canvas.getContext("2d"),
+    art = root.createLastLightArt(ctx),
+    SAVE = "last-light-run-v2",
+    PREF = "last-light-prefs-v2";
+  const DEFAULT = {
+    p1up: "KeyW",
+    p1down: "KeyS",
+    p1left: "KeyA",
+    p1right: "KeyD",
+    p1dash: "Space",
+    p2up: "ArrowUp",
+    p2down: "ArrowDown",
+    p2left: "ArrowLeft",
+    p2right: "ArrowRight",
+    p2dash: "Enter",
+  };
+  let prefs = {};
   try {
-    localStorage.setItem(
-      "vault-rush",
-      JSON.stringify({
-        name: $("name").value,
-        color,
-        binds,
-        best,
-        sound: $("sound").checked,
-      }),
-    );
+    const p = JSON.parse(localStorage.getItem(PREF) || "{}");
+    if (p && typeof p === "object") prefs = p;
   } catch {}
-}
-function toast(s) {
-  $("toast").textContent = s;
-  toastUntil = performance.now() + 3500;
-}
-function sound(name) {
-  if (
-    !$("sound").checked ||
-    !assets.sounds[name] ||
-    performance.now() - lastSound < 45
+  let binds = Object.fromEntries(
+      Object.entries(DEFAULT).map(([id, key]) => [
+        id,
+        typeof prefs.binds?.[id] === "string" ? prefs.binds[id] : key,
+      ]),
+    ),
+    game = null,
+    inGame = false,
+    paused = false,
+    suspended = document.hidden,
+    waiting = null,
+    held = new Set(),
+    latches = [false, false],
+    effects = [],
+    trails = [],
+    previous = performance.now(),
+    accumulator = 0,
+    selection = [0, 0],
+    draftSignature = "",
+    phaseSignature = "",
+    settingsWasPause = false,
+    toastUntil = 0,
+    lastShot = 0,
+    recorded = false;
+  const camera = { x: 900, y: 475, zoom: 1 },
+    sounds = new Map(),
+    icons = {
+      damage: "DMG",
+      rate: "RPM",
+      pierce: "AP",
+      speed: "SPD",
+      health: "HP",
+      regen: "KIT",
+      magnet: "MAG",
+      dash: "DASH",
+      shield: "DEF",
+      drone: "BOT",
+      chain: "ARC",
+      blast: "AOE",
+      repair: "+",
+    };
+  const label = (k) =>
+    ({
+      Space: "SPACE",
+      Enter: "ENTER",
+      ArrowUp: "↑",
+      ArrowDown: "↓",
+      ArrowLeft: "←",
+      ArrowRight: "→",
+      ShiftRight: "RSHIFT",
+      ShiftLeft: "LSHIFT",
+      ControlRight: "RCTRL",
+    })[k] || k.replace("Key", "").replace("Digit", "");
+  const clock = (t) =>
+    `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  $("sound").checked = prefs.sound !== false;
+  $("low-effects").checked = !!prefs.low;
+  $("difficulty").value = ["relaxed", "standard", "veteran"].includes(
+    prefs.difficulty,
   )
-    return;
-  lastSound = performance.now();
-  const audio = new Audio(assets.sounds[name]);
-  audio.volume = name === "hit" ? 0.35 : 0.25;
-  audio.play().catch(() => {});
-}
-function colors() {
-  const root = $("colors");
-  root.replaceChildren();
-  for (const hex of COLORS) {
-    const b = document.createElement("button");
-    b.style.background = hex;
-    b.className = color === hex ? "selected" : "";
-    b.setAttribute("aria-label", "Thief color " + hex);
-    b.onclick = () => {
-      color = hex;
-      save();
-      colors();
+    ? prefs.difficulty
+    : "standard";
+  function toast(t) {
+    $("toast").textContent = t;
+    toastUntil = performance.now() + 3000;
+  }
+  function savePrefs() {
+    prefs = {
+      ...prefs,
+      binds,
+      sound: $("sound").checked,
+      low: $("low-effects").checked,
+      difficulty: $("difficulty").value,
     };
-    root.append(b);
+    try {
+      localStorage.setItem(PREF, JSON.stringify(prefs));
+    } catch {}
   }
-}
-colors();
-$("name").onchange = save;
-const send = (m) => {
-  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
-};
-const identity = () => ({ name: $("name").value, color });
-$("play").onclick = () => {
-  save();
-  send({ type: "quick", ...identity() });
-  sound("click");
-};
-function roomModal(create) {
-  $("room-modal").hidden = false;
-  $("room-heading").textContent = create ? "HOST A HEIST" : "JOIN A HEIST";
-  $("create-fields").hidden = !create;
-  $("join-fields").hidden = create;
-}
-$("host").onclick = () => roomModal(true);
-$("join-open").onclick = () => roomModal(false);
-$("room-close").onclick = () => ($("room-modal").hidden = true);
-$("slots").oninput = () => ($("slots-value").textContent = $("slots").value);
-$("create").onclick = () => {
-  save();
-  send({
-    type: "create",
-    ...identity(),
-    slots: +$("slots").value,
-    private: $("private").checked,
-  });
-};
-$("join").onclick = () => {
-  save();
-  send({ type: "join", ...identity(), code: $("code").value.trim() });
-};
-$("code").onkeydown = (e) => {
-  if (e.code === "Enter") $("join").click();
-};
-$("browse").onclick = () => send({ type: "list" });
-$("start").onclick = () => send({ type: "start" });
-$("again").onclick = () => send({ type: "start" });
-$("invite").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(state.code);
-    toast("Room code copied");
-  } catch {
-    toast("Room code: " + state.code);
-  }
-};
-function clearInput() {
-  held.clear();
-  dashLatch = false;
-  touchInteract = false;
-  interactPointer = null;
-  touch.id = null;
-  touch.x = touch.y = 0;
-  $("joystick").firstElementChild.style.transform = "";
-}
-function leave() {
-  send({ type: "leave" });
-  inGame = false;
-  state = null;
-  me = null;
-  predicted = null;
-  pending = [];
-  effects = [];
-  trails = [];
-  notices = [];
-  snapshots = [];
-  lastPhase = "";
-  clearInput();
-  for (const id of ["hud", "lobby", "results", "settings", "room-modal"])
-    $(id).hidden = true;
-  $("menu").hidden = false;
-}
-for (const id of ["leave", "leave-lobby", "leave-results"])
-  $(id).onclick = leave;
-function settings() {
-  clearInput();
-  $("settings").hidden = !$("settings").hidden;
-  waiting = null;
-  renderBindings();
-}
-for (const id of ["pause", "settings-open", "settings-close"])
-  $(id).onclick = settings;
-$("sound").onchange = save;
-$("reset-binds").onclick = () => {
-  binds = { ...BINDS };
-  save();
-  renderBindings();
-};
-function renderBindings() {
-  const root = $("bindings");
-  root.replaceChildren();
-  for (const [id, label] of Object.entries({
-    up: "Move up",
-    left: "Move left",
-    down: "Move down",
-    right: "Move right",
-    dash: "Dash",
-    interact: "Interact / bank",
-  })) {
-    const row = document.createElement("div"),
-      copy = document.createElement("span"),
-      b = document.createElement("button");
-    row.className = "binding";
-    copy.textContent = label;
-    b.textContent = waiting === id ? "PRESS KEY" : key(binds[id]);
-    b.className = waiting === id ? "waiting" : "";
-    b.onclick = () => {
-      waiting = id;
-      renderBindings();
-    };
-    row.append(copy, b);
-    root.append(row);
-  }
-  $("dash-key").textContent = key(binds.dash);
-  $("interact-key").textContent = key(binds.interact);
-}
-function bind(code) {
-  const old = Object.keys(binds).find(
-    (k) => k !== waiting && binds[k] === code,
-  );
-  if (old) binds[old] = binds[waiting];
-  binds[waiting] = code;
-  waiting = null;
-  save();
-  renderBindings();
-}
-window.addEventListener("keydown", (e) => {
-  if (e.target.matches("input") && !waiting) return;
-  if (e.code === "Escape") {
-    e.preventDefault();
-    if (waiting) {
-      waiting = null;
-      renderBindings();
-    } else settings();
-    return;
-  }
-  if (waiting) {
-    e.preventDefault();
-    bind(e.code);
-    return;
-  }
-  if (!inGame || !$("settings").hidden) return;
-  if (Object.values(binds).includes(e.code) || e.code.startsWith("Arrow")) {
-    e.preventDefault();
-    held.add(e.code);
-    if (!e.repeat && e.code === binds.dash) dashLatch = true;
-  }
-});
-window.addEventListener("keyup", (e) => held.delete(e.code));
-window.addEventListener("blur", clearInput);
-document.addEventListener("visibilitychange", () => {
-  clearInput();
-  lastTime = performance.now();
-  acc = 0;
-});
-window.addEventListener("contextmenu", (e) => {
-  if (inGame || waiting) e.preventDefault();
-});
-window.addEventListener("pointerdown", (e) => {
-  if (waiting) {
-    e.preventDefault();
-    bind("Mouse" + e.button);
-    return;
-  }
-  if (!inGame || !$("settings").hidden) return;
-  if (e.target === canvas) {
-    const c = "Mouse" + e.button;
-    if (Object.values(binds).includes(c)) held.add(c);
-    if (c === binds.dash) dashLatch = true;
-    if (e.pointerType === "touch" && e.clientX < innerWidth * 0.5) {
-      touch.id = e.pointerId;
-      touch.startX = e.clientX;
-      touch.startY = e.clientY;
-      canvas.setPointerCapture(e.pointerId);
+  function sound(name, volume = 0.16) {
+    if (!$("sound").checked || !assets.sounds[name]) return;
+    let pool = sounds.get(name);
+    if (!pool) {
+      pool = Array.from({ length: 3 }, () => {
+        const audio = new Audio(assets.sounds[name]);
+        audio.preload = "auto";
+        return audio;
+      });
+      sounds.set(name, pool);
+    }
+    const audio = pool.find((a) => a.paused || a.ended);
+    if (audio) {
+      audio.volume = volume;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
     }
   }
-});
-window.addEventListener("pointermove", (e) => {
-  if (e.pointerId !== touch.id) return;
-  const dx = e.clientX - touch.startX,
-    dy = e.clientY - touch.startY,
-    n = Math.max(50, Math.hypot(dx, dy));
-  touch.x = dx / n;
-  touch.y = dy / n;
-  $("joystick").firstElementChild.style.transform =
-    `translate(${touch.x * 30}px,${touch.y * 30}px)`;
-});
-window.addEventListener("pointerup", (e) => {
-  if (e.pointerId === interactPointer) {
-    touchInteract = false;
-    interactPointer = null;
-  }
-  held.delete("Mouse" + e.button);
-  if (e.pointerId === touch.id) {
-    touch.id = null;
-    touch.x = touch.y = 0;
-    $("joystick").firstElementChild.style.transform = "";
-  }
-});
-$("dash").onpointerdown = (e) => {
-  e.preventDefault();
-  if ($("settings").hidden) dashLatch = true;
-};
-$("interact").onpointerdown = (e) => {
-  e.preventDefault();
-  if ($("settings").hidden) {
-    touchInteract = true;
-    interactPointer = e.pointerId;
-    e.target.setPointerCapture?.(e.pointerId);
-  }
-};
-for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-  $("interact").addEventListener(event, () => (touchInteract = false));
-function input() {
-  if (!inGame || !$("settings").hidden || document.hidden)
-    return { x: 0, y: 0, e: false };
-  const pressed = (k) =>
-    held.has(binds[k]) ||
-    (arrow[k] &&
-      !Object.values(binds).includes(arrow[k]) &&
-      held.has(arrow[k]));
-  let x = Number(pressed("right")) - Number(pressed("left")) + touch.x,
-    y = Number(pressed("down")) - Number(pressed("up")) + touch.y,
-    n = Math.hypot(x, y);
-  if (n > 1) {
-    x /= n;
-    y /= n;
-  }
-  return { x, y, e: held.has(binds.interact) || touchInteract };
-}
-const serverTime = () =>
-  state
-    ? state.time + Math.min(0.12, (performance.now() - lastPacket) / 1000)
-    : performance.now() / 1000;
-function flush() {
-  if (inGame && pending.length)
-    send({ type: "input", commands: pending.slice(-12) });
-}
-setInterval(flush, 1000 / 30);
-setInterval(() => send({ type: "ping", at: performance.now() }), 4000);
-function connect() {
-  ws = new WebSocket(
-    `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`,
-  );
-  ws.onopen = () => {
-    $("connection").textContent = "ONLINE";
-    $("play").disabled = false;
-  };
-  ws.onclose = () => {
-    if (inGame) leave();
-    $("connection").textContent = "RECONNECTING";
-    $("play").disabled = true;
-    setTimeout(connect, 1500);
-  };
-  ws.onerror = () => {};
-  ws.onmessage = (event) => {
-    let m;
+  function saveRun() {
+    if (!game || game.phase === "over") return false;
     try {
-      m = JSON.parse(event.data);
+      localStorage.setItem(SAVE, JSON.stringify(game.serialize()));
+      return true;
     } catch {
+      return false;
+    }
+  }
+  function readRun() {
+    try {
+      const data = JSON.parse(localStorage.getItem(SAVE) || "null");
+      return Game.restore(data);
+    } catch {
+      return null;
+    }
+  }
+  function menuState() {
+    const saved = readRun();
+    $("continue").hidden = !saved || saved.phase === "over";
+    if (saved && saved.phase !== "over")
+      $("continue").firstChild.textContent = `CONTINUE · WAVE ${saved.wave} `;
+    $("best").textContent = prefs.bestWave
+      ? `BEST WAVE ${String(prefs.bestWave).padStart(2, "0")}`
+      : "BEST WAVE —";
+    $("coop").firstChild.textContent = saved
+      ? "NEW CO-OP RUN "
+      : "PLAY TOGETHER ";
+  }
+  function clearInput() {
+    held.clear();
+    latches = [false, false];
+  }
+  function begin(count, existing = null) {
+    clearInput();
+    game =
+      existing ||
+      new Game({ count, difficulty: $("difficulty").value, seed: Date.now() });
+    inGame = true;
+    paused = false;
+    recorded = false;
+    selection = [0, 0];
+    effects = [];
+    trails = [];
+    draftSignature = phaseSignature = "";
+    accumulator = 0;
+    previous = performance.now();
+    camera.x = W / 2;
+    camera.y = H / 2;
+    camera.zoom = 1;
+    for (const id of ["menu", "over", "pause", "settings", "credits"])
+      $(id).hidden = true;
+    $("hud").hidden = false;
+    $("p2-hud").hidden = game.count === 1;
+    savePrefs();
+    saveRun();
+    sound("click");
+    ui();
+  }
+  $("coop").onclick = () => begin(2);
+  $("solo").onclick = () => begin(1);
+  $("continue").onclick = () => {
+    const saved = readRun();
+    if (saved) begin(saved.count, saved);
+    else {
+      menuState();
+      toast("No saved run was found.");
+    }
+  };
+  function menu() {
+    saveRun();
+    inGame = false;
+    paused = false;
+    clearInput();
+    for (const id of ["hud", "pause", "upgrades", "over", "settings"])
+      $(id).hidden = true;
+    $("menu").hidden = false;
+    menuState();
+  }
+  function pause() {
+    if (!inGame || game.phase === "over" || !$("settings").hidden) return;
+    paused = !paused;
+    clearInput();
+    $("pause").hidden = !paused;
+    if (paused) saveRun();
+    previous = performance.now();
+    accumulator = 0;
+  }
+  $("pause-button").onclick = pause;
+  $("resume").onclick = pause;
+  $("save-exit").onclick = () => {
+    if (!saveRun())
+      toast("Browser storage is unavailable; this run cannot be saved.");
+    menu();
+  };
+  $("over-menu").onclick = () => {
+    game = null;
+    menu();
+  };
+  $("again").onclick = () => begin(game?.count || 2);
+  function settings() {
+    if (!$("settings").hidden) {
+      $("settings").hidden = true;
+      paused = settingsWasPause;
+      waiting = null;
+      clearInput();
       return;
     }
-    if (m.type === "welcome") {
-      inGame = true;
-      me = m.id;
-      state = null;
-      predicted = null;
-      pending = [];
-      seq = 0;
-      snapshots = [];
-      correction = { x: 0, y: 0 };
-      lastEvent = 0;
-      lastPhase = rosterKey = resultKey = "";
-      effects = [];
-      trails = [];
-      notices = [];
-      clearInput();
-      for (const id of ["menu", "room-modal", "settings"]) $(id).hidden = true;
-    }
-    if (m.type === "state" && inGame) {
-      const old = state,
-        previous = predicted;
-      state = m;
-      lastPacket = performance.now();
-      const p = m.players.find((p) => p.id === me);
-      if (!p) return;
-      if (!old || old.round !== m.round || old.phase !== m.phase) {
-        pending = [];
-        snapshots = [];
-        effects = [];
-        trails = [];
-        correction = { x: 0, y: 0 };
-      }
-      snapshots.push(m);
-      if (snapshots.length > 8) snapshots.shift();
-      pending = pending.filter((c) => c.s > p.ack);
-      if (seq - p.ack > 160) {
-        seq = p.ack;
-        pending = [];
-      }
-      predicted = { ...p };
-      if (m.phase === "playing")
-        for (let i = 0; i < pending.length; i++)
-          move(
-            predicted,
-            pending[i],
-            TICK,
-            MAPS[m.map],
-            m.time + (i + 1) * TICK,
-          );
-      if (
-        previous &&
-        old?.phase === m.phase &&
-        old?.round === m.round &&
-        Math.hypot(previous.x - predicted.x, previous.y - predicted.y) < 150
-      ) {
-        correction.x = clamp(previous.x + correction.x - predicted.x, -60, 60);
-        correction.y = clamp(previous.y + correction.y - predicted.y, -60, 60);
-      } else correction = { x: 0, y: 0 };
-      for (const e of m.events) if (old && e.id > lastEvent) effect(e);
-      lastEvent = m.events.at(-1)?.id || lastEvent;
-      ui();
-    }
-    if (m.type === "rooms") {
-      const root = $("room-list");
-      root.replaceChildren();
-      for (const r of m.rooms) {
-        const row = document.createElement("div"),
-          text = document.createElement("span"),
-          b = document.createElement("button");
-        row.className = "room-row";
-        text.textContent = `${r.name} · ${r.players}/${r.capacity}`;
-        b.textContent = "JOIN";
-        b.disabled = r.players >= r.capacity;
-        b.onclick = () => send({ type: "join", code: r.code, ...identity() });
-        row.append(text, b);
-        root.append(row);
-      }
-    }
-    if (m.type === "error") toast(m.message);
-    if (m.type === "pong") ping = Math.round(performance.now() - m.at);
-  };
-}
-function ui() {
-  if (!state) return;
-  const p = state.players.find((p) => p.id === me);
-  if (!p) return;
-  const phase = state.code + state.round + state.phase;
-  if (phase !== lastPhase) {
-    lastPhase = phase;
-    $("menu").hidden = true;
-    $("lobby").hidden = state.phase !== "lobby";
-    $("results").hidden = state.phase !== "results";
-    $("hud").hidden = ["lobby", "results"].includes(state.phase);
-    if (state.phase === "playing" && !saved.played) {
-      notices.push({
-        text:
-          "Grab loot · Dash with " +
-          key(binds.dash) +
-          " · Hold " +
-          key(binds.interact) +
-          " at the van",
-        until: performance.now() + 5500,
-      });
-      saved.played = true;
-    }
+    settingsWasPause = paused;
+    paused = true;
+    clearInput();
+    $("settings").hidden = false;
+    renderBinds();
   }
-  if (state.phase === "lobby") {
-    $("lobby-title").textContent = state.roomName;
-    $("invite").textContent = state.code;
-    const signature = state.players
-      .map((p) => p.id + p.name + p.color)
-      .join("|");
-    if (rosterKey !== signature) {
-      rosterKey = signature;
-      const root = $("roster");
-      root.replaceChildren();
-      for (const q of state.players) {
-        const row = document.createElement("div"),
-          dot = document.createElement("i"),
-          label = document.createElement("span"),
-          small = document.createElement("small");
-        row.className = "person";
-        dot.style.background = q.color;
-        label.textContent = q.name + (q.id === me ? " · YOU" : "");
-        small.textContent = q.bot ? "BOT" : q.id === state.host ? "HOST" : "";
-        row.append(dot, label, small);
-        root.append(row);
-      }
-    }
-    $("start").hidden = state.host !== me;
-    $("waiting").hidden = state.host === me;
-  }
-  $("map-name").textContent = MAPS[state.map].name;
-  $("banked").textContent = money(p.banked);
-  $("carried").textContent = money(value(p));
-  $("bag-slots").replaceChildren(
-    ...Array.from({ length: 12 }, (_, i) => {
-      const el = document.createElement("i");
-      el.className = i < load(p) ? "full" : "";
-      return el;
-    }),
-  );
-  const root = $("standings");
-  root.replaceChildren();
-  for (const q of [...state.players].sort((a, b) => b.banked - a.banked)) {
-    const row = document.createElement("div"),
-      dot = document.createElement("i"),
-      name = document.createElement("span"),
-      score = document.createElement("b");
-    row.className = "standing";
-    dot.style.background = q.color;
-    name.textContent = q.id === me ? "YOU" : q.name;
-    score.textContent = money(q.banked);
-    row.append(dot, name, score);
-    root.append(row);
-  }
-  if (state.phase === "results") {
-    const signature = state.code + state.round;
-    if (resultKey !== signature) {
-      resultKey = signature;
-      const win = state.results[0],
-        self = state.results.find((p) => p.id === me);
-      $("result-title").textContent = win?.banked
-        ? win.id === me
-          ? "Clean getaway."
-          : `${win.name} takes the score.`
-        : "Empty pockets.";
-      $("result-personal").textContent =
-        `You banked ${money(self?.banked || 0)}${self?.unbanked ? " · " + money(self.unbanked) + " left in the bag" : ""}`;
-      if ((self?.banked || 0) > best) {
-        best = self.banked;
-        save();
-        $("record").textContent = "BEST HAUL " + money(best);
-      }
-      const root = $("result-list");
-      root.replaceChildren();
-      state.results.forEach((q, i) => {
-        const row = document.createElement("div"),
-          rank = document.createElement("small"),
-          dot = document.createElement("i"),
-          name = document.createElement("span"),
-          score = document.createElement("strong");
-        row.className = "result-row" + (q.id === me ? " you" : "");
-        rank.textContent = String(i + 1).padStart(2, "0");
-        dot.style.background = q.color;
-        name.textContent = q.name + (q.id === me ? " · YOU" : "");
-        score.textContent = money(q.banked);
-        row.append(rank, dot, name, score);
-        root.append(row);
-      });
-    }
-    $("again").hidden = state.host !== me;
-  }
-}
-function effect(e) {
-  if (e.type === "pickup") {
-    effects.push({ ...e, born: performance.now(), life: 500 });
-    if (e.player === me) sound("pickup");
-  }
-  if (e.type === "bank") {
-    effects.push({ ...e, born: performance.now(), life: 1000 });
-    if (e.player === me) {
-      sound("bank");
-      notices.push({
-        text: "BANKED " + money(e.amount),
-        until: performance.now() + 2000,
-      });
-    }
-  }
-  if (e.type === "hit") {
-    effects.push({ ...e, born: performance.now(), life: 450 });
-    if (e.player === me) {
-      sound("hit");
-      if (e.lost)
-        notices.push({
-          text: money(e.lost) + " dropped",
-          until: performance.now() + 1500,
-        });
-    }
-  }
-  if (e.type === "vault") {
-    sound("vault");
-    notices.push({
-      text: "VAULT OPEN · THE CROWN IS UP FOR GRABS",
-      until: performance.now() + 3000,
-    });
-  }
-  if (e.type === "alarm")
-    notices.push({
-      text: "ALARM TRIGGERED · REINFORCEMENTS INBOUND",
-      until: performance.now() + 3500,
-    });
-  if (e.type === "guard")
-    effects.push({ ...e, born: performance.now(), life: 600 });
-  if (effects.length > 80) effects.splice(0, effects.length - 80);
-  if (notices.length > 4) notices.shift();
-}
-function remote(p, kind, time) {
-  let a = snapshots[0],
-    b = snapshots.at(-1);
-  for (let i = 1; i < snapshots.length; i++)
-    if (snapshots[i].time >= time) {
-      a = snapshots[i - 1];
-      b = snapshots[i];
-      break;
-    }
-  const A = a?.[kind].find((q) => q.id === p.id),
-    B = b?.[kind].find((q) => q.id === p.id);
-  if (!A || !B || dist(A, B) > 180) return p;
-  const f = clamp((time - a.time) / (b.time - a.time || 1), 0, 1);
-  return { ...p, x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f };
-}
-function predict() {
-  if (!inGame || !state || !predicted) return;
-  const c = { s: ++seq, ...input(), d: dashLatch };
-  dashLatch = false;
-  pending.push(c);
-  if (pending.length > 180) pending.shift();
-  if (state.phase === "playing") {
-    const was = predicted.dashUntil;
-    move(predicted, c, TICK, MAPS[state.map], serverTime());
-    if (predicted.dashUntil > was) sound("dash");
-  }
-  if (c.d) flush();
-}
-function drawEffect(e, now) {
-  const f = clamp((now - e.born) / e.life, 0, 1);
-  ctx.save();
-  ctx.globalAlpha = 1 - f;
-  if (e.type === "pickup") {
-    ctx.fillStyle = e.kind === "gem" ? "#9ce2e4" : "#e5d18b";
-    ctx.font = "bold 12px ui-monospace,monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("+" + e.value, e.x, e.y - 15 - f * 35);
-  } else if (e.type === "bank") {
-    ctx.strokeStyle = "#aad9a7";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(e.x, e.y, 25 + f * 60, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "#d5e8b1";
-    ctx.font = "bold 17px system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText("+" + money(e.amount), e.x, e.y - 35 - f * 45);
-  } else {
-    ctx.strokeStyle = e.type === "hit" ? "#edb582" : "#9bd4d1";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(e.x, e.y, 12 + f * 40, 0, Math.PI * 2);
-    ctx.stroke();
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      ctx.fillStyle = "#e7ce88";
-      ctx.fillRect(
-        e.x + Math.cos(a) * f * 40,
-        e.y + Math.sin(a) * f * 40,
-        3,
-        3,
-      );
-    }
-  }
-  ctx.restore();
-}
-function render(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
-  lastTime = now;
-  acc += dt;
-  while (acc >= TICK) {
-    predict();
-    acc -= TICK;
-  }
-  const w = innerWidth,
-    h = innerHeight,
-    dpr = Math.min(devicePixelRatio || 1, 1.5);
-  if (
-    canvas.width !== Math.round(w * dpr) ||
-    canvas.height !== Math.round(h * dpr)
-  ) {
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#101d24";
-  ctx.fillRect(0, 0, w, h);
-  const t = serverTime(),
-    mapIndex = state?.map || 0,
-    map = MAPS[mapIndex],
-    playing = state && ["playing", "countdown"].includes(state.phase);
-  correction.x *= Math.exp(-24 * dt);
-  correction.y *= Math.exp(-24 * dt);
-  const local = predicted
-      ? {
-          ...predicted,
-          x: predicted.x + correction.x,
-          y: predicted.y + correction.y,
-        }
-      : null,
-    zoom = playing
-      ? clamp(Math.min(w / 1190, h / 810), 0.7, 1.18)
-      : clamp(Math.max(w / 1400, h / 970), 0.7, 1.3),
-    goal =
-      playing && local
-        ? {
-            x:
-              w / zoom >= W
-                ? W / 2
-                : clamp(local.x, w / zoom / 2, W - w / zoom / 2),
-            y:
-              h / zoom >= H
-                ? H / 2
-                : clamp(local.y, h / zoom / 2, H - h / zoom / 2),
-          }
-        : { x: 920, y: 480 };
-  camera.x += (goal.x - camera.x) * (1 - Math.exp(-8 * dt));
-  camera.y += (goal.y - camera.y) * (1 - Math.exp(-8 * dt));
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-camera.x, -camera.y);
-  art.floor(mapIndex);
-  art.van(map, t);
-  art.vault(map, state, t);
-  if (state && playing)
-    art.lasers(map, Math.max(0, t - (state.started ?? t)), state.alarm);
-  const guards = (
-    state?.guards || [
-      {
-        id: "demo",
-        x: 1030 + Math.sin(t * 0.15) * 110,
-        y: 360,
-        angle: Math.PI * 0.7,
-        stunUntil: 0,
-      },
-    ]
-  ).map((g) => (state ? remote(g, "guards", t - 0.055) : g));
-  for (const g of guards) art.cone(g, t, map, state?.alarm);
-  for (const l of state?.loot || [
-    { x: 940, y: 410, kind: "gem" },
-    { x: 1050, y: 500, kind: "cash" },
-    { x: 1150, y: 610, kind: "gem" },
-    { x: 900, y: 650, kind: "cash" },
+  for (const id of [
+    "menu-settings",
+    "pause-settings",
+    "draft-settings",
+    "settings-close",
   ])
-    art.loot(l, t);
-  const actors = [];
-  for (const p of state?.players || [
-    {
-      id: "demo1",
-      x: 980,
-      y: 610,
-      fx: -0.6,
-      fy: -0.8,
-      vx: 0,
-      vy: 0,
-      color: COLORS[0],
-      bag: [],
-      stunUntil: 0,
-    },
-    {
-      id: "demo2",
-      x: 1150,
-      y: 420,
-      fx: 0.8,
-      fy: 0.4,
-      vx: 0,
-      vy: 0,
-      color: COLORS[1],
-      bag: [],
-      stunUntil: 0,
-    },
-  ]) {
-    const draw =
-      p.id === me && local
-        ? local
-        : state
-          ? remote(p, "players", t - 0.055)
-          : p;
-    if (
-      draw.dashUntil > t &&
-      trails.every((q) => q.id !== draw.id || now - q.born > 35)
+    $(id).onclick = settings;
+  $("sound").onchange = () => {
+    savePrefs();
+    if (!$("sound").checked)
+      for (const pool of sounds.values()) for (const a of pool) a.pause();
+  };
+  $("low-effects").onchange = savePrefs;
+  $("difficulty").onchange = savePrefs;
+  $("reset-binds").onclick = () => {
+    binds = { ...DEFAULT };
+    savePrefs();
+    renderBinds();
+  };
+  $("fullscreen").onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else
+      document.documentElement
+        .requestFullscreen?.()
+        .catch(() => toast("Fullscreen is unavailable in this window."));
+  };
+  $("credits-open").onclick = () => ($("credits").hidden = false);
+  $("credits-close").onclick = () => ($("credits").hidden = true);
+  function hints() {
+    $("p1-move-hint").textContent = ["up", "left", "down", "right"]
+      .map((k) => label(binds["p1" + k]))
+      .join(" ");
+    $("p2-move-hint").textContent = ["up", "left", "down", "right"].every(
+      (k) => binds["p2" + k] === DEFAULT["p2" + k],
     )
-      trails.push({
-        id: draw.id,
-        x: draw.x,
-        y: draw.y,
-        color: draw.color,
-        born: now,
-      });
-    actors.push({
-      y: draw.y,
-      draw: () => {
-        art.character(draw, t, p.id === me);
-        if (draw.bag?.some((l) => l.kind === "crown"))
-          art.loot({ x: draw.x, y: draw.y - 47, kind: "crown" }, t);
-        ctx.font = "9px ui-sans-serif,system-ui";
-        ctx.textAlign = "center";
-        ctx.fillStyle = p.id === me ? "#f6dfab" : "#d4e1c1";
-        ctx.fillText(p.id === me ? "YOU" : p.name || "", draw.x, draw.y - 42);
-      },
-    });
+      ? "ARROW KEYS"
+      : ["up", "left", "down", "right"]
+          .map((k) => label(binds["p2" + k]))
+          .join(" ");
+    $("p1-dash-hint").textContent = label(binds.p1dash) + " TO DASH";
+    $("p2-dash-hint").textContent =
+      (binds.p2dash === "Enter" ? "ENTER / RSHIFT" : label(binds.p2dash)) +
+      " TO DASH";
   }
-  for (const g of guards)
-    actors.push({ y: g.y, draw: () => art.character(g, t, false, true) });
-  for (const o of map.obstacles)
-    actors.push({ y: o.y + o.h / 2, draw: () => art.prop(o, mapIndex) });
-  trails = trails.filter((p) => now - p.born < 210).slice(-40);
-  for (const p of trails) {
-    ctx.globalAlpha = (1 - (now - p.born) / 210) * 0.2;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, 19, 15, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  actors.sort((a, b) => a.y - b.y);
-  for (const a of actors) a.draw();
-  effects = effects.filter((e) => now - e.born < e.life);
-  for (const e of effects) drawEffect(e, now);
-  ctx.restore();
-  if (playing && local) {
-    const pin = (target, label, color) => {
-      const sx = w / 2 + (target.x - camera.x) * zoom,
-        sy = h / 2 + (target.y - camera.y) * zoom;
-      if (sx > 45 && sx < w - 45 && sy > 110 && sy < h - 135) return;
-      const x = clamp(sx, 65, w - 65),
-        y = clamp(sy, 125, h - 155),
-        angle = Math.atan2(sy - y, sx - x);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.fillStyle = "#122932ed";
-      ctx.strokeStyle = color + "99";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(-35, -15, 70, 30, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.font = "bold 9px ui-sans-serif,system-ui";
-      ctx.textAlign = "center";
-      ctx.fillText(label, -6, 3);
-      ctx.translate(23, 0);
-      ctx.rotate(angle);
-      ctx.beginPath();
-      ctx.moveTo(5, 0);
-      ctx.lineTo(-3, -4);
-      ctx.lineTo(-3, 4);
-      ctx.fill();
-      ctx.restore();
-    };
-    if (value(local) > 0) pin(map.van, "VAN", "#a9d8b5");
-    const crown =
-      state.loot.find((l) => l.kind === "crown") ||
-      state.players.find((p) => p.bag.some((l) => l.kind === "crown"));
-    if (crown && crown.id !== me) pin(crown, "CROWN", "#efc16f");
-    else if (!state.vault.open && t - (state.started ?? t) > 20)
-      pin(map.vault, "VAULT", "#efc16f");
-  }
-  if (state) {
-    const p = state.players.find((p) => p.id === me),
-      remaining = Math.max(0, state.ends - t),
-      elapsed = t - (state.started ?? t);
-    $("timer").textContent =
-      state.phase === "countdown"
-        ? "1:30"
-        : `${Math.floor(Math.ceil(remaining) / 60)}:${String(Math.ceil(remaining) % 60).padStart(2, "0")}`;
-    $("alarm-label").textContent = state.alarm
-      ? "ALARM · EXTRA SECURITY"
-      : remaining < 20
-        ? "LAST CALL · BANK YOUR LOOT"
-        : "SECURITY PATROL";
-    $("timer").parentElement.classList.toggle(
-      "danger",
-      state.alarm || remaining < 20,
-    );
-    const countdown =
-      state.phase === "countdown"
-        ? Math.max(1, Math.ceil(remaining))
-        : state.phase === "playing" && elapsed < 0.5
-          ? "GO"
-          : null;
-    $("countdown").hidden = countdown === null;
-    $("countdown").textContent = countdown || "";
-    const dashLeft = Math.max(0, (local?.dashReady || 0) - t);
-    $("dash").disabled =
-      state.phase !== "playing" || dashLeft > 0 || p?.stunUntil > t;
-    $("dash-state").textContent =
-      dashLeft > 0 ? dashLeft.toFixed(1) + "s" : "READY";
-    $("dash-fill").style.width = (1 - dashLeft / 2.4) * 100 + "%";
-    const nearVan = local && dist(local, map.van) < 85,
-      nearVault = local && dist(local, map.vault) < 86,
-      bank = nearVan && value(p || {}) > 0,
-      crack = nearVault && !state.vault.open && elapsed > 20,
-      can = bank || crack;
-    $("interact").hidden = !can || state.phase !== "playing";
-    $("interact-text").textContent = bank
-      ? "BANK " + money(value(p))
-      : "CRACK SAFE";
-    $("interact-fill").style.width =
-      (bank ? (p.bankProgress || 0) / 0.4 : state.vault.progress / 1.4) * 100 +
-      "%";
-    $("hint").textContent =
-      load(p || {}) >= 12
-        ? "BAG FULL · GET TO THE VAN"
-        : value(p || {}) && nearVan
-          ? "HOLD " + key(binds.interact) + " TO BANK YOUR HAUL"
-          : nearVault && !state.vault.open && elapsed <= 20
-            ? "VAULT UNLOCKS IN " + Math.max(0, Math.ceil(20 - elapsed)) + "s"
-            : "";
-    if (state.phase === "results")
-      $("next-round").textContent =
-        "Next heist in " + Math.ceil(remaining) + "s";
-    notices = notices.filter((n) => n.until > now);
-    const signature = notices.map((n) => n.text).join("|");
-    if ($("notices").dataset.key !== signature) {
-      $("notices").dataset.key = signature;
-      $("notices").replaceChildren(
-        ...notices.map((n) => {
-          const d = document.createElement("div");
-          d.className = "notice";
-          d.textContent = n.text;
-          return d;
-        }),
-      );
+  function renderBinds() {
+    hints();
+    const target = $("bindings");
+    target.replaceChildren();
+    for (let id = 0; id < 2; id++) {
+      const column = document.createElement("section"),
+        title = document.createElement("h4");
+      column.className = "bind-column";
+      title.textContent = "PLAYER " + (id + 1);
+      column.append(title);
+      for (const [action, text] of Object.entries({
+        up: "Up",
+        down: "Down",
+        left: "Left",
+        right: "Right",
+        dash: "Dash",
+      })) {
+        const k = "p" + (id + 1) + action,
+          row = document.createElement("div"),
+          span = document.createElement("span"),
+          b = document.createElement("button");
+        row.className = "binding";
+        span.textContent = text;
+        b.textContent = waiting === k ? "PRESS KEY" : label(binds[k]);
+        b.className = waiting === k ? "waiting" : "";
+        b.onclick = () => {
+          waiting = k;
+          renderBinds();
+        };
+        row.append(span, b);
+        column.append(row);
+      }
+      target.append(column);
     }
   }
-  if (now > toastUntil) $("toast").textContent = "";
-  requestAnimationFrame(render);
-}
-$("play").disabled = true;
-renderBindings();
-connect();
-loadAssets().catch(() =>
-  toast("Some artwork could not load. Reload to try again."),
-);
-requestAnimationFrame(render);
+  function bind(code) {
+    const other = Object.keys(binds).find(
+      (k) => k !== waiting && binds[k] === code,
+    );
+    if (other) binds[other] = binds[waiting];
+    binds[waiting] = code;
+    waiting = null;
+    savePrefs();
+    renderBinds();
+  }
+  function choose(id) {
+    if (!game || game.phase !== "upgrade") return;
+    game.choose(id, selection[id]);
+    sound("bank", 0.14);
+    draftSignature = "";
+    ui();
+    saveRun();
+  }
+  function draftKeys(e) {
+    if (game.phase !== "upgrade" || paused || e.repeat) return false;
+    for (let id = 0; id < game.count; id++) {
+      const p = game.players[id];
+      if (p.ready) continue;
+      const prefix = "p" + (id + 1),
+        left = binds[prefix + "left"],
+        right = binds[prefix + "right"],
+        confirm = id === 0 ? "Space" : "Enter";
+      if (e.code === left || e.code === right) {
+        const n = p.cards.length;
+        selection[id] = (selection[id] + (e.code === right ? 1 : -1) + n) % n;
+        draftSignature = "";
+        ui();
+        return true;
+      }
+      if (e.code === confirm) {
+        choose(id);
+        return true;
+      }
+    }
+    return false;
+  }
+  window.addEventListener("keydown", (e) => {
+    if (waiting) {
+      e.preventDefault();
+      if (e.code === "Escape") {
+        waiting = null;
+        renderBinds();
+      } else bind(e.code);
+      return;
+    }
+    if (e.code === "Escape") {
+      e.preventDefault();
+      if (!$("credits").hidden) {
+        $("credits").hidden = true;
+        return;
+      }
+      if (!$("settings").hidden) {
+        settings();
+        return;
+      }
+      pause();
+      return;
+    }
+    if (!inGame || !$("settings").hidden || paused) return;
+    if (e.code === "KeyP" && !Object.values(binds).includes(e.code)) {
+      e.preventDefault();
+      pause();
+      return;
+    }
+    if (draftKeys(e)) {
+      e.preventDefault();
+      return;
+    }
+    if (game.phase !== "playing") return;
+    if (
+      Object.values(binds).includes(e.code) ||
+      (e.code === "ShiftRight" && binds.p2dash === "Enter")
+    ) {
+      e.preventDefault();
+      held.add(e.code);
+      if (!e.repeat)
+        for (let id = 0; id < game.count; id++)
+          if (
+            e.code === binds["p" + (id + 1) + "dash"] ||
+            (id === 1 && e.code === "ShiftRight" && binds.p2dash === "Enter")
+          )
+            latches[id] = true;
+    }
+  });
+  window.addEventListener("keyup", (e) => held.delete(e.code));
+  function suspend() {
+    suspended = true;
+    clearInput();
+    saveRun();
+  }
+  function focus() {
+    suspended = document.hidden;
+    clearInput();
+    previous = performance.now();
+    accumulator = 0;
+  }
+  window.addEventListener("blur", suspend);
+  window.addEventListener("focus", focus);
+  document.addEventListener("visibilitychange", () =>
+    document.hidden ? suspend() : focus(),
+  );
+  window.addEventListener("pagehide", saveRun);
+  window.addEventListener("beforeunload", saveRun);
+  function inputs() {
+    return game.players.map((_, i) => {
+      const p = "p" + (i + 1),
+        c = {
+          x:
+            Number(held.has(binds[p + "right"])) -
+            Number(held.has(binds[p + "left"])),
+          y:
+            Number(held.has(binds[p + "down"])) -
+            Number(held.has(binds[p + "up"])),
+          dash: latches[i],
+        };
+      latches[i] = false;
+      return c;
+    });
+  }
+  function renderDraft() {
+    const signature =
+      game.wave +
+      "|" +
+      game.gems +
+      "|" +
+      game.players
+        .map(
+          (p) =>
+            p.ready +
+            ":" +
+            p.cards.join(",") +
+            ":" +
+            selection[p.id] +
+            ":" +
+            p.rerolled,
+        )
+        .join("|");
+    if (signature === draftSignature) return;
+    draftSignature = signature;
+    $("cleared").textContent =
+      "WAVE " + String(game.wave).padStart(2, "0") + " COMPLETE";
+    $("draft-salvage").textContent = game.gems + " SALVAGE";
+    $("draft-help").textContent =
+      game.count === 1
+        ? label(binds.p1left) +
+          " / " +
+          label(binds.p1right) +
+          " TO SELECT · SPACE TO CONFIRM"
+        : "P1: " +
+          label(binds.p1left) +
+          " / " +
+          label(binds.p1right) +
+          " + SPACE · P2: " +
+          label(binds.p2left) +
+          " / " +
+          label(binds.p2right) +
+          " + ENTER";
+    const root = $("drafts");
+    root.classList.toggle("solo", game.count === 1);
+    root.replaceChildren();
+    for (const p of game.players) {
+      const section = document.createElement("section");
+      section.className =
+        "draft-player" + (p.id === 1 ? " p2" : "") + (p.ready ? " ready" : "");
+      const header = document.createElement("div");
+      header.className = "draft-label";
+      const name = document.createElement("span"),
+        status = document.createElement("small");
+      name.textContent = "PLAYER " + (p.id + 1);
+      status.textContent = p.ready
+        ? "READY · WAITING FOR TEAMMATE"
+        : "CHOOSE ONE UPGRADE";
+      header.append(name, status);
+      section.append(header);
+      const cards = document.createElement("div");
+      cards.className = "cards";
+      p.cards.forEach((id, index) => {
+        const u = UPGRADES.find((u) => u.id === id),
+          b = document.createElement("button");
+        b.className =
+          "upgrade-card" +
+          ((p.ready ? p.choice : selection[p.id]) === index ? " selected" : "");
+        b.disabled = p.ready;
+        const type = document.createElement("span"),
+          icon = document.createElement("span"),
+          title = document.createElement("strong"),
+          desc = document.createElement("span"),
+          level = document.createElement("span");
+        type.className = "kind";
+        type.textContent = u.kind;
+        icon.className = "upgrade-icon";
+        icon.textContent = icons[id];
+        icon.style.color = u.color;
+        title.textContent = u.name;
+        desc.className = "effect";
+        desc.textContent = u.text;
+        level.className = "level";
+        level.textContent =
+          "LEVEL " +
+          ((p.levels[id] || 0) + 1) +
+          (u.max < 100 ? " / " + u.max : "");
+        b.append(type, icon, title, desc, level);
+        b.onclick = () => {
+          selection[p.id] = index;
+          choose(p.id);
+        };
+        cards.append(b);
+      });
+      section.append(cards);
+      const tools = document.createElement("div"),
+        hint = document.createElement("small"),
+        roll = document.createElement("button");
+      tools.className = "draft-tools";
+      hint.textContent = p.ready
+        ? "Selection locked"
+        : p.id === 0
+          ? "A / D · SPACE"
+          : "← / → · ENTER";
+      roll.textContent = p.rerolled ? "REROLLED" : "REROLL · 8";
+      roll.disabled = p.ready || p.rerolled || game.gems < 8;
+      roll.onclick = () => {
+        if (game.reroll(p.id)) {
+          selection[p.id] = 0;
+          draftSignature = "";
+          ui();
+          saveRun();
+          sound("click");
+        }
+      };
+      tools.append(hint, roll);
+      section.append(tools);
+      root.append(section);
+    }
+  }
+  function ui() {
+    if (!game || !inGame) return;
+    const key = game.wave + game.phase;
+    if (phaseSignature !== key) {
+      phaseSignature = key;
+      clearInput();
+      $("hud").hidden = game.phase === "over";
+      $("upgrades").hidden = game.phase !== "upgrade";
+      $("over").hidden = game.phase !== "over";
+      if (game.phase === "upgrade") {
+        selection = [0, 0];
+        draftSignature = "";
+        saveRun();
+      }
+      if (game.phase === "over" && !recorded) {
+        recorded = true;
+        prefs.bestWave = Math.max(prefs.bestWave || 0, game.wave);
+        prefs.bestKills = Math.max(prefs.bestKills || 0, game.kills);
+        savePrefs();
+        try {
+          localStorage.removeItem(SAVE);
+        } catch {}
+        $("over-wave").textContent = String(game.wave).padStart(2, "0");
+        $("over-kills").textContent = game.kills;
+        $("over-time").textContent = clock(game.totalTime);
+        $("personal-stats").replaceChildren(
+          ...game.players.map((p) => {
+            const span = document.createElement("span");
+            span.textContent = "P" + (p.id + 1) + " · " + p.kills + " DEFEATED";
+            span.style.color = p.color;
+            return span;
+          }),
+        );
+        sound("vault", 0.15);
+      }
+    }
+    if (game.phase === "upgrade") renderDraft();
+    $("map-label").textContent = MAPS[game.map].name;
+    $("wave-label").textContent = "WAVE " + String(game.wave).padStart(2, "0");
+    $("remaining").textContent =
+      game.waveKills + " / " + game.waveTotal + " DEFEATED";
+    $("salvage").textContent = game.gems;
+    $("clock").textContent = clock(game.totalTime);
+    for (const p of game.players) {
+      const prefix = "p" + (p.id + 1),
+        hp = Math.ceil(p.hp);
+      $(prefix + "-hud").classList.toggle("down", p.down);
+      $(prefix + "-hp").textContent = p.down ? "DOWN" : hp + " / " + p.maxHp;
+      $(prefix + "-health").style.width =
+        clamp(p.hp / p.maxHp, 0, 1) * 100 + "%";
+      const seconds = Math.max(0, p.dashReady - game.time);
+      $(prefix + "-dash").textContent = p.down
+        ? "TEAMMATE CAN REVIVE"
+        : label(binds[prefix + "dash"]) +
+          " · " +
+          (seconds > 0 ? seconds.toFixed(1) + "s" : "DASH READY");
+      $(prefix + "-upgrades").textContent = Object.values(p.levels).length
+        ? Object.values(p.levels).reduce((n, v) => n + v, 0) + " UPGRADES"
+        : p.id === 0
+          ? "STARTER PISTOL"
+          : "STARTER SHOTGUN";
+    }
+    const boss = game.enemies.find((e) => e.kind === "boss" && !e.dead);
+    $("boss-hud").hidden = !boss;
+    if (boss) {
+      $("boss-health").style.width =
+        Math.max(0, boss.hp / boss.maxHp) * 100 + "%";
+      $("boss-phase").textContent = boss.enraged ? "PHASE 2" : "PHASE 1";
+    }
+    $("revive-hint").hidden =
+      game.phase !== "playing" || !game.players.some((p) => p.down);
+    $("away").hidden = !suspended || game.phase !== "playing";
+  }
+  function events() {
+    for (const e of game.events) {
+      if (e.type === "shot") {
+        if (performance.now() - lastShot > 115) {
+          sound("click", 0.027);
+          lastShot = performance.now();
+        }
+      } else if (e.type === "pickup") sound("pickup", 0.12);
+      else if (e.type === "dash") sound("dash", 0.2);
+      else if (e.type === "hurt") sound("hit", 0.22);
+      else if (e.type === "clear") sound("bank", 0.18);
+      if (
+        [
+          "impact",
+          "kill",
+          "hurt",
+          "dash",
+          "shield",
+          "revive",
+          "slam",
+          "arc",
+          "blast",
+          "phase",
+          "spawn",
+        ].includes(e.type)
+      ) {
+        effects.push({
+          ...e,
+          born: performance.now(),
+          life:
+            e.type === "arc"
+              ? 180
+              : e.type === "kill"
+                ? 470
+                : e.type === "phase"
+                  ? 900
+                  : 360,
+        });
+      }
+    }
+    game.events = [];
+    const max = $("low-effects").checked ? 50 : 145;
+    if (effects.length > max) effects.splice(0, effects.length - max);
+  }
+  function effect(e, now) {
+    const t = clamp((now - e.born) / e.life, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    if (e.type === "arc") {
+      ctx.strokeStyle = "#b4b4f1";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.lineTo((e.x + e.x2) / 2 + 8, (e.y + e.y2) / 2 - 7);
+      ctx.lineTo(e.x2, e.y2);
+      ctx.stroke();
+    } else if (e.type === "dash") {
+      ctx.strokeStyle = game?.players[e.player]?.color || "#a5d9de";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, 18 + t * 22, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      const color =
+        e.type === "hurt"
+          ? "#eba17f"
+          : e.type === "shield" || e.type === "revive"
+            ? "#a9dfcd"
+            : e.type === "phase" || e.type === "slam"
+              ? "#eeb27a"
+              : e.type === "blast"
+                ? "#d7b5e8"
+                : "#e3d299";
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = e.type === "kill" ? 2 : 1.5;
+      const r =
+        e.type === "slam"
+          ? 150 * t
+          : e.type === "blast"
+            ? (e.r || 70) * t
+            : e.type === "phase"
+              ? 100 * t
+              : e.type === "impact"
+                ? 3 + t * 10
+                : 12 + t * 35;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      if (e.type === "kill" && !$("low-effects").checked)
+        for (let i = 0; i < 7; i++) {
+          const a = (i * Math.PI * 2) / 7 + e.id;
+          ctx.fillRect(
+            e.x + Math.cos(a) * t * 40,
+            e.y + Math.sin(a) * t * 40,
+            3,
+            3,
+          );
+        }
+    }
+    ctx.restore();
+  }
+  function draw(now) {
+    const dt = Math.min(0.08, (now - previous) / 1000);
+    previous = now;
+    const ticking =
+      inGame &&
+      game?.phase === "playing" &&
+      !paused &&
+      !suspended &&
+      $("settings").hidden;
+    if (ticking) {
+      accumulator = Math.min(0.085, accumulator + dt);
+      let steps = 0;
+      while (accumulator >= DT && steps++ < 5) {
+        game.step(inputs());
+        events();
+        accumulator -= DT;
+        if (game.phase !== "playing") {
+          accumulator = 0;
+          break;
+        }
+      }
+    } else accumulator = 0;
+    const w = innerWidth,
+      h = innerHeight,
+      dpr = Math.min(devicePixelRatio || 1, 1.5);
+    if (
+      canvas.width !== Math.round(w * dpr) ||
+      canvas.height !== Math.round(h * dpr)
+    ) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#0e1b28";
+    ctx.fillRect(0, 0, w, h);
+    const active = inGame && game,
+      index = active ? game.map : 0,
+      time = active ? game.time : now / 1000,
+      players = active
+        ? game.players
+        : [
+            {
+              id: 0,
+              sprite: "thief1",
+              color: "#8ed9e2",
+              x: 890,
+              y: 540,
+              angle: -0.4,
+              vx: 0,
+              vy: 0,
+              levels: { drone: 1 },
+            },
+            {
+              id: 1,
+              sprite: "thief3",
+              color: "#f1c17c",
+              x: 1010,
+              y: 625,
+              angle: -2.7,
+              vx: 0,
+              vy: 0,
+              levels: { shield: 1 },
+              shieldAt: 0,
+            },
+          ],
+      live = players.filter((p) => !p.down),
+      track = live.length ? live : players,
+      center = {
+        x: track.reduce((n, p) => n + p.x, 0) / track.length,
+        y: track.reduce((n, p) => n + p.y, 0) / track.length,
+      };
+    let desired = clamp(Math.min(w / 1220, h / 830), 0.5, 1.2);
+    if (active && players.length === 2) {
+      const dx = Math.abs(players[0].x - players[1].x) + 340,
+        dy = Math.abs(players[0].y - players[1].y) + 330;
+      desired = Math.min(desired, w / dx, (h - 145) / dy);
+    }
+    if (!active) desired = clamp(Math.max(w / 1440, h / 980), 0.65, 1.3);
+    const zoomRate = desired < camera.zoom ? 12 : 4;
+    camera.zoom += (desired - camera.zoom) * (1 - Math.exp(-zoomRate * dt));
+    const z = camera.zoom,
+      goal = active
+        ? {
+            x: w / z >= W ? W / 2 : clamp(center.x, w / z / 2, W - w / z / 2),
+            y: h / z >= H ? H / 2 : clamp(center.y, h / z / 2, H - h / z / 2),
+          }
+        : { x: 920, y: 500 };
+    camera.x += (goal.x - camera.x) * (1 - Math.exp(-8 * dt));
+    camera.y += (goal.y - camera.y) * (1 - Math.exp(-8 * dt));
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(z, z);
+    ctx.translate(-camera.x, -camera.y);
+    art.floor(index);
+    if (active) {
+      art.warnings(game);
+      art.drops(game, time);
+    }
+    const draws = [],
+      alpha = ticking ? clamp(accumulator / DT, 0, 1) : 1;
+    for (const p of players) {
+      const draw = {
+        ...p,
+        x: active ? p.px + (p.x - p.px) * alpha : p.x,
+        y: active ? p.py + (p.y - p.py) * alpha : p.y,
+      };
+      if (
+        active &&
+        p.dashUntil > time &&
+        trails.every((q) => q.id !== p.id || now - q.born > 30)
+      )
+        trails.push({
+          id: p.id,
+          x: draw.x,
+          y: draw.y,
+          color: p.color,
+          born: now,
+        });
+      draws.push({ y: draw.y, fn: () => art.body(draw, time, true) });
+    }
+    for (const e of active
+      ? game.enemies
+      : [
+          {
+            id: "demo",
+            kind: "brute",
+            x: 1150,
+            y: 410,
+            angle: 2.8,
+            hp: 100,
+            maxHp: 100,
+          },
+        ]) {
+      const draw = {
+        ...e,
+        x: active ? e.px + (e.x - e.px) * alpha : e.x,
+        y: active ? e.py + (e.y - e.py) * alpha : e.y,
+      };
+      draws.push({ y: draw.y, fn: () => art.body(draw, time) });
+    }
+    for (const o of MAPS[index].props)
+      draws.push({ y: o.y + o.h / 2, fn: () => art.prop(o, index) });
+    trails = trails
+      .filter((t) => now - t.born < 190)
+      .slice(-($("low-effects").checked ? 15 : 45));
+    for (const t of trails) {
+      ctx.fillStyle = t.color;
+      ctx.globalAlpha = (1 - (now - t.born) / 190) * 0.15;
+      ctx.beginPath();
+      ctx.ellipse(t.x, t.y, 18, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    draws.sort((a, b) => a.y - b.y);
+    for (const d of draws) d.fn();
+    if (active) art.bullets(game, alpha);
+    effects = effects.filter((e) => now - e.born < e.life);
+    for (const e of effects) effect(e, now);
+    ctx.restore();
+    if (active) {
+      ui();
+      const intro = game.phase === "playing" && game.time - game.waveAt < 1.75;
+      $("wave-intro").hidden = !intro;
+      if (intro) {
+        $("intro-small").textContent = MAPS[game.map].name;
+        $("intro-wave").textContent =
+          "WAVE " + String(game.wave).padStart(2, "0");
+      }
+    }
+    if (now > toastUntil) $("toast").textContent = "";
+    requestAnimationFrame(draw);
+  }
+  root.LastLightApp = {
+    get game() {
+      return game;
+    },
+    get paused() {
+      return paused;
+    },
+    get suspended() {
+      return suspended;
+    },
+    start: begin,
+    save: saveRun,
+  };
+  menuState();
+  hints();
+  assets.promise.then(() => {});
+  requestAnimationFrame(draw);
+})(globalThis);

@@ -1,41 +1,47 @@
-# Vault Rush
+# Last Light — local co-op survival
 
-A 2D online heist game for 1–6 human players, with rival bots filling empty seats. Grab cash and gems, crack the vault, dash into rivals to scatter their loot, and bank your haul at the getaway van. Each heist lasts 90 seconds; the most banked cash wins. Play Now starts immediately with bots, while private/public rooms let friends share a match.
+**No Railway, account, internet connection or software installation is needed to play.**
 
-## Run
+1. Download this repository as a ZIP from GitHub (**Code → Download ZIP**).
+2. Extract the ZIP.
+3. Double-click **PLAY.html** and choose **Play Together** or **Play Solo**.
 
-Use Node 22.13 or newer:
+`PLAY.html` contains the complete game, including the character sprites, sounds and interface. It can be copied to another computer as a single file. Keep using the same browser and file location to retain that browser's saved run and settings.
+
+## Shared-keyboard controls
+
+| Action             | Player 1    | Player 2             |
+| ------------------ | ----------- | -------------------- |
+| Move               | WASD        | Arrow keys           |
+| Dash               | Space       | Enter or Right Shift |
+| Select an upgrade  | A / D       | Left / Right         |
+| Confirm an upgrade | Space       | Enter                |
+| Pause              | Escape or P | Escape or P          |
+
+Weapons fire automatically at visible enemies. Player 1 starts with a pistol; Player 2 starts with a shotgun. Stand beside a downed teammate and stop moving for 1.8 seconds to revive them. Dashes briefly avoid damage. Remap movement and dash controls in Settings; upgrade confirmations remain Space and Enter.
+
+The shared camera zooms to keep both players visible. Switching to another tab pauses the simulation automatically and resumes when you return, without opening a resume dialog. Use Escape for an explicit pause, settings, or **Save & Return to Menu**.
+
+## Survival and upgrades
+
+Defeat each wave to choose a personal upgrade. Both players must choose before the next wave starts; mouse selection also works. Salvage is shared and can buy one reroll per player each wave. Upgrades include damage, fire rate, piercing, speed, armor, regeneration, magnets, faster dashes, shields, drones, chain shots and area impacts. A supply option keeps later runs playable after all normal upgrades are capped.
+
+Three arenas rotate every three waves. Runners, ranged enemies, chargers and brutes have different behaviors, and every fifth wave includes a two-phase Siege Captain. Attacks have visible warnings, projectiles collide with cover, and enemies navigate around obstacles. Choose Relaxed, Standard or Veteran before starting.
+
+Runs save locally when paused, when returning to the menu, between waves, and when leaving the page. Continue restores the current enemies, projectiles, upgrades and player health. Browser storage must be available for saving; gameplay itself does not depend on storage. Best wave and control/audio preferences also stay in the browser.
+
+## Assets
+
+Downloaded **Kenney CC0** character, furniture, plant, floor and gem sprites and sound effects are retained from Topdown Shooter, RPG Audio and UI Audio. The original licenses and pinned source information are in `public/assets/`. Credits are accessible inside the game, including in the standalone file. The gameplay, layouts, interface and visual effects are original.
+
+## Optional development workflow
+
+Node 22+ is only needed for development:
 
 ```sh
-npm ci
-npm start
-npm test
+npm start       # optional local preview at http://localhost:3000
+npm test        # simulation and offline packaging tests
+npm run build   # regenerate the standalone PLAY.html
 ```
 
-Open http://localhost:3000. `PORT` overrides the default. Railway uses `node server.js` and `/health`; shutdown signals exit gracefully. The frontend has no build step, CDN dependency or runtime asset download.
-
-## Controls and rules
-
-- WASD or arrows: move. Space: dash. Hold E: interact. All actions can be rebound to keyboard or mouse buttons.
-- Touch devices have a movement stick, Dash button and contextual hold-to-interact button.
-- Walk over loot to collect it. Your bag has 12 slots; larger valuables use more space and carrying more reduces movement speed.
-- Hold interact near the van for 0.4 seconds to bank the entire bag. Unbanked loot does not count at the buzzer.
-- Dash into rival thieves to scatter half their carried items. Victims receive brief protection against repeated hits; freshly spilled loot is briefly locked against immediate pickup by its owner.
-- Dashing also knocks down guards. Guards patrol, see through vision cones, remember sightings briefly and route around solid obstacles. Laser barriers switch on and off.
-- The safe unlocks after 20 seconds. Hold interact beside it for 1.4 seconds to release a $2,500 crown. Collecting the crown triggers extra guards and stronger security; its carrier is visibly marked.
-- Three maps rotate between heists. Results automatically lead into the next round, and the host can start the next heist early.
-
-Rooms support 2–6 total seats, including bots. Humans replace bots without resetting their current haul; bots replace disconnected players, and hosting transfers to a remaining human. The server simulates at 60 Hz and sends snapshots at 20 Hz; movement uses local prediction and reconciliation. Match state is in memory. Your name, color, keybinds, sound preference and best completed haul are saved in your browser. No account is required.
-
-## Online assets
-
-Actual downloaded **Kenney CC0** assets are used for character sprites, furniture, plants, floor texture, cash, gems and sound effects. They are bundled locally under `public/assets/`. The original pack licenses, pinned source mirror revision and image/audio manifest are included. The in-game Credits link opens `/credits`.
-
-- [Topdown Shooter](https://kenney.nl/assets/topdown-shooter)
-- [RPG Audio](https://kenney.nl/assets/rpg-audio)
-- [UI Audio](https://kenney.nl/assets/ui-audio)
-- [Download mirror at the imported revision](https://github.com/ETdoFresh/kenney.nl/tree/45df48c4d45f8716216b1a9e22df0b69cd9f5932)
-
-Game code, map layouts, interface, getaway van, vault and visual overlays are original. Unused files from the downloaded packs are not shipped.
-
-Tests cover banking, loot capacity, dash protection and spill locks, vault/alarm progression, input replay protection, shared movement prediction, guard navigation, complete bot rounds, multiplayer rooms and local delivery of the imported assets.
+There are no runtime npm dependencies. The optional server binds to localhost and serves static files; it does not run game logic or multiplayer networking. The editable browser source is in `public/`, and `scripts/build.cjs` embeds the code, styles, images and sounds into `PLAY.html`.

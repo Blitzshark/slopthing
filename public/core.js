@@ -349,6 +349,166 @@
       desc: "A continuous beam grows stronger against the same target.",
     },
   ];
+  const EXTRA =
+    typeof module !== "undefined" && module.exports
+      ? require("./catalog.js")
+      : root.GridRoster;
+  TOWERS.forEach((d, i) =>
+    Object.assign(d, {
+      rarity: i < 5 ? "common" : i < 9 ? "rare" : "epic",
+      abilityLevel: 5,
+      abilityWave: 8,
+      family: d.id,
+      variant: i % 6,
+      passive: d.damage === 0,
+    }),
+  );
+  TOWERS.push(...EXTRA);
+  const LEVELS = [
+    null,
+    { name: "DEPLOYED", damage: 1, rate: 1, range: 1, cost: 0 },
+    { name: "REINFORCED", damage: 1.65, rate: 0.94, range: 1.05, cost: 0.75 },
+    { name: "SPECIALIST", damage: 3.2, rate: 0.88, range: 1.13, cost: 1.4 },
+    { name: "ELITE", damage: 5.2, rate: 0.82, range: 1.18, cost: 2.5 },
+    { name: "COMMAND", damage: 9, rate: 0.74, range: 1.27, cost: 4.5 },
+    { name: "MASTERY", damage: 16, rate: 0.64, range: 1.4, cost: 7.5 },
+  ];
+  const MODES = {
+    defense: {
+      name: "Defense",
+      waves: 20,
+      hp: 1,
+      speed: 1,
+      income: 1,
+      spawn: 1,
+      desc: "20 escalating waves. Bosses every five waves.",
+    },
+    rush: {
+      name: "Rush",
+      waves: 15,
+      hp: 0.85,
+      speed: 1.2,
+      income: 1.35,
+      spawn: 0.55,
+      desc: "Fast convoys, shorter breaks and extra cash. 15 waves.",
+    },
+    siege: {
+      name: "Boss Siege",
+      waves: 12,
+      hp: 1.1,
+      speed: 0.9,
+      income: 1.5,
+      spawn: 0.85,
+      desc: "An elite escort each wave; a boss every second wave. 12 waves.",
+    },
+    endurance: {
+      name: "Endurance",
+      waves: Infinity,
+      hp: 1,
+      speed: 1,
+      income: 1.1,
+      spawn: 0.95,
+      desc: "No final wave. Survive as long as your base holds.",
+    },
+  };
+  function generateMap(index, seed) {
+    const random = rng((seed + index * 91193) >>> 0),
+      pick = (a, b) => a + Math.floor(random() * (b - a + 1));
+    const cols = 40 + index * 6,
+      rows = 28 + index * 4,
+      a = pick(6, 9),
+      b = pick(16, 20) + index * 2,
+      c = cols - pick(7, 10),
+      top = pick(3, 6),
+      bottom = rows - pick(4, 7),
+      mid = Math.floor(rows / 2) + pick(-2, 2),
+      shape = pick(0, 3),
+      flip = random() < 0.5;
+    let points;
+    if (shape === 0)
+      points = [
+        [0, top],
+        [a, top],
+        [a, bottom],
+        [b, bottom],
+        [b, top],
+        [c, top],
+        [c, bottom],
+        [cols - 1, bottom],
+      ];
+    if (shape === 1)
+      points = [
+        [0, mid],
+        [a, mid],
+        [a, top],
+        [b, top],
+        [b, bottom],
+        [a, bottom],
+        [a, mid],
+        [c, mid],
+        [c, bottom],
+        [cols - 1, bottom],
+      ];
+    if (shape === 2)
+      points = [
+        [0, top],
+        [a, top],
+        [a, bottom],
+        [b, bottom],
+        [b, mid],
+        [a, mid],
+        [a, top],
+        [c, top],
+        [c, bottom],
+        [b, bottom],
+        [b, mid],
+        [cols - 1, mid],
+      ];
+    if (shape === 3)
+      points = [
+        [0, bottom],
+        [a, bottom],
+        [a, top],
+        [c, top],
+        [c, bottom],
+        [b, bottom],
+        [b, mid],
+        [a, mid],
+        [a, top],
+        [c, top],
+        [c, mid],
+        [cols - 1, mid],
+      ];
+    let ways = [points];
+    if (index > 0)
+      ways.push([
+        [0, shape === 0 ? bottom : rows - 1 - top],
+        [a, shape === 0 ? bottom : rows - 1 - top],
+        [a, points[1][1]],
+        ...points.slice(2),
+      ]);
+    if (flip)
+      ways = ways.map((path) => path.map(([x, y]) => [x, rows - 1 - y]));
+    const lakes = Array.from({ length: 4 + index }, () => ({
+      c: pick(2, cols - 7),
+      r: pick(2, rows - 7),
+      w: pick(2, 4),
+      h: pick(2, 4),
+    }));
+    const m = map(
+      ["PINE RIDGE", "SPLIT QUARRY", "FROST FRONTIER"][index],
+      cols,
+      rows,
+      ["grass", "quarry", "snow"][index],
+      ways,
+      lakes,
+      { c: 4, r: Math.floor(rows / 2) },
+    );
+    m.seed = seed >>> 0;
+    m.shape = ["SWITCHBACK", "LOOP", "CROSSROADS", "DOUBLE LOOP"][shape];
+    m.key = index + "-" + (seed >>> 0);
+    return m;
+  }
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const ENEMIES = {
@@ -457,7 +617,15 @@
     return (
       !m.roads.has(c + "," + r) &&
       m.water.some(
-        (w) => c >= w.c && c < w.c + w.w && r >= w.r && r < w.r + w.h,
+        (w) =>
+          c >= w.c &&
+          c < w.c + w.w &&
+          r >= w.r &&
+          r < w.r + w.h &&
+          (!m.key ||
+            Math.pow((c + 0.5 - w.c - w.w / 2) / (w.w / 2), 2) +
+              Math.pow((r + 0.5 - w.r - w.h / 2) / (w.h / 2), 2) <
+              1),
       )
     );
   }
@@ -481,7 +649,7 @@
       return n / 4294967296;
     };
   }
-  function wavePlan(wave, count, seed) {
+  function wavePlan(wave, count, seed, mode = "defense") {
     const random = rng((seed + wave * 73519) >>> 0),
       n = Math.min(55, 8 + wave * 2 + (count - 1) * 3),
       units = [];
@@ -504,6 +672,16 @@
     if (wave === 8) units[units.length - 1] = "splitter";
     if (wave === 9) units[units.length - 1] = "sapper";
     if (wave % 5 === 0) units.push("boss");
+    if (mode === "rush")
+      for (let i = 0; i < Math.floor(wave * 0.6); i++)
+        units.unshift(i % 3 ? "runner" : "crawler");
+    if (mode === "siege") {
+      const boss = units.indexOf("boss");
+      if (boss >= 0) units.splice(boss, 1);
+      units.splice(0, Math.floor(units.length * 0.35));
+      if (wave % 2 === 0 && !units.includes("boss")) units.push("boss");
+      if (wave >= 2) units.unshift("armored", "shield");
+    }
     return units;
   }
   function freshProfile() {
@@ -518,6 +696,8 @@
       auto = false,
       loadouts = [STARTERS, STARTERS],
       seed = Date.now(),
+      procedural = false,
+      mode = "defense",
     } = {}) {
       this.count = count === 1 ? 1 : 2;
       this.map = clamp(Math.floor(map) || 0, 0, 2);
@@ -527,7 +707,14 @@
         : "standard";
       this.auto = !!auto;
       this.seed = seed >>> 0;
-      this.runId = this.seed + "-" + Date.now();
+      this.procedural = !!procedural;
+      this.mode = MODES[mode] ? mode : "defense";
+      this.runId =
+        this.seed +
+        "-" +
+        Date.now() +
+        "-" +
+        Math.random().toString(36).slice(2, 7);
       this.time = 0;
       this.elapsed = 0;
       this.wave = 0;
@@ -541,10 +728,30 @@
       this.baseHp = this.baseMax;
       this.cash = this.count * 500;
       this.players = Array.from({ length: this.count }, (_, id) => {
-        const m = MAPS[this.map],
-          r = m.start.r + id;
-        let c = m.start.c + id * 3;
-        while (m.roads.has(c + "," + r) || water(m, c, r)) c++;
+        const m = this.arena,
+          startC = m.start.c + id * 3,
+          startR = m.start.r + id;
+        let c = startC,
+          r = startR;
+        const legal = (x, y) =>
+          x >= 0 &&
+          y >= 0 &&
+          x < m.cols &&
+          y < m.rows &&
+          !m.roads.has(x + "," + y) &&
+          !water(m, x, y);
+        if (!legal(c, r)) {
+          let found = false;
+          for (let radius = 1; radius < m.cols + m.rows && !found; radius++)
+            for (let dy = -radius; dy <= radius && !found; dy++)
+              for (const dx of [-radius + Math.abs(dy), radius - Math.abs(dy)])
+                if (legal(startC + dx, startR + dy)) {
+                  c = startC + dx;
+                  r = startR + dy;
+                  found = true;
+                  break;
+                }
+        }
         return {
           id,
           color: id ? "#efbd78" : "#8ed2db",
@@ -583,6 +790,72 @@
       this.endless = false;
       this.nextSpawn = 0;
     }
+    get arena() {
+      if (!this.procedural) return MAPS[this.map];
+      if (!this._arena) this._arena = generateMap(this.map, this.seed);
+      return this._arena;
+    }
+    abilityUnlocked(t) {
+      const d = DEF[t.kind];
+      return t.level >= d.abilityLevel && this.wave >= d.abilityWave;
+    }
+    abilities(id) {
+      return this.towers.filter(
+        (t) => t.owner === id && this.abilityUnlocked(t),
+      );
+    }
+    upgradeNote(t) {
+      const d = DEF[t.kind],
+        next = t.level + 1;
+      if (next > 6) return "Mastery complete.";
+      const specialty = {
+        scout: "Adds a second firing lane.",
+        cannon: "Wider explosive radius.",
+        freezer: "Ice rounds chill nearby enemies.",
+        tesla: "Lightning gains another jump.",
+        farm: "Larger crops and wave payouts.",
+        sniper: "Precision rounds mark their target.",
+        flame: "Hotter burns and a wider flame cone.",
+        mortar: "Larger shells and explosion radius.",
+        beacon: "Stronger damage and fire-rate support.",
+        railgun: "A wider armor-piercing beam.",
+        drone: "An additional drone targets another enemy.",
+        prism: "Beam damage ramps faster.",
+        burst: "Adds another barrel to each burst.",
+        scatter: "Hits additional enemies each volley.",
+        ricochet: "Projectiles gain another bounce.",
+        venom: "Poison persists two seconds longer.",
+        cryo: "Extra ice targets and wider piercing shots.",
+        seismic: "Wider shockwave coverage.",
+        laser: "Wider lances and additional split beams.",
+        gravity: "Wider gravity fields.",
+        traps: "Mines deal a much stronger contact blast.",
+        summon: "An additional aircraft joins the squadron.",
+        support: "Increases the support aura's reach and strength.",
+        industry: "Larger income payouts and production.",
+        hex: "Stronger curses and soul damage.",
+        execution: "Stronger armor-piercing finishing shots.",
+        orbit: "Additional orbital impact targets.",
+        siege: "A wider and heavier artillery barrage.",
+      };
+      return (
+        LEVELS[next].name +
+        " · " +
+        (next === 3
+          ? specialty[d.family]
+          : next === 4
+            ? "Armor-piercing rounds; stronger support and income."
+            : next === 5
+              ? "Ability: level " +
+                d.abilityLevel +
+                " / wave " +
+                d.abilityWave +
+                "."
+              : next === 6
+                ? "16× base damage, faster fire and expanded coverage."
+                : "65% more damage and reinforced platform.")
+      );
+    }
     emit(type, data = {}) {
       this.events.push({ id: ++this.serial, type, t: this.time, ...data });
       if (this.events.length > 130) this.events.shift();
@@ -611,7 +884,7 @@
     }
     setCursor(id, c, r) {
       const p = this.players[id],
-        m = MAPS[this.map];
+        m = this.arena;
       if (!p || !Number.isInteger(c) || !Number.isInteger(r)) return false;
       p.c = clamp(c, 0, m.cols - 1);
       p.r = clamp(r, 0, m.rows - 1);
@@ -626,7 +899,7 @@
     }
     placement(id, c = this.players[id]?.c, r = this.players[id]?.r) {
       const p = this.players[id],
-        m = MAPS[this.map],
+        m = this.arena,
         def = p && DEF[p.loadout[p.slot]];
       if (!p || !def) return { ok: false, reason: "Select a tower." };
       if (!["build", "playing"].includes(this.phase))
@@ -642,11 +915,14 @@
       if (this.towers.filter((t) => t.owner === id).length >= 18)
         return { ok: false, reason: "Tower limit: 18 per player." };
       if (
-        def.id === "farm" &&
-        this.towers.filter((t) => t.owner === id && t.kind === "farm").length >=
-          3
+        (def.id === "farm" || def.family === "industry") &&
+        this.towers.filter(
+          (t) =>
+            t.owner === id &&
+            (t.kind === "farm" || DEF[t.kind].family === "industry"),
+        ).length >= 3
       )
-        return { ok: false, reason: "Farm limit: 3 per player." };
+        return { ok: false, reason: "Economy limit: 3 per player." };
       if (this.balance(id) < def.price)
         return {
           ok: false,
@@ -689,8 +965,22 @@
       return !!t && (t.owner === id || this.shared);
     }
     upgradeCost(t) {
+      const supplier = this.towers
+        .filter(
+          (b) =>
+            DEF[b.kind].trait === "discount" &&
+            b.stunUntil <= this.time &&
+            dist(b, t) < this.stats(b, false).range,
+        )
+        .sort((a, b) => b.level - a.level)[0];
+      const discount = supplier ? 0.85 - (supplier.level - 1) * 0.03 : 1;
       return (
-        Math.ceil((DEF[t.kind].price * 0.8 * Math.pow(t.level, 1.5)) / 5) * 5
+        Math.ceil(
+          (DEF[t.kind].price *
+            LEVELS[Math.min(6, t.level + 1)].cost *
+            discount) /
+            5,
+        ) * 5
       );
     }
     upgrade(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
@@ -698,7 +988,7 @@
         return { ok: false, reason: "The match has ended." };
       if (!this.canControl(id, t))
         return { ok: false, reason: "This tower belongs to the other player." };
-      if (t.level >= 4)
+      if (t.level >= 6)
         return { ok: false, reason: "Maximum upgrade reached." };
       const price = this.upgradeCost(t);
       if (!this.spend(id, price))
@@ -708,7 +998,7 @@
         };
       t.level++;
       t.spent += price;
-      if (t.level === 2 && t.kind !== "farm") t.abilityReady = this.time + 2;
+      if (t.level === DEF[t.kind].abilityLevel) t.abilityReady = this.time + 2;
       this.emit("upgrade", { x: t.x, y: t.y, owner: t.owner });
       return { ok: true };
     }
@@ -733,9 +1023,9 @@
     stats(t, buffs = true) {
       const d = DEF[t.kind],
         s = {
-          damage: d.damage * Math.pow(1.85, t.level - 1),
-          rate: d.rate * Math.pow(0.88, t.level - 1),
-          range: d.range * CELL * (1 + (t.level - 1) * 0.1),
+          damage: d.damage * LEVELS[t.level].damage,
+          rate: d.rate * LEVELS[t.level].rate,
+          range: d.range * CELL * LEVELS[t.level].range,
           air: d.air,
           slow: Math.max(0.25, 0.65 - (t.level - 1) * 0.08),
           splash:
@@ -743,7 +1033,20 @@
             CELL *
             (1 + (t.level - 1) * 0.08),
           chain: 3 + Math.floor((t.level - 1) / 2),
+          pierce: t.level >= 4,
+          count: 2 + (t.level >= 3 ? 1 : 0) + (t.level >= 6 ? 2 : 0),
+          trait: d.trait,
+          family: d.family,
+          active: t.activeUntil > this.time,
+          color: d.color,
+          source: t.kind,
+          level: t.level,
         };
+      if (t.level >= 3) {
+        if (t.kind === "cannon") s.splash *= 1.4;
+        if (t.kind === "freezer") s.splash = CELL * (0.8 + t.level * 0.05);
+        if (t.kind === "flame") s.range *= 1.1;
+      }
       if (buffs) {
         let bonus = 0,
           rate = 0;
@@ -760,6 +1063,32 @@
         s.damage *= 1 + bonus;
         s.rate *= 1 - rate;
       }
+      if (buffs)
+        for (const family of ["range", "haste", "blessing", "reveal"]) {
+          const b = this.towers
+            .filter(
+              (b) =>
+                b !== t &&
+                DEF[b.kind].trait === family &&
+                b.stunUntil <= this.time &&
+                dist(b, t) < this.stats(b, false).range,
+            )
+            .sort((a, b) => b.level - a.level)[0];
+          if (b) {
+            if (family === "range" || family === "blessing")
+              s.range *= 1.12 + b.level * 0.06;
+            if (family === "haste") s.rate *= 0.9 - b.level * 0.05;
+            if (family === "blessing") s.damage *= 1.12 + b.level * 0.09;
+            if (family === "reveal") s.pierce = true;
+          }
+        }
+      if (d.trait === "soul")
+        s.damage *= 1 + Math.min(1.5, (t.souls || 0) * 0.04);
+      if (t.activeUntil > this.time && d.trait) {
+        s.damage *= 2;
+        s.rate *= 0.6;
+        s.count += 2;
+      }
       if (t.rallyUntil > this.time) {
         s.damage *= 1.4;
         s.rate *= 0.6;
@@ -775,14 +1104,13 @@
     }
     canStart() {
       return (
-        this.phase === "build" &&
-        this.towers.some((t) => !["farm", "beacon"].includes(t.kind))
+        this.phase === "build" && this.towers.some((t) => !DEF[t.kind].passive)
       );
     }
     startWave() {
       if (!this.canStart()) return false;
       this.wave++;
-      this.queue = wavePlan(this.wave, this.count, this.seed);
+      this.queue = wavePlan(this.wave, this.count, this.seed, this.mode);
       this.waveTotal = this.queue.length;
       this.waveResolved = 0;
       this.phase = "playing";
@@ -812,8 +1140,9 @@
         hp =
           (kind === "boss" ? bossHp : base * def.hp) *
           factor *
-          (this.count === 2 ? 1.3 : 1),
-        point = position(MAPS[this.map], lane, progress),
+          (this.count === 2 ? 1.3 : 1) *
+          MODES[this.mode].hp,
+        point = position(this.arena, lane, progress),
         bossType = Math.floor(this.wave / 5) % 4;
       const e = {
         id: "e" + ++this.serial,
@@ -833,7 +1162,11 @@
         speed:
           (40 + this.wave * 0.65) *
           def.speed *
-          (this.difficulty === "veteran" ? 1.07 : 1),
+          (this.difficulty === "veteran" ? 1.07 : 1) *
+          MODES[this.mode].speed *
+          (this.procedural
+            ? Math.min(1.65, this.arena.paths[lane].total / (CELL * 80))
+            : 1),
         slow: 1,
         slowUntil: 0,
         stunUntil: 0,
@@ -865,7 +1198,11 @@
     }
     hit(e, damage, owner, ignoreArmor = false) {
       if (!e || e.dead || damage <= 0) return;
-      let actual = damage * (ignoreArmor ? 1 : 1 - e.armor);
+      let actual =
+        damage *
+        (ignoreArmor ? 1 : 1 - e.armor) *
+        (e.exposedUntil > this.time ? 1.25 : 1) *
+        (e.doomUntil > this.time ? 1 + Math.min(0.6, (e.doom || 0) * 0.04) : 1);
       const absorbed = Math.min(e.shield, actual);
       e.shield -= absorbed;
       actual -= absorbed;
@@ -877,7 +1214,22 @@
         this.kills++;
         this.waveResolved++;
         if (this.players[owner]) this.players[owner].kills++;
-        this.addCash(e.reward, owner, true);
+        this.addCash(e.reward + (e.bounty || 0), owner, true);
+        if (e.leechUntil > this.time)
+          this.baseHp = Math.min(this.baseMax, this.baseHp + 0.35);
+        for (const t of this.towers)
+          if (
+            DEF[t.kind].trait === "soul" &&
+            dist(t, e) < this.stats(t, false).range
+          )
+            t.souls = Math.min(38, (t.souls || 0) + 1);
+        if (e.contagionUntil > this.time)
+          for (const q of this.enemies)
+            if (q !== e && !q.dead && dist(q, e) < CELL * 1.6) {
+              q.poisonUntil = this.time + 4;
+              q.poison = Math.max(q.poison || 0, e.poison || 0);
+              q.poisonOwner = owner;
+            }
         this.emit("destroy", { x: e.x, y: e.y, kind: e.kind, air: e.air });
         if (e.kind === "splitter")
           for (let i = 0; i < 2; i++) {
@@ -906,12 +1258,12 @@
             : t.priority === "fast"
               ? b.speed - a.speed
               : t.priority === "last"
-                ? MAPS[this.map].paths[b.lane].total -
+                ? this.arena.paths[b.lane].total -
                   b.progress -
-                  (MAPS[this.map].paths[a.lane].total - a.progress)
-                : MAPS[this.map].paths[a.lane].total -
+                  (this.arena.paths[a.lane].total - a.progress)
+                : this.arena.paths[a.lane].total -
                   a.progress -
-                  (MAPS[this.map].paths[b.lane].total - b.progress),
+                  (this.arena.paths[b.lane].total - b.progress),
         );
     }
     blast(x, y, radius, damage, owner, air = false, ignore = false) {
@@ -921,6 +1273,7 @@
       this.emit("blast", { x, y, r: radius });
     }
     launch(t, e, s, mult = 1) {
+      if (this.shots.length >= 650) return;
       const duration =
         t.kind === "mortar"
           ? 0.75 + dist(t, e) / 900
@@ -928,7 +1281,7 @@
             ? 0.28 + dist(t, e) / 1100
             : 0.12 + dist(t, e) / 2000;
       const future = position(
-          MAPS[this.map],
+          this.arena,
           e.lane,
           e.progress +
             (e.stunUntil > this.time
@@ -953,13 +1306,587 @@
         splash: s.splash,
         air: s.air,
         slow: s.slow,
+        level: t.level,
+        pierce: s.pierce,
       });
+    }
+    protected(t) {
+      return this.towers.some(
+        (b) =>
+          b !== t &&
+          ["cleanse", "blessing", "fortress"].includes(DEF[b.kind].trait) &&
+          b.stunUntil <= this.time &&
+          dist(b, t) < this.stats(b, false).range,
+      );
+    }
+    rewind(e, amount) {
+      if (e.dead) return;
+      e.progress = Math.max(
+        0,
+        e.progress - amount * (e.kind === "boss" ? 0.12 : 1),
+      );
+      Object.assign(e, position(this.arena, e.lane, e.progress));
+      e.px = e.x;
+      e.py = e.y;
+    }
+    applyTrait(t, e, s, mult = 1) {
+      if (!e || e.dead) return;
+      const d = DEF[t.kind],
+        trait = d.trait;
+      let damage = s.damage * mult;
+      if (trait === "crit" && (t.fired || 0) % 3 === 0) damage *= 2.5;
+      if (
+        ["heavy", "hunt"].includes(trait) &&
+        (e.armor > 0 || e.kind === "boss" || e.air)
+      )
+        damage *= 1.7;
+      if (trait === "antiair") damage *= e.air ? 3 : 0.65;
+      if (["missing", "execute"].includes(trait)) {
+        damage *= 1 + Math.min(2.5, (1 - e.hp / e.maxHp) * 2.5);
+        if (trait === "execute" && e.kind !== "boss" && e.hp / e.maxHp < 0.22)
+          damage = Math.max(damage, (e.hp + e.shield) * 2);
+      }
+      if (
+        trait === "catalyst" &&
+        (e.burnUntil > this.time || e.poisonUntil > this.time)
+      )
+        this.blast(e.x, e.y, CELL * 0.85, damage * 0.75, t.owner, s.air);
+      if (trait === "shred" || trait === "plasma" || trait === "dragon")
+        e.armor = Math.max(0, e.armor - (t.level >= 3 ? 0.08 : 0.04));
+      if (["mark", "brittle", "reveal"].includes(trait))
+        e.exposedUntil = this.time + 4;
+      if (trait === "doom") {
+        e.doom = Math.min(15, (e.doom || 0) + 1);
+        e.doomUntil = this.time + 7;
+      }
+      if (trait === "bounty")
+        e.bounty = Math.max(e.bounty || 0, 3 + t.level * 2);
+      if (trait === "leech") e.leechUntil = this.time + 4;
+      if (trait === "silence") {
+        e.silencedUntil = this.time + 2.5;
+        e.warnUntil = 0;
+        e.jamTargets = [];
+      }
+      if (trait === "shield" || trait === "plasma")
+        e.shield = Math.max(0, e.shield - damage * 2);
+      if (
+        ["poison", "contagion", "web", "root", "swarm"].includes(trait) ||
+        d.family === "venom"
+      ) {
+        e.poison = Math.max(
+          e.poison || 0,
+          damage * (trait === "web" ? 0.45 : 0.8),
+        );
+        e.poisonUntil = this.time + 4 + (t.level >= 3 ? 2 : 0);
+        e.poisonOwner = t.owner;
+        if (trait === "contagion") e.contagionUntil = this.time + 7;
+      }
+      if (["burn", "dragon", "comet", "solar", "meteor"].includes(trait)) {
+        e.burn = Math.max(e.burn || 0, damage * 0.4);
+        e.burnUntil = this.time + 3;
+        e.burnOwner = t.owner;
+      }
+      if (trait === "bleed") {
+        e.poison = Math.min(damage * 4, (e.poison || 0) + damage * 0.55);
+        e.poisonUntil = this.time + 5;
+        e.poisonOwner = t.owner;
+      }
+      if (
+        [
+          "cone",
+          "pierce",
+          "brittle",
+          "hail",
+          "freeze",
+          "time",
+          "web",
+          "root",
+          "drag",
+          "tar",
+          "tide",
+        ].includes(trait)
+      )
+        this.slowEnemy(e, s.slow, 2 + (t.level >= 3 ? 1.5 : 0));
+      if (
+        ["freeze", "root", "stun"].includes(trait) &&
+        (t.fired || 0) % 4 === 0
+      )
+        e.stunUntil = Math.max(
+          e.stunUntil,
+          this.time + (e.kind === "boss" ? 0.25 : 0.7 + t.level * 0.1),
+        );
+      if (trait === "push") this.rewind(e, 10 + t.level * 4);
+      this.hit(
+        e,
+        damage,
+        t.owner,
+        (trait === "shield" && (t.fired || 0) % 2 === 0) ||
+          s.pierce ||
+          ["beam", "line", "pierce", "solar", "orbit", "forge"].includes(trait),
+      );
+      if (t.level >= 3 && trait === "contagion")
+        for (const q of this.enemies)
+          if (q !== e && !q.dead && dist(q, e) < CELL * 0.8) {
+            q.poison = Math.max(q.poison || 0, damage * 0.3);
+            q.poisonUntil = this.time + 3;
+            q.poisonOwner = t.owner;
+          }
+    }
+    specialShot(t, e, s, mult = 1, delay = 0.2, splash = 0) {
+      if (this.shots.length >= 650) return;
+      const d = DEF[t.kind],
+        p = position(
+          this.arena,
+          e.lane,
+          e.progress +
+            (e.stunUntil > this.time
+              ? 0
+              : e.speed * (e.slowUntil > this.time ? e.slow : 1) * delay),
+        );
+      this.shots.push({
+        id: ++this.serial,
+        kind: "special",
+        sourceKind: t.kind,
+        owner: t.owner,
+        level: t.level,
+        fired: t.fired,
+        fromX: t.x,
+        fromY: t.y,
+        x: t.x,
+        y: t.y,
+        toX: splash ? p.x : e.x,
+        toY: splash ? p.y : e.y,
+        born: this.time,
+        at: this.time + delay,
+        target: e.id,
+        damage: s.damage * mult,
+        trait: d.trait,
+        family: d.family,
+        color: d.color,
+        splash,
+        air: s.air,
+        pierce: s.pierce,
+        slow: s.slow,
+        lob: splash > 0,
+      });
+    }
+    specialField(t, e, s, extra = {}) {
+      if (this.fields.length >= 36) this.fields.shift();
+      const d = DEF[t.kind];
+      this.fields.push({
+        x: e.x,
+        y: e.y,
+        r: CELL * (1.1 + t.level * 0.1),
+        damage: s.damage * 0.6,
+        owner: t.owner,
+        until: this.time + 3,
+        air: s.air,
+        color: d.color,
+        form: d.family,
+        sourceKind: t.kind,
+        level: t.level,
+        ...extra,
+      });
+    }
+    fireSpecial(t, s, targets) {
+      const d = DEF[t.kind],
+        trait = d.trait;
+      let e = targets[0];
+      if (trait === "hunt")
+        e = targets.slice().sort((a, b) => b.speed - a.speed)[0];
+      if (trait === "duel" || trait === "heavy")
+        e = targets.slice().sort((a, b) => b.hp - a.hp)[0];
+      if (!e) return;
+      if (t.target !== e.id) {
+        t.target = e.id;
+        t.lockAt = this.time;
+      }
+      t.fired = (t.fired || 0) + 1;
+      t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      t.fireAt = this.time + Math.max(0.09, s.rate);
+      this.emit("shot", { x: t.x, y: t.y, kind: t.kind, color: d.color });
+      const beam = (q, mult = 1) => {
+        this.applyTrait(t, q, s, mult);
+        this.emit("beam", {
+          x: t.x,
+          y: t.y,
+          x2: q.x,
+          y2: q.y,
+          color: d.color,
+          small: s.rate < 0.4,
+          big: t.activeUntil > this.time,
+        });
+      };
+      const group = (n) => [e, ...targets.filter((q) => q !== e)].slice(0, n);
+      const line = (width = 20) => {
+        for (const q of targets) {
+          const along =
+              (q.x - t.x) * Math.cos(t.angle) + (q.y - t.y) * Math.sin(t.angle),
+            across = Math.abs(
+              (q.x - t.x) * Math.sin(t.angle) - (q.y - t.y) * Math.cos(t.angle),
+            );
+          if (along > 0 && across < width) this.applyTrait(t, q, s);
+        }
+        this.emit("beam", {
+          x: t.x,
+          y: t.y,
+          x2: t.x + Math.cos(t.angle) * s.range,
+          y2: t.y + Math.sin(t.angle) * s.range,
+          color: d.color,
+          big: s.active,
+        });
+      };
+      if (d.family === "burst") {
+        for (
+          let i = 0;
+          i < Math.min(12, s.count + (trait === "burst" ? 1 : 0));
+          i++
+        )
+          this.specialShot(
+            t,
+            e,
+            s,
+            trait === "chain" ? 0.8 : 1,
+            0.17 + i * 0.08,
+          );
+        if (trait === "chain" && targets[1])
+          this.specialShot(t, targets[1], s, 0.75, 0.3);
+      } else if (d.family === "scatter") {
+        for (const q of group(
+          trait === "nova" ? 20 : trait === "multi" ? s.count + 2 : s.count,
+        ))
+          this.specialShot(
+            t,
+            q,
+            s,
+            1,
+            0.18,
+            trait === "antiair" ? CELL * 0.7 : 0,
+          );
+      } else if (d.family === "ricochet") {
+        let q = e,
+          visited = [];
+        for (
+          let i = 0;
+          i < Math.min(10, s.count + (trait === "fork" ? 3 : 0)) && q;
+          i++
+        ) {
+          this.applyTrait(t, q, s, trait === "escalate" ? 1 + i * 0.3 : 1);
+          const last = visited.at(-1) || t;
+          this.emit("arc", {
+            x: last.x,
+            y: last.y,
+            x2: q.x,
+            y2: q.y,
+            color: d.color,
+          });
+          visited.push(q);
+          q = targets
+            .filter((n) => !visited.includes(n) && dist(n, q) < CELL * 3)
+            .sort((a, b) => dist(a, q) - dist(b, q))[0];
+        }
+        if (trait === "return" && !e.dead) this.specialShot(t, e, s, 1, 0.45);
+      } else if (d.family === "venom") {
+        this.specialShot(t, e, s, 1, 0.23);
+        if (trait === "root" || s.active)
+          this.specialField(t, e, s, { slow: 0.5 });
+      } else if (d.family === "cryo") {
+        if (trait === "pierce") line(t.level >= 3 ? 30 : 18);
+        else if (trait === "cone") {
+          for (const q of targets) {
+            const a = Math.atan2(q.y - t.y, q.x - t.x) - t.angle;
+            if (Math.cos(a) > 0.6) this.applyTrait(t, q, s);
+          }
+          this.emit("flame", {
+            x: t.x,
+            y: t.y,
+            angle: t.angle,
+            r: s.range,
+            color: d.color,
+          });
+        } else if (trait === "hail")
+          this.specialShot(t, e, s, 1, 0.65, s.splash);
+        else {
+          beam(e);
+          if (t.level >= 3 && targets[1])
+            this.applyTrait(t, targets[1], s, 0.5);
+        }
+      } else if (d.family === "seismic") {
+        if (trait === "line") line(28);
+        else for (const q of targets) this.applyTrait(t, q, s);
+        this.emit("pulse", {
+          x: t.x,
+          y: t.y,
+          r: s.range,
+          color: d.color,
+          form: "seismic",
+        });
+        if (trait === "echo")
+          this.specialField(t, t, s, {
+            r: s.range,
+            damage: 0,
+            pulseAt: this.time + 0.5,
+            pulseDamage: s.damage * 0.5,
+            until: this.time + 0.6,
+          });
+        if (trait === "burn") this.specialField(t, e, s);
+      } else if (d.family === "laser") {
+        if (["line", "solar"].includes(trait)) line(t.level >= 3 ? 30 : 18);
+        else
+          for (const q of group(trait === "split" ? s.count : 1))
+            beam(
+              q,
+              trait === "ramp"
+                ? 1 + Math.min(3, (this.time - t.lockAt) * 0.45)
+                : 1,
+            );
+        if (trait === "solar")
+          this.blast(e.x, e.y, CELL, s.damage * 0.35, t.owner, true, true);
+      } else if (d.family === "gravity") {
+        if (trait === "heavy") beam(e, 1.2);
+        else if (trait === "wave" && t.fired % 2 === 0) line(32);
+        else {
+          for (const q of targets.filter((q) => dist(e, q) < CELL * 1.5))
+            this.applyTrait(t, q, s);
+          this.emit("pulse", {
+            x: e.x,
+            y: e.y,
+            r: CELL * 1.6,
+            color: d.color,
+            form: "gravity",
+          });
+        }
+        if (["vortex", "collapse"].includes(trait))
+          this.specialField(t, e, s, { slow: 0.55, r: CELL * 1.6 });
+      } else if (d.family === "traps") {
+        const p = position(this.arena, e.lane, e.progress + e.speed * 0.7);
+        this.specialField(t, p, s, {
+          r: CELL * 0.65,
+          damage: 0,
+          mine: true,
+          triggerDamage: s.damage * (t.level >= 3 ? 2 : 1.4),
+          until: this.time + 14,
+          slow: trait === "tar" ? 0.4 : 0,
+        });
+      } else if (d.family === "summon") {
+        if (trait === "dragon") {
+          for (const q of targets)
+            if (dist(e, q) < CELL * 1.6) this.applyTrait(t, q, s);
+          this.emit("flame", {
+            x: t.x,
+            y: t.y,
+            angle: t.angle,
+            r: s.range,
+            color: d.color,
+          });
+        } else
+          for (const q of group(
+            trait === "hunt" ? 1 : s.count + (trait === "swarm" ? 2 : 0),
+          ))
+            this.specialShot(
+              t,
+              q,
+              s,
+              1,
+              trait === "bomb" ? 0.8 : 0.22,
+              trait === "bomb" ? s.splash : 0,
+            );
+      } else if (d.family === "support" || d.family === "industry") {
+        this.specialShot(t, e, s, 1, 0.2);
+      } else if (d.family === "hex") {
+        beam(e, trait === "soul" ? 1.2 : 1);
+        if (trait === "reflect" && targets[1]) {
+          const q = targets[1];
+          q.shield = 0;
+          beam(q, 0.8);
+        }
+        if (trait === "mark" && t.level >= 3 && targets[1])
+          targets[1].exposedUntil = this.time + 3;
+      } else if (d.family === "execution") {
+        beam(
+          e,
+          trait === "duel" ? 1 + Math.min(2, (this.time - t.lockAt) * 0.4) : 1,
+        );
+      } else if (d.family === "orbit") {
+        if (["comet", "ring", "nova"].includes(trait))
+          for (const q of group(trait === "comet" ? 1 : s.count))
+            this.specialShot(t, q, s, 1, 0.8, s.splash);
+        else {
+          beam(e, trait === "tide" && t.fired % 2 === 0 ? 2 : 1);
+          if (trait === "mark" && targets[1]) beam(targets[1], 0.5);
+        }
+      } else if (d.family === "siege") {
+        for (
+          let i = 0;
+          i < (trait === "salvo" ? s.count : trait === "fortress" ? 2 : 1);
+          i++
+        )
+          this.specialShot(
+            t,
+            group(s.count)[i % Math.min(s.count, targets.length)],
+            s,
+            1,
+            0.7 + i * 0.14,
+            s.splash * (trait === "meteor" ? 1.6 : 1),
+          );
+      }
+    }
+    signatureAbility(id, t) {
+      const d = DEF[t.kind],
+        s = this.stats(t),
+        targets = this.targets(t, { ...s, range: s.range * 1.2 }),
+        e = targets[0];
+      if (
+        !e &&
+        ((!d.passive && !["industry", "support"].includes(d.family)) ||
+          d.trait === "oil")
+      )
+        return { ok: false, reason: "No target in this tower's range." };
+      t.abilityReady = this.time + d.cooldown;
+      t.activeUntil = this.time + 8;
+      if (d.family === "support") {
+        if (d.trait === "discount") this.addCash(100 * t.level, t.owner);
+        if (d.trait === "cleanse")
+          this.baseHp = Math.min(this.baseMax, this.baseHp + 12);
+        for (const q of this.towers)
+          if (dist(q, t) < s.range) {
+            q.rallyUntil = this.time + 8;
+            q.stunUntil = 0;
+            if (d.trait === "haste")
+              q.abilityReady = Math.max(this.time, q.abilityReady - 10);
+          }
+      } else if (d.family === "industry") {
+        if (d.trait === "mint") t.dividend = true;
+        else if (d.trait === "oil" && e)
+          this.specialField(t, e, s, {
+            damage: 80 * t.level,
+            until: this.time + 10,
+            r: CELL * 2.2,
+          });
+        else if (d.trait === "forge")
+          for (const p of this.players) this.addCash(100 * t.level, p.id);
+        else this.addCash(Math.round(d.price * 0.6 * t.level), t.owner);
+      } else if (d.family === "traps") {
+        for (let i = 0; i < Math.min(8, targets.length + 3); i++) {
+          const q = targets[i % targets.length],
+            p = position(this.arena, q.lane, q.progress + (i - 2) * CELL * 0.7);
+          this.specialField(t, p, s, {
+            damage: 0,
+            mine: true,
+            triggerDamage: s.damage * 5,
+            r: CELL * 0.85,
+            until: this.time + 16,
+          });
+        }
+      } else if (d.family === "gravity") {
+        if (d.trait === "heavy") {
+          this.hit(e, s.damage * 14, t.owner, true);
+          this.emit("beam", {
+            x: t.x,
+            y: t.y,
+            x2: e.x,
+            y2: e.y,
+            color: d.color,
+            big: true,
+          });
+        } else if (d.trait === "push") {
+          for (const q of targets) {
+            this.rewind(q, CELL * 3);
+            this.applyTrait(t, q, s, 4);
+          }
+        } else {
+          if (d.trait === "wave") for (const q of targets) this.rewind(q, CELL);
+          this.specialField(t, e, s, {
+            damage: s.damage * (d.trait === "vortex" ? 2 : 1.8),
+            slow: d.trait === "drag" ? 0.25 : 0.35,
+            r: CELL * (d.trait === "vortex" ? 2.8 : 2.5),
+            until: this.time + (d.trait === "vortex" ? 10 : 4),
+            pulseAt: d.trait === "collapse" ? this.time + 3.8 : 0,
+            pulseDamage: s.damage * 10,
+          });
+        }
+      } else if (d.family === "cryo") {
+        for (const q of targets) {
+          q.stunUntil = this.time + (q.kind === "boss" ? 0.7 : 3);
+          this.slowEnemy(q, 0.3, 7);
+          this.applyTrait(t, q, s, d.trait === "pierce" ? 6 : 3);
+          if (d.trait === "brittle") q.exposedUntil = this.time + 10;
+        }
+      } else if (d.family === "venom") {
+        for (const q of targets) {
+          this.applyTrait(t, q, s, 3);
+          if (d.trait === "shred") q.armor = 0;
+          if (d.trait === "root" || d.trait === "web")
+            q.stunUntil = this.time + (q.kind === "boss" ? 0.5 : 2.5);
+          if (d.trait === "catalyst")
+            this.blast(q.x, q.y, CELL * 1.2, s.damage * 5, t.owner, s.air);
+          this.specialField(t, q, s, {
+            damage: s.damage * 2,
+            slow: d.trait === "root" ? 0.35 : 0,
+            until: this.time + 6,
+          });
+          if (this.fields.length > 24) break;
+        }
+      } else if (d.family === "siege" || d.family === "orbit") {
+        for (let i = 0; i < 6 + d.variant; i++)
+          this.specialShot(
+            t,
+            targets[i % targets.length],
+            s,
+            3,
+            0.6 + i * 0.16,
+            s.splash * 1.5,
+          );
+      } else if (d.family === "hex") {
+        if (d.trait === "soul") t.souls = Math.min(38, (t.souls || 0) + 12);
+        for (const q of targets) {
+          if (d.trait === "leech")
+            this.baseHp = Math.min(this.baseMax, this.baseHp + 1);
+          if (d.trait === "silence") q.silencedUntil = this.time + 8;
+          this.applyTrait(t, q, s, d.trait === "doom" ? 4 + (q.doom || 0) : 5);
+        }
+      } else if (d.family === "seismic") {
+        for (const q of targets) {
+          this.applyTrait(t, q, s, 6);
+          if (d.trait === "push") this.rewind(q, CELL * 2);
+        }
+        this.specialField(t, t, s, {
+          damage: 0,
+          r: s.range,
+          pulseAt: this.time + 0.8,
+          pulseDamage: s.damage * 4,
+          until: this.time + 1,
+        });
+      } else {
+        const boosted = {
+          ...s,
+          damage: s.damage * 2,
+          active: true,
+          count: s.count + 3,
+        };
+        for (let i = 0; i < (d.family === "burst" ? 3 : 1); i++)
+          this.fireSpecial(t, boosted, targets);
+      }
+      this.emit("signature", {
+        x: t.x,
+        y: t.y,
+        x2: e?.x ?? t.x,
+        y2: e?.y ?? t.y,
+        r: s.range,
+        color: d.color,
+        form: d.family,
+        variant: d.variant,
+        mythic: d.rarity === "mythic",
+      });
+      this.emit("ability", { x: t.x, y: t.y, kind: t.kind, color: d.color });
+      return { ok: true };
     }
     fire(t) {
       const s = this.stats(t),
         targets = this.targets(t, s),
         e = targets[0];
       if (!e) return;
+      if (DEF[t.kind].trait) return this.fireSpecial(t, s, targets);
       if (t.target !== e.id) {
         t.target = e.id;
         t.lockAt = this.time;
@@ -985,6 +1912,7 @@
         }
       } else if (t.kind === "sniper") {
         this.hit(e, s.damage, t.owner, true);
+        if (t.level >= 3) e.exposedUntil = this.time + 3;
         this.emit("beam", {
           x: t.x,
           y: t.y,
@@ -998,7 +1926,8 @@
         for (const q of targets) {
           const along = (q.x - t.x) * dx + (q.y - t.y) * dy,
             across = Math.abs((q.x - t.x) * dy - (q.y - t.y) * dx);
-          if (along > 0 && across < 20) this.hit(q, s.damage, t.owner, true);
+          if (along > 0 && across < (t.level >= 3 ? 30 : 20))
+            this.hit(q, s.damage, t.owner, true);
         }
         this.emit("beam", {
           x: t.x,
@@ -1008,7 +1937,8 @@
           color: "#92dce5",
         });
       } else if (t.kind === "prism") {
-        const ramp = 1 + Math.min(2, (this.time - t.lockAt) * 0.6);
+        const ramp =
+          1 + Math.min(2, (this.time - t.lockAt) * (t.level >= 3 ? 0.95 : 0.6));
         this.hit(e, s.damage * ramp, t.owner);
         this.emit("beam", {
           x: t.x,
@@ -1032,17 +1962,27 @@
           }
         }
         this.emit("flame", { x: t.x, y: t.y, angle: t.angle, r: s.range });
-      } else this.launch(t, e, s);
+      } else {
+        this.launch(t, e, s);
+        if (t.level >= 3 && ["scout", "drone"].includes(t.kind))
+          for (const q of targets.slice(1, t.level >= 6 ? 3 : 2))
+            this.launch(t, q, { ...s, damage: s.damage * 0.65 });
+      }
     }
     ability(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (this.phase !== "playing")
         return { ok: false, reason: "Abilities are used during a wave." };
       if (!this.canControl(id, t))
         return { ok: false, reason: "Select one of your towers." };
-      if (t.level < 2)
+      if (!this.abilityUnlocked(t))
         return {
           ok: false,
-          reason: "Upgrade to level 2 to unlock the ability.",
+          reason:
+            "Requires level " +
+            DEF[t.kind].abilityLevel +
+            " and wave " +
+            DEF[t.kind].abilityWave +
+            ".",
         };
       if (t.stunUntil > this.time)
         return { ok: false, reason: "This tower is disrupted." };
@@ -1054,6 +1994,7 @@
         };
       if (t.kind === "farm" && t.lastHarvest === this.wave)
         return { ok: false, reason: "Already harvested this wave." };
+      if (DEF[t.kind].trait) return this.signatureAbility(id, t);
       const def = DEF[t.kind],
         s = this.stats(t),
         targets = this.targets(t, {
@@ -1097,9 +2038,9 @@
         });
       } else if (t.kind === "cannon" || t.kind === "mortar") {
         const n = t.kind === "mortar" ? 6 : 4;
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < n && this.shots.length < 650; i++) {
           const p = position(
-            MAPS[this.map],
+            this.arena,
             e.lane,
             e.progress + (i - 1) * CELL * 0.85,
           );
@@ -1192,23 +2133,32 @@
         for (const id of e.jamTargets) {
           const t = this.towers.find((t) => t.id === id);
           if (t)
-            t.stunUntil = Math.max(
-              t.stunUntil,
-              this.time + (e.kind === "boss" ? 2.2 : 1.6),
-            );
+            if (!this.protected(t))
+              t.stunUntil = Math.max(
+                t.stunUntil,
+                this.time + (e.kind === "boss" ? 2.2 : 1.6),
+              );
         }
         e.warnUntil = 0;
         e.jamTargets = [];
         this.emit("jam", { x: e.x, y: e.y });
       }
+      if (e.poisonUntil > this.time)
+        this.hit(e, e.poison * dt, e.poisonOwner, true);
+      if (e.dead) return;
       if (e.stunUntil > this.time) return;
-      if ((e.kind === "sapper" || e.kind === "boss") && e.jamAt <= this.time) {
+      if (
+        (e.kind === "sapper" || e.kind === "boss") &&
+        e.jamAt <= this.time &&
+        !(e.silencedUntil > this.time)
+      ) {
         e.jamAt = this.time + (e.kind === "boss" ? 9 : 8);
         const nearby = this.towers
           .filter(
             (t) =>
               dist(t, e) < CELL * (e.kind === "boss" ? 4 : 2.8) &&
-              t.kind !== "farm",
+              t.kind !== "farm" &&
+              !this.protected(t),
           )
           .sort((a, b) => dist(a, e) - dist(b, e))
           .slice(0, e.kind === "boss" ? 3 : 1);
@@ -1217,7 +2167,11 @@
           e.warnUntil = this.time + 0.8;
         }
       }
-      if (e.kind === "healer" && e.healAt <= this.time) {
+      if (
+        e.kind === "healer" &&
+        e.healAt <= this.time &&
+        !(e.silencedUntil > this.time)
+      ) {
         e.healAt = this.time + 1.5;
         for (const q of this.enemies)
           if (q !== e && !q.dead && dist(q, e) < CELL * 2.1)
@@ -1226,7 +2180,7 @@
       }
       const slow = e.slowUntil > this.time ? e.slow : 1;
       e.progress += e.speed * slow * dt;
-      const path = MAPS[this.map].paths[e.lane];
+      const path = this.arena.paths[e.lane];
       if (e.progress >= path.total) {
         e.dead = true;
         e.escaped = true;
@@ -1236,7 +2190,7 @@
         this.emit("leak", { damage: ENEMIES[e.kind].leak });
         return;
       }
-      const p = position(MAPS[this.map], e.lane, e.progress);
+      const p = position(this.arena, e.lane, e.progress);
       e.x = p.x;
       e.y = p.y;
       const delta = Math.atan2(
@@ -1245,23 +2199,47 @@
       );
       e.angle += delta * (1 - Math.exp(-10 * dt));
     }
+    income(t) {
+      const d = DEF[t.kind];
+      if (t.kind === "farm")
+        return Math.round(55 * Math.pow(1.75, t.level - 1));
+      if (d.family !== "industry" || d.trait === "bounty") return 0;
+      let amount = d.price * 0.19 * LEVELS[t.level].damage;
+      if (d.trait === "interest")
+        amount = Math.min(
+          amount * 2,
+          this.balance(t.owner) * 0.055 + amount * 0.45,
+        );
+      if (d.trait === "mint") amount *= 1 + Math.min(1, this.wave * 0.035);
+      return Math.round(amount * (t.dividend ? 2 : 1));
+    }
     finishWave() {
-      const bonus = 85 + this.wave * 9;
+      const bonus = Math.round((85 + this.wave * 9) * MODES[this.mode].income);
       for (const p of this.players) this.addCash(bonus, p.id);
       let income = 0;
-      for (const t of this.towers)
-        if (t.kind === "farm") {
-          const amount = 55 * Math.pow(1.75, t.level - 1);
-          this.addCash(Math.round(amount), t.owner);
-          income += Math.round(amount);
-          this.emit("cash", { x: t.x, y: t.y, value: Math.round(amount) });
+      for (const t of this.towers) {
+        const amount = this.income(t);
+        if (amount) {
+          this.addCash(amount, t.owner);
+          income += amount;
+          t.dividend = false;
+          this.emit("cash", { x: t.x, y: t.y, value: amount });
         }
-      const coins =
-        12 + Math.floor(this.wave / 3) + (this.wave % 5 === 0 ? 25 : 0);
+        if (DEF[t.kind].trait === "cleanse")
+          this.baseHp = Math.min(
+            this.baseMax,
+            this.baseHp + t.level * t.level * 0.5,
+          );
+      }
+      const coins = Math.round(
+        (20 + Math.floor(this.wave / 2) + (this.wave % 5 === 0 ? 40 : 0)) *
+          MODES[this.mode].income,
+      );
       this.coinsEarned += coins;
       this.emit("clear", { wave: this.wave, coins, income, bonus });
-      this.phase = this.wave >= 20 && !this.endless ? "won" : "build";
-      this.prepUntil = this.time + 18;
+      this.phase =
+        this.wave >= MODES[this.mode].waves && !this.endless ? "won" : "build";
+      this.prepUntil = this.time + (this.mode === "rush" ? 10 : 18);
       this.shots = [];
       this.fields = [];
       if (this.wave % 5 === 0)
@@ -1300,23 +2278,24 @@
         this.enemies.length < 100
       ) {
         const kind = this.queue.shift(),
-          lane = (this.serial + this.wave) % MAPS[this.map].paths.length;
+          lane = (this.serial + this.wave) % this.arena.paths.length;
         this.spawn(kind, lane);
         this.nextSpawn =
           this.time +
-          (kind === "boss" ? 1.8 : Math.max(0.28, 0.86 - this.wave * 0.022));
+          (kind === "boss" ? 1.8 : Math.max(0.28, 0.86 - this.wave * 0.022)) *
+            MODES[this.mode].spawn;
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
       for (const t of this.towers)
         if (
-          !["farm", "beacon"].includes(t.kind) &&
+          !DEF[t.kind].passive &&
           t.stunUntil <= this.time &&
           t.fireAt <= this.time &&
           this.shots.length < 650
         )
           this.fire(t);
       for (const s of this.shots) {
-        if (s.target && !["cannon", "mortar"].includes(s.kind)) {
+        if (s.target && !s.lob && !["cannon", "mortar"].includes(s.kind)) {
           const target = this.enemies.find((e) => e.id === s.target && !e.dead);
           if (target) {
             s.toX = target.x;
@@ -1324,16 +2303,51 @@
           }
         }
         if (s.at <= this.time) {
-          if (s.kind === "cannon" || s.kind === "mortar")
+          if (s.kind === "special") {
+            const t = {
+              kind: s.sourceKind,
+              owner: s.owner,
+              level: s.level,
+              fired: s.fired,
+              x: s.fromX,
+              y: s.fromY,
+            };
+            const stats = {
+              damage: s.damage,
+              pierce: s.pierce,
+              slow: s.slow,
+              air: s.air,
+            };
+            const victims = s.splash
+              ? this.enemies.filter(
+                  (e) =>
+                    !e.dead &&
+                    (!e.air || s.air) &&
+                    Math.hypot(e.x - s.toX, e.y - s.toY) < s.splash,
+                )
+              : this.enemies.filter((e) => e.id === s.target && !e.dead);
+            for (const e of victims) this.applyTrait(t, e, stats);
+            if (s.splash)
+              this.emit("blast", {
+                x: s.toX,
+                y: s.toY,
+                r: s.splash,
+                color: s.color,
+              });
+          } else if (s.kind === "cannon" || s.kind === "mortar")
             this.blast(s.toX, s.toY, s.splash, s.damage, s.owner, s.air);
           else {
             const target = this.enemies.find(
               (e) => e.id === s.target && !e.dead,
             );
             if (target) {
-              this.hit(target, s.damage, s.owner);
+              this.hit(target, s.damage, s.owner, s.pierce);
               if (s.kind === "freezer") {
                 this.slowEnemy(target, s.slow, 1.8);
+                if (s.level >= 3)
+                  for (const q of this.enemies)
+                    if (!q.dead && dist(target, q) < CELL * 0.9)
+                      this.slowEnemy(q, s.slow, 1.8);
                 this.emit("ice", { x: target.x, y: target.y });
               }
             }
@@ -1342,11 +2356,51 @@
         }
       }
       this.shots = this.shots.filter((s) => !s.done);
-      for (const field of this.fields)
-        for (const e of this.enemies)
-          if (!e.dead && !e.air && dist(e, field) < field.r)
-            this.hit(e, field.damage * dt, field.owner);
-      this.fields = this.fields.filter((f) => f.until > this.time).slice(-20);
+      for (const field of this.fields) {
+        if (field.until <= this.time) continue;
+        const victims = this.enemies.filter(
+          (e) => !e.dead && (!e.air || field.air) && dist(e, field) < field.r,
+        );
+        if (field.mine && victims.length) {
+          const t = {
+            kind: field.sourceKind,
+            owner: field.owner,
+            level: field.level,
+            fired: 4,
+          };
+          for (const e of victims)
+            this.applyTrait(t, e, {
+              damage: field.triggerDamage,
+              air: field.air,
+              slow: 0.4,
+            });
+          this.emit("blast", {
+            x: field.x,
+            y: field.y,
+            r: field.r * 1.5,
+            color: field.color,
+          });
+          field.until = this.time;
+          continue;
+        }
+        for (const e of victims) {
+          if (field.damage) this.hit(e, field.damage * dt, field.owner);
+          if (field.slow) this.slowEnemy(e, field.slow, 0.3);
+        }
+        if (field.pulseAt && field.pulseAt <= this.time) {
+          for (const e of victims)
+            this.hit(e, field.pulseDamage, field.owner, true);
+          this.emit("pulse", {
+            x: field.x,
+            y: field.y,
+            r: field.r,
+            color: field.color,
+            form: field.form,
+          });
+          field.pulseAt = 0;
+        }
+      }
+      this.fields = this.fields.filter((f) => f.until > this.time).slice(-36);
       this.enemies = this.enemies.filter((e) => !e.dead);
       if (this.baseHp <= 0) {
         this.phase = "over";
@@ -1358,7 +2412,7 @@
     serialize() {
       const data = {};
       for (const key of Object.keys(this))
-        if (key !== "events") data[key] = this[key];
+        if (key !== "events" && key !== "_arena") data[key] = this[key];
       return { version: 3, data };
     }
     static restore(save) {
@@ -1379,7 +2433,7 @@
             Number.isFinite(t.x) &&
             Number.isFinite(t.y) &&
             t.level >= 1 &&
-            t.level <= 4,
+            t.level <= 6,
         ) ||
         !Array.isArray(d.enemies) ||
         d.enemies.length > 125 ||
@@ -1402,9 +2456,16 @@
         )
       )
         return null;
-      const g = new Game({ count: d.players.length, map: d.map });
+      const g = new Game({
+        count: d.players.length,
+        map: d.map,
+        seed: d.seed,
+        procedural: d.procedural,
+        mode: d.mode,
+      });
       for (const key of Object.keys(g))
-        if (key !== "events" && Object.hasOwn(d, key)) g[key] = d[key];
+        if (key !== "events" && key !== "_arena" && Object.hasOwn(d, key))
+          g[key] = d[key];
       g.events = [];
       return g;
     }
@@ -1413,6 +2474,9 @@
     CELL,
     DT,
     MAPS,
+    LEVELS,
+    MODES,
+    generateMap,
     TOWERS,
     DEF,
     STARTERS,

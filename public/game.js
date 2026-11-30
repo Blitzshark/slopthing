@@ -5,6 +5,9 @@
       CELL: C,
       DT,
       MAPS,
+      MODES,
+      LEVELS,
+      generateMap,
       TOWERS,
       DEF,
       STARTERS,
@@ -56,6 +59,9 @@
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
   let count = prefs.count === 1 ? 1 : 2,
     mapIndex = clamp(prefs.map || 0, 0, 2),
+    lobbySeed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
+    gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
+    abilityKey = "",
     game = null,
     inGame = false,
     paused = false,
@@ -76,6 +82,7 @@
     phaseKey = "",
     toastUntil = 0,
     lastShot = 0,
+    lastUI = 0,
     settingsWasPause = false,
     recorded = false;
   const camera = {
@@ -102,6 +109,7 @@
       ...prefs,
       count,
       map: mapIndex,
+      gameMode,
       shared: $("shared-cash").checked,
       auto: $("auto-waves").checked,
       sound: $("sound").checked,
@@ -180,14 +188,16 @@
       b.className = "map-card" + (mapIndex === i ? " selected" : "");
       preview.width = 180;
       preview.height = 96;
-      art.preview(preview, i);
+      const previewMap = generateMap(i, lobbySeed);
+      art.preview(preview, previewMap);
       name.textContent = MAPS[i].name;
-      size.textContent = MAPS[i].cols + " × " + MAPS[i].rows;
+      size.textContent =
+        previewMap.cols + " × " + previewMap.rows + " · " + previewMap.shape;
       b.append(preview, name, size);
       b.onclick = () => {
         mapIndex = i;
         savePrefs();
-        maps();
+        menuState();
       };
       root.append(b);
     }
@@ -212,7 +222,68 @@
         (saved.phase === "build" ? saved.wave + 1 : saved.wave) +
         " ";
     maps();
+    const layout = generateMap(mapIndex, lobbySeed);
+    $("layout-info").textContent =
+      "SEED " +
+      lobbySeed +
+      " · " +
+      layout.paths.length +
+      " ROUTE" +
+      (layout.paths.length > 1 ? "S" : "") +
+      " · " +
+      layout.shape;
+    $("mode-description").textContent = MODES[gameMode].desc;
+    $("game-modes").replaceChildren(
+      ...Object.entries(MODES).map(([id, d]) => {
+        const b = document.createElement("button");
+        b.textContent = d.name;
+        b.className = id === gameMode ? "selected" : "";
+        b.onclick = () => {
+          gameMode = id;
+          savePrefs();
+          menuState();
+        };
+        return b;
+      }),
+    );
+    $("lobby-loadouts").replaceChildren(
+      ...prefs.profiles.slice(0, count).map((p, id) => {
+        const row = document.createElement("section"),
+          head = document.createElement("header"),
+          icons = document.createElement("div"),
+          edit = document.createElement("button");
+        row.className = "lobby-loadout p" + (id + 1);
+        head.textContent =
+          "PLAYER " +
+          (id + 1) +
+          " · " +
+          p.unlocked.length +
+          " / " +
+          TOWERS.length +
+          " OWNED";
+        icons.className = "lobby-towers";
+        for (const key of p.loadout) {
+          const c = document.createElement("canvas");
+          c.width = 52;
+          c.height = 52;
+          c.title = DEF[key].name;
+          towerIcon(c, key);
+          icons.append(c);
+        }
+        edit.textContent = "EDIT LOADOUT · " + p.coins + " COINS";
+        edit.onclick = () => {
+          armoryPlayer = id;
+          showArmory();
+        };
+        row.append(head, icons, edit);
+        return row;
+      }),
+    );
   }
+  $("reroll-map").onclick = () => {
+    lobbySeed = (Math.random() * 4294967296) >>> 0;
+    menuState();
+  };
   $("mode-coop").onclick = () => {
     count = 2;
     savePrefs();
@@ -231,18 +302,22 @@
       new Game({
         count,
         map: mapIndex,
+        seed: lobbySeed,
+        procedural: true,
+        mode: gameMode,
         shared: $("shared-cash").checked,
         difficulty: $("difficulty").value,
         auto: $("auto-waves").checked,
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
+    lobbySeed = (Math.random() * 4294967296) >>> 0;
     inGame = true;
     paused = false;
     active = 0;
     recorded = false;
     effects = [];
     notices = [];
-    uiKey = inspectKey = phaseKey = "";
+    uiKey = inspectKey = phaseKey = abilityKey = "";
     clearInput();
     acc = 0;
     previous = performance.now();
@@ -389,7 +464,15 @@
         ":" +
         p.unlocked.join(",") +
         ":" +
-        A.ready;
+        A.ready +
+        ":" +
+        $("tower-search").value +
+        ":" +
+        $("rarity-filter").value +
+        ":" +
+        $("role-filter").value +
+        ":" +
+        $("owned-filter").checked;
     if (armoryKey === key) return;
     armoryKey = key;
     $("armory-p1").classList.toggle("selected", armoryPlayer === 0);
@@ -423,7 +506,28 @@
     });
     const catalog = $("tower-catalog");
     catalog.replaceChildren();
-    for (const d of TOWERS) {
+    const search = $("tower-search").value.trim().toLowerCase();
+    const filtered = TOWERS.filter(
+      (d) =>
+        (!search ||
+          [d.name, d.desc, d.tag, d.ability]
+            .join(" ")
+            .toLowerCase()
+            .includes(search)) &&
+        ($("rarity-filter").value === "all" ||
+          d.rarity === $("rarity-filter").value) &&
+        ($("role-filter").value === "all" ||
+          d.family === $("role-filter").value) &&
+        (!$("owned-filter").checked || p.unlocked.includes(d.id)),
+    );
+    $("catalog-count").textContent =
+      filtered.length +
+      " / " +
+      TOWERS.length +
+      " TOWERS · " +
+      p.unlocked.length +
+      " OWNED · SELECT A SLOT ABOVE TO REPLACE IT";
+    for (const d of filtered) {
       const unlocked = p.unlocked.includes(d.id),
         equipped = p.loadout.includes(d.id),
         card = document.createElement("article"),
@@ -439,16 +543,21 @@
         "catalog-card" +
         (!unlocked ? " locked" : "") +
         (equipped ? " equipped" : "");
+      card.dataset.kind = d.id;
+      card.dataset.rarity = d.rarity;
+      card.style.setProperty("--tower-color", d.color);
       head.className = "catalog-head";
       icon.width = 64;
       icon.height = 64;
       towerIcon(icon, d.id, 2);
       name.textContent = d.name;
-      tag.textContent = d.tag + " · " + money(d.price) + " IN MATCH";
+      tag.textContent =
+        d.rarity.toUpperCase() + " · " + d.tag + " · " + money(d.price);
       copy.append(name, tag);
       head.append(icon, copy);
       desc.textContent = d.desc;
-      ability.textContent = "ABILITY · " + d.ability;
+      ability.textContent =
+        "LV " + d.abilityLevel + " / WAVE " + d.abilityWave + " · " + d.ability;
       button.textContent = equipped
         ? "EQUIPPED"
         : unlocked
@@ -471,6 +580,109 @@
       card.append(head, desc, ability, button);
       catalog.append(card);
     }
+  }
+  for (const family of [...new Set(TOWERS.map((d) => d.family))].sort()) {
+    const option = document.createElement("option");
+    option.value = family;
+    option.textContent = family.toUpperCase();
+    $("role-filter").append(option);
+  }
+  for (const id of [
+    "tower-search",
+    "rarity-filter",
+    "role-filter",
+    "owned-filter",
+  ])
+    $(id).addEventListener(id === "tower-search" ? "input" : "change", () => {
+      armoryKey = "";
+      armory();
+    });
+  function remoteAbilities() {
+    const unlocked = game.players.map((p) => game.abilities(p.id));
+    const key = unlocked
+      .flat()
+      .map((t) =>
+        [
+          t.id,
+          t.level,
+          Math.ceil(t.abilityReady - game.time),
+          t.stunUntil > game.time,
+          t.activeUntil > game.time,
+          game.phase,
+          t.lastHarvest === game.wave,
+        ].join(":"),
+      )
+      .join("|");
+    $("hud").classList.toggle(
+      "has-abilities",
+      unlocked.some((a) => a.length),
+    );
+    if (abilityKey === key) return;
+    abilityKey = key;
+    $("ability-rails").replaceChildren(
+      ...game.players.map((p) => {
+        const rail = document.createElement("section");
+        rail.className = "ability-rail p" + (p.id + 1);
+        rail.hidden = !unlocked[p.id].length;
+        const header = document.createElement("header");
+        header.textContent =
+          "P" + (p.id + 1) + " ABILITIES · " + (p.id ? "/" : "F");
+        rail.append(header);
+        for (const kind of [...new Set(unlocked[p.id].map((t) => t.kind))]) {
+          const towers = unlocked[p.id]
+              .filter((t) => t.kind === kind)
+              .sort((a, b) => a.abilityReady - b.abilityReady),
+            ready = towers.filter(
+              (t) =>
+                t.abilityReady <= game.time &&
+                t.stunUntil <= game.time &&
+                !(t.kind === "farm" && t.lastHarvest === game.wave),
+            ),
+            t = ready[0] || towers[0],
+            d = DEF[kind],
+            button = document.createElement("button"),
+            icon = document.createElement("canvas"),
+            copy = document.createElement("span"),
+            name = document.createElement("b"),
+            state = document.createElement("small"),
+            fill = document.createElement("i");
+          button.className = "remote-ability" + (ready.length ? " ready" : "");
+          button.dataset.kind = kind;
+          button.title = d.abilityText;
+          icon.width = 42;
+          icon.height = 42;
+          towerIcon(icon, kind, t.level);
+          name.textContent = d.ability;
+          state.textContent =
+            game.phase !== "playing"
+              ? "NEXT WAVE"
+              : ready.length
+                ? ready.length + " READY / " + towers.length
+                : t.stunUntil > game.time
+                  ? "DISRUPTED"
+                  : t.kind === "farm" && t.lastHarvest === game.wave
+                    ? "HARVESTED"
+                    : Math.max(1, Math.ceil(t.abilityReady - game.time)) +
+                      "s · " +
+                      towers.length +
+                      " TOWER" +
+                      (towers.length > 1 ? "S" : "");
+          copy.append(name, state);
+          fill.style.width =
+            clamp(1 - (t.abilityReady - game.time) / d.cooldown, 0, 1) * 100 +
+            "%";
+          button.append(icon, copy, fill);
+          button.disabled = game.phase !== "playing" || !ready.length;
+          button.onclick = () => {
+            if (paused || suspended) return;
+            resultAction(game.ability(p.id, t));
+            abilityKey = "";
+          };
+          rail.append(button);
+        }
+        return rail;
+      }),
+    );
   }
   function resultAction(result) {
     if (result?.ok) {
@@ -500,8 +712,27 @@
       }
       resultAction(game.place(id));
     } else if (name === "upgrade") resultAction(game.upgrade(id, t));
-    else if (name === "ability") resultAction(game.ability(id, t));
-    else if (name === "sell") resultAction(game.sell(id, t));
+    else if (name === "ability") {
+      const choices = game
+        .abilities(id)
+        .sort((a, b) => a.abilityReady - b.abilityReady);
+      const remote = t && t.owner === id && game.abilityUnlocked(t) ? t : null;
+      resultAction(
+        game.ability(
+          id,
+          remote && remote.abilityReady <= game.time
+            ? remote
+            : choices.find(
+                (q) =>
+                  q.abilityReady <= game.time &&
+                  q.stunUntil <= game.time &&
+                  !(q.kind === "farm" && q.lastHarvest === game.wave),
+              ) ||
+                choices[0] ||
+                t,
+        ),
+      );
+    } else if (name === "sell") resultAction(game.sell(id, t));
     else if (name === "priority") {
       game.setPriority(id, t);
       inspectKey = "";
@@ -708,7 +939,7 @@
   $("minimap").onpointerdown = (e) => {
     if (!game || paused) return;
     const rect = $("minimap").getBoundingClientRect(),
-      m = MAPS[game.map],
+      m = game.arena,
       s = Math.min(240 / m.w, 150 / m.h),
       x = ((e.clientX - rect.left) / rect.width) * 240,
       y = ((e.clientY - rect.top) / rect.height) * 150;
@@ -747,6 +978,7 @@
           cost = document.createElement("small");
         b.className = "tower-slot";
         b.dataset.slot = i;
+        b.title = DEF[key].name;
         cap.textContent = p.id ? ["6", "7", "8", "9", "0"][i] : i + 1;
         icon.width = 56;
         icon.height = 56;
@@ -796,6 +1028,7 @@
         (Math.floor(p.c / 26) ? Math.floor(p.c / 26) + 1 : "") +
         " · " +
         (p.r + 1);
+      $("inspector").classList.toggle("empty", !t);
       $("inspect-name").textContent = d.name;
       $("inspect-kind").textContent = d.tag;
       towerIcon($("inspect-icon"), d.id, t?.level || 1);
@@ -804,9 +1037,14 @@
           ? game.stats(t)
           : { damage: d.damage, rate: d.rate, range: d.range * C },
         data =
-          d.id === "farm"
+          d.id === "farm" || (d.family === "industry" && d.trait !== "bounty")
             ? [
-                ["INCOME", money(55 * Math.pow(1.75, (t?.level || 1) - 1))],
+                [
+                  "INCOME",
+                  money(
+                    game.income(t || { kind: d.id, level: 1, owner: active }),
+                  ),
+                ],
                 ["PAYOUT", "WAVE END"],
                 ["LIMIT", "3 / P"],
               ]
@@ -821,11 +1059,17 @@
                   ["RANGE", (stats.range / C).toFixed(1)],
                   ["STACKING", "NO"],
                 ]
-              : [
-                  ["DAMAGE", Math.round(stats.damage * 10) / 10],
-                  ["INTERVAL", stats.rate.toFixed(2) + "s"],
-                  ["RANGE", (stats.range / C).toFixed(1)],
-                ];
+              : d.passive
+                ? [
+                    ["ROLE", d.tag],
+                    ["RANGE", (stats.range / C).toFixed(1)],
+                    ["ABILITY", "LV " + d.abilityLevel],
+                  ]
+                : [
+                    ["DAMAGE", Math.round(stats.damage * 10) / 10],
+                    ["INTERVAL", stats.rate.toFixed(2) + "s"],
+                    ["RANGE", (stats.range / C).toFixed(1)],
+                  ];
       $("inspect-stats").replaceChildren(
         ...data.map(([label, value]) => {
           const div = document.createElement("div"),
@@ -837,6 +1081,40 @@
           return div;
         }),
       );
+      const preview = $("upgrade-preview");
+      preview.hidden = !t;
+      if (t) {
+        const next = { ...t, level: Math.min(6, t.level + 1) },
+          n = game.stats(next);
+        preview.replaceChildren();
+        const title = document.createElement("b"),
+          line = document.createElement("span"),
+          note = document.createElement("small");
+        title.textContent =
+          t.level >= 6 ? "MASTERY COMPLETE" : "NEXT · LEVEL " + next.level;
+        line.textContent =
+          game.income(t) > 0
+            ? money(game.income(t)) +
+              " → " +
+              money(game.income(next)) +
+              " / WAVE"
+            : d.passive
+              ? "Range " +
+                (stats.range / C).toFixed(1) +
+                " → " +
+                (n.range / C).toFixed(1) +
+                " · stronger support"
+              : Math.round(stats.damage) +
+                " → " +
+                Math.round(n.damage) +
+                " DMG · " +
+                stats.rate.toFixed(2) +
+                " → " +
+                n.rate.toFixed(2) +
+                "s";
+        note.textContent = game.upgradeNote(t);
+        preview.append(title, line, note);
+      }
       $("build-button").hidden = !!t;
       $("upgrade-button").hidden = !t;
       $("tower-tools").hidden = !t;
@@ -849,11 +1127,11 @@
       $("build-button").disabled = !game.placement(active).ok;
       if (t) {
         $("upgrade-label").textContent =
-          t.level >= 4
+          t.level >= 6
             ? "MAXIMUM LEVEL"
             : "UPGRADE · " + money(game.upgradeCost(t));
         $("upgrade-button").disabled =
-          t.level >= 4 ||
+          t.level >= 6 ||
           !game.canControl(active, t) ||
           game.balance(active) < game.upgradeCost(t);
         $("priority").textContent = "TARGET: " + t.priority.toUpperCase();
@@ -867,7 +1145,11 @@
               (game.shared
                 ? "the shared bank."
                 : "Player " + (t.owner + 1) + ".")
-            : "Ability unlocked at level 2.";
+            : "Ability: level " +
+              d.abilityLevel +
+              " / wave " +
+              d.abilityWave +
+              ". Use it from the side panel.";
       } else
         $("placement-reason").textContent = game.placement(active).ok
           ? "Select a tile, then place your tower."
@@ -879,15 +1161,15 @@
       allowed =
         t &&
         game.canControl(active, t) &&
-        t.level >= 2 &&
+        game.abilityUnlocked(t) &&
         game.phase === "playing" &&
         !stunned &&
         cooldown <= 0 &&
         !(t.kind === "farm" && t.lastHarvest === game.wave);
     $("ability-button").disabled = !allowed;
     $("ability-state").textContent =
-      !t || t.level < 2
-        ? "LEVEL 2 REQUIRED"
+      !t || !game.abilityUnlocked(t)
+        ? "LEVEL " + d.abilityLevel + " · WAVE " + d.abilityWave
         : stunned
           ? "DISRUPTED"
           : activeLeft > 0
@@ -900,8 +1182,9 @@
                   ? "READY FOR NEXT WAVE"
                   : "READY";
     $("ability-fill").style.width =
-      (t && t.level >= 2 ? clamp(1 - cooldown / d.cooldown, 0, 1) * 100 : 0) +
-      "%";
+      (t && game.abilityUnlocked(t)
+        ? clamp(1 - cooldown / d.cooldown, 0, 1) * 100
+        : 0) + "%";
   }
   function ui() {
     if (!game || !inGame) return;
@@ -921,7 +1204,9 @@
         $("result-kicker").textContent =
           game.phase === "won" ? "BASE SECURED" : "DEFENSE ENDED";
         $("result-title").textContent =
-          game.phase === "won" ? "All twenty waves held." : "Base overrun.";
+          game.phase === "won"
+            ? "All " + MODES[game.mode].waves + " waves held."
+            : "Base overrun.";
         $("result-wave").textContent = String(game.wave).padStart(2, "0");
         $("result-kills").textContent = game.kills;
         $("result-coins").textContent = game.coinsEarned;
@@ -944,7 +1229,8 @@
       $(pre + "-built").textContent =
         game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
     }
-    $("map-label").textContent = MAPS[game.map].name;
+    $("map-label").textContent =
+      game.arena.name + " · " + MODES[game.mode].name.toUpperCase();
     $("wave-label").textContent =
       game.phase === "build"
         ? game.wave
@@ -964,7 +1250,7 @@
     $("start-wave").firstChild.textContent =
       "START WAVE " + (game.wave + 1) + " ";
     $("start-wave").disabled = !game.canStart();
-    const preview = wavePlan(game.wave + 1, game.count, game.seed),
+    const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
       air = preview.includes("air"),
       boss = preview.includes("boss");
     $("wave-preview").textContent =
@@ -997,6 +1283,7 @@
         );
       }
     }
+    remoteAbilities();
     inspector();
     $("away").hidden = !suspended || !inGame;
   }
@@ -1039,6 +1326,8 @@
       }
       if (
         [
+          "signature",
+          "pulse",
           "arc",
           "beam",
           "blast",
@@ -1059,28 +1348,39 @@
           ...e,
           born: performance.now(),
           life:
-            e.type === "beam"
-              ? e.small
-                ? 95
-                : 220
-              : e.type === "flame"
-                ? 150
-                : e.type === "cash"
-                  ? 950
-                  : e.type === "bossphase"
-                    ? 1000
-                    : 450,
+            e.type === "signature"
+              ? e.mythic
+                ? 1800
+                : 1000
+              : e.type === "pulse"
+                ? 750
+                : e.type === "beam"
+                  ? e.small
+                    ? 95
+                    : 220
+                  : e.type === "flame"
+                    ? 150
+                    : e.type === "cash"
+                      ? 950
+                      : e.type === "bossphase"
+                        ? 1000
+                        : 450,
         });
     }
     g.events = [];
     if (notices.length > 3) notices = notices.slice(-3);
-    const max = $("low-effects").checked ? 45 : 130;
+    const max = $("low-effects").checked ? 45 : 150;
     if (effects.length > max) effects.splice(0, effects.length - max);
   }
   function effect(e, now) {
     const t = clamp((now - e.born) / e.life, 0, 1);
     ctx.save();
     ctx.globalAlpha = 1 - t;
+    if (e.type === "signature" || e.type === "pulse") {
+      root.GridArt.signature(ctx, e, t, $("low-effects").checked);
+      ctx.restore();
+      return;
+    }
     if (e.type === "arc" || e.type === "beam") {
       ctx.strokeStyle = e.color || "#c7b1ec";
       ctx.lineWidth = e.big ? 8 : e.type === "arc" ? 2 : e.small ? 2.5 : 3;
@@ -1090,6 +1390,13 @@
       if (e.type === "arc")
         ctx.lineTo((e.x + e.x2) / 2 + 7, (e.y + e.y2) / 2 - 9);
       ctx.lineTo(e.x2, e.y2);
+      if (!$("low-effects").checked) {
+        ctx.save();
+        ctx.globalAlpha *= 0.22;
+        ctx.lineWidth *= 4;
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.stroke();
       if (e.big) {
         ctx.strokeStyle = "#fff0c2";
@@ -1102,7 +1409,7 @@
       ctx.textAlign = "center";
       ctx.fillText("+" + money(e.value), e.x, e.y - 15 - t * 35);
     } else if (e.type === "flame") {
-      ctx.fillStyle = "#eda7621f";
+      ctx.fillStyle = (e.color || "#eda762") + "1f";
       ctx.translate(e.x, e.y);
       ctx.rotate(e.angle);
       ctx.beginPath();
@@ -1112,14 +1419,15 @@
       ctx.fill();
       if (!$("low-effects").checked)
         for (let i = 0; i < 4; i++) {
-          const im = A.images.tdFire,
+          const im = A.images[e.form === "cryo" ? "gem" : "tdFire"],
             xx = 20 + (e.r - 30) * ((t + i * 0.23) % 1),
             yy = Math.sin(i * 3) * xx * 0.25;
           if (im) ctx.drawImage(im, xx - 8, yy - 15, 16, 28);
         }
     } else {
       const color =
-          e.type === "freeze" || e.type === "ice"
+          e.color ||
+          (e.type === "freeze" || e.type === "ice"
             ? "#a9e7f0"
             : e.type === "heal"
               ? "#bcdf9d"
@@ -1129,7 +1437,7 @@
                   ? "#efd5a0"
                   : e.type === "build" || e.type === "upgrade"
                     ? "#b5e0c7"
-                    : "#edb987",
+                    : "#edb987"),
         radius =
           e.type === "freeze" || e.type === "heal"
             ? e.r * t
@@ -1182,11 +1490,11 @@
   }
   function mini(g) {
     const c = $("minimap").getContext("2d"),
-      m = MAPS[g.map],
+      m = g.arena,
       s = Math.min(240 / m.w, 150 / m.h),
       ox = (240 - m.w * s) / 2,
       oy = (150 - m.h * s) / 2;
-    art.preview($("minimap"), g.map);
+    art.preview($("minimap"), g.arena);
     c.save();
     c.translate(ox, oy);
     c.scale(s, s);
@@ -1281,7 +1589,7 @@
     ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
     const g = inGame ? game : demo,
-      m = MAPS[g.map],
+      m = g.arena,
       v = viewport(),
       players = g.players,
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
@@ -1324,7 +1632,7 @@
     ctx.translate(cx, cy);
     ctx.scale(camera.z, camera.z);
     ctx.translate(-camera.x, -camera.y);
-    art.floor(g.map);
+    art.floor(g.arena);
     art.decor(g);
     art.base(g, g.time);
     if (inGame) {
@@ -1344,8 +1652,15 @@
         art.range(ghost, g);
       }
     }
-    for (const t of g.towers) art.tower(t, g);
-    for (const e of [...g.enemies].sort((a, b) => a.y - b.y))
+    const visible = (o, r = 65) =>
+      o.x + r >= camera.x - cx / camera.z &&
+      o.x - r <= camera.x + (w - cx) / camera.z &&
+      o.y + r >= camera.y - cy / camera.z &&
+      o.y - r <= camera.y + (h - cy) / camera.z;
+    for (const t of g.towers) if (visible(t)) art.tower(t, g);
+    for (const e of g.enemies
+      .filter((e) => visible(e, 85))
+      .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
     art.shots(g);
     if (inGame)
@@ -1354,8 +1669,11 @@
     for (const e of effects) effect(e, now);
     ctx.restore();
     if (inGame) {
-      ui();
-      mini(game);
+      if (now - lastUI > 100) {
+        ui();
+        mini(game);
+        lastUI = now;
+      }
       notices = notices.filter((n) => n.until > now);
       const signature = notices.map((n) => n.text).join("|");
       if ($("notices").dataset.key !== signature) {
@@ -1388,7 +1706,7 @@
   };
   menuState();
   A.promise.then(() => {
-    maps();
+    menuState();
     armoryKey = "";
     if (!$("armory").hidden) armory();
     if (inGame) {

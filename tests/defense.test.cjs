@@ -84,10 +84,10 @@ test("shared cash is one pool while separate wallets preserve ownership and spli
   assert.equal(g.balance(0), 355);
   assert.equal(g.balance(1), 505);
 });
-test("upgrades increase real damage, rate and range, stop at level four and sell for 70%", () => {
+test("upgrades increase real damage, rate and range, stop at level six and sell for 70%", () => {
   const [g, t] = fixture();
   const start = g.stats(t);
-  for (let i = 0; i < 3; i++) assert.ok(g.upgrade(0, t).ok);
+  for (let i = 0; i < 5; i++) assert.ok(g.upgrade(0, t).ok);
   const end = g.stats(t);
   assert.ok(
     end.damage > start.damage * 5 &&
@@ -222,12 +222,13 @@ test("beacon buffs do not stack and active Rally boosts neighboring towers", () 
   const b2 = g.place(0).tower;
   assert.equal(g.stats(t).damage, buff);
   fight(g);
-  b.level = 2;
+  b.level = 5;
+  g.wave = 8;
   b.abilityReady = 0;
   assert.ok(g.ability(0, b).ok);
   assert.ok(g.stats(t).damage > buff);
 });
-test("all twelve tower abilities have a real effect, require level two and respect cooldowns", () => {
+test("all 108 tower abilities require late upgrades and waves, have effects and respect cooldowns", () => {
   for (const def of TOWERS) {
     const [g, t] = fixture(def.id);
     fight(g);
@@ -235,7 +236,9 @@ test("all twelve tower abilities have a real effect, require level two and respe
     e.hp = e.maxHp = 100000;
     t.abilityReady = 0;
     assert.equal(g.ability(0, t).ok, false, def.id + " level gate");
-    t.level = 2;
+    t.level = def.abilityLevel;
+    assert.equal(g.ability(0, t).ok, false, def.id + " wave gate");
+    g.wave = def.abilityWave;
     const before = {
       cash: g.cash,
       hp: e.hp,

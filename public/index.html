@@ -11,16 +11,23 @@
     <canvas id="arena" aria-label="Grid Defense battlefield"></canvas>
     <main id="menu" class="screen">
       <div class="menu-wrap">
-        <div class="eyebrow"><i></i> LOCAL CO-OP TOWER DEFENSE</div>
+        <div class="eyebrow"><i></i> DEFENSE LOBBY · LOCAL CO-OP</div>
         <h1>
           GRID<br /><span>DEFENSE<span class="dot">.</span></span>
         </h1>
-        <p class="intro">Your towers. Your strategy.</p>
+        <p class="intro">Build your loadout. Hold the line.</p>
         <p class="description">
           Five tower slots each. Build on the grid,<br />upgrade your defenses
           and protect the base.
         </p>
+        <div class="lobby-section-title">
+          <span>BATTLEFIELD</span
+          ><button id="reroll-map" class="text-button">↻ NEW LAYOUT</button>
+        </div>
         <div id="map-options" class="map-options"></div>
+        <p id="layout-info" class="layout-info"></p>
+        <div id="game-modes" class="game-modes"></div>
+        <p id="mode-description" class="layout-info"></p>
         <div class="run-options">
           <div class="segmented">
             <button id="mode-coop" class="selected">2 PLAYERS</button
@@ -42,7 +49,7 @@
           CONTINUE DEFENSE <span>→</span></button
         ><button id="play" class="primary">START DEFENSE <span>→</span></button
         ><button id="armory-open" class="armory-button">
-          TOWER ARMORY <span id="menu-coins">250 COINS EACH</span>
+          EQUIP TOWERS <span id="menu-coins">250 COINS EACH</span>
         </button>
         <div class="menu-footer">
           <button id="settings-open">SETTINGS</button
@@ -51,6 +58,8 @@
         </div>
       </div>
       <aside class="side-note">
+        <span class="eyebrow">YOUR LOADOUTS</span>
+        <div id="lobby-loadouts"></div>
         <span class="eyebrow">BUILDERS</span>
         <div>
           <b>P1</b>
@@ -71,7 +80,7 @@
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>3 MAPS · 12 TOWER TYPES · 20 WAVES + ENDLESS</footer>
+        <footer>108 TOWERS · 4 MODES · RANDOMIZED MAPS</footer>
       </aside>
       <footer class="menu-caption">
         <span>SHARED KEYBOARD · 1–2 PLAYERS</span
@@ -108,6 +117,7 @@
         <span id="boss-name">RUST COLOSSUS</span
         ><small id="boss-phase">PHASE 1</small><i><b id="boss-fill"></b></i>
       </div>
+      <div id="ability-rails" aria-label="Remote tower abilities"></div>
       <aside id="inspector">
         <div class="inspect-top">
           <span id="inspect-owner">PLAYER 1 · BUILD</span
@@ -129,11 +139,12 @@
           <span id="upgrade-label">UPGRADE · $120</span
           ><kbd id="upgrade-key">R</kbd>
         </button>
+        <div id="upgrade-preview"></div>
         <div id="ability-wrap">
           <button id="ability-button">
             <span
               ><b id="ability-name">RAPID FIRE</b
-              ><small id="ability-state">LEVEL 2 REQUIRED</small></span
+              ><small id="ability-state">LEVEL 5 · WAVE 8</small></span
             ><kbd id="ability-key">F</kbd><i id="ability-fill"></i>
           </button>
           <p id="ability-desc"></p>
@@ -188,6 +199,28 @@
         <p class="small-copy" id="replace-hint">
           Select a slot, then equip a tower below.
         </p>
+        <div class="catalog-filters">
+          <input
+            id="tower-search"
+            type="search"
+            placeholder="Search towers, mechanics, abilities…"
+            aria-label="Search towers"
+          />
+          <select id="rarity-filter" aria-label="Filter rarity">
+            <option value="all">ALL RARITIES</option>
+            <option>common</option>
+            <option>uncommon</option>
+            <option>rare</option>
+            <option>epic</option>
+            <option>legendary</option>
+            <option>mythic</option>
+          </select>
+          <select id="role-filter" aria-label="Filter discipline">
+            <option value="all">ALL DISCIPLINES</option>
+          </select>
+          <label><input id="owned-filter" type="checkbox" /> OWNED ONLY</label>
+        </div>
+        <p id="catalog-count" class="small-copy"></p>
         <div id="tower-catalog"></div>
       </div>
     </section>
@@ -198,8 +231,8 @@
         <button id="resume" class="primary">RESUME <span>→</span></button
         ><button id="pause-settings">SETTINGS</button
         ><label class="setting-check"
-          ><input id="auto-waves" type="checkbox" /> Auto-start waves after 18
-          seconds</label
+          ><input id="auto-waves" type="checkbox" /> Auto-start after
+          preparation</label
         ><button id="save-exit" class="quiet">SAVE & RETURN TO MENU</button
         ><small>All progress stays on this computer.</small>
       </div>
@@ -242,13 +275,13 @@
         <div class="control-guide">
           <p>
             <b>PLAYER 1</b><br />WASD · Move<br />1–5 · Choose tower<br />E ·
-            Place / inspect<br />R · Upgrade<br />F · Ability<br />X · Hold to
-            sell<br />T · Target priority
+            Place / inspect<br />R · Upgrade<br />F · Remote ability<br />X ·
+            Hold to sell<br />T · Target priority
           </p>
           <p>
             <b>PLAYER 2</b><br />Arrows · Move<br />6–0 / Numpad 1–5 · Tower<br />Enter
-            · Place / inspect<br />Right Shift · Upgrade<br />/ · Ability<br />Backspace
-            · Hold to sell<br />Numpad decimal · Priority
+            · Place / inspect<br />Right Shift · Upgrade<br />/ · Remote
+            ability<br />Backspace · Hold to sell<br />Numpad decimal · Priority
           </p>
         </div>
         <small
@@ -280,11 +313,12 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 3.0</span>
+        <span class="version">GRID DEFENSE · 4.0</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
     <!-- EMBEDDED_ASSETS -->
+    <script defer src="catalog.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="art.js"></script>

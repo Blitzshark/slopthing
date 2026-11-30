@@ -1,6 +1,6 @@
 # Grid Defense — offline tower defense
 
-Build a defense alone or together on one keyboard. No Railway, account, internet connection or software installation is needed to play.
+Build a defense alone or together on one keyboard. Assemble five-slot loadouts from 108 towers, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
 
 1. Download this repository as a ZIP from GitHub (**Code → Download ZIP**).
 2. Extract the ZIP.
@@ -10,15 +10,15 @@ Build a defense alone or together on one keyboard. No Railway, account, internet
 
 ## Controls
 
-| Action                       | Player 1 | Player 2          |
-| ---------------------------- | -------- | ----------------- |
-| Move builder on grid         | WASD     | Arrow keys        |
-| Select tower slot            | 1–5      | 6–0 or Numpad 1–5 |
-| Place tower                  | E        | Enter             |
-| Upgrade selected tower       | R        | Right Shift       |
-| Use selected tower's ability | F        | /                 |
-| Cycle targeting priority     | T        | Numpad Decimal    |
-| Sell selected tower          | Hold X   | Hold Backspace    |
+| Action                     | Player 1 | Player 2          |
+| -------------------------- | -------- | ----------------- |
+| Move builder on grid       | WASD     | Arrow keys        |
+| Select tower slot          | 1–5      | 6–0 or Numpad 1–5 |
+| Place tower                | E        | Enter             |
+| Upgrade selected tower     | R        | Right Shift       |
+| Use a ready remote ability | F        | /                 |
+| Cycle targeting priority   | T        | Numpad Decimal    |
+| Sell selected tower        | Hold X   | Hold Backspace    |
 
 **Space** starts the next wave. Hold **Tab** to see the whole map, scroll to zoom, and use **Escape** to pause. Click a grid cell to move the active builder there; double-click empty land to build. The tower inspector also provides mouse controls for upgrades, abilities, targeting and selling. Clicking a player's hotbar selects that player.
 
@@ -26,19 +26,30 @@ Both builders move independently. The camera follows them and zooms to keep them
 
 ## Towers, money and unlocks
 
-Each player equips **five tower types** in the armory before a defense. You can place multiple copies: up to 18 towers per player, including at most three farms. Towers must be built on unoccupied land, off the enemy road and water.
+Each player equips **five tower types** in the armory before a defense. You can place multiple copies: up to 18 towers per player, including at most three economy towers (Farm or Industry). Towers must be built on unoccupied land, off the enemy road and water.
 
 Choose **shared cash** for one team wallet, or separate cash for personal wallets. Enemy rewards are split evenly in separate mode, so the player who lands the final hit does not take all the money. Farms pay their owner. Shared cash lets either player upgrade and activate a teammate's towers; selling remains owner-only.
 
-Match cash buys towers and upgrades. Permanent **coins** unlock tower types in each player's armory. Both players start with 250 coins and the Scout, Cannon, Freezer, Tesla and Farm unlocked. Completing waves earns more coins. Unlock Sniper, Flamethrower, Mortar, Beacon, Railgun, Drone Bay and Prism to expand your loadouts.
+The lobby shows each player's five equipped towers, coins and collection progress. Open **Equip Towers** to choose a replacement slot, then search or filter the armory by rarity, discipline or ownership. Match cash buys towers and upgrades. Permanent **coins** unlock tower types in each player's armory. Both players start with 250 coins and the Scout, Cannon, Freezer, Tesla and Farm unlocked. Completing waves earns more coins. The roster has 108 designs: the original 12 plus 96 across burst fire, multishot, ricochets, venom, cryo, seismic, lasers, gravity, traps, squadrons, support, industry, curses, execution, orbital and siege disciplines. Six rarities culminate in 16 mythics, including Singularity, Dragon Roost, Seraph, Orrery and Titan Forge. Unlocks are direct coin purchases.
 
-Every tower has four levels and a distinct ability unlocked at level two. Examples include rapid fire, bombardment, deep freeze, chain overload, a burning firewall, an armor-piercing lance and an airstrike. Abilities have cooldowns and can be used during combat. Loadouts stay locked until the defense ends.
+Every tower now has **six levels**, from Deployed to Mastery. Damage progresses from 1× to 1.65×, 3.2×, 5.2×, 9× and 16× base damage, with faster fire, longer range and larger upgrade costs. Specialist upgrades add mechanics such as a second firing lane, extra bounces, wider explosions, longer poison or additional drones. The inspector previews the next upgrade's cost, stats and mechanic before you pay.
+
+Ordinary abilities require **level 5 and wave 8**; mythic abilities require **level 6 and wave 12**. Unlocked abilities automatically appear in their owner's side panel. Click an ability there to activate a ready tower of that type without moving your builder. Multiple copies are grouped with a ready count and cooldown. **F** (P1) and **/** (P2) activate a ready owned ability, preferring the selected tower when available. Abilities retain each tower's attack range; remote control does not grant unlimited range. Cooldowns, disruption and once-per-wave harvest limits still apply. Loadouts stay locked until the defense ends.
 
 ## Maps and waves
 
-Three maps increase in size: **Pine Ridge** (28 × 18), **Split Quarry** (34 × 22) and **Frost Frontier** (38 × 24). The larger maps have two routes that merge near the base. Choose Relaxed, Standard or Veteran difficulty.
+Three biomes generate new seeded maps for each defense: **Pine Ridge** (40 × 28), **Split Quarry** (46 × 32) and **Frost Frontier** (52 × 36). Routes include switchbacks, loops, crossroads and double loops, with branching entrances on larger maps. **New Layout** rerolls the lobby preview before you commit. Roads stay continuous and buildable land is kept around the routes. Saving and continuing preserves the exact generated map.
 
-Waves introduce fast runners, armored vehicles, shield carriers, healers, splitting enemies, tower disruptors and aircraft. Different bosses appear every five waves and change behavior as their health drops. Survive 20 waves to win, then continue into endless waves if you want. Preparation is manual by default; optional automatic waves leave 18 seconds between clears.
+Choose a game mode as well as Relaxed, Standard or Veteran difficulty:
+
+| Mode       | Rules                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| Defense    | 20 escalating waves; a boss every five waves.                                              |
+| Rush       | 15 waves with faster enemies, tighter spawn intervals, extra cash and shorter preparation. |
+| Boss Siege | 12 waves with elite escorts and a boss every second wave.                                  |
+| Endurance  | Unlimited waves with increasing difficulty.                                                |
+
+Enemies include runners, armored vehicles, shield carriers, medics, splitters, disruptors and aircraft. Bosses change behavior as their health drops. Poison, burns, armor stripping, curses, freezing, knockback, traps, bounties and support effects change how towers interact. Bosses resist displacement, executions and long stuns. Preparation is manual by default; optional automatic waves leave 18 seconds between clears, or 10 seconds in Rush. Winning a finite mode also lets you continue into endless waves.
 
 Runs save locally when paused, between waves, when leaving the page, and through **Save & Return to Menu**. Continue restores the map, towers, wallets, enemies, projectiles and cooldowns. Coins and each player's equipped loadout are also saved. Browser storage must be available for saving; gameplay itself does not require storage.
 

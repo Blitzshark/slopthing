@@ -26,6 +26,39 @@
       plant: "/assets/sprites/plant.png",
       gem: "/assets/sprites/gem.png",
       cash: "/assets/sprites/cash.png",
+      tdGrass: "/assets/sprites/tdGrass.png",
+      tdGrassPlain: "/assets/sprites/tdGrassPlain.png",
+      tdDirt: "/assets/sprites/tdDirt.png",
+      tdSand: "/assets/sprites/tdSand.png",
+      tdStone: "/assets/sprites/tdStone.png",
+      tdWater: "/assets/sprites/tdWater.png",
+      tdPlate: "/assets/sprites/tdPlate.png",
+      tdHex: "/assets/sprites/tdHex.png",
+      tdSquare: "/assets/sprites/tdSquare.png",
+      tdDiamond: "/assets/sprites/tdDiamond.png",
+      tdScout: "/assets/sprites/tdScout.png",
+      tdCannon: "/assets/sprites/tdCannon.png",
+      tdFreezer: "/assets/sprites/tdFreezer.png",
+      tdTesla: "/assets/sprites/tdTesla.png",
+      tdSniper: "/assets/sprites/tdSniper.png",
+      tdMortar: "/assets/sprites/tdMortar.png",
+      tdFlame: "/assets/sprites/tdFlame.png",
+      tdRail: "/assets/sprites/tdRail.png",
+      tdPlant: "/assets/sprites/tdPlant.png",
+      tdBeacon: "/assets/sprites/tdBeacon.png",
+      tdTank: "/assets/sprites/tdTank.png",
+      tdRunner: "/assets/sprites/tdRunner.png",
+      tdArmor: "/assets/sprites/tdArmor.png",
+      tdSplitter: "/assets/sprites/tdSplitter.png",
+      tdPlane: "/assets/sprites/tdPlane.png",
+      tdJet: "/assets/sprites/tdJet.png",
+      tdRocket: "/assets/sprites/tdRocket.png",
+      tdFire: "/assets/sprites/tdFire.png",
+      tdRock: "/assets/sprites/tdRock.png",
+      tdTree: "/assets/sprites/tdTree.png",
+      tdBase: "/assets/sprites/tdBase.png",
+      tdTruck: "/assets/sprites/tdTruck.png",
+      tdCoin: "/assets/sprites/tdCoin.png",
     },
     sounds: {
       pickup: "/assets/audio/pickup.ogg",
@@ -39,8 +72,10 @@
     license: "CC0 1.0",
     source: "https://github.com/ETdoFresh/kenney.nl",
     sourceCommit: "45df48c4d45f8716216b1a9e22df0b69cd9f5932",
+    towerDefenseSource:
+      "https://github.com/ETdoFresh/kenney.nl/tree/45df48c4d45f8716216b1a9e22df0b69cd9f5932/tower-defense-top-down",
   };
-  const embedded = root.LAST_LIGHT_EMBEDDED;
+  const embedded = root.GRID_DEFENSE_EMBEDDED;
   const base = embedded
     ? null
     : new URL(".", document.currentScript.src || document.baseURI);
@@ -77,5 +112,5 @@
     assets.ready = true;
     return assets;
   });
-  root.LastLightAssets = assets;
+  root.GridAssets = assets;
 })(globalThis);

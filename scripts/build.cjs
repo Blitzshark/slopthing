@@ -36,7 +36,7 @@ function build() {
   );
   html = html.replace(
     "<!-- EMBEDDED_ASSETS -->",
-    "<script>globalThis.LAST_LIGHT_EMBEDDED=" +
+    "<script>globalThis.GRID_DEFENSE_EMBEDDED=" +
       JSON.stringify(embedded) +
       ";</script>",
   );

@@ -1,124 +1,144 @@
 (function (root) {
   "use strict";
-  const { Game, W, H, DT, MAPS, UPGRADES, clamp } = root.LastLight,
-    assets = root.LastLightAssets,
+  const {
+      Game,
+      CELL: C,
+      DT,
+      MAPS,
+      TOWERS,
+      DEF,
+      STARTERS,
+      ENEMIES,
+      clamp,
+      water,
+      wavePlan,
+      freshProfile,
+    } = root.GridDefense,
+    A = root.GridAssets,
     $ = (id) => document.getElementById(id),
     canvas = $("arena"),
     ctx = canvas.getContext("2d"),
-    art = root.createLastLightArt(ctx),
-    SAVE = "last-light-run-v2",
-    PREF = "last-light-prefs-v2";
-  const DEFAULT = {
-    p1up: "KeyW",
-    p1down: "KeyS",
-    p1left: "KeyA",
-    p1right: "KeyD",
-    p1dash: "Space",
-    p2up: "ArrowUp",
-    p2down: "ArrowDown",
-    p2left: "ArrowLeft",
-    p2right: "ArrowRight",
-    p2dash: "Enter",
-  };
+    art = root.GridArt.create(ctx),
+    STORE = "grid-defense-prefs-v3",
+    SAVE = "grid-defense-run-v3";
   let prefs = {};
   try {
-    const p = JSON.parse(localStorage.getItem(PREF) || "{}");
+    const p = JSON.parse(localStorage.getItem(STORE) || "{}");
     if (p && typeof p === "object") prefs = p;
   } catch {}
-  let binds = Object.fromEntries(
-      Object.entries(DEFAULT).map(([id, key]) => [
-        id,
-        typeof prefs.binds?.[id] === "string" ? prefs.binds[id] : key,
-      ]),
-    ),
+  function profile(old) {
+    const p = freshProfile();
+    if (!old || typeof old !== "object") return p;
+    p.coins = Number.isFinite(old.coins)
+      ? Math.max(0, Math.floor(old.coins))
+      : 250;
+    p.unlocked = [
+      ...new Set(
+        [
+          ...STARTERS,
+          ...(Array.isArray(old.unlocked) ? old.unlocked : []),
+        ].filter((k) => DEF[k]),
+      ),
+    ];
+    p.loadout = [
+      ...new Set(
+        (Array.isArray(old.loadout) ? old.loadout : STARTERS).filter((k) =>
+          p.unlocked.includes(k),
+        ),
+      ),
+    ].slice(0, 5);
+    for (const key of STARTERS)
+      if (p.loadout.length < 5 && !p.loadout.includes(key)) p.loadout.push(key);
+    return p;
+  }
+  prefs.profiles = [profile(prefs.profiles?.[0]), profile(prefs.profiles?.[1])];
+  prefs.claimed =
+    prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
+  let count = prefs.count === 1 ? 1 : 2,
+    mapIndex = clamp(prefs.map || 0, 0, 2),
     game = null,
     inGame = false,
     paused = false,
     suspended = document.hidden,
-    waiting = null,
+    active = 0,
     held = new Set(),
-    latches = [false, false],
+    nextMove = [0, 0],
+    sellHold = [null, null],
+    armoryPlayer = 0,
+    armorySlot = 4,
     effects = [],
-    trails = [],
+    notices = [],
     previous = performance.now(),
-    accumulator = 0,
-    selection = [0, 0],
-    draftSignature = "",
-    phaseSignature = "",
-    settingsWasPause = false,
+    acc = 0,
+    uiKey = "",
+    inspectKey = "",
+    armoryKey = "",
+    phaseKey = "",
     toastUntil = 0,
     lastShot = 0,
+    settingsWasPause = false,
     recorded = false;
-  const camera = { x: 900, y: 475, zoom: 1 },
-    sounds = new Map(),
-    icons = {
-      damage: "DMG",
-      rate: "RPM",
-      pierce: "AP",
-      speed: "SPD",
-      health: "HP",
-      regen: "KIT",
-      magnet: "MAG",
-      dash: "DASH",
-      shield: "DEF",
-      drone: "BOT",
-      chain: "ARC",
-      blast: "AOE",
-      repair: "+",
-    };
-  const label = (k) =>
-    ({
-      Space: "SPACE",
-      Enter: "ENTER",
-      ArrowUp: "↑",
-      ArrowDown: "↓",
-      ArrowLeft: "←",
-      ArrowRight: "→",
-      ShiftRight: "RSHIFT",
-      ShiftLeft: "LSHIFT",
-      ControlRight: "RCTRL",
-    })[k] || k.replace("Key", "").replace("Digit", "");
-  const clock = (t) =>
-    `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  const camera = {
+      x: MAPS[0].w * 0.63,
+      y: MAPS[0].h * 0.48,
+      z: 1,
+      desired: 0.92,
+    },
+    soundPools = new Map(),
+    money = (n) => "$" + Math.floor(n).toLocaleString("en-US"),
+    clock = (t) =>
+      `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   $("sound").checked = prefs.sound !== false;
   $("low-effects").checked = !!prefs.low;
+  $("shared-cash").checked = prefs.shared !== false;
+  $("auto-waves").checked = !!prefs.auto;
   $("difficulty").value = ["relaxed", "standard", "veteran"].includes(
     prefs.difficulty,
   )
     ? prefs.difficulty
     : "standard";
-  function toast(t) {
-    $("toast").textContent = t;
-    toastUntil = performance.now() + 3000;
-  }
   function savePrefs() {
     prefs = {
       ...prefs,
-      binds,
+      count,
+      map: mapIndex,
+      shared: $("shared-cash").checked,
+      auto: $("auto-waves").checked,
       sound: $("sound").checked,
       low: $("low-effects").checked,
       difficulty: $("difficulty").value,
     };
     try {
-      localStorage.setItem(PREF, JSON.stringify(prefs));
+      localStorage.setItem(STORE, JSON.stringify(prefs));
     } catch {}
   }
-  function sound(name, volume = 0.16) {
-    if (!$("sound").checked || !assets.sounds[name]) return;
-    let pool = sounds.get(name);
+  function toast(text) {
+    $("toast").textContent = text;
+    toastUntil = performance.now() + 2800;
+  }
+  function sound(name, volume = 0.15) {
+    if (!$("sound").checked || !A.sounds[name]) return;
+    let pool = soundPools.get(name);
     if (!pool) {
       pool = Array.from({ length: 3 }, () => {
-        const audio = new Audio(assets.sounds[name]);
-        audio.preload = "auto";
-        return audio;
+        const a = new Audio(A.sounds[name]);
+        a.preload = "auto";
+        return a;
       });
-      sounds.set(name, pool);
+      soundPools.set(name, pool);
     }
-    const audio = pool.find((a) => a.paused || a.ended);
-    if (audio) {
-      audio.volume = volume;
-      audio.currentTime = 0;
-      audio.play().catch(() => {});
+    const a = pool.find((a) => a.paused || a.ended);
+    if (a) {
+      a.volume = volume;
+      a.currentTime = 0;
+      a.play().catch(() => {});
+    }
+  }
+  function readRun() {
+    try {
+      return Game.restore(JSON.parse(localStorage.getItem(SAVE) || "null"));
+    } catch {
+      return null;
     }
   }
   function saveRun() {
@@ -130,102 +150,183 @@
       return false;
     }
   }
-  function readRun() {
-    try {
-      const data = JSON.parse(localStorage.getItem(SAVE) || "null");
-      return Game.restore(data);
-    } catch {
-      return null;
+  function clearInput() {
+    held.clear();
+    sellHold = [null, null];
+    nextMove = [0, 0];
+  }
+  function towerIcon(canvas, kind, level = 1) {
+    const c = canvas.getContext("2d");
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    root.GridArt.icon(
+      c,
+      canvas.width / 2,
+      canvas.height / 2,
+      kind,
+      canvas.width * 0.78,
+      level,
+      -Math.PI / 2,
+      0,
+    );
+  }
+  function maps() {
+    const root = $("map-options");
+    root.replaceChildren();
+    for (let i = 0; i < MAPS.length; i++) {
+      const b = document.createElement("button"),
+        preview = document.createElement("canvas"),
+        name = document.createElement("b"),
+        size = document.createElement("small");
+      b.className = "map-card" + (mapIndex === i ? " selected" : "");
+      preview.width = 180;
+      preview.height = 96;
+      art.preview(preview, i);
+      name.textContent = MAPS[i].name;
+      size.textContent = MAPS[i].cols + " × " + MAPS[i].rows;
+      b.append(preview, name, size);
+      b.onclick = () => {
+        mapIndex = i;
+        savePrefs();
+        maps();
+      };
+      root.append(b);
     }
   }
   function menuState() {
+    $("mode-coop").classList.toggle("selected", count === 2);
+    $("mode-solo").classList.toggle("selected", count === 1);
+    $("menu-coins").textContent =
+      "P1 " +
+      prefs.profiles[0].coins +
+      " · P2 " +
+      prefs.profiles[1].coins +
+      " COINS";
+    $("best").textContent = prefs.best
+      ? "BEST WAVE " + prefs.best
+      : "BEST WAVE —";
     const saved = readRun();
     $("continue").hidden = !saved || saved.phase === "over";
-    if (saved && saved.phase !== "over")
-      $("continue").firstChild.textContent = `CONTINUE · WAVE ${saved.wave} `;
-    $("best").textContent = prefs.bestWave
-      ? `BEST WAVE ${String(prefs.bestWave).padStart(2, "0")}`
-      : "BEST WAVE —";
-    $("coop").firstChild.textContent = saved
-      ? "NEW CO-OP RUN "
-      : "PLAY TOGETHER ";
+    if (saved)
+      $("continue").firstChild.textContent =
+        "CONTINUE · WAVE " +
+        (saved.phase === "build" ? saved.wave + 1 : saved.wave) +
+        " ";
+    maps();
   }
-  function clearInput() {
-    held.clear();
-    latches = [false, false];
-  }
-  function begin(count, existing = null) {
-    clearInput();
+  $("mode-coop").onclick = () => {
+    count = 2;
+    savePrefs();
+    menuState();
+  };
+  $("mode-solo").onclick = () => {
+    count = 1;
+    savePrefs();
+    menuState();
+  };
+  $("difficulty").onchange = savePrefs;
+  $("shared-cash").onchange = savePrefs;
+  function start(existing = null) {
     game =
       existing ||
-      new Game({ count, difficulty: $("difficulty").value, seed: Date.now() });
+      new Game({
+        count,
+        map: mapIndex,
+        shared: $("shared-cash").checked,
+        difficulty: $("difficulty").value,
+        auto: $("auto-waves").checked,
+        loadouts: prefs.profiles.map((p) => p.loadout),
+      });
     inGame = true;
     paused = false;
+    active = 0;
     recorded = false;
-    selection = [0, 0];
     effects = [];
-    trails = [];
-    draftSignature = phaseSignature = "";
-    accumulator = 0;
+    notices = [];
+    uiKey = inspectKey = phaseKey = "";
+    clearInput();
+    acc = 0;
     previous = performance.now();
-    camera.x = W / 2;
-    camera.y = H / 2;
-    camera.zoom = 1;
-    for (const id of ["menu", "over", "pause", "settings", "credits"])
+    camera.x = game.players[0].x;
+    camera.y = game.players[0].y;
+    camera.desired = 0.92;
+    camera.z = 0.9;
+    for (const id of [
+      "menu",
+      "result",
+      "pause",
+      "settings",
+      "armory",
+      "credits",
+    ])
       $(id).hidden = true;
     $("hud").hidden = false;
-    $("p2-hud").hidden = game.count === 1;
+    $("p2-wallet").hidden = game.count === 1;
+    $("auto-waves").checked = game.auto;
+    buildHotbars();
     savePrefs();
     saveRun();
     sound("click");
     ui();
   }
-  $("coop").onclick = () => begin(2);
-  $("solo").onclick = () => begin(1);
+  $("play").onclick = () => start();
   $("continue").onclick = () => {
     const saved = readRun();
-    if (saved) begin(saved.count, saved);
+    if (saved) start(saved);
     else {
+      toast("No saved defense found.");
       menuState();
-      toast("No saved run was found.");
     }
   };
+  $("again").onclick = () => start();
   function menu() {
     saveRun();
     inGame = false;
     paused = false;
     clearInput();
-    for (const id of ["hud", "pause", "upgrades", "over", "settings"])
+    for (const id of ["hud", "pause", "result", "settings"])
       $(id).hidden = true;
     $("menu").hidden = false;
     menuState();
   }
+  $("save-exit").onclick = () => {
+    if (!saveRun())
+      toast("Browser storage is unavailable; this defense cannot be saved.");
+    menu();
+  };
+  $("result-menu").onclick = () => {
+    game = null;
+    menu();
+  };
+  $("endless").onclick = () => {
+    if (game.continueEndless()) {
+      recorded = false;
+      phaseKey = "";
+      $("result").hidden = true;
+      $("hud").hidden = false;
+      saveRun();
+      ui();
+    }
+  };
   function pause() {
-    if (!inGame || game.phase === "over" || !$("settings").hidden) return;
+    if (
+      !inGame ||
+      ["won", "over"].includes(game.phase) ||
+      !$("settings").hidden
+    )
+      return;
     paused = !paused;
     clearInput();
     $("pause").hidden = !paused;
     if (paused) saveRun();
+    acc = 0;
     previous = performance.now();
-    accumulator = 0;
   }
-  $("pause-button").onclick = pause;
+  $("pause-open").onclick = pause;
   $("resume").onclick = pause;
-  $("save-exit").onclick = () => {
-    if (!saveRun())
-      toast("Browser storage is unavailable; this run cannot be saved.");
-    menu();
-  };
-  $("over-menu").onclick = () => {
-    game = null;
-    menu();
-  };
-  $("again").onclick = () => begin(game?.count || 2);
   function settings() {
     if (!$("settings").hidden) {
       $("settings").hidden = true;
       paused = settingsWasPause;
-      waiting = null;
       clearInput();
       return;
     }
@@ -233,141 +334,228 @@
     paused = true;
     clearInput();
     $("settings").hidden = false;
-    renderBinds();
   }
-  for (const id of [
-    "menu-settings",
-    "pause-settings",
-    "draft-settings",
-    "settings-close",
-  ])
+  for (const id of ["settings-open", "pause-settings", "settings-close"])
     $(id).onclick = settings;
   $("sound").onchange = () => {
     savePrefs();
     if (!$("sound").checked)
-      for (const pool of sounds.values()) for (const a of pool) a.pause();
+      for (const pool of soundPools.values()) for (const a of pool) a.pause();
   };
   $("low-effects").onchange = savePrefs;
-  $("difficulty").onchange = savePrefs;
-  $("reset-binds").onclick = () => {
-    binds = { ...DEFAULT };
+  $("auto-waves").onchange = () => {
+    if (game) game.auto = $("auto-waves").checked;
     savePrefs();
-    renderBinds();
+    saveRun();
   };
-  $("fullscreen").onclick = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else
-      document.documentElement
-        .requestFullscreen?.()
-        .catch(() => toast("Fullscreen is unavailable in this window."));
-  };
+  $("fullscreen").onclick = () =>
+    document.fullscreenElement
+      ? document.exitFullscreen?.()
+      : document.documentElement
+          .requestFullscreen?.()
+          .catch(() => toast("Fullscreen is unavailable here."));
   $("credits-open").onclick = () => ($("credits").hidden = false);
   $("credits-close").onclick = () => ($("credits").hidden = true);
-  function hints() {
-    $("p1-move-hint").textContent = ["up", "left", "down", "right"]
-      .map((k) => label(binds["p1" + k]))
-      .join(" ");
-    $("p2-move-hint").textContent = ["up", "left", "down", "right"].every(
-      (k) => binds["p2" + k] === DEFAULT["p2" + k],
-    )
-      ? "ARROW KEYS"
-      : ["up", "left", "down", "right"]
-          .map((k) => label(binds["p2" + k]))
-          .join(" ");
-    $("p1-dash-hint").textContent = label(binds.p1dash) + " TO DASH";
-    $("p2-dash-hint").textContent =
-      (binds.p2dash === "Enter" ? "ENTER / RSHIFT" : label(binds.p2dash)) +
-      " TO DASH";
+  function showArmory() {
+    $("armory").hidden = false;
+    armoryKey = "";
+    armory();
   }
-  function renderBinds() {
-    hints();
-    const target = $("bindings");
-    target.replaceChildren();
-    for (let id = 0; id < 2; id++) {
-      const column = document.createElement("section"),
-        title = document.createElement("h4");
-      column.className = "bind-column";
-      title.textContent = "PLAYER " + (id + 1);
-      column.append(title);
-      for (const [action, text] of Object.entries({
-        up: "Up",
-        down: "Down",
-        left: "Left",
-        right: "Right",
-        dash: "Dash",
-      })) {
-        const k = "p" + (id + 1) + action,
-          row = document.createElement("div"),
-          span = document.createElement("span"),
-          b = document.createElement("button");
-        row.className = "binding";
-        span.textContent = text;
-        b.textContent = waiting === k ? "PRESS KEY" : label(binds[k]);
-        b.className = waiting === k ? "waiting" : "";
-        b.onclick = () => {
-          waiting = k;
-          renderBinds();
-        };
-        row.append(span, b);
-        column.append(row);
-      }
-      target.append(column);
+  $("armory-open").onclick = showArmory;
+  $("armory-close").onclick = () => {
+    $("armory").hidden = true;
+    menuState();
+  };
+  $("armory-p1").onclick = () => {
+    armoryPlayer = 0;
+    armoryKey = "";
+    armory();
+  };
+  $("armory-p2").onclick = () => {
+    armoryPlayer = 1;
+    armoryKey = "";
+    armory();
+  };
+  function armory() {
+    const p = prefs.profiles[armoryPlayer],
+      key =
+        armoryPlayer +
+        ":" +
+        armorySlot +
+        ":" +
+        p.coins +
+        ":" +
+        p.loadout.join(",") +
+        ":" +
+        p.unlocked.join(",") +
+        ":" +
+        A.ready;
+    if (armoryKey === key) return;
+    armoryKey = key;
+    $("armory-p1").classList.toggle("selected", armoryPlayer === 0);
+    $("armory-p2").classList.toggle("selected", armoryPlayer === 1);
+    $("armory-coins").textContent = p.coins + " COINS";
+    $("replace-hint").textContent =
+      "Equipping replaces slot " +
+      (armorySlot + 1) +
+      ". Match loadouts are locked when a defense starts.";
+    const slots = $("loadout-slots");
+    slots.replaceChildren();
+    p.loadout.forEach((kind, i) => {
+      const b = document.createElement("button"),
+        icon = document.createElement("canvas"),
+        name = document.createElement("span"),
+        num = document.createElement("small");
+      b.className = "loadout-slot" + (i === armorySlot ? " selected" : "");
+      icon.width = 50;
+      icon.height = 50;
+      towerIcon(icon, kind);
+      name.textContent = DEF[kind].name;
+      num.textContent = "SLOT " + (i + 1);
+      name.append(num);
+      b.append(icon, name);
+      b.onclick = () => {
+        armorySlot = i;
+        armoryKey = "";
+        armory();
+      };
+      slots.append(b);
+    });
+    const catalog = $("tower-catalog");
+    catalog.replaceChildren();
+    for (const d of TOWERS) {
+      const unlocked = p.unlocked.includes(d.id),
+        equipped = p.loadout.includes(d.id),
+        card = document.createElement("article"),
+        head = document.createElement("div"),
+        icon = document.createElement("canvas"),
+        copy = document.createElement("div"),
+        name = document.createElement("h3"),
+        tag = document.createElement("span"),
+        desc = document.createElement("p"),
+        ability = document.createElement("small"),
+        button = document.createElement("button");
+      card.className =
+        "catalog-card" +
+        (!unlocked ? " locked" : "") +
+        (equipped ? " equipped" : "");
+      head.className = "catalog-head";
+      icon.width = 64;
+      icon.height = 64;
+      towerIcon(icon, d.id, 2);
+      name.textContent = d.name;
+      tag.textContent = d.tag + " · " + money(d.price) + " IN MATCH";
+      copy.append(name, tag);
+      head.append(icon, copy);
+      desc.textContent = d.desc;
+      ability.textContent = "ABILITY · " + d.ability;
+      button.textContent = equipped
+        ? "EQUIPPED"
+        : unlocked
+          ? "EQUIP IN SLOT " + (armorySlot + 1)
+          : "UNLOCK · " + d.unlock + " COINS";
+      button.className = unlocked ? "" : "unlock";
+      button.disabled = equipped || (!unlocked && p.coins < d.unlock);
+      button.onclick = () => {
+        if (!p.unlocked.includes(d.id)) {
+          if (p.coins < d.unlock) return;
+          p.coins -= d.unlock;
+          p.unlocked.push(d.id);
+          sound("bank");
+        }
+        if (!p.loadout.includes(d.id)) p.loadout[armorySlot] = d.id;
+        savePrefs();
+        armoryKey = "";
+        armory();
+      };
+      card.append(head, desc, ability, button);
+      catalog.append(card);
     }
   }
-  function bind(code) {
-    const other = Object.keys(binds).find(
-      (k) => k !== waiting && binds[k] === code,
-    );
-    if (other) binds[other] = binds[waiting];
-    binds[waiting] = code;
-    waiting = null;
-    savePrefs();
-    renderBinds();
-  }
-  function choose(id) {
-    if (!game || game.phase !== "upgrade") return;
-    game.choose(id, selection[id]);
-    sound("bank", 0.14);
-    draftSignature = "";
+  function resultAction(result) {
+    if (result?.ok) {
+      sound("click");
+      inspectKey = "";
+      saveRun();
+    } else if (result?.reason) toast(result.reason);
     ui();
-    saveRun();
   }
-  function draftKeys(e) {
-    if (game.phase !== "upgrade" || paused || e.repeat) return false;
-    for (let id = 0; id < game.count; id++) {
-      const p = game.players[id];
-      if (p.ready) continue;
-      const prefix = "p" + (id + 1),
-        left = binds[prefix + "left"],
-        right = binds[prefix + "right"],
-        confirm = id === 0 ? "Space" : "Enter";
-      if (e.code === left || e.code === right) {
-        const n = p.cards.length;
-        selection[id] = (selection[id] + (e.code === right ? 1 : -1) + n) % n;
-        draftSignature = "";
-        ui();
-        return true;
-      }
-      if (e.code === confirm) {
-        choose(id);
-        return true;
-      }
-    }
-    return false;
-  }
-  window.addEventListener("keydown", (e) => {
-    if (waiting) {
-      e.preventDefault();
-      if (e.code === "Escape") {
-        waiting = null;
-        renderBinds();
-      } else bind(e.code);
+  function action(id, name) {
+    if (
+      !game ||
+      paused ||
+      suspended ||
+      !["build", "playing"].includes(game.phase)
+    )
       return;
+    active = id;
+    const p = game.players[id];
+    if (!p) return;
+    const t = game.towerAt(p.c, p.r);
+    if (name === "place") {
+      if (t) {
+        inspectKey = "";
+        ui();
+        return;
+      }
+      resultAction(game.place(id));
+    } else if (name === "upgrade") resultAction(game.upgrade(id, t));
+    else if (name === "ability") resultAction(game.ability(id, t));
+    else if (name === "sell") resultAction(game.sell(id, t));
+    else if (name === "priority") {
+      game.setPriority(id, t);
+      inspectKey = "";
+      ui();
+      saveRun();
     }
+  }
+  $("build-button").onclick = () => action(active, "place");
+  $("upgrade-button").onclick = () => action(active, "upgrade");
+  $("ability-button").onclick = () => action(active, "ability");
+  $("sell").onclick = () => action(active, "sell");
+  $("priority").onclick = () => action(active, "priority");
+  $("start-wave").onclick = () => {
+    if (!paused && game.startWave()) {
+      phaseKey = "";
+      saveRun();
+      sound("vault", 0.14);
+      ui();
+    } else toast("Place an attacking tower before starting.");
+  };
+  const MOVE = [
+      { up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD" },
+      {
+        up: "ArrowUp",
+        left: "ArrowLeft",
+        down: "ArrowDown",
+        right: "ArrowRight",
+      },
+    ],
+    ACTIONS = [
+      {
+        place: "KeyE",
+        upgrade: "KeyR",
+        ability: "KeyF",
+        sell: "KeyX",
+        priority: "KeyT",
+      },
+      {
+        place: "Enter",
+        upgrade: "ShiftRight",
+        ability: "Slash",
+        sell: "Backspace",
+        priority: "NumpadDecimal",
+      },
+    ];
+  window.addEventListener("keydown", (e) => {
     if (e.code === "Escape") {
       e.preventDefault();
       if (!$("credits").hidden) {
         $("credits").hidden = true;
+        return;
+      }
+      if (!$("armory").hidden) {
+        $("armory-close").click();
         return;
       }
       if (!$("settings").hidden) {
@@ -377,33 +565,93 @@
       pause();
       return;
     }
-    if (!inGame || !$("settings").hidden || paused) return;
-    if (e.code === "KeyP" && !Object.values(binds).includes(e.code)) {
-      e.preventDefault();
+    if (
+      !inGame ||
+      paused ||
+      !$("settings").hidden ||
+      ["over", "won"].includes(game.phase)
+    )
+      return;
+    const known =
+      e.code === "Tab" ||
+      e.code === "Space" ||
+      e.code === "KeyP" ||
+      MOVE.some((m) => Object.values(m).includes(e.code)) ||
+      ACTIONS.some((a) => Object.values(a).includes(e.code)) ||
+      /^Digit[0-9]$|^Numpad[1-5]$/.test(e.code);
+    if (!known) return;
+    e.preventDefault();
+    held.add(e.code);
+    if (e.repeat) return;
+    if (e.code === "KeyP") {
       pause();
       return;
     }
-    if (draftKeys(e)) {
-      e.preventDefault();
+    if (e.code === "Space") {
+      if (game.phase === "build") $("start-wave").click();
       return;
     }
-    if (game.phase !== "playing") return;
-    if (
-      Object.values(binds).includes(e.code) ||
-      (e.code === "ShiftRight" && binds.p2dash === "Enter")
-    ) {
-      e.preventDefault();
-      held.add(e.code);
-      if (!e.repeat)
-        for (let id = 0; id < game.count; id++)
-          if (
-            e.code === binds["p" + (id + 1) + "dash"] ||
-            (id === 1 && e.code === "ShiftRight" && binds.p2dash === "Enter")
-          )
-            latches[id] = true;
+    for (let id = 0; id < game.count; id++) {
+      if (Object.values(MOVE[id]).includes(e.code)) {
+        active = id;
+        nextMove[id] = 0;
+      }
+      const nums =
+        id === 0
+          ? ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]
+          : ["Digit6", "Digit7", "Digit8", "Digit9", "Digit0"];
+      let slot = nums.indexOf(e.code);
+      if (id === 1 && /^Numpad[1-5]$/.test(e.code))
+        slot = Number(e.code.at(-1)) - 1;
+      if (slot >= 0) {
+        active = id;
+        game.select(id, slot);
+        inspectKey = "";
+        ui();
+      }
+      for (const [name, code] of Object.entries(ACTIONS[id]))
+        if (e.code === code) {
+          if (name === "sell") {
+            sellHold[id] = {
+              start: game.time,
+              cell: game.players[id].c + "," + game.players[id].r,
+              done: false,
+            };
+          } else action(id, name);
+        }
     }
   });
-  window.addEventListener("keyup", (e) => held.delete(e.code));
+  window.addEventListener("keyup", (e) => {
+    held.delete(e.code);
+    for (let id = 0; id < 2; id++)
+      if (e.code === ACTIONS[id].sell) sellHold[id] = null;
+  });
+  function inputs() {
+    for (let id = 0; id < game.count; id++) {
+      const p = game.players[id],
+        m = MOVE[id],
+        x = Number(held.has(m.right)) - Number(held.has(m.left)),
+        y = Number(held.has(m.down)) - Number(held.has(m.up));
+      if ((x || y) && game.time >= nextMove[id]) {
+        game.moveCursor(id, x, y);
+        nextMove[id] = game.time + (x && y ? 0.17 : 0.12);
+        active = id;
+        inspectKey = "";
+      }
+      const sell = sellHold[id];
+      if (sell && held.has(ACTIONS[id].sell) && !sell.done) {
+        const cell = p.c + "," + p.r;
+        if (sell.cell !== cell) {
+          sell.start = game.time;
+          sell.cell = cell;
+        }
+        if (game.time - sell.start > 0.65) {
+          sell.done = true;
+          action(id, "sell");
+        }
+      }
+    }
+  }
   function suspend() {
     suspended = true;
     clearInput();
@@ -413,7 +661,7 @@
     suspended = document.hidden;
     clearInput();
     previous = performance.now();
-    accumulator = 0;
+    acc = 0;
   }
   window.addEventListener("blur", suspend);
   window.addEventListener("focus", focus);
@@ -422,334 +670,603 @@
   );
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
-  function inputs() {
-    return game.players.map((_, i) => {
-      const p = "p" + (i + 1),
-        c = {
-          x:
-            Number(held.has(binds[p + "right"])) -
-            Number(held.has(binds[p + "left"])),
-          y:
-            Number(held.has(binds[p + "down"])) -
-            Number(held.has(binds[p + "up"])),
-          dash: latches[i],
-        };
-      latches[i] = false;
-      return c;
-    });
+  function screenToCell(x, y) {
+    const cx = viewport().cx,
+      cy = viewport().cy;
+    return {
+      c: Math.floor(((x - cx) / camera.z + camera.x) / C),
+      r: Math.floor(((y - cy) / camera.z + camera.y) / C),
+    };
   }
-  function renderDraft() {
-    const signature =
-      game.wave +
-      "|" +
-      game.gems +
-      "|" +
-      game.players
-        .map(
-          (p) =>
-            p.ready +
-            ":" +
-            p.cards.join(",") +
-            ":" +
-            selection[p.id] +
-            ":" +
-            p.rerolled,
-        )
-        .join("|");
-    if (signature === draftSignature) return;
-    draftSignature = signature;
-    $("cleared").textContent =
-      "WAVE " + String(game.wave).padStart(2, "0") + " COMPLETE";
-    $("draft-salvage").textContent = game.gems + " SALVAGE";
-    $("draft-help").textContent =
-      game.count === 1
-        ? label(binds.p1left) +
-          " / " +
-          label(binds.p1right) +
-          " TO SELECT · SPACE TO CONFIRM"
-        : "P1: " +
-          label(binds.p1left) +
-          " / " +
-          label(binds.p1right) +
-          " + SPACE · P2: " +
-          label(binds.p2left) +
-          " / " +
-          label(binds.p2right) +
-          " + ENTER";
-    const root = $("drafts");
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!inGame || paused || !$("settings").hidden) return;
+    const cell = screenToCell(e.clientX, e.clientY);
+    game.setCursor(active, cell.c, cell.r);
+    inspectKey = "";
+    ui();
+  });
+  canvas.addEventListener("dblclick", (e) => {
+    if (inGame && !paused) {
+      const p = game.players[active];
+      if (!game.towerAt(p.c, p.r)) action(active, "place");
+    }
+  });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (inGame && !paused) {
+        e.preventDefault();
+        camera.desired = clamp(
+          camera.desired * (e.deltaY > 0 ? 0.9 : 1.1),
+          0.35,
+          1.5,
+        );
+      }
+    },
+    { passive: false },
+  );
+  $("minimap").onpointerdown = (e) => {
+    if (!game || paused) return;
+    const rect = $("minimap").getBoundingClientRect(),
+      m = MAPS[game.map],
+      s = Math.min(240 / m.w, 150 / m.h),
+      x = ((e.clientX - rect.left) / rect.width) * 240,
+      y = ((e.clientY - rect.top) / rect.height) * 150;
+    game.setCursor(
+      active,
+      Math.floor((x - (240 - m.w * s) / 2) / s / C),
+      Math.floor((y - (150 - m.h * s) / 2) / s / C),
+    );
+    inspectKey = "";
+    ui();
+  };
+  function buildHotbars() {
+    const root = $("hotbars");
     root.classList.toggle("solo", game.count === 1);
     root.replaceChildren();
     for (const p of game.players) {
-      const section = document.createElement("section");
-      section.className =
-        "draft-player" + (p.id === 1 ? " p2" : "") + (p.ready ? " ready" : "");
-      const header = document.createElement("div");
-      header.className = "draft-label";
-      const name = document.createElement("span"),
-        status = document.createElement("small");
-      name.textContent = "PLAYER " + (p.id + 1);
-      status.textContent = p.ready
-        ? "READY · WAITING FOR TEAMMATE"
-        : "CHOOSE ONE UPGRADE";
-      header.append(name, status);
-      section.append(header);
-      const cards = document.createElement("div");
-      cards.className = "cards";
-      p.cards.forEach((id, index) => {
-        const u = UPGRADES.find((u) => u.id === id),
-          b = document.createElement("button");
-        b.className =
-          "upgrade-card" +
-          ((p.ready ? p.choice : selection[p.id]) === index ? " selected" : "");
-        b.disabled = p.ready;
-        const type = document.createElement("span"),
-          icon = document.createElement("span"),
-          title = document.createElement("strong"),
-          desc = document.createElement("span"),
-          level = document.createElement("span");
-        type.className = "kind";
-        type.textContent = u.kind;
-        icon.className = "upgrade-icon";
-        icon.textContent = icons[id];
-        icon.style.color = u.color;
-        title.textContent = u.name;
-        desc.className = "effect";
-        desc.textContent = u.text;
-        level.className = "level";
-        level.textContent =
-          "LEVEL " +
-          ((p.levels[id] || 0) + 1) +
-          (u.max < 100 ? " / " + u.max : "");
-        b.append(type, icon, title, desc, level);
+      const bar = document.createElement("section");
+      bar.className = "hotbar" + (p.id ? " p2" : "");
+      bar.dataset.player = p.id;
+      const header = document.createElement("div"),
+        name = document.createElement("b"),
+        hint = document.createElement("span"),
+        slots = document.createElement("div");
+      header.className = "hotbar-header";
+      name.textContent = "PLAYER " + (p.id + 1) + " · FIVE-SLOT LOADOUT";
+      hint.textContent = p.id
+        ? "ARROWS · ENTER BUILD · SHIFT UPGRADE · / ABILITY"
+        : "WASD · E BUILD · R UPGRADE · F ABILITY";
+      header.append(name, hint);
+      slots.className = "tower-slots";
+      p.loadout.forEach((key, i) => {
+        const b = document.createElement("button"),
+          cap = document.createElement("kbd"),
+          icon = document.createElement("canvas"),
+          title = document.createElement("b"),
+          cost = document.createElement("small");
+        b.className = "tower-slot";
+        b.dataset.slot = i;
+        cap.textContent = p.id ? ["6", "7", "8", "9", "0"][i] : i + 1;
+        icon.width = 56;
+        icon.height = 56;
+        towerIcon(icon, key);
+        title.textContent = DEF[key].name;
+        cost.textContent = money(DEF[key].price);
+        b.append(cap, icon, title, cost);
         b.onclick = () => {
-          selection[p.id] = index;
-          choose(p.id);
-        };
-        cards.append(b);
-      });
-      section.append(cards);
-      const tools = document.createElement("div"),
-        hint = document.createElement("small"),
-        roll = document.createElement("button");
-      tools.className = "draft-tools";
-      hint.textContent = p.ready
-        ? "Selection locked"
-        : p.id === 0
-          ? "A / D · SPACE"
-          : "← / → · ENTER";
-      roll.textContent = p.rerolled ? "REROLLED" : "REROLL · 8";
-      roll.disabled = p.ready || p.rerolled || game.gems < 8;
-      roll.onclick = () => {
-        if (game.reroll(p.id)) {
-          selection[p.id] = 0;
-          draftSignature = "";
+          active = p.id;
+          game.select(p.id, i);
+          inspectKey = "";
           ui();
-          saveRun();
-          sound("click");
-        }
-      };
-      tools.append(hint, roll);
-      section.append(tools);
-      root.append(section);
+        };
+        slots.append(b);
+      });
+      bar.append(header, slots);
+      root.append(bar);
     }
+  }
+  function inspector() {
+    const p = game.players[active];
+    if (!p) return;
+    const t = game.towerAt(p.c, p.r),
+      d = DEF[t?.kind || p.loadout[p.slot]],
+      key = [
+        p.id,
+        p.c,
+        p.r,
+        p.slot,
+        t?.id,
+        t?.level,
+        t?.priority,
+        Math.floor(game.balance(active)),
+        game.phase,
+        A.ready,
+      ].join("|");
+    if (key !== inspectKey) {
+      inspectKey = key;
+      $("inspect-owner").textContent = t
+        ? "PLAYER " + (t.owner + 1) + " · LEVEL " + t.level
+        : "PLAYER " + (active + 1) + " · BUILD";
+      $("inspect-owner").style.color = t
+        ? game.players[t.owner].color
+        : p.color;
+      $("inspect-cell").textContent =
+        String.fromCharCode(65 + (p.c % 26)) +
+        (Math.floor(p.c / 26) ? Math.floor(p.c / 26) + 1 : "") +
+        " · " +
+        (p.r + 1);
+      $("inspect-name").textContent = d.name;
+      $("inspect-kind").textContent = d.tag;
+      towerIcon($("inspect-icon"), d.id, t?.level || 1);
+      $("inspect-desc").textContent = d.desc;
+      const stats = t
+          ? game.stats(t)
+          : { damage: d.damage, rate: d.rate, range: d.range * C },
+        data =
+          d.id === "farm"
+            ? [
+                ["INCOME", money(55 * Math.pow(1.75, (t?.level || 1) - 1))],
+                ["PAYOUT", "WAVE END"],
+                ["LIMIT", "3 / P"],
+              ]
+            : d.id === "beacon"
+              ? [
+                  [
+                    "DAMAGE",
+                    "+" +
+                      Math.round((0.18 + ((t?.level || 1) - 1) * 0.08) * 100) +
+                      "%",
+                  ],
+                  ["RANGE", (stats.range / C).toFixed(1)],
+                  ["STACKING", "NO"],
+                ]
+              : [
+                  ["DAMAGE", Math.round(stats.damage * 10) / 10],
+                  ["INTERVAL", stats.rate.toFixed(2) + "s"],
+                  ["RANGE", (stats.range / C).toFixed(1)],
+                ];
+      $("inspect-stats").replaceChildren(
+        ...data.map(([label, value]) => {
+          const div = document.createElement("div"),
+            b = document.createElement("b"),
+            s = document.createElement("span");
+          b.textContent = value;
+          s.textContent = label;
+          div.append(b, s);
+          return div;
+        }),
+      );
+      $("build-button").hidden = !!t;
+      $("upgrade-button").hidden = !t;
+      $("tower-tools").hidden = !t;
+      $("build-label").textContent = "PLACE · " + money(d.price);
+      $("build-key").textContent = active ? "ENTER" : "E";
+      $("upgrade-key").textContent = active ? "RSHIFT" : "R";
+      $("ability-key").textContent = active ? "/" : "F";
+      $("ability-name").textContent = d.ability.toUpperCase();
+      $("ability-desc").textContent = d.abilityText;
+      $("build-button").disabled = !game.placement(active).ok;
+      if (t) {
+        $("upgrade-label").textContent =
+          t.level >= 4
+            ? "MAXIMUM LEVEL"
+            : "UPGRADE · " + money(game.upgradeCost(t));
+        $("upgrade-button").disabled =
+          t.level >= 4 ||
+          !game.canControl(active, t) ||
+          game.balance(active) < game.upgradeCost(t);
+        $("priority").textContent = "TARGET: " + t.priority.toUpperCase();
+        $("sell").textContent = "SELL · " + money(t.spent * 0.7);
+        $("sell").disabled = t.owner !== active;
+        $("priority").disabled = !game.canControl(active, t);
+        $("placement-reason").textContent = !game.canControl(active, t)
+          ? "Separate wallets: only the owner can upgrade this tower."
+          : t.kind === "farm"
+            ? "Income goes to " +
+              (game.shared
+                ? "the shared bank."
+                : "Player " + (t.owner + 1) + ".")
+            : "Ability unlocked at level 2.";
+      } else
+        $("placement-reason").textContent = game.placement(active).ok
+          ? "Select a tile, then place your tower."
+          : game.placement(active).reason;
+    }
+    const cooldown = t ? Math.max(0, t.abilityReady - game.time) : 0,
+      activeLeft = t ? Math.max(0, t.activeUntil - game.time) : 0,
+      stunned = t && t.stunUntil > game.time,
+      allowed =
+        t &&
+        game.canControl(active, t) &&
+        t.level >= 2 &&
+        game.phase === "playing" &&
+        !stunned &&
+        cooldown <= 0 &&
+        !(t.kind === "farm" && t.lastHarvest === game.wave);
+    $("ability-button").disabled = !allowed;
+    $("ability-state").textContent =
+      !t || t.level < 2
+        ? "LEVEL 2 REQUIRED"
+        : stunned
+          ? "DISRUPTED"
+          : activeLeft > 0
+            ? "ACTIVE · " + Math.ceil(activeLeft) + "s"
+            : t.kind === "farm" && t.lastHarvest === game.wave
+              ? "HARVESTED THIS WAVE"
+              : cooldown > 0
+                ? "RECHARGING · " + Math.ceil(cooldown) + "s"
+                : game.phase === "build"
+                  ? "READY FOR NEXT WAVE"
+                  : "READY";
+    $("ability-fill").style.width =
+      (t && t.level >= 2 ? clamp(1 - cooldown / d.cooldown, 0, 1) * 100 : 0) +
+      "%";
   }
   function ui() {
     if (!game || !inGame) return;
-    const key = game.wave + game.phase;
-    if (phaseSignature !== key) {
-      phaseSignature = key;
+    const phase = game.phase + ":" + game.wave;
+    if (phaseKey !== phase) {
+      phaseKey = phase;
       clearInput();
-      $("hud").hidden = game.phase === "over";
-      $("upgrades").hidden = game.phase !== "upgrade";
-      $("over").hidden = game.phase !== "over";
-      if (game.phase === "upgrade") {
-        selection = [0, 0];
-        draftSignature = "";
-        saveRun();
-      }
-      if (game.phase === "over" && !recorded) {
+      $("result").hidden = !["won", "over"].includes(game.phase);
+      $("hud").hidden = ["won", "over"].includes(game.phase);
+      if (["won", "over"].includes(game.phase) && !recorded) {
         recorded = true;
-        prefs.bestWave = Math.max(prefs.bestWave || 0, game.wave);
-        prefs.bestKills = Math.max(prefs.bestKills || 0, game.kills);
-        savePrefs();
-        try {
-          localStorage.removeItem(SAVE);
-        } catch {}
-        $("over-wave").textContent = String(game.wave).padStart(2, "0");
-        $("over-kills").textContent = game.kills;
-        $("over-time").textContent = clock(game.totalTime);
-        $("personal-stats").replaceChildren(
-          ...game.players.map((p) => {
-            const span = document.createElement("span");
-            span.textContent = "P" + (p.id + 1) + " · " + p.kills + " DEFEATED";
-            span.style.color = p.color;
-            return span;
-          }),
+        prefs.best = Math.max(
+          prefs.best || 0,
+          game.phase === "won" ? game.wave : Math.max(0, game.wave - 1),
         );
-        sound("vault", 0.15);
+        savePrefs();
+        $("result-kicker").textContent =
+          game.phase === "won" ? "BASE SECURED" : "DEFENSE ENDED";
+        $("result-title").textContent =
+          game.phase === "won" ? "All twenty waves held." : "Base overrun.";
+        $("result-wave").textContent = String(game.wave).padStart(2, "0");
+        $("result-kills").textContent = game.kills;
+        $("result-coins").textContent = game.coinsEarned;
+        $("endless").hidden = game.phase !== "won";
+        if (game.phase === "over")
+          try {
+            localStorage.removeItem(SAVE);
+          } catch {}
+        else saveRun();
+        sound("vault", 0.18);
+      }
+      if (game.phase === "build") saveRun();
+    }
+    for (const p of game.players) {
+      const pre = "p" + (p.id + 1);
+      $(pre + "-cash").textContent = money(game.balance(p.id));
+      $(pre + "-wallet-label").textContent = game.shared
+        ? "SHARED CASH"
+        : "PERSONAL CASH";
+      $(pre + "-built").textContent =
+        game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
+    }
+    $("map-label").textContent = MAPS[game.map].name;
+    $("wave-label").textContent =
+      game.phase === "build"
+        ? game.wave
+          ? "WAVE " + (game.wave + 1) + " PREP"
+          : "PREPARATION"
+        : "WAVE " + String(game.wave).padStart(2, "0");
+    $("base-hp").textContent = Math.ceil(game.baseHp) + " / " + game.baseMax;
+    $("base-fill").style.width = (game.baseHp / game.baseMax) * 100 + "%";
+    $("base-fill").style.background =
+      game.baseHp < game.baseMax * 0.3 ? "#e79b7d" : "#b3d99b";
+    $("wave-remaining").textContent =
+      game.phase === "build"
+        ? "PLACE, UPGRADE, THEN START"
+        : game.enemies.length + game.queue.length + " ENEMIES REMAIN";
+    $("clock").textContent = clock(game.elapsed);
+    $("wave-action").hidden = game.phase !== "build";
+    $("start-wave").firstChild.textContent =
+      "START WAVE " + (game.wave + 1) + " ";
+    $("start-wave").disabled = !game.canStart();
+    const preview = wavePlan(game.wave + 1, game.count, game.seed),
+      air = preview.includes("air"),
+      boss = preview.includes("boss");
+    $("wave-preview").textContent =
+      (game.auto && game.wave
+        ? "AUTO IN " +
+          Math.max(0, Math.ceil(game.prepUntil - game.time)) +
+          "s · "
+        : "") +
+      preview.length +
+      " UNITS" +
+      (air ? " · AIR UNITS" : "") +
+      (boss ? " · BOSS WAVE" : "");
+    const b = game.enemies.find((e) => e.kind === "boss");
+    $("boss-panel").hidden = !b;
+    if (b) {
+      $("boss-name").textContent = b.name.toUpperCase();
+      $("boss-phase").textContent = "PHASE " + b.phase;
+      $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
+    }
+    for (const bar of $("hotbars").children) {
+      const id = +bar.dataset.player,
+        p = game.players[id];
+      bar.classList.toggle("active", active === id);
+      for (const button of bar.querySelectorAll(".tower-slot")) {
+        const slot = +button.dataset.slot;
+        button.classList.toggle("selected", slot === p.slot);
+        button.classList.toggle(
+          "poor",
+          game.balance(id) < DEF[p.loadout[slot]].price,
+        );
       }
     }
-    if (game.phase === "upgrade") renderDraft();
-    $("map-label").textContent = MAPS[game.map].name;
-    $("wave-label").textContent = "WAVE " + String(game.wave).padStart(2, "0");
-    $("remaining").textContent =
-      game.waveKills + " / " + game.waveTotal + " DEFEATED";
-    $("salvage").textContent = game.gems;
-    $("clock").textContent = clock(game.totalTime);
-    for (const p of game.players) {
-      const prefix = "p" + (p.id + 1),
-        hp = Math.ceil(p.hp);
-      $(prefix + "-hud").classList.toggle("down", p.down);
-      $(prefix + "-hp").textContent = p.down ? "DOWN" : hp + " / " + p.maxHp;
-      $(prefix + "-health").style.width =
-        clamp(p.hp / p.maxHp, 0, 1) * 100 + "%";
-      const seconds = Math.max(0, p.dashReady - game.time);
-      $(prefix + "-dash").textContent = p.down
-        ? "TEAMMATE CAN REVIVE"
-        : label(binds[prefix + "dash"]) +
-          " · " +
-          (seconds > 0 ? seconds.toFixed(1) + "s" : "DASH READY");
-      $(prefix + "-upgrades").textContent = Object.values(p.levels).length
-        ? Object.values(p.levels).reduce((n, v) => n + v, 0) + " UPGRADES"
-        : p.id === 0
-          ? "STARTER PISTOL"
-          : "STARTER SHOTGUN";
-    }
-    const boss = game.enemies.find((e) => e.kind === "boss" && !e.dead);
-    $("boss-hud").hidden = !boss;
-    if (boss) {
-      $("boss-health").style.width =
-        Math.max(0, boss.hp / boss.maxHp) * 100 + "%";
-      $("boss-phase").textContent = boss.enraged ? "PHASE 2" : "PHASE 1";
-    }
-    $("revive-hint").hidden =
-      game.phase !== "playing" || !game.players.some((p) => p.down);
-    $("away").hidden = !suspended || game.phase !== "playing";
+    inspector();
+    $("away").hidden = !suspended || !inGame;
   }
-  function events() {
-    for (const e of game.events) {
-      if (e.type === "shot") {
-        if (performance.now() - lastShot > 115) {
-          sound("click", 0.027);
+  function handleEvents(g, real) {
+    for (const e of g.events) {
+      if (real) {
+        if (e.type === "shot" && performance.now() - lastShot > 140) {
+          sound("click", 0.025);
           lastShot = performance.now();
-        }
-      } else if (e.type === "pickup") sound("pickup", 0.12);
-      else if (e.type === "dash") sound("dash", 0.2);
-      else if (e.type === "hurt") sound("hit", 0.22);
-      else if (e.type === "clear") sound("bank", 0.18);
+        } else if (e.type === "build" || e.type === "upgrade")
+          sound("click", 0.13);
+        else if (e.type === "ability") sound("dash", 0.15);
+        else if (e.type === "leak") {
+          sound("hit", 0.18);
+          notices.push({
+            text: "BASE HIT · −" + e.damage,
+            until: performance.now() + 2200,
+          });
+        } else if (e.type === "clear") {
+          const paid = Number(prefs.claimed[g.runId]) || 0;
+          if (e.wave > paid) {
+            for (let i = 0; i < g.count; i++)
+              prefs.profiles[i].coins += e.coins;
+            prefs.claimed[g.runId] = e.wave;
+            const keys = Object.keys(prefs.claimed);
+            while (keys.length > 20) delete prefs.claimed[keys.shift()];
+            prefs.best = Math.max(prefs.best || 0, e.wave);
+            savePrefs();
+          }
+          sound("bank", 0.2);
+          notices.push({
+            text: "WAVE CLEAR · +" + e.coins + " COINS EACH",
+            until: performance.now() + 3400,
+          });
+        } else if (e.type === "bossphase")
+          notices.push({
+            text: e.name.toUpperCase() + " · PHASE 2",
+            until: performance.now() + 2200,
+          });
+      }
       if (
         [
-          "impact",
-          "kill",
-          "hurt",
-          "dash",
-          "shield",
-          "revive",
-          "slam",
           "arc",
+          "beam",
           "blast",
-          "phase",
-          "spawn",
+          "flame",
+          "freeze",
+          "ice",
+          "heal",
+          "jam",
+          "destroy",
+          "build",
+          "upgrade",
+          "cash",
+          "ability",
+          "bossphase",
         ].includes(e.type)
-      ) {
+      )
         effects.push({
           ...e,
           born: performance.now(),
           life:
-            e.type === "arc"
-              ? 180
-              : e.type === "kill"
-                ? 470
-                : e.type === "phase"
-                  ? 900
-                  : 360,
+            e.type === "beam"
+              ? e.small
+                ? 95
+                : 220
+              : e.type === "flame"
+                ? 150
+                : e.type === "cash"
+                  ? 950
+                  : e.type === "bossphase"
+                    ? 1000
+                    : 450,
         });
-      }
     }
-    game.events = [];
-    const max = $("low-effects").checked ? 50 : 145;
+    g.events = [];
+    if (notices.length > 3) notices = notices.slice(-3);
+    const max = $("low-effects").checked ? 45 : 130;
     if (effects.length > max) effects.splice(0, effects.length - max);
   }
   function effect(e, now) {
     const t = clamp((now - e.born) / e.life, 0, 1);
     ctx.save();
     ctx.globalAlpha = 1 - t;
-    if (e.type === "arc") {
-      ctx.strokeStyle = "#b4b4f1";
-      ctx.lineWidth = 2;
+    if (e.type === "arc" || e.type === "beam") {
+      ctx.strokeStyle = e.color || "#c7b1ec";
+      ctx.lineWidth = e.big ? 8 : e.type === "arc" ? 2 : e.small ? 2.5 : 3;
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(e.x, e.y);
-      ctx.lineTo((e.x + e.x2) / 2 + 8, (e.y + e.y2) / 2 - 7);
+      if (e.type === "arc")
+        ctx.lineTo((e.x + e.x2) / 2 + 7, (e.y + e.y2) / 2 - 9);
       ctx.lineTo(e.x2, e.y2);
       ctx.stroke();
-    } else if (e.type === "dash") {
-      ctx.strokeStyle = game?.players[e.player]?.color || "#a5d9de";
-      ctx.lineWidth = 2;
+      if (e.big) {
+        ctx.strokeStyle = "#fff0c2";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else if (e.type === "cash") {
+      ctx.fillStyle = "#e8d392";
+      ctx.font = "bold 12px ui-monospace,monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("+" + money(e.value), e.x, e.y - 15 - t * 35);
+    } else if (e.type === "flame") {
+      ctx.fillStyle = "#eda7621f";
+      ctx.translate(e.x, e.y);
+      ctx.rotate(e.angle);
       ctx.beginPath();
-      ctx.arc(e.x, e.y, 18 + t * 22, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.moveTo(10, 0);
+      ctx.arc(0, 0, e.r, -0.6, 0.6);
+      ctx.closePath();
+      ctx.fill();
+      if (!$("low-effects").checked)
+        for (let i = 0; i < 4; i++) {
+          const im = A.images.tdFire,
+            xx = 20 + (e.r - 30) * ((t + i * 0.23) % 1),
+            yy = Math.sin(i * 3) * xx * 0.25;
+          if (im) ctx.drawImage(im, xx - 8, yy - 15, 16, 28);
+        }
     } else {
       const color =
-        e.type === "hurt"
-          ? "#eba17f"
-          : e.type === "shield" || e.type === "revive"
-            ? "#a9dfcd"
-            : e.type === "phase" || e.type === "slam"
-              ? "#eeb27a"
-              : e.type === "blast"
-                ? "#d7b5e8"
-                : "#e3d299";
+          e.type === "freeze" || e.type === "ice"
+            ? "#a9e7f0"
+            : e.type === "heal"
+              ? "#bcdf9d"
+              : e.type === "jam"
+                ? "#e4ac82"
+                : e.type === "destroy"
+                  ? "#efd5a0"
+                  : e.type === "build" || e.type === "upgrade"
+                    ? "#b5e0c7"
+                    : "#edb987",
+        radius =
+          e.type === "freeze" || e.type === "heal"
+            ? e.r * t
+            : e.type === "blast"
+              ? (e.r || 48) * t
+              : e.type === "bossphase"
+                ? 90 * t
+                : e.type === "ability"
+                  ? 35 + t * 35
+                  : 8 + t * 25;
       ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.lineWidth = e.type === "kill" ? 2 : 1.5;
-      const r =
-        e.type === "slam"
-          ? 150 * t
-          : e.type === "blast"
-            ? (e.r || 70) * t
-            : e.type === "phase"
-              ? 100 * t
-              : e.type === "impact"
-                ? 3 + t * 10
-                : 12 + t * 35;
+      ctx.lineWidth = e.type === "blast" ? 3 : 1.5;
       ctx.beginPath();
-      ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
+      ctx.arc(e.x, e.y, radius, 0, Math.PI * 2);
       ctx.stroke();
-      if (e.type === "kill" && !$("low-effects").checked)
-        for (let i = 0; i < 7; i++) {
-          const a = (i * Math.PI * 2) / 7 + e.id;
+      if (e.type === "blast") {
+        ctx.fillStyle = "#ecc28f1a";
+        ctx.fill();
+      }
+      if (
+        (e.type === "destroy" || e.type === "blast") &&
+        !$("low-effects").checked
+      ) {
+        ctx.fillStyle = color;
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + e.id;
           ctx.fillRect(
-            e.x + Math.cos(a) * t * 40,
-            e.y + Math.sin(a) * t * 40,
+            e.x + Math.cos(a) * t * 35,
+            e.y + Math.sin(a) * t * 35,
             3,
             3,
           );
         }
+      }
     }
     ctx.restore();
   }
+  function viewport() {
+    const w = innerWidth,
+      h = innerHeight,
+      side = w > 1100 ? 280 : w > 760 ? 225 : 0;
+    return {
+      w,
+      h,
+      usableW: w - side,
+      cx: (w - side) / 2,
+      cy: (h - 180 + 110) / 2,
+      usableH: h - 110 - 180,
+    };
+  }
+  function mini(g) {
+    const c = $("minimap").getContext("2d"),
+      m = MAPS[g.map],
+      s = Math.min(240 / m.w, 150 / m.h),
+      ox = (240 - m.w * s) / 2,
+      oy = (150 - m.h * s) / 2;
+    art.preview($("minimap"), g.map);
+    c.save();
+    c.translate(ox, oy);
+    c.scale(s, s);
+    for (const t of g.towers) {
+      c.fillStyle = g.players[t.owner].color;
+      c.fillRect(t.x - 12, t.y - 12, 24, 24);
+    }
+    for (const e of g.enemies) {
+      c.fillStyle = e.kind === "boss" ? "#ebbb8c" : "#a25651";
+      c.beginPath();
+      c.arc(e.x, e.y, e.kind === "boss" ? 18 : 9, 0, Math.PI * 2);
+      c.fill();
+    }
+    for (const p of g.players) {
+      c.strokeStyle = p.color;
+      c.lineWidth = 5;
+      c.strokeRect(p.c * C, p.r * C, C, C);
+    }
+    const v = viewport();
+    c.strokeStyle = "#e4ecde88";
+    c.lineWidth = 3;
+    c.strokeRect(
+      camera.x - v.usableW / camera.z / 2,
+      camera.y - v.usableH / camera.z / 2,
+      v.usableW / camera.z,
+      v.usableH / camera.z,
+    );
+    c.restore();
+  }
+  function demoGame() {
+    const g = new Game({
+      count: 1,
+      map: 0,
+      seed: 3,
+      loadouts: [["scout", "cannon", "tesla", "farm", "sniper"]],
+    });
+    g.cash = 1e6;
+    for (const [slot, c, r, level] of [
+      [0, 5, 6, 2],
+      [1, 8, 9, 2],
+      [2, 15, 10, 2],
+      [3, 19, 8, 3],
+      [4, 24, 8, 3],
+    ]) {
+      g.select(0, slot);
+      g.setCursor(0, c, r);
+      const result = g.place(0);
+      if (result.ok) result.tower.level = level;
+    }
+    g.wave = 5;
+    g.startWave();
+    g.baseHp = 1e6;
+    g.events = [];
+    return g;
+  }
+  let demo = demoGame();
   function draw(now) {
     const dt = Math.min(0.08, (now - previous) / 1000);
     previous = now;
-    const ticking =
+    const canTick =
       inGame &&
-      game?.phase === "playing" &&
       !paused &&
       !suspended &&
-      $("settings").hidden;
-    if (ticking) {
-      accumulator = Math.min(0.085, accumulator + dt);
+      $("settings").hidden &&
+      !["won", "over"].includes(game.phase);
+    if (canTick) {
+      acc = Math.min(0.085, acc + dt);
       let steps = 0;
-      while (accumulator >= DT && steps++ < 5) {
-        game.step(inputs());
-        events();
-        accumulator -= DT;
-        if (game.phase !== "playing") {
-          accumulator = 0;
-          break;
-        }
+      while (acc >= DT && steps++ < 5) {
+        inputs();
+        game.step();
+        handleEvents(game, true);
+        acc -= DT;
       }
-    } else accumulator = 0;
+    } else acc = 0;
+    if (!inGame && $("armory").hidden) {
+      demo.step(Math.min(dt, 0.04));
+      handleEvents(demo, false);
+      if (demo.phase !== "playing") demo = demoGame();
+    }
     const w = innerWidth,
       h = innerHeight,
       dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -761,160 +1278,123 @@
       canvas.height = Math.round(h * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#0e1b28";
+    ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
-    const active = inGame && game,
-      index = active ? game.map : 0,
-      time = active ? game.time : now / 1000,
-      players = active
-        ? game.players
-        : [
-            {
-              id: 0,
-              sprite: "thief1",
-              color: "#8ed9e2",
-              x: 890,
-              y: 540,
-              angle: -0.4,
-              vx: 0,
-              vy: 0,
-              levels: { drone: 1 },
-            },
-            {
-              id: 1,
-              sprite: "thief3",
-              color: "#f1c17c",
-              x: 1010,
-              y: 625,
-              angle: -2.7,
-              vx: 0,
-              vy: 0,
-              levels: { shield: 1 },
-              shieldAt: 0,
-            },
-          ],
-      live = players.filter((p) => !p.down),
-      track = live.length ? live : players,
-      center = {
-        x: track.reduce((n, p) => n + p.x, 0) / track.length,
-        y: track.reduce((n, p) => n + p.y, 0) / track.length,
+    const g = inGame ? game : demo,
+      m = MAPS[g.map],
+      v = viewport(),
+      players = g.players,
+      alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
+    let desired = inGame ? camera.desired : Math.max(w / 1800, h / 1100),
+      goal;
+    if (inGame) {
+      const minC = Math.min(...players.map((p) => p.c)),
+        maxC = Math.max(...players.map((p) => p.c)),
+        minR = Math.min(...players.map((p) => p.r)),
+        maxR = Math.max(...players.map((p) => p.r));
+      desired = Math.min(
+        desired,
+        v.usableW / ((maxC - minC + 7) * C),
+        v.usableH / ((maxR - minR + 7) * C),
+      );
+      if (held.has("Tab"))
+        desired = Math.min(v.usableW / m.w, v.usableH / m.h) * 0.96;
+      const cx =
+          players.reduce((n, p) => n + (p.c + 0.5) * C, 0) / players.length,
+        cy = players.reduce((n, p) => n + (p.r + 0.5) * C, 0) / players.length;
+      goal = {
+        x:
+          v.usableW / desired >= m.w
+            ? m.w / 2
+            : clamp(cx, v.usableW / desired / 2, m.w - v.usableW / desired / 2),
+        y:
+          v.usableH / desired >= m.h
+            ? m.h / 2
+            : clamp(cy, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
       };
-    let desired = clamp(Math.min(w / 1220, h / 830), 0.5, 1.2);
-    if (active && players.length === 2) {
-      const dx = Math.abs(players[0].x - players[1].x) + 340,
-        dy = Math.abs(players[0].y - players[1].y) + 330;
-      desired = Math.min(desired, w / dx, (h - 145) / dy);
-    }
-    if (!active) desired = clamp(Math.max(w / 1440, h / 980), 0.65, 1.3);
-    const zoomRate = desired < camera.zoom ? 12 : 4;
-    camera.zoom += (desired - camera.zoom) * (1 - Math.exp(-zoomRate * dt));
-    const z = camera.zoom,
-      goal = active
-        ? {
-            x: w / z >= W ? W / 2 : clamp(center.x, w / z / 2, W - w / z / 2),
-            y: h / z >= H ? H / 2 : clamp(center.y, h / z / 2, H - h / z / 2),
-          }
-        : { x: 920, y: 500 };
-    camera.x += (goal.x - camera.x) * (1 - Math.exp(-8 * dt));
-    camera.y += (goal.y - camera.y) * (1 - Math.exp(-8 * dt));
+    } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
+    camera.z +=
+      (desired - camera.z) *
+      (1 - Math.exp(-(desired < camera.z ? 12 : 6) * dt));
+    camera.x += (goal.x - camera.x) * (1 - Math.exp(-10 * dt));
+    camera.y += (goal.y - camera.y) * (1 - Math.exp(-10 * dt));
+    const cx = inGame ? v.cx : w / 2,
+      cy = inGame ? v.cy : h / 2;
     ctx.save();
-    ctx.translate(w / 2, h / 2);
-    ctx.scale(z, z);
+    ctx.translate(cx, cy);
+    ctx.scale(camera.z, camera.z);
     ctx.translate(-camera.x, -camera.y);
-    art.floor(index);
-    if (active) {
-      art.warnings(game);
-      art.drops(game, time);
+    art.floor(g.map);
+    art.decor(g);
+    art.base(g, g.time);
+    if (inGame) {
+      const p = players[active],
+        t = g.towerAt(p.c, p.r);
+      if (t) art.range(t, g);
+      else {
+        const d = DEF[p.loadout[p.slot]],
+          ghost = {
+            x: (p.c + 0.5) * C,
+            y: (p.r + 0.5) * C,
+            kind: d.id,
+            level: 1,
+            activeUntil: 0,
+            rallyUntil: 0,
+          };
+        art.range(ghost, g);
+      }
     }
-    const draws = [],
-      alpha = ticking ? clamp(accumulator / DT, 0, 1) : 1;
-    for (const p of players) {
-      const draw = {
-        ...p,
-        x: active ? p.px + (p.x - p.px) * alpha : p.x,
-        y: active ? p.py + (p.y - p.py) * alpha : p.y,
-      };
-      if (
-        active &&
-        p.dashUntil > time &&
-        trails.every((q) => q.id !== p.id || now - q.born > 30)
-      )
-        trails.push({
-          id: p.id,
-          x: draw.x,
-          y: draw.y,
-          color: p.color,
-          born: now,
-        });
-      draws.push({ y: draw.y, fn: () => art.body(draw, time, true) });
-    }
-    for (const e of active
-      ? game.enemies
-      : [
-          {
-            id: "demo",
-            kind: "brute",
-            x: 1150,
-            y: 410,
-            angle: 2.8,
-            hp: 100,
-            maxHp: 100,
-          },
-        ]) {
-      const draw = {
-        ...e,
-        x: active ? e.px + (e.x - e.px) * alpha : e.x,
-        y: active ? e.py + (e.y - e.py) * alpha : e.y,
-      };
-      draws.push({ y: draw.y, fn: () => art.body(draw, time) });
-    }
-    for (const o of MAPS[index].props)
-      draws.push({ y: o.y + o.h / 2, fn: () => art.prop(o, index) });
-    trails = trails
-      .filter((t) => now - t.born < 190)
-      .slice(-($("low-effects").checked ? 15 : 45));
-    for (const t of trails) {
-      ctx.fillStyle = t.color;
-      ctx.globalAlpha = (1 - (now - t.born) / 190) * 0.15;
-      ctx.beginPath();
-      ctx.ellipse(t.x, t.y, 18, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    draws.sort((a, b) => a.y - b.y);
-    for (const d of draws) d.fn();
-    if (active) art.bullets(game, alpha);
+    for (const t of g.towers) art.tower(t, g);
+    for (const e of [...g.enemies].sort((a, b) => a.y - b.y))
+      art.enemy(e, g, alpha);
+    art.shots(g);
+    if (inGame)
+      for (const p of players) art.cursor(p, g, alpha, p.id === active);
     effects = effects.filter((e) => now - e.born < e.life);
     for (const e of effects) effect(e, now);
     ctx.restore();
-    if (active) {
+    if (inGame) {
       ui();
-      const intro = game.phase === "playing" && game.time - game.waveAt < 1.75;
-      $("wave-intro").hidden = !intro;
-      if (intro) {
-        $("intro-small").textContent = MAPS[game.map].name;
-        $("intro-wave").textContent =
-          "WAVE " + String(game.wave).padStart(2, "0");
+      mini(game);
+      notices = notices.filter((n) => n.until > now);
+      const signature = notices.map((n) => n.text).join("|");
+      if ($("notices").dataset.key !== signature) {
+        $("notices").dataset.key = signature;
+        $("notices").replaceChildren(
+          ...notices.map((n) => {
+            const d = document.createElement("div");
+            d.className = "notice";
+            d.textContent = n.text;
+            return d;
+          }),
+        );
       }
     }
     if (now > toastUntil) $("toast").textContent = "";
     requestAnimationFrame(draw);
   }
-  root.LastLightApp = {
+  root.GridDefenseApp = {
     get game() {
       return game;
     },
+    get active() {
+      return active;
+    },
+    start,
+    save: saveRun,
     get paused() {
       return paused;
     },
-    get suspended() {
-      return suspended;
-    },
-    start: begin,
-    save: saveRun,
   };
   menuState();
-  hints();
-  assets.promise.then(() => {});
+  A.promise.then(() => {
+    maps();
+    armoryKey = "";
+    if (!$("armory").hidden) armory();
+    if (inGame) {
+      buildHotbars();
+      inspectKey = "";
+    }
+  });
   requestAnimationFrame(draw);
 })(globalThis);

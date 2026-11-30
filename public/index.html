@@ -3,173 +3,222 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#101b27" />
-    <title>Last Light — local co-op</title>
+    <meta name="theme-color" content="#132a32" />
+    <title>Grid Defense — local co-op</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <canvas id="arena" aria-label="Last Light survival arena"></canvas>
+    <canvas id="arena" aria-label="Grid Defense battlefield"></canvas>
     <main id="menu" class="screen">
       <div class="menu-wrap">
-        <div class="eyebrow"><i></i> LOCAL CO-OP SURVIVAL</div>
+        <div class="eyebrow"><i></i> LOCAL CO-OP TOWER DEFENSE</div>
         <h1>
-          LAST<br /><span>LIGHT<span class="dot">.</span></span>
+          GRID<br /><span>DEFENSE<span class="dot">.</span></span>
         </h1>
-        <p class="intro">Hold the line together.</p>
+        <p class="intro">Your towers. Your strategy.</p>
         <p class="description">
-          Survive the waves. Build your loadout.<br />Get your teammate back on
-          their feet.
+          Five tower slots each. Build on the grid,<br />upgrade your defenses
+          and protect the base.
         </p>
-        <div class="controls-strip">
-          <div>
-            <b>P1</b
-            ><span
-              ><span id="p1-move-hint">W A S D</span
-              ><small id="p1-dash-hint">SPACE TO DASH</small></span
-            >
+        <div id="map-options" class="map-options"></div>
+        <div class="run-options">
+          <div class="segmented">
+            <button id="mode-coop" class="selected">2 PLAYERS</button
+            ><button id="mode-solo">SOLO</button>
           </div>
-          <i></i>
-          <div>
-            <b>P2</b
-            ><span
-              ><span id="p2-move-hint">ARROW KEYS</span
-              ><small id="p2-dash-hint">ENTER / RSHIFT TO DASH</small></span
-            >
-          </div>
-        </div>
-        <button id="continue" class="primary" hidden>
-          CONTINUE RUN <span>→</span></button
-        ><button id="coop" class="primary">PLAY TOGETHER <span>→</span></button>
-        <div class="second-row">
-          <button id="solo">PLAY SOLO</button
-          ><select id="difficulty" aria-label="Difficulty">
+          <select id="difficulty" aria-label="Difficulty">
             <option value="relaxed">RELAXED</option>
             <option value="standard" selected>STANDARD</option>
             <option value="veteran">VETERAN</option>
           </select>
         </div>
+        <label class="cash-choice"
+          ><input id="shared-cash" type="checkbox" checked /><span
+            >SHARED CASH<small
+              >Uncheck for separate player wallets.</small
+            ></span
+          ></label
+        ><button id="continue" class="primary" hidden>
+          CONTINUE DEFENSE <span>→</span></button
+        ><button id="play" class="primary">START DEFENSE <span>→</span></button
+        ><button id="armory-open" class="armory-button">
+          TOWER ARMORY <span id="menu-coins">250 COINS EACH</span>
+        </button>
         <div class="menu-footer">
-          <button id="menu-settings">SETTINGS</button
+          <button id="settings-open">SETTINGS</button
           ><button id="credits-open">CREDITS</button
           ><span id="best">BEST WAVE —</span>
         </div>
       </div>
       <aside class="side-note">
-        <span class="eyebrow">THE BASICS</span>
+        <span class="eyebrow">BUILDERS</span>
         <div>
-          <b>01</b>
+          <b>P1</b>
           <p>
-            <strong>KEEP MOVING</strong
-            ><span>Your weapons fire automatically.</span>
+            <strong>WASD · 1–5 SELECT</strong
+            ><span>E place · R upgrade · F ability</span>
           </p>
         </div>
         <div>
-          <b>02</b>
+          <b>P2</b>
           <p>
-            <strong>BUILD YOUR WAY</strong
-            ><span>Pick a personal upgrade after every wave.</span>
+            <strong>ARROWS · 6–0 SELECT</strong
+            ><span>Enter place · RShift upgrade · / ability</span>
           </p>
         </div>
-        <div>
-          <b>03</b>
-          <p>
-            <strong>STAY TOGETHER</strong
-            ><span>Stand beside a fallen teammate to revive them.</span>
-          </p>
-        </div>
+        <hr />
+        <p>
+          Coins unlock tower types in the armory.<br />Match cash pays for
+          building and upgrades.
+        </p>
+        <footer>3 MAPS · 12 TOWER TYPES · 20 WAVES + ENDLESS</footer>
       </aside>
       <footer class="menu-caption">
-        <span>LOCAL CO-OP · 1–2 PLAYERS</span
-        ><span>NO CONNECTION REQUIRED</span>
+        <span>SHARED KEYBOARD · 1–2 PLAYERS</span
+        ><span>WORKS OFFLINE · NO RAILWAY REQUIRED</span>
       </footer>
     </main>
     <div id="hud" hidden>
-      <section id="p1-hud" class="hero-hud">
-        <div class="hero-top">
-          <b>P1</b><span>GUNNER</span><strong id="p1-hp">100 / 100</strong>
+      <div id="p1-wallet" class="wallet">
+        <b>P1</b>
+        <div>
+          <span id="p1-wallet-label">SHARED CASH</span
+          ><strong id="p1-cash">$1,000</strong>
         </div>
-        <div class="health"><i id="p1-health"></i></div>
-        <div class="hero-bottom">
-          <span id="p1-upgrades">STARTER PISTOL</span
-          ><b id="p1-dash">SPACE · DASH READY</b>
-        </div>
-      </section>
-      <section id="p2-hud" class="hero-hud">
-        <div class="hero-top">
-          <b>P2</b><span>BREACHER</span><strong id="p2-hp">100 / 100</strong>
-        </div>
-        <div class="health"><i id="p2-health"></i></div>
-        <div class="hero-bottom">
-          <span id="p2-upgrades">STARTER SHOTGUN</span
-          ><b id="p2-dash">ENTER · DASH READY</b>
-        </div>
-      </section>
-      <div class="wave-hud">
-        <span id="map-label">NORTH DEPOT</span
-        ><strong id="wave-label">WAVE 01</strong
-        ><small id="remaining">SURVIVE THE WAVE</small>
+        <small id="p1-built">0 / 18 TOWERS</small>
       </div>
-      <div id="boss-hud" hidden>
-        <div><b>SIEGE CAPTAIN</b><span id="boss-phase">PHASE 1</span></div>
-        <i><b id="boss-health"></b></i>
+      <div id="p2-wallet" class="wallet p2">
+        <b>P2</b>
+        <div>
+          <span id="p2-wallet-label">SHARED CASH</span
+          ><strong id="p2-cash">$1,000</strong>
+        </div>
+        <small id="p2-built">0 / 18 TOWERS</small>
       </div>
-      <div class="bottom-stats">
-        <span
-          ><i class="gem-symbol"></i>
-          <strong id="salvage">0</strong> SALVAGE</span
-        ><span id="clock">00:00</span
-        ><button id="pause-button">ESC · PAUSE</button>
+      <div class="wave-panel">
+        <span id="map-label">PINE RIDGE</span
+        ><strong id="wave-label">PREPARATION</strong>
+        <div class="base-label">
+          <b>BASE</b><span id="base-hp">100 / 100</span>
+        </div>
+        <div class="base-track"><i id="base-fill"></i></div>
+        <small id="wave-remaining">PLACE A TOWER TO START</small>
       </div>
-      <div id="wave-intro" hidden>
-        <span id="intro-small">NORTH DEPOT</span
-        ><strong id="intro-wave">WAVE 01</strong>
+      <div id="boss-panel" hidden>
+        <span id="boss-name">RUST COLOSSUS</span
+        ><small id="boss-phase">PHASE 1</small><i><b id="boss-fill"></b></i>
+      </div>
+      <aside id="inspector">
+        <div class="inspect-top">
+          <span id="inspect-owner">PLAYER 1 · BUILD</span
+          ><small id="inspect-cell">E8</small>
+        </div>
+        <div class="inspect-title">
+          <canvas id="inspect-icon" width="70" height="70"></canvas>
+          <div>
+            <h2 id="inspect-name">SCOUT</h2>
+            <span id="inspect-kind">RAPID FIRE</span>
+          </div>
+        </div>
+        <p id="inspect-desc"></p>
+        <div id="inspect-stats" class="inspect-stats"></div>
+        <button id="build-button" class="primary">
+          <span id="build-label">PLACE · $150</span
+          ><kbd id="build-key">E</kbd></button
+        ><button id="upgrade-button" class="primary" hidden>
+          <span id="upgrade-label">UPGRADE · $120</span
+          ><kbd id="upgrade-key">R</kbd>
+        </button>
+        <div id="ability-wrap">
+          <button id="ability-button">
+            <span
+              ><b id="ability-name">RAPID FIRE</b
+              ><small id="ability-state">LEVEL 2 REQUIRED</small></span
+            ><kbd id="ability-key">F</kbd><i id="ability-fill"></i>
+          </button>
+          <p id="ability-desc"></p>
+        </div>
+        <div id="tower-tools" hidden>
+          <button id="priority">TARGET: FIRST</button
+          ><button id="sell">SELL · $105</button>
+        </div>
+        <p id="placement-reason"></p>
+      </aside>
+      <canvas
+        id="minimap"
+        width="240"
+        height="150"
+        aria-label="Battlefield overview"
+      ></canvas>
+      <div id="wave-action">
+        <button id="start-wave" class="primary">
+          START WAVE 1 <kbd>SPACE</kbd></button
+        ><span id="wave-preview"></span>
+      </div>
+      <div id="notices"></div>
+      <div id="hotbars"></div>
+      <div class="hud-footer">
+        <span id="clock">00:00</span
+        ><span id="help"
+          >TAB OVERVIEW · SCROLL ZOOM · CLICK A GRID TILE TO SELECT</span
+        ><button id="pause-open">ESC · PAUSE</button>
       </div>
       <div id="away" hidden>PAUSED WHILE WINDOW IS INACTIVE</div>
-      <div id="revive-hint" hidden>
-        Stand near your teammate and stop moving to revive.
-      </div>
     </div>
-    <section id="upgrades" class="screen overlay" hidden>
-      <div class="draft-wrap">
-        <div class="draft-header">
-          <span class="eyebrow" id="cleared">WAVE COMPLETE</span>
-          <h2>Choose your upgrades.</h2>
-          <p>Each player chooses one upgrade. Health partially restored.</p>
-          <span class="salvage-count" id="draft-salvage">0 SALVAGE</span>
+    <section id="armory" class="screen overlay" hidden>
+      <div class="armory-wrap">
+        <div class="armory-header">
+          <div>
+            <span class="eyebrow">TOWER ARMORY</span>
+            <h2>Choose your five.</h2>
+          </div>
+          <button id="armory-close" class="close" aria-label="Close armory">
+            ×
+          </button>
         </div>
-        <div id="drafts"></div>
-        <div class="draft-footer">
-          <span id="draft-help">P1: A / D + SPACE · P2: ← / → + ENTER</span
-          ><button id="draft-settings" class="text-button">SETTINGS</button>
+        <div class="armory-controls">
+          <div class="segmented">
+            <button id="armory-p1" class="selected">PLAYER 1</button
+            ><button id="armory-p2">PLAYER 2</button>
+          </div>
+          <strong id="armory-coins">250 COINS</strong
+          ><span>Coins are saved on this computer.</span>
         </div>
+        <div id="loadout-slots"></div>
+        <p class="small-copy" id="replace-hint">
+          Select a slot, then equip a tower below.
+        </p>
+        <div id="tower-catalog"></div>
       </div>
     </section>
     <section id="pause" class="screen overlay" hidden>
-      <div class="panel pause-panel">
-        <span class="eyebrow">LAST LIGHT</span>
+      <div class="panel">
+        <span class="eyebrow">GRID DEFENSE</span>
         <h2>Paused.</h2>
-        <button id="resume" class="primary">KEEP GOING <span>→</span></button
+        <button id="resume" class="primary">RESUME <span>→</span></button
         ><button id="pause-settings">SETTINGS</button
+        ><label class="setting-check"
+          ><input id="auto-waves" type="checkbox" /> Auto-start waves after 18
+          seconds</label
         ><button id="save-exit" class="quiet">SAVE & RETURN TO MENU</button
-        ><small>Your run stays on this computer.</small>
+        ><small>All progress stays on this computer.</small>
       </div>
     </section>
-    <section id="over" class="screen overlay" hidden>
-      <div class="panel over-panel">
-        <span class="eyebrow">RUN COMPLETE</span>
-        <h2 id="over-title">Run complete.</h2>
-        <div class="run-stats">
-          <div><strong id="over-wave">01</strong><span>WAVE REACHED</span></div>
+    <section id="result" class="screen overlay" hidden>
+      <div class="panel result-panel">
+        <span class="eyebrow" id="result-kicker">DEFENSE COMPLETE</span>
+        <h2 id="result-title">Base overrun.</h2>
+        <div class="result-stats">
           <div>
-            <strong id="over-kills">0</strong><span>ENEMIES DEFEATED</span>
+            <strong id="result-wave">01</strong><span>WAVE REACHED</span>
           </div>
-          <div>
-            <strong id="over-time">00:00</strong><span>TIME SURVIVED</span>
-          </div>
+          <div><strong id="result-kills">0</strong><span>DESTROYED</span></div>
+          <div><strong id="result-coins">0</strong><span>COINS EACH</span></div>
         </div>
-        <div id="personal-stats"></div>
-        <button id="again" class="primary">RUN IT BACK <span>→</span></button
-        ><button id="over-menu" class="quiet">RETURN TO MENU</button>
+        <button id="endless" class="primary" hidden>
+          CONTINUE IN ENDLESS <span>→</span></button
+        ><button id="again" class="primary">NEW DEFENSE <span>→</span></button
+        ><button id="result-menu" class="quiet">RETURN TO MENU</button>
       </div>
     </section>
     <section id="settings" class="screen overlay" hidden>
@@ -184,20 +233,27 @@
             ×
           </button>
         </div>
-        <div class="setting-toggles">
-          <label
-            ><input id="sound" type="checkbox" checked /> Sound effects</label
-          ><label
-            ><input id="low-effects" type="checkbox" /> Fewer effects</label
-          ><button id="fullscreen" class="text-button">FULLSCREEN</button>
+        <label class="setting-check"
+          ><input id="sound" type="checkbox" checked /> Sound effects</label
+        ><label class="setting-check"
+          ><input id="low-effects" type="checkbox" /> Fewer effects</label
+        ><button id="fullscreen" class="text-button">FULLSCREEN</button>
+        <h3>Keyboard controls</h3>
+        <div class="control-guide">
+          <p>
+            <b>PLAYER 1</b><br />WASD · Move<br />1–5 · Choose tower<br />E ·
+            Place / inspect<br />R · Upgrade<br />F · Ability<br />X · Hold to
+            sell<br />T · Target priority
+          </p>
+          <p>
+            <b>PLAYER 2</b><br />Arrows · Move<br />6–0 / Numpad 1–5 · Tower<br />Enter
+            · Place / inspect<br />Right Shift · Upgrade<br />/ · Ability<br />Backspace
+            · Hold to sell<br />Numpad decimal · Priority
+          </p>
         </div>
-        <h3>Shared-keyboard controls</h3>
-        <p class="small-copy">
-          Click a binding, then press a key. Firing and revives are automatic.
-        </p>
-        <div id="bindings"></div>
-        <button id="reset-binds" class="quiet">RESET CONTROLS</button
-        ><small>ESC pauses · SPACE / ENTER confirm upgrade choices</small>
+        <small
+          >Space starts a wave · Tab shows the whole map · Escape pauses</small
+        >
       </div>
     </section>
     <section id="credits" class="screen overlay" hidden>
@@ -208,23 +264,23 @@
             ×
           </button>
         </div>
-        <h2>Asset credits.</h2>
+        <h2>Asset credits</h2>
         <p class="small-copy">
-          Character sprites, furniture, plants, floor textures, gems and sound
-          effects by
-          <a href="https://kenney.nl/" target="_blank" rel="noopener">Kenney</a
-          >, released under CC0.
+          Terrain, tower parts, enemy vehicles and aircraft from
+          <a
+            href="https://kenney.nl/assets/tower-defense-top-down"
+            target="_blank"
+            rel="noopener"
+            >Tower Defense (Top-Down) by Kenney</a
+          >. Additional builder sprites and sounds from Kenney's Topdown
+          Shooter, RPG Audio and UI Audio packs. All are CC0.
         </p>
         <p class="small-copy">
-          Imported from Topdown Shooter, RPG Audio and UI Audio. Original
-          licenses and source details are included in the repository. Game code,
-          arena layouts, interface and visual effects are original.
+          Original licenses and source details are included in the repository.
+          Gameplay, map layouts, interface and visual effects are original.
+          Everything needed to play is embedded in PLAY.html.
         </p>
-        <p class="small-copy">
-          Everything needed to play is included in this file. No account,
-          service or connection is needed.
-        </p>
-        <span class="version">LAST LIGHT · 2.0</span>
+        <span class="version">GRID DEFENSE · 3.0</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>

@@ -19,7 +19,7 @@ function createLocalServer() {
     }
     if (pathname === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end('{"ok":true,"game":"Last Light","offline":true}');
+      return res.end('{"ok":true,"game":"Grid Defense","offline":true}');
     }
     const file = path.resolve(
       root,
@@ -57,7 +57,7 @@ if (require.main === module) {
   const server = createLocalServer();
   server.listen(Number(process.env.PORT) || 3000, "127.0.0.1", () =>
     console.log(
-      "Last Light: http://localhost:" +
+      "Grid Defense: http://localhost:" +
         server.address().port +
         " — or double-click PLAY.html",
     ),

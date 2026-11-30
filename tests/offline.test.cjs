@@ -9,7 +9,7 @@ test("PLAY.html rebuilds with embedded art/audio and no external scripts, module
   assert.ok(html.includes("data:audio/ogg;base64,"));
   assert.ok(!/<script[^>]+src=|<link[^>]+stylesheet|type="module"/i.test(html));
   assert.ok(!/new WebSocket|fetch\(/.test(html));
-  assert.ok(html.includes("p1up"));
+  assert.ok(html.includes("GridDefense"));
   assert.ok(html.includes("ArrowUp"));
 });
 test("runtime dependencies and Railway configuration are removed", () => {

@@ -1,47 +1,59 @@
-# Last Light — local co-op survival
+# Grid Defense — offline tower defense
 
-**No Railway, account, internet connection or software installation is needed to play.**
+Build a defense alone or together on one keyboard. No Railway, account, internet connection or software installation is needed to play.
 
 1. Download this repository as a ZIP from GitHub (**Code → Download ZIP**).
 2. Extract the ZIP.
-3. Double-click **PLAY.html** and choose **Play Together** or **Play Solo**.
+3. Double-click **PLAY.html**, choose your map and start a defense.
 
-`PLAY.html` contains the complete game, including the character sprites, sounds and interface. It can be copied to another computer as a single file. Keep using the same browser and file location to retain that browser's saved run and settings.
+`PLAY.html` contains the complete game, including sprites, sounds and interface. You can copy that single file to another computer. Use the same browser and file location to keep your local saves and unlocks.
 
-## Shared-keyboard controls
+## Controls
 
-| Action             | Player 1    | Player 2             |
-| ------------------ | ----------- | -------------------- |
-| Move               | WASD        | Arrow keys           |
-| Dash               | Space       | Enter or Right Shift |
-| Select an upgrade  | A / D       | Left / Right         |
-| Confirm an upgrade | Space       | Enter                |
-| Pause              | Escape or P | Escape or P          |
+| Action                       | Player 1 | Player 2          |
+| ---------------------------- | -------- | ----------------- |
+| Move builder on grid         | WASD     | Arrow keys        |
+| Select tower slot            | 1–5      | 6–0 or Numpad 1–5 |
+| Place tower                  | E        | Enter             |
+| Upgrade selected tower       | R        | Right Shift       |
+| Use selected tower's ability | F        | /                 |
+| Cycle targeting priority     | T        | Numpad Decimal    |
+| Sell selected tower          | Hold X   | Hold Backspace    |
 
-Weapons fire automatically at visible enemies. Player 1 starts with a pistol; Player 2 starts with a shotgun. Stand beside a downed teammate and stop moving for 1.8 seconds to revive them. Dashes briefly avoid damage. Remap movement and dash controls in Settings; upgrade confirmations remain Space and Enter.
+**Space** starts the next wave. Hold **Tab** to see the whole map, scroll to zoom, and use **Escape** to pause. Click a grid cell to move the active builder there; double-click empty land to build. The tower inspector also provides mouse controls for upgrades, abilities, targeting and selling. Clicking a player's hotbar selects that player.
 
-The shared camera zooms to keep both players visible. Switching to another tab pauses the simulation automatically and resumes when you return, without opening a resume dialog. Use Escape for an explicit pause, settings, or **Save & Return to Menu**.
+Both builders move independently. The camera follows them and zooms to keep them visible. Leaving the window pauses the game; returning resumes without a popup.
 
-## Survival and upgrades
+## Towers, money and unlocks
 
-Defeat each wave to choose a personal upgrade. Both players must choose before the next wave starts; mouse selection also works. Salvage is shared and can buy one reroll per player each wave. Upgrades include damage, fire rate, piercing, speed, armor, regeneration, magnets, faster dashes, shields, drones, chain shots and area impacts. A supply option keeps later runs playable after all normal upgrades are capped.
+Each player equips **five tower types** in the armory before a defense. You can place multiple copies: up to 18 towers per player, including at most three farms. Towers must be built on unoccupied land, off the enemy road and water.
 
-Three arenas rotate every three waves. Runners, ranged enemies, chargers and brutes have different behaviors, and every fifth wave includes a two-phase Siege Captain. Attacks have visible warnings, projectiles collide with cover, and enemies navigate around obstacles. Choose Relaxed, Standard or Veteran before starting.
+Choose **shared cash** for one team wallet, or separate cash for personal wallets. Enemy rewards are split evenly in separate mode, so the player who lands the final hit does not take all the money. Farms pay their owner. Shared cash lets either player upgrade and activate a teammate's towers; selling remains owner-only.
 
-Runs save locally when paused, when returning to the menu, between waves, and when leaving the page. Continue restores the current enemies, projectiles, upgrades and player health. Browser storage must be available for saving; gameplay itself does not depend on storage. Best wave and control/audio preferences also stay in the browser.
+Match cash buys towers and upgrades. Permanent **coins** unlock tower types in each player's armory. Both players start with 250 coins and the Scout, Cannon, Freezer, Tesla and Farm unlocked. Completing waves earns more coins. Unlock Sniper, Flamethrower, Mortar, Beacon, Railgun, Drone Bay and Prism to expand your loadouts.
+
+Every tower has four levels and a distinct ability unlocked at level two. Examples include rapid fire, bombardment, deep freeze, chain overload, a burning firewall, an armor-piercing lance and an airstrike. Abilities have cooldowns and can be used during combat. Loadouts stay locked until the defense ends.
+
+## Maps and waves
+
+Three maps increase in size: **Pine Ridge** (28 × 18), **Split Quarry** (34 × 22) and **Frost Frontier** (38 × 24). The larger maps have two routes that merge near the base. Choose Relaxed, Standard or Veteran difficulty.
+
+Waves introduce fast runners, armored vehicles, shield carriers, healers, splitting enemies, tower disruptors and aircraft. Different bosses appear every five waves and change behavior as their health drops. Survive 20 waves to win, then continue into endless waves if you want. Preparation is manual by default; optional automatic waves leave 18 seconds between clears.
+
+Runs save locally when paused, between waves, when leaving the page, and through **Save & Return to Menu**. Continue restores the map, towers, wallets, enemies, projectiles and cooldowns. Coins and each player's equipped loadout are also saved. Browser storage must be available for saving; gameplay itself does not require storage.
 
 ## Assets
 
-Downloaded **Kenney CC0** character, furniture, plant, floor and gem sprites and sound effects are retained from Topdown Shooter, RPG Audio and UI Audio. The original licenses and pinned source information are in `public/assets/`. Credits are accessible inside the game, including in the standalone file. The gameplay, layouts, interface and visual effects are original.
+The game uses downloaded **Kenney CC0** sprites from Tower Defense (Top-down) and Topdown Shooter, plus RPG Audio and UI Audio sounds. Licenses and pinned source information are in `public/assets/`; credits are also available inside the standalone game. The gameplay, maps, interface and effects are original.
 
-## Optional development workflow
+## Optional development
 
 Node 22+ is only needed for development:
 
 ```sh
 npm start       # optional local preview at http://localhost:3000
-npm test        # simulation and offline packaging tests
-npm run build   # regenerate the standalone PLAY.html
+npm test        # simulation and standalone packaging checks
+npm run build   # regenerate PLAY.html after editing public/
 ```
 
-There are no runtime npm dependencies. The optional server binds to localhost and serves static files; it does not run game logic or multiplayer networking. The editable browser source is in `public/`, and `scripts/build.cjs` embeds the code, styles, images and sounds into `PLAY.html`.
+There are no runtime npm dependencies. The optional server binds to localhost and serves static files. All gameplay runs in the browser; there is no online server or network multiplayer. Editable sources are in `public/`, and `scripts/build.cjs` embeds the code, styles, images and sounds into `PLAY.html`.

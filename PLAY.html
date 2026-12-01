@@ -602,7 +602,7 @@ h1 .dot {
   font-size: 6px;
   color: #eac598;
 }
-#inspector {
+.tower-inspector {
   position: absolute;
   right: 22px;
   top: 119px;
@@ -648,7 +648,7 @@ h1 .dot {
   letter-spacing: 0.12em;
   color: #a7c0c6;
 }
-#inspect-desc {
+:is(#inspect-desc, #inspect-desc-p2) {
   font-size: 9px;
   line-height: 1.8;
   color: #a6bdc7;
@@ -676,17 +676,17 @@ h1 .dot {
   color: #7e9faa;
   letter-spacing: 0.08em;
 }
-#inspector .primary {
+.tower-inspector .primary {
   font-size: 9px;
   padding: 13px 12px;
 }
-#inspector .primary > span {
+.tower-inspector .primary > span {
   font-size: 9px;
 }
-#ability-wrap {
+:is(#ability-wrap, #ability-wrap-p2) {
   margin-top: 10px;
 }
-#ability-button {
+:is(#ability-button, #ability-button-p2) {
   position: relative;
   overflow: hidden;
   padding: 10px 12px;
@@ -697,28 +697,28 @@ h1 .dot {
   background: #25424e;
   border-color: #70889255;
 }
-#ability-button > span {
+:is(#ability-button, #ability-button-p2) > span {
   display: flex;
   flex-direction: column;
   gap: 5px;
   align-items: flex-start;
 }
-#ability-name {
+:is(#ability-name, #ability-name-p2) {
   font-size: 8px;
   letter-spacing: 0.06em;
 }
-#ability-state {
+:is(#ability-state, #ability-state-p2) {
   font-size: 6px;
   letter-spacing: 0.04em;
   color: #a5c2c8;
 }
-#ability-button > kbd {
+:is(#ability-button, #ability-button-p2) > kbd {
   font:
     8px ui-monospace,
     monospace;
   color: #a7bec7;
 }
-#ability-fill {
+:is(#ability-fill, #ability-fill-p2) {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -726,18 +726,18 @@ h1 .dot {
   background: #b2c5ab;
   width: 100%;
 }
-#ability-desc {
+:is(#ability-desc, #ability-desc-p2) {
   font-size: 8px;
   line-height: 1.7;
   color: #8faeb9;
   margin: 8px 1px 0;
 }
-#tower-tools {
+:is(#tower-tools, #tower-tools-p2) {
   display: flex;
   gap: 7px;
   margin-top: 12px;
 }
-#tower-tools button {
+:is(#tower-tools, #tower-tools-p2) button {
   font-size: 6px;
   padding: 8px 7px;
   flex: 1;
@@ -746,7 +746,7 @@ h1 .dot {
 #sell {
   color: #d6ba9c;
 }
-#placement-reason {
+:is(#placement-reason, #placement-reason-p2) {
   font-size: 8px;
   line-height: 1.6;
   color: #ddba99;
@@ -1172,7 +1172,7 @@ h1 .dot {
   .side-note {
     margin-bottom: 20px;
   }
-  #inspector {
+  .tower-inspector {
     padding: 14px;
     width: 225px;
   }
@@ -1186,11 +1186,11 @@ h1 .dot {
   .inspect-title h2 {
     font-size: 18px;
   }
-  #inspect-desc {
+  :is(#inspect-desc, #inspect-desc-p2) {
     font-size: 8px;
     margin-bottom: 10px;
   }
-  #ability-desc {
+  :is(#ability-desc, #ability-desc-p2) {
     font-size: 7px;
   }
   #minimap {
@@ -1219,7 +1219,7 @@ h1 .dot {
   #menu {
     justify-content: center;
   }
-  #inspector {
+  .tower-inspector {
     width: 205px;
     right: 15px;
     padding: 13px;
@@ -1231,7 +1231,7 @@ h1 .dot {
     width: 45px;
     height: 45px;
   }
-  #inspect-desc {
+  :is(#inspect-desc, #inspect-desc-p2) {
     font-size: 8px;
   }
   .inspect-stats b {
@@ -1240,10 +1240,10 @@ h1 .dot {
   .inspect-stats span {
     font-size: 5px;
   }
-  #ability-desc {
+  :is(#ability-desc, #ability-desc-p2) {
     font-size: 7px;
   }
-  #tower-tools button {
+  :is(#tower-tools, #tower-tools-p2) button {
     font-size: 5px;
     padding: 7px 4px;
   }
@@ -1341,7 +1341,7 @@ h1 .dot {
   .wave-panel > span {
     font-size: 6px;
   }
-  #inspector {
+  .tower-inspector {
     top: 185px;
     right: 12px;
     width: 185px;
@@ -1353,23 +1353,23 @@ h1 .dot {
   .inspect-title h2 {
     font-size: 15px;
   }
-  #inspect-desc {
+  :is(#inspect-desc, #inspect-desc-p2) {
     font-size: 7px;
   }
   .inspect-stats {
     gap: 7px;
   }
-  #ability-desc {
+  :is(#ability-desc, #ability-desc-p2) {
     display: none;
   }
-  #placement-reason {
+  :is(#placement-reason, #placement-reason-p2) {
     font-size: 7px;
   }
-  #inspector .primary {
+  .tower-inspector .primary {
     font-size: 7px;
     padding: 9px;
   }
-  #inspector .primary > span {
+  .tower-inspector .primary > span {
     font-size: 8px;
   }
   #minimap {
@@ -1715,40 +1715,40 @@ h1 {
   font-size: 10px;
   white-space: normal;
 }
-#upgrade-preview {
+:is(#upgrade-preview, #upgrade-preview-p2) {
   padding: 10px 0;
   margin: 8px 0;
   border-top: 1px solid #62808a55;
 }
-#upgrade-preview b,
-#upgrade-preview span,
-#upgrade-preview small {
+:is(#upgrade-preview, #upgrade-preview-p2) b,
+:is(#upgrade-preview, #upgrade-preview-p2) span,
+:is(#upgrade-preview, #upgrade-preview-p2) small {
   display: block;
 }
-#upgrade-preview b {
+:is(#upgrade-preview, #upgrade-preview-p2) b {
   font-size: 8px;
   color: var(--amber);
   letter-spacing: 0.08em;
 }
-#upgrade-preview span {
+:is(#upgrade-preview, #upgrade-preview-p2) span {
   font-size: 10px;
   margin: 6px 0;
   color: #e1ebdf;
 }
-#upgrade-preview small {
+:is(#upgrade-preview, #upgrade-preview-p2) small {
   font-size: 9px;
   line-height: 1.5;
   color: #abc2c4;
 }
-#inspector {
+.tower-inspector {
   max-height: calc(100vh - 310px);
   overflow-y: auto;
   scrollbar-width: thin;
 }
-#ability-wrap {
+:is(#ability-wrap, #ability-wrap-p2) {
   margin: 10px 0 0;
 }
-#ability-desc {
+:is(#ability-desc, #ability-desc-p2) {
   font-size: 9px;
 }
 .ability-rail {
@@ -1837,7 +1837,7 @@ h1 {
 .remote-ability:disabled {
   opacity: 0.65;
 }
-#hud.has-abilities #inspector {
+#hud.has-abilities .tower-inspector {
   top: 350px;
   max-height: calc(100vh - 530px);
 }
@@ -1851,7 +1851,7 @@ h1 {
 #hud.has-abilities #minimap {
   display: block;
 }
-#inspector p {
+.tower-inspector p {
   font-size: 10px;
   line-height: 1.6;
 }
@@ -1923,7 +1923,7 @@ h1 {
   .side-note footer {
     font-size: 6px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 315px;
     max-height: calc(100vh - 485px);
   }
@@ -1940,12 +1940,12 @@ h1 {
     right: 4%;
     padding: 22px;
   }
-  #inspector,
+  .tower-inspector,
   .ability-rail.p2 {
     right: 14px;
     width: 208px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 340px;
   }
   .catalog-filters {
@@ -2011,7 +2011,7 @@ h1 {
     left: 10px;
     width: 145px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     display: none;
   }
   .game-modes button {
@@ -2021,17 +2021,17 @@ h1 {
     max-width: 140px;
   }
 }
-#inspector.empty #inspect-desc,
-#inspector.empty #ability-wrap {
+.tower-inspector.empty :is(#inspect-desc, #inspect-desc-p2),
+.tower-inspector.empty :is(#ability-wrap, #ability-wrap-p2) {
   display: none;
 }
-#hud.has-abilities #inspector #ability-wrap {
+#hud.has-abilities .tower-inspector :is(#ability-wrap, #ability-wrap-p2) {
   display: none;
 }
 .ability-rail.p2 {
   max-height: 315px;
 }
-#hud.has-abilities #inspector {
+#hud.has-abilities .tower-inspector {
   top: 445px;
   max-height: calc(100vh - 625px);
 }
@@ -2052,19 +2052,19 @@ h1 {
     width: 27px;
     height: 27px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 395px;
     max-height: calc(100vh - 565px);
   }
 }
 @media (max-width: 1100px) {
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 430px;
     max-height: calc(100vh - 610px);
   }
 }
 /* Keep the live canvas out of expensive backdrop-blur passes. */
-#hud #inspector,
+#hud .tower-inspector,
 #hud .hotbar {
   backdrop-filter: none;
   background: #183641f7;
@@ -2073,6 +2073,139 @@ h1 {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Matched co-op inspectors keep each builder's controls on their own side. */
+#hud.two-player .tower-inspector[data-player="0"] {
+  left: 22px;
+  right: auto;
+}
+#hud.two-player .tower-inspector[data-player="1"] {
+  right: 22px;
+  left: auto;
+}
+#hud.two-player #minimap {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: 132px;
+  height: 83px;
+  bottom: 175px;
+}
+#hud.preparing.two-player #minimap {
+  display: none;
+}
+#speed-controls {
+  position: absolute;
+  left: 82px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  z-index: 2;
+  background: #18323ced;
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid #59747b66;
+}
+#speed-controls > span {
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  margin-right: 5px;
+  color: #afc5c6;
+}
+#speed-controls button {
+  font-size: 10px;
+  padding: 5px 9px;
+  border-radius: 3px;
+  min-width: 32px;
+  letter-spacing: 0;
+  background: #23424c;
+}
+#speed-controls button.selected {
+  color: #25363a;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+#speed-controls kbd {
+  font-size: 7px;
+  color: #9db8bf;
+  margin-left: 4px;
+}
+@media (max-width: 1100px) {
+  #hud.two-player .tower-inspector[data-player="0"] {
+    left: 14px;
+  }
+  #hud.two-player .tower-inspector[data-player="1"] {
+    right: 14px;
+  }
+  .tower-inspector {
+    width: 200px;
+  }
+  #speed-controls {
+    left: 60px;
+  }
+  #speed-controls > span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #hud.two-player .tower-inspector {
+    width: 155px;
+    padding: 10px;
+  }
+  #hud.two-player .tower-inspector[data-player="0"] {
+    left: 8px;
+  }
+  #hud.two-player .tower-inspector[data-player="1"] {
+    right: 8px;
+  }
+  #speed-controls {
+    left: 15px;
+    bottom: 10px;
+  }
+  #speed-controls button {
+    padding: 5px 7px;
+    min-width: 25px;
+  }
+  #speed-controls kbd {
+    display: none;
+  }
+}
+.next-tier-icon {
+  float: right;
+  width: 37px;
+  height: 37px;
+  margin: 0 0 4px 6px;
+  border: 1px solid #76949655;
+  border-radius: 4px;
+  background: #102c344d;
+}
+.tower-inspector.compact :is(#inspect-desc, #inspect-desc-p2),
+.tower-inspector.compact :is(#placement-reason, #placement-reason-p2) {
+  display: none;
+}
+.tower-inspector.compact {
+  padding: 12px;
+}
+.tower-inspector.compact .inspect-title {
+  margin: 9px 0;
+}
+.tower-inspector.compact .inspect-title canvas {
+  width: 43px;
+  height: 43px;
+}
+.tower-inspector.compact .inspect-title h2 {
+  font-size: 18px;
+}
+.tower-inspector.compact :is(#upgrade-preview, #upgrade-preview-p2) {
+  margin: 7px 0;
+  padding: 7px 0;
+}
+.tower-inspector.compact :is(#upgrade-preview, #upgrade-preview-p2) small {
+  font-size: 8px;
+  line-height: 1.4;
 }
 </style>
   </head>
@@ -2149,7 +2282,7 @@ h1 {
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>108 TOWERS · 4 MODES · RANDOMIZED MAPS</footer>
+        <footer>108 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
         <span>SHARED KEYBOARD · 1–2 PLAYERS</span
@@ -2181,6 +2314,11 @@ h1 {
         </div>
         <div class="base-track"><i id="base-fill"></i></div>
         <small id="wave-remaining">PLACE A TOWER TO START</small>
+      </div>
+      <div id="speed-controls" aria-label="Game speed">
+        <span>GAME SPEED</span><button data-speed="1">1×</button
+        ><button data-speed="2">2×</button><button data-speed="3">3×</button
+        ><kbd>[ / ]</kbd>
       </div>
       <div id="boss-panel" hidden>
         <span id="boss-name">RUST COLOSSUS</span
@@ -2382,7 +2520,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.0</span>
+        <span class="version">GRID DEFENSE · 4.1</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -3121,7 +3259,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       desc: "No final wave. Survive as long as your base holds.",
     },
   };
-  function generateMap(index, seed) {
+  function legacyMap(index, seed) {
     const random = rng((seed + index * 91193) >>> 0),
       pick = (a, b) => a + Math.floor(random() * (b - a + 1));
     const cols = 40 + index * 6,
@@ -3218,6 +3356,261 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     m.shape = ["SWITCHBACK", "LOOP", "CROSSROADS", "DOUBLE LOOP"][shape];
     m.key = index + "-" + (seed >>> 0);
     return m;
+  }
+  const ROUTE_STYLES = [
+    "Switchback",
+    "Circuit",
+    "Crossroads",
+    "Twin Loop",
+    "Terraces",
+    "Canal Run",
+    "Spiral",
+    "Stairway",
+    "Courtyards",
+    "Hairpin",
+  ];
+  const REGIONS = [
+    "Highland",
+    "Riverbank",
+    "Overlook",
+    "Lowland",
+    "Hinterland",
+    "Basin",
+    "Borderland",
+    "Outpost",
+    "Plateau",
+    "Crossing",
+    "Foothills",
+    "Valley",
+  ];
+  const MAP_VARIANTS = Array.from({ length: 120 }, (_, id) => ({
+    id,
+    name: REGIONS[id % 12] + " " + ROUTE_STYLES[Math.floor(id / 12)],
+    style: Math.floor(id / 12),
+    region: id % 12,
+  }));
+  function chooseLayout(seed, index = 0) {
+    return Math.floor(
+      rng((Math.imul(seed >>> 0, 0x9e3779b1) ^ (index * 7919)) >>> 0)() *
+        MAP_VARIANTS.length,
+    );
+  }
+  function generateMap(index, seed, layoutId = null) {
+    if (layoutId === null || layoutId === undefined)
+      return legacyMap(index, seed);
+    const layout = MAP_VARIANTS[clamp(layoutId | 0, 0, 119)],
+      v = layout.region,
+      random = rng((seed + layout.id * 39119 + index * 91193) >>> 0),
+      pick = (a, b) => a + Math.floor(random() * (b - a + 1));
+    const cols = 40 + index * 6 + (v % 3) * 2,
+      rows = 28 + index * 4 + Math.floor(v / 3) * 2,
+      a = 6 + (v % 3),
+      b = Math.floor(cols * 0.47) + (v % 2),
+      c = cols - 7 - (v % 2),
+      top = 3 + Math.floor(v / 4),
+      bottom = rows - 4 - (v % 4),
+      mid = Math.floor((top + bottom) / 2),
+      x2 = Math.floor((a + b) / 2),
+      x3 = Math.floor((b + c) / 2);
+    let points;
+    switch (layout.style) {
+      case 0:
+        points = [
+          [0, top],
+          [a, top],
+          [a, bottom],
+          [b, bottom],
+          [b, top],
+          [c, top],
+          [c, bottom],
+          [cols - 1, bottom],
+        ];
+        break;
+      case 1:
+        points = [
+          [0, mid],
+          [a, mid],
+          [a, top],
+          [b, top],
+          [b, bottom],
+          [a, bottom],
+          [a, mid],
+          [c, mid],
+          [c, bottom],
+          [cols - 1, bottom],
+        ];
+        break;
+      case 2:
+        points = [
+          [0, top],
+          [a, top],
+          [a, bottom],
+          [b, bottom],
+          [b, mid],
+          [a, mid],
+          [a, top],
+          [c, top],
+          [c, bottom],
+          [b, bottom],
+          [b, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 3:
+        points = [
+          [0, bottom],
+          [a, bottom],
+          [a, top],
+          [b, top],
+          [b, mid],
+          [a, mid],
+          [a, bottom],
+          [c, bottom],
+          [c, mid],
+          [b, mid],
+          [b, top],
+          [cols - 1, top],
+        ];
+        break;
+      case 4:
+        points = [
+          [0, top],
+          [a, top],
+          [a, bottom],
+          [x2, bottom],
+          [x2, mid],
+          [b, mid],
+          [b, top],
+          [x3, top],
+          [x3, bottom],
+          [c, bottom],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 5:
+        points = [
+          [0, bottom],
+          [a, bottom],
+          [a, top],
+          [c, top],
+          [c, mid],
+          [b, mid],
+          [b, bottom],
+          [c, bottom],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 6:
+        points = [
+          [0, mid],
+          [a, mid],
+          [a, top],
+          [c, top],
+          [c, bottom],
+          [x2, bottom],
+          [x2, mid],
+          [x3, mid],
+          [x3, top + 3],
+          [b, top + 3],
+          [b, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 7:
+        points = [
+          [0, bottom],
+          [a, bottom],
+          [a, mid + 3],
+          [x2, mid + 3],
+          [x2, top],
+          [b, top],
+          [b, mid],
+          [x3, mid],
+          [x3, bottom],
+          [c, bottom],
+          [c, top],
+          [cols - 1, top],
+        ];
+        break;
+      case 8:
+        points = [
+          [0, mid],
+          [a, mid],
+          [a, top],
+          [b, top],
+          [b, mid],
+          [a, mid],
+          [a, bottom],
+          [c, bottom],
+          [c, mid],
+          [b, mid],
+          [b, top],
+          [c, top],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 9:
+        points = [
+          [0, top],
+          [a, top],
+          [c, top],
+          [c, mid],
+          [a, mid],
+          [a, bottom],
+          [c, bottom],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+    }
+    let ways = [points];
+    if (index > 0)
+      ways.push([
+        [0, points[0][1] === top ? bottom : top],
+        [a, points[0][1] === top ? bottom : top],
+        [a, points[1][1]],
+        ...points.slice(2),
+      ]);
+    if (random() < 0.5)
+      ways = ways.map((path) => path.map(([x, y]) => [x, rows - 1 - y]));
+    const lakes = Array.from({ length: 3 + (v % 4) + index }, () => ({
+      c: pick(2, cols - 7),
+      r: pick(2, rows - 7),
+      w: pick(2, 4),
+      h: pick(2, 4),
+    }));
+    const m = map(
+      ["PINE RIDGE", "SPLIT QUARRY", "FROST FRONTIER"][index],
+      cols,
+      rows,
+      ["grass", "quarry", "snow"][index],
+      ways,
+      lakes,
+      { c: 4, r: Math.floor(rows / 2) },
+    );
+    m.seed = seed >>> 0;
+    m.layoutId = layout.id;
+    m.layoutName = layout.name;
+    m.shape = ROUTE_STYLES[layout.style].toUpperCase();
+    m.key = index + "-" + seed + "-layout-" + layout.id;
+    return m;
+  }
+  const BOSSES = [
+    { name: "Overlord", skill: "Command Relay", color: "#d9b77d" },
+    { name: "Rust Colossus", skill: "Siege Stomp", color: "#d4a080" },
+    { name: "Storm Carrier", skill: "Drone Sortie", color: "#a8d5e1" },
+    { name: "Crystal Brood", skill: "Crystal Hatch", color: "#c3a3de" },
+    { name: "Iron Bastion", skill: "Fortification", color: "#c1c9b2" },
+    { name: "Frost Sentinel", skill: "Cold Front", color: "#a8dfe8" },
+    { name: "Dune Leviathan", skill: "Burrow", color: "#d6bd8d" },
+    { name: "Ember Regent", skill: "Cinder Barrage", color: "#e5a082" },
+  ];
+  function bossFor(wave, seed) {
+    const base = Math.floor(wave / 5) % 4;
+    return base + (rng((seed + wave * 317) >>> 0)() > 0.5 ? 4 : 0);
   }
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
@@ -3408,6 +3801,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       seed = Date.now(),
       procedural = false,
       mode = "defense",
+      layoutId = null,
+      speed = 1,
     } = {}) {
       this.count = count === 1 ? 1 : 2;
       this.map = clamp(Math.floor(map) || 0, 0, 2);
@@ -3416,6 +3811,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         ? difficulty
         : "standard";
       this.auto = !!auto;
+      this.layoutId =
+        Number.isInteger(layoutId) && layoutId >= 0 && layoutId < 120
+          ? layoutId
+          : null;
+      this.speed = [1, 2, 3].includes(speed) ? speed : 1;
+      this.bossHazards = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
       this.mode = MODES[mode] ? mode : "defense";
@@ -3502,8 +3903,39 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     get arena() {
       if (!this.procedural) return MAPS[this.map];
-      if (!this._arena) this._arena = generateMap(this.map, this.seed);
+      if (!this._arena)
+        this._arena = generateMap(this.map, this.seed, this.layoutId);
       return this._arena;
+    }
+    setSpeed(value) {
+      if (![1, 2, 3].includes(value)) return false;
+      this.speed = value;
+      return true;
+    }
+    resetFrameClock() {
+      this._accumulator = 0;
+    }
+    advance(realSeconds, beforeStep = () => {}) {
+      if (["won", "over"].includes(this.phase)) return 0;
+      this._accumulator = Math.min(
+        0.3,
+        (this._accumulator || 0) + clamp(realSeconds, 0, 0.1) * this.speed,
+      );
+      let steps = 0;
+      while (this._accumulator + 1e-10 >= DT && steps < 18) {
+        beforeStep();
+        this.step(DT);
+        this._accumulator = Math.max(0, this._accumulator - DT);
+        steps++;
+        if (["won", "over"].includes(this.phase)) {
+          this._accumulator = 0;
+          break;
+        }
+      }
+      return steps;
+    }
+    get frameAlpha() {
+      return clamp((this._accumulator || 0) / DT, 0, 1);
     }
     abilityUnlocked(t) {
       const d = DEF[t.kind];
@@ -3799,6 +4231,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         s.rate *= 0.6;
         s.count += 2;
       }
+      if (t.chilledUntil > this.time) s.rate *= 1.3;
+      if (t.scorchedUntil > this.time) s.rate *= 1.18;
       if (t.rallyUntil > this.time) {
         s.damage *= 1.4;
         s.rate *= 0.6;
@@ -3853,7 +4287,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           (this.count === 2 ? 1.3 : 1) *
           MODES[this.mode].hp,
         point = position(this.arena, lane, progress),
-        bossType = Math.floor(this.wave / 5) % 4;
+        bossType = bossFor(this.wave, this.seed);
       const e = {
         id: "e" + ++this.serial,
         kind,
@@ -3894,12 +4328,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         warnUntil: 0,
       };
       if (kind === "boss") {
-        e.name = [
-          "Overlord",
-          "Rust Colossus",
-          "Storm Carrier",
-          "Crystal Brood",
-        ][bossType];
+        e.name = BOSSES[bossType].name;
+        e.skillAt = this.time + 7;
+        e.skillWarnUntil = 0;
+        e.skillTargets = [];
+        e.burrowUntil = 0;
         if (bossType === 2) e.air = true;
       }
       if (kind === "air") e.air = true;
@@ -3907,7 +4340,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return e;
     }
     hit(e, damage, owner, ignoreArmor = false) {
-      if (!e || e.dead || damage <= 0) return;
+      if (!e || e.dead || damage <= 0 || e.burrowUntil > this.time) return;
       let actual =
         damage *
         (ignoreArmor ? 1 : 1 - e.armor) *
@@ -3958,6 +4391,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         .filter(
           (e) =>
             !e.dead &&
+            !(e.burrowUntil > this.time) &&
             (!e.air || s.air) &&
             dist(t, e) < s.range &&
             (t.kind !== "mortar" || dist(t, e) > CELL * 1.5),
@@ -4214,6 +4648,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       t.fired = (t.fired || 0) + 1;
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + Math.max(0.09, s.rate);
+      t.recoilUntil = this.time + 0.07;
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       const beam = (q, mult = 1) => {
         this.applyTrait(t, q, s, mult);
@@ -4603,6 +5038,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + s.rate;
+      t.recoilUntil = this.time + 0.07;
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       if (t.kind === "tesla") {
         let current = e,
@@ -4816,6 +5252,110 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       });
       return { ok: true };
     }
+    updateBoss(e) {
+      if (e.silencedUntil > this.time) {
+        e.skillWarnUntil = 0;
+        e.skillTargets = [];
+        return;
+      }
+      e.skillAt ??= this.time + 7;
+      if (e.skillWarnUntil && e.skillWarnUntil <= this.time) {
+        const d = BOSSES[e.bossType] || BOSSES[0],
+          near = this.enemies.filter(
+            (q) => q !== e && !q.dead && dist(q, e) < CELL * 3.6,
+          ),
+          targets = (e.skillTargets || [])
+            .map((id) => this.towers.find((t) => t.id === id))
+            .filter(Boolean);
+        if (e.bossType === 0) {
+          for (const q of near) {
+            q.shield = Math.max(q.shield, q.maxHp * 0.3);
+            q.maxShield = Math.max(q.maxShield || 0, q.shield);
+          }
+        } else if (e.bossType === 1) {
+          for (const t of this.towers)
+            if (
+              dist(t, e) <
+                (e.skillRadius || CELL * (e.phase === 2 ? 4 : 3.2)) &&
+              !this.protected(t)
+            )
+              t.stunUntil = Math.max(t.stunUntil, this.time + 1.8);
+        } else if (e.bossType === 2 || e.bossType === 3) {
+          for (let i = 0; i < (e.phase === 2 ? 4 : 2); i++)
+            if (
+              this.spawn(
+                e.bossType === 2 ? "air" : "shard",
+                e.lane,
+                Math.max(0, e.progress - 25 - i * 18),
+                false,
+              )
+            )
+              this.waveTotal++;
+        } else if (e.bossType === 4) {
+          e.shield = Math.max(
+            e.shield,
+            e.maxHp * (e.phase === 2 ? 0.055 : 0.035),
+          );
+          e.maxShield = Math.max(e.maxShield, e.shield);
+          for (const q of near) q.armor = Math.min(0.6, q.armor + 0.05);
+        } else if (e.bossType === 5) {
+          for (const t of this.towers)
+            if (
+              dist(t, e) < (e.skillRadius || CELL * (e.phase === 2 ? 5 : 4)) &&
+              !this.protected(t)
+            )
+              t.chilledUntil = this.time + 5;
+        } else if (e.bossType === 6) {
+          e.burrowUntil = this.time + (e.phase === 2 ? 3 : 2);
+        } else if (e.bossType === 7) {
+          for (const t of targets)
+            this.bossHazards.push({
+              x: t.x,
+              y: t.y,
+              r: CELL * 1.1,
+              until: this.time + 4,
+              boss: e.id,
+              color: d.color,
+            });
+          this.bossHazards = this.bossHazards.slice(-12);
+        }
+        this.emit("bossstrike", {
+          x: e.x,
+          y: e.y,
+          r: CELL * 3,
+          color: d.color,
+          form: e.bossType,
+        });
+        e.skillWarnUntil = 0;
+        e.skillTargets = [];
+      }
+      if (!e.skillWarnUntil && e.skillAt <= this.time) {
+        e.skillAt = this.time + (e.phase === 2 ? 13 : 16);
+        e.skillWarnUntil = this.time + 1.3;
+        e.skillRadius =
+          CELL *
+          (e.bossType === 1
+            ? e.phase === 2
+              ? 4
+              : 3.2
+            : e.bossType === 5
+              ? e.phase === 2
+                ? 5
+                : 4
+              : 2);
+        e.skillTargets = (e.bossType === 7 ? this.towers : [])
+          .filter((t) => dist(t, e) < CELL * 6 && !this.protected(t))
+          .sort((a, b) => dist(a, e) - dist(b, e))
+          .slice(0, e.phase === 2 ? 4 : 2)
+          .map((t) => t.id);
+        this.emit("bosswarn", {
+          x: e.x,
+          y: e.y,
+          r: CELL * 3,
+          color: BOSSES[e.bossType]?.color || "#dcc195",
+        });
+      }
+    }
     updateEnemy(e, dt) {
       e.px = e.x;
       e.py = e.y;
@@ -4857,6 +5397,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         this.hit(e, e.poison * dt, e.poisonOwner, true);
       if (e.dead) return;
       if (e.stunUntil > this.time) return;
+      if (e.kind === "boss") this.updateBoss(e);
       if (
         (e.kind === "sapper" || e.kind === "boss") &&
         e.jamAt <= this.time &&
@@ -4888,7 +5429,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.035);
         this.emit("heal", { x: e.x, y: e.y, r: CELL * 2.1 });
       }
-      const slow = e.slowUntil > this.time ? e.slow : 1;
+      const slow =
+        (e.slowUntil > this.time ? e.slow : 1) *
+        (e.burrowUntil > this.time ? 1.55 : 1);
       e.progress += e.speed * slow * dt;
       const path = this.arena.paths[e.lane];
       if (e.progress >= path.total) {
@@ -4952,6 +5495,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.prepUntil = this.time + (this.mode === "rush" ? 10 : 18);
       this.shots = [];
       this.fields = [];
+      this.bossHazards = [];
       if (this.wave % 5 === 0)
         this.baseHp = Math.min(this.baseMax, this.baseHp + 8);
     }
@@ -5111,6 +5655,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
       }
       this.fields = this.fields.filter((f) => f.until > this.time).slice(-36);
+      this.bossHazards = this.bossHazards.filter((h) => h.until > this.time);
+      for (const h of this.bossHazards)
+        for (const t of this.towers)
+          if (dist(h, t) < h.r && !this.protected(t))
+            t.scorchedUntil = this.time + 0.3;
       this.enemies = this.enemies.filter((e) => !e.dead);
       if (this.baseHp <= 0) {
         this.phase = "over";
@@ -5122,7 +5671,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     serialize() {
       const data = {};
       for (const key of Object.keys(this))
-        if (key !== "events" && key !== "_arena") data[key] = this[key];
+        if (key !== "events" && !key.startsWith("_")) data[key] = this[key];
       return { version: 3, data };
     }
     static restore(save) {
@@ -5172,10 +5721,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         seed: d.seed,
         procedural: d.procedural,
         mode: d.mode,
+        layoutId: d.layoutId,
+        speed: d.speed,
       });
       for (const key of Object.keys(g))
-        if (key !== "events" && key !== "_arena" && Object.hasOwn(d, key))
+        if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
           g[key] = d[key];
+      g.speed = [1, 2, 3].includes(g.speed) ? g.speed : 1;
       g.events = [];
       return g;
     }
@@ -5187,6 +5739,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     LEVELS,
     MODES,
     generateMap,
+    MAP_VARIANTS,
+    chooseLayout,
+    BOSSES,
+    bossFor,
     TOWERS,
     DEF,
     STARTERS,
@@ -5322,7 +5878,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
 </script>
     <script>(function (root) {
   "use strict";
-  const { CELL: C, MAPS, DEF, ENEMIES, clamp, water } = root.GridDefense,
+  const {
+      CELL: C,
+      MAPS,
+      DEF,
+      ENEMIES,
+      BOSSES,
+      clamp,
+      water,
+    } = root.GridDefense,
     A = root.GridAssets,
     TAU = Math.PI * 2;
   function round(g, x, y, w, h, r = 5) {
@@ -5834,6 +6398,44 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g.stroke();
       }
     }
+    if (level >= 2) {
+      g.fillStyle = "#28434e";
+      g.strokeStyle = "#9fb5b55a";
+      g.lineWidth = 1;
+      for (const side of [-1, 1]) {
+        round(g, side * 20 - 3, -12, 6, 23, 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = d.color;
+        g.fillRect(side * 20 - 2, -6, 4, 4);
+        g.fillStyle = "#28434e";
+      }
+    }
+    if (level >= 4) {
+      g.strokeStyle = d.color + "88";
+      g.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(side * 13, 15);
+        g.lineTo(side * 22, 15);
+        g.lineTo(side * 25, 9);
+        g.stroke();
+      }
+    }
+    if (level >= 5) {
+      g.fillStyle = "#e7e9d2";
+      for (let i = 0; i < 3; i++) g.fillRect(-8 + i * 7, -22, 3, 2);
+    }
+    if (level === 6) {
+      g.strokeStyle = d.color;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(0, 0, 27, -0.3, Math.PI * 0.35);
+      g.stroke();
+      g.beginPath();
+      g.arc(0, 0, 27, Math.PI - 0.3, Math.PI * 1.35);
+      g.stroke();
+    }
     for (let i = 0; i < level; i++) {
       g.fillStyle = d.color;
       g.fillRect(-16 + i * 6, 21, 4, 3);
@@ -6019,6 +6621,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               (item.r + 0.5) * C,
               item.hash === 0 ? 36 : 24,
             );
+        if (m.layoutId !== undefined)
+          for (const item of items.slice(0, 3 + (m.layoutId % 4)))
+            if (!occupied.has(item.c + "," + item.r)) {
+              const x = (item.c + 0.5) * C,
+                y = (item.r + 0.5) * C;
+              sprite(
+                g,
+                m.layoutId % 3 === 0
+                  ? "tdPlate"
+                  : m.layoutId % 3 === 1
+                    ? "tdRock"
+                    : "tdTree",
+                x + 12,
+                y + 10,
+                20,
+              );
+            }
       }
       function base(game, t) {
         const m = game.arena,
@@ -6098,6 +6717,29 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           cached.key = key;
         }
         g.drawImage(cached.canvas, t.x - 40, t.y - 40);
+        if (t.recoilUntil > game.time) {
+          g.save();
+          g.translate(t.x, t.y);
+          g.rotate(t.angle);
+          g.fillStyle = DEF[t.kind].color;
+          g.beginPath();
+          g.moveTo(24, 0);
+          g.lineTo(31, -5);
+          g.lineTo(29, 0);
+          g.lineTo(31, 5);
+          g.closePath();
+          g.fill();
+          g.fillStyle = "#f8edcf";
+          g.fillRect(24, -1, 5, 2);
+          g.restore();
+        }
+        if (t.chilledUntil > game.time || t.scorchedUntil > game.time) {
+          g.strokeStyle = t.chilledUntil > game.time ? "#bce3ec" : "#e4aa7c";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(t.x, t.y, 27, 0, TAU);
+          g.stroke();
+        }
         if (t.stunUntil > game.time) {
           g.save();
           g.strokeStyle = "#e3a36c";
@@ -6149,6 +6791,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
         g.fill();
         if (e.kind === "boss") {
+          if (e.burrowUntil > t) g.globalAlpha = 0.3;
           if (e.bossType === 1) {
             sprite(g, "tdBase", 0, 0, 62, 77, e.angle + Math.PI / 2);
             sprite(g, "tdCannon", 0, 0, 72, 72, e.angle + Math.PI / 2);
@@ -6170,16 +6813,107 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               const a = (i * TAU) / 3 + t * 0.18;
               sprite(g, "gem", Math.cos(a) * 19, Math.sin(a) * 19, 34);
             }
+          } else if (e.bossType === 4) {
+            sprite(g, "tdBase", 0, 0, 94, 80, e.angle + Math.PI / 2);
+            sprite(g, "tdArmor", 0, 0, 70, 70, e.angle + Math.PI / 2);
+            for (const side of [-1, 1]) {
+              sprite(g, "tdSquare", side * 33, 0, 30);
+              sprite(
+                g,
+                "tdCannon",
+                side * 31,
+                -4,
+                35,
+                35,
+                e.angle + Math.PI / 2,
+              );
+            }
+            g.strokeStyle = "#ced4b9";
+            g.lineWidth = 4;
+            g.beginPath();
+            g.arc(0, 0, 48, t * 0.2, t * 0.2 + Math.PI * 1.6);
+            g.stroke();
+          } else if (e.bossType === 5) {
+            sprite(g, "tdDiamond", 0, 0, 80);
+            for (let i = 0; i < 6; i++) {
+              const a = (i * TAU) / 6 + t * 0.15;
+              sprite(g, "gem", Math.cos(a) * 27, Math.sin(a) * 27, 25, 35, a);
+            }
+            sprite(g, "tdFreezer", 0, 0, 43);
+            g.strokeStyle = "#a8dfe8";
+            g.lineWidth = 2;
+            g.beginPath();
+            g.arc(0, 0, 43, 0, TAU);
+            g.stroke();
+          } else if (e.bossType === 6) {
+            g.save();
+            g.rotate(e.angle);
+            for (let i = 3; i >= 0; i--) {
+              sprite(g, "tdHex", -i * 20, Math.sin(t * 2 + i) * 4, 40 - i * 3);
+              sprite(
+                g,
+                "tdArmor",
+                -i * 20,
+                Math.sin(t * 2 + i) * 4,
+                32 - i * 2,
+              );
+            }
+            sprite(g, "tdCannon", 12, 0, 44, 44, Math.PI / 2);
+            g.restore();
+          } else if (e.bossType === 7) {
+            sprite(g, "tdDiamond", 0, 0, 78);
+            for (let i = 0; i < 4; i++) {
+              const a = (i * TAU) / 4 + t * 0.3;
+              sprite(
+                g,
+                "tdFlame",
+                Math.cos(a) * 27,
+                Math.sin(a) * 27,
+                34,
+                34,
+                a + Math.PI / 2,
+              );
+            }
+            sprite(g, "tdMortar", 0, 0, 42);
+            sprite(g, "tdFire", 0, -5, 27, 38);
           } else {
             sprite(g, "tdArmor", 0, 0, 86, 86, e.angle + Math.PI / 2);
             sprite(g, "tdMortar", 0, 0, 66, 66, e.angle + Math.PI / 2);
             sprite(g, "tdTesla", 0, 0, 35, 35, t * 0.6);
           }
-          g.strokeStyle = e.phase === 2 ? "#eea383bb" : "#e9c38988";
+          g.globalAlpha = 1;
+          const bossColor = BOSSES[e.bossType]?.color || "#e9c389";
+          g.strokeStyle = bossColor + "aa";
           g.lineWidth = 2.5;
           g.beginPath();
           g.arc(0, 0, 43, 0, TAU);
           g.stroke();
+          if (e.phase === 2) {
+            g.fillStyle = bossColor;
+            for (let i = 0; i < 4; i++) {
+              const a = t * 0.6 + (i * TAU) / 4;
+              g.fillRect(Math.cos(a) * 45 - 2, Math.sin(a) * 45 - 2, 4, 4);
+            }
+          }
+          if (e.burrowUntil > t) {
+            g.strokeStyle = "#d6bd8d88";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.ellipse(-10, 8, 58, 25, 0, 0, TAU);
+            g.stroke();
+          }
+          if (e.skillWarnUntil > t) {
+            const radius =
+              (e.skillRadius || C * 3) *
+              (1 - Math.max(0, e.skillWarnUntil - t) / 1.3);
+            g.strokeStyle = bossColor + "99";
+            g.lineWidth = 2;
+            g.setLineDash([8, 8]);
+            g.beginPath();
+            g.arc(0, 0, Math.max(3, radius), 0, TAU);
+            g.stroke();
+            g.setLineDash([]);
+          }
         } else {
           sprite(g, d.sprite, 0, 0, r * 2.3, r * 2.3, e.angle + Math.PI / 2);
           if (e.kind === "armored") {
@@ -6337,6 +7071,41 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           }
         }
       }
+      function bossHazards(game) {
+        for (const h of game.bossHazards || []) {
+          g.fillStyle = h.color + "20";
+          g.strokeStyle = h.color + "88";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(h.x, h.y, h.r, 0, TAU);
+          g.fill();
+          g.stroke();
+          for (let i = 0; i < 4; i++) {
+            const a = (i * TAU) / 4 + game.time * 0.4;
+            sprite(
+              g,
+              "tdFire",
+              h.x + Math.cos(a) * h.r * 0.5,
+              h.y + Math.sin(a) * h.r * 0.5,
+              14,
+              22,
+            );
+          }
+        }
+        for (const e of game.enemies)
+          if (e.kind === "boss" && e.skillWarnUntil > game.time)
+            for (const id of e.skillTargets || []) {
+              const t = game.towers.find((t) => t.id === id);
+              if (!t) continue;
+              g.strokeStyle = (BOSSES[e.bossType]?.color || "#e5bf8a") + "aa";
+              g.lineWidth = 1.5;
+              g.setLineDash([4, 5]);
+              g.beginPath();
+              g.arc(t.x, t.y, C * 0.7, 0, TAU);
+              g.stroke();
+              g.setLineDash([]);
+            }
+      }
       function cursor(p, game, alpha, active) {
         const x = (p.c + 0.5) * C,
           y = (p.r + 0.5) * C,
@@ -6421,6 +7190,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         tower,
         enemy,
         shots,
+        bossHazards,
         cursor,
         preview,
       };
@@ -6438,6 +7208,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       MODES,
       LEVELS,
       generateMap,
+      MAP_VARIANTS,
+      chooseLayout,
+      BOSSES,
       TOWERS,
       DEF,
       STARTERS,
@@ -6454,6 +7227,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     art = root.GridArt.create(ctx),
     STORE = "grid-defense-prefs-v3",
     SAVE = "grid-defense-run-v3";
+  const p2Inspector = $("inspector").cloneNode(true);
+  p2Inspector.id = "inspector-p2";
+  for (const element of p2Inspector.querySelectorAll("[id]"))
+    element.id += "-p2";
+  $("inspector").after(p2Inspector);
+  $("inspector").dataset.player = "0";
+  p2Inspector.dataset.player = "1";
+  $("inspector").classList.add("tower-inspector");
+  p2Inspector.classList.add("tower-inspector");
   let prefs = {};
   try {
     const p = JSON.parse(localStorage.getItem(STORE) || "{}");
@@ -6508,6 +7290,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     acc = 0,
     uiKey = "",
     inspectKey = "",
+    inspectKeys = ["", ""],
     armoryKey = "",
     phaseKey = "",
     toastUntil = 0,
@@ -6618,11 +7401,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       b.className = "map-card" + (mapIndex === i ? " selected" : "");
       preview.width = 180;
       preview.height = 96;
-      const previewMap = generateMap(i, lobbySeed);
+      const previewMap = generateMap(i, lobbySeed, chooseLayout(lobbySeed, i));
       art.preview(preview, previewMap);
       name.textContent = MAPS[i].name;
       size.textContent =
-        previewMap.cols + " × " + previewMap.rows + " · " + previewMap.shape;
+        previewMap.cols +
+        " × " +
+        previewMap.rows +
+        " · " +
+        (previewMap.layoutName || previewMap.shape);
       b.append(preview, name, size);
       b.onclick = () => {
         mapIndex = i;
@@ -6652,7 +7439,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         (saved.phase === "build" ? saved.wave + 1 : saved.wave) +
         " ";
     maps();
-    const layout = generateMap(mapIndex, lobbySeed);
+    const layout = generateMap(
+      mapIndex,
+      lobbySeed,
+      chooseLayout(lobbySeed, mapIndex),
+    );
     $("layout-info").textContent =
       "SEED " +
       lobbySeed +
@@ -6661,7 +7452,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       " ROUTE" +
       (layout.paths.length > 1 ? "S" : "") +
       " · " +
-      layout.shape;
+      (layout.layoutName || layout.shape).toUpperCase() +
+      " · LAYOUT " +
+      (layout.layoutId + 1) +
+      " / " +
+      MAP_VARIANTS.length;
     $("mode-description").textContent = MODES[gameMode].desc;
     $("game-modes").replaceChildren(
       ...Object.entries(MODES).map(([id, d]) => {
@@ -6734,6 +7529,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         map: mapIndex,
         seed: lobbySeed,
         procedural: true,
+        layoutId: chooseLayout(lobbySeed, mapIndex),
+        speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
         mode: gameMode,
         shared: $("shared-cash").checked,
         difficulty: $("difficulty").value,
@@ -6766,6 +7563,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $(id).hidden = true;
     $("hud").hidden = false;
     $("p2-wallet").hidden = game.count === 1;
+    $("inspector-p2").hidden = game.count === 1;
+    $("hud").classList.toggle("two-player", game.count === 2);
     $("auto-waves").checked = game.auto;
     buildHotbars();
     savePrefs();
@@ -7170,11 +7969,29 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       saveRun();
     }
   }
-  $("build-button").onclick = () => action(active, "place");
-  $("upgrade-button").onclick = () => action(active, "upgrade");
-  $("ability-button").onclick = () => action(active, "ability");
-  $("sell").onclick = () => action(active, "sell");
-  $("priority").onclick = () => action(active, "priority");
+  for (const id of [0, 1]) {
+    const suffix = id ? "-p2" : "";
+    for (const [button, name] of [
+      ["build-button", "place"],
+      ["upgrade-button", "upgrade"],
+      ["ability-button", "ability"],
+      ["sell", "sell"],
+      ["priority", "priority"],
+    ])
+      $(button + suffix).onclick = () => action(id, name);
+    $("inspector" + suffix).addEventListener("pointerdown", () => {
+      active = id;
+    });
+  }
+  function setSpeed(value) {
+    if (!game || !game.setSpeed(value)) return;
+    prefs.speed = value;
+    savePrefs();
+    saveRun();
+    ui();
+  }
+  for (const button of $("speed-controls").querySelectorAll("button"))
+    button.onclick = () => setSpeed(+button.dataset.speed);
   $("start-wave").onclick = () => {
     if (!paused && game.startWave()) {
       phaseKey = "";
@@ -7237,6 +8054,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       e.code === "Tab" ||
       e.code === "Space" ||
       e.code === "KeyP" ||
+      e.code === "BracketLeft" ||
+      e.code === "BracketRight" ||
       MOVE.some((m) => Object.values(m).includes(e.code)) ||
       ACTIONS.some((a) => Object.values(a).includes(e.code)) ||
       /^Digit[0-9]$|^Numpad[1-5]$/.test(e.code);
@@ -7244,6 +8063,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     e.preventDefault();
     held.add(e.code);
     if (e.repeat) return;
+    if (e.code === "BracketLeft" || e.code === "BracketRight") {
+      setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
+      return;
+    }
     if (e.code === "KeyP") {
       pause();
       return;
@@ -7274,7 +8097,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (e.code === code) {
           if (name === "sell") {
             sellHold[id] = {
-              start: game.time,
+              start: performance.now() / 1000,
               cell: game.players[id].c + "," + game.players[id].r,
               done: false,
             };
@@ -7288,14 +8111,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (e.code === ACTIONS[id].sell) sellHold[id] = null;
   });
   function inputs() {
+    const realTime = performance.now() / 1000;
     for (let id = 0; id < game.count; id++) {
       const p = game.players[id],
         m = MOVE[id],
         x = Number(held.has(m.right)) - Number(held.has(m.left)),
         y = Number(held.has(m.down)) - Number(held.has(m.up));
-      if ((x || y) && game.time >= nextMove[id]) {
+      if ((x || y) && realTime >= nextMove[id]) {
         game.moveCursor(id, x, y);
-        nextMove[id] = game.time + (x && y ? 0.17 : 0.12);
+        nextMove[id] = realTime + (x && y ? 0.17 : 0.12);
         active = id;
         inspectKey = "";
       }
@@ -7303,10 +8127,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (sell && held.has(ACTIONS[id].sell) && !sell.done) {
         const cell = p.c + "," + p.r;
         if (sell.cell !== cell) {
-          sell.start = game.time;
+          sell.start = realTime;
           sell.cell = cell;
         }
-        if (game.time - sell.start > 0.65) {
+        if (realTime - sell.start > 0.65) {
           sell.done = true;
           action(id, "sell");
         }
@@ -7428,8 +8252,24 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       root.append(bar);
     }
   }
-  function inspector() {
-    const p = game.players[active];
+  function layoutInspectors() {
+    for (let id = 0; id < game.count; id++) {
+      const panel = $("inspector" + (id ? "-p2" : "")),
+        rail = $("ability-rails").querySelector(".p" + (id + 1));
+      const top =
+        game.count === 2 && rail && !rail.hidden
+          ? rail.offsetTop + rail.offsetHeight + 11
+          : 119;
+      const available = Math.max(180, innerHeight - top - 180);
+      if (panel.style.top !== top + "px") panel.style.top = top + "px";
+      if (panel.style.maxHeight !== available + "px")
+        panel.style.maxHeight = available + "px";
+      panel.classList.toggle("compact", available < 410);
+    }
+  }
+  function inspector(id) {
+    const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
+    const p = game.players[id];
     if (!p) return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
@@ -7441,15 +8281,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t?.id,
         t?.level,
         t?.priority,
-        Math.floor(game.balance(active)),
+        t?.chilledUntil > game.time,
+        t?.scorchedUntil > game.time,
+        t?.activeUntil > game.time,
+        Math.floor(game.balance(id)),
         game.phase,
         A.ready,
       ].join("|");
-    if (key !== inspectKey) {
-      inspectKey = key;
+    if (key !== inspectKeys[id]) {
+      inspectKeys[id] = key;
       $("inspect-owner").textContent = t
         ? "PLAYER " + (t.owner + 1) + " · LEVEL " + t.level
-        : "PLAYER " + (active + 1) + " · BUILD";
+        : "PLAYER " + (id + 1) + " · BUILD";
       $("inspect-owner").style.color = t
         ? game.players[t.owner].color
         : p.color;
@@ -7471,9 +8314,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             ? [
                 [
                   "INCOME",
-                  money(
-                    game.income(t || { kind: d.id, level: 1, owner: active }),
-                  ),
+                  money(game.income(t || { kind: d.id, level: 1, owner: id })),
                 ],
                 ["PAYOUT", "WAVE END"],
                 ["LIMIT", "3 / P"],
@@ -7543,18 +8384,26 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                 n.rate.toFixed(2) +
                 "s";
         note.textContent = game.upgradeNote(t);
+        if (t.level < 6) {
+          const model = document.createElement("canvas");
+          model.width = 60;
+          model.height = 60;
+          model.className = "next-tier-icon";
+          towerIcon(model, d.id, next.level);
+          preview.append(model);
+        }
         preview.append(title, line, note);
       }
       $("build-button").hidden = !!t;
       $("upgrade-button").hidden = !t;
       $("tower-tools").hidden = !t;
       $("build-label").textContent = "PLACE · " + money(d.price);
-      $("build-key").textContent = active ? "ENTER" : "E";
-      $("upgrade-key").textContent = active ? "RSHIFT" : "R";
-      $("ability-key").textContent = active ? "/" : "F";
+      $("build-key").textContent = id ? "ENTER" : "E";
+      $("upgrade-key").textContent = id ? "RSHIFT" : "R";
+      $("ability-key").textContent = id ? "/" : "F";
       $("ability-name").textContent = d.ability.toUpperCase();
       $("ability-desc").textContent = d.abilityText;
-      $("build-button").disabled = !game.placement(active).ok;
+      $("build-button").disabled = !game.placement(id).ok;
       if (t) {
         $("upgrade-label").textContent =
           t.level >= 6
@@ -7562,13 +8411,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             : "UPGRADE · " + money(game.upgradeCost(t));
         $("upgrade-button").disabled =
           t.level >= 6 ||
-          !game.canControl(active, t) ||
-          game.balance(active) < game.upgradeCost(t);
+          !game.canControl(id, t) ||
+          game.balance(id) < game.upgradeCost(t);
         $("priority").textContent = "TARGET: " + t.priority.toUpperCase();
         $("sell").textContent = "SELL · " + money(t.spent * 0.7);
-        $("sell").disabled = t.owner !== active;
-        $("priority").disabled = !game.canControl(active, t);
-        $("placement-reason").textContent = !game.canControl(active, t)
+        $("sell").disabled = t.owner !== id;
+        $("priority").disabled = !game.canControl(id, t);
+        $("placement-reason").textContent = !game.canControl(id, t)
           ? "Separate wallets: only the owner can upgrade this tower."
           : t.kind === "farm"
             ? "Income goes to " +
@@ -7581,16 +8430,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               d.abilityWave +
               ". Use it from the side panel.";
       } else
-        $("placement-reason").textContent = game.placement(active).ok
+        $("placement-reason").textContent = game.placement(id).ok
           ? "Select a tile, then place your tower."
-          : game.placement(active).reason;
+          : game.placement(id).reason;
     }
     const cooldown = t ? Math.max(0, t.abilityReady - game.time) : 0,
       activeLeft = t ? Math.max(0, t.activeUntil - game.time) : 0,
       stunned = t && t.stunUntil > game.time,
       allowed =
         t &&
-        game.canControl(active, t) &&
+        game.canControl(id, t) &&
         game.abilityUnlocked(t) &&
         game.phase === "playing" &&
         !stunned &&
@@ -7618,6 +8467,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   function ui() {
     if (!game || !inGame) return;
+    $("hud").classList.toggle("preparing", game.phase === "build");
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
       phaseKey = phase;
@@ -7697,7 +8547,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     $("boss-panel").hidden = !b;
     if (b) {
       $("boss-name").textContent = b.name.toUpperCase();
-      $("boss-phase").textContent = "PHASE " + b.phase;
+      $("boss-phase").textContent =
+        b.skillWarnUntil > game.time
+          ? "CHARGING · " +
+            (BOSSES[b.bossType]?.skill || "ATTACK").toUpperCase()
+          : "PHASE " + b.phase;
+      $("boss-panel").title = BOSSES[b.bossType]?.skill || b.name;
       $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
     }
     for (const bar of $("hotbars").children) {
@@ -7714,7 +8569,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
     }
     remoteAbilities();
-    inspector();
+    layoutInspectors();
+    if (inspectKey === "") {
+      inspectKeys = ["", ""];
+      inspectKey = "valid";
+    }
+    for (let id = 0; id < game.count; id++) inspector(id);
+    for (const button of $("speed-controls").querySelectorAll("button")) {
+      button.classList.toggle("selected", +button.dataset.speed === game.speed);
+      button.setAttribute(
+        "aria-pressed",
+        String(+button.dataset.speed === game.speed),
+      );
+    }
     $("away").hidden = !suspended || !inGame;
   }
   function handleEvents(g, real) {
@@ -7772,6 +8639,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           "cash",
           "ability",
           "bossphase",
+          "bossstrike",
+          "bosswarn",
         ].includes(e.type)
       )
         effects.push({
@@ -7908,12 +8777,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   function viewport() {
     const w = innerWidth,
       h = innerHeight,
-      side = w > 1100 ? 280 : w > 760 ? 225 : 0;
+      side =
+        w > 1100
+          ? game?.count === 2 && inGame
+            ? 245
+            : 280
+          : w > 760
+            ? 215
+            : 0;
     return {
       w,
       h,
-      usableW: w - side,
-      cx: (w - side) / 2,
+      usableW: w - side * (game?.count === 2 && inGame ? 2 : 1),
+      cx: game?.count === 2 && inGame ? w / 2 : (w - side) / 2,
       cy: (h - 180 + 110) / 2,
       usableH: h - 110 - 180,
     };
@@ -7991,15 +8867,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $("settings").hidden &&
       !["won", "over"].includes(game.phase);
     if (canTick) {
-      acc = Math.min(0.085, acc + dt);
-      let steps = 0;
-      while (acc >= DT && steps++ < 5) {
+      game.advance(dt, () => {
         inputs();
-        game.step();
-        handleEvents(game, true);
-        acc -= DT;
-      }
-    } else acc = 0;
+      });
+      handleEvents(game, true);
+      acc = game.frameAlpha * DT;
+    } else {
+      acc = 0;
+      if (game) game.resetFrameClock();
+    }
     if (!inGame && $("armory").hidden) {
       demo.step(Math.min(dt, 0.04));
       handleEvents(demo, false);
@@ -8065,23 +8941,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     art.floor(g.arena);
     art.decor(g);
     art.base(g, g.time);
-    if (inGame) {
-      const p = players[active],
-        t = g.towerAt(p.c, p.r);
-      if (t) art.range(t, g);
-      else {
-        const d = DEF[p.loadout[p.slot]],
-          ghost = {
-            x: (p.c + 0.5) * C,
-            y: (p.r + 0.5) * C,
-            kind: d.id,
-            level: 1,
-            activeUntil: 0,
-            rallyUntil: 0,
-          };
-        art.range(ghost, g);
+    if (inGame)
+      for (const p of players) {
+        const t = g.towerAt(p.c, p.r);
+        if (t) art.range(t, g);
+        else {
+          const d = DEF[p.loadout[p.slot]],
+            ghost = {
+              x: (p.c + 0.5) * C,
+              y: (p.r + 0.5) * C,
+              kind: d.id,
+              level: 1,
+              activeUntil: 0,
+              rallyUntil: 0,
+            };
+          art.range(ghost, g);
+        }
       }
-    }
     const visible = (o, r = 65) =>
       o.x + r >= camera.x - cx / camera.z &&
       o.x - r <= camera.x + (w - cx) / camera.z &&
@@ -8089,10 +8965,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       o.y - r <= camera.y + (h - cy) / camera.z;
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
     for (const e of g.enemies
-      .filter((e) => visible(e, 85))
+      .filter((e) =>
+        visible(
+          e,
+          e.kind === "boss" &&
+            (e.skillWarnUntil > g.time || e.warnUntil > g.time)
+            ? e.skillRadius || C * 5
+            : 85,
+        ),
+      )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
     art.shots(g);
+    art.bossHazards(g);
     if (inGame)
       for (const p of players) art.cursor(p, g, alpha, p.id === active);
     effects = effects.filter((e) => now - e.born < e.life);

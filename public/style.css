@@ -595,7 +595,7 @@ h1 .dot {
   font-size: 6px;
   color: #eac598;
 }
-#inspector {
+.tower-inspector {
   position: absolute;
   right: 22px;
   top: 119px;
@@ -641,7 +641,7 @@ h1 .dot {
   letter-spacing: 0.12em;
   color: #a7c0c6;
 }
-#inspect-desc {
+:is(#inspect-desc, #inspect-desc-p2) {
   font-size: 9px;
   line-height: 1.8;
   color: #a6bdc7;
@@ -669,17 +669,17 @@ h1 .dot {
   color: #7e9faa;
   letter-spacing: 0.08em;
 }
-#inspector .primary {
+.tower-inspector .primary {
   font-size: 9px;
   padding: 13px 12px;
 }
-#inspector .primary > span {
+.tower-inspector .primary > span {
   font-size: 9px;
 }
-#ability-wrap {
+:is(#ability-wrap, #ability-wrap-p2) {
   margin-top: 10px;
 }
-#ability-button {
+:is(#ability-button, #ability-button-p2) {
   position: relative;
   overflow: hidden;
   padding: 10px 12px;
@@ -690,28 +690,28 @@ h1 .dot {
   background: #25424e;
   border-color: #70889255;
 }
-#ability-button > span {
+:is(#ability-button, #ability-button-p2) > span {
   display: flex;
   flex-direction: column;
   gap: 5px;
   align-items: flex-start;
 }
-#ability-name {
+:is(#ability-name, #ability-name-p2) {
   font-size: 8px;
   letter-spacing: 0.06em;
 }
-#ability-state {
+:is(#ability-state, #ability-state-p2) {
   font-size: 6px;
   letter-spacing: 0.04em;
   color: #a5c2c8;
 }
-#ability-button > kbd {
+:is(#ability-button, #ability-button-p2) > kbd {
   font:
     8px ui-monospace,
     monospace;
   color: #a7bec7;
 }
-#ability-fill {
+:is(#ability-fill, #ability-fill-p2) {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -719,18 +719,18 @@ h1 .dot {
   background: #b2c5ab;
   width: 100%;
 }
-#ability-desc {
+:is(#ability-desc, #ability-desc-p2) {
   font-size: 8px;
   line-height: 1.7;
   color: #8faeb9;
   margin: 8px 1px 0;
 }
-#tower-tools {
+:is(#tower-tools, #tower-tools-p2) {
   display: flex;
   gap: 7px;
   margin-top: 12px;
 }
-#tower-tools button {
+:is(#tower-tools, #tower-tools-p2) button {
   font-size: 6px;
   padding: 8px 7px;
   flex: 1;
@@ -739,7 +739,7 @@ h1 .dot {
 #sell {
   color: #d6ba9c;
 }
-#placement-reason {
+:is(#placement-reason, #placement-reason-p2) {
   font-size: 8px;
   line-height: 1.6;
   color: #ddba99;
@@ -1165,7 +1165,7 @@ h1 .dot {
   .side-note {
     margin-bottom: 20px;
   }
-  #inspector {
+  .tower-inspector {
     padding: 14px;
     width: 225px;
   }
@@ -1179,11 +1179,11 @@ h1 .dot {
   .inspect-title h2 {
     font-size: 18px;
   }
-  #inspect-desc {
+  :is(#inspect-desc, #inspect-desc-p2) {
     font-size: 8px;
     margin-bottom: 10px;
   }
-  #ability-desc {
+  :is(#ability-desc, #ability-desc-p2) {
     font-size: 7px;
   }
   #minimap {
@@ -1212,7 +1212,7 @@ h1 .dot {
   #menu {
     justify-content: center;
   }
-  #inspector {
+  .tower-inspector {
     width: 205px;
     right: 15px;
     padding: 13px;
@@ -1224,7 +1224,7 @@ h1 .dot {
     width: 45px;
     height: 45px;
   }
-  #inspect-desc {
+  :is(#inspect-desc, #inspect-desc-p2) {
     font-size: 8px;
   }
   .inspect-stats b {
@@ -1233,10 +1233,10 @@ h1 .dot {
   .inspect-stats span {
     font-size: 5px;
   }
-  #ability-desc {
+  :is(#ability-desc, #ability-desc-p2) {
     font-size: 7px;
   }
-  #tower-tools button {
+  :is(#tower-tools, #tower-tools-p2) button {
     font-size: 5px;
     padding: 7px 4px;
   }
@@ -1334,7 +1334,7 @@ h1 .dot {
   .wave-panel > span {
     font-size: 6px;
   }
-  #inspector {
+  .tower-inspector {
     top: 185px;
     right: 12px;
     width: 185px;
@@ -1346,23 +1346,23 @@ h1 .dot {
   .inspect-title h2 {
     font-size: 15px;
   }
-  #inspect-desc {
+  :is(#inspect-desc, #inspect-desc-p2) {
     font-size: 7px;
   }
   .inspect-stats {
     gap: 7px;
   }
-  #ability-desc {
+  :is(#ability-desc, #ability-desc-p2) {
     display: none;
   }
-  #placement-reason {
+  :is(#placement-reason, #placement-reason-p2) {
     font-size: 7px;
   }
-  #inspector .primary {
+  .tower-inspector .primary {
     font-size: 7px;
     padding: 9px;
   }
-  #inspector .primary > span {
+  .tower-inspector .primary > span {
     font-size: 8px;
   }
   #minimap {
@@ -1708,40 +1708,40 @@ h1 {
   font-size: 10px;
   white-space: normal;
 }
-#upgrade-preview {
+:is(#upgrade-preview, #upgrade-preview-p2) {
   padding: 10px 0;
   margin: 8px 0;
   border-top: 1px solid #62808a55;
 }
-#upgrade-preview b,
-#upgrade-preview span,
-#upgrade-preview small {
+:is(#upgrade-preview, #upgrade-preview-p2) b,
+:is(#upgrade-preview, #upgrade-preview-p2) span,
+:is(#upgrade-preview, #upgrade-preview-p2) small {
   display: block;
 }
-#upgrade-preview b {
+:is(#upgrade-preview, #upgrade-preview-p2) b {
   font-size: 8px;
   color: var(--amber);
   letter-spacing: 0.08em;
 }
-#upgrade-preview span {
+:is(#upgrade-preview, #upgrade-preview-p2) span {
   font-size: 10px;
   margin: 6px 0;
   color: #e1ebdf;
 }
-#upgrade-preview small {
+:is(#upgrade-preview, #upgrade-preview-p2) small {
   font-size: 9px;
   line-height: 1.5;
   color: #abc2c4;
 }
-#inspector {
+.tower-inspector {
   max-height: calc(100vh - 310px);
   overflow-y: auto;
   scrollbar-width: thin;
 }
-#ability-wrap {
+:is(#ability-wrap, #ability-wrap-p2) {
   margin: 10px 0 0;
 }
-#ability-desc {
+:is(#ability-desc, #ability-desc-p2) {
   font-size: 9px;
 }
 .ability-rail {
@@ -1830,7 +1830,7 @@ h1 {
 .remote-ability:disabled {
   opacity: 0.65;
 }
-#hud.has-abilities #inspector {
+#hud.has-abilities .tower-inspector {
   top: 350px;
   max-height: calc(100vh - 530px);
 }
@@ -1844,7 +1844,7 @@ h1 {
 #hud.has-abilities #minimap {
   display: block;
 }
-#inspector p {
+.tower-inspector p {
   font-size: 10px;
   line-height: 1.6;
 }
@@ -1916,7 +1916,7 @@ h1 {
   .side-note footer {
     font-size: 6px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 315px;
     max-height: calc(100vh - 485px);
   }
@@ -1933,12 +1933,12 @@ h1 {
     right: 4%;
     padding: 22px;
   }
-  #inspector,
+  .tower-inspector,
   .ability-rail.p2 {
     right: 14px;
     width: 208px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 340px;
   }
   .catalog-filters {
@@ -2004,7 +2004,7 @@ h1 {
     left: 10px;
     width: 145px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     display: none;
   }
   .game-modes button {
@@ -2014,17 +2014,17 @@ h1 {
     max-width: 140px;
   }
 }
-#inspector.empty #inspect-desc,
-#inspector.empty #ability-wrap {
+.tower-inspector.empty :is(#inspect-desc, #inspect-desc-p2),
+.tower-inspector.empty :is(#ability-wrap, #ability-wrap-p2) {
   display: none;
 }
-#hud.has-abilities #inspector #ability-wrap {
+#hud.has-abilities .tower-inspector :is(#ability-wrap, #ability-wrap-p2) {
   display: none;
 }
 .ability-rail.p2 {
   max-height: 315px;
 }
-#hud.has-abilities #inspector {
+#hud.has-abilities .tower-inspector {
   top: 445px;
   max-height: calc(100vh - 625px);
 }
@@ -2045,19 +2045,19 @@ h1 {
     width: 27px;
     height: 27px;
   }
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 395px;
     max-height: calc(100vh - 565px);
   }
 }
 @media (max-width: 1100px) {
-  #hud.has-abilities #inspector {
+  #hud.has-abilities .tower-inspector {
     top: 430px;
     max-height: calc(100vh - 610px);
   }
 }
 /* Keep the live canvas out of expensive backdrop-blur passes. */
-#hud #inspector,
+#hud .tower-inspector,
 #hud .hotbar {
   backdrop-filter: none;
   background: #183641f7;
@@ -2066,4 +2066,137 @@ h1 {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Matched co-op inspectors keep each builder's controls on their own side. */
+#hud.two-player .tower-inspector[data-player="0"] {
+  left: 22px;
+  right: auto;
+}
+#hud.two-player .tower-inspector[data-player="1"] {
+  right: 22px;
+  left: auto;
+}
+#hud.two-player #minimap {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: 132px;
+  height: 83px;
+  bottom: 175px;
+}
+#hud.preparing.two-player #minimap {
+  display: none;
+}
+#speed-controls {
+  position: absolute;
+  left: 82px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  z-index: 2;
+  background: #18323ced;
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid #59747b66;
+}
+#speed-controls > span {
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  margin-right: 5px;
+  color: #afc5c6;
+}
+#speed-controls button {
+  font-size: 10px;
+  padding: 5px 9px;
+  border-radius: 3px;
+  min-width: 32px;
+  letter-spacing: 0;
+  background: #23424c;
+}
+#speed-controls button.selected {
+  color: #25363a;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+#speed-controls kbd {
+  font-size: 7px;
+  color: #9db8bf;
+  margin-left: 4px;
+}
+@media (max-width: 1100px) {
+  #hud.two-player .tower-inspector[data-player="0"] {
+    left: 14px;
+  }
+  #hud.two-player .tower-inspector[data-player="1"] {
+    right: 14px;
+  }
+  .tower-inspector {
+    width: 200px;
+  }
+  #speed-controls {
+    left: 60px;
+  }
+  #speed-controls > span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #hud.two-player .tower-inspector {
+    width: 155px;
+    padding: 10px;
+  }
+  #hud.two-player .tower-inspector[data-player="0"] {
+    left: 8px;
+  }
+  #hud.two-player .tower-inspector[data-player="1"] {
+    right: 8px;
+  }
+  #speed-controls {
+    left: 15px;
+    bottom: 10px;
+  }
+  #speed-controls button {
+    padding: 5px 7px;
+    min-width: 25px;
+  }
+  #speed-controls kbd {
+    display: none;
+  }
+}
+.next-tier-icon {
+  float: right;
+  width: 37px;
+  height: 37px;
+  margin: 0 0 4px 6px;
+  border: 1px solid #76949655;
+  border-radius: 4px;
+  background: #102c344d;
+}
+.tower-inspector.compact :is(#inspect-desc, #inspect-desc-p2),
+.tower-inspector.compact :is(#placement-reason, #placement-reason-p2) {
+  display: none;
+}
+.tower-inspector.compact {
+  padding: 12px;
+}
+.tower-inspector.compact .inspect-title {
+  margin: 9px 0;
+}
+.tower-inspector.compact .inspect-title canvas {
+  width: 43px;
+  height: 43px;
+}
+.tower-inspector.compact .inspect-title h2 {
+  font-size: 18px;
+}
+.tower-inspector.compact :is(#upgrade-preview, #upgrade-preview-p2) {
+  margin: 7px 0;
+  padding: 7px 0;
+}
+.tower-inspector.compact :is(#upgrade-preview, #upgrade-preview-p2) small {
+  font-size: 8px;
+  line-height: 1.4;
 }

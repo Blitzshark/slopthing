@@ -1,6 +1,14 @@
 (function (root) {
   "use strict";
-  const { CELL: C, MAPS, DEF, ENEMIES, clamp, water } = root.GridDefense,
+  const {
+      CELL: C,
+      MAPS,
+      DEF,
+      ENEMIES,
+      BOSSES,
+      clamp,
+      water,
+    } = root.GridDefense,
     A = root.GridAssets,
     TAU = Math.PI * 2;
   function round(g, x, y, w, h, r = 5) {
@@ -512,6 +520,44 @@
         g.stroke();
       }
     }
+    if (level >= 2) {
+      g.fillStyle = "#28434e";
+      g.strokeStyle = "#9fb5b55a";
+      g.lineWidth = 1;
+      for (const side of [-1, 1]) {
+        round(g, side * 20 - 3, -12, 6, 23, 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = d.color;
+        g.fillRect(side * 20 - 2, -6, 4, 4);
+        g.fillStyle = "#28434e";
+      }
+    }
+    if (level >= 4) {
+      g.strokeStyle = d.color + "88";
+      g.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(side * 13, 15);
+        g.lineTo(side * 22, 15);
+        g.lineTo(side * 25, 9);
+        g.stroke();
+      }
+    }
+    if (level >= 5) {
+      g.fillStyle = "#e7e9d2";
+      for (let i = 0; i < 3; i++) g.fillRect(-8 + i * 7, -22, 3, 2);
+    }
+    if (level === 6) {
+      g.strokeStyle = d.color;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(0, 0, 27, -0.3, Math.PI * 0.35);
+      g.stroke();
+      g.beginPath();
+      g.arc(0, 0, 27, Math.PI - 0.3, Math.PI * 1.35);
+      g.stroke();
+    }
     for (let i = 0; i < level; i++) {
       g.fillStyle = d.color;
       g.fillRect(-16 + i * 6, 21, 4, 3);
@@ -697,6 +743,23 @@
               (item.r + 0.5) * C,
               item.hash === 0 ? 36 : 24,
             );
+        if (m.layoutId !== undefined)
+          for (const item of items.slice(0, 3 + (m.layoutId % 4)))
+            if (!occupied.has(item.c + "," + item.r)) {
+              const x = (item.c + 0.5) * C,
+                y = (item.r + 0.5) * C;
+              sprite(
+                g,
+                m.layoutId % 3 === 0
+                  ? "tdPlate"
+                  : m.layoutId % 3 === 1
+                    ? "tdRock"
+                    : "tdTree",
+                x + 12,
+                y + 10,
+                20,
+              );
+            }
       }
       function base(game, t) {
         const m = game.arena,
@@ -776,6 +839,29 @@
           cached.key = key;
         }
         g.drawImage(cached.canvas, t.x - 40, t.y - 40);
+        if (t.recoilUntil > game.time) {
+          g.save();
+          g.translate(t.x, t.y);
+          g.rotate(t.angle);
+          g.fillStyle = DEF[t.kind].color;
+          g.beginPath();
+          g.moveTo(24, 0);
+          g.lineTo(31, -5);
+          g.lineTo(29, 0);
+          g.lineTo(31, 5);
+          g.closePath();
+          g.fill();
+          g.fillStyle = "#f8edcf";
+          g.fillRect(24, -1, 5, 2);
+          g.restore();
+        }
+        if (t.chilledUntil > game.time || t.scorchedUntil > game.time) {
+          g.strokeStyle = t.chilledUntil > game.time ? "#bce3ec" : "#e4aa7c";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(t.x, t.y, 27, 0, TAU);
+          g.stroke();
+        }
         if (t.stunUntil > game.time) {
           g.save();
           g.strokeStyle = "#e3a36c";
@@ -827,6 +913,7 @@
         g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
         g.fill();
         if (e.kind === "boss") {
+          if (e.burrowUntil > t) g.globalAlpha = 0.3;
           if (e.bossType === 1) {
             sprite(g, "tdBase", 0, 0, 62, 77, e.angle + Math.PI / 2);
             sprite(g, "tdCannon", 0, 0, 72, 72, e.angle + Math.PI / 2);
@@ -848,16 +935,107 @@
               const a = (i * TAU) / 3 + t * 0.18;
               sprite(g, "gem", Math.cos(a) * 19, Math.sin(a) * 19, 34);
             }
+          } else if (e.bossType === 4) {
+            sprite(g, "tdBase", 0, 0, 94, 80, e.angle + Math.PI / 2);
+            sprite(g, "tdArmor", 0, 0, 70, 70, e.angle + Math.PI / 2);
+            for (const side of [-1, 1]) {
+              sprite(g, "tdSquare", side * 33, 0, 30);
+              sprite(
+                g,
+                "tdCannon",
+                side * 31,
+                -4,
+                35,
+                35,
+                e.angle + Math.PI / 2,
+              );
+            }
+            g.strokeStyle = "#ced4b9";
+            g.lineWidth = 4;
+            g.beginPath();
+            g.arc(0, 0, 48, t * 0.2, t * 0.2 + Math.PI * 1.6);
+            g.stroke();
+          } else if (e.bossType === 5) {
+            sprite(g, "tdDiamond", 0, 0, 80);
+            for (let i = 0; i < 6; i++) {
+              const a = (i * TAU) / 6 + t * 0.15;
+              sprite(g, "gem", Math.cos(a) * 27, Math.sin(a) * 27, 25, 35, a);
+            }
+            sprite(g, "tdFreezer", 0, 0, 43);
+            g.strokeStyle = "#a8dfe8";
+            g.lineWidth = 2;
+            g.beginPath();
+            g.arc(0, 0, 43, 0, TAU);
+            g.stroke();
+          } else if (e.bossType === 6) {
+            g.save();
+            g.rotate(e.angle);
+            for (let i = 3; i >= 0; i--) {
+              sprite(g, "tdHex", -i * 20, Math.sin(t * 2 + i) * 4, 40 - i * 3);
+              sprite(
+                g,
+                "tdArmor",
+                -i * 20,
+                Math.sin(t * 2 + i) * 4,
+                32 - i * 2,
+              );
+            }
+            sprite(g, "tdCannon", 12, 0, 44, 44, Math.PI / 2);
+            g.restore();
+          } else if (e.bossType === 7) {
+            sprite(g, "tdDiamond", 0, 0, 78);
+            for (let i = 0; i < 4; i++) {
+              const a = (i * TAU) / 4 + t * 0.3;
+              sprite(
+                g,
+                "tdFlame",
+                Math.cos(a) * 27,
+                Math.sin(a) * 27,
+                34,
+                34,
+                a + Math.PI / 2,
+              );
+            }
+            sprite(g, "tdMortar", 0, 0, 42);
+            sprite(g, "tdFire", 0, -5, 27, 38);
           } else {
             sprite(g, "tdArmor", 0, 0, 86, 86, e.angle + Math.PI / 2);
             sprite(g, "tdMortar", 0, 0, 66, 66, e.angle + Math.PI / 2);
             sprite(g, "tdTesla", 0, 0, 35, 35, t * 0.6);
           }
-          g.strokeStyle = e.phase === 2 ? "#eea383bb" : "#e9c38988";
+          g.globalAlpha = 1;
+          const bossColor = BOSSES[e.bossType]?.color || "#e9c389";
+          g.strokeStyle = bossColor + "aa";
           g.lineWidth = 2.5;
           g.beginPath();
           g.arc(0, 0, 43, 0, TAU);
           g.stroke();
+          if (e.phase === 2) {
+            g.fillStyle = bossColor;
+            for (let i = 0; i < 4; i++) {
+              const a = t * 0.6 + (i * TAU) / 4;
+              g.fillRect(Math.cos(a) * 45 - 2, Math.sin(a) * 45 - 2, 4, 4);
+            }
+          }
+          if (e.burrowUntil > t) {
+            g.strokeStyle = "#d6bd8d88";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.ellipse(-10, 8, 58, 25, 0, 0, TAU);
+            g.stroke();
+          }
+          if (e.skillWarnUntil > t) {
+            const radius =
+              (e.skillRadius || C * 3) *
+              (1 - Math.max(0, e.skillWarnUntil - t) / 1.3);
+            g.strokeStyle = bossColor + "99";
+            g.lineWidth = 2;
+            g.setLineDash([8, 8]);
+            g.beginPath();
+            g.arc(0, 0, Math.max(3, radius), 0, TAU);
+            g.stroke();
+            g.setLineDash([]);
+          }
         } else {
           sprite(g, d.sprite, 0, 0, r * 2.3, r * 2.3, e.angle + Math.PI / 2);
           if (e.kind === "armored") {
@@ -1015,6 +1193,41 @@
           }
         }
       }
+      function bossHazards(game) {
+        for (const h of game.bossHazards || []) {
+          g.fillStyle = h.color + "20";
+          g.strokeStyle = h.color + "88";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(h.x, h.y, h.r, 0, TAU);
+          g.fill();
+          g.stroke();
+          for (let i = 0; i < 4; i++) {
+            const a = (i * TAU) / 4 + game.time * 0.4;
+            sprite(
+              g,
+              "tdFire",
+              h.x + Math.cos(a) * h.r * 0.5,
+              h.y + Math.sin(a) * h.r * 0.5,
+              14,
+              22,
+            );
+          }
+        }
+        for (const e of game.enemies)
+          if (e.kind === "boss" && e.skillWarnUntil > game.time)
+            for (const id of e.skillTargets || []) {
+              const t = game.towers.find((t) => t.id === id);
+              if (!t) continue;
+              g.strokeStyle = (BOSSES[e.bossType]?.color || "#e5bf8a") + "aa";
+              g.lineWidth = 1.5;
+              g.setLineDash([4, 5]);
+              g.beginPath();
+              g.arc(t.x, t.y, C * 0.7, 0, TAU);
+              g.stroke();
+              g.setLineDash([]);
+            }
+      }
       function cursor(p, game, alpha, active) {
         const x = (p.c + 0.5) * C,
           y = (p.r + 0.5) * C,
@@ -1099,6 +1312,7 @@
         tower,
         enemy,
         shots,
+        bossHazards,
         cursor,
         preview,
       };

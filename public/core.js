@@ -411,7 +411,7 @@
       desc: "No final wave. Survive as long as your base holds.",
     },
   };
-  function generateMap(index, seed) {
+  function legacyMap(index, seed) {
     const random = rng((seed + index * 91193) >>> 0),
       pick = (a, b) => a + Math.floor(random() * (b - a + 1));
     const cols = 40 + index * 6,
@@ -508,6 +508,261 @@
     m.shape = ["SWITCHBACK", "LOOP", "CROSSROADS", "DOUBLE LOOP"][shape];
     m.key = index + "-" + (seed >>> 0);
     return m;
+  }
+  const ROUTE_STYLES = [
+    "Switchback",
+    "Circuit",
+    "Crossroads",
+    "Twin Loop",
+    "Terraces",
+    "Canal Run",
+    "Spiral",
+    "Stairway",
+    "Courtyards",
+    "Hairpin",
+  ];
+  const REGIONS = [
+    "Highland",
+    "Riverbank",
+    "Overlook",
+    "Lowland",
+    "Hinterland",
+    "Basin",
+    "Borderland",
+    "Outpost",
+    "Plateau",
+    "Crossing",
+    "Foothills",
+    "Valley",
+  ];
+  const MAP_VARIANTS = Array.from({ length: 120 }, (_, id) => ({
+    id,
+    name: REGIONS[id % 12] + " " + ROUTE_STYLES[Math.floor(id / 12)],
+    style: Math.floor(id / 12),
+    region: id % 12,
+  }));
+  function chooseLayout(seed, index = 0) {
+    return Math.floor(
+      rng((Math.imul(seed >>> 0, 0x9e3779b1) ^ (index * 7919)) >>> 0)() *
+        MAP_VARIANTS.length,
+    );
+  }
+  function generateMap(index, seed, layoutId = null) {
+    if (layoutId === null || layoutId === undefined)
+      return legacyMap(index, seed);
+    const layout = MAP_VARIANTS[clamp(layoutId | 0, 0, 119)],
+      v = layout.region,
+      random = rng((seed + layout.id * 39119 + index * 91193) >>> 0),
+      pick = (a, b) => a + Math.floor(random() * (b - a + 1));
+    const cols = 40 + index * 6 + (v % 3) * 2,
+      rows = 28 + index * 4 + Math.floor(v / 3) * 2,
+      a = 6 + (v % 3),
+      b = Math.floor(cols * 0.47) + (v % 2),
+      c = cols - 7 - (v % 2),
+      top = 3 + Math.floor(v / 4),
+      bottom = rows - 4 - (v % 4),
+      mid = Math.floor((top + bottom) / 2),
+      x2 = Math.floor((a + b) / 2),
+      x3 = Math.floor((b + c) / 2);
+    let points;
+    switch (layout.style) {
+      case 0:
+        points = [
+          [0, top],
+          [a, top],
+          [a, bottom],
+          [b, bottom],
+          [b, top],
+          [c, top],
+          [c, bottom],
+          [cols - 1, bottom],
+        ];
+        break;
+      case 1:
+        points = [
+          [0, mid],
+          [a, mid],
+          [a, top],
+          [b, top],
+          [b, bottom],
+          [a, bottom],
+          [a, mid],
+          [c, mid],
+          [c, bottom],
+          [cols - 1, bottom],
+        ];
+        break;
+      case 2:
+        points = [
+          [0, top],
+          [a, top],
+          [a, bottom],
+          [b, bottom],
+          [b, mid],
+          [a, mid],
+          [a, top],
+          [c, top],
+          [c, bottom],
+          [b, bottom],
+          [b, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 3:
+        points = [
+          [0, bottom],
+          [a, bottom],
+          [a, top],
+          [b, top],
+          [b, mid],
+          [a, mid],
+          [a, bottom],
+          [c, bottom],
+          [c, mid],
+          [b, mid],
+          [b, top],
+          [cols - 1, top],
+        ];
+        break;
+      case 4:
+        points = [
+          [0, top],
+          [a, top],
+          [a, bottom],
+          [x2, bottom],
+          [x2, mid],
+          [b, mid],
+          [b, top],
+          [x3, top],
+          [x3, bottom],
+          [c, bottom],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 5:
+        points = [
+          [0, bottom],
+          [a, bottom],
+          [a, top],
+          [c, top],
+          [c, mid],
+          [b, mid],
+          [b, bottom],
+          [c, bottom],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 6:
+        points = [
+          [0, mid],
+          [a, mid],
+          [a, top],
+          [c, top],
+          [c, bottom],
+          [x2, bottom],
+          [x2, mid],
+          [x3, mid],
+          [x3, top + 3],
+          [b, top + 3],
+          [b, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 7:
+        points = [
+          [0, bottom],
+          [a, bottom],
+          [a, mid + 3],
+          [x2, mid + 3],
+          [x2, top],
+          [b, top],
+          [b, mid],
+          [x3, mid],
+          [x3, bottom],
+          [c, bottom],
+          [c, top],
+          [cols - 1, top],
+        ];
+        break;
+      case 8:
+        points = [
+          [0, mid],
+          [a, mid],
+          [a, top],
+          [b, top],
+          [b, mid],
+          [a, mid],
+          [a, bottom],
+          [c, bottom],
+          [c, mid],
+          [b, mid],
+          [b, top],
+          [c, top],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+      case 9:
+        points = [
+          [0, top],
+          [a, top],
+          [c, top],
+          [c, mid],
+          [a, mid],
+          [a, bottom],
+          [c, bottom],
+          [c, mid],
+          [cols - 1, mid],
+        ];
+        break;
+    }
+    let ways = [points];
+    if (index > 0)
+      ways.push([
+        [0, points[0][1] === top ? bottom : top],
+        [a, points[0][1] === top ? bottom : top],
+        [a, points[1][1]],
+        ...points.slice(2),
+      ]);
+    if (random() < 0.5)
+      ways = ways.map((path) => path.map(([x, y]) => [x, rows - 1 - y]));
+    const lakes = Array.from({ length: 3 + (v % 4) + index }, () => ({
+      c: pick(2, cols - 7),
+      r: pick(2, rows - 7),
+      w: pick(2, 4),
+      h: pick(2, 4),
+    }));
+    const m = map(
+      ["PINE RIDGE", "SPLIT QUARRY", "FROST FRONTIER"][index],
+      cols,
+      rows,
+      ["grass", "quarry", "snow"][index],
+      ways,
+      lakes,
+      { c: 4, r: Math.floor(rows / 2) },
+    );
+    m.seed = seed >>> 0;
+    m.layoutId = layout.id;
+    m.layoutName = layout.name;
+    m.shape = ROUTE_STYLES[layout.style].toUpperCase();
+    m.key = index + "-" + seed + "-layout-" + layout.id;
+    return m;
+  }
+  const BOSSES = [
+    { name: "Overlord", skill: "Command Relay", color: "#d9b77d" },
+    { name: "Rust Colossus", skill: "Siege Stomp", color: "#d4a080" },
+    { name: "Storm Carrier", skill: "Drone Sortie", color: "#a8d5e1" },
+    { name: "Crystal Brood", skill: "Crystal Hatch", color: "#c3a3de" },
+    { name: "Iron Bastion", skill: "Fortification", color: "#c1c9b2" },
+    { name: "Frost Sentinel", skill: "Cold Front", color: "#a8dfe8" },
+    { name: "Dune Leviathan", skill: "Burrow", color: "#d6bd8d" },
+    { name: "Ember Regent", skill: "Cinder Barrage", color: "#e5a082" },
+  ];
+  function bossFor(wave, seed) {
+    const base = Math.floor(wave / 5) % 4;
+    return base + (rng((seed + wave * 317) >>> 0)() > 0.5 ? 4 : 0);
   }
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
@@ -698,6 +953,8 @@
       seed = Date.now(),
       procedural = false,
       mode = "defense",
+      layoutId = null,
+      speed = 1,
     } = {}) {
       this.count = count === 1 ? 1 : 2;
       this.map = clamp(Math.floor(map) || 0, 0, 2);
@@ -706,6 +963,12 @@
         ? difficulty
         : "standard";
       this.auto = !!auto;
+      this.layoutId =
+        Number.isInteger(layoutId) && layoutId >= 0 && layoutId < 120
+          ? layoutId
+          : null;
+      this.speed = [1, 2, 3].includes(speed) ? speed : 1;
+      this.bossHazards = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
       this.mode = MODES[mode] ? mode : "defense";
@@ -792,8 +1055,39 @@
     }
     get arena() {
       if (!this.procedural) return MAPS[this.map];
-      if (!this._arena) this._arena = generateMap(this.map, this.seed);
+      if (!this._arena)
+        this._arena = generateMap(this.map, this.seed, this.layoutId);
       return this._arena;
+    }
+    setSpeed(value) {
+      if (![1, 2, 3].includes(value)) return false;
+      this.speed = value;
+      return true;
+    }
+    resetFrameClock() {
+      this._accumulator = 0;
+    }
+    advance(realSeconds, beforeStep = () => {}) {
+      if (["won", "over"].includes(this.phase)) return 0;
+      this._accumulator = Math.min(
+        0.3,
+        (this._accumulator || 0) + clamp(realSeconds, 0, 0.1) * this.speed,
+      );
+      let steps = 0;
+      while (this._accumulator + 1e-10 >= DT && steps < 18) {
+        beforeStep();
+        this.step(DT);
+        this._accumulator = Math.max(0, this._accumulator - DT);
+        steps++;
+        if (["won", "over"].includes(this.phase)) {
+          this._accumulator = 0;
+          break;
+        }
+      }
+      return steps;
+    }
+    get frameAlpha() {
+      return clamp((this._accumulator || 0) / DT, 0, 1);
     }
     abilityUnlocked(t) {
       const d = DEF[t.kind];
@@ -1089,6 +1383,8 @@
         s.rate *= 0.6;
         s.count += 2;
       }
+      if (t.chilledUntil > this.time) s.rate *= 1.3;
+      if (t.scorchedUntil > this.time) s.rate *= 1.18;
       if (t.rallyUntil > this.time) {
         s.damage *= 1.4;
         s.rate *= 0.6;
@@ -1143,7 +1439,7 @@
           (this.count === 2 ? 1.3 : 1) *
           MODES[this.mode].hp,
         point = position(this.arena, lane, progress),
-        bossType = Math.floor(this.wave / 5) % 4;
+        bossType = bossFor(this.wave, this.seed);
       const e = {
         id: "e" + ++this.serial,
         kind,
@@ -1184,12 +1480,11 @@
         warnUntil: 0,
       };
       if (kind === "boss") {
-        e.name = [
-          "Overlord",
-          "Rust Colossus",
-          "Storm Carrier",
-          "Crystal Brood",
-        ][bossType];
+        e.name = BOSSES[bossType].name;
+        e.skillAt = this.time + 7;
+        e.skillWarnUntil = 0;
+        e.skillTargets = [];
+        e.burrowUntil = 0;
         if (bossType === 2) e.air = true;
       }
       if (kind === "air") e.air = true;
@@ -1197,7 +1492,7 @@
       return e;
     }
     hit(e, damage, owner, ignoreArmor = false) {
-      if (!e || e.dead || damage <= 0) return;
+      if (!e || e.dead || damage <= 0 || e.burrowUntil > this.time) return;
       let actual =
         damage *
         (ignoreArmor ? 1 : 1 - e.armor) *
@@ -1248,6 +1543,7 @@
         .filter(
           (e) =>
             !e.dead &&
+            !(e.burrowUntil > this.time) &&
             (!e.air || s.air) &&
             dist(t, e) < s.range &&
             (t.kind !== "mortar" || dist(t, e) > CELL * 1.5),
@@ -1504,6 +1800,7 @@
       t.fired = (t.fired || 0) + 1;
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + Math.max(0.09, s.rate);
+      t.recoilUntil = this.time + 0.07;
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       const beam = (q, mult = 1) => {
         this.applyTrait(t, q, s, mult);
@@ -1893,6 +2190,7 @@
       }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + s.rate;
+      t.recoilUntil = this.time + 0.07;
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       if (t.kind === "tesla") {
         let current = e,
@@ -2106,6 +2404,110 @@
       });
       return { ok: true };
     }
+    updateBoss(e) {
+      if (e.silencedUntil > this.time) {
+        e.skillWarnUntil = 0;
+        e.skillTargets = [];
+        return;
+      }
+      e.skillAt ??= this.time + 7;
+      if (e.skillWarnUntil && e.skillWarnUntil <= this.time) {
+        const d = BOSSES[e.bossType] || BOSSES[0],
+          near = this.enemies.filter(
+            (q) => q !== e && !q.dead && dist(q, e) < CELL * 3.6,
+          ),
+          targets = (e.skillTargets || [])
+            .map((id) => this.towers.find((t) => t.id === id))
+            .filter(Boolean);
+        if (e.bossType === 0) {
+          for (const q of near) {
+            q.shield = Math.max(q.shield, q.maxHp * 0.3);
+            q.maxShield = Math.max(q.maxShield || 0, q.shield);
+          }
+        } else if (e.bossType === 1) {
+          for (const t of this.towers)
+            if (
+              dist(t, e) <
+                (e.skillRadius || CELL * (e.phase === 2 ? 4 : 3.2)) &&
+              !this.protected(t)
+            )
+              t.stunUntil = Math.max(t.stunUntil, this.time + 1.8);
+        } else if (e.bossType === 2 || e.bossType === 3) {
+          for (let i = 0; i < (e.phase === 2 ? 4 : 2); i++)
+            if (
+              this.spawn(
+                e.bossType === 2 ? "air" : "shard",
+                e.lane,
+                Math.max(0, e.progress - 25 - i * 18),
+                false,
+              )
+            )
+              this.waveTotal++;
+        } else if (e.bossType === 4) {
+          e.shield = Math.max(
+            e.shield,
+            e.maxHp * (e.phase === 2 ? 0.055 : 0.035),
+          );
+          e.maxShield = Math.max(e.maxShield, e.shield);
+          for (const q of near) q.armor = Math.min(0.6, q.armor + 0.05);
+        } else if (e.bossType === 5) {
+          for (const t of this.towers)
+            if (
+              dist(t, e) < (e.skillRadius || CELL * (e.phase === 2 ? 5 : 4)) &&
+              !this.protected(t)
+            )
+              t.chilledUntil = this.time + 5;
+        } else if (e.bossType === 6) {
+          e.burrowUntil = this.time + (e.phase === 2 ? 3 : 2);
+        } else if (e.bossType === 7) {
+          for (const t of targets)
+            this.bossHazards.push({
+              x: t.x,
+              y: t.y,
+              r: CELL * 1.1,
+              until: this.time + 4,
+              boss: e.id,
+              color: d.color,
+            });
+          this.bossHazards = this.bossHazards.slice(-12);
+        }
+        this.emit("bossstrike", {
+          x: e.x,
+          y: e.y,
+          r: CELL * 3,
+          color: d.color,
+          form: e.bossType,
+        });
+        e.skillWarnUntil = 0;
+        e.skillTargets = [];
+      }
+      if (!e.skillWarnUntil && e.skillAt <= this.time) {
+        e.skillAt = this.time + (e.phase === 2 ? 13 : 16);
+        e.skillWarnUntil = this.time + 1.3;
+        e.skillRadius =
+          CELL *
+          (e.bossType === 1
+            ? e.phase === 2
+              ? 4
+              : 3.2
+            : e.bossType === 5
+              ? e.phase === 2
+                ? 5
+                : 4
+              : 2);
+        e.skillTargets = (e.bossType === 7 ? this.towers : [])
+          .filter((t) => dist(t, e) < CELL * 6 && !this.protected(t))
+          .sort((a, b) => dist(a, e) - dist(b, e))
+          .slice(0, e.phase === 2 ? 4 : 2)
+          .map((t) => t.id);
+        this.emit("bosswarn", {
+          x: e.x,
+          y: e.y,
+          r: CELL * 3,
+          color: BOSSES[e.bossType]?.color || "#dcc195",
+        });
+      }
+    }
     updateEnemy(e, dt) {
       e.px = e.x;
       e.py = e.y;
@@ -2147,6 +2549,7 @@
         this.hit(e, e.poison * dt, e.poisonOwner, true);
       if (e.dead) return;
       if (e.stunUntil > this.time) return;
+      if (e.kind === "boss") this.updateBoss(e);
       if (
         (e.kind === "sapper" || e.kind === "boss") &&
         e.jamAt <= this.time &&
@@ -2178,7 +2581,9 @@
             q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.035);
         this.emit("heal", { x: e.x, y: e.y, r: CELL * 2.1 });
       }
-      const slow = e.slowUntil > this.time ? e.slow : 1;
+      const slow =
+        (e.slowUntil > this.time ? e.slow : 1) *
+        (e.burrowUntil > this.time ? 1.55 : 1);
       e.progress += e.speed * slow * dt;
       const path = this.arena.paths[e.lane];
       if (e.progress >= path.total) {
@@ -2242,6 +2647,7 @@
       this.prepUntil = this.time + (this.mode === "rush" ? 10 : 18);
       this.shots = [];
       this.fields = [];
+      this.bossHazards = [];
       if (this.wave % 5 === 0)
         this.baseHp = Math.min(this.baseMax, this.baseHp + 8);
     }
@@ -2401,6 +2807,11 @@
         }
       }
       this.fields = this.fields.filter((f) => f.until > this.time).slice(-36);
+      this.bossHazards = this.bossHazards.filter((h) => h.until > this.time);
+      for (const h of this.bossHazards)
+        for (const t of this.towers)
+          if (dist(h, t) < h.r && !this.protected(t))
+            t.scorchedUntil = this.time + 0.3;
       this.enemies = this.enemies.filter((e) => !e.dead);
       if (this.baseHp <= 0) {
         this.phase = "over";
@@ -2412,7 +2823,7 @@
     serialize() {
       const data = {};
       for (const key of Object.keys(this))
-        if (key !== "events" && key !== "_arena") data[key] = this[key];
+        if (key !== "events" && !key.startsWith("_")) data[key] = this[key];
       return { version: 3, data };
     }
     static restore(save) {
@@ -2462,10 +2873,13 @@
         seed: d.seed,
         procedural: d.procedural,
         mode: d.mode,
+        layoutId: d.layoutId,
+        speed: d.speed,
       });
       for (const key of Object.keys(g))
-        if (key !== "events" && key !== "_arena" && Object.hasOwn(d, key))
+        if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
           g[key] = d[key];
+      g.speed = [1, 2, 3].includes(g.speed) ? g.speed : 1;
       g.events = [];
       return g;
     }
@@ -2477,6 +2891,10 @@
     LEVELS,
     MODES,
     generateMap,
+    MAP_VARIANTS,
+    chooseLayout,
+    BOSSES,
+    bossFor,
     TOWERS,
     DEF,
     STARTERS,

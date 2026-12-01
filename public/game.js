@@ -8,6 +8,9 @@
       MODES,
       LEVELS,
       generateMap,
+      MAP_VARIANTS,
+      chooseLayout,
+      BOSSES,
       TOWERS,
       DEF,
       STARTERS,
@@ -24,6 +27,15 @@
     art = root.GridArt.create(ctx),
     STORE = "grid-defense-prefs-v3",
     SAVE = "grid-defense-run-v3";
+  const p2Inspector = $("inspector").cloneNode(true);
+  p2Inspector.id = "inspector-p2";
+  for (const element of p2Inspector.querySelectorAll("[id]"))
+    element.id += "-p2";
+  $("inspector").after(p2Inspector);
+  $("inspector").dataset.player = "0";
+  p2Inspector.dataset.player = "1";
+  $("inspector").classList.add("tower-inspector");
+  p2Inspector.classList.add("tower-inspector");
   let prefs = {};
   try {
     const p = JSON.parse(localStorage.getItem(STORE) || "{}");
@@ -78,6 +90,7 @@
     acc = 0,
     uiKey = "",
     inspectKey = "",
+    inspectKeys = ["", ""],
     armoryKey = "",
     phaseKey = "",
     toastUntil = 0,
@@ -188,11 +201,15 @@
       b.className = "map-card" + (mapIndex === i ? " selected" : "");
       preview.width = 180;
       preview.height = 96;
-      const previewMap = generateMap(i, lobbySeed);
+      const previewMap = generateMap(i, lobbySeed, chooseLayout(lobbySeed, i));
       art.preview(preview, previewMap);
       name.textContent = MAPS[i].name;
       size.textContent =
-        previewMap.cols + " × " + previewMap.rows + " · " + previewMap.shape;
+        previewMap.cols +
+        " × " +
+        previewMap.rows +
+        " · " +
+        (previewMap.layoutName || previewMap.shape);
       b.append(preview, name, size);
       b.onclick = () => {
         mapIndex = i;
@@ -222,7 +239,11 @@
         (saved.phase === "build" ? saved.wave + 1 : saved.wave) +
         " ";
     maps();
-    const layout = generateMap(mapIndex, lobbySeed);
+    const layout = generateMap(
+      mapIndex,
+      lobbySeed,
+      chooseLayout(lobbySeed, mapIndex),
+    );
     $("layout-info").textContent =
       "SEED " +
       lobbySeed +
@@ -231,7 +252,11 @@
       " ROUTE" +
       (layout.paths.length > 1 ? "S" : "") +
       " · " +
-      layout.shape;
+      (layout.layoutName || layout.shape).toUpperCase() +
+      " · LAYOUT " +
+      (layout.layoutId + 1) +
+      " / " +
+      MAP_VARIANTS.length;
     $("mode-description").textContent = MODES[gameMode].desc;
     $("game-modes").replaceChildren(
       ...Object.entries(MODES).map(([id, d]) => {
@@ -304,6 +329,8 @@
         map: mapIndex,
         seed: lobbySeed,
         procedural: true,
+        layoutId: chooseLayout(lobbySeed, mapIndex),
+        speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
         mode: gameMode,
         shared: $("shared-cash").checked,
         difficulty: $("difficulty").value,
@@ -336,6 +363,8 @@
       $(id).hidden = true;
     $("hud").hidden = false;
     $("p2-wallet").hidden = game.count === 1;
+    $("inspector-p2").hidden = game.count === 1;
+    $("hud").classList.toggle("two-player", game.count === 2);
     $("auto-waves").checked = game.auto;
     buildHotbars();
     savePrefs();
@@ -740,11 +769,29 @@
       saveRun();
     }
   }
-  $("build-button").onclick = () => action(active, "place");
-  $("upgrade-button").onclick = () => action(active, "upgrade");
-  $("ability-button").onclick = () => action(active, "ability");
-  $("sell").onclick = () => action(active, "sell");
-  $("priority").onclick = () => action(active, "priority");
+  for (const id of [0, 1]) {
+    const suffix = id ? "-p2" : "";
+    for (const [button, name] of [
+      ["build-button", "place"],
+      ["upgrade-button", "upgrade"],
+      ["ability-button", "ability"],
+      ["sell", "sell"],
+      ["priority", "priority"],
+    ])
+      $(button + suffix).onclick = () => action(id, name);
+    $("inspector" + suffix).addEventListener("pointerdown", () => {
+      active = id;
+    });
+  }
+  function setSpeed(value) {
+    if (!game || !game.setSpeed(value)) return;
+    prefs.speed = value;
+    savePrefs();
+    saveRun();
+    ui();
+  }
+  for (const button of $("speed-controls").querySelectorAll("button"))
+    button.onclick = () => setSpeed(+button.dataset.speed);
   $("start-wave").onclick = () => {
     if (!paused && game.startWave()) {
       phaseKey = "";
@@ -807,6 +854,8 @@
       e.code === "Tab" ||
       e.code === "Space" ||
       e.code === "KeyP" ||
+      e.code === "BracketLeft" ||
+      e.code === "BracketRight" ||
       MOVE.some((m) => Object.values(m).includes(e.code)) ||
       ACTIONS.some((a) => Object.values(a).includes(e.code)) ||
       /^Digit[0-9]$|^Numpad[1-5]$/.test(e.code);
@@ -814,6 +863,10 @@
     e.preventDefault();
     held.add(e.code);
     if (e.repeat) return;
+    if (e.code === "BracketLeft" || e.code === "BracketRight") {
+      setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
+      return;
+    }
     if (e.code === "KeyP") {
       pause();
       return;
@@ -844,7 +897,7 @@
         if (e.code === code) {
           if (name === "sell") {
             sellHold[id] = {
-              start: game.time,
+              start: performance.now() / 1000,
               cell: game.players[id].c + "," + game.players[id].r,
               done: false,
             };
@@ -858,14 +911,15 @@
       if (e.code === ACTIONS[id].sell) sellHold[id] = null;
   });
   function inputs() {
+    const realTime = performance.now() / 1000;
     for (let id = 0; id < game.count; id++) {
       const p = game.players[id],
         m = MOVE[id],
         x = Number(held.has(m.right)) - Number(held.has(m.left)),
         y = Number(held.has(m.down)) - Number(held.has(m.up));
-      if ((x || y) && game.time >= nextMove[id]) {
+      if ((x || y) && realTime >= nextMove[id]) {
         game.moveCursor(id, x, y);
-        nextMove[id] = game.time + (x && y ? 0.17 : 0.12);
+        nextMove[id] = realTime + (x && y ? 0.17 : 0.12);
         active = id;
         inspectKey = "";
       }
@@ -873,10 +927,10 @@
       if (sell && held.has(ACTIONS[id].sell) && !sell.done) {
         const cell = p.c + "," + p.r;
         if (sell.cell !== cell) {
-          sell.start = game.time;
+          sell.start = realTime;
           sell.cell = cell;
         }
-        if (game.time - sell.start > 0.65) {
+        if (realTime - sell.start > 0.65) {
           sell.done = true;
           action(id, "sell");
         }
@@ -998,8 +1052,24 @@
       root.append(bar);
     }
   }
-  function inspector() {
-    const p = game.players[active];
+  function layoutInspectors() {
+    for (let id = 0; id < game.count; id++) {
+      const panel = $("inspector" + (id ? "-p2" : "")),
+        rail = $("ability-rails").querySelector(".p" + (id + 1));
+      const top =
+        game.count === 2 && rail && !rail.hidden
+          ? rail.offsetTop + rail.offsetHeight + 11
+          : 119;
+      const available = Math.max(180, innerHeight - top - 180);
+      if (panel.style.top !== top + "px") panel.style.top = top + "px";
+      if (panel.style.maxHeight !== available + "px")
+        panel.style.maxHeight = available + "px";
+      panel.classList.toggle("compact", available < 410);
+    }
+  }
+  function inspector(id) {
+    const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
+    const p = game.players[id];
     if (!p) return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
@@ -1011,15 +1081,18 @@
         t?.id,
         t?.level,
         t?.priority,
-        Math.floor(game.balance(active)),
+        t?.chilledUntil > game.time,
+        t?.scorchedUntil > game.time,
+        t?.activeUntil > game.time,
+        Math.floor(game.balance(id)),
         game.phase,
         A.ready,
       ].join("|");
-    if (key !== inspectKey) {
-      inspectKey = key;
+    if (key !== inspectKeys[id]) {
+      inspectKeys[id] = key;
       $("inspect-owner").textContent = t
         ? "PLAYER " + (t.owner + 1) + " · LEVEL " + t.level
-        : "PLAYER " + (active + 1) + " · BUILD";
+        : "PLAYER " + (id + 1) + " · BUILD";
       $("inspect-owner").style.color = t
         ? game.players[t.owner].color
         : p.color;
@@ -1041,9 +1114,7 @@
             ? [
                 [
                   "INCOME",
-                  money(
-                    game.income(t || { kind: d.id, level: 1, owner: active }),
-                  ),
+                  money(game.income(t || { kind: d.id, level: 1, owner: id })),
                 ],
                 ["PAYOUT", "WAVE END"],
                 ["LIMIT", "3 / P"],
@@ -1113,18 +1184,26 @@
                 n.rate.toFixed(2) +
                 "s";
         note.textContent = game.upgradeNote(t);
+        if (t.level < 6) {
+          const model = document.createElement("canvas");
+          model.width = 60;
+          model.height = 60;
+          model.className = "next-tier-icon";
+          towerIcon(model, d.id, next.level);
+          preview.append(model);
+        }
         preview.append(title, line, note);
       }
       $("build-button").hidden = !!t;
       $("upgrade-button").hidden = !t;
       $("tower-tools").hidden = !t;
       $("build-label").textContent = "PLACE · " + money(d.price);
-      $("build-key").textContent = active ? "ENTER" : "E";
-      $("upgrade-key").textContent = active ? "RSHIFT" : "R";
-      $("ability-key").textContent = active ? "/" : "F";
+      $("build-key").textContent = id ? "ENTER" : "E";
+      $("upgrade-key").textContent = id ? "RSHIFT" : "R";
+      $("ability-key").textContent = id ? "/" : "F";
       $("ability-name").textContent = d.ability.toUpperCase();
       $("ability-desc").textContent = d.abilityText;
-      $("build-button").disabled = !game.placement(active).ok;
+      $("build-button").disabled = !game.placement(id).ok;
       if (t) {
         $("upgrade-label").textContent =
           t.level >= 6
@@ -1132,13 +1211,13 @@
             : "UPGRADE · " + money(game.upgradeCost(t));
         $("upgrade-button").disabled =
           t.level >= 6 ||
-          !game.canControl(active, t) ||
-          game.balance(active) < game.upgradeCost(t);
+          !game.canControl(id, t) ||
+          game.balance(id) < game.upgradeCost(t);
         $("priority").textContent = "TARGET: " + t.priority.toUpperCase();
         $("sell").textContent = "SELL · " + money(t.spent * 0.7);
-        $("sell").disabled = t.owner !== active;
-        $("priority").disabled = !game.canControl(active, t);
-        $("placement-reason").textContent = !game.canControl(active, t)
+        $("sell").disabled = t.owner !== id;
+        $("priority").disabled = !game.canControl(id, t);
+        $("placement-reason").textContent = !game.canControl(id, t)
           ? "Separate wallets: only the owner can upgrade this tower."
           : t.kind === "farm"
             ? "Income goes to " +
@@ -1151,16 +1230,16 @@
               d.abilityWave +
               ". Use it from the side panel.";
       } else
-        $("placement-reason").textContent = game.placement(active).ok
+        $("placement-reason").textContent = game.placement(id).ok
           ? "Select a tile, then place your tower."
-          : game.placement(active).reason;
+          : game.placement(id).reason;
     }
     const cooldown = t ? Math.max(0, t.abilityReady - game.time) : 0,
       activeLeft = t ? Math.max(0, t.activeUntil - game.time) : 0,
       stunned = t && t.stunUntil > game.time,
       allowed =
         t &&
-        game.canControl(active, t) &&
+        game.canControl(id, t) &&
         game.abilityUnlocked(t) &&
         game.phase === "playing" &&
         !stunned &&
@@ -1188,6 +1267,7 @@
   }
   function ui() {
     if (!game || !inGame) return;
+    $("hud").classList.toggle("preparing", game.phase === "build");
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
       phaseKey = phase;
@@ -1267,7 +1347,12 @@
     $("boss-panel").hidden = !b;
     if (b) {
       $("boss-name").textContent = b.name.toUpperCase();
-      $("boss-phase").textContent = "PHASE " + b.phase;
+      $("boss-phase").textContent =
+        b.skillWarnUntil > game.time
+          ? "CHARGING · " +
+            (BOSSES[b.bossType]?.skill || "ATTACK").toUpperCase()
+          : "PHASE " + b.phase;
+      $("boss-panel").title = BOSSES[b.bossType]?.skill || b.name;
       $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
     }
     for (const bar of $("hotbars").children) {
@@ -1284,7 +1369,19 @@
       }
     }
     remoteAbilities();
-    inspector();
+    layoutInspectors();
+    if (inspectKey === "") {
+      inspectKeys = ["", ""];
+      inspectKey = "valid";
+    }
+    for (let id = 0; id < game.count; id++) inspector(id);
+    for (const button of $("speed-controls").querySelectorAll("button")) {
+      button.classList.toggle("selected", +button.dataset.speed === game.speed);
+      button.setAttribute(
+        "aria-pressed",
+        String(+button.dataset.speed === game.speed),
+      );
+    }
     $("away").hidden = !suspended || !inGame;
   }
   function handleEvents(g, real) {
@@ -1342,6 +1439,8 @@
           "cash",
           "ability",
           "bossphase",
+          "bossstrike",
+          "bosswarn",
         ].includes(e.type)
       )
         effects.push({
@@ -1478,12 +1577,19 @@
   function viewport() {
     const w = innerWidth,
       h = innerHeight,
-      side = w > 1100 ? 280 : w > 760 ? 225 : 0;
+      side =
+        w > 1100
+          ? game?.count === 2 && inGame
+            ? 245
+            : 280
+          : w > 760
+            ? 215
+            : 0;
     return {
       w,
       h,
-      usableW: w - side,
-      cx: (w - side) / 2,
+      usableW: w - side * (game?.count === 2 && inGame ? 2 : 1),
+      cx: game?.count === 2 && inGame ? w / 2 : (w - side) / 2,
       cy: (h - 180 + 110) / 2,
       usableH: h - 110 - 180,
     };
@@ -1561,15 +1667,15 @@
       $("settings").hidden &&
       !["won", "over"].includes(game.phase);
     if (canTick) {
-      acc = Math.min(0.085, acc + dt);
-      let steps = 0;
-      while (acc >= DT && steps++ < 5) {
+      game.advance(dt, () => {
         inputs();
-        game.step();
-        handleEvents(game, true);
-        acc -= DT;
-      }
-    } else acc = 0;
+      });
+      handleEvents(game, true);
+      acc = game.frameAlpha * DT;
+    } else {
+      acc = 0;
+      if (game) game.resetFrameClock();
+    }
     if (!inGame && $("armory").hidden) {
       demo.step(Math.min(dt, 0.04));
       handleEvents(demo, false);
@@ -1635,23 +1741,23 @@
     art.floor(g.arena);
     art.decor(g);
     art.base(g, g.time);
-    if (inGame) {
-      const p = players[active],
-        t = g.towerAt(p.c, p.r);
-      if (t) art.range(t, g);
-      else {
-        const d = DEF[p.loadout[p.slot]],
-          ghost = {
-            x: (p.c + 0.5) * C,
-            y: (p.r + 0.5) * C,
-            kind: d.id,
-            level: 1,
-            activeUntil: 0,
-            rallyUntil: 0,
-          };
-        art.range(ghost, g);
+    if (inGame)
+      for (const p of players) {
+        const t = g.towerAt(p.c, p.r);
+        if (t) art.range(t, g);
+        else {
+          const d = DEF[p.loadout[p.slot]],
+            ghost = {
+              x: (p.c + 0.5) * C,
+              y: (p.r + 0.5) * C,
+              kind: d.id,
+              level: 1,
+              activeUntil: 0,
+              rallyUntil: 0,
+            };
+          art.range(ghost, g);
+        }
       }
-    }
     const visible = (o, r = 65) =>
       o.x + r >= camera.x - cx / camera.z &&
       o.x - r <= camera.x + (w - cx) / camera.z &&
@@ -1659,10 +1765,19 @@
       o.y - r <= camera.y + (h - cy) / camera.z;
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
     for (const e of g.enemies
-      .filter((e) => visible(e, 85))
+      .filter((e) =>
+        visible(
+          e,
+          e.kind === "boss" &&
+            (e.skillWarnUntil > g.time || e.warnUntil > g.time)
+            ? e.skillRadius || C * 5
+            : 85,
+        ),
+      )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
     art.shots(g);
+    art.bossHazards(g);
     if (inGame)
       for (const p of players) art.cursor(p, g, alpha, p.id === active);
     effects = effects.filter((e) => now - e.born < e.life);

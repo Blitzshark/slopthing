@@ -2,6 +2,23 @@
 
 Build a defense alone or together on one keyboard. Assemble five-slot loadouts from 108 towers, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
 
+## Play from a website with automatic updates
+
+The GitHub Pages workflow publishes `public/` whenever `main` changes. This gives you one game link to open and refresh, without downloading updates or installing GitHub Desktop.
+
+One-time setup:
+
+1. Open [repository Settings → Pages](https://github.com/Blitzshark/slopthing/settings/pages).
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. Open **Actions → Publish game to GitHub Pages → Run workflow** and run it on `main`.
+4. When deployment succeeds, open the URL shown in **Settings → Pages** or the workflow's `github-pages` environment. The expected address is `https://blitzshark.github.io/slopthing/`.
+
+Free Pages requires a **public** repository; a private repository needs an eligible GitHub plan. Making the repository public exposes its source and history. The workflow never changes repository visibility. Until Pages is enabled with GitHub Actions as its source, publishing safely skips and the workflow summary shows these setup steps.
+
+Subsequent updates to `main` publish automatically. Reload the game after deployment finishes to play the new version. Saves and unlocks remain in the browser for that website; local-file saves belong to a different browser origin.
+
+## Play offline
+
 1. Download this repository as a ZIP from GitHub (**Code → Download ZIP**).
 2. Extract the ZIP.
 3. Double-click **PLAY.html**, choose your map and start a defense.

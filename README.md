@@ -1,75 +1,87 @@
-# Grid Defense
+# Grid Defense — offline tower defense
 
-A keyboard-only tower defense game for one player or two people sharing a computer. The roster has been reset to **Scout and Sniper**. The whole battlefield stays in a fixed view: moving either builder never pans or zooms the camera.
+Build a defense alone or together on one keyboard. Assemble five-slot loadouts from 108 towers, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
 
-## Play online
+## Play from a website with automatic updates
 
-[Open the game](https://blitzshark.github.io/slopthing/). The GitHub Pages workflow publishes `public/` after updates to `main`. Once deployment finishes, refresh that same link; no ZIP download or desktop app is needed.
+The GitHub Pages workflow publishes `public/` whenever `main` changes. This gives you one game link to open and refresh, without downloading updates or installing GitHub Desktop.
 
-One-time setup, if Pages is not enabled: **Settings → Pages → Source → GitHub Actions**, then **Actions → Publish game to GitHub Pages → Run workflow**. Free Pages requires a public repository; private repositories require an eligible plan. The workflow does not change visibility.
+One-time setup:
 
-## Keyboard controls
+1. Open [repository Settings → Pages](https://github.com/Blitzshark/slopthing/settings/pages).
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. Open **Actions → Publish game to GitHub Pages → Run workflow** and run it on `main`.
+4. When deployment succeeds, open the URL shown in **Settings → Pages** or the workflow's `github-pages` environment. The expected address is `https://blitzshark.github.io/slopthing/`.
 
-Everything inside the game uses the keyboard, including the lobby, shop, almanac, settings, pause and results. Clicking or scrolling does not control the battlefield.
+Free Pages requires a **public** repository; a private repository needs an eligible GitHub plan. Making the repository public exposes its source and history. The workflow never changes repository visibility. Until Pages is enabled with GitHub Actions as its source, publishing safely skips and the workflow summary shows these setup steps.
 
-| Action                          | Player 1 | Player 2          |
-| ------------------------------- | -------- | ----------------- |
-| Move builder across the grid    | WASD     | Arrow keys        |
-| Select equipped slot            | 1–5      | 6–0 or Numpad 1–5 |
-| Place / inspect tower           | E        | Enter             |
-| Upgrade tower under cursor      | R        | Right Shift       |
-| Cycle targeting priority        | T        | Numpad Decimal    |
-| Move cursor to next owned tower | F        | /                 |
-| Sell owned tower                | Hold X   | Hold Backspace    |
+Subsequent updates to `main` publish automatically. Reload the game after deployment finishes to play the new version. Saves and unlocks remain in the browser for that website; local-file saves belong to a different browser origin.
 
-**Space** starts a wave. **Escape** or **P** pauses. **H** or **Tab** opens the tower almanac and pauses a running defense. Escape closes an overlay or resumes. Switching tabs suspends the simulation and returning resumes it without a popup.
+## Play offline
 
-In the lobby and pause menus, use **W/S or Up/Down** to select a row, **A/D or Left/Right** to change an option, and **E or Enter** to confirm. The lobby offers solo / two-player play, shared / separate match wallets, map generation, mode and difficulty settings.
+1. Download this repository as a ZIP from GitHub (**Code → Download ZIP**).
+2. Extract the ZIP.
+3. Double-click **PLAY.html**, choose your map and start a defense.
 
-In the almanac, use **A/D or Left/Right** to choose Scout or Sniper, **W/S or Up/Down** to preview upgrade stages, **Q** to switch player, **1–5** to select a P1 loadout slot or **6–0** for a P2 slot, and **E/Enter** to buy and equip. Backspace unequips a slot while retaining at least one tower. Loadouts lock when a defense starts.
+`PLAY.html` contains the complete game, including sprites, sounds and interface. You can copy that single file to another computer. Use the same browser and file location to keep your local saves and unlocks.
 
-## Towers and economy
+## Controls
 
-**Shop coins are unlimited for testing.** Unlocking Sniper costs no limited currency while this option is active. **Match cash remains finite** and pays for deployment and upgrades. Each player starts with $600; shared mode combines the wallets. Enemy rewards split evenly in separate mode, and wave rewards pay each player. Shared cash allows teammate upgrades; only a tower's owner can sell it.
+| Action                     | Player 1 | Player 2          |
+| -------------------------- | -------- | ----------------- |
+| Move builder on grid       | WASD     | Arrow keys        |
+| Select tower slot          | 1–5      | 6–0 or Numpad 1–5 |
+| Place tower                | E        | Enter             |
+| Upgrade selected tower     | R        | Right Shift       |
+| Use a ready remote ability | F        | /                 |
+| Cycle targeting priority   | T        | Numpad Decimal    |
+| Sell selected tower        | Hold X   | Hold Backspace    |
 
-There are five loadout slots, with unassigned slots left empty. Up to 18 towers may be built per player. Towers require unoccupied solid ground beside the enemy route. Towers sell for 70% of total investment.
+**Space** starts the next wave. Hold **Tab** to see the whole map, scroll to zoom, and use **Escape** to pause. Click a grid cell to move the active builder there; double-click empty land to build. The tower inspector also provides mouse controls for upgrades, abilities, targeting and selling. Clicking a player's hotbar selects that player.
 
-Scout and Sniper each have a base stage plus four named upgrades. Their soldier illustrations change along with their stats. Both players have separate inspection panels that show current and next-stage models, damage, interval, range, DPS, gear, upgrade cost and passive status. The almanac lists every stage and explains each tower in detail. Designs and balance are original adaptations inspired by TDS.
+Both builders move independently. The camera follows them and zooms to keep them visible. Leaving the window pauses the game; returning resumes without a popup.
 
-| Tower  | Deploy | Upgrade 1                | Upgrade 2              | Upgrade 3                | Upgrade 4           |
-| ------ | ------ | ------------------------ | ---------------------- | ------------------------ | ------------------- |
-| Scout  | $200   | Improved Precision · $75 | Target Practice · $180 | Precise Aiming · $475    | Double Tap · $1,400 |
-| Sniper | $350   | Improved Handling · $120 | Enhanced Vision · $300 | Advanced Training · $850 | Marksman · $2,100   |
+## Towers, money and unlocks
 
-**Scout — Double Tap:** fires two pistol rounds per attack. Its automatic **Reinforcements** passive deploys a rifle troop every ten active wave seconds. The troop enters at the base and marches backward along the closest route, fires at enemies within 3.8 cells, and dies after three contact hits. Repeated contact with the same enemy has a short damage interval. Units reaching the enemy entrance retire. Deployment pauses between waves or while the Scout is disrupted. A shared 96-unit pool retires its oldest troop when full, keeping deployment cadence bounded without stopping after a few living units.
+Each player equips **five tower types** in the armory before a defense. You can place multiple copies: up to 18 towers per player, including at most three economy towers (Farm or Industry). Towers must be built on unoccupied land, off the enemy road and water.
 
-**Sniper:** slow, powerful long-range shots. Upgrades add optics, a ghillie cape, heavier rifle, bipod and full camouflage. Marksman fully ignores armor. No active ability has been invented for this tower.
+Choose **shared cash** for one team wallet, or separate cash for personal wallets. Enemy rewards are split evenly in separate mode, so the player who lands the final hit does not take all the money. Farms pay their owner. Shared cash lets either player upgrade and activate a teammate's towers; selling remains owner-only.
 
-## Maps, waves and bosses
+The lobby shows each player's five equipped towers, coins and collection progress. Open **Equip Towers** to choose a replacement slot, then search or filter the armory by rarity, discipline or ownership. Match cash buys towers and upgrades. Permanent **coins** unlock tower types in each player's armory. Both players start with 250 coins and the Scout, Cannon, Freezer, Tesla and Farm unlocked. Completing waves earns more coins. The roster has 108 designs: the original 12 plus 96 across burst fire, multishot, ricochets, venom, cryo, seismic, lasers, gravity, traps, squadrons, support, industry, curses, execution, orbital and siege disciplines. Six rarities culminate in 16 mythics, including Singularity, Dragon Roost, Seraph, Orrery and Titan Forge. Unlocks are direct coin purchases.
 
-Three biomes generate larger routes with switchbacks, loops and branching entrances: Pine Ridge, Split Quarry and Frost Frontier. The lobby previews the exact seed and route. Animated directional arrows trace every route during preparation and for nine seconds at the start of each wave, before enemies arrive.
+Every tower now has **six levels**, from Deployed to Mastery. Damage progresses from 1× to 1.65×, 3.2×, 5.2×, 9× and 16× base damage, with faster fire, longer range and larger upgrade costs. Specialist upgrades add mechanics such as a second firing lane, extra bounces, wider explosions, longer poison or additional drones. The inspector previews the next upgrade's cost, stats and mechanic before you pay.
 
-- **Defense:** 20 waves, minibosses every five waves and a final boss on wave 20.
-- **Rush:** 15 faster waves, extra cash and a final boss on wave 15.
-- **Boss Siege:** 12 waves, minibosses every second wave and a final boss on wave 12.
-- **Endurance:** unlimited waves, minibosses and recurring final bosses every 20 waves.
+Ordinary abilities require **level 5 and wave 8**; mythic abilities require **level 6 and wave 12**. Unlocked abilities automatically appear in their owner's side panel. Click an ability there to activate a ready tower of that type without moving your builder. Multiple copies are grouped with a ready count and cooldown. **F** (P1) and **/** (P2) activate a ready owned ability, preferring the selected tower when available. Abilities retain each tower's attack range; remote control does not grant unlimited range. Cooldowns, disruption and once-per-wave harvest limits still apply. Loadouts stay locked until the defense ends.
 
-Choose Relaxed, Standard or Veteran difficulty. Events begin later: rapid advances increase enemy speed, armored convoys improve health and armor, low visibility reduces tower range, and electrical storms disrupt towers on marked ground. Discharges show warnings before activating. Medics heal nearby enemies; sappers and minibosses target nearby towers with delayed disruption zones.
+## Maps and waves
 
-The biome determines the final boss: Furnace Colossus, Quarry Titan or Frost Sovereign. At 70% health, it transforms the battlefield with a new palette, fractures and discharge zones. At 35%, a second transformation opens portals that deploy enemies partway along the route and makes tower fire 12% slower. Defeating the boss closes its portals. These events change gameplay without moving the camera. Finite modes can continue into endless waves after victory.
+Three biomes generate new seeded maps for each defense: **Pine Ridge** (40 × 28), **Split Quarry** (46 × 32) and **Frost Frontier** (52 × 36). Routes include switchbacks, loops, crossroads and double loops, with branching entrances on larger maps. **New Layout** rerolls the lobby preview before you commit. Roads stay continuous and buildable land is kept around the routes. Saving and continuing preserves the exact generated map.
 
-## Saves and offline play
+Choose a game mode as well as Relaxed, Standard or Veteran difficulty:
 
-Defenses save on pause, wave clears, leaving the page and **Save and Return to Lobby**. Continue restores the seed, towers, cash, troops, projectiles, hazards and boss phases. The rebuilt simulation uses version 5 saves; old defenses from the removed tower roster are not loaded. Unlocks and loadouts are stored per browser. Website and local-file saves use different browser origins.
+| Mode       | Rules                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| Defense    | 20 escalating waves; a boss every five waves.                                              |
+| Rush       | 15 waves with faster enemies, tighter spawn intervals, extra cash and shorter preparation. |
+| Boss Siege | 12 waves with elite escorts and a boss every second wave.                                  |
+| Endurance  | Unlimited waves with increasing difficulty.                                                |
 
-For offline play, extract the repository ZIP once and open **PLAY.html**. It embeds all code, styles, sprites and sound, and needs no internet, Node, account or Railway service.
+Enemies include runners, armored vehicles, shield carriers, medics, splitters, disruptors and aircraft. Bosses change behavior as their health drops. Poison, burns, armor stripping, curses, freezing, knockback, traps, bounties and support effects change how towers interact. Bosses resist displacement, executions and long stuns. Preparation is manual by default; optional automatic waves leave 18 seconds between clears, or 10 seconds in Rush. Winning a finite mode also lets you continue into endless waves.
 
-## Development and assets
+Runs save locally when paused, between waves, when leaving the page, and through **Save & Return to Menu**. Continue restores the map, towers, wallets, enemies, projectiles and cooldowns. Coins and each player's equipped loadout are also saved. Browser storage must be available for saving; gameplay itself does not require storage.
+
+## Assets
+
+The game uses downloaded **Kenney CC0** sprites from Tower Defense (Top-down) and Topdown Shooter, plus RPG Audio and UI Audio sounds. Licenses and pinned source information are in `public/assets/`; credits are also available inside the standalone game. The gameplay, maps, interface and effects are original.
+
+## Optional development
+
+Node 22+ is only needed for development:
 
 ```sh
-npm start       # optional localhost preview
+npm start       # optional local preview at http://localhost:3000
 npm test        # simulation and standalone packaging checks
-npm run build   # regenerate PLAY.html from public/
+npm run build   # regenerate PLAY.html after editing public/
 ```
 
-Node 22+ is only needed for development. There are no runtime npm dependencies. Downloaded Kenney CC0 terrain, scenery and sounds retain their licenses in `public/assets/licenses/`. Soldier illustrations, animations, interface, gameplay and effects are original. The TDS reference wiki was inaccessible from the execution environment, so the game does not claim a verified one-to-one match to current TDS stats or assets.
+There are no runtime npm dependencies. The optional server binds to localhost and serves static files. All gameplay runs in the browser; there is no online server or network multiplayer. Editable sources are in `public/`, and `scripts/build.cjs` embeds the code, styles, images and sounds into `PLAY.html`.

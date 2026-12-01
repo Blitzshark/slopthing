@@ -3,192 +3,322 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#152330" />
-    <title>Grid Defense</title>
+    <meta name="theme-color" content="#132a32" />
+    <title>Grid Defense — local co-op</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <canvas id="arena" aria-label="Battlefield"></canvas>
-    <main id="lobby" class="screen lobby">
-      <section class="lobby-nav">
-        <div class="eyebrow">LOCAL CO-OP · TOWER DEFENSE</div>
-        <h1>GRID<br /><em>DEFENSE</em></h1>
-        <p class="lead">Defense lobby</p>
-        <nav id="lobby-options" aria-label="Lobby options"></nav>
-        <div class="keyboard-guide">
-          <kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> Navigate<br /><kbd
-            >A</kbd
-          ><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Change · <kbd>E</kbd> /
-          <kbd>ENTER</kbd> Confirm · <kbd>H</kbd> Almanac
+    <canvas id="arena" aria-label="Grid Defense battlefield"></canvas>
+    <main id="menu" class="screen">
+      <div class="menu-wrap">
+        <div class="eyebrow"><i></i> DEFENSE LOBBY · LOCAL CO-OP</div>
+        <h1>
+          GRID<br /><span>DEFENSE<span class="dot">.</span></span>
+        </h1>
+        <p class="intro">Build your loadout. Hold the line.</p>
+        <p class="description">
+          Five tower slots each. Build on the grid,<br />upgrade your defenses
+          and protect the base.
+        </p>
+        <div class="lobby-section-title">
+          <span>BATTLEFIELD</span
+          ><button id="reroll-map" class="text-button">↻ NEW LAYOUT</button>
         </div>
-      </section>
-      <section class="lobby-details">
-        <div class="map-heading">
-          <span id="lobby-map">Pine Ridge</span><span id="lobby-seed"></span>
+        <div id="map-options" class="map-options"></div>
+        <p id="layout-info" class="layout-info"></p>
+        <div id="game-modes" class="game-modes"></div>
+        <p id="mode-description" class="layout-info"></p>
+        <div class="run-options">
+          <div class="segmented">
+            <button id="mode-coop" class="selected">2 PLAYERS</button
+            ><button id="mode-solo">SOLO</button>
+          </div>
+          <select id="difficulty" aria-label="Difficulty">
+            <option value="relaxed">RELAXED</option>
+            <option value="standard" selected>STANDARD</option>
+            <option value="veteran">VETERAN</option>
+          </select>
         </div>
-        <canvas
-          id="map-preview"
-          width="660"
-          height="330"
-          aria-label="Generated route preview"
-        ></canvas>
-        <div class="map-meta" id="map-meta"></div>
-        <div class="section-heading">
-          <span>DEPLOYING LOADOUTS</span><b>∞ COINS · TESTING</b>
+        <label class="cash-choice"
+          ><input id="shared-cash" type="checkbox" checked /><span
+            >SHARED CASH<small
+              >Uncheck for separate player wallets.</small
+            ></span
+          ></label
+        ><button id="continue" class="primary" hidden>
+          CONTINUE DEFENSE <span>→</span></button
+        ><button id="play" class="primary">START DEFENSE <span>→</span></button
+        ><button id="armory-open" class="armory-button">
+          EQUIP TOWERS <span id="menu-coins">250 COINS EACH</span>
+        </button>
+        <div class="menu-footer">
+          <button id="settings-open">SETTINGS</button
+          ><button id="credits-open">CREDITS</button
+          ><span id="best">BEST WAVE —</span>
         </div>
+      </div>
+      <aside class="side-note">
+        <span class="eyebrow">YOUR LOADOUTS</span>
         <div id="lobby-loadouts"></div>
-        <div class="roster-note">
-          <b>Scout & Sniper</b
-          ><span
-            >Open the tower almanac to view equipment, upgrades and passive
-            mechanics.</span
-          >
+        <span class="eyebrow">BUILDERS</span>
+        <div>
+          <b>P1</b>
+          <p>
+            <strong>WASD · 1–5 SELECT</strong
+            ><span>E place · R upgrade · F ability</span>
+          </p>
         </div>
-      </section>
-      <footer class="lobby-footer">
-        <span>KEYBOARD ONLY · SHARED SCREEN</span
-        ><span>V5.0 · SAVES ON THIS COMPUTER</span>
+        <div>
+          <b>P2</b>
+          <p>
+            <strong>ARROWS · 6–0 SELECT</strong
+            ><span>Enter place · RShift upgrade · / ability</span>
+          </p>
+        </div>
+        <hr />
+        <p>
+          Coins unlock tower types in the armory.<br />Match cash pays for
+          building and upgrades.
+        </p>
+        <footer>108 TOWERS · 4 MODES · RANDOMIZED MAPS</footer>
+      </aside>
+      <footer class="menu-caption">
+        <span>SHARED KEYBOARD · 1–2 PLAYERS</span
+        ><span>WORKS OFFLINE · NO RAILWAY REQUIRED</span>
       </footer>
     </main>
     <div id="hud" hidden>
-      <header class="battle-header">
+      <div id="p1-wallet" class="wallet">
+        <b>P1</b>
         <div>
-          <span class="eyebrow" id="map-name"></span
-          ><strong id="wave-name">PREPARATION</strong>
+          <span id="p1-wallet-label">SHARED CASH</span
+          ><strong id="p1-cash">$1,000</strong>
         </div>
-        <div class="base-status">
-          <span>BASE INTEGRITY <b id="base-hp"></b></span>
-          <div class="meter"><i id="base-fill"></i></div>
-          <small id="wave-status"></small>
+        <small id="p1-built">0 / 18 TOWERS</small>
+      </div>
+      <div id="p2-wallet" class="wallet p2">
+        <b>P2</b>
+        <div>
+          <span id="p2-wallet-label">SHARED CASH</span
+          ><strong id="p2-cash">$1,000</strong>
         </div>
-        <div class="match-tools">
-          <span id="clock">00:00</span
-          ><span><kbd>H</kbd> ALMANAC · <kbd>ESC</kbd> PAUSE</span>
+        <small id="p2-built">0 / 18 TOWERS</small>
+      </div>
+      <div class="wave-panel">
+        <span id="map-label">PINE RIDGE</span
+        ><strong id="wave-label">PREPARATION</strong>
+        <div class="base-label">
+          <b>BASE</b><span id="base-hp">100 / 100</span>
         </div>
-      </header>
-      <div id="event-banner" hidden>
-        <b id="event-name"></b><span id="event-detail"></span>
+        <div class="base-track"><i id="base-fill"></i></div>
+        <small id="wave-remaining">PLACE A TOWER TO START</small>
       </div>
       <div id="boss-panel" hidden>
-        <div><strong id="boss-name"></strong><span id="boss-phase"></span></div>
-        <div class="meter"><i id="boss-fill"></i></div>
+        <span id="boss-name">RUST COLOSSUS</span
+        ><small id="boss-phase">PHASE 1</small><i><b id="boss-fill"></b></i>
       </div>
-      <aside id="player-panel-0" class="player-panel p1"></aside>
-      <aside id="player-panel-1" class="player-panel p2"></aside>
-      <div id="wave-action">
-        <span id="wave-preview"></span
-        ><strong><kbd>SPACE</kbd> START WAVE</strong>
-      </div>
-      <div id="notice" role="status" aria-live="polite"></div>
-      <div id="hotbars"></div>
-      <footer class="battle-footer">
-        <span>FIXED VIEW · NO CAMERA ZOOM</span
-        ><span
-          ><kbd>F</kbd> / <kbd>/</kbd> NEXT OWNED TOWER · <kbd>H</kbd> ALMANAC ·
-          <kbd>P</kbd> PAUSE</span
-        >
-      </footer>
-    </div>
-    <section id="almanac" class="screen overlay" hidden>
-      <div class="almanac-sheet">
-        <header class="sheet-header">
-          <div>
-            <span class="eyebrow">TOWER ALMANAC</span>
-            <h2 id="almanac-name">Scout</h2>
-          </div>
-          <div>
-            <b id="almanac-wallet">∞ COINS</b
-            ><span id="almanac-player">PLAYER 1</span
-            ><small><kbd>Q</kbd> CHANGE PLAYER · <kbd>ESC</kbd> BACK</small>
-          </div>
-        </header>
-        <div class="almanac-body">
-          <aside>
-            <div id="almanac-towers"></div>
-            <p><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Tower</p>
-            <canvas id="almanac-model" width="320" height="350"></canvas>
-            <div id="almanac-gear"></div>
-          </aside>
-          <article>
-            <div id="almanac-description"></div>
-            <div class="section-heading">
-              <span>UPGRADE PROGRESSION</span
-              ><span><kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd></span>
-            </div>
-            <div id="almanac-stages"></div>
-            <div id="almanac-passive"></div>
-          </article>
+      <div id="ability-rails" aria-label="Remote tower abilities"></div>
+      <aside id="inspector">
+        <div class="inspect-top">
+          <span id="inspect-owner">PLAYER 1 · BUILD</span
+          ><small id="inspect-cell">E8</small>
         </div>
-        <footer class="almanac-equip">
+        <div class="inspect-title">
+          <canvas id="inspect-icon" width="70" height="70"></canvas>
           <div>
-            <span id="almanac-equip-label"
-              >PLAYER 1 · CHOOSE A LOADOUT SLOT</span
-            >
-            <div id="almanac-slots"></div>
+            <h2 id="inspect-name">SCOUT</h2>
+            <span id="inspect-kind">RAPID FIRE</span>
           </div>
+        </div>
+        <p id="inspect-desc"></p>
+        <div id="inspect-stats" class="inspect-stats"></div>
+        <button id="build-button" class="primary">
+          <span id="build-label">PLACE · $150</span
+          ><kbd id="build-key">E</kbd></button
+        ><button id="upgrade-button" class="primary" hidden>
+          <span id="upgrade-label">UPGRADE · $120</span
+          ><kbd id="upgrade-key">R</kbd>
+        </button>
+        <div id="upgrade-preview"></div>
+        <div id="ability-wrap">
+          <button id="ability-button">
+            <span
+              ><b id="ability-name">RAPID FIRE</b
+              ><small id="ability-state">LEVEL 5 · WAVE 8</small></span
+            ><kbd id="ability-key">F</kbd><i id="ability-fill"></i>
+          </button>
+          <p id="ability-desc"></p>
+        </div>
+        <div id="tower-tools" hidden>
+          <button id="priority">TARGET: FIRST</button
+          ><button id="sell">SELL · $105</button>
+        </div>
+        <p id="placement-reason"></p>
+      </aside>
+      <canvas
+        id="minimap"
+        width="240"
+        height="150"
+        aria-label="Battlefield overview"
+      ></canvas>
+      <div id="wave-action">
+        <button id="start-wave" class="primary">
+          START WAVE 1 <kbd>SPACE</kbd></button
+        ><span id="wave-preview"></span>
+      </div>
+      <div id="notices"></div>
+      <div id="hotbars"></div>
+      <div class="hud-footer">
+        <span id="clock">00:00</span
+        ><span id="help"
+          >TAB OVERVIEW · SCROLL ZOOM · CLICK A GRID TILE TO SELECT</span
+        ><button id="pause-open">ESC · PAUSE</button>
+      </div>
+      <div id="away" hidden>PAUSED WHILE WINDOW IS INACTIVE</div>
+    </div>
+    <section id="armory" class="screen overlay" hidden>
+      <div class="armory-wrap">
+        <div class="armory-header">
           <div>
-            <strong id="almanac-action"></strong
-            ><small
-              ><kbd>1</kbd>–<kbd>5</kbd> P1 SLOT · <kbd>6</kbd>–<kbd>0</kbd> P2
-              SLOT<br /><kbd>BACKSPACE</kbd> UNEQUIP · MATCH LOADOUTS LOCK WHEN
-              DEPLOYED</small
-            >
+            <span class="eyebrow">TOWER ARMORY</span>
+            <h2>Choose your five.</h2>
           </div>
-        </footer>
+          <button id="armory-close" class="close" aria-label="Close armory">
+            ×
+          </button>
+        </div>
+        <div class="armory-controls">
+          <div class="segmented">
+            <button id="armory-p1" class="selected">PLAYER 1</button
+            ><button id="armory-p2">PLAYER 2</button>
+          </div>
+          <strong id="armory-coins">250 COINS</strong
+          ><span>Coins are saved on this computer.</span>
+        </div>
+        <div id="loadout-slots"></div>
+        <p class="small-copy" id="replace-hint">
+          Select a slot, then equip a tower below.
+        </p>
+        <div class="catalog-filters">
+          <input
+            id="tower-search"
+            type="search"
+            placeholder="Search towers, mechanics, abilities…"
+            aria-label="Search towers"
+          />
+          <select id="rarity-filter" aria-label="Filter rarity">
+            <option value="all">ALL RARITIES</option>
+            <option>common</option>
+            <option>uncommon</option>
+            <option>rare</option>
+            <option>epic</option>
+            <option>legendary</option>
+            <option>mythic</option>
+          </select>
+          <select id="role-filter" aria-label="Filter discipline">
+            <option value="all">ALL DISCIPLINES</option>
+          </select>
+          <label><input id="owned-filter" type="checkbox" /> OWNED ONLY</label>
+        </div>
+        <p id="catalog-count" class="small-copy"></p>
+        <div id="tower-catalog"></div>
       </div>
     </section>
     <section id="pause" class="screen overlay" hidden>
-      <div class="modal">
-        <span class="eyebrow">DEFENSE PAUSED</span>
-        <h2>Paused</h2>
-        <div id="pause-options" class="menu-options"></div>
-        <p class="keyboard-guide">
-          <kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> Select ·
-          <kbd>E</kbd> / <kbd>ENTER</kbd> Confirm
-        </p>
-      </div>
-    </section>
-    <section id="settings" class="screen overlay" hidden>
-      <div class="modal">
-        <span class="eyebrow">SETTINGS</span>
-        <h2>Preferences</h2>
-        <div id="settings-options" class="menu-options"></div>
-        <p class="keyboard-guide">
-          All controls use the keyboard.<br /><kbd>ESC</kbd> Back
-        </p>
+      <div class="panel">
+        <span class="eyebrow">GRID DEFENSE</span>
+        <h2>Paused.</h2>
+        <button id="resume" class="primary">RESUME <span>→</span></button
+        ><button id="pause-settings">SETTINGS</button
+        ><label class="setting-check"
+          ><input id="auto-waves" type="checkbox" /> Auto-start after
+          preparation</label
+        ><button id="save-exit" class="quiet">SAVE & RETURN TO MENU</button
+        ><small>All progress stays on this computer.</small>
       </div>
     </section>
     <section id="result" class="screen overlay" hidden>
-      <div class="modal">
-        <span class="eyebrow" id="result-label"></span>
-        <h2 id="result-title"></h2>
-        <div id="result-stats"></div>
-        <div id="result-options" class="menu-options"></div>
-        <p class="keyboard-guide">
-          <kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> Select ·
-          <kbd>E</kbd> / <kbd>ENTER</kbd> Confirm
-        </p>
+      <div class="panel result-panel">
+        <span class="eyebrow" id="result-kicker">DEFENSE COMPLETE</span>
+        <h2 id="result-title">Base overrun.</h2>
+        <div class="result-stats">
+          <div>
+            <strong id="result-wave">01</strong><span>WAVE REACHED</span>
+          </div>
+          <div><strong id="result-kills">0</strong><span>DESTROYED</span></div>
+          <div><strong id="result-coins">0</strong><span>COINS EACH</span></div>
+        </div>
+        <button id="endless" class="primary" hidden>
+          CONTINUE IN ENDLESS <span>→</span></button
+        ><button id="again" class="primary">NEW DEFENSE <span>→</span></button
+        ><button id="result-menu" class="quiet">RETURN TO MENU</button>
+      </div>
+    </section>
+    <section id="settings" class="screen overlay" hidden>
+      <div class="panel settings-panel">
+        <div class="panel-top">
+          <span class="eyebrow">SETTINGS</span
+          ><button
+            id="settings-close"
+            class="close"
+            aria-label="Close settings"
+          >
+            ×
+          </button>
+        </div>
+        <label class="setting-check"
+          ><input id="sound" type="checkbox" checked /> Sound effects</label
+        ><label class="setting-check"
+          ><input id="low-effects" type="checkbox" /> Fewer effects</label
+        ><button id="fullscreen" class="text-button">FULLSCREEN</button>
+        <h3>Keyboard controls</h3>
+        <div class="control-guide">
+          <p>
+            <b>PLAYER 1</b><br />WASD · Move<br />1–5 · Choose tower<br />E ·
+            Place / inspect<br />R · Upgrade<br />F · Remote ability<br />X ·
+            Hold to sell<br />T · Target priority
+          </p>
+          <p>
+            <b>PLAYER 2</b><br />Arrows · Move<br />6–0 / Numpad 1–5 · Tower<br />Enter
+            · Place / inspect<br />Right Shift · Upgrade<br />/ · Remote
+            ability<br />Backspace · Hold to sell<br />Numpad decimal · Priority
+          </p>
+        </div>
+        <small
+          >Space starts a wave · Tab shows the whole map · Escape pauses</small
+        >
       </div>
     </section>
     <section id="credits" class="screen overlay" hidden>
-      <div class="modal">
-        <span class="eyebrow">CREDITS</span>
+      <div class="panel">
+        <div class="panel-top">
+          <span class="eyebrow">CREDITS</span
+          ><button id="credits-close" class="close" aria-label="Close credits">
+            ×
+          </button>
+        </div>
         <h2>Asset credits</h2>
-        <p>
-          Terrain and scenery: Kenney's Tower Defense (Top-down) and Topdown
-          Shooter packs. Sounds: Kenney's RPG Audio and UI Audio. All are CC0;
-          licenses are included in the repository.
+        <p class="small-copy">
+          Terrain, tower parts, enemy vehicles and aircraft from
+          <a
+            href="https://kenney.nl/assets/tower-defense-top-down"
+            target="_blank"
+            rel="noopener"
+            >Tower Defense (Top-Down) by Kenney</a
+          >. Additional builder sprites and sounds from Kenney's Topdown
+          Shooter, RPG Audio and UI Audio packs. All are CC0.
         </p>
-        <p>
-          Soldier illustrations, animations, gameplay, layouts and effects are
-          original. Scout and Sniper progression is inspired by Tower Defense
-          Simulator; balance is adapted to this game.
+        <p class="small-copy">
+          Original licenses and source details are included in the repository.
+          Gameplay, map layouts, interface and visual effects are original.
+          Everything needed to play is embedded in PLAY.html.
         </p>
-        <p class="keyboard-guide"><kbd>ESC</kbd> Back</p>
+        <span class="version">GRID DEFENSE · 4.0</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
     <!-- EMBEDDED_ASSETS -->
+    <script defer src="catalog.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="art.js"></script>

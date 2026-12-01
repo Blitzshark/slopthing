@@ -6,141 +6,124 @@
       DT,
       MAPS,
       MODES,
-      LEVELS,
-      generateMap,
       TOWERS,
       DEF,
-      STARTERS,
+      EVENTS,
       ENEMIES,
-      clamp,
-      water,
-      wavePlan,
+      generateMap,
+      stats,
       freshProfile,
+      fixedView,
+      clamp,
+      wavePlan,
+      waveEvent,
     } = root.GridDefense,
     A = root.GridAssets,
     $ = (id) => document.getElementById(id),
     canvas = $("arena"),
     ctx = canvas.getContext("2d"),
     art = root.GridArt.create(ctx),
-    STORE = "grid-defense-prefs-v3",
-    SAVE = "grid-defense-run-v3";
+    STORE = "grid-defense-prefs-v5",
+    SAVE = "grid-defense-run-v5";
   let prefs = {};
   try {
-    const p = JSON.parse(localStorage.getItem(STORE) || "{}");
-    if (p && typeof p === "object") prefs = p;
+    prefs =
+      JSON.parse(
+        localStorage.getItem(STORE) ||
+          localStorage.getItem("grid-defense-prefs-v3") ||
+          "{}",
+      ) || {};
   } catch {}
   function profile(old) {
     const p = freshProfile();
-    if (!old || typeof old !== "object") return p;
-    p.coins = Number.isFinite(old.coins)
-      ? Math.max(0, Math.floor(old.coins))
-      : 250;
-    p.unlocked = [
-      ...new Set(
-        [
-          ...STARTERS,
-          ...(Array.isArray(old.unlocked) ? old.unlocked : []),
-        ].filter((k) => DEF[k]),
-      ),
-    ];
-    p.loadout = [
-      ...new Set(
-        (Array.isArray(old.loadout) ? old.loadout : STARTERS).filter((k) =>
-          p.unlocked.includes(k),
-        ),
-      ),
-    ].slice(0, 5);
-    for (const key of STARTERS)
-      if (p.loadout.length < 5 && !p.loadout.includes(key)) p.loadout.push(key);
+    if (old) {
+      p.unlocked = [
+        ...new Set(["scout", ...(old.unlocked || []).filter((k) => DEF[k])]),
+      ];
+      const slots = Array(5).fill(null);
+      (old.loadout || []).slice(0, 5).forEach((k, i) => {
+        if (DEF[k] && p.unlocked.includes(k) && !slots.includes(k))
+          slots[i] = k;
+      });
+      if (!slots.some(Boolean)) slots[0] = "scout";
+      p.loadout = slots;
+    }
     return p;
   }
   prefs.profiles = [profile(prefs.profiles?.[0]), profile(prefs.profiles?.[1])];
-  prefs.claimed =
-    prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
-  let count = prefs.count === 1 ? 1 : 2,
-    mapIndex = clamp(prefs.map || 0, 0, 2),
-    lobbySeed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
-    gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
-    abilityKey = "",
-    game = null,
-    inGame = false,
-    paused = false,
-    suspended = document.hidden,
-    active = 0,
-    held = new Set(),
-    nextMove = [0, 0],
-    sellHold = [null, null],
-    armoryPlayer = 0,
-    armorySlot = 4,
-    effects = [],
-    notices = [],
-    previous = performance.now(),
-    acc = 0,
-    uiKey = "",
-    inspectKey = "",
-    armoryKey = "",
-    phaseKey = "",
-    toastUntil = 0,
-    lastShot = 0,
-    lastUI = 0,
-    settingsWasPause = false,
-    recorded = false;
-  const camera = {
-      x: MAPS[0].w * 0.63,
-      y: MAPS[0].h * 0.48,
-      z: 1,
-      desired: 0.92,
-    },
-    soundPools = new Map(),
-    money = (n) => "$" + Math.floor(n).toLocaleString("en-US"),
-    clock = (t) =>
-      `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-  $("sound").checked = prefs.sound !== false;
-  $("low-effects").checked = !!prefs.low;
-  $("shared-cash").checked = prefs.shared !== false;
-  $("auto-waves").checked = !!prefs.auto;
-  $("difficulty").value = ["relaxed", "standard", "veteran"].includes(
+  prefs.count = prefs.count === 1 ? 1 : 2;
+  prefs.map = clamp(prefs.map | 0, 0, 2);
+  prefs.mode = MODES[prefs.mode || prefs.gameMode]
+    ? prefs.mode || prefs.gameMode
+    : "defense";
+  prefs.difficulty = ["relaxed", "standard", "veteran"].includes(
     prefs.difficulty,
   )
     ? prefs.difficulty
     : "standard";
-  function savePrefs() {
-    prefs = {
-      ...prefs,
-      count,
-      map: mapIndex,
-      gameMode,
-      shared: $("shared-cash").checked,
-      auto: $("auto-waves").checked,
-      sound: $("sound").checked,
-      low: $("low-effects").checked,
-      difficulty: $("difficulty").value,
-    };
+  prefs.shared = prefs.shared !== false;
+  prefs.sound = prefs.sound !== false;
+  prefs.low = !!prefs.low;
+  prefs.auto = !!prefs.auto;
+  let game = null,
+    view = "lobby",
+    previousView = "lobby",
+    lobbySeed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
+    navIndex = 0,
+    modalIndex = 0,
+    almanacOwner = 0,
+    almanacKind = 0,
+    almanacStage = 0,
+    almanacSlot = 0,
+    held = new Set(),
+    moveAt = [0, 0],
+    sellAt = [null, null],
+    effects = [],
+    noticeUntil = 0,
+    toastUntil = 0,
+    last = performance.now(),
+    acc = 0,
+    lastUI = 0,
+    lastShot = 0,
+    panelKeys = ["", ""],
+    hotbarKey = "",
+    phaseKey = "",
+    suspended = document.hidden;
+  const money = (n) => "$" + Math.floor(n).toLocaleString("en-US"),
+    clock = (t) =>
+      String(Math.floor(t / 60)).padStart(2, "0") +
+      ":" +
+      String(Math.floor(t % 60)).padStart(2, "0"),
+    pkeys = [
+      {
+        up: "KeyW",
+        down: "KeyS",
+        left: "KeyA",
+        right: "KeyD",
+        place: "KeyE",
+        upgrade: "KeyR",
+        priority: "KeyT",
+        cycle: "KeyF",
+        sell: "KeyX",
+      },
+      {
+        up: "ArrowUp",
+        down: "ArrowDown",
+        left: "ArrowLeft",
+        right: "ArrowRight",
+        place: "Enter",
+        upgrade: "ShiftRight",
+        priority: "NumpadDecimal",
+        cycle: "Slash",
+        sell: "Backspace",
+      },
+    ],
+    pcolors = ["#8cbed7", "#e4b976"],
+    sounds = new Map();
+  function persist() {
     try {
       localStorage.setItem(STORE, JSON.stringify(prefs));
     } catch {}
-  }
-  function toast(text) {
-    $("toast").textContent = text;
-    toastUntil = performance.now() + 2800;
-  }
-  function sound(name, volume = 0.15) {
-    if (!$("sound").checked || !A.sounds[name]) return;
-    let pool = soundPools.get(name);
-    if (!pool) {
-      pool = Array.from({ length: 3 }, () => {
-        const a = new Audio(A.sounds[name]);
-        a.preload = "auto";
-        return a;
-      });
-      soundPools.set(name, pool);
-    }
-    const a = pool.find((a) => a.paused || a.ended);
-    if (a) {
-      a.volume = volume;
-      a.currentTime = 0;
-      a.play().catch(() => {});
-    }
   }
   function readRun() {
     try {
@@ -149,1545 +132,1026 @@
       return null;
     }
   }
-  function saveRun() {
-    if (!game || game.phase === "over") return false;
+  function save() {
+    if (!game || game.phase === "over") return;
     try {
       localStorage.setItem(SAVE, JSON.stringify(game.serialize()));
-      return true;
-    } catch {
-      return false;
+    } catch {}
+  }
+  function clear() {
+    held.clear();
+    moveAt = [0, 0];
+    sellAt = [null, null];
+    acc = 0;
+  }
+  function toast(text) {
+    $("toast").textContent = text;
+    toastUntil = performance.now() + 3000;
+  }
+  function notice(text, ms = 3500) {
+    $("notice").textContent = text;
+    noticeUntil = performance.now() + ms;
+  }
+  function sound(name, volume = 0.1) {
+    if (!prefs.sound || !A.sounds[name]) return;
+    let pool = sounds.get(name);
+    if (!pool) {
+      pool = Array.from({ length: 3 }, () => new Audio(A.sounds[name]));
+      sounds.set(name, pool);
+    }
+    const a = pool.find((a) => a.paused || a.ended);
+    if (a) {
+      a.volume = volume;
+      a.currentTime = 0;
+      a.play().catch(() => {});
     }
   }
-  function clearInput() {
-    held.clear();
-    sellHold = [null, null];
-    nextMove = [0, 0];
+  function show(next) {
+    view = next;
+    clear();
+    for (const id of [
+      "lobby",
+      "almanac",
+      "pause",
+      "settings",
+      "result",
+      "credits",
+    ])
+      $(id).hidden = id !== next;
+    $("hud").hidden = !game || next === "lobby";
+    if (next === "lobby") renderLobby();
+    if (next === "almanac") renderAlmanac();
+    if (next === "pause" || next === "settings" || next === "result")
+      renderModal();
+    if (next === "game") {
+      panelKeys = ["", ""];
+      updateHUD();
+    }
+    last = performance.now();
   }
-  function towerIcon(canvas, kind, level = 1) {
+  function portrait(canvas, kind, level = 0) {
+    if (!kind) return;
     const c = canvas.getContext("2d");
     c.clearRect(0, 0, canvas.width, canvas.height);
-    root.GridArt.icon(
+    root.GridArt.portrait(
       c,
       canvas.width / 2,
-      canvas.height / 2,
+      canvas.height * 0.52,
       kind,
-      canvas.width * 0.78,
       level,
-      -Math.PI / 2,
-      0,
+      Math.min(canvas.width * 0.95, canvas.height * 0.87),
     );
   }
-  function maps() {
-    const root = $("map-options");
-    root.replaceChildren();
-    for (let i = 0; i < MAPS.length; i++) {
-      const b = document.createElement("button"),
-        preview = document.createElement("canvas"),
-        name = document.createElement("b"),
-        size = document.createElement("small");
-      b.className = "map-card" + (mapIndex === i ? " selected" : "");
-      preview.width = 180;
-      preview.height = 96;
-      const previewMap = generateMap(i, lobbySeed);
-      art.preview(preview, previewMap);
-      name.textContent = MAPS[i].name;
-      size.textContent =
-        previewMap.cols + " × " + previewMap.rows + " · " + previewMap.shape;
-      b.append(preview, name, size);
-      b.onclick = () => {
-        mapIndex = i;
-        savePrefs();
-        menuState();
-      };
-      root.append(b);
+  function slotElement(kind, key, selected = false) {
+    const cell = document.createElement("div");
+    cell.className =
+      "loadout-cell" + (!kind ? " empty" : "") + (selected ? " selected" : "");
+    if (key) {
+      const cap = document.createElement("kbd");
+      cap.textContent = key;
+      cell.append(cap);
     }
+    if (kind) {
+      const icon = document.createElement("canvas");
+      icon.width = 85;
+      icon.height = 90;
+      portrait(icon, kind);
+      const title = document.createElement("span"),
+        cost = document.createElement("small");
+      title.textContent = DEF[kind].name;
+      cost.textContent = money(DEF[kind].price);
+      cell.append(icon, title, cost);
+    } else {
+      const span = document.createElement("span");
+      span.textContent = "—";
+      cell.append(span);
+    }
+    return cell;
   }
-  function menuState() {
-    $("mode-coop").classList.toggle("selected", count === 2);
-    $("mode-solo").classList.toggle("selected", count === 1);
-    $("menu-coins").textContent =
-      "P1 " +
-      prefs.profiles[0].coins +
-      " · P2 " +
-      prefs.profiles[1].coins +
-      " COINS";
-    $("best").textContent = prefs.best
-      ? "BEST WAVE " + prefs.best
-      : "BEST WAVE —";
-    const saved = readRun();
-    $("continue").hidden = !saved || saved.phase === "over";
+  function navRow(item, selected) {
+    const b = document.createElement("div");
+    b.className =
+      "nav-row" +
+      (selected ? " selected" : "") +
+      (item.primary ? " primary-row" : "");
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", selected);
+    const label = document.createElement("span"),
+      value = document.createElement("b");
+    label.textContent = item.label;
+    value.textContent = item.value || "";
+    b.append(label, value);
+    return b;
+  }
+  function rotate(array, current, dir) {
+    return array[(array.indexOf(current) + dir + array.length) % array.length];
+  }
+  function lobbyItems() {
+    const saved = readRun(),
+      items = [
+        {
+          label: "START DEFENSE",
+          value: "ENTER →",
+          primary: true,
+          go: () => start(),
+        },
+      ];
     if (saved)
-      $("continue").firstChild.textContent =
-        "CONTINUE · WAVE " +
-        (saved.phase === "build" ? saved.wave + 1 : saved.wave) +
-        " ";
-    maps();
-    const layout = generateMap(mapIndex, lobbySeed);
-    $("layout-info").textContent =
-      "SEED " +
-      lobbySeed +
-      " · " +
-      layout.paths.length +
-      " ROUTE" +
-      (layout.paths.length > 1 ? "S" : "") +
-      " · " +
-      layout.shape;
-    $("mode-description").textContent = MODES[gameMode].desc;
-    $("game-modes").replaceChildren(
-      ...Object.entries(MODES).map(([id, d]) => {
-        const b = document.createElement("button");
-        b.textContent = d.name;
-        b.className = id === gameMode ? "selected" : "";
-        b.onclick = () => {
-          gameMode = id;
-          savePrefs();
-          menuState();
-        };
-        return b;
-      }),
+      items.push({
+        label: "CONTINUE DEFENSE",
+        value: "WAVE " + saved.wave,
+        go: () => start(saved),
+      });
+    items.push(
+      {
+        label: "BATTLEFIELD",
+        value: MAPS[prefs.map].name,
+        change: (d) => {
+          prefs.map = (prefs.map + d + 3) % 3;
+        },
+      },
+      {
+        label: "GENERATE NEW LAYOUT",
+        value: "SEED " + lobbySeed,
+        go: () => {
+          lobbySeed = (Math.random() * 4294967296) >>> 0;
+        },
+      },
+      {
+        label: "MODE",
+        value: MODES[prefs.mode].name,
+        change: (d) => {
+          prefs.mode = rotate(Object.keys(MODES), prefs.mode, d);
+        },
+      },
+      {
+        label: "DIFFICULTY",
+        value: prefs.difficulty.toUpperCase(),
+        change: (d) => {
+          prefs.difficulty = rotate(
+            ["relaxed", "standard", "veteran"],
+            prefs.difficulty,
+            d,
+          );
+        },
+      },
+      {
+        label: "PLAYERS",
+        value: prefs.count === 2 ? "2 · SHARED KEYBOARD" : "1 · SOLO",
+        change: () => {
+          prefs.count = prefs.count === 2 ? 1 : 2;
+        },
+      },
+      {
+        label: "MATCH CASH",
+        value: prefs.shared ? "SHARED" : "SEPARATE",
+        change: () => {
+          prefs.shared = !prefs.shared;
+        },
+      },
+      {
+        label: "PLAYER 1 LOADOUT",
+        value: "ALMANAC →",
+        go: () => openAlmanac(0),
+      },
+      ...(prefs.count === 2
+        ? [
+            {
+              label: "PLAYER 2 LOADOUT",
+              value: "ALMANAC →",
+              go: () => openAlmanac(1),
+            },
+          ]
+        : []),
+      {
+        label: "SETTINGS",
+        value: "→",
+        go: () => {
+          previousView = "lobby";
+          modalIndex = 0;
+          show("settings");
+        },
+      },
+      {
+        label: "CREDITS",
+        value: "→",
+        go: () => {
+          previousView = "lobby";
+          show("credits");
+        },
+      },
     );
+    return items;
+  }
+  function renderLobby() {
+    const items = lobbyItems();
+    navIndex = clamp(navIndex, 0, items.length - 1);
+    $("lobby-options").replaceChildren(
+      ...items.map((item, i) => navRow(item, navIndex === i)),
+    );
+    const m = generateMap(prefs.map, lobbySeed);
+    $("lobby-map").textContent = MAPS[prefs.map].name;
+    $("lobby-seed").textContent = "SEED " + lobbySeed;
+    $("map-meta").textContent =
+      m.cols +
+      " × " +
+      m.rows +
+      " GRID · " +
+      m.paths.length +
+      " ROUTE" +
+      (m.paths.length > 1 ? "S" : "") +
+      " · " +
+      m.shape;
+    art.preview($("map-preview"), m);
     $("lobby-loadouts").replaceChildren(
-      ...prefs.profiles.slice(0, count).map((p, id) => {
-        const row = document.createElement("section"),
+      ...prefs.profiles.slice(0, prefs.count).map((p, id) => {
+        const section = document.createElement("section"),
           head = document.createElement("header"),
-          icons = document.createElement("div"),
-          edit = document.createElement("button");
-        row.className = "lobby-loadout p" + (id + 1);
-        head.textContent =
-          "PLAYER " +
-          (id + 1) +
-          " · " +
-          p.unlocked.length +
-          " / " +
-          TOWERS.length +
-          " OWNED";
-        icons.className = "lobby-towers";
-        for (const key of p.loadout) {
-          const c = document.createElement("canvas");
-          c.width = 52;
-          c.height = 52;
-          c.title = DEF[key].name;
-          towerIcon(c, key);
-          icons.append(c);
-        }
-        edit.textContent = "EDIT LOADOUT · " + p.coins + " COINS";
-        edit.onclick = () => {
-          armoryPlayer = id;
-          showArmory();
-        };
-        row.append(head, icons, edit);
-        return row;
+          label = document.createElement("span"),
+          hint = document.createElement("span"),
+          slots = document.createElement("div");
+        section.className = "lobby-profile p" + (id + 1);
+        label.textContent = "PLAYER " + (id + 1);
+        hint.textContent = id ? "ARROWS · ENTER PLACE" : "WASD · E PLACE";
+        head.append(label, hint);
+        slots.className = "loadout-line";
+        for (const kind of p.loadout) slots.append(slotElement(kind));
+        section.append(head, slots);
+        return section;
       }),
     );
   }
-  $("reroll-map").onclick = () => {
-    lobbySeed = (Math.random() * 4294967296) >>> 0;
-    menuState();
-  };
-  $("mode-coop").onclick = () => {
-    count = 2;
-    savePrefs();
-    menuState();
-  };
-  $("mode-solo").onclick = () => {
-    count = 1;
-    savePrefs();
-    menuState();
-  };
-  $("difficulty").onchange = savePrefs;
-  $("shared-cash").onchange = savePrefs;
   function start(existing = null) {
     game =
       existing ||
       new Game({
-        count,
-        map: mapIndex,
+        count: prefs.count,
+        map: prefs.map,
+        mode: prefs.mode,
+        difficulty: prefs.difficulty,
+        shared: prefs.shared,
+        auto: prefs.auto,
         seed: lobbySeed,
-        procedural: true,
-        mode: gameMode,
-        shared: $("shared-cash").checked,
-        difficulty: $("difficulty").value,
-        auto: $("auto-waves").checked,
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
     lobbySeed = (Math.random() * 4294967296) >>> 0;
-    inGame = true;
-    paused = false;
-    active = 0;
-    recorded = false;
+    panelKeys = ["", ""];
+    phaseKey = "";
+    hotbarKey = "";
     effects = [];
-    notices = [];
-    uiKey = inspectKey = phaseKey = abilityKey = "";
-    clearInput();
-    acc = 0;
-    previous = performance.now();
-    camera.x = game.players[0].x;
-    camera.y = game.players[0].y;
-    camera.desired = 0.92;
-    camera.z = 0.9;
-    for (const id of [
-      "menu",
-      "result",
-      "pause",
-      "settings",
-      "armory",
-      "credits",
-    ])
-      $(id).hidden = true;
-    $("hud").hidden = false;
-    $("p2-wallet").hidden = game.count === 1;
-    $("auto-waves").checked = game.auto;
-    buildHotbars();
-    savePrefs();
-    saveRun();
-    sound("click");
-    ui();
+    clear();
+    persist();
+    show("game");
+    save();
+    sound("vault", 0.12);
   }
-  $("play").onclick = () => start();
-  $("continue").onclick = () => {
-    const saved = readRun();
-    if (saved) start(saved);
-    else {
-      toast("No saved defense found.");
-      menuState();
-    }
-  };
-  $("again").onclick = () => start();
-  function menu() {
-    saveRun();
-    inGame = false;
-    paused = false;
-    clearInput();
-    for (const id of ["hud", "pause", "result", "settings"])
-      $(id).hidden = true;
-    $("menu").hidden = false;
-    menuState();
-  }
-  $("save-exit").onclick = () => {
-    if (!saveRun())
-      toast("Browser storage is unavailable; this defense cannot be saved.");
-    menu();
-  };
-  $("result-menu").onclick = () => {
+  function lobby() {
+    save();
     game = null;
-    menu();
-  };
-  $("endless").onclick = () => {
-    if (game.continueEndless()) {
-      recorded = false;
-      phaseKey = "";
-      $("result").hidden = true;
-      $("hud").hidden = false;
-      saveRun();
-      ui();
-    }
-  };
-  function pause() {
-    if (
-      !inGame ||
-      ["won", "over"].includes(game.phase) ||
-      !$("settings").hidden
-    )
-      return;
-    paused = !paused;
-    clearInput();
-    $("pause").hidden = !paused;
-    if (paused) saveRun();
-    acc = 0;
-    previous = performance.now();
+    modalIndex = 0;
+    navIndex = 0;
+    show("lobby");
   }
-  $("pause-open").onclick = pause;
-  $("resume").onclick = pause;
-  function settings() {
-    if (!$("settings").hidden) {
-      $("settings").hidden = true;
-      paused = settingsWasPause;
-      clearInput();
+  function openAlmanac(owner = 0) {
+    previousView = view;
+    almanacOwner = owner;
+    almanacStage = 0;
+    almanacSlot = 0;
+    almanacKind = 0;
+    show("almanac");
+  }
+  function equip() {
+    if (game) {
+      toast("Loadouts are locked during a defense.");
       return;
     }
-    settingsWasPause = paused;
-    paused = true;
-    clearInput();
-    $("settings").hidden = false;
+    const profile = prefs.profiles[almanacOwner],
+      kind = TOWERS[almanacKind].id;
+    if (!profile.unlocked.includes(kind)) profile.unlocked.push(kind);
+    const old = profile.loadout.indexOf(kind),
+      replaced = profile.loadout[almanacSlot];
+    if (old >= 0) profile.loadout[old] = replaced;
+    profile.loadout[almanacSlot] = kind;
+    persist();
+    renderAlmanac();
+    sound("bank", 0.1);
   }
-  for (const id of ["settings-open", "pause-settings", "settings-close"])
-    $(id).onclick = settings;
-  $("sound").onchange = () => {
-    savePrefs();
-    if (!$("sound").checked)
-      for (const pool of soundPools.values()) for (const a of pool) a.pause();
-  };
-  $("low-effects").onchange = savePrefs;
-  $("auto-waves").onchange = () => {
-    if (game) game.auto = $("auto-waves").checked;
-    savePrefs();
-    saveRun();
-  };
-  $("fullscreen").onclick = () =>
-    document.fullscreenElement
-      ? document.exitFullscreen?.()
-      : document.documentElement
-          .requestFullscreen?.()
-          .catch(() => toast("Fullscreen is unavailable here."));
-  $("credits-open").onclick = () => ($("credits").hidden = false);
-  $("credits-close").onclick = () => ($("credits").hidden = true);
-  function showArmory() {
-    $("armory").hidden = false;
-    armoryKey = "";
-    armory();
-  }
-  $("armory-open").onclick = showArmory;
-  $("armory-close").onclick = () => {
-    $("armory").hidden = true;
-    menuState();
-  };
-  $("armory-p1").onclick = () => {
-    armoryPlayer = 0;
-    armoryKey = "";
-    armory();
-  };
-  $("armory-p2").onclick = () => {
-    armoryPlayer = 1;
-    armoryKey = "";
-    armory();
-  };
-  function armory() {
-    const p = prefs.profiles[armoryPlayer],
-      key =
-        armoryPlayer +
-        ":" +
-        armorySlot +
-        ":" +
-        p.coins +
-        ":" +
-        p.loadout.join(",") +
-        ":" +
-        p.unlocked.join(",") +
-        ":" +
-        A.ready +
-        ":" +
-        $("tower-search").value +
-        ":" +
-        $("rarity-filter").value +
-        ":" +
-        $("role-filter").value +
-        ":" +
-        $("owned-filter").checked;
-    if (armoryKey === key) return;
-    armoryKey = key;
-    $("armory-p1").classList.toggle("selected", armoryPlayer === 0);
-    $("armory-p2").classList.toggle("selected", armoryPlayer === 1);
-    $("armory-coins").textContent = p.coins + " COINS";
-    $("replace-hint").textContent =
-      "Equipping replaces slot " +
-      (armorySlot + 1) +
-      ". Match loadouts are locked when a defense starts.";
-    const slots = $("loadout-slots");
-    slots.replaceChildren();
-    p.loadout.forEach((kind, i) => {
-      const b = document.createElement("button"),
-        icon = document.createElement("canvas"),
-        name = document.createElement("span"),
-        num = document.createElement("small");
-      b.className = "loadout-slot" + (i === armorySlot ? " selected" : "");
-      icon.width = 50;
-      icon.height = 50;
-      towerIcon(icon, kind);
-      name.textContent = DEF[kind].name;
-      num.textContent = "SLOT " + (i + 1);
-      name.append(num);
-      b.append(icon, name);
-      b.onclick = () => {
-        armorySlot = i;
-        armoryKey = "";
-        armory();
-      };
-      slots.append(b);
-    });
-    const catalog = $("tower-catalog");
-    catalog.replaceChildren();
-    const search = $("tower-search").value.trim().toLowerCase();
-    const filtered = TOWERS.filter(
-      (d) =>
-        (!search ||
-          [d.name, d.desc, d.tag, d.ability]
-            .join(" ")
-            .toLowerCase()
-            .includes(search)) &&
-        ($("rarity-filter").value === "all" ||
-          d.rarity === $("rarity-filter").value) &&
-        ($("role-filter").value === "all" ||
-          d.family === $("role-filter").value) &&
-        (!$("owned-filter").checked || p.unlocked.includes(d.id)),
+  function renderAlmanac() {
+    const d = TOWERS[almanacKind],
+      s = d.stages[almanacStage],
+      p = prefs.profiles[almanacOwner];
+    $("almanac-name").textContent = d.name;
+    $("almanac-player").textContent = "PLAYER " + (almanacOwner + 1);
+    $("almanac-player").style.color = pcolors[almanacOwner];
+    $("almanac-description").textContent = d.desc;
+    $("almanac-towers").replaceChildren(
+      ...TOWERS.map((t, i) => {
+        const div = document.createElement("div");
+        div.className = "tower-tab" + (i === almanacKind ? " selected" : "");
+        const b = document.createElement("b"),
+          small = document.createElement("small");
+        b.textContent = t.name;
+        small.textContent = p.unlocked.includes(t.id)
+          ? "OWNED"
+          : t.unlock + " COINS";
+        div.append(b, small);
+        return div;
+      }),
     );
-    $("catalog-count").textContent =
-      filtered.length +
-      " / " +
-      TOWERS.length +
-      " TOWERS · " +
-      p.unlocked.length +
-      " OWNED · SELECT A SLOT ABOVE TO REPLACE IT";
-    for (const d of filtered) {
-      const unlocked = p.unlocked.includes(d.id),
-        equipped = p.loadout.includes(d.id),
-        card = document.createElement("article"),
-        head = document.createElement("div"),
-        icon = document.createElement("canvas"),
-        copy = document.createElement("div"),
-        name = document.createElement("h3"),
-        tag = document.createElement("span"),
-        desc = document.createElement("p"),
-        ability = document.createElement("small"),
-        button = document.createElement("button");
-      card.className =
-        "catalog-card" +
-        (!unlocked ? " locked" : "") +
-        (equipped ? " equipped" : "");
-      card.dataset.kind = d.id;
-      card.dataset.rarity = d.rarity;
-      card.style.setProperty("--tower-color", d.color);
-      head.className = "catalog-head";
-      icon.width = 64;
-      icon.height = 64;
-      towerIcon(icon, d.id, 2);
-      name.textContent = d.name;
-      tag.textContent =
-        d.rarity.toUpperCase() + " · " + d.tag + " · " + money(d.price);
-      copy.append(name, tag);
-      head.append(icon, copy);
-      desc.textContent = d.desc;
-      ability.textContent =
-        "LV " + d.abilityLevel + " / WAVE " + d.abilityWave + " · " + d.ability;
-      button.textContent = equipped
-        ? "EQUIPPED"
-        : unlocked
-          ? "EQUIP IN SLOT " + (armorySlot + 1)
-          : "UNLOCK · " + d.unlock + " COINS";
-      button.className = unlocked ? "" : "unlock";
-      button.disabled = equipped || (!unlocked && p.coins < d.unlock);
-      button.onclick = () => {
-        if (!p.unlocked.includes(d.id)) {
-          if (p.coins < d.unlock) return;
-          p.coins -= d.unlock;
-          p.unlocked.push(d.id);
-          sound("bank");
-        }
-        if (!p.loadout.includes(d.id)) p.loadout[armorySlot] = d.id;
-        savePrefs();
-        armoryKey = "";
-        armory();
-      };
-      card.append(head, desc, ability, button);
-      catalog.append(card);
+    portrait($("almanac-model"), d.id, almanacStage);
+    $("almanac-gear").textContent = "STAGE " + almanacStage + " · " + s.gear;
+    $("almanac-stages").replaceChildren(
+      ...d.stages.map((stage, i) => {
+        const div = document.createElement("div");
+        div.className = "stage-entry" + (i === almanacStage ? " selected" : "");
+        const n = document.createElement("strong"),
+          copy = document.createElement("div"),
+          name = document.createElement("b"),
+          stat = document.createElement("small"),
+          price = document.createElement("span");
+        n.textContent = i;
+        name.textContent = stage.name;
+        stat.textContent =
+          stage.damage +
+          (stage.burst > 1 ? " × " + stage.burst : "") +
+          " DMG · " +
+          stage.rate.toFixed(2) +
+          "s · " +
+          stage.range.toFixed(1) +
+          " RANGE · " +
+          Math.round(stage.pierce * 100) +
+          "% PEN";
+        price.textContent = money(i ? stage.cost : d.price);
+        copy.append(name, stat);
+        div.append(n, copy, price);
+        return div;
+      }),
+    );
+    $("almanac-passive").replaceChildren();
+    const title = document.createElement("b"),
+      copy = document.createElement("span");
+    title.textContent = d.passive
+      ? "MAX-STAGE PASSIVE · " + d.passive.toUpperCase()
+      : "RIFLE & OPTICS";
+    copy.textContent = d.passiveText;
+    $("almanac-passive").append(title, copy);
+    $("almanac-equip-label").textContent =
+      "PLAYER " + (almanacOwner + 1) + " · CHOOSE A LOADOUT SLOT";
+    $("almanac-slots").replaceChildren(
+      ...p.loadout.map((kind, i) => {
+        const div = document.createElement("div");
+        div.className = "equip-slot" + (i === almanacSlot ? " selected" : "");
+        div.textContent = i + 1 + " · " + (kind ? DEF[kind].name : "EMPTY");
+        return div;
+      }),
+    );
+    $("almanac-action").textContent = game
+      ? "LOADOUT LOCKED DURING DEFENSE"
+      : "E / ENTER · " +
+        (p.unlocked.includes(d.id)
+          ? "EQUIP IN SLOT " + (almanacSlot + 1)
+          : "BUY FOR " + d.unlock + " COINS & EQUIP");
+  }
+  function modalItems() {
+    if (view === "pause")
+      return [
+        { label: "RESUME", value: "ESC", go: () => show("game") },
+        { label: "TOWER ALMANAC", value: "H", go: () => openAlmanac(0) },
+        {
+          label: "AUTOMATIC WAVES",
+          value: game.auto ? "ON" : "OFF",
+          go: () => {
+            game.auto = !game.auto;
+            prefs.auto = game.auto;
+            persist();
+            save();
+          },
+        },
+        {
+          label: "SETTINGS",
+          value: "→",
+          go: () => {
+            previousView = "pause";
+            modalIndex = 0;
+            show("settings");
+          },
+        },
+        { label: "SAVE AND RETURN TO LOBBY", value: "→", go: lobby },
+      ];
+    if (view === "settings")
+      return [
+        {
+          label: "SOUND EFFECTS",
+          value: prefs.sound ? "ON" : "OFF",
+          go: () => {
+            prefs.sound = !prefs.sound;
+            persist();
+          },
+        },
+        {
+          label: "REDUCED EFFECTS",
+          value: prefs.low ? "ON" : "OFF",
+          go: () => {
+            prefs.low = !prefs.low;
+            persist();
+          },
+        },
+        {
+          label: "FULLSCREEN",
+          value: "ENTER",
+          go: () => {
+            if (document.fullscreenElement) document.exitFullscreen?.();
+            else
+              document.documentElement
+                .requestFullscreen?.()
+                .catch(() => toast("Fullscreen unavailable."));
+          },
+        },
+        {
+          label: "BACK",
+          value: "ESC",
+          go: () => {
+            modalIndex = 0;
+            show(previousView);
+          },
+        },
+      ];
+    if (view === "result")
+      return [
+        ...(game.phase === "won"
+          ? [
+              {
+                label: "CONTINUE INTO ENDLESS",
+                value: "→",
+                go: () => {
+                  game.continueEndless();
+                  phaseKey = "";
+                  show("game");
+                  save();
+                },
+              },
+            ]
+          : []),
+        { label: "NEW DEFENSE", value: "→", go: () => start() },
+        { label: "RETURN TO LOBBY", value: "→", go: lobby },
+      ];
+    return [];
+  }
+  function renderModal() {
+    const list = modalItems();
+    modalIndex = clamp(modalIndex, 0, list.length - 1);
+    $(view + "-options").replaceChildren(
+      ...list.map((item, i) => navRow(item, modalIndex === i)),
+    );
+  }
+  function action(id, kind) {
+    if (!game || view !== "game" || suspended) return;
+    const p = game.players[id],
+      t = p && game.towerAt(p.c, p.r);
+    if (!p) return;
+    let result;
+    if (kind === "place") result = t ? { ok: true } : game.place(id);
+    if (kind === "upgrade")
+      result = t
+        ? game.upgrade(id, t)
+        : { ok: false, reason: "Move onto a tower to upgrade it." };
+    if (kind === "priority") {
+      game.setPriority(id, t);
+      result = { ok: true };
+    }
+    if (kind === "cycle") {
+      game.cycleTower(id);
+      result = { ok: true };
+    }
+    if (kind === "sell") result = game.sell(id, t);
+    if (result?.reason) toast(result.reason);
+    if (result?.ok) {
+      sound("click", 0.08);
+      panelKeys[id] = "";
+      save();
+      updateHUD();
     }
   }
-  for (const family of [...new Set(TOWERS.map((d) => d.family))].sort()) {
-    const option = document.createElement("option");
-    option.value = family;
-    option.textContent = family.toUpperCase();
-    $("role-filter").append(option);
-  }
-  for (const id of [
-    "tower-search",
-    "rarity-filter",
-    "role-filter",
-    "owned-filter",
-  ])
-    $(id).addEventListener(id === "tower-search" ? "input" : "change", () => {
-      armoryKey = "";
-      armory();
-    });
-  function remoteAbilities() {
-    const unlocked = game.players.map((p) => game.abilities(p.id));
-    const key = unlocked
-      .flat()
-      .map((t) =>
-        [
-          t.id,
-          t.level,
-          Math.ceil(t.abilityReady - game.time),
-          t.stunUntil > game.time,
-          t.activeUntil > game.time,
-          game.phase,
-          t.lastHarvest === game.wave,
-        ].join(":"),
-      )
-      .join("|");
-    $("hud").classList.toggle(
-      "has-abilities",
-      unlocked.some((a) => a.length),
-    );
-    if (abilityKey === key) return;
-    abilityKey = key;
-    $("ability-rails").replaceChildren(
+  function buildHotbars() {
+    const key =
+      game.players.map((p) => p.loadout.join(",")).join("|") + A.ready;
+    if (key === hotbarKey) return;
+    hotbarKey = key;
+    const root = $("hotbars");
+    root.className = "hotbars" + (game.count === 1 ? " solo" : "");
+    root.replaceChildren(
       ...game.players.map((p) => {
-        const rail = document.createElement("section");
-        rail.className = "ability-rail p" + (p.id + 1);
-        rail.hidden = !unlocked[p.id].length;
-        const header = document.createElement("header");
-        header.textContent =
-          "P" + (p.id + 1) + " ABILITIES · " + (p.id ? "/" : "F");
-        rail.append(header);
-        for (const kind of [...new Set(unlocked[p.id].map((t) => t.kind))]) {
-          const towers = unlocked[p.id]
-              .filter((t) => t.kind === kind)
-              .sort((a, b) => a.abilityReady - b.abilityReady),
-            ready = towers.filter(
-              (t) =>
-                t.abilityReady <= game.time &&
-                t.stunUntil <= game.time &&
-                !(t.kind === "farm" && t.lastHarvest === game.wave),
+        const bar = document.createElement("section"),
+          head = document.createElement("div"),
+          name = document.createElement("b"),
+          hint = document.createElement("span"),
+          slots = document.createElement("div");
+        bar.className = "hotbar p" + (p.id + 1);
+        bar.dataset.player = p.id;
+        head.className = "hotbar-header";
+        name.textContent = "PLAYER " + (p.id + 1);
+        hint.textContent = p.id
+          ? "ARROWS · ENTER PLACE · RSHIFT UPGRADE"
+          : "WASD · E PLACE · R UPGRADE";
+        head.append(name, hint);
+        slots.className = "loadout-line";
+        p.loadout.forEach((kind, i) =>
+          slots.append(
+            slotElement(
+              kind,
+              p.id ? (i === 4 ? "0" : String(i + 6)) : String(i + 1),
+              i === p.slot,
             ),
-            t = ready[0] || towers[0],
-            d = DEF[kind],
-            button = document.createElement("button"),
-            icon = document.createElement("canvas"),
-            copy = document.createElement("span"),
-            name = document.createElement("b"),
-            state = document.createElement("small"),
-            fill = document.createElement("i");
-          button.className = "remote-ability" + (ready.length ? " ready" : "");
-          button.dataset.kind = kind;
-          button.title = d.abilityText;
-          icon.width = 42;
-          icon.height = 42;
-          towerIcon(icon, kind, t.level);
-          name.textContent = d.ability;
-          state.textContent =
-            game.phase !== "playing"
-              ? "NEXT WAVE"
-              : ready.length
-                ? ready.length + " READY / " + towers.length
-                : t.stunUntil > game.time
-                  ? "DISRUPTED"
-                  : t.kind === "farm" && t.lastHarvest === game.wave
-                    ? "HARVESTED"
-                    : Math.max(1, Math.ceil(t.abilityReady - game.time)) +
-                      "s · " +
-                      towers.length +
-                      " TOWER" +
-                      (towers.length > 1 ? "S" : "");
-          copy.append(name, state);
-          fill.style.width =
-            clamp(1 - (t.abilityReady - game.time) / d.cooldown, 0, 1) * 100 +
-            "%";
-          button.append(icon, copy, fill);
-          button.disabled = game.phase !== "playing" || !ready.length;
-          button.onclick = () => {
-            if (paused || suspended) return;
-            resultAction(game.ability(p.id, t));
-            abilityKey = "";
-          };
-          rail.append(button);
-        }
-        return rail;
+          ),
+        );
+        bar.append(head, slots);
+        return bar;
       }),
     );
   }
-  function resultAction(result) {
-    if (result?.ok) {
-      sound("click");
-      inspectKey = "";
-      saveRun();
-    } else if (result?.reason) toast(result.reason);
-    ui();
-  }
-  function action(id, name) {
-    if (
-      !game ||
-      paused ||
-      suspended ||
-      !["build", "playing"].includes(game.phase)
-    )
-      return;
-    active = id;
-    const p = game.players[id];
-    if (!p) return;
-    const t = game.towerAt(p.c, p.r);
-    if (name === "place") {
-      if (t) {
-        inspectKey = "";
-        ui();
-        return;
-      }
-      resultAction(game.place(id));
-    } else if (name === "upgrade") resultAction(game.upgrade(id, t));
-    else if (name === "ability") {
-      const choices = game
-        .abilities(id)
-        .sort((a, b) => a.abilityReady - b.abilityReady);
-      const remote = t && t.owner === id && game.abilityUnlocked(t) ? t : null;
-      resultAction(
-        game.ability(
-          id,
-          remote && remote.abilityReady <= game.time
-            ? remote
-            : choices.find(
-                (q) =>
-                  q.abilityReady <= game.time &&
-                  q.stunUntil <= game.time &&
-                  !(q.kind === "farm" && q.lastHarvest === game.wave),
-              ) ||
-                choices[0] ||
-                t,
-        ),
-      );
-    } else if (name === "sell") resultAction(game.sell(id, t));
-    else if (name === "priority") {
-      game.setPriority(id, t);
-      inspectKey = "";
-      ui();
-      saveRun();
-    }
-  }
-  $("build-button").onclick = () => action(active, "place");
-  $("upgrade-button").onclick = () => action(active, "upgrade");
-  $("ability-button").onclick = () => action(active, "ability");
-  $("sell").onclick = () => action(active, "sell");
-  $("priority").onclick = () => action(active, "priority");
-  $("start-wave").onclick = () => {
-    if (!paused && game.startWave()) {
-      phaseKey = "";
-      saveRun();
-      sound("vault", 0.14);
-      ui();
-    } else toast("Place an attacking tower before starting.");
-  };
-  const MOVE = [
-      { up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD" },
-      {
-        up: "ArrowUp",
-        left: "ArrowLeft",
-        down: "ArrowDown",
-        right: "ArrowRight",
-      },
-    ],
-    ACTIONS = [
-      {
-        place: "KeyE",
-        upgrade: "KeyR",
-        ability: "KeyF",
-        sell: "KeyX",
-        priority: "KeyT",
-      },
-      {
-        place: "Enter",
-        upgrade: "ShiftRight",
-        ability: "Slash",
-        sell: "Backspace",
-        priority: "NumpadDecimal",
-      },
-    ];
-  window.addEventListener("keydown", (e) => {
-    if (e.code === "Escape") {
-      e.preventDefault();
-      if (!$("credits").hidden) {
-        $("credits").hidden = true;
-        return;
-      }
-      if (!$("armory").hidden) {
-        $("armory-close").click();
-        return;
-      }
-      if (!$("settings").hidden) {
-        settings();
-        return;
-      }
-      pause();
-      return;
-    }
-    if (
-      !inGame ||
-      paused ||
-      !$("settings").hidden ||
-      ["over", "won"].includes(game.phase)
-    )
-      return;
-    const known =
-      e.code === "Tab" ||
-      e.code === "Space" ||
-      e.code === "KeyP" ||
-      MOVE.some((m) => Object.values(m).includes(e.code)) ||
-      ACTIONS.some((a) => Object.values(a).includes(e.code)) ||
-      /^Digit[0-9]$|^Numpad[1-5]$/.test(e.code);
-    if (!known) return;
-    e.preventDefault();
-    held.add(e.code);
-    if (e.repeat) return;
-    if (e.code === "KeyP") {
-      pause();
-      return;
-    }
-    if (e.code === "Space") {
-      if (game.phase === "build") $("start-wave").click();
-      return;
-    }
-    for (let id = 0; id < game.count; id++) {
-      if (Object.values(MOVE[id]).includes(e.code)) {
-        active = id;
-        nextMove[id] = 0;
-      }
-      const nums =
-        id === 0
-          ? ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]
-          : ["Digit6", "Digit7", "Digit8", "Digit9", "Digit0"];
-      let slot = nums.indexOf(e.code);
-      if (id === 1 && /^Numpad[1-5]$/.test(e.code))
-        slot = Number(e.code.at(-1)) - 1;
-      if (slot >= 0) {
-        active = id;
-        game.select(id, slot);
-        inspectKey = "";
-        ui();
-      }
-      for (const [name, code] of Object.entries(ACTIONS[id]))
-        if (e.code === code) {
-          if (name === "sell") {
-            sellHold[id] = {
-              start: game.time,
-              cell: game.players[id].c + "," + game.players[id].r,
-              done: false,
-            };
-          } else action(id, name);
-        }
-    }
-  });
-  window.addEventListener("keyup", (e) => {
-    held.delete(e.code);
-    for (let id = 0; id < 2; id++)
-      if (e.code === ACTIONS[id].sell) sellHold[id] = null;
-  });
-  function inputs() {
-    for (let id = 0; id < game.count; id++) {
-      const p = game.players[id],
-        m = MOVE[id],
-        x = Number(held.has(m.right)) - Number(held.has(m.left)),
-        y = Number(held.has(m.down)) - Number(held.has(m.up));
-      if ((x || y) && game.time >= nextMove[id]) {
-        game.moveCursor(id, x, y);
-        nextMove[id] = game.time + (x && y ? 0.17 : 0.12);
-        active = id;
-        inspectKey = "";
-      }
-      const sell = sellHold[id];
-      if (sell && held.has(ACTIONS[id].sell) && !sell.done) {
-        const cell = p.c + "," + p.r;
-        if (sell.cell !== cell) {
-          sell.start = game.time;
-          sell.cell = cell;
-        }
-        if (game.time - sell.start > 0.65) {
-          sell.done = true;
-          action(id, "sell");
-        }
-      }
-    }
-  }
-  function suspend() {
-    suspended = true;
-    clearInput();
-    saveRun();
-  }
-  function focus() {
-    suspended = document.hidden;
-    clearInput();
-    previous = performance.now();
-    acc = 0;
-  }
-  window.addEventListener("blur", suspend);
-  window.addEventListener("focus", focus);
-  document.addEventListener("visibilitychange", () =>
-    document.hidden ? suspend() : focus(),
-  );
-  window.addEventListener("pagehide", saveRun);
-  window.addEventListener("beforeunload", saveRun);
-  function screenToCell(x, y) {
-    const cx = viewport().cx,
-      cy = viewport().cy;
-    return {
-      c: Math.floor(((x - cx) / camera.z + camera.x) / C),
-      r: Math.floor(((y - cy) / camera.z + camera.y) / C),
-    };
-  }
-  canvas.addEventListener("pointerdown", (e) => {
-    if (!inGame || paused || !$("settings").hidden) return;
-    const cell = screenToCell(e.clientX, e.clientY);
-    game.setCursor(active, cell.c, cell.r);
-    inspectKey = "";
-    ui();
-  });
-  canvas.addEventListener("dblclick", (e) => {
-    if (inGame && !paused) {
-      const p = game.players[active];
-      if (!game.towerAt(p.c, p.r)) action(active, "place");
-    }
-  });
-  canvas.addEventListener(
-    "wheel",
-    (e) => {
-      if (inGame && !paused) {
-        e.preventDefault();
-        camera.desired = clamp(
-          camera.desired * (e.deltaY > 0 ? 0.9 : 1.1),
-          0.35,
-          1.5,
-        );
-      }
-    },
-    { passive: false },
-  );
-  $("minimap").onpointerdown = (e) => {
-    if (!game || paused) return;
-    const rect = $("minimap").getBoundingClientRect(),
-      m = game.arena,
-      s = Math.min(240 / m.w, 150 / m.h),
-      x = ((e.clientX - rect.left) / rect.width) * 240,
-      y = ((e.clientY - rect.top) / rect.height) * 150;
-    game.setCursor(
-      active,
-      Math.floor((x - (240 - m.w * s) / 2) / s / C),
-      Math.floor((y - (150 - m.h * s) / 2) / s / C),
-    );
-    inspectKey = "";
-    ui();
-  };
-  function buildHotbars() {
-    const root = $("hotbars");
-    root.classList.toggle("solo", game.count === 1);
-    root.replaceChildren();
-    for (const p of game.players) {
-      const bar = document.createElement("section");
-      bar.className = "hotbar" + (p.id ? " p2" : "");
-      bar.dataset.player = p.id;
-      const header = document.createElement("div"),
-        name = document.createElement("b"),
-        hint = document.createElement("span"),
-        slots = document.createElement("div");
-      header.className = "hotbar-header";
-      name.textContent = "PLAYER " + (p.id + 1) + " · FIVE-SLOT LOADOUT";
-      hint.textContent = p.id
-        ? "ARROWS · ENTER BUILD · SHIFT UPGRADE · / ABILITY"
-        : "WASD · E BUILD · R UPGRADE · F ABILITY";
-      header.append(name, hint);
-      slots.className = "tower-slots";
-      p.loadout.forEach((key, i) => {
-        const b = document.createElement("button"),
-          cap = document.createElement("kbd"),
-          icon = document.createElement("canvas"),
-          title = document.createElement("b"),
-          cost = document.createElement("small");
-        b.className = "tower-slot";
-        b.dataset.slot = i;
-        b.title = DEF[key].name;
-        cap.textContent = p.id ? ["6", "7", "8", "9", "0"][i] : i + 1;
-        icon.width = 56;
-        icon.height = 56;
-        towerIcon(icon, key);
-        title.textContent = DEF[key].name;
-        cost.textContent = money(DEF[key].price);
-        b.append(cap, icon, title, cost);
-        b.onclick = () => {
-          active = p.id;
-          game.select(p.id, i);
-          inspectKey = "";
-          ui();
-        };
-        slots.append(b);
-      });
-      bar.append(header, slots);
-      root.append(bar);
-    }
-  }
-  function inspector() {
-    const p = game.players[active];
+  function renderPanel(id) {
+    const p = game.players[id],
+      panel = $("player-panel-" + id);
+    panel.hidden = !p;
     if (!p) return;
     const t = game.towerAt(p.c, p.r),
-      d = DEF[t?.kind || p.loadout[p.slot]],
+      kind = t?.kind || p.loadout[p.slot],
+      d = DEF[kind],
+      level = t?.level || 0,
+      current = game.stats({ kind, level }),
+      next = d.stages[Math.min(4, level + 1)],
+      nextStats = game.stats({ kind, level: Math.min(4, level + 1) }),
       key = [
-        p.id,
         p.c,
         p.r,
         p.slot,
         t?.id,
         t?.level,
         t?.priority,
-        Math.floor(game.balance(active)),
-        game.phase,
+        Math.floor(game.balance(id)),
+        game.event,
+        game.environment,
         A.ready,
       ].join("|");
-    if (key !== inspectKey) {
-      inspectKey = key;
-      $("inspect-owner").textContent = t
-        ? "PLAYER " + (t.owner + 1) + " · LEVEL " + t.level
-        : "PLAYER " + (active + 1) + " · BUILD";
-      $("inspect-owner").style.color = t
-        ? game.players[t.owner].color
-        : p.color;
-      $("inspect-cell").textContent =
-        String.fromCharCode(65 + (p.c % 26)) +
-        (Math.floor(p.c / 26) ? Math.floor(p.c / 26) + 1 : "") +
-        " · " +
-        (p.r + 1);
-      $("inspector").classList.toggle("empty", !t);
-      $("inspect-name").textContent = d.name;
-      $("inspect-kind").textContent = d.tag;
-      towerIcon($("inspect-icon"), d.id, t?.level || 1);
-      $("inspect-desc").textContent = d.desc;
-      const stats = t
-          ? game.stats(t)
-          : { damage: d.damage, rate: d.rate, range: d.range * C },
-        data =
-          d.id === "farm" || (d.family === "industry" && d.trait !== "bounty")
-            ? [
-                [
-                  "INCOME",
-                  money(
-                    game.income(t || { kind: d.id, level: 1, owner: active }),
-                  ),
-                ],
-                ["PAYOUT", "WAVE END"],
-                ["LIMIT", "3 / P"],
-              ]
-            : d.id === "beacon"
-              ? [
-                  [
-                    "DAMAGE",
-                    "+" +
-                      Math.round((0.18 + ((t?.level || 1) - 1) * 0.08) * 100) +
-                      "%",
-                  ],
-                  ["RANGE", (stats.range / C).toFixed(1)],
-                  ["STACKING", "NO"],
-                ]
-              : d.passive
-                ? [
-                    ["ROLE", d.tag],
-                    ["RANGE", (stats.range / C).toFixed(1)],
-                    ["ABILITY", "LV " + d.abilityLevel],
-                  ]
-                : [
-                    ["DAMAGE", Math.round(stats.damage * 10) / 10],
-                    ["INTERVAL", stats.rate.toFixed(2) + "s"],
-                    ["RANGE", (stats.range / C).toFixed(1)],
-                  ];
-      $("inspect-stats").replaceChildren(
-        ...data.map(([label, value]) => {
-          const div = document.createElement("div"),
-            b = document.createElement("b"),
-            s = document.createElement("span");
-          b.textContent = value;
-          s.textContent = label;
-          div.append(b, s);
-          return div;
+    if (panelKeys[id] !== key) {
+      panelKeys[id] = key;
+      const can = t && game.canControl(id, t),
+        max = t && level === 4,
+        own = t && t.owner === id;
+      panel.innerHTML = `<div class="player-heading"><b>PLAYER ${id + 1}</b><strong>${money(game.balance(id))}</strong></div><div class="cash-label">${game.shared ? "SHARED MATCH CASH" : "PERSONAL MATCH CASH"} · ∞ SHOP COINS</div><div class="inspect-kicker"><span>${t ? "STAGE " + level : "PLACE TOWER"}</span><span>${p.c + 1} / ${p.r + 1}</span></div><h2>${d.name}</h2><div class="inspect-role">${d.role}${t ? " · P" + (t.owner + 1) : ""}</div><div class="stage-models ${max ? "max-stage" : ""}"><div><canvas id="current-${id}" width="130" height="155"></canvas><small>${t ? "CURRENT" : "DEPLOYMENT"}</small></div>${max ? "" : `<span>→</span><div><canvas id="next-${id}" width="130" height="155"></canvas><small>NEXT STAGE</small></div>`}</div><div class="stage-title">${max ? "FULLY UPGRADED · " + d.stages[level].name : next.name}</div><div class="stats-table"></div><div class="upgrade-key ${t ? (max || !can || game.balance(id) < next.cost ? "disabled" : "") : !game.placement(id).ok ? "disabled" : ""}"><span>${t ? (max ? "MAXIMUM STAGE" : "UPGRADE · " + money(next.cost)) : "PLACE · " + money(d.price)}</span><kbd>${t ? (id ? "RSHIFT" : "R") : id ? "ENTER" : "E"}</kbd></div><p class="gear-note">${max ? d.stages[level].gear : next.gear}</p><div class="passive-status" id="passive-${id}"></div><div class="tower-actions">${t ? `<b>TARGET ${t.priority.toUpperCase()}</b> · <kbd>${id ? "NUM ." : "T"}</kbd><br />${own ? "<kbd>" + (id ? "BACKSPACE" : "X") + "</kbd> HOLD TO SELL · " + money(t.spent * 0.7) : "OWNED BY PLAYER " + (t.owner + 1)}` : `${id ? "6–0" : "1–5"} CHOOSE TOWER`}</div><p class="placement-reason">${t ? d.stages[level].note : game.placement(id).reason || "Build beside the route."}</p>`;
+      portrait($("current-" + id), kind, level);
+      if (!max) portrait($("next-" + id), kind, Math.min(4, level + 1));
+      const entries = [
+        [
+          "DAMAGE",
+          current.damage + (current.burst > 1 ? " ×" + current.burst : ""),
+          next.damage + (next.burst > 1 ? " ×" + next.burst : ""),
+        ],
+        [
+          "INTERVAL",
+          current.rate.toFixed(2) + "s",
+          nextStats.rate.toFixed(2) + "s",
+        ],
+        [
+          "RANGE",
+          (current.range / C).toFixed(1),
+          (nextStats.range / C).toFixed(1),
+        ],
+        [
+          "DPS",
+          ((current.damage * current.burst) / current.rate).toFixed(1),
+          ((nextStats.damage * nextStats.burst) / nextStats.rate).toFixed(1),
+        ],
+      ];
+      const table = panel.querySelector(".stats-table");
+      table.replaceChildren(
+        ...entries.map(([label, a, b]) => {
+          const row = document.createElement("div");
+          row.className = "stat-row";
+          const name = document.createElement("span"),
+            from = document.createElement("b"),
+            arrow = document.createElement("i"),
+            to = document.createElement("b");
+          name.textContent = label;
+          from.textContent = a;
+          arrow.textContent = max ? "" : "→";
+          to.textContent = max ? "" : b;
+          to.className = a === b ? "" : "improved";
+          row.append(name, from, arrow, to);
+          return row;
         }),
       );
-      const preview = $("upgrade-preview");
-      preview.hidden = !t;
-      if (t) {
-        const next = { ...t, level: Math.min(6, t.level + 1) },
-          n = game.stats(next);
-        preview.replaceChildren();
-        const title = document.createElement("b"),
-          line = document.createElement("span"),
-          note = document.createElement("small");
-        title.textContent =
-          t.level >= 6 ? "MASTERY COMPLETE" : "NEXT · LEVEL " + next.level;
-        line.textContent =
-          game.income(t) > 0
-            ? money(game.income(t)) +
-              " → " +
-              money(game.income(next)) +
-              " / WAVE"
-            : d.passive
-              ? "Range " +
-                (stats.range / C).toFixed(1) +
-                " → " +
-                (n.range / C).toFixed(1) +
-                " · stronger support"
-              : Math.round(stats.damage) +
-                " → " +
-                Math.round(n.damage) +
-                " DMG · " +
-                stats.rate.toFixed(2) +
-                " → " +
-                n.rate.toFixed(2) +
-                "s";
-        note.textContent = game.upgradeNote(t);
-        preview.append(title, line, note);
-      }
-      $("build-button").hidden = !!t;
-      $("upgrade-button").hidden = !t;
-      $("tower-tools").hidden = !t;
-      $("build-label").textContent = "PLACE · " + money(d.price);
-      $("build-key").textContent = active ? "ENTER" : "E";
-      $("upgrade-key").textContent = active ? "RSHIFT" : "R";
-      $("ability-key").textContent = active ? "/" : "F";
-      $("ability-name").textContent = d.ability.toUpperCase();
-      $("ability-desc").textContent = d.abilityText;
-      $("build-button").disabled = !game.placement(active).ok;
-      if (t) {
-        $("upgrade-label").textContent =
-          t.level >= 6
-            ? "MAXIMUM LEVEL"
-            : "UPGRADE · " + money(game.upgradeCost(t));
-        $("upgrade-button").disabled =
-          t.level >= 6 ||
-          !game.canControl(active, t) ||
-          game.balance(active) < game.upgradeCost(t);
-        $("priority").textContent = "TARGET: " + t.priority.toUpperCase();
-        $("sell").textContent = "SELL · " + money(t.spent * 0.7);
-        $("sell").disabled = t.owner !== active;
-        $("priority").disabled = !game.canControl(active, t);
-        $("placement-reason").textContent = !game.canControl(active, t)
-          ? "Separate wallets: only the owner can upgrade this tower."
-          : t.kind === "farm"
-            ? "Income goes to " +
-              (game.shared
-                ? "the shared bank."
-                : "Player " + (t.owner + 1) + ".")
-            : "Ability: level " +
-              d.abilityLevel +
-              " / wave " +
-              d.abilityWave +
-              ". Use it from the side panel.";
-      } else
-        $("placement-reason").textContent = game.placement(active).ok
-          ? "Select a tile, then place your tower."
-          : game.placement(active).reason;
     }
-    const cooldown = t ? Math.max(0, t.abilityReady - game.time) : 0,
-      activeLeft = t ? Math.max(0, t.activeUntil - game.time) : 0,
-      stunned = t && t.stunUntil > game.time,
-      allowed =
-        t &&
-        game.canControl(active, t) &&
-        game.abilityUnlocked(t) &&
-        game.phase === "playing" &&
-        !stunned &&
-        cooldown <= 0 &&
-        !(t.kind === "farm" && t.lastHarvest === game.wave);
-    $("ability-button").disabled = !allowed;
-    $("ability-state").textContent =
-      !t || !game.abilityUnlocked(t)
-        ? "LEVEL " + d.abilityLevel + " · WAVE " + d.abilityWave
-        : stunned
-          ? "DISRUPTED"
-          : activeLeft > 0
-            ? "ACTIVE · " + Math.ceil(activeLeft) + "s"
-            : t.kind === "farm" && t.lastHarvest === game.wave
-              ? "HARVESTED THIS WAVE"
-              : cooldown > 0
-                ? "RECHARGING · " + Math.ceil(cooldown) + "s"
-                : game.phase === "build"
-                  ? "READY FOR NEXT WAVE"
-                  : "READY";
-    $("ability-fill").style.width =
-      (t && game.abilityUnlocked(t)
-        ? clamp(1 - cooldown / d.cooldown, 0, 1) * 100
-        : 0) + "%";
+    const passive = $("passive-" + id);
+    if (kind === "scout" && t?.level === 4) {
+      const alive = game.troops.filter((u) => u.source === t.id).length;
+      passive.innerHTML =
+        "<b>REINFORCEMENTS · AUTOMATIC</b>" +
+        (t.stunUntil > game.time
+          ? "Radio disrupted."
+          : game.phase === "build"
+            ? "Begins when the wave starts."
+            : "Next troop in " +
+              Math.max(0, Math.ceil(t.nextTroop - game.time)) +
+              "s · " +
+              alive +
+              " active") +
+        "<br />Medium-range rifle · 3 contact hits";
+    } else if (kind === "scout")
+      passive.innerHTML =
+        "<b>MAX-STAGE PASSIVE</b>Double Tap deploys one rifle troop every 10 seconds.";
+    else
+      passive.innerHTML =
+        "<b>ARMOR PENETRATION</b>" +
+        Math.round(current.pierce * 100) +
+        "% of armor ignored.";
   }
-  function ui() {
-    if (!game || !inGame) return;
+  function updateHUD() {
+    if (!game) return;
+    buildHotbars();
+    for (let id = 0; id < 2; id++) renderPanel(id);
+    for (const bar of $("hotbars").children) {
+      const p = game.players[+bar.dataset.player];
+      [...bar.querySelector(".loadout-line").children].forEach((cell, i) =>
+        cell.classList.toggle("selected", p.slot === i),
+      );
+    }
+    $("map-name").textContent =
+      MAPS[game.map].name.toUpperCase() +
+      " · " +
+      MODES[game.mode].name.toUpperCase();
+    $("wave-name").textContent =
+      game.phase === "build"
+        ? "WAVE " + (game.wave + 1) + " PREPARATION"
+        : "WAVE " + game.wave;
+    $("base-hp").textContent = Math.ceil(game.baseHp) + " / " + game.baseMax;
+    $("base-fill").style.width = (game.baseHp / game.baseMax) * 100 + "%";
+    $("wave-status").textContent =
+      game.phase === "build"
+        ? "BUILD AND UPGRADE BEFORE DEPLOYMENT"
+        : game.enemies.length + game.queue.length + " ENEMIES REMAIN";
+    $("clock").textContent = clock(game.elapsed);
+    $("wave-action").hidden = game.phase !== "build";
+    const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
+      event = waveEvent(game.wave + 1, game.seed);
+    $("wave-preview").textContent =
+      preview.length +
+      " UNITS" +
+      (preview.includes("miniboss") ? " · MINIBOSS" : "") +
+      (preview.includes("boss") ? " · FINAL BOSS" : "") +
+      (game.auto && game.wave
+        ? " · AUTO " + Math.max(0, Math.ceil(game.prepUntil - game.time)) + "s"
+        : "");
+    const ev = EVENTS[game.event];
+    $("event-banner").hidden = !ev && game.environment < 2;
+    $("event-name").textContent =
+      game.environment >= 2 ? "BATTLEFIELD TRANSFORMATION" : ev?.name || "";
+    $("event-detail").textContent =
+      game.environment >= 3
+        ? "Rifts are deploying reinforcements. Tower fire is 12% slower."
+        : game.environment === 2
+          ? "Unstable ground. Avoid marked discharges."
+          : ev?.detail || "";
+    const boss = game.enemies.find((e) => e.kind === "boss");
+    $("boss-panel").hidden = !boss;
+    if (boss) {
+      $("boss-name").textContent = boss.name;
+      $("boss-phase").textContent = "PHASE " + boss.phase;
+      $("boss-fill").style.width =
+        Math.max(0, boss.hp / boss.maxHp) * 100 + "%";
+    }
     const phase = game.phase + ":" + game.wave;
-    if (phaseKey !== phase) {
+    if (phase !== phaseKey) {
       phaseKey = phase;
-      clearInput();
-      $("result").hidden = !["won", "over"].includes(game.phase);
-      $("hud").hidden = ["won", "over"].includes(game.phase);
-      if (["won", "over"].includes(game.phase) && !recorded) {
-        recorded = true;
-        prefs.best = Math.max(
-          prefs.best || 0,
-          game.phase === "won" ? game.wave : Math.max(0, game.wave - 1),
-        );
-        savePrefs();
-        $("result-kicker").textContent =
-          game.phase === "won" ? "BASE SECURED" : "DEFENSE ENDED";
+      if (game.phase === "build") save();
+      if (game.phase === "won" || game.phase === "over") {
+        $("result-label").textContent =
+          game.phase === "won" ? "DEFENSE COMPLETE" : "DEFENSE ENDED";
         $("result-title").textContent =
-          game.phase === "won"
-            ? "All " + MODES[game.mode].waves + " waves held."
-            : "Base overrun.";
-        $("result-wave").textContent = String(game.wave).padStart(2, "0");
-        $("result-kills").textContent = game.kills;
-        $("result-coins").textContent = game.coinsEarned;
-        $("endless").hidden = game.phase !== "won";
+          game.phase === "won" ? "Base secured" : "Base overrun";
+        $("result-stats").textContent =
+          "WAVE " + game.wave + " · " + game.kills + " ENEMIES DEFEATED";
         if (game.phase === "over")
           try {
             localStorage.removeItem(SAVE);
           } catch {}
-        else saveRun();
-        sound("vault", 0.18);
-      }
-      if (game.phase === "build") saveRun();
-    }
-    for (const p of game.players) {
-      const pre = "p" + (p.id + 1);
-      $(pre + "-cash").textContent = money(game.balance(p.id));
-      $(pre + "-wallet-label").textContent = game.shared
-        ? "SHARED CASH"
-        : "PERSONAL CASH";
-      $(pre + "-built").textContent =
-        game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
-    }
-    $("map-label").textContent =
-      game.arena.name + " · " + MODES[game.mode].name.toUpperCase();
-    $("wave-label").textContent =
-      game.phase === "build"
-        ? game.wave
-          ? "WAVE " + (game.wave + 1) + " PREP"
-          : "PREPARATION"
-        : "WAVE " + String(game.wave).padStart(2, "0");
-    $("base-hp").textContent = Math.ceil(game.baseHp) + " / " + game.baseMax;
-    $("base-fill").style.width = (game.baseHp / game.baseMax) * 100 + "%";
-    $("base-fill").style.background =
-      game.baseHp < game.baseMax * 0.3 ? "#e79b7d" : "#b3d99b";
-    $("wave-remaining").textContent =
-      game.phase === "build"
-        ? "PLACE, UPGRADE, THEN START"
-        : game.enemies.length + game.queue.length + " ENEMIES REMAIN";
-    $("clock").textContent = clock(game.elapsed);
-    $("wave-action").hidden = game.phase !== "build";
-    $("start-wave").firstChild.textContent =
-      "START WAVE " + (game.wave + 1) + " ";
-    $("start-wave").disabled = !game.canStart();
-    const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
-      air = preview.includes("air"),
-      boss = preview.includes("boss");
-    $("wave-preview").textContent =
-      (game.auto && game.wave
-        ? "AUTO IN " +
-          Math.max(0, Math.ceil(game.prepUntil - game.time)) +
-          "s · "
-        : "") +
-      preview.length +
-      " UNITS" +
-      (air ? " · AIR UNITS" : "") +
-      (boss ? " · BOSS WAVE" : "");
-    const b = game.enemies.find((e) => e.kind === "boss");
-    $("boss-panel").hidden = !b;
-    if (b) {
-      $("boss-name").textContent = b.name.toUpperCase();
-      $("boss-phase").textContent = "PHASE " + b.phase;
-      $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
-    }
-    for (const bar of $("hotbars").children) {
-      const id = +bar.dataset.player,
-        p = game.players[id];
-      bar.classList.toggle("active", active === id);
-      for (const button of bar.querySelectorAll(".tower-slot")) {
-        const slot = +button.dataset.slot;
-        button.classList.toggle("selected", slot === p.slot);
-        button.classList.toggle(
-          "poor",
-          game.balance(id) < DEF[p.loadout[slot]].price,
-        );
+        else save();
+        modalIndex = 0;
+        show("result");
       }
     }
-    remoteAbilities();
-    inspector();
-    $("away").hidden = !suspended || !inGame;
   }
-  function handleEvents(g, real) {
-    for (const e of g.events) {
-      if (real) {
-        if (e.type === "shot" && performance.now() - lastShot > 140) {
-          sound("click", 0.025);
-          lastShot = performance.now();
-        } else if (e.type === "build" || e.type === "upgrade")
-          sound("click", 0.13);
-        else if (e.type === "ability") sound("dash", 0.15);
-        else if (e.type === "leak") {
-          sound("hit", 0.18);
-          notices.push({
-            text: "BASE HIT · −" + e.damage,
-            until: performance.now() + 2200,
-          });
-        } else if (e.type === "clear") {
-          const paid = Number(prefs.claimed[g.runId]) || 0;
-          if (e.wave > paid) {
-            for (let i = 0; i < g.count; i++)
-              prefs.profiles[i].coins += e.coins;
-            prefs.claimed[g.runId] = e.wave;
-            const keys = Object.keys(prefs.claimed);
-            while (keys.length > 20) delete prefs.claimed[keys.shift()];
-            prefs.best = Math.max(prefs.best || 0, e.wave);
-            savePrefs();
-          }
-          sound("bank", 0.2);
-          notices.push({
-            text: "WAVE CLEAR · +" + e.coins + " COINS EACH",
-            until: performance.now() + 3400,
-          });
-        } else if (e.type === "bossphase")
-          notices.push({
-            text: e.name.toUpperCase() + " · PHASE 2",
-            until: performance.now() + 2200,
-          });
+  function menuKey(code) {
+    const up = ["KeyW", "ArrowUp"].includes(code),
+      down = ["KeyS", "ArrowDown", "Tab"].includes(code),
+      left = ["KeyA", "ArrowLeft"].includes(code),
+      right = ["KeyD", "ArrowRight"].includes(code),
+      confirm = ["KeyE", "Enter", "Space"].includes(code);
+    if (view === "lobby") {
+      const items = lobbyItems();
+      if (up || down)
+        navIndex = (navIndex + (up ? -1 : 1) + items.length) % items.length;
+      const item = items[navIndex];
+      if (left || right) item.change?.(left ? -1 : 1);
+      if (confirm) {
+        if (item.go) item.go();
+        else item.change?.(1);
+      }
+      persist();
+      if (view === "lobby") renderLobby();
+    } else if (["pause", "settings", "result"].includes(view)) {
+      const list = modalItems();
+      if (up || down)
+        modalIndex = (modalIndex + (up ? -1 : 1) + list.length) % list.length;
+      if (confirm || left || right) list[modalIndex].go?.();
+      if (["pause", "settings", "result"].includes(view)) renderModal();
+    } else if (view === "almanac") {
+      if (left || right)
+        almanacKind =
+          (almanacKind + (left ? -1 : 1) + TOWERS.length) % TOWERS.length;
+      if (up || down) almanacStage = clamp(almanacStage + (up ? -1 : 1), 0, 4);
+      if (code === "KeyQ") almanacOwner = 1 - almanacOwner;
+      if (/^Digit[0-9]$/.test(code)) {
+        const n = +code.at(-1);
+        almanacOwner = n >= 1 && n <= 5 ? 0 : 1;
+        almanacSlot = n >= 1 && n <= 5 ? n - 1 : n === 0 ? 4 : n - 6;
+      }
+      if (confirm) equip();
+      if (code === "Backspace" && !game) {
+        const p = prefs.profiles[almanacOwner];
+        if (p.loadout.filter(Boolean).length > 1) {
+          p.loadout[almanacSlot] = null;
+          persist();
+        } else toast("Keep at least one tower equipped.");
+      }
+      renderAlmanac();
+    }
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const known =
+      /^(Key[WASDERFTXPHQ]|Arrow(Up|Down|Left|Right)|Digit[0-9]|Numpad[0-5]|NumpadDecimal|Enter|ShiftRight|Slash|Backspace|Escape|Space|Tab)$/.test(
+        e.code,
+      );
+    if (!known) return;
+    e.preventDefault();
+    if (e.code === "Escape") {
+      if (view === "game") {
+        save();
+        modalIndex = 0;
+        show("pause");
+      } else if (view === "pause") show("game");
+      else if (
+        view === "almanac" ||
+        view === "settings" ||
+        view === "credits"
+      ) {
+        modalIndex = 0;
+        show(previousView);
+      }
+      return;
+    }
+    if (e.code === "KeyH" && ["lobby", "pause"].includes(view)) {
+      openAlmanac(0);
+      return;
+    }
+    if (e.code === "KeyP" && view === "pause") {
+      show("game");
+      return;
+    }
+    if (view !== "game") {
+      menuKey(e.code);
+      return;
+    }
+    held.add(e.code);
+    if (e.repeat) return;
+    if (e.code === "KeyP") {
+      save();
+      modalIndex = 0;
+      show("pause");
+      return;
+    }
+    if (e.code === "KeyH" || e.code === "Tab") {
+      openAlmanac(0);
+      return;
+    }
+    if (e.code === "Space") {
+      if (!game.startWave()) toast("Place a tower before starting the wave.");
+      else {
+        sound("vault", 0.1);
+        save();
+        updateHUD();
+      }
+      return;
+    }
+    for (let id = 0; id < game.count; id++) {
+      const keys = pkeys[id];
+      if (Object.values(keys).slice(0, 4).includes(e.code)) moveAt[id] = 0;
+      for (const actionName of ["place", "upgrade", "priority", "cycle"])
+        if (e.code === keys[actionName]) action(id, actionName);
+      if (/^Digit[0-9]$/.test(e.code)) {
+        const n = +e.code.at(-1),
+          slot = id === 0 ? n - 1 : n === 0 ? 4 : n - 6;
+        if (
+          (id === 0 && n >= 1 && n <= 5) ||
+          (id === 1 && (n >= 6 || n === 0))
+        ) {
+          if (!game.select(id, slot)) toast("This loadout slot is empty.");
+          updateHUD();
+        }
+      }
+      if (id === 1 && /^Numpad[1-5]$/.test(e.code)) {
+        game.select(id, +e.code.at(-1) - 1);
+        updateHUD();
+      }
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    held.delete(e.code);
+    pkeys.forEach((k, id) => {
+      if (e.code === k.sell) sellAt[id] = null;
+    });
+  });
+  function input() {
+    for (const p of game.players) {
+      const k = pkeys[p.id],
+        dx = +held.has(k.right) - +held.has(k.left),
+        dy = +held.has(k.down) - +held.has(k.up);
+      if ((dx || dy) && game.time >= moveAt[p.id]) {
+        game.moveCursor(p.id, dx, dy);
+        moveAt[p.id] = game.time + (dx && dy ? 0.17 : 0.12);
+      }
+      const t = game.towerAt(p.c, p.r);
+      if (held.has(k.sell) && t && t.owner === p.id) {
+        const hold = sellAt[p.id];
+        if (!hold || hold.id !== t.id)
+          sellAt[p.id] = { id: t.id, start: game.time };
+        else if (game.time - hold.start >= 0.7) {
+          action(p.id, "sell");
+          sellAt[p.id] = null;
+        }
+      } else sellAt[p.id] = null;
+    }
+  }
+  window.addEventListener("blur", () => {
+    suspended = true;
+    clear();
+    save();
+  });
+  window.addEventListener("focus", () => {
+    suspended = document.hidden;
+    clear();
+    last = performance.now();
+  });
+  document.addEventListener("visibilitychange", () => {
+    suspended = document.hidden;
+    clear();
+    if (suspended) save();
+    last = performance.now();
+  });
+  window.addEventListener("pagehide", save);
+  window.addEventListener("beforeunload", save);
+  function events() {
+    for (const e of game.events) {
+      if (["build", "upgrade"].includes(e.type)) sound("click", 0.1);
+      if (e.type === "shot" && performance.now() - lastShot > 130) {
+        sound("click", 0.02);
+        lastShot = performance.now();
+      }
+      if (e.type === "wave")
+        notice(
+          "WAVE " +
+            e.wave +
+            (e.event ? " · " + EVENTS[e.event].name.toUpperCase() : ""),
+          4000,
+        );
+      if (e.type === "clear") {
+        notice("WAVE CLEAR · +" + money(e.bonus) + " EACH");
+        sound("bank", 0.12);
+        save();
+      }
+      if (e.type === "leak") {
+        notice("BASE HIT · −" + e.damage, 2000);
+        sound("hit", 0.08);
+      }
+      if (e.type === "bossarrival") notice(e.name.toUpperCase(), 5000);
+      if (e.type === "transform") {
+        notice(e.name.toUpperCase() + " · PHASE " + e.phase, 6500);
+        sound("vault", 0.14);
       }
       if (
         [
-          "signature",
-          "pulse",
-          "arc",
-          "beam",
-          "blast",
-          "flame",
-          "freeze",
-          "ice",
-          "heal",
-          "jam",
-          "destroy",
           "build",
           "upgrade",
-          "cash",
-          "ability",
-          "bossphase",
+          "destroy",
+          "troop",
+          "troophit",
+          "discharge",
+          "transform",
         ].includes(e.type)
       )
         effects.push({
           ...e,
           born: performance.now(),
           life:
-            e.type === "signature"
-              ? e.mythic
-                ? 1800
-                : 1000
-              : e.type === "pulse"
-                ? 750
-                : e.type === "beam"
-                  ? e.small
-                    ? 95
-                    : 220
-                  : e.type === "flame"
-                    ? 150
-                    : e.type === "cash"
-                      ? 950
-                      : e.type === "bossphase"
-                        ? 1000
-                        : 450,
+            e.type === "transform" ? 1700 : e.type === "destroy" ? 450 : 600,
         });
     }
-    g.events = [];
-    if (notices.length > 3) notices = notices.slice(-3);
-    const max = $("low-effects").checked ? 45 : 150;
-    if (effects.length > max) effects.splice(0, effects.length - max);
+    game.events = [];
+    if (effects.length > (prefs.low ? 35 : 100))
+      effects = effects.slice(-(prefs.low ? 35 : 100));
   }
-  function effect(e, now) {
-    const t = clamp((now - e.born) / e.life, 0, 1);
+  function drawEffect(e, now) {
+    if (!Number.isFinite(e.x) || !Number.isFinite(e.y)) return;
+    const t = clamp((now - e.born) / e.life, 0, 1),
+      r =
+        (e.type === "discharge" ? C * 1.4 : e.type === "upgrade" ? 42 : 30) * t;
     ctx.save();
     ctx.globalAlpha = 1 - t;
-    if (e.type === "signature" || e.type === "pulse") {
-      root.GridArt.signature(ctx, e, t, $("low-effects").checked);
-      ctx.restore();
-      return;
-    }
-    if (e.type === "arc" || e.type === "beam") {
-      ctx.strokeStyle = e.color || "#c7b1ec";
-      ctx.lineWidth = e.big ? 8 : e.type === "arc" ? 2 : e.small ? 2.5 : 3;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(e.x, e.y);
-      if (e.type === "arc")
-        ctx.lineTo((e.x + e.x2) / 2 + 7, (e.y + e.y2) / 2 - 9);
-      ctx.lineTo(e.x2, e.y2);
-      if (!$("low-effects").checked) {
-        ctx.save();
-        ctx.globalAlpha *= 0.22;
-        ctx.lineWidth *= 4;
-        ctx.stroke();
-        ctx.restore();
+    ctx.strokeStyle =
+      e.type === "destroy"
+        ? "#d7bfa0"
+        : e.type === "discharge"
+          ? "#e9bd80"
+          : "#bdd7c2";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    if (!prefs.low)
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + e.id;
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.fillRect(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 3, 3);
       }
-      ctx.stroke();
-      if (e.big) {
-        ctx.strokeStyle = "#fff0c2";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    } else if (e.type === "cash") {
-      ctx.fillStyle = "#e8d392";
-      ctx.font = "bold 12px ui-monospace,monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("+" + money(e.value), e.x, e.y - 15 - t * 35);
-    } else if (e.type === "flame") {
-      ctx.fillStyle = (e.color || "#eda762") + "1f";
-      ctx.translate(e.x, e.y);
-      ctx.rotate(e.angle);
-      ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.arc(0, 0, e.r, -0.6, 0.6);
-      ctx.closePath();
-      ctx.fill();
-      if (!$("low-effects").checked)
-        for (let i = 0; i < 4; i++) {
-          const im = A.images[e.form === "cryo" ? "gem" : "tdFire"],
-            xx = 20 + (e.r - 30) * ((t + i * 0.23) % 1),
-            yy = Math.sin(i * 3) * xx * 0.25;
-          if (im) ctx.drawImage(im, xx - 8, yy - 15, 16, 28);
-        }
-    } else {
-      const color =
-          e.color ||
-          (e.type === "freeze" || e.type === "ice"
-            ? "#a9e7f0"
-            : e.type === "heal"
-              ? "#bcdf9d"
-              : e.type === "jam"
-                ? "#e4ac82"
-                : e.type === "destroy"
-                  ? "#efd5a0"
-                  : e.type === "build" || e.type === "upgrade"
-                    ? "#b5e0c7"
-                    : "#edb987"),
-        radius =
-          e.type === "freeze" || e.type === "heal"
-            ? e.r * t
-            : e.type === "blast"
-              ? (e.r || 48) * t
-              : e.type === "bossphase"
-                ? 90 * t
-                : e.type === "ability"
-                  ? 35 + t * 35
-                  : 8 + t * 25;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = e.type === "blast" ? 3 : 1.5;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, radius, 0, Math.PI * 2);
-      ctx.stroke();
-      if (e.type === "blast") {
-        ctx.fillStyle = "#ecc28f1a";
-        ctx.fill();
-      }
-      if (
-        (e.type === "destroy" || e.type === "blast") &&
-        !$("low-effects").checked
-      ) {
-        ctx.fillStyle = color;
-        for (let i = 0; i < 6; i++) {
-          const a = (i * Math.PI) / 3 + e.id;
-          ctx.fillRect(
-            e.x + Math.cos(a) * t * 35,
-            e.y + Math.sin(a) * t * 35,
-            3,
-            3,
-          );
-        }
-      }
-    }
     ctx.restore();
   }
-  function viewport() {
-    const w = innerWidth,
-      h = innerHeight,
-      side = w > 1100 ? 280 : w > 760 ? 225 : 0;
-    return {
-      w,
-      h,
-      usableW: w - side,
-      cx: (w - side) / 2,
-      cy: (h - 180 + 110) / 2,
-      usableH: h - 110 - 180,
-    };
-  }
-  function mini(g) {
-    const c = $("minimap").getContext("2d"),
-      m = g.arena,
-      s = Math.min(240 / m.w, 150 / m.h),
-      ox = (240 - m.w * s) / 2,
-      oy = (150 - m.h * s) / 2;
-    art.preview($("minimap"), g.arena);
-    c.save();
-    c.translate(ox, oy);
-    c.scale(s, s);
-    for (const t of g.towers) {
-      c.fillStyle = g.players[t.owner].color;
-      c.fillRect(t.x - 12, t.y - 12, 24, 24);
-    }
-    for (const e of g.enemies) {
-      c.fillStyle = e.kind === "boss" ? "#ebbb8c" : "#a25651";
-      c.beginPath();
-      c.arc(e.x, e.y, e.kind === "boss" ? 18 : 9, 0, Math.PI * 2);
-      c.fill();
-    }
-    for (const p of g.players) {
-      c.strokeStyle = p.color;
-      c.lineWidth = 5;
-      c.strokeRect(p.c * C, p.r * C, C, C);
-    }
-    const v = viewport();
-    c.strokeStyle = "#e4ecde88";
-    c.lineWidth = 3;
-    c.strokeRect(
-      camera.x - v.usableW / camera.z / 2,
-      camera.y - v.usableH / camera.z / 2,
-      v.usableW / camera.z,
-      v.usableH / camera.z,
-    );
-    c.restore();
-  }
-  function demoGame() {
-    const g = new Game({
-      count: 1,
-      map: 0,
-      seed: 3,
-      loadouts: [["scout", "cannon", "tesla", "farm", "sniper"]],
-    });
-    g.cash = 1e6;
-    for (const [slot, c, r, level] of [
-      [0, 5, 6, 2],
-      [1, 8, 9, 2],
-      [2, 15, 10, 2],
-      [3, 19, 8, 3],
-      [4, 24, 8, 3],
-    ]) {
-      g.select(0, slot);
-      g.setCursor(0, c, r);
-      const result = g.place(0);
-      if (result.ok) result.tower.level = level;
-    }
-    g.wave = 5;
-    g.startWave();
-    g.baseHp = 1e6;
-    g.events = [];
-    return g;
-  }
-  let demo = demoGame();
   function draw(now) {
-    const dt = Math.min(0.08, (now - previous) / 1000);
-    previous = now;
-    const canTick =
-      inGame &&
-      !paused &&
+    const elapsed = Math.min(0.08, (now - last) / 1000);
+    last = now;
+    const playing =
+      view === "game" &&
       !suspended &&
-      $("settings").hidden &&
+      game &&
       !["won", "over"].includes(game.phase);
-    if (canTick) {
-      acc = Math.min(0.085, acc + dt);
+    if (playing) {
+      acc = Math.min(0.085, acc + elapsed);
       let steps = 0;
       while (acc >= DT && steps++ < 5) {
-        inputs();
+        input();
         game.step();
-        handleEvents(game, true);
+        events();
         acc -= DT;
       }
     } else acc = 0;
-    if (!inGame && $("armory").hidden) {
-      demo.step(Math.min(dt, 0.04));
-      handleEvents(demo, false);
-      if (demo.phase !== "playing") demo = demoGame();
-    }
-    const w = innerWidth,
-      h = innerHeight,
-      dpr = Math.min(devicePixelRatio || 1, 1.5);
+    const width = innerWidth,
+      height = innerHeight,
+      dpr = Math.min(devicePixelRatio || 1, prefs.low ? 1 : 1.5);
     if (
-      canvas.width !== Math.round(w * dpr) ||
-      canvas.height !== Math.round(h * dpr)
+      canvas.width !== Math.round(width * dpr) ||
+      canvas.height !== Math.round(height * dpr)
     ) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#17333c";
-    ctx.fillRect(0, 0, w, h);
-    const g = inGame ? game : demo,
-      m = g.arena,
-      v = viewport(),
-      players = g.players,
-      alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
-    let desired = inGame ? camera.desired : Math.max(w / 1800, h / 1100),
-      goal;
-    if (inGame) {
-      const minC = Math.min(...players.map((p) => p.c)),
-        maxC = Math.max(...players.map((p) => p.c)),
-        minR = Math.min(...players.map((p) => p.r)),
-        maxR = Math.max(...players.map((p) => p.r));
-      desired = Math.min(
-        desired,
-        v.usableW / ((maxC - minC + 7) * C),
-        v.usableH / ((maxR - minR + 7) * C),
-      );
-      if (held.has("Tab"))
-        desired = Math.min(v.usableW / m.w, v.usableH / m.h) * 0.96;
-      const cx =
-          players.reduce((n, p) => n + (p.c + 0.5) * C, 0) / players.length,
-        cy = players.reduce((n, p) => n + (p.r + 0.5) * C, 0) / players.length;
-      goal = {
-        x:
-          v.usableW / desired >= m.w
-            ? m.w / 2
-            : clamp(cx, v.usableW / desired / 2, m.w - v.usableW / desired / 2),
-        y:
-          v.usableH / desired >= m.h
-            ? m.h / 2
-            : clamp(cy, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
-      };
-    } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
-    camera.z +=
-      (desired - camera.z) *
-      (1 - Math.exp(-(desired < camera.z ? 12 : 6) * dt));
-    camera.x += (goal.x - camera.x) * (1 - Math.exp(-10 * dt));
-    camera.y += (goal.y - camera.y) * (1 - Math.exp(-10 * dt));
-    const cx = inGame ? v.cx : w / 2,
-      cy = inGame ? v.cy : h / 2;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(camera.z, camera.z);
-    ctx.translate(-camera.x, -camera.y);
-    art.floor(g.arena);
-    art.decor(g);
-    art.base(g, g.time);
-    if (inGame) {
-      const p = players[active],
-        t = g.towerAt(p.c, p.r);
-      if (t) art.range(t, g);
-      else {
-        const d = DEF[p.loadout[p.slot]],
-          ghost = {
-            x: (p.c + 0.5) * C,
-            y: (p.r + 0.5) * C,
-            kind: d.id,
-            level: 1,
-            activeUntil: 0,
-            rallyUntil: 0,
-          };
-        art.range(ghost, g);
+    ctx.fillStyle = "#152734";
+    ctx.fillRect(0, 0, width, height);
+    if (game) {
+      const v = fixedView(width, height, game.arena),
+        alpha = playing ? clamp(acc / DT, 0, 1) : 1;
+      ctx.save();
+      ctx.translate(v.ox, v.oy);
+      ctx.scale(v.scale, v.scale);
+      art.floor(game);
+      art.decor(game);
+      art.route(game);
+      art.base(game);
+      for (const p of game.players) {
+        const t = game.towerAt(p.c, p.r),
+          kind = t?.kind || p.loadout[p.slot];
+        if (kind)
+          art.range(
+            t || { kind, level: 0, x: (p.c + 0.5) * C, y: (p.r + 0.5) * C },
+            game,
+            p.color,
+          );
       }
-    }
-    const visible = (o, r = 65) =>
-      o.x + r >= camera.x - cx / camera.z &&
-      o.x - r <= camera.x + (w - cx) / camera.z &&
-      o.y + r >= camera.y - cy / camera.z &&
-      o.y - r <= camera.y + (h - cy) / camera.z;
-    for (const t of g.towers) if (visible(t)) art.tower(t, g);
-    for (const e of g.enemies
-      .filter((e) => visible(e, 85))
-      .sort((a, b) => a.y - b.y))
-      art.enemy(e, g, alpha);
-    art.shots(g);
-    if (inGame)
-      for (const p of players) art.cursor(p, g, alpha, p.id === active);
-    effects = effects.filter((e) => now - e.born < e.life);
-    for (const e of effects) effect(e, now);
-    ctx.restore();
-    if (inGame) {
+      art.hazards(game);
+      for (const t of game.towers) art.tower(t, game);
+      for (const e of game.enemies) art.enemy(e, game, alpha);
+      for (const u of game.troops) art.troop(u, game, alpha);
+      art.shots(game);
+      for (const p of game.players) art.cursor(p, game, alpha);
+      effects = effects.filter((e) => now - e.born < e.life);
+      for (const e of effects) drawEffect(e, now);
+      ctx.restore();
       if (now - lastUI > 100) {
-        ui();
-        mini(game);
         lastUI = now;
-      }
-      notices = notices.filter((n) => n.until > now);
-      const signature = notices.map((n) => n.text).join("|");
-      if ($("notices").dataset.key !== signature) {
-        $("notices").dataset.key = signature;
-        $("notices").replaceChildren(
-          ...notices.map((n) => {
-            const d = document.createElement("div");
-            d.className = "notice";
-            d.textContent = n.text;
-            return d;
-          }),
-        );
+        updateHUD();
       }
     }
+    if (now > noticeUntil) $("notice").textContent = "";
     if (now > toastUntil) $("toast").textContent = "";
     requestAnimationFrame(draw);
   }
@@ -1695,24 +1159,31 @@
     get game() {
       return game;
     },
-    get active() {
-      return active;
+    get view() {
+      return view;
+    },
+    get paused() {
+      return view !== "game" || suspended;
+    },
+    get layout() {
+      return game && fixedView(innerWidth, innerHeight, game.arena);
     },
     start,
-    save: saveRun,
-    get paused() {
-      return paused;
+    save,
+    refresh() {
+      panelKeys = ["", ""];
+      hotbarKey = "";
+      updateHUD();
     },
+    openAlmanac,
   };
-  menuState();
+  persist();
+  renderLobby();
   A.promise.then(() => {
-    menuState();
-    armoryKey = "";
-    if (!$("armory").hidden) armory();
-    if (inGame) {
-      buildHotbars();
-      inspectKey = "";
-    }
+    if (view === "lobby") renderLobby();
+    if (view === "almanac") renderAlmanac();
+    panelKeys = ["", ""];
+    hotbarKey = "";
   });
   requestAnimationFrame(draw);
 })(globalThis);

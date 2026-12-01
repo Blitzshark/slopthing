@@ -4,362 +4,409 @@ const {
   Game,
   CELL,
   DT,
-  MAPS,
   TOWERS,
   DEF,
-  STARTERS,
-  ENEMIES,
+  MAPS,
+  MODES,
+  EVENTS,
+  stats,
   position,
-  wavePlan,
+  generateMap,
   water,
+  wavePlan,
+  waveEvent,
   freshProfile,
+  fixedView,
 } = require("../public/core.js");
-const advance = (g, seconds) => {
+function advance(g, seconds) {
   for (let i = 0; i < seconds / DT; i++) g.step();
-};
-function fixture(kind = "scout", shared = true) {
-  const loadout = [kind, ...STARTERS.filter((k) => k !== kind)].slice(0, 5),
-    g = new Game({ count: 2, shared, seed: 17, loadouts: [loadout, STARTERS] });
-  g.cash = 1e6;
-  g.players.forEach((p) => (p.cash = 1e6));
-  g.select(0, 0);
-  g.setCursor(0, 4, 7);
+}
+function fixture(kind = "scout", count = 2) {
+  const g = new Game({ seed: 42, count, loadouts: [[kind], [kind]] });
+  g.cash = 1e7;
+  g.players.forEach((p) => (p.cash = 1e7));
   const t = g.place(0).tower;
+  g.phase = "playing";
+  g.wave = 8;
+  g.queue = ["walker"];
+  g.nextSpawn = 1e8;
   return [g, t];
 }
-function fight(g) {
-  g.phase = "playing";
-  g.wave = 1;
-  g.queue = ["crawler"];
-  g.nextSpawn = 1e9;
+function nearby(g, t, kind = "armored") {
+  const e = g.spawn(kind);
+  e.x = e.px = t.x + 45;
+  e.y = e.py = t.y;
+  e.speed = 0;
+  e.progress = 0;
+  e.hp = e.maxHp = 100000;
+  return e;
 }
-test("each builder has five distinct slots, larger maps and independent grid movement", () => {
-  const g = new Game();
-  assert.ok(
-    g.players.every(
-      (p) => p.loadout.length === 5 && new Set(p.loadout).size === 5,
-    ),
+// A stationary enemy on the actual path, not an off-route rendering fixture.
+function roadEnemy(g, t, kind = "armored") {
+  const path = g.arena.paths[0],
+    index = path.cells.findIndex(
+      (q) =>
+        Math.hypot((q.c + 0.5) * CELL - t.x, (q.r + 0.5) * CELL - t.y) <
+        CELL * 3,
+    );
+  const e = g.spawn(kind, 0, Math.max(0, index) * CELL);
+  e.speed = 0;
+  e.hp = e.maxHp = 100000;
+  return e;
+}
+
+test("the reset roster contains only Scout and Sniper with five explicit visual and stat stages", () => {
+  assert.deepEqual(
+    TOWERS.map((d) => d.id),
+    ["scout", "sniper"],
   );
-  const p1 = g.players[0].c,
-    p2 = g.players[1].r;
+  assert.deepEqual(
+    DEF.scout.stages.map((s) => s.name),
+    [
+      "Scout",
+      "Improved Precision",
+      "Target Practice",
+      "Precise Aiming",
+      "Double Tap",
+    ],
+  );
+  for (const d of TOWERS) {
+    assert.equal(d.stages.length, 5);
+    for (let i = 1; i < 5; i++) {
+      assert.ok(d.stages[i].damage >= d.stages[i - 1].damage);
+      assert.ok(d.stages[i].rate < d.stages[i - 1].rate);
+      assert.notEqual(d.stages[i].gear, d.stages[i - 1].gear);
+    }
+  }
+  assert.equal(DEF.scout.stages[4].burst, 2);
+  assert.equal(DEF.sniper.stages[4].pierce, 1);
+});
+test("profiles have unlimited testing coins while match wallets and five-slot loadouts remain finite", () => {
+  const p = freshProfile();
+  assert.equal(p.unlimitedCoins, true);
+  assert.ok(Number.isFinite(p.coins));
+  assert.equal(p.loadout.length, 5);
+  assert.equal(p.loadout.filter(Boolean).length, 1);
+  const g = new Game({ seed: 1 });
+  assert.equal(g.balance(0), 1200);
+  assert.equal(g.select(0, 1), false);
+  assert.equal(g.select(0, 0), true);
+});
+test("both builders move independently with bounds and the fixed view never depends on their separation", () => {
+  const g = new Game({ seed: 3 });
+  const view = fixedView(1440, 960, g.arena),
+    a = { c: g.players[0].c, r: g.players[0].r },
+    b = { c: g.players[1].c, r: g.players[1].r };
   g.moveCursor(0, 1, 0);
   g.moveCursor(1, 0, 1);
-  assert.equal(g.players[0].c, p1 + 1);
-  assert.equal(g.players[1].r, p2 + 1);
-  assert.ok(MAPS[2].w > MAPS[1].w && MAPS[1].w > MAPS[0].w);
-  assert.equal(MAPS[1].paths.length, 2);
+  assert.equal(g.players[0].c, a.c + 1);
+  assert.equal(g.players[1].r, b.r + 1);
+  g.setCursor(0, 0, 0);
+  g.setCursor(1, 1000, 1000);
+  assert.equal(g.players[1].c, g.arena.cols - 1);
+  assert.deepEqual(fixedView(1440, 960, g.arena), view);
+  assert.ok(view.scale > 0);
 });
-test("roads, water, occupied tiles and unaffordable builds cannot receive towers", () => {
-  const g = new Game({ count: 1 });
-  g.setCursor(0, 4, 5);
-  assert.equal(g.place(0).ok, false);
-  g.setCursor(0, 12, 3);
-  assert.ok(water(MAPS[0], 12, 3));
-  assert.equal(g.place(0).ok, false);
-  g.setCursor(0, 4, 7);
-  assert.ok(g.place(0).ok);
-  assert.equal(g.place(0).ok, false);
-  g.setCursor(0, 5, 7);
-  g.cash = 0;
-  assert.equal(g.place(0).ok, false);
-  assert.equal(g.towers.length, 1);
-});
-test("shared cash is one pool while separate wallets preserve ownership and split kill income", () => {
-  const shared = new Game({ shared: true });
-  shared.setCursor(0, 4, 7);
+test("shared and separate wallets enforce upgrade and selling ownership and split kill rewards", () => {
+  const shared = new Game({ seed: 7 });
   const a = shared.place(0).tower;
-  assert.equal(shared.balance(0), 850);
-  assert.equal(shared.balance(1), 850);
+  assert.equal(shared.balance(1), 1000);
   assert.ok(shared.upgrade(1, a).ok);
   assert.equal(shared.sell(1, a).ok, false);
-  const g = new Game({ shared: false });
-  g.setCursor(0, 4, 7);
-  const t = g.place(0).tower;
-  assert.equal(g.balance(0), 350);
-  assert.equal(g.balance(1), 500);
+  const g = new Game({ seed: 7, shared: false }),
+    t = g.place(0).tower;
+  assert.equal(g.balance(0), 400);
+  assert.equal(g.balance(1), 600);
   assert.equal(g.upgrade(1, t).ok, false);
-  fight(g);
-  const e = g.spawn("crawler", 0, 100);
-  g.hit(e, 999, 0);
-  assert.equal(g.balance(0), 355);
-  assert.equal(g.balance(1), 505);
+  g.wave = 1;
+  const e = g.spawn("walker");
+  g.hit(e, 1e5, 0);
+  assert.equal(g.balance(0), 406);
+  assert.equal(g.balance(1), 606);
 });
-test("upgrades increase real damage, rate and range, stop at level six and sell for 70%", () => {
+test("placement rejects roads, water, occupied tiles, active discharge zones and insufficient cash", () => {
+  const g = new Game({ seed: 8 }),
+    road = g.arena.paths[0].cells[3];
+  g.setCursor(0, road.c, road.r);
+  assert.equal(g.place(0).ok, false);
+  let found = false;
+  for (let r = 0; r < g.arena.rows && !found; r++)
+    for (let c = 0; c < g.arena.cols && !found; c++)
+      if (water(g.arena, c, r)) {
+        g.setCursor(0, c, r);
+        assert.equal(g.place(0).ok, false);
+        found = true;
+      }
+  const safe = new Game({ seed: 8 }),
+    t = safe.place(0).tower;
+  assert.equal(safe.place(0).ok, false);
+  safe.setCursor(0, t.c + 1, t.r);
+  safe.cash = 0;
+  assert.equal(safe.place(0).ok, false);
+  safe.cash = 1000;
+  safe.hazards.push({
+    c: safe.players[0].c,
+    r: safe.players[0].r,
+    at: 0,
+    until: 100,
+  });
+  assert.equal(safe.place(0).ok, false);
+});
+test("upgrades pay exact stage prices, Double Tap doubles shots, and max stage cannot be exceeded", () => {
   const [g, t] = fixture();
-  const start = g.stats(t);
-  for (let i = 0; i < 5; i++) assert.ok(g.upgrade(0, t).ok);
-  const end = g.stats(t);
-  assert.ok(
-    end.damage > start.damage * 5 &&
-      end.rate < start.rate &&
-      end.range > start.range,
-  );
+  for (let level = 1; level <= 4; level++) {
+    const cost = DEF.scout.stages[level].cost,
+      before = g.cash;
+    assert.equal(g.upgradeCost(t), cost);
+    assert.ok(g.upgrade(0, t).ok);
+    assert.equal(t.level, level);
+    assert.equal(g.cash, before - cost);
+  }
   assert.equal(g.upgrade(0, t).ok, false);
-  const before = g.cash;
-  const sale = g.sell(0, t);
+  const target = nearby(g, t);
+  const s = g.stats(t);
+  for (let i = 0; i < s.burst; i++)
+    g.shoot(t, target, s.damage, s.rate, s.pierce, i * 0.085);
+  assert.equal(g.shots.length, 2);
+  assert.ok(g.shots[1].born > g.shots[0].born);
+  const before = g.cash,
+    sale = g.sell(0, t);
   assert.equal(sale.amount, Math.floor(t.spent * 0.7));
   assert.equal(g.cash, before + sale.amount);
-  assert.equal(g.towers.length, 0);
 });
-test("farms are capped and generate owner or shared income at wave end", () => {
-  const [g, t] = fixture("farm", false);
-  for (let i = 0; i < 2; i++) {
-    g.setCursor(0, 1 + i, 1);
-    assert.ok(g.place(0).ok);
-  }
-  g.setCursor(0, 4, 1);
-  assert.equal(g.place(0).ok, false);
-  const before = g.balance(0),
-    other = g.balance(1);
-  g.wave = 1;
-  g.finishWave();
-  assert.equal(g.balance(0), before + 94 + 165);
-  assert.equal(g.balance(1), other + 94);
-  assert.ok(g.events.some((e) => e.type === "clear" && e.coins > 0));
+test("rifle armor penetration and delayed pistol bullets cause actual damage at impact", () => {
+  const [g, t] = fixture("sniper");
+  const e = nearby(g, t);
+  e.armor = 0.5;
+  const hp = e.hp;
+  g.hit(e, 100, 0, 0);
+  assert.equal(hp - e.hp, 50);
+  const h = e.hp;
+  g.hit(e, 100, 0, 1);
+  assert.equal(h - e.hp, 100);
+  g.shoot(t, e, 10, 1, 0);
+  assert.equal(e.hp, h - 100);
+  assert.ok(g.shots[0].at > g.time);
+  g.time = g.shots[0].at;
+  const shot = g.shots[0];
+  g.hit(e, shot.damage, shot.owner, shot.pierce);
+  assert.equal(e.hp, h - 105);
 });
-test("no wave can start without an attacking tower and plans introduce harder enemies", () => {
-  const g = new Game();
-  assert.equal(g.startWave(), false);
-  g.select(0, 4);
-  g.place(0);
-  assert.equal(g.startWave(), false);
-  assert.ok(wavePlan(6, 2, 7).includes("air"));
-  assert.ok(wavePlan(9, 2, 7).includes("sapper"));
-  assert.ok(wavePlan(10, 2, 7).includes("boss"));
-  assert.ok(wavePlan(20, 2, 7).length > wavePlan(1, 2, 7).length);
-});
-test("targeting prioritizes first, strongest and air eligibility", () => {
-  const [g, t] = fixture("cannon");
-  fight(g);
-  const a = g.spawn("crawler", 0, 4 * CELL),
-    b = g.spawn("armored", 0, 5 * CELL),
-    air = g.spawn("air", 0, 4.5 * CELL);
-  assert.equal(g.targets(t)[0].id, b.id);
-  assert.ok(!g.targets(t).includes(air));
-  t.priority = "strong";
-  assert.equal(g.targets(t)[0].id, b.id);
-  g.players[0].loadout[0] = "scout";
-  g.setCursor(0, 5, 7);
-  const scout = g.place(0).tower;
-  assert.ok(g.targets(scout).includes(air));
-});
-test("scout bullets travel and deal damage on impact rather than firing through empty air", () => {
+test("max Scout deploys troops every ten wave seconds, without stopping after three living troops", () => {
   const [g, t] = fixture();
-  fight(g);
-  const e = g.spawn("crawler", 0, 4 * CELL),
-    hp = e.hp;
-  g.fire(t);
-  assert.equal(e.hp, hp);
-  assert.ok(g.shots.length);
+  t.level = 4;
+  t.nextTroop = 10;
+  g.enemies = [];
+  advance(g, 9.8);
+  assert.equal(g.troops.length, 0);
+  advance(g, 0.3);
+  assert.equal(g.troops.length, 1);
+  assert.equal(g.troops[0].source, t.id);
+  const first = g.troops[0],
+    before = first.progress;
   advance(g, 0.5);
-  assert.ok(e.hp < hp);
+  assert.ok(first.progress < before);
+  advance(g, 20);
+  assert.equal(g.troops.length, 3);
+  advance(g, 10);
+  assert.equal(g.troops.length, 4);
 });
-test("first and last priorities compare distance to the base across different routes", () => {
-  const g = new Game({ map: 1 });
-  fight(g);
-  const t = { kind: "scout", x: 0, y: 0, priority: "first" };
-  const a = g.spawn("crawler", 0, MAPS[1].paths[0].total - 200);
-  const b = g.spawn("crawler", 1, MAPS[1].paths[1].total - 400);
-  assert.equal(g.targets(t, { air: true, range: 1e6 })[0], a);
-  t.priority = "last";
-  assert.equal(g.targets(t, { air: true, range: 1e6 })[0], b);
-});
-test("artillery leads slowed enemies at their actual speed and does not lead frozen enemies", () => {
-  const [g, t] = fixture("cannon");
-  fight(g);
-  const e = g.spawn("crawler", 0, 4 * CELL);
-  e.stunUntil = g.time + 3;
-  g.launch(t, e, g.stats(t));
-  assert.equal(g.shots.at(-1).toX, e.x);
-  assert.equal(g.shots.at(-1).toY, e.y);
-  e.stunUntil = 0;
-  g.launch(t, e, g.stats(t));
-  const fullLead = g.shots.at(-1).toX - e.x;
-  e.slowUntil = g.time + 3;
-  e.slow = 0.5;
-  g.launch(t, e, g.stats(t));
-  assert.ok(Math.abs(g.shots.at(-1).toX - e.x - fullLead * 0.5) < 0.001);
-});
-test("cannon splash hits a group and freezer slows without infinitely stacking on bosses", () => {
-  const [g, t] = fixture("cannon");
-  fight(g);
-  const a = g.spawn("armored", 0, 4 * CELL),
-    b = g.spawn("armored", 0, 4 * CELL + 20),
-    hp = b.hp;
-  g.fire(t);
-  advance(g, 0.8);
-  assert.ok(a.hp < a.maxHp && b.hp < hp);
-  const [f, ice] = fixture("freezer");
-  fight(f);
-  const e = f.spawn("armored", 0, 4 * CELL);
-  f.fire(ice);
-  advance(f, 0.5);
-  assert.ok(e.slow < 1 && e.slowUntil > f.time);
-  const boss = f.spawn("boss", 0, 4 * CELL);
-  f.slowEnemy(boss, 0.1, 8);
-  assert.equal(boss.slow, 0.75);
-});
-test("tesla chains, flamethrowers burn and railguns pierce armored enemies", () => {
-  for (const kind of ["tesla", "flame", "railgun"]) {
-    const [g, t] = fixture(kind);
-    fight(g);
-    const a = g.spawn("armored", 0, 4 * CELL),
-      b = g.spawn("armored", 0, 4 * CELL + 12);
-    g.fire(t);
-    assert.ok(a.hp < a.maxHp, kind);
-    if (kind === "tesla") assert.ok(b.hp < b.maxHp);
-    if (kind === "flame") assert.ok(a.burnUntil > 0);
-    if (kind === "railgun") assert.ok(g.events.some((e) => e.type === "beam"));
-  }
-});
-test("beacon buffs do not stack and active Rally boosts neighboring towers", () => {
-  const [g, t] = fixture("scout");
-  g.players[0].loadout[0] = "beacon";
-  g.setCursor(0, 5, 7);
-  const b = g.place(0).tower;
-  const buff = g.stats(t).damage;
-  g.setCursor(0, 4, 8);
-  const b2 = g.place(0).tower;
-  assert.equal(g.stats(t).damage, buff);
-  fight(g);
-  b.level = 5;
-  g.wave = 8;
-  b.abilityReady = 0;
-  assert.ok(g.ability(0, b).ok);
-  assert.ok(g.stats(t).damage > buff);
-});
-test("all 108 tower abilities require late upgrades and waves, have effects and respect cooldowns", () => {
-  for (const def of TOWERS) {
-    const [g, t] = fixture(def.id);
-    fight(g);
-    const e = g.spawn("armored", 0, 4 * CELL);
-    e.hp = e.maxHp = 100000;
-    t.abilityReady = 0;
-    assert.equal(g.ability(0, t).ok, false, def.id + " level gate");
-    t.level = def.abilityLevel;
-    assert.equal(g.ability(0, t).ok, false, def.id + " wave gate");
-    g.wave = def.abilityWave;
-    const before = {
-      cash: g.cash,
-      hp: e.hp,
-      shots: g.shots.length,
-      fields: g.fields.length,
-    };
-    const result = g.ability(0, t);
-    assert.equal(result.ok, true, def.id);
-    assert.ok(t.abilityReady > g.time);
-    assert.equal(g.ability(0, t).ok, false);
-    assert.ok(g.events.some((e) => e.type === "ability"));
-    if (def.id === "farm") assert.ok(g.cash > before.cash);
-    if (def.id === "scout" || def.id === "tesla")
-      assert.ok(t.activeUntil > g.time);
-    if (def.id === "flame") assert.ok(g.fields.length > before.fields);
-    if (def.id === "cannon" || def.id === "mortar")
-      assert.ok(g.shots.length > before.shots);
-    if (def.id === "freezer") assert.ok(e.stunUntil > g.time);
-    if (["sniper", "railgun", "drone", "prism"].includes(def.id))
-      assert.ok(e.hp < before.hp);
-  }
-});
-test("leaks damage the base and splitters create bounded child enemies", () => {
+test("troops enter at the route end, walk backward, shoot at medium range and die after three contacts", () => {
   const [g, t] = fixture();
-  fight(g);
-  const e = g.spawn("armored", 0, MAPS[0].paths[0].total - 0.01);
-  g.step();
-  assert.equal(g.baseHp, 97);
-  assert.ok(!g.enemies.includes(e));
-  const split = g.spawn("splitter", 0, 500);
-  const before = g.waveTotal;
-  g.hit(split, 1e9, 0);
-  assert.equal(g.enemies.filter((e) => e.kind === "shard").length, 2);
-  assert.equal(g.waveTotal, before + 2);
+  t.level = 4;
+  const u = g.deployTroop(t);
+  assert.equal(u.progress, g.arena.paths[u.lane].total);
+  const e = g.spawn("armored", u.lane, u.progress - CELL * 2);
+  e.speed = 0;
+  e.hp = e.maxHp = 1000;
+  t.stunUntil = 100;
+  advance(g, 0.5);
+  assert.ok(e.hp < e.maxHp);
+  assert.ok(u.progress < g.arena.paths[u.lane].total);
+  for (let i = 0; i < 3; i++) {
+    u.progress = e.progress;
+    const p = position(g.arena, e.lane, e.progress);
+    u.x = u.px = p.x;
+    u.y = u.py = p.y;
+    u.speed = 0;
+    u.contacts[e.id] = 0;
+    advance(g, DT);
+    if (i < 2) assert.equal(u.hp, 2 - i);
+  }
+  assert.ok(!g.troops.includes(u));
 });
-test("medics heal, disruptors warn before jamming and bosses transform", () => {
+test("troops stop spawning during preparation and below max level", () => {
   const [g, t] = fixture();
-  fight(g);
-  const medic = g.spawn("healer", 0, 4 * CELL),
-    other = g.spawn("armored", 0, 4.2 * CELL);
-  other.hp = other.maxHp / 2;
-  medic.healAt = 0;
-  g.updateEnemy(medic, DT);
-  assert.ok(other.hp > other.maxHp / 2);
-  const sapper = g.spawn("sapper", 0, 4 * CELL);
-  sapper.jamAt = 0;
-  g.updateEnemy(sapper, DT);
-  assert.ok(sapper.warnUntil > g.time);
+  t.level = 3;
+  t.nextTroop = 0;
+  advance(g, 11);
+  assert.equal(g.troops.length, 0);
+  t.level = 4;
+  g.phase = "build";
+  advance(g, 20);
+  assert.equal(g.troops.length, 0);
+  assert.ok(g.startWave());
+  assert.ok(t.nextTroop >= g.time + 9.9);
+});
+test("troops despawn at the enemy entrance without damaging the base", () => {
+  const [g, t] = fixture();
+  const u = g.deployTroop(t),
+    hp = g.baseHp;
+  u.progress = 0.1;
+  advance(g, 0.1);
+  assert.ok(!g.troops.includes(u));
+  assert.equal(g.baseHp, hp);
+});
+test("waves show the route for nine seconds and delay enemy arrival to leave the route legible", () => {
+  const g = new Game({ seed: 4 });
+  assert.equal(g.startWave(), false);
+  g.place(0);
+  assert.equal(g.startWave(), true);
+  assert.ok(g.routeUntil >= g.time + 9);
+  assert.equal(g.enemies.length, 0);
+  advance(g, 2.9);
+  assert.equal(g.enemies.length, 0);
+  advance(g, 0.2);
+  assert.ok(g.enemies.length > 0);
+});
+test("wave plans contain minibosses, mode-specific final bosses, and deterministic escalating events", () => {
+  assert.ok(wavePlan(5, 2, 8).includes("miniboss"));
+  assert.ok(wavePlan(20, 2, 8).includes("boss"));
+  assert.ok(wavePlan(12, 2, 8, "siege").includes("boss"));
+  assert.ok(wavePlan(2, 2, 8, "siege").includes("miniboss"));
+  assert.ok(wavePlan(15, 2, 8, "rush").includes("boss"));
+  assert.ok(!wavePlan(10, 2, 8).includes("boss"));
+  assert.ok(wavePlan(20, 2, 8).length > wavePlan(1, 2, 8).length);
+  assert.equal(waveEvent(1, 9), null);
+  assert.ok(EVENTS[waveEvent(4, 9)]);
+  assert.equal(waveEvent(4, 9), waveEvent(4, 9));
+});
+test("events change real speed, armor, health and tower range", () => {
+  const [g, t] = fixture(),
+    normal = g.spawn("walker");
+  g.event = "haste";
+  const quick = g.spawn("walker");
+  assert.ok(quick.speed > normal.speed);
+  g.event = "armor";
+  const tough = g.spawn("walker");
+  assert.ok(tough.hp > normal.hp && tough.armor > normal.armor);
+  g.event = "fog";
+  assert.ok(g.stats(t).range < stats(t.kind, t.level).range);
+});
+test("discharges warn before jamming towers and damaging nearby troops", () => {
+  const [g, t] = fixture();
+  const u = g.deployTroop(t);
+  u.speed = 0;
+  g.warnHazard(Math.floor(u.x / CELL), Math.floor(u.y / CELL));
+  g.warnHazard(t.c, t.r);
+  advance(g, 1.7);
   assert.equal(t.stunUntil, 0);
-  g.time += 1;
-  g.updateEnemy(sapper, DT);
+  advance(g, 0.2);
   assert.ok(t.stunUntil > g.time);
-  const boss = g.spawn("boss", 0, 500);
-  boss.hp = boss.maxHp * 0.4;
+  assert.ok(g.events.some((e) => e.type === "discharge"));
+  assert.equal(u.hp, 2);
+});
+test("boss thresholds transform the battlefield twice and open real reinforcement rifts", () => {
+  const [g, t] = fixture();
+  g.wave = 20;
+  const boss = g.spawn("boss");
+  boss.speed = 0;
+  boss.hp = boss.maxHp * 0.69;
   g.updateEnemy(boss, DT);
   assert.equal(boss.phase, 2);
-  assert.ok(boss.shield > 0);
+  assert.equal(g.environment, 2);
+  assert.ok(g.hazards.length > 0);
+  boss.hp = boss.maxHp * 0.34;
+  g.updateEnemy(boss, DT);
+  assert.equal(boss.phase, 3);
+  assert.equal(g.environment, 3);
+  assert.ok(g.rifts.length);
+  assert.equal(g.stats(t).rate, stats(t.kind, t.level).rate * 1.12);
+  g.rifts.forEach((r) => (r.next = 0));
+  g.step();
+  assert.ok(g.enemies.some((e) => e.kind === "runner" && e.progress > 0));
+  g.hit(boss, 1e9, 0, 1);
+  assert.equal(g.rifts.length, 0);
 });
-test("a fully simulated first wave clears and pays coins, cash and preparation time", () => {
-  const g = new Game({ count: 1, seed: 53 });
-  const cells = [];
-  for (let r = 1; r < 13; r++)
-    for (let c = 1; c < 9; c++)
-      if (!MAPS[0].roads.has(c + "," + r) && !water(MAPS[0], c, r)) {
-        const coverage = MAPS[0].paths[0].cells
-          .slice(0, 24)
-          .filter((p) => Math.hypot(p.c - c, p.r - r) < 3.1).length;
-        cells.push({ c, r, coverage });
-      }
-  cells.sort((a, b) => b.coverage - a.coverage);
-  for (const p of cells.slice(0, 3)) {
-    g.setCursor(0, p.c, p.r);
-    assert.ok(g.place(0).ok);
+test("a real starting budget can clear the first wave and earn match cash", () => {
+  const g = new Game({ count: 1, seed: 17 });
+  let built = 0;
+  for (const cell of g.arena.paths[0].cells.slice(3, 9)) {
+    for (const [dc, dr] of [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ]) {
+      if (built >= 3) break;
+      g.setCursor(0, cell.c + dc, cell.r + dr);
+      if (g.place(0).ok) built++;
+    }
   }
-  assert.ok(g.startWave());
-  for (let i = 0; i < 14000 && g.phase === "playing"; i++) g.step();
-  assert.equal(g.phase, "build");
-  assert.ok(g.kills > 0);
-  assert.ok(g.coinsEarned > 0);
-  assert.ok(g.events.some((e) => e.type === "clear"));
-});
-test("the twentieth wave wins once, and endless mode can continue", () => {
-  const [g] = fixture();
-  g.wave = 20;
-  g.phase = "playing";
-  g.queue = [];
-  g.enemies = [];
-  g.step();
-  assert.equal(g.phase, "won");
-  const coins = g.coinsEarned;
-  g.step();
-  assert.equal(g.coinsEarned, coins);
-  assert.ok(g.continueEndless());
-  assert.equal(g.phase, "build");
-  assert.ok(g.startWave());
-  assert.equal(g.wave, 21);
-});
-test("saved defenses preserve player loadouts, money and exact simulation", () => {
-  const [g, t] = fixture("tesla", false);
-  t.level = 2;
+  assert.equal(built, 3);
+  assert.equal(g.cash, 0);
   g.startWave();
-  advance(g, 3);
-  const save = JSON.parse(JSON.stringify(g.serialize())),
-    copy = Game.restore(save);
-  assert.ok(copy);
-  for (let i = 0; i < 240; i++) {
-    g.step();
-    copy.step();
-  }
-  assert.deepEqual(copy.serialize(), g.serialize());
-  assert.equal(Game.restore({ version: 2 }), null);
+  for (let i = 0; i < 60 * 180 && g.phase === "playing"; i++) g.step();
+  assert.equal(g.phase, "build");
+  assert.equal(g.wave, 1);
+  assert.ok(g.cash > 0);
+  assert.equal(g.baseHp, g.baseMax);
 });
-test("starter profiles are distinct, and default loadouts never contain duplicates", () => {
-  const a = freshProfile(),
-    b = freshProfile();
-  a.loadout[0] = "sniper";
-  assert.equal(b.loadout[0], "scout");
-  const g = new Game({ loadouts: [["scout", "scout"], ["bad"]] });
-  assert.ok(
-    g.players.every(
-      (p) => p.loadout.length === 5 && new Set(p.loadout).size === 5,
-    ),
-  );
+test("each finite mode reaches victory and can continue; endurance does not end", () => {
+  for (const mode of Object.keys(MODES)) {
+    const g = new Game({ mode, seed: 3 });
+    g.wave = MODES[mode].waves === Infinity ? 40 : MODES[mode].waves;
+    g.finishWave();
+    assert.equal(g.phase, mode === "endurance" ? "build" : "won");
+    if (g.phase === "won") {
+      assert.ok(g.continueEndless());
+      assert.equal(g.phase, "build");
+    }
+  }
+});
+test("save/restore preserves generated maps, troop health, cooldowns, hazards and exact combat", () => {
+  const [g, t] = fixture();
+  t.level = 4;
+  const u = g.deployTroop(t);
+  u.hp = 2;
+  g.warnHazard(t.c, t.r);
+  g.spawn("armored", 0, 100);
+  advance(g, 1);
+  const restored = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
+  assert.ok(restored);
+  assert.deepEqual(restored.arena.paths, g.arena.paths);
+  g.events = [];
+  restored.events = [];
+  for (let i = 0; i < 120; i++) {
+    g.step();
+    restored.step();
+  }
+  assert.deepEqual(restored.serialize(), g.serialize());
+  assert.equal(Game.restore({ version: 3, data: g.serialize().data }), null);
+});
+test("hundreds of generated maps remain connected, deterministic and safe for both builder spawns", () => {
+  for (let seed = 0; seed < 80; seed++)
+    for (let biome = 0; biome < 3; biome++) {
+      const g = new Game({ seed, map: biome }),
+        m = g.arena;
+      assert.deepEqual(m.paths, generateMap(biome, seed).paths);
+      for (const path of m.paths) {
+        for (let i = 0; i < path.cells.length; i++) {
+          const q = path.cells[i];
+          assert.ok(q.c >= 0 && q.c < m.cols && q.r >= 0 && q.r < m.rows);
+          if (i) {
+            const p = path.cells[i - 1];
+            assert.equal(Math.abs(p.c - q.c) + Math.abs(p.r - q.r), 1);
+          }
+        }
+        assert.deepEqual(path.cells.at(-1), m.paths[0].cells.at(-1));
+      }
+      for (const p of g.players)
+        assert.ok(
+          p.c >= 0 &&
+            p.c < m.cols &&
+            !m.roads.has(p.c + "," + p.r) &&
+            !water(m, p.c, p.r),
+        );
+    }
 });

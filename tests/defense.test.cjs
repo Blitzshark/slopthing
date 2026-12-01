@@ -68,20 +68,20 @@ test("shared cash is one pool while separate wallets preserve ownership and spli
   const shared = new Game({ shared: true });
   shared.setCursor(0, 4, 7);
   const a = shared.place(0).tower;
-  assert.equal(shared.balance(0), 850);
-  assert.equal(shared.balance(1), 850);
+  assert.equal(shared.balance(0), 1000 - DEF.scout.price);
+  assert.equal(shared.balance(1), 1000 - DEF.scout.price);
   assert.ok(shared.upgrade(1, a).ok);
   assert.equal(shared.sell(1, a).ok, false);
   const g = new Game({ shared: false });
   g.setCursor(0, 4, 7);
   const t = g.place(0).tower;
-  assert.equal(g.balance(0), 350);
+  assert.equal(g.balance(0), 500 - DEF.scout.price);
   assert.equal(g.balance(1), 500);
   assert.equal(g.upgrade(1, t).ok, false);
   fight(g);
   const e = g.spawn("crawler", 0, 100);
   g.hit(e, 999, 0);
-  assert.equal(g.balance(0), 355);
+  assert.equal(g.balance(0), 500 - DEF.scout.price + 5);
   assert.equal(g.balance(1), 505);
 });
 test("upgrades increase real damage, rate and range, stop at level six and sell for 70%", () => {

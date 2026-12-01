@@ -84,7 +84,7 @@
       </aside>
       <footer class="menu-caption">
         <span>SHARED KEYBOARD · 1–2 PLAYERS</span
-        ><span>WORKS OFFLINE · NO RAILWAY REQUIRED</span>
+        ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
     <div id="hud" hidden>
@@ -138,7 +138,7 @@
         <p id="inspect-desc"></p>
         <div id="inspect-stats" class="inspect-stats"></div>
         <button id="build-button" class="primary">
-          <span id="build-label">PLACE · $150</span
+          <span id="build-label">PLACE · $140</span
           ><kbd id="build-key">E</kbd></button
         ><button id="upgrade-button" class="primary" hidden>
           <span id="upgrade-label">UPGRADE · $120</span
@@ -160,12 +160,6 @@
         </div>
         <p id="placement-reason"></p>
       </aside>
-      <canvas
-        id="minimap"
-        width="240"
-        height="150"
-        aria-label="Battlefield overview"
-      ></canvas>
       <div id="wave-action">
         <button id="start-wave" class="primary">
           START WAVE 1 <kbd>SPACE</kbd></button
@@ -199,6 +193,11 @@
           </div>
           <strong id="armory-coins">250 COINS</strong
           ><span>Coins are saved on this computer.</span>
+        </div>
+        <div class="armory-key-guide">
+          <kbd>WASD / ARROWS</kbd> Browse <kbd>E / ENTER</kbd> Buy / equip
+          <kbd>1–5</kbd> P1 slot <kbd>6–0</kbd> P2 slot <kbd>Q</kbd> Player
+          <kbd>/</kbd> Search <kbd>ESC</kbd> Back
         </div>
         <div id="loadout-slots"></div>
         <p class="small-copy" id="replace-hint">
@@ -286,7 +285,8 @@
           <p>
             <b>PLAYER 2</b><br />Arrows · Move<br />6–0 / Numpad 1–5 · Tower<br />Enter
             · Place / inspect<br />Right Shift · Upgrade<br />/ · Remote
-            ability<br />Backspace · Hold to sell<br />Numpad decimal · Priority
+            ability<br />Backspace · Hold to sell<br />Period / Numpad decimal ·
+            Priority
           </p>
         </div>
         <small
@@ -318,7 +318,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.1</span>
+        <span class="version">GRID DEFENSE · 4.2</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>

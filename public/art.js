@@ -6,6 +6,7 @@
       DEF,
       ENEMIES,
       BOSSES,
+      routeMarkers,
       clamp,
       water,
     } = root.GridDefense,
@@ -675,23 +676,6 @@
             c.stroke();
             c.setLineDash([]);
           }
-          c.fillStyle = "#fff0c04a";
-          for (const path of m.paths)
-            for (let i = 5; i < path.cells.length - 1; i += 10) {
-              const a = path.cells[i],
-                b = path.cells[i + 1];
-              c.save();
-              c.translate((a.c + 0.5) * C, (a.r + 0.5) * C);
-              c.rotate(Math.atan2(b.r - a.r, b.c - a.c));
-              c.beginPath();
-              c.moveTo(6, 0);
-              c.lineTo(-4, -5);
-              c.lineTo(-1, 0);
-              c.lineTo(-4, 5);
-              c.closePath();
-              c.fill();
-              c.restore();
-            }
           c.strokeStyle = "#0c352713";
           c.lineWidth = 1;
           for (let x = 0; x <= m.cols; x++) {
@@ -760,6 +744,42 @@
                 20,
               );
             }
+      }
+      function pathIndicators(game) {
+        if (game.phase !== "build") return;
+        g.save();
+        g.strokeStyle = "#b0e5f133";
+        g.lineWidth = C * 0.22;
+        g.lineJoin = "round";
+        for (const path of game.arena.paths) {
+          g.beginPath();
+          path.cells.forEach((q, i) =>
+            i
+              ? g.lineTo((q.c + 0.5) * C, (q.r + 0.5) * C)
+              : g.moveTo((q.c + 0.5) * C, (q.r + 0.5) * C),
+          );
+          g.stroke();
+        }
+        for (const marker of routeMarkers(game)) {
+          g.save();
+          g.translate(marker.x, marker.y);
+          g.rotate(marker.angle);
+          g.fillStyle = "#b4efff";
+          g.strokeStyle = "#244f61";
+          g.lineWidth = 2.5;
+          g.beginPath();
+          g.moveTo(-12, -11);
+          g.lineTo(2, -11);
+          g.lineTo(14, 0);
+          g.lineTo(2, 11);
+          g.lineTo(-12, 11);
+          g.lineTo(-2, 0);
+          g.closePath();
+          g.fill();
+          g.stroke();
+          g.restore();
+        }
+        g.restore();
       }
       function base(game, t) {
         const m = game.arena,
@@ -905,7 +925,18 @@
                   : e.air
                     ? 19
                     : 15,
-          t = game.time;
+          t = game.time,
+          heading =
+            (e.previousAngle ?? e.angle) +
+            Math.atan2(
+              Math.sin(e.angle - (e.previousAngle ?? e.angle)),
+              Math.cos(e.angle - (e.previousAngle ?? e.angle)),
+            ) *
+              alpha,
+          aim =
+            e.attackWarnUntil > t || t - (e.lastShotAt ?? -10) < 0.8
+              ? (e.attackAngle ?? heading)
+              : heading;
         g.save();
         g.translate(x, y + (e.air ? -7 - Math.sin(t * 3 + e.progress) * 2 : 0));
         g.fillStyle = "#153b3459";
@@ -915,18 +946,18 @@
         if (e.kind === "boss") {
           if (e.burrowUntil > t) g.globalAlpha = 0.3;
           if (e.bossType === 1) {
-            sprite(g, "tdBase", 0, 0, 62, 77, e.angle + Math.PI / 2);
-            sprite(g, "tdCannon", 0, 0, 72, 72, e.angle + Math.PI / 2);
+            sprite(g, "tdBase", 0, 0, 62, 77, heading);
+            sprite(g, "tdCannon", 0, 0, 72, 72, aim + Math.PI / 2);
             for (const sign of [-1, 1]) {
               g.save();
-              g.rotate(e.angle);
+              g.rotate(heading);
               g.fillStyle = "#435d62";
               round(g, -27, sign * 27 - 7, 54, 14, 4);
               g.fill();
               g.restore();
             }
           } else if (e.bossType === 2) {
-            sprite(g, "tdJet", 0, 0, 94, 94, e.angle + Math.PI / 2);
+            sprite(g, "tdJet", 0, 0, 94, 94, heading);
             for (const sign of [-1, 1])
               sprite(g, "tdTesla", sign * 27, 0, 27, 27, t * 0.5);
           } else if (e.bossType === 3) {
@@ -936,19 +967,11 @@
               sprite(g, "gem", Math.cos(a) * 19, Math.sin(a) * 19, 34);
             }
           } else if (e.bossType === 4) {
-            sprite(g, "tdBase", 0, 0, 94, 80, e.angle + Math.PI / 2);
-            sprite(g, "tdArmor", 0, 0, 70, 70, e.angle + Math.PI / 2);
+            sprite(g, "tdBase", 0, 0, 94, 80, heading);
+            sprite(g, "tdArmor", 0, 0, 70, 70, heading);
             for (const side of [-1, 1]) {
               sprite(g, "tdSquare", side * 33, 0, 30);
-              sprite(
-                g,
-                "tdCannon",
-                side * 31,
-                -4,
-                35,
-                35,
-                e.angle + Math.PI / 2,
-              );
+              sprite(g, "tdCannon", side * 31, -4, 35, 35, aim + Math.PI / 2);
             }
             g.strokeStyle = "#ced4b9";
             g.lineWidth = 4;
@@ -969,7 +992,7 @@
             g.stroke();
           } else if (e.bossType === 6) {
             g.save();
-            g.rotate(e.angle);
+            g.rotate(heading);
             for (let i = 3; i >= 0; i--) {
               sprite(g, "tdHex", -i * 20, Math.sin(t * 2 + i) * 4, 40 - i * 3);
               sprite(
@@ -980,7 +1003,7 @@
                 32 - i * 2,
               );
             }
-            sprite(g, "tdCannon", 12, 0, 44, 44, Math.PI / 2);
+            sprite(g, "tdCannon", 12, 0, 44, 44, aim - heading + Math.PI / 2);
             g.restore();
           } else if (e.bossType === 7) {
             sprite(g, "tdDiamond", 0, 0, 78);
@@ -999,11 +1022,24 @@
             sprite(g, "tdMortar", 0, 0, 42);
             sprite(g, "tdFire", 0, -5, 27, 38);
           } else {
-            sprite(g, "tdArmor", 0, 0, 86, 86, e.angle + Math.PI / 2);
-            sprite(g, "tdMortar", 0, 0, 66, 66, e.angle + Math.PI / 2);
+            sprite(g, "tdArmor", 0, 0, 86, 86, heading);
+            sprite(g, "tdMortar", 0, 0, 66, 66, aim + Math.PI / 2);
             sprite(g, "tdTesla", 0, 0, 35, 35, t * 0.6);
           }
           g.globalAlpha = 1;
+          if (t - (e.lastShotAt ?? -10) < 0.13) {
+            g.save();
+            g.rotate(aim);
+            g.fillStyle = BOSSES[e.bossType]?.color || "#e6b17d";
+            g.beginPath();
+            g.moveTo(31, 0);
+            g.lineTo(49, -10);
+            g.lineTo(44, 0);
+            g.lineTo(49, 10);
+            g.closePath();
+            g.fill();
+            g.restore();
+          }
           const bossColor = BOSSES[e.bossType]?.color || "#e9c389";
           g.strokeStyle = bossColor + "aa";
           g.lineWidth = 2.5;
@@ -1037,9 +1073,9 @@
             g.setLineDash([]);
           }
         } else {
-          sprite(g, d.sprite, 0, 0, r * 2.3, r * 2.3, e.angle + Math.PI / 2);
+          sprite(g, d.sprite, 0, 0, r * 2.3, r * 2.3, heading);
           if (e.kind === "armored") {
-            sprite(g, "tdHex", 0, 0, 28, 28, e.angle);
+            sprite(g, "tdHex", 0, 0, 28, 28, heading);
             g.strokeStyle = "#e0e9da88";
             g.lineWidth = 2;
             g.beginPath();
@@ -1149,6 +1185,44 @@
             g.beginPath();
             g.ellipse(x, s.fromY + (s.toY - s.fromY) * f, 6, 3, 0, 0, TAU);
             g.fill();
+          } else if (
+            ["venom", "gravity", "cryo"].includes(s.family) ||
+            s.kind === "freezer"
+          ) {
+            const color =
+              s.color || (s.kind === "freezer" ? "#a2e2ed" : "#b7d478");
+            g.save();
+            for (let i = 3; i >= 0; i--) {
+              g.globalAlpha = (4 - i) / 5;
+              g.fillStyle = color;
+              g.beginPath();
+              g.arc(
+                x - Math.cos(angle) * i * 7,
+                y - Math.sin(angle) * i * 7,
+                Math.max(1, 4 - i),
+                0,
+                TAU,
+              );
+              g.fill();
+            }
+            g.globalAlpha = 1;
+            g.translate(x, y);
+            g.rotate(angle);
+            g.fillStyle = "#e8f4dc";
+            if (s.family === "cryo" || s.kind === "freezer") {
+              g.beginPath();
+              g.moveTo(7, 0);
+              g.lineTo(0, -4);
+              g.lineTo(-5, 0);
+              g.lineTo(0, 4);
+              g.closePath();
+              g.fill();
+            } else {
+              g.beginPath();
+              g.arc(0, 0, 2, 0, TAU);
+              g.fill();
+            }
+            g.restore();
           } else {
             g.strokeStyle =
               s.color || (s.kind === "freezer" ? "#a2e2ed" : "#f1d891");
@@ -1193,7 +1267,97 @@
           }
         }
       }
+      function bossProjectiles(game) {
+        for (const s of game.bossShots || []) {
+          if (game.time < s.born) continue;
+          const f = clamp((game.time - s.born) / (s.at - s.born), 0, 1),
+            a = Math.atan2(s.toY - s.fromY, s.toX - s.fromX),
+            lob = s.form === "shell" || s.form === "fire",
+            x = s.fromX + (s.toX - s.fromX) * f,
+            y =
+              s.fromY +
+              (s.toY - s.fromY) * f -
+              (lob ? Math.sin(f * Math.PI) * 55 : 0);
+          g.save();
+          g.strokeStyle = s.color + "bb";
+          g.lineWidth = 2;
+          g.setLineDash([4, 5]);
+          g.beginPath();
+          g.arc(s.toX, s.toY, s.r, 0, TAU);
+          g.stroke();
+          g.setLineDash([]);
+          g.lineCap = "round";
+          g.strokeStyle = "#19323b99";
+          g.lineWidth = 9;
+          g.beginPath();
+          g.moveTo(x - Math.cos(a) * 26, y - Math.sin(a) * 26);
+          g.lineTo(x, y);
+          g.stroke();
+          g.strokeStyle = s.color;
+          g.lineWidth = 4;
+          g.stroke();
+          if (s.form === "crystal" || s.form === "frost") {
+            g.translate(x, y);
+            g.rotate(a);
+            g.fillStyle = "#d5f1f2";
+            g.beginPath();
+            g.moveTo(10, 0);
+            g.lineTo(-6, -5);
+            g.lineTo(-3, 0);
+            g.lineTo(-6, 5);
+            g.closePath();
+            g.fill();
+          } else if (s.form === "shell") {
+            sprite(g, "tdRocket", x, y, 13, 22, a + Math.PI / 2);
+          } else {
+            g.fillStyle = s.color + "55";
+            g.beginPath();
+            g.arc(x, y, 11, 0, TAU);
+            g.fill();
+            g.fillStyle = s.color;
+            g.beginPath();
+            g.arc(x, y, 6, 0, TAU);
+            g.fill();
+            g.fillStyle = "#fff0d2";
+            g.beginPath();
+            g.arc(x - 1, y - 1, 2.5, 0, TAU);
+            g.fill();
+            if (s.form === "fire")
+              sprite(
+                g,
+                "tdFire",
+                x - Math.cos(a) * 10,
+                y - Math.sin(a) * 10,
+                15,
+                24,
+                a - Math.PI / 2,
+              );
+          }
+          g.restore();
+        }
+      }
       function bossHazards(game) {
+        for (const e of game.enemies)
+          if (e.kind === "boss" && e.attackWarnUntil > game.time)
+            for (const id of e.attackTargets || []) {
+              const t = game.towers.find((t) => t.id === id);
+              if (!t) continue;
+              g.save();
+              g.strokeStyle = BOSSES[e.bossType]?.color || "#e5bb91";
+              g.lineWidth = 2;
+              g.setLineDash([4, 4]);
+              g.beginPath();
+              g.arc(t.x, t.y, C * 0.6, 0, TAU);
+              g.stroke();
+              g.setLineDash([]);
+              g.beginPath();
+              g.moveTo(t.x - 9, t.y);
+              g.lineTo(t.x + 9, t.y);
+              g.moveTo(t.x, t.y - 9);
+              g.lineTo(t.x, t.y + 9);
+              g.stroke();
+              g.restore();
+            }
         for (const h of game.bossHazards || []) {
           g.fillStyle = h.color + "20";
           g.strokeStyle = h.color + "88";
@@ -1306,6 +1470,7 @@
       }
       return {
         floor,
+        pathIndicators,
         decor,
         base,
         range,
@@ -1313,6 +1478,7 @@
         enemy,
         shots,
         bossHazards,
+        bossProjectiles,
         cursor,
         preview,
       };

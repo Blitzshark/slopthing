@@ -27,15 +27,15 @@ Subsequent updates to `main` publish automatically. Reload the game after deploy
 
 ## Controls
 
-| Action                     | Player 1 | Player 2          |
-| -------------------------- | -------- | ----------------- |
-| Move builder on grid       | WASD     | Arrow keys        |
-| Select tower slot          | 1–5      | 6–0 or Numpad 1–5 |
-| Place tower                | E        | Enter             |
-| Upgrade selected tower     | R        | Right Shift       |
-| Use a ready remote ability | F        | /                 |
-| Cycle targeting priority   | T        | Numpad Decimal    |
-| Sell selected tower        | Hold X   | Hold Backspace    |
+| Action                     | Player 1 | Player 2                |
+| -------------------------- | -------- | ----------------------- |
+| Move builder on grid       | WASD     | Arrow keys              |
+| Select tower slot          | 1–5      | 6–0 or Numpad 1–5       |
+| Place tower                | E        | Enter                   |
+| Upgrade selected tower     | R        | Right Shift             |
+| Use a ready remote ability | F        | /                       |
+| Cycle targeting priority   | T        | Period / Numpad Decimal |
+| Sell selected tower        | Hold X   | Hold Backspace          |
 
 **Space** starts the next wave. Hold **Tab** to see the whole map, scroll to zoom, and use **Escape** to pause. Click a grid cell to move the active builder there; double-click empty land to build. Each co-op player has a separate compact inspector on their side of the screen, including independent build, upgrade, targeting, selling and selected-tower ability controls. Clicking a player's hotbar selects that player for mouse placement.
 
@@ -45,11 +45,11 @@ Both builders move independently. The camera follows them and zooms to keep them
 
 ## Towers, money and unlocks
 
-Each player equips **five tower types** in the armory before a defense. You can place multiple copies: up to 18 towers per player, including at most three economy towers (Farm or Industry). Towers must be built on unoccupied land, off the enemy road and water.
+Each player equips **five base tower types** in the armory before a defense. All placements start at **level 1**; upgraded tiers cannot be equipped as starting towers. The Scout costs **$140** to deploy. You can place multiple copies: up to 18 towers per player, including at most three economy towers (Farm or Industry). Towers must be built on unoccupied land, off the enemy road and water.
 
 Choose **shared cash** for one team wallet, or separate cash for personal wallets. Enemy rewards are split evenly in separate mode, so the player who lands the final hit does not take all the money. Farms pay their owner. Shared cash lets either player upgrade and activate a teammate's towers; selling remains owner-only.
 
-The lobby shows each player's five equipped towers, coins and collection progress. Open **Equip Towers** to choose a replacement slot, then search or filter the armory by rarity, discipline or ownership. Match cash buys towers and upgrades. Permanent **coins** unlock tower types in each player's armory. Both players start with 250 coins and the Scout, Cannon, Freezer, Tesla and Farm unlocked. Completing waves earns more coins. The roster has 108 designs: the original 12 plus 96 across burst fire, multishot, ricochets, venom, cryo, seismic, lasers, gravity, traps, squadrons, support, industry, curses, execution, orbital and siege disciplines. Six rarities culminate in 16 mythics, including Singularity, Dragon Roost, Seraph, Orrery and Titan Forge. Unlocks are direct coin purchases.
+The lobby shows each player's five equipped towers, coins and collection progress. Press **B** for Player 1's armory or **N** for Player 2's. Use **WASD / arrows** to browse, **E / Enter** to buy and equip the highlighted base tower, **1–5** to select a P1 slot, **6–0** for a P2 slot, and **Q** to switch players. **Tab / Shift+Tab** cycles slots, **/** focuses search, **R** cycles rarity, **G** cycles discipline, **C** toggles owned-only, and **Escape** returns. When editing search or a dropdown, Enter or Escape returns to catalog navigation. Press **Enter** from the lobby to play. Open **Equip Towers** to choose a replacement slot, then search or filter the armory by rarity, discipline or ownership. Match cash buys towers and upgrades. Permanent **coins** unlock tower types in each player's armory. Both players start with 250 coins and the Scout, Cannon, Freezer, Tesla and Farm unlocked. Completing waves earns more coins. The roster has 108 designs: the original 12 plus 96 across burst fire, multishot, ricochets, venom, cryo, seismic, lasers, gravity, traps, squadrons, support, industry, curses, execution, orbital and siege disciplines. Six rarities culminate in 16 mythics, including Singularity, Dragon Roost, Seraph, Orrery and Titan Forge. Unlocks are direct coin purchases.
 
 Every tower now has **six levels**, from Deployed to Mastery. Damage progresses from 1× to 1.65×, 3.2×, 5.2×, 9× and 16× base damage, with faster fire, longer range and larger upgrade costs. Specialist upgrades add mechanics such as a second firing lane, extra bounces, wider explosions, longer poison or additional drones. Each player's inspector previews the next upgrade's cost, stats, miniature model and mechanic before you pay. Tower silhouettes retain the existing style, with added armor struts, tier details, vents, firing flashes and mastery accents.
 
@@ -68,9 +68,9 @@ Choose a game mode as well as Relaxed, Standard or Veteran difficulty:
 | Boss Siege | 12 waves with elite escorts and a boss every second wave.                                  |
 | Endurance  | Unlimited waves with increasing difficulty.                                                |
 
-Enemies include runners, armored vehicles, shield carriers, medics, splitters, disruptors and aircraft. Eight bosses have distinct mechanical designs, health phases and warned abilities. The original Overlord, Rust Colossus, Storm Carrier and Crystal Brood are joined by Iron Bastion, Frost Sentinel, Dune Leviathan and Ember Regent. Boss encounters vary by seed. Skills include shielding escorts, a disruption stomp, drone or crystal summons, fortification, a temporary cold-front fire-rate penalty, a short invulnerable burrow and targeted burning zones. Support cleansing protects nearby towers from disruptions and status effects. Boss skills have warning rings and cooldowns, and summons grant no farming cash.
+Enemies include runners, armored vehicles, shield carriers, medics, splitters, disruptors and aircraft. Eight bosses have distinct mechanical designs, health phases and warned abilities. The original Overlord, Rust Colossus, Storm Carrier and Crystal Brood are joined by Iron Bastion, Frost Sentinel, Dune Leviathan and Ember Regent. Boss encounters vary by seed. Skills include shielding escorts, a disruption stomp, drone or crystal summons, fortification, a temporary cold-front fire-rate penalty, a short invulnerable burrow and targeted burning zones. Support cleansing protects nearby towers from disruptions and status effects. Boss skills have warning rings and cooldowns, and summons grant no farming cash. Bosses also aim and fire visible volleys at nearby towers: shells, plasma, electric arcs, crystal shards, frost and fire. Their marked impact zones briefly disrupt or slow unprotected towers. A volley targets one tower in phase one and two in phase two; faster phase-two attacks still leave time between volleys. Shells, elemental trails, impact sparks and explosion flashes distinguish tower and boss shots.
 
-Bosses change behavior as their health drops. Poison, burns, armor stripping, curses, freezing, knockback, traps, bounties and support effects change how towers interact. Bosses resist displacement, executions and long stuns. Preparation is manual by default; optional automatic waves leave 18 seconds between clears, or 10 seconds in Rush. Winning a finite mode also lets you continue into endless waves.
+Bosses change behavior as their health drops. Poison, burns, armor stripping, curses, freezing, knockback, traps, bounties and support effects change how towers interact. Bosses resist displacement, executions and long stuns. Large cyan arrows move along every enemy route during preparation and disappear when a wave starts. Enemies face their actual direction of travel through corners. The minimap has been removed. Preparation is manual by default; optional automatic waves leave 18 seconds between clears, or 10 seconds in Rush. Winning a finite mode also lets you continue into endless waves.
 
 Runs save locally when paused, between waves, when leaving the page, and through **Save & Return to Menu**. Continue restores the map, towers, wallets, enemies, projectiles and cooldowns. Coins and each player's equipped loadout are also saved. Browser storage must be available for saving; gameplay itself does not require storage.
 

@@ -136,7 +136,7 @@
       id: "scout",
       name: "Scout",
       tag: "RAPID FIRE",
-      price: 150,
+      price: 140,
       unlock: 0,
       damage: 8,
       rate: 0.6,
@@ -942,6 +942,17 @@
   function freshProfile() {
     return { coins: 250, unlocked: [...STARTERS], loadout: [...STARTERS] };
   }
+  function routeMarkers(game) {
+    if (game.phase !== "build") return [];
+    const markers = [],
+      spacing = CELL * 3,
+      offset = (game.time * 105) % spacing;
+    game.arena.paths.forEach((path, lane) => {
+      for (let progress = offset; progress < path.total; progress += spacing)
+        markers.push({ ...position(game.arena, lane, progress), lane });
+    });
+    return markers;
+  }
   class Game {
     constructor({
       count = 2,
@@ -969,6 +980,7 @@
           : null;
       this.speed = [1, 2, 3].includes(speed) ? speed : 1;
       this.bossHazards = [];
+      this.bossShots = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
       this.mode = MODES[mode] ? mode : "defense";
@@ -1485,6 +1497,10 @@
         e.skillWarnUntil = 0;
         e.skillTargets = [];
         e.burrowUntil = 0;
+        e.attackAt = this.time + 5;
+        e.attackWarnUntil = 0;
+        e.attackTargets = [];
+        e.lastShotAt = -10;
         if (bossType === 2) e.air = true;
       }
       if (kind === "air") e.air = true;
@@ -1624,6 +1640,7 @@
       Object.assign(e, position(this.arena, e.lane, e.progress));
       e.px = e.x;
       e.py = e.y;
+      e.previousAngle = e.angle;
     }
     applyTrait(t, e, s, mult = 1) {
       if (!e || e.dead) return;
@@ -2404,12 +2421,108 @@
       });
       return { ok: true };
     }
+    bossAttack(e) {
+      if (e.burrowUntil > this.time) {
+        e.attackWarnUntil = 0;
+        e.attackTargets = [];
+        e.attackAt = Math.max(e.attackAt || 0, this.time + 1.5);
+        return;
+      }
+      e.attackAt ??= this.time + 5;
+      if (e.attackWarnUntil && e.attackWarnUntil <= this.time) {
+        const targets = (e.attackTargets || [])
+          .map((id) => this.towers.find((t) => t.id === id))
+          .filter(Boolean);
+        for (const [i, t] of targets.entries()) {
+          if (this.bossShots.length >= 64) break;
+          const form =
+            [
+              "plasma",
+              "shell",
+              "arc",
+              "crystal",
+              "shell",
+              "frost",
+              "quake",
+              "fire",
+            ][e.bossType] || "shell";
+          this.bossShots.push({
+            id: ++this.serial,
+            boss: e.id,
+            form,
+            color: BOSSES[e.bossType]?.color || "#e4ae82",
+            fromX: e.x,
+            fromY: e.y,
+            toX: t.x,
+            toY: t.y,
+            born: this.time + i * 0.1,
+            at: this.time + 0.65 + i * 0.1,
+            r: CELL * (form === "shell" || form === "quake" ? 0.85 : 0.55),
+          });
+          e.attackAngle = Math.atan2(t.y - e.y, t.x - e.x);
+        }
+        if (targets.length) {
+          e.lastShotAt = this.time;
+          this.emit("bossfire", {
+            x: e.x,
+            y: e.y,
+            color: BOSSES[e.bossType]?.color,
+            angle: e.attackAngle,
+          });
+        }
+        e.attackWarnUntil = 0;
+        e.attackTargets = [];
+      }
+      if (!e.attackWarnUntil && e.attackAt <= this.time) {
+        const targets = this.towers
+          .filter((t) => !this.protected(t) && dist(e, t) < CELL * 6)
+          .sort((a, b) => dist(a, e) - dist(b, e))
+          .slice(0, e.phase === 2 ? 2 : 1);
+        e.attackAt =
+          this.time + (targets.length ? (e.phase === 2 ? 10 : 13) : 2);
+        if (targets.length) {
+          e.attackWarnUntil = this.time + 1.1;
+          e.attackTargets = targets.map((t) => t.id);
+          e.attackAngle = Math.atan2(targets[0].y - e.y, targets[0].x - e.x);
+        }
+      }
+    }
+    updateBossShots() {
+      for (const s of this.bossShots)
+        if (s.at <= this.time && !s.done) {
+          for (const t of this.towers)
+            if (dist(t, { x: s.toX, y: s.toY }) < s.r && !this.protected(t)) {
+              if (s.form === "frost" || s.form === "crystal")
+                t.chilledUntil = Math.max(t.chilledUntil || 0, this.time + 3);
+              else if (s.form === "fire")
+                t.scorchedUntil = Math.max(t.scorchedUntil || 0, this.time + 3);
+              else
+                t.stunUntil = Math.max(
+                  t.stunUntil,
+                  this.time + (s.form === "arc" ? 0.55 : 0.8),
+                );
+            }
+          this.emit("bossimpact", {
+            x: s.toX,
+            y: s.toY,
+            r: s.r,
+            color: s.color,
+            form: s.form,
+          });
+          s.done = true;
+        }
+      this.bossShots = this.bossShots.filter((s) => !s.done);
+    }
     updateBoss(e) {
       if (e.silencedUntil > this.time) {
         e.skillWarnUntil = 0;
         e.skillTargets = [];
+        e.attackWarnUntil = 0;
+        e.attackTargets = [];
+        e.attackAt = this.time + 3;
         return;
       }
+      this.bossAttack(e);
       e.skillAt ??= this.time + 7;
       if (e.skillWarnUntil && e.skillWarnUntil <= this.time) {
         const d = BOSSES[e.bossType] || BOSSES[0],
@@ -2511,6 +2624,7 @@
     updateEnemy(e, dt) {
       e.px = e.x;
       e.py = e.y;
+      e.previousAngle = e.angle;
       if (e.burnUntil > this.time) this.hit(e, e.burn * dt, e.burnOwner);
       if (e.dead) return;
       if (e.kind === "boss" && e.hp < e.maxHp * 0.5 && e.phase === 1) {
@@ -2598,11 +2712,7 @@
       const p = position(this.arena, e.lane, e.progress);
       e.x = p.x;
       e.y = p.y;
-      const delta = Math.atan2(
-        Math.sin(p.angle - e.angle),
-        Math.cos(p.angle - e.angle),
-      );
-      e.angle += delta * (1 - Math.exp(-10 * dt));
+      e.angle = p.angle;
     }
     income(t) {
       const d = DEF[t.kind];
@@ -2648,6 +2758,7 @@
       this.shots = [];
       this.fields = [];
       this.bossHazards = [];
+      this.bossShots = [];
       if (this.wave % 5 === 0)
         this.baseHp = Math.min(this.baseMax, this.baseHp + 8);
     }
@@ -2733,6 +2844,13 @@
                 )
               : this.enemies.filter((e) => e.id === s.target && !e.dead);
             for (const e of victims) this.applyTrait(t, e, stats);
+            if (!s.splash)
+              this.emit("impact", {
+                x: s.toX,
+                y: s.toY,
+                color: s.color,
+                family: s.family || s.kind,
+              });
             if (s.splash)
               this.emit("blast", {
                 x: s.toX,
@@ -2748,6 +2866,12 @@
             );
             if (target) {
               this.hit(target, s.damage, s.owner, s.pierce);
+              this.emit("impact", {
+                x: target.x,
+                y: target.y,
+                color: DEF[s.kind]?.color || "#eed39b",
+                family: s.kind,
+              });
               if (s.kind === "freezer") {
                 this.slowEnemy(target, s.slow, 1.8);
                 if (s.level >= 3)
@@ -2807,6 +2931,7 @@
         }
       }
       this.fields = this.fields.filter((f) => f.until > this.time).slice(-36);
+      this.updateBossShots();
       this.bossHazards = this.bossHazards.filter((h) => h.until > this.time);
       for (const h of this.bossHazards)
         for (const t of this.towers)
@@ -2895,6 +3020,7 @@
     chooseLayout,
     BOSSES,
     bossFor,
+    routeMarkers,
     TOWERS,
     DEF,
     STARTERS,

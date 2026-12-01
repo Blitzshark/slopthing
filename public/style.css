@@ -746,17 +746,6 @@ h1 .dot {
   margin: 12px 0 0;
   min-height: 12px;
 }
-#minimap {
-  position: absolute;
-  right: 22px;
-  bottom: 204px;
-  width: 215px;
-  height: 135px;
-  border-radius: 7px;
-  border: 1px solid #9cb5b644;
-  background: #142d3cec;
-  opacity: 0.95;
-}
 #wave-action {
   position: absolute;
   left: 50%;
@@ -1186,11 +1175,6 @@ h1 .dot {
   :is(#ability-desc, #ability-desc-p2) {
     font-size: 7px;
   }
-  #minimap {
-    width: 170px;
-    height: 107px;
-    bottom: 198px;
-  }
   #wave-action {
     bottom: 198px;
   }
@@ -1239,11 +1223,6 @@ h1 .dot {
   :is(#tower-tools, #tower-tools-p2) button {
     font-size: 5px;
     padding: 7px 4px;
-  }
-  #minimap {
-    width: 165px;
-    height: 104px;
-    right: 16px;
   }
   .wallet {
     left: 16px;
@@ -1364,9 +1343,6 @@ h1 .dot {
   }
   .tower-inspector .primary > span {
     font-size: 8px;
-  }
-  #minimap {
-    display: none;
   }
   #hotbars {
     bottom: 50px;
@@ -1834,16 +1810,6 @@ h1 {
   top: 350px;
   max-height: calc(100vh - 530px);
 }
-#minimap {
-  right: auto;
-  left: 22px;
-  bottom: 183px;
-  width: 170px;
-  height: 106px;
-}
-#hud.has-abilities #minimap {
-  display: block;
-}
 .tower-inspector p {
   font-size: 10px;
   line-height: 1.6;
@@ -2077,17 +2043,6 @@ h1 {
   right: 22px;
   left: auto;
 }
-#hud.two-player #minimap {
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  width: 132px;
-  height: 83px;
-  bottom: 175px;
-}
-#hud.preparing.two-player #minimap {
-  display: none;
-}
 #speed-controls {
   position: absolute;
   left: 82px;
@@ -2199,4 +2154,24 @@ h1 {
 .tower-inspector.compact :is(#upgrade-preview, #upgrade-preview-p2) small {
   font-size: 8px;
   line-height: 1.4;
+}
+
+.armory-key-guide {
+  font-size: 9px;
+  line-height: 2.3;
+  color: #a7c1c7;
+  border-top: 1px solid #56717a66;
+  padding: 12px 0;
+  margin: 0 0 12px;
+}
+.armory-key-guide kbd {
+  font-size: 8px;
+  margin: 0 3px;
+  padding: 3px 5px;
+}
+.catalog-card.keyboard-selected {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+  border-color: #d6bc86;
+  box-shadow: 0 0 0 4px #d6bc8612;
 }

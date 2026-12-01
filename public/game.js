@@ -84,6 +84,8 @@
     sellHold = [null, null],
     armoryPlayer = 0,
     armorySlot = 4,
+    armoryFocus = 0,
+    armoryList = [],
     effects = [],
     notices = [],
     previous = performance.now(),
@@ -462,6 +464,7 @@
   $("credits-close").onclick = () => ($("credits").hidden = true);
   function showArmory() {
     $("armory").hidden = false;
+    armoryFocus = 0;
     armoryKey = "";
     armory();
   }
@@ -483,6 +486,8 @@
   function armory() {
     const p = prefs.profiles[armoryPlayer],
       key =
+        armoryFocus +
+        ":" +
         armoryPlayer +
         ":" +
         armorySlot +
@@ -523,7 +528,7 @@
       icon.height = 50;
       towerIcon(icon, kind);
       name.textContent = DEF[kind].name;
-      num.textContent = "SLOT " + (i + 1);
+      num.textContent = "SLOT " + (i + 1) + " · LV 1";
       name.append(num);
       b.append(icon, name);
       b.onclick = () => {
@@ -556,6 +561,8 @@
       " TOWERS · " +
       p.unlocked.length +
       " OWNED · SELECT A SLOT ABOVE TO REPLACE IT";
+    armoryList = filtered;
+    armoryFocus = clamp(armoryFocus, 0, Math.max(0, filtered.length - 1));
     for (const d of filtered) {
       const unlocked = p.unlocked.includes(d.id),
         equipped = p.loadout.includes(d.id),
@@ -572,16 +579,25 @@
         "catalog-card" +
         (!unlocked ? " locked" : "") +
         (equipped ? " equipped" : "");
+      card.classList.toggle(
+        "keyboard-selected",
+        filtered.indexOf(d) === armoryFocus,
+      );
+      card.setAttribute(
+        "aria-selected",
+        String(filtered.indexOf(d) === armoryFocus),
+      );
       card.dataset.kind = d.id;
+      card.dataset.startLevel = "1";
       card.dataset.rarity = d.rarity;
       card.style.setProperty("--tower-color", d.color);
       head.className = "catalog-head";
       icon.width = 64;
       icon.height = 64;
-      towerIcon(icon, d.id, 2);
+      towerIcon(icon, d.id, 1);
       name.textContent = d.name;
       tag.textContent =
-        d.rarity.toUpperCase() + " · " + d.tag + " · " + money(d.price);
+        d.rarity.toUpperCase() + " · BASE LV 1 · " + money(d.price);
       copy.append(name, tag);
       head.append(icon, copy);
       desc.textContent = d.desc;
@@ -623,6 +639,7 @@
     "owned-filter",
   ])
     $(id).addEventListener(id === "tower-search" ? "input" : "change", () => {
+      armoryFocus = 0;
       armoryKey = "";
       armory();
     });
@@ -825,7 +842,134 @@
         priority: "NumpadDecimal",
       },
     ];
+  function armoryKeyboard(e) {
+    const focused = document.activeElement;
+    if (focused?.matches("input,select")) {
+      if (e.code === "Enter") {
+        e.preventDefault();
+        focused.blur();
+      } else if (e.code === "Escape") {
+        e.preventDefault();
+        focused.blur();
+      } else return;
+      return;
+    }
+    const columns = Math.max(
+      1,
+      getComputedStyle($("tower-catalog")).gridTemplateColumns.split(" ")
+        .length,
+    );
+    const directions = {
+      KeyA: -1,
+      ArrowLeft: -1,
+      KeyD: 1,
+      ArrowRight: 1,
+      KeyW: -columns,
+      ArrowUp: -columns,
+      KeyS: columns,
+      ArrowDown: columns,
+      PageDown: columns * 3,
+      PageUp: -columns * 3,
+    };
+    if (Object.hasOwn(directions, e.code)) {
+      e.preventDefault();
+      armoryFocus = clamp(
+        armoryFocus + directions[e.code],
+        0,
+        Math.max(0, armoryList.length - 1),
+      );
+    } else if (e.code === "Home" || e.code === "End") {
+      e.preventDefault();
+      armoryFocus = e.code === "Home" ? 0 : Math.max(0, armoryList.length - 1);
+    } else if (e.code === "KeyQ") {
+      e.preventDefault();
+      if (e.repeat) return;
+      armoryPlayer = 1 - armoryPlayer;
+    } else if (/^Digit[0-9]$/.test(e.code)) {
+      e.preventDefault();
+      const n = +e.code.at(-1);
+      armoryPlayer = n >= 1 && n <= 5 ? 0 : 1;
+      armorySlot = armoryPlayer === 0 ? n - 1 : n === 0 ? 4 : n - 6;
+    } else if (e.code === "Tab") {
+      e.preventDefault();
+      armorySlot = (armorySlot + (e.shiftKey ? -1 : 1) + 5) % 5;
+    } else if (e.code === "KeyE" || e.code === "Enter") {
+      e.preventDefault();
+      if (e.repeat) return;
+      const card = $("tower-catalog").children[armoryFocus];
+      const button = card?.querySelector("button");
+      if (button && !button.disabled) button.click();
+      else if (button)
+        toast(
+          button.textContent === "EQUIPPED"
+            ? "This base tower is already equipped."
+            : "Not enough coins to unlock this tower.",
+        );
+      return;
+    } else if (e.code === "Slash") {
+      e.preventDefault();
+      $("tower-search").focus();
+      return;
+    } else if (e.code === "KeyC") {
+      e.preventDefault();
+      if (e.repeat) return;
+      $("owned-filter").checked = !$("owned-filter").checked;
+      armoryFocus = 0;
+    } else if (e.code === "KeyR") {
+      e.preventDefault();
+      if (e.repeat) return;
+      const select = $("rarity-filter");
+      select.selectedIndex = (select.selectedIndex + 1) % select.options.length;
+      armoryFocus = 0;
+    } else if (e.code === "KeyG") {
+      e.preventDefault();
+      if (e.repeat) return;
+      const select = $("role-filter");
+      select.selectedIndex = (select.selectedIndex + 1) % select.options.length;
+      armoryFocus = 0;
+    } else if (e.code === "Escape") {
+      e.preventDefault();
+      $("armory-close").click();
+      return;
+    } else return;
+    armoryKey = "";
+    armory();
+    $("tower-catalog").children[armoryFocus]?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }
   window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$("armory").hidden) {
+      armoryKeyboard(e);
+      return;
+    }
+    if (
+      !inGame &&
+      $("menu").hidden === false &&
+      !document.activeElement?.matches("input,select")
+    ) {
+      if (e.code === "KeyB" || e.code === "KeyN") {
+        e.preventDefault();
+        armoryPlayer = e.code === "KeyN" ? 1 : 0;
+        showArmory();
+        return;
+      }
+      if (
+        (e.code === "Enter" || e.code === "Space") &&
+        !["BUTTON", "A"].includes(document.activeElement?.tagName)
+      ) {
+        e.preventDefault();
+        if (!e.repeat) start();
+        return;
+      }
+    }
+    if (e.code === "KeyP" && inGame && paused && $("settings").hidden) {
+      e.preventDefault();
+      pause();
+      return;
+    }
     if (e.code === "Escape") {
       e.preventDefault();
       if (!$("credits").hidden) {
@@ -856,6 +1000,7 @@
       e.code === "KeyP" ||
       e.code === "BracketLeft" ||
       e.code === "BracketRight" ||
+      e.code === "Period" ||
       MOVE.some((m) => Object.values(m).includes(e.code)) ||
       ACTIONS.some((a) => Object.values(a).includes(e.code)) ||
       /^Digit[0-9]$|^Numpad[1-5]$/.test(e.code);
@@ -873,6 +1018,10 @@
     }
     if (e.code === "Space") {
       if (game.phase === "build") $("start-wave").click();
+      return;
+    }
+    if (e.code === "Period" && game.count === 2) {
+      action(1, "priority");
       return;
     }
     for (let id = 0; id < game.count; id++) {
@@ -990,21 +1139,6 @@
     },
     { passive: false },
   );
-  $("minimap").onpointerdown = (e) => {
-    if (!game || paused) return;
-    const rect = $("minimap").getBoundingClientRect(),
-      m = game.arena,
-      s = Math.min(240 / m.w, 150 / m.h),
-      x = ((e.clientX - rect.left) / rect.width) * 240,
-      y = ((e.clientY - rect.top) / rect.height) * 150;
-    game.setCursor(
-      active,
-      Math.floor((x - (240 - m.w * s) / 2) / s / C),
-      Math.floor((y - (150 - m.h * s) / 2) / s / C),
-    );
-    inspectKey = "";
-    ui();
-  };
   function buildHotbars() {
     const root = $("hotbars");
     root.classList.toggle("solo", game.count === 1);
@@ -1213,8 +1347,10 @@
           t.level >= 6 ||
           !game.canControl(id, t) ||
           game.balance(id) < game.upgradeCost(t);
-        $("priority").textContent = "TARGET: " + t.priority.toUpperCase();
-        $("sell").textContent = "SELL · " + money(t.spent * 0.7);
+        $("priority").textContent =
+          (id ? ". · " : "T · ") + "TARGET: " + t.priority.toUpperCase();
+        $("sell").textContent =
+          (id ? "HOLD ⌫" : "HOLD X") + " · SELL " + money(t.spent * 0.7);
         $("sell").disabled = t.owner !== id;
         $("priority").disabled = !game.canControl(id, t);
         $("placement-reason").textContent = !game.canControl(id, t)
@@ -1351,7 +1487,9 @@
         b.skillWarnUntil > game.time
           ? "CHARGING · " +
             (BOSSES[b.bossType]?.skill || "ATTACK").toUpperCase()
-          : "PHASE " + b.phase;
+          : b.attackWarnUntil > game.time
+            ? "AIMING · VOLLEY"
+            : "PHASE " + b.phase;
       $("boss-panel").title = BOSSES[b.bossType]?.skill || b.name;
       $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
     }
@@ -1440,6 +1578,9 @@
           "ability",
           "bossphase",
           "bossstrike",
+          "bossimpact",
+          "bossfire",
+          "impact",
           "bosswarn",
         ].includes(e.type)
       )
@@ -1475,6 +1616,37 @@
     const t = clamp((now - e.born) / e.life, 0, 1);
     ctx.save();
     ctx.globalAlpha = 1 - t;
+    if (e.type === "impact" || e.type === "bossimpact") {
+      const color = e.color || "#efd19c",
+        cold = ["cryo", "freezer", "frost", "crystal"].includes(
+          e.family || e.form,
+        ),
+        size = e.type === "bossimpact" ? e.r || 32 : cold ? 20 : 15;
+      ctx.translate(e.x, e.y);
+      const radius = 3 + t * size;
+      if (!$("low-effects").checked) {
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 1.6);
+        glow.addColorStop(0, color + "55");
+        glow.addColorStop(1, color + "00");
+        ctx.fillStyle = glow;
+        ctx.fillRect(-radius * 1.6, -radius * 1.6, radius * 3.2, radius * 3.2);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = cold ? 1.5 : 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      const n = $("low-effects").checked ? 3 : 6;
+      for (let i = 0; i < n; i++) {
+        const a = (i * Math.PI * 2) / n + e.id;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * radius * 0.45, Math.sin(a) * radius * 0.45);
+        ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     if (e.type === "signature" || e.type === "pulse") {
       root.GridArt.signature(ctx, e, t, $("low-effects").checked);
       ctx.restore();
@@ -1553,8 +1725,24 @@
       ctx.arc(e.x, e.y, radius, 0, Math.PI * 2);
       ctx.stroke();
       if (e.type === "blast") {
-        ctx.fillStyle = "#ecc28f1a";
+        const glow = ctx.createRadialGradient(
+          e.x,
+          e.y,
+          0,
+          e.x,
+          e.y,
+          Math.max(1, radius),
+        );
+        glow.addColorStop(0, "#fff1ca88");
+        glow.addColorStop(0.35, color + "55");
+        glow.addColorStop(1, color + "00");
+        ctx.fillStyle = glow;
         ctx.fill();
+        ctx.strokeStyle = "#e5cba688";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, radius * 1.12, 0, Math.PI * 2);
+        ctx.stroke();
       }
       if (
         (e.type === "destroy" || e.type === "blast") &&
@@ -1593,42 +1781,6 @@
       cy: (h - 180 + 110) / 2,
       usableH: h - 110 - 180,
     };
-  }
-  function mini(g) {
-    const c = $("minimap").getContext("2d"),
-      m = g.arena,
-      s = Math.min(240 / m.w, 150 / m.h),
-      ox = (240 - m.w * s) / 2,
-      oy = (150 - m.h * s) / 2;
-    art.preview($("minimap"), g.arena);
-    c.save();
-    c.translate(ox, oy);
-    c.scale(s, s);
-    for (const t of g.towers) {
-      c.fillStyle = g.players[t.owner].color;
-      c.fillRect(t.x - 12, t.y - 12, 24, 24);
-    }
-    for (const e of g.enemies) {
-      c.fillStyle = e.kind === "boss" ? "#ebbb8c" : "#a25651";
-      c.beginPath();
-      c.arc(e.x, e.y, e.kind === "boss" ? 18 : 9, 0, Math.PI * 2);
-      c.fill();
-    }
-    for (const p of g.players) {
-      c.strokeStyle = p.color;
-      c.lineWidth = 5;
-      c.strokeRect(p.c * C, p.r * C, C, C);
-    }
-    const v = viewport();
-    c.strokeStyle = "#e4ecde88";
-    c.lineWidth = 3;
-    c.strokeRect(
-      camera.x - v.usableW / camera.z / 2,
-      camera.y - v.usableH / camera.z / 2,
-      v.usableW / camera.z,
-      v.usableH / camera.z,
-    );
-    c.restore();
   }
   function demoGame() {
     const g = new Game({
@@ -1740,6 +1892,7 @@
     ctx.translate(-camera.x, -camera.y);
     art.floor(g.arena);
     art.decor(g);
+    art.pathIndicators(g);
     art.base(g, g.time);
     if (inGame)
       for (const p of players) {
@@ -1778,6 +1931,7 @@
       art.enemy(e, g, alpha);
     art.shots(g);
     art.bossHazards(g);
+    art.bossProjectiles(g);
     if (inGame)
       for (const p of players) art.cursor(p, g, alpha, p.id === active);
     effects = effects.filter((e) => now - e.born < e.life);
@@ -1786,7 +1940,6 @@
     if (inGame) {
       if (now - lastUI > 100) {
         ui();
-        mini(game);
         lastUI = now;
       }
       notices = notices.filter((n) => n.until > now);

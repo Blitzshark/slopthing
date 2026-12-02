@@ -681,6 +681,7 @@
     angle = -Math.PI / 2,
     time = 0,
     recoil = 0,
+    state = null,
   ) {
     const d = DEF[kind];
     g.save();
@@ -702,7 +703,17 @@
       for (const side of [-1, 1]) g.fillRect(side * 21 - 2, -9, 4, 18);
     }
     sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
-    if (d.family === "arsenal") arsenal(g, d, level, angle, time);
+    const detailed = root.GridHardware.tower(
+      g,
+      d,
+      level,
+      angle,
+      time,
+      recoil,
+      state,
+    );
+    if (detailed) {
+    } else if (d.family === "arsenal") arsenal(g, d, level, angle, time);
     else if (d.trait) specialist(g, d, level, angle, time);
     else if (kind === "mortar") mortar(g, d, level, angle, recoil);
     else if (kind === "farm") {
@@ -746,20 +757,17 @@
         d.gun,
         0,
         -2,
-        kind === "railgun" || kind === "sniper" ? 43 : 37,
-        kind === "railgun" ? 47 : 37,
+        kind === "sniper" ? 43 : 37,
+        37,
         angle + Math.PI / 2,
       );
-      if (
-        level >= 3 &&
-        ["scout", "cannon", "sniper", "railgun", "flame"].includes(kind)
-      ) {
+      if (level >= 3 && ["scout", "cannon", "sniper", "flame"].includes(kind)) {
         g.save();
         g.rotate(angle + Math.PI / 2);
         const n = kind === "scout" ? (level >= 6 ? 3 : 2) : 1;
         for (let i = 0; i < n; i++) {
           const xx = (i - (n - 1) / 2) * 10,
-            len = kind === "sniper" || kind === "railgun" ? 37 : 24;
+            len = kind === "sniper" ? 37 : 24;
           g.fillStyle = "#29404a";
           round(g, xx - 3, -len, 6, len, 2);
           g.fill();
@@ -785,7 +793,7 @@
         g.stroke();
       }
     }
-    if (level >= 2) {
+    if (!detailed && level >= 2) {
       g.fillStyle = "#28434e";
       g.strokeStyle = "#9fb5b55a";
       g.lineWidth = 1;
@@ -798,7 +806,7 @@
         g.fillStyle = "#28434e";
       }
     }
-    if (level >= 4) {
+    if (!detailed && level >= 4) {
       for (const side of [-1, 1]) {
         g.fillStyle = "#6f898c";
         g.strokeStyle = "#bfd0c2";
@@ -815,7 +823,7 @@
         g.fillRect(side * 23 - 2, 12, 4, 3);
       }
     }
-    if (level >= 5) {
+    if (!detailed && level >= 5) {
       g.fillStyle = "#243e4a";
       round(g, -12, 12, 24, 10, 3);
       g.fill();
@@ -826,7 +834,7 @@
       g.fillStyle = "#c6d3c3";
       g.fillRect(18, -23, 6, 5);
     }
-    if (level === 6) {
+    if (!detailed && level === 6) {
       g.strokeStyle = d.color;
       g.lineWidth = 1.5;
       g.beginPath();
@@ -840,7 +848,7 @@
       g.fillStyle = d.color;
       g.fillRect(-16 + i * 6, 21, 4, 3);
     }
-    if (level >= 3) {
+    if (!detailed && level >= 3) {
       g.strokeStyle = d.color + "aa";
       g.lineWidth = 1.5;
       g.beginPath();
@@ -858,7 +866,8 @@
     create(g) {
       const floors = new WeakMap(),
         decorations = new WeakMap(),
-        towerFrames = new WeakMap();
+        towerFrames = new WeakMap(),
+        deviceFrames = new WeakMap();
       function floor(index) {
         const m = typeof index === "object" ? index : MAPS[index];
         let cached = floors.get(m);
@@ -1488,7 +1497,19 @@
       function tower(t, game) {
         // Cache detailed tower bodies independently of the 60 Hz simulation,
         // projectiles and screen movement. Angles invalidate immediately.
-        const frame = Math.floor(game.time * 30),
+        const d = DEF[t.kind],
+          animated =
+            t.kind === "drone" ||
+            t.kind === "ember-kiln" ||
+            t.kind === "tesla" ||
+            d.trait === "clock" ||
+            ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
+              d.family,
+            ),
+          frame =
+            animated || (t.recoilUntil > game.time && t.kind !== "flame")
+              ? Math.floor(game.time * 24)
+              : 0,
           key =
             t.kind +
             ":" +
@@ -1520,6 +1541,7 @@
             t.angle,
             game.time,
             clamp(((t.recoilUntil || 0) - game.time) / 0.2, 0, 1),
+            t,
           );
           cached.key = key;
         }
@@ -1555,7 +1577,10 @@
           }
           g.restore();
         }
-        if (t.kind !== "mortar" && t.recoilUntil > game.time) {
+        if (
+          !["mortar", "flame", "drone", "warden"].includes(t.kind) &&
+          t.recoilUntil > game.time
+        ) {
           g.save();
           g.translate(t.x, t.y);
           g.rotate(t.angle);
@@ -1924,7 +1949,7 @@
           }
         }
       }
-      function shots(game) {
+      function shots(game, low = false) {
         for (const s of game.shots) {
           if (game.time < s.born) continue;
           const f = clamp((game.time - s.born) / (s.at - s.born), 0, 1),
@@ -1987,7 +2012,20 @@
             g.lineTo(-i * 8, 0);
             g.stroke();
           }
-          if (s.piercingBolt) {
+          if (s.family === "clock") {
+            g.fillStyle = s.clockRewind ? "#e0d7ab" : "#bac7af";
+            g.beginPath();
+            g.arc(0, 0, s.clockRewind ? 8 : 6, 0, TAU);
+            g.fill();
+            g.strokeStyle = "#3b5962";
+            g.lineWidth = 1;
+            g.stroke();
+            g.beginPath();
+            g.moveTo(0, -4);
+            g.lineTo(0, 0);
+            g.lineTo(3, 2);
+            g.stroke();
+          } else if (s.piercingBolt) {
             g.fillStyle = "#786548";
             g.fillRect(-24, -1.5, 28, 3);
             g.fillStyle = "#d4dfce";
@@ -2079,7 +2117,7 @@
             g.beginPath();
             g.arc(-3, -2, 1.8, 0, TAU);
             g.fill();
-          } else if (s.kind === "mortar") {
+          } else if (s.kind === "mortar" || s.vehicleShell === "tank") {
             g.fillStyle = "#4d6259";
             g.beginPath();
             g.ellipse(1, 0, 10, 5, 0, 0, TAU);
@@ -2148,18 +2186,7 @@
             continue;
           }
           if (f.form === "cinder") {
-            for (let i = 0; i < 7; i++) {
-              const a = i * 2.4,
-                r = f.r * (0.2 + (i % 3) * 0.23),
-                x = f.x + Math.cos(a) * r,
-                y = f.y + Math.sin(a) * r;
-              g.fillStyle = i % 2 ? "#efbc79" : "#bc794c";
-              g.globalAlpha = 0.6 + 0.2 * Math.sin(game.time * 7 + i);
-              g.beginPath();
-              g.ellipse(x, y, 3, 2, 0, 0, TAU);
-              g.fill();
-            }
-            g.globalAlpha = 1;
+            root.GridHardware.firebed(g, f, game.time, low);
             continue;
           }
           for (let i = 0; i < 4; i++) {
@@ -2212,29 +2239,41 @@
             g.arc(0, 0, 3, 0, TAU);
             g.fill();
           } else {
-            g.rotate(p.angle);
-            g.fillStyle = "#293e46";
-            for (const side of [-1, 1])
-              for (const xx of [-10, 9]) {
-                round(g, xx - 4, side * 9 - 3, 8, 6, 2);
-                g.fill();
-              }
-            g.fillStyle = p.level >= 4 ? "#a3b5a0" : "#7c9680";
-            round(g, -16, -9, 32, 18, 4);
-            g.fill();
-            g.strokeStyle = "#d0d3b6";
-            g.lineWidth = 1;
-            g.stroke();
-            g.fillStyle = "#334e5a";
-            g.fillRect(3, -6, 6, 12);
-            g.fillStyle = "#d2d7b5";
-            g.fillRect(12, -6, 3, 3);
-            g.fillRect(12, 3, 3, 3);
-            g.fillStyle = "#4c6970";
-            round(g, -8, -6, 12, 12, 3);
-            g.fill();
-            g.fillStyle = "#d3dbbf";
-            g.fillRect(-1, -2, 15, 4);
+            const type = p.vehicle || "jeep",
+              turret = p.turretAngle ?? p.angle,
+              recoil = clamp(((p.recoilUntil || 0) - game.time) / 0.2, 0, 1),
+              key =
+                type +
+                ":" +
+                p.angle +
+                ":" +
+                Math.round((turret * 64) / TAU) +
+                ":" +
+                Math.round(recoil * 4);
+            let cached = deviceFrames.get(p);
+            if (!cached) {
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = 128;
+              cached = { canvas, key: null };
+              deviceFrames.set(p, cached);
+            }
+            if (cached.key !== key) {
+              const c = cached.canvas.getContext("2d");
+              c.clearRect(0, 0, 128, 128);
+              c.save();
+              c.translate(64, 64);
+              root.GridHardware.vehicle(
+                c,
+                type,
+                p.angle,
+                turret,
+                game.time,
+                recoil,
+              );
+              c.restore();
+              cached.key = key;
+            }
+            g.drawImage(cached.canvas, -64, -64);
           }
           g.restore();
           if (p.form === "patrol" && p.hp < p.maxHp) {

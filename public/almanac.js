@@ -26,9 +26,28 @@
         level === this.level
       )
         return false;
+      const g = this.game,
+        t = this.tower,
+        oldInterval = this.stats.rate || 1,
+        remaining = clamp((t.fireAt - g.time) / oldInterval, 0, 1),
+        wasUnlocked = g.abilityUnlocked(t);
       this.level = level;
-      this.restart();
+      t.level = level;
+      t.upgradeAt = g.time;
+      if (!g.abilityUnlocked(t)) t.activeUntil = 0;
+      t.fireAt = g.time + remaining * (this.stats.rate || 0);
+      if (!wasUnlocked && g.abilityUnlocked(t)) t.abilityReady = g.time;
+      g.emit("upgrade", {
+        x: t.x,
+        y: t.y,
+        kind: this.kind,
+        level,
+        color: DEF[this.kind].color,
+      });
       return true;
+    }
+    useAbility() {
+      return this.game.ability(0, this.tower);
     }
     restart() {
       const g = new Game({

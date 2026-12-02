@@ -1,14 +1,7 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const { Game, DEF, TOWERS, DT, CELL, STARTERS } = require("../public/core.js");
-const NEW = [
-  "ballista",
-  "harrier",
-  "sawmill",
-  "storm-relay",
-  "ember-kiln",
-  "warden",
-];
+const NEW = ["harrier", "sawmill", "ember-kiln", "warden"];
 function fixture(kind, level = 1) {
   const g = new Game({
     count: 1,
@@ -40,9 +33,9 @@ function fireOnce(g, t) {
   g.fire(t);
   t.fireAt = 1e8;
 }
-test("six added towers have distinct attacks, named stages and valid upgrades from level one", () => {
-  assert.equal(TOWERS.filter((t) => t.family === "arsenal").length, 6);
-  assert.equal(new Set(NEW.map((k) => DEF[k].trait)).size, 6);
+test("four Arsenal towers have distinct attacks, named stages and valid upgrades from level one", () => {
+  assert.equal(TOWERS.filter((t) => t.family === "arsenal").length, 4);
+  assert.equal(new Set(NEW.map((k) => DEF[k].trait)).size, 4);
   for (const kind of NEW) {
     const { g, t } = fixture(kind);
     t.level = 1;
@@ -63,26 +56,6 @@ test("six added towers have distinct attacks, named stages and valid upgrades fr
         assert.equal(t.upgradeAt, g.time);
       }
     }
-  }
-});
-test("ballista bolts damage only as they sweep past enemies, pierce a limited count and cannot hit twice", () => {
-  for (const [level, expected] of [
-    [1, 2],
-    [3, 3],
-  ]) {
-    const { g, t, enemies } = fixture("ballista", level);
-    fireOnce(g, t);
-    assert.ok(enemies.every((e) => e.hp === e.maxHp));
-    tick(g, 0.05);
-    assert.ok(enemies.every((e) => e.hp === e.maxHp));
-    tick(g, 0.7);
-    assert.equal(enemies.filter((e) => e.hp < e.maxHp).length, expected);
-    const hp = enemies.map((e) => e.hp);
-    tick(g, 0.5);
-    assert.deepEqual(
-      enemies.map((e) => e.hp),
-      hp,
-    );
   }
 });
 test("harrier salvos launch in sequence, home during flight, and gain more missiles through upgrades", () => {
@@ -107,22 +80,6 @@ test("harrier salvos launch in sequence, home during flight, and gain more missi
     tick(g, 1.5);
     assert.ok(enemies.some((e) => e.hp < e.maxHp));
     assert.equal(g.shots.length, 0);
-  }
-});
-test("relay gains impact chains at level three without becoming an infinite-range attack", () => {
-  for (const [level, count] of [
-    [1, 1],
-    [3, 3],
-  ]) {
-    const { g, t, enemies } = fixture("storm-relay", level);
-    const outside = g.spawn("armored", 0, 10 * CELL);
-    outside.speed = 0;
-    outside.hp = outside.maxHp = 1e6;
-    fireOnce(g, t);
-    tick(g, 0.4);
-    assert.equal(enemies.filter((e) => e.hp < e.maxHp).length, count);
-    assert.equal(outside.hp, outside.maxHp);
-    assert.equal(g.events.filter((e) => e.type === "arc").length, count - 1);
   }
 });
 test("kiln shells land before creating a persistent damaging firebed whose lifetime upgrades", () => {
@@ -185,7 +142,7 @@ test("warden patrols travel against traffic, shoot and absorb only their allowed
   tick(g, 3);
   assert.ok(!g.devices.includes(patrol));
 });
-test("devices and bolt hit history survive saves, remain bounded and clear between waves", () => {
+test("devices survive saves, remain bounded and clear between waves", () => {
   const { g, t } = fixture("sawmill", 6);
   for (let i = 0; i < 40; i++) g.fireArsenal(t, g.stats(t), g.targets(t));
   assert.equal(g.devices.length, 32);
@@ -196,9 +153,4 @@ test("devices and bolt hit history survive saves, remain bounded and clear betwe
   assert.deepEqual(Game.restore(legacy).devices, []);
   g.finishWave();
   assert.equal(g.devices.length, 0);
-  const { g: b, t: bow } = fixture("ballista", 3);
-  fireOnce(b, bow);
-  tick(b, 0.2);
-  const save = Game.restore(JSON.parse(JSON.stringify(b.serialize())));
-  assert.deepEqual(save.shots, b.shots);
 });

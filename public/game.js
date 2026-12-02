@@ -7,6 +7,7 @@
       MAPS,
       MODES,
       LEVELS,
+      resolveTower,
       randomBattlefield,
       cameraLayout,
       BOSSES,
@@ -50,15 +51,18 @@
       ...new Set(
         [
           ...STARTERS,
-          ...(Array.isArray(old.unlocked) ? old.unlocked : []),
+          ...(Array.isArray(old.unlocked)
+            ? old.unlocked.map(resolveTower)
+            : []),
         ].filter((k) => DEF[k]),
       ),
     ];
     p.loadout = [
       ...new Set(
-        (Array.isArray(old.loadout) ? old.loadout : STARTERS).filter((k) =>
-          p.unlocked.includes(k),
-        ),
+        (Array.isArray(old.loadout)
+          ? old.loadout.map(resolveTower)
+          : STARTERS
+        ).filter((k) => p.unlocked.includes(k)),
       ),
     ].slice(0, 5);
     for (const key of STARTERS)
@@ -505,6 +509,7 @@
     $("preview-up").disabled = p.level === 6;
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
+    previewAbilityUi();
     $("preview-note").textContent = income
       ? "A test payout every 6s represents wave income. Free preview upgrades."
       : d.passive
@@ -513,10 +518,35 @@
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
-      previewEffects = [];
       previewUi();
     }
   }
+  function previewAbilityUi() {
+    const g = towerPreview.game,
+      t = towerPreview.tower,
+      d = DEF[t.kind],
+      remaining = Math.max(0, t.abilityReady - g.time),
+      unlocked = g.abilityUnlocked(t);
+    $("preview-ability").hidden = !unlocked;
+    $("preview-ability").disabled =
+      previewPaused ||
+      remaining > 0 ||
+      (t.kind === "farm" && t.lastHarvest === g.wave);
+    $("preview-ability").textContent =
+      "F · " +
+      d.ability.toUpperCase() +
+      (remaining > 0
+        ? " · " + Math.ceil(remaining) + "s"
+        : t.kind === "farm" && t.lastHarvest === g.wave
+          ? " · USED"
+          : "");
+  }
+  $("preview-ability").onclick = () => {
+    if (previewPaused) return;
+    const result = towerPreview.useAbility();
+    if (!result.ok) toast(result.reason);
+    previewUi();
+  };
   $("preview-up").onclick = () => previewTier(1);
   $("preview-down").onclick = () => previewTier(-1);
   $("preview-reset").onclick = () => {
@@ -547,8 +577,13 @@
             "cash",
             "signature",
           ].includes(e.type)
-        )
+        ) {
+          if (e.type === "flame")
+            previewEffects = previewEffects.filter(
+              (old) => old.type !== "flame" || old.x !== e.x || old.y !== e.y,
+            );
           previewEffects.push({ ...e, born: now });
+        }
     }
     previewEffects = previewEffects
       .filter((e) => now - e.born < 300)
@@ -591,7 +626,7 @@
     c.globalAlpha = 1;
     for (const t of g.towers) previewArt.tower(t, g);
     for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
-    previewArt.shots(g);
+    previewArt.shots(g, $("low-effects").checked);
     previewArt.devices(g, g.frameAlpha);
     for (const e of previewEffects) {
       const f = (now - e.born) / 300;
@@ -600,7 +635,12 @@
       c.strokeStyle = e.color || "#cee2cd";
       c.fillStyle = e.color || "#ead2a0";
       c.lineWidth = e.type === "beam" ? 2.2 : 1.4;
-      if (e.type === "beam" || e.type === "arc") {
+      if (
+        (e.type === "pulse" || e.type === "signature") &&
+        e.form === "clock"
+      ) {
+        root.GridHardware.clockPulse(c, e, f);
+      } else if (e.type === "beam" || e.type === "arc") {
         c.beginPath();
         c.moveTo(e.x, e.y);
         if (e.type === "arc")
@@ -608,14 +648,7 @@
         c.lineTo(e.x2, e.y2);
         c.stroke();
       } else if (e.type === "flame") {
-        c.translate(e.x, e.y);
-        c.rotate(e.angle);
-        c.globalAlpha *= 0.25;
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.arc(0, 0, e.r, -0.5, 0.5);
-        c.closePath();
-        c.fill();
+        root.GridHardware.flame(c, e, f, g.time, $("low-effects").checked);
       } else if (e.type === "cash") {
         c.font = "bold 15px system-ui";
         c.textAlign = "center";
@@ -635,6 +668,13 @@
     }
     c.restore();
     if (now - previewMeterAt > 150) {
+      previewAbilityUi();
+      const stats = p.stats,
+        key = [stats.damage, stats.rate, stats.range].join(":");
+      if ($("preview-stats").dataset.key !== key) {
+        $("preview-stats").dataset.key = key;
+        previewUi();
+      }
       $("preview-meter").textContent =
         g.income(p.tower) > 0
           ? money(p.payouts) + " EARNED"
@@ -1005,6 +1045,15 @@
   }
   for (const button of $("speed-controls").querySelectorAll("button"))
     button.onclick = () => setSpeed(+button.dataset.speed);
+  function toggleAutoWaves() {
+    if (!inGame || !game) return;
+    game.auto = !game.auto;
+    $("auto-waves").checked = game.auto;
+    savePrefs();
+    saveRun();
+    ui();
+  }
+  $("auto-wave-toggle").onclick = toggleAutoWaves;
   $("start-wave").onclick = () => {
     if (!paused && game.startWave()) {
       phaseKey = "";
@@ -1106,10 +1155,11 @@
       e.preventDefault();
       $("tower-search").focus();
       return;
-    } else if (["KeyZ", "KeyX", "KeyP"].includes(e.code)) {
+    } else if (["KeyZ", "KeyX", "KeyP", "KeyF"].includes(e.code)) {
       e.preventDefault();
       if (e.repeat) return;
-      if (e.code === "KeyP") $("preview-pause").click();
+      if (e.code === "KeyF") $("preview-ability").click();
+      else if (e.code === "KeyP") $("preview-pause").click();
       else previewTier(e.code === "KeyX" ? 1 : -1);
       return;
     } else if (e.code === "KeyC") {
@@ -1215,6 +1265,7 @@
       e.code === "Tab" ||
       e.code === "Space" ||
       e.code === "KeyP" ||
+      e.code === "KeyO" ||
       e.code === "BracketLeft" ||
       e.code === "BracketRight" ||
       e.code === "Period" ||
@@ -1227,6 +1278,10 @@
     if (e.repeat) return;
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
       setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
+      return;
+    }
+    if (e.code === "KeyO") {
+      toggleAutoWaves();
       return;
     }
     if (e.code === "KeyP") {
@@ -1777,6 +1832,9 @@
         String(+button.dataset.speed === game.speed),
       );
     }
+    $("auto-wave-toggle").textContent =
+      "O · AUTO WAVES " + (game.auto ? "ON" : "OFF");
+    $("auto-wave-toggle").setAttribute("aria-pressed", String(game.auto));
     $("away").hidden = !suspended || !inGame;
   }
   function handleEvents(g, real) {
@@ -1816,6 +1874,10 @@
             until: performance.now() + 2200,
           });
       }
+      if (e.type === "flame")
+        effects = effects.filter(
+          (old) => old.type !== "flame" || old.x !== e.x || old.y !== e.y,
+        );
       if (
         [
           "signature",
@@ -1860,7 +1922,7 @@
                         ? 95
                         : 220
                       : e.type === "flame"
-                        ? 150
+                        ? 230
                         : e.type === "cash"
                           ? 950
                           : e.type === "bossphase"
@@ -1926,6 +1988,11 @@
       ctx.restore();
       return;
     }
+    if ((e.type === "pulse" || e.type === "signature") && e.form === "clock") {
+      root.GridHardware.clockPulse(ctx, e, t);
+      ctx.restore();
+      return;
+    }
     if (e.type === "signature" || e.type === "pulse") {
       root.GridArt.signature(ctx, e, t, $("low-effects").checked);
       ctx.restore();
@@ -1970,21 +2037,13 @@
       ctx.textAlign = "center";
       ctx.fillText("+" + money(e.value), e.x, e.y - 15 - t * 35);
     } else if (e.type === "flame") {
-      ctx.fillStyle = (e.color || "#eda762") + "1f";
-      ctx.translate(e.x, e.y);
-      ctx.rotate(e.angle);
-      ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.arc(0, 0, e.r, -0.6, 0.6);
-      ctx.closePath();
-      ctx.fill();
-      if (!$("low-effects").checked)
-        for (let i = 0; i < 4; i++) {
-          const im = A.images[e.form === "cryo" ? "gem" : "tdFire"],
-            xx = 20 + (e.r - 30) * ((t + i * 0.23) % 1),
-            yy = Math.sin(i * 3) * xx * 0.25;
-          if (im) ctx.drawImage(im, xx - 8, yy - 15, 16, 28);
-        }
+      root.GridHardware.flame(
+        ctx,
+        e,
+        t,
+        game?.time || 0,
+        $("low-effects").checked,
+      );
     } else {
       const color =
           e.color ||
@@ -2163,7 +2222,7 @@
       )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
-    art.shots(g);
+    art.shots(g, $("low-effects").checked);
     art.devices(g, alpha);
     art.bossHazards(g);
     art.bossProjectiles(g);

@@ -2624,3 +2624,41 @@ h1 {
     min-width: 100%;
   }
 }
+#preview-ability {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 10px;
+  padding: 9px 6px;
+  background: #335d66;
+  border-color: #83abb0;
+  color: #d8e7d7;
+  font-size: 8px;
+  letter-spacing: 0.03em;
+}
+#auto-wave-toggle {
+  position: absolute;
+  left: 320px;
+  bottom: 12px;
+  padding: 7px 9px;
+  font-size: 7px;
+  background: #18323ced;
+  border-color: #59747b66;
+}
+#auto-wave-toggle[aria-pressed="true"] {
+  color: #d3e4ba;
+  border-color: #aac392;
+}
+@media (max-width: 900px) {
+  #auto-wave-toggle {
+    left: 235px;
+    font-size: 6px;
+    padding: 6px;
+  }
+}
+@media (max-width: 600px) {
+  #auto-wave-toggle {
+    left: auto;
+    right: 95px;
+    bottom: 10px;
+  }
+}

@@ -43,13 +43,13 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("114 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 114);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 114);
+test("89 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 89);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 89);
   const extra = TOWERS.filter((d) => d.trait);
-  assert.equal(extra.length, 102);
-  assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 102);
-  assert.equal(extra.filter((d) => d.rarity === "mythic").length, 17);
+  assert.equal(extra.length, 78);
+  assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 78);
+  assert.equal(extra.filter((d) => d.rarity === "mythic").length, 14);
   for (const d of TOWERS) {
     assert.ok(d.price > 0 && d.unlock >= 0 && d.cooldown > 0, d.id);
     assert.ok([5, 6].includes(d.abilityLevel) && d.abilityWave >= 8);
@@ -217,7 +217,7 @@ test("poison persists out of range, corrosion strips armor, and curses amplify a
     armor = tank.armor;
   a.applyTrait(acid, tank, a.stats(acid));
   assert.ok(tank.armor < armor);
-  const [m, hex] = fixture("hex-doll");
+  const [m, hex] = fixture("ranger");
   const cursed = victim(m),
     plain = victim(m);
   m.applyTrait(hex, cursed, m.stats(hex));
@@ -227,23 +227,14 @@ test("poison persists out of range, corrosion strips armor, and curses amplify a
   m.hit(plain, 100, 0, true);
   assert.ok(h1 - cursed.hp > h2 - plain.hp);
 });
-test("bounties pay once, infection spreads on death, and silencing blocks enemy heals", () => {
-  const [g, t] = fixture("bounty-hunter"),
-    e = victim(g);
-  g.applyTrait(t, e, g.stats(t));
-  const cash = g.cash;
-  g.hit(e, 1e8, 0, true);
-  assert.ok(g.cash > cash + 20);
-  const paid = g.cash;
-  g.hit(e, 1e8, 0, true);
-  assert.equal(g.cash, paid);
+test("infection spreads on death and silencing blocks enemy heals", () => {
   const [p, doctor] = fixture("plague-doctor", 3);
   const a = victim(p),
     b = victim(p, 4 * CELL + 30);
   p.applyTrait(doctor, a, p.stats(doctor));
   p.hit(a, 1e8, 0, true);
   assert.ok(b.poisonUntil > p.time);
-  const [s, silencer] = fixture("silencer");
+  const [s, silencer] = fixture("disruptor");
   const medic = s.spawn("healer", 0, 4 * CELL),
     q = victim(s, 4 * CELL + 20);
   q.hp = 100;
@@ -294,14 +285,14 @@ test("support auras do not stack, discounts affect real prices, and cleansing pr
 test("income tower cap includes the original farm and new industry towers together", () => {
   const [g, t] = fixture("farm");
   for (const [kind, c] of [
-    ["orchard", 5],
+    ["farm", 5],
     ["bank", 6],
   ]) {
     g.players[0].loadout[0] = kind;
     g.setCursor(0, c, 7);
     assert.ok(g.place(0).ok);
   }
-  g.players[0].loadout[0] = "mint";
+  g.players[0].loadout[0] = "bank";
   g.setCursor(0, 8, 7);
   assert.equal(g.place(0).ok, false);
   const before = g.cash;

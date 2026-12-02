@@ -202,8 +202,8 @@ test("cannon splash hits a group and freezer slows without infinitely stacking o
   f.slowEnemy(boss, 0.1, 8);
   assert.equal(boss.slow, 0.75);
 });
-test("tesla chains, flamethrowers burn and railguns pierce armored enemies", () => {
-  for (const kind of ["tesla", "flame", "railgun"]) {
+test("tesla chains and flamethrowers burn armored enemies", () => {
+  for (const kind of ["tesla", "flame"]) {
     const [g, t] = fixture(kind);
     fight(g);
     const a = g.spawn("armored", 0, 4 * CELL),
@@ -212,7 +212,6 @@ test("tesla chains, flamethrowers burn and railguns pierce armored enemies", () 
     assert.ok(a.hp < a.maxHp, kind);
     if (kind === "tesla") assert.ok(b.hp < b.maxHp);
     if (kind === "flame") assert.ok(a.burnUntil > 0);
-    if (kind === "railgun") assert.ok(g.events.some((e) => e.type === "beam"));
   }
 });
 test("beacon buffs do not stack and active Rally boosts neighboring towers", () => {
@@ -260,7 +259,7 @@ test("all tower abilities require late upgrades and waves, have effects and resp
     if (def.id === "cannon" || def.id === "mortar")
       assert.ok(g.shots.length > before.shots);
     if (def.id === "freezer") assert.ok(e.stunUntil > g.time);
-    if (["sniper", "railgun", "drone", "prism"].includes(def.id))
+    if (["sniper", "drone", "prism"].includes(def.id))
       assert.ok(e.hp < before.hp);
   }
 });

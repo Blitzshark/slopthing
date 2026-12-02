@@ -410,37 +410,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ],
     ],
     [
-      "storm-relay",
-      "Storm Relay",
-      540,
-      19,
-      1.8,
-      3.8,
-      "legendary",
-      "relay",
-      "#94d4df",
-      "LINKED CIRCUIT",
-      true,
-      "Closed Circuit",
-      "A charged bolt hits one target, then arcs between nearby enemies.",
-      [
-        "Spark Post",
-        "Capacitor",
-        "Three-Way Link",
-        "Conductive Core",
-        "Closed Circuit",
-        "Storm Network",
-      ],
-      [
-        "One charged projectile.",
-        "Larger capacitor and faster charging.",
-        "Impact links three nearby targets.",
-        "Arcs bypass armor.",
-        "Unlocks Closed Circuit at wave 8.",
-        "Impact links five enemies with less damage loss.",
-      ],
-    ],
-    [
       "ember-kiln",
       "Ember Kiln",
       420,
@@ -484,7 +453,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       "ROAD PATROL",
       true,
       "Reinforcements",
-      "Deploys an armored road patrol that drives against traffic, shoots nearby enemies and blocks a few hits.",
+      "Deploys patrol vehicles against traffic. Later upgrades unlock armored carriers, tanks and rocket trucks.",
       [
         "Patrol Post",
         "Armor Kit",
@@ -497,9 +466,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "One patrol with three contact hits.",
         "Faster deployment and reinforced post.",
         "Deploys two patrols.",
-        "Patrols take five hits and fire faster.",
-        "Longer patrol route and quicker deployment.",
-        "Unlocks Reinforcements at wave 12; heavy patrols take seven hits.",
+        "Armored carriers take six hits and fire rapidly.",
+        "Tanks join the convoy with armor-piercing splash shells.",
+        "Unlocks Reinforcements at wave 12; cycles tanks, rocket trucks and armored carriers.",
       ],
     ],
   ];
@@ -555,6 +524,64 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       upgrades: names.map((name, i) => ({ name, note: notes[i] })),
     });
   }
+  const removed = new Set([
+    "ballista",
+    "fortress",
+    "titan-forge",
+    "plasma-howitzer",
+    "tremor-mortar",
+    "rocket-rack",
+    "catapult",
+    "meteor-ring",
+    "astrolabe",
+    "moonwell",
+    "satellite",
+    "deathwatch",
+    "oathkeeper",
+    "duelist",
+    "bounty-hunter",
+    "silencer",
+    "leech",
+    "hex-doll",
+    "mint",
+    "oil-derrick",
+    "salvager",
+    "orchard",
+    "seraph",
+  ]);
+  for (let i = roster.length - 1; i >= 0; i--)
+    if (removed.has(roster[i].id)) roster.splice(i, 1);
+  const chrono = roster.find((d) => d.id === "chronologist");
+  Object.assign(chrono, {
+    name: "Chrono",
+    trait: "clock",
+    tag: "TIMEKEEPER",
+    damage: 18,
+    rate: 1.35,
+    passive: false,
+    ability: "Midnight",
+    abilityText:
+      "Stops nearby enemies for two seconds and fires an empowered rewind bolt. Bosses resist time control.",
+    desc: "Stops nearby enemies briefly every five seconds. Its ten-second clock cycle arms the next bolt to rewind the target five road cells.",
+    upgrades: [
+      "Clockwork",
+      "Brass Escapement",
+      "Timekeeper",
+      "Grandfather Clock",
+      "Midnight",
+      "Chronometer",
+    ].map((name, i) => ({
+      name,
+      note: [
+        "Clock bolts; a time-stop pulse every five seconds.",
+        "Stronger bolts and a larger clock mechanism.",
+        "A ten-second revolution arms a five-cell rewind bolt.",
+        "Armor-piercing clock bolts and a longer stop pulse.",
+        "Unlocks Midnight at wave eight.",
+        "Maximum clock power and coverage. Bosses resist stopping and rewind.",
+      ][i],
+    })),
+  });
   root.GridRoster = roster;
   if (typeof module !== "undefined" && module.exports) module.exports = roster;
 })(globalThis);

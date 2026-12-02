@@ -2631,6 +2631,44 @@ h1 {
     min-width: 100%;
   }
 }
+#preview-ability {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 10px;
+  padding: 9px 6px;
+  background: #335d66;
+  border-color: #83abb0;
+  color: #d8e7d7;
+  font-size: 8px;
+  letter-spacing: 0.03em;
+}
+#auto-wave-toggle {
+  position: absolute;
+  left: 320px;
+  bottom: 12px;
+  padding: 7px 9px;
+  font-size: 7px;
+  background: #18323ced;
+  border-color: #59747b66;
+}
+#auto-wave-toggle[aria-pressed="true"] {
+  color: #d3e4ba;
+  border-color: #aac392;
+}
+@media (max-width: 900px) {
+  #auto-wave-toggle {
+    left: 235px;
+    font-size: 6px;
+    padding: 6px;
+  }
+}
+@media (max-width: 600px) {
+  #auto-wave-toggle {
+    left: auto;
+    right: 95px;
+    bottom: 10px;
+  }
+}
 </style>
   </head>
   <body>
@@ -2710,7 +2748,7 @@ h1 {
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>114 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
+        <footer>89 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
         <span>SHARED KEYBOARD · 1–2 PLAYERS</span
@@ -2751,6 +2789,9 @@ h1 {
         ><button data-speed="2">2×</button><button data-speed="3">3×</button
         ><kbd>[ / ]</kbd>
       </div>
+      <button id="auto-wave-toggle" aria-pressed="false">
+        O · AUTO WAVES OFF
+      </button>
       <div id="boss-panel" hidden>
         <span id="boss-name">RUST COLOSSUS</span
         ><small id="boss-phase">PHASE 1</small><i><b id="boss-fill"></b></i>
@@ -2830,8 +2871,8 @@ h1 {
         <div class="armory-key-guide">
           <kbd>WASD / ARROWS</kbd> Browse <kbd>E / ENTER</kbd> Buy / equip
           <kbd>1–5</kbd> P1 slot <kbd>6–0</kbd> P2 slot <kbd>Q</kbd> Player
-          <kbd>/</kbd> Search <kbd>Z / X</kbd> Preview tier <kbd>P</kbd> Preview
-          pause <kbd>ESC</kbd> Back
+          <kbd>/</kbd> Search <kbd>Z / X</kbd> Preview tier <kbd>F</kbd> Preview
+          ability <kbd>P</kbd> Preview pause <kbd>ESC</kbd> Back
         </div>
         <div id="loadout-slots"></div>
         <p class="small-copy" id="replace-hint">
@@ -2878,6 +2919,7 @@ h1 {
               <button id="preview-down"><kbd>Z</kbd> DOWNGRADE</button
               ><button id="preview-up"><kbd>X</kbd> UPGRADE</button>
             </div>
+            <button id="preview-ability" hidden>F · ABILITY</button>
             <div class="preview-secondary">
               <button id="preview-pause"><kbd>P</kbd> PAUSE</button
               ><button id="preview-reset">RESTART</button
@@ -2986,7 +3028,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.5</span>
+        <span class="version">GRID DEFENSE · 4.6</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -3403,37 +3445,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ],
     ],
     [
-      "storm-relay",
-      "Storm Relay",
-      540,
-      19,
-      1.8,
-      3.8,
-      "legendary",
-      "relay",
-      "#94d4df",
-      "LINKED CIRCUIT",
-      true,
-      "Closed Circuit",
-      "A charged bolt hits one target, then arcs between nearby enemies.",
-      [
-        "Spark Post",
-        "Capacitor",
-        "Three-Way Link",
-        "Conductive Core",
-        "Closed Circuit",
-        "Storm Network",
-      ],
-      [
-        "One charged projectile.",
-        "Larger capacitor and faster charging.",
-        "Impact links three nearby targets.",
-        "Arcs bypass armor.",
-        "Unlocks Closed Circuit at wave 8.",
-        "Impact links five enemies with less damage loss.",
-      ],
-    ],
-    [
       "ember-kiln",
       "Ember Kiln",
       420,
@@ -3477,7 +3488,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       "ROAD PATROL",
       true,
       "Reinforcements",
-      "Deploys an armored road patrol that drives against traffic, shoots nearby enemies and blocks a few hits.",
+      "Deploys patrol vehicles against traffic. Later upgrades unlock armored carriers, tanks and rocket trucks.",
       [
         "Patrol Post",
         "Armor Kit",
@@ -3490,9 +3501,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "One patrol with three contact hits.",
         "Faster deployment and reinforced post.",
         "Deploys two patrols.",
-        "Patrols take five hits and fire faster.",
-        "Longer patrol route and quicker deployment.",
-        "Unlocks Reinforcements at wave 12; heavy patrols take seven hits.",
+        "Armored carriers take six hits and fire rapidly.",
+        "Tanks join the convoy with armor-piercing splash shells.",
+        "Unlocks Reinforcements at wave 12; cycles tanks, rocket trucks and armored carriers.",
       ],
     ],
   ];
@@ -3548,6 +3559,64 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       upgrades: names.map((name, i) => ({ name, note: notes[i] })),
     });
   }
+  const removed = new Set([
+    "ballista",
+    "fortress",
+    "titan-forge",
+    "plasma-howitzer",
+    "tremor-mortar",
+    "rocket-rack",
+    "catapult",
+    "meteor-ring",
+    "astrolabe",
+    "moonwell",
+    "satellite",
+    "deathwatch",
+    "oathkeeper",
+    "duelist",
+    "bounty-hunter",
+    "silencer",
+    "leech",
+    "hex-doll",
+    "mint",
+    "oil-derrick",
+    "salvager",
+    "orchard",
+    "seraph",
+  ]);
+  for (let i = roster.length - 1; i >= 0; i--)
+    if (removed.has(roster[i].id)) roster.splice(i, 1);
+  const chrono = roster.find((d) => d.id === "chronologist");
+  Object.assign(chrono, {
+    name: "Chrono",
+    trait: "clock",
+    tag: "TIMEKEEPER",
+    damage: 18,
+    rate: 1.35,
+    passive: false,
+    ability: "Midnight",
+    abilityText:
+      "Stops nearby enemies for two seconds and fires an empowered rewind bolt. Bosses resist time control.",
+    desc: "Stops nearby enemies briefly every five seconds. Its ten-second clock cycle arms the next bolt to rewind the target five road cells.",
+    upgrades: [
+      "Clockwork",
+      "Brass Escapement",
+      "Timekeeper",
+      "Grandfather Clock",
+      "Midnight",
+      "Chronometer",
+    ].map((name, i) => ({
+      name,
+      note: [
+        "Clock bolts; a time-stop pulse every five seconds.",
+        "Stronger bolts and a larger clock mechanism.",
+        "A ten-second revolution arms a five-cell rewind bolt.",
+        "Armor-piercing clock bolts and a longer stop pulse.",
+        "Unlocks Midnight at wave eight.",
+        "Maximum clock power and coverage. Bosses resist stopping and rewind.",
+      ][i],
+    })),
+  });
   root.GridRoster = roster;
   if (typeof module !== "undefined" && module.exports) module.exports = roster;
 })(globalThis);
@@ -3849,24 +3918,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       desc: "Boosts nearby towers. Multiple beacons do not stack.",
     },
     {
-      id: "railgun",
-      name: "Railgun",
-      tag: "PIERCING",
-      price: 1000,
-      unlock: 400,
-      damage: 140,
-      rate: 2,
-      range: 5.3,
-      air: true,
-      color: "#8ccbd8",
-      base: "tdSquare",
-      gun: "tdRail",
-      ability: "Piercing Lance",
-      abilityText: "A giant beam pierces the enemy line for 5× damage.",
-      cooldown: 42,
-      desc: "Armor-piercing beams strike everything along their line.",
-    },
-    {
       id: "drone",
       name: "Drone Bay",
       tag: "AIR SUPPORT",
@@ -3918,6 +3969,113 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }),
   );
   TOWERS.push(...EXTRA);
+  const RETIRED_TOWERS = Object.freeze({
+    railgun: "sniper",
+    "storm-relay": "tesla",
+    ballista: "sniper",
+    fortress: "cannon",
+    "titan-forge": "mortar",
+    "plasma-howitzer": "cannon",
+    "tremor-mortar": "mortar",
+    "rocket-rack": "harrier",
+    catapult: "mortar",
+    "meteor-ring": "comet",
+    astrolabe: "orrery",
+    moonwell: "freezer",
+    satellite: "sniper",
+    deathwatch: "reaper",
+    oathkeeper: "harpoon",
+    duelist: "sniper",
+    "bounty-hunter": "ranger",
+    silencer: "disruptor",
+    leech: "soul-lantern",
+    "hex-doll": "eclipse-oracle",
+    mint: "bank",
+    "oil-derrick": "bank",
+    salvager: "bank",
+    orchard: "farm",
+    seraph: "beacon",
+  });
+  function resolveTower(kind) {
+    return typeof kind === "string" ? RETIRED_TOWERS[kind] || kind : kind;
+  }
+  function normalizeLoadout(list) {
+    const result = [
+      ...new Set(
+        (Array.isArray(list) ? list : STARTERS)
+          .map(resolveTower)
+          .filter(
+            (k) => typeof k === "string" && TOWERS.some((d) => d.id === k),
+          ),
+      ),
+    ].slice(0, 5);
+    for (const k of STARTERS)
+      if (result.length < 5 && !result.includes(k)) result.push(k);
+    return result;
+  }
+  const VEHICLES = Object.freeze({
+    jeep: {
+      hp: 3,
+      speed: 52,
+      range: 1.8,
+      rate: 0.7,
+      damage: 0.8,
+      air: true,
+      splash: 0,
+    },
+    buggy: {
+      hp: 3,
+      speed: 64,
+      range: 1.9,
+      rate: 0.55,
+      damage: 0.65,
+      air: true,
+      splash: 0,
+    },
+    apc: {
+      hp: 6,
+      speed: 42,
+      range: 2,
+      rate: 0.4,
+      damage: 1,
+      air: true,
+      splash: 0,
+    },
+    tank: {
+      hp: 9,
+      speed: 32,
+      range: 2.5,
+      rate: 1.5,
+      damage: 3.2,
+      air: false,
+      splash: 0.9,
+    },
+    rocket: {
+      hp: 7,
+      speed: 38,
+      range: 2.7,
+      rate: 1,
+      damage: 1.7,
+      air: true,
+      splash: 0.65,
+    },
+  });
+  function patrolVehicle(level, index) {
+    return level >= 6
+      ? ["tank", "rocket", "apc"][index % 3]
+      : level >= 5
+        ? ["tank", "apc"][index % 2]
+        : level >= 4
+          ? "apc"
+          : level >= 3
+            ? ["jeep", "buggy"][index % 2]
+            : "jeep";
+  }
+  function droneOffset(time, level, index = 0) {
+    const count = level >= 6 ? 3 : level >= 3 ? 2 : 1,
+      a = time * 0.85 + (index * Math.PI * 2) / count;
+    return { x: Math.cos(a) * (level >= 3 ? 27 : 23), y: Math.sin(a) * 14 - 4 };
+  }
   const LEVELS = [
     null,
     { name: "DEPLOYED", damage: 1, rate: 1, range: 1, cost: 0 },
@@ -4878,14 +5036,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             "Rally Station",
             "High Command",
           ],
-          railgun: [
-            "Rail Mount",
-            "Power Bank",
-            "Wide Rail",
-            "Accelerator",
-            "Overcharge",
-            "Rail Fortress",
-          ],
           drone: [
             "Drone Dock",
             "Flight Control",
@@ -5046,7 +5196,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         flame: "Hotter burns and a wider flame cone.",
         mortar: "Larger shells and explosion radius.",
         beacon: "Stronger damage and fire-rate support.",
-        railgun: "A wider armor-piercing beam.",
         drone: "An additional drone targets another enemy.",
         prism: "Beam damage ramps faster.",
         burst: "Adds another barrel to each burst.",
@@ -5532,14 +5681,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               : e.speed * (e.slowUntil > this.time ? e.slow : 1) * duration),
         ),
         target = t.kind === "mortar" || t.kind === "cannon" ? future : e;
+      const offset =
+        t.kind === "drone"
+          ? droneOffset(
+              this.time,
+              t.level,
+              (t.launched || 0) % (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1),
+            )
+          : { x: 0, y: 0 };
+      t.launched = (t.launched || 0) + 1;
       this.shots.push({
         id: ++this.serial,
         kind: t.kind,
         owner: t.owner,
         x: t.x,
         y: t.y,
-        fromX: t.x,
-        fromY: t.y,
+        fromX: t.x + offset.x,
+        fromY: t.y + offset.y,
         toX: target.x,
         toY: target.y,
         target: e.id,
@@ -5715,8 +5873,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         splashTrack: d.trait === "missiles",
         piercingBolt:
           d.trait === "bolt" ? (t.level >= 6 ? 5 : t.level >= 3 ? 3 : 2) : 0,
-        relay:
-          d.trait === "relay" ? (t.level >= 6 ? 5 : t.level >= 3 ? 3 : 1) : 0,
         burnPatch: d.trait === "cinder",
       };
       this.shots.push(shot);
@@ -5789,7 +5945,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           big: s.active,
         });
       };
-      if (d.family === "arsenal") this.fireArsenal(t, s, targets);
+      if (trait === "clock") {
+        const shot = this.specialShot(t, e, s, 1, 0.27);
+        if (shot) {
+          shot.family = "clock";
+          shot.clockRewind = t.clockArmed ? CELL * 5 : 0;
+          t.clockArmed = false;
+        }
+      } else if (d.family === "arsenal") this.fireArsenal(t, s, targets);
       else if (d.family === "burst") {
         for (
           let i = 0;
@@ -5857,6 +6020,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             angle: t.angle,
             r: s.range,
             color: d.color,
+            form: "cryo",
           });
         } else if (trait === "hail")
           this.specialShot(t, e, s, 1, 0.65, s.splash);
@@ -6015,7 +6179,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
       } else if (d.trait === "cinder")
         this.specialShot(t, e, s, 1, 0.68, CELL * (t.level >= 4 ? 1.05 : 0.75));
-      else if (d.trait === "relay") this.specialShot(t, e, s, 1, 0.25);
       else {
         const patrol = d.trait === "patrol",
           n = t.level >= 3 ? 2 : 1;
@@ -6025,12 +6188,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               0,
               e.progress + (patrol ? CELL : -CELL - i * CELL * 0.65),
             ),
-            p = position(this.arena, e.lane, progress);
+            p = position(this.arena, e.lane, progress),
+            vehicle = patrol
+              ? patrolVehicle(t.level, t.patrolSerial || 0)
+              : null,
+            spec = vehicle ? VEHICLES[vehicle] : null;
+          if (patrol) t.patrolSerial = (t.patrolSerial || 0) + 1;
           this.devices.push({
             id: ++this.serial,
             form: patrol ? "patrol" : "saw",
             sourceKind: t.kind,
             sourceId: t.id,
+            vehicle,
             owner: t.owner,
             level: t.level,
             lane: e.lane,
@@ -6039,8 +6208,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             y: p.y,
             px: p.x,
             py: p.y,
-            angle: p.angle,
-            speed: patrol ? -45 : 190,
+            angle: p.angle + (patrol ? Math.PI : 0),
+            turretAngle: p.angle,
+            speed: patrol ? -spec.speed : 190,
             remaining:
               CELL *
               (t.level >= 6 || (patrol && t.level >= 5)
@@ -6048,11 +6218,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                 : t.level >= 3
                   ? 6
                   : 4),
-            damage: s.damage * (patrol ? 0.8 : 0.7),
-            air: s.air,
+            damage: s.damage * (patrol ? spec.damage : 0.7),
+            air: patrol ? spec.air : s.air,
+            range: patrol ? CELL * spec.range : 0,
+            rate: patrol ? spec.rate : 0,
+            splash: patrol ? CELL * spec.splash : 0,
             pierce: s.pierce,
-            hp: t.level >= 6 ? 7 : t.level >= 4 ? 5 : 3,
-            maxHp: t.level >= 6 ? 7 : t.level >= 4 ? 5 : 3,
+            hp: patrol ? spec.hp : 1,
+            maxHp: patrol ? spec.hp : 1,
             fireAt: this.time + i * 0.15,
             contactAt: 0,
             hitIds: {},
@@ -6060,6 +6233,34 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             color: d.color,
           });
         }
+      }
+    }
+    updateClock(t) {
+      t.clockStart ??= this.time;
+      t.clockPulseAt ??= this.time + 5;
+      t.clockCycleAt ??= this.time + 10;
+      const s = this.stats(t);
+      if (this.time >= t.clockPulseAt) {
+        for (const e of this.targets(t, s))
+          if (!(e.timeStopImmuneUntil > this.time)) {
+            e.stunUntil = Math.max(
+              e.stunUntil,
+              this.time + (e.kind === "boss" ? 0.15 : 0.65 + t.level * 0.06),
+            );
+            e.timeStopImmuneUntil = this.time + 3;
+          }
+        this.emit("pulse", {
+          x: t.x,
+          y: t.y,
+          r: s.range,
+          color: DEF[t.kind].color,
+          form: "clock",
+        });
+        t.clockPulseAt = this.time + 5;
+      }
+      if (this.time >= t.clockCycleAt) {
+        t.clockArmed = true;
+        t.clockCycleAt = this.time + 10;
       }
     }
     updateDevices(dt) {
@@ -6075,16 +6276,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           continue;
         }
         Object.assign(p, position(this.arena, p.lane, p.progress));
+        if (p.form === "patrol") p.angle += Math.PI;
         const nearby = this.enemies.filter(
           (e) => !e.dead && !(e.burrowUntil > this.time) && (!e.air || p.air),
         );
         if (p.form === "patrol") {
           const target = nearby
-            .filter((e) => dist(e, p) < CELL * 1.8)
+            .filter((e) => dist(e, p) < (p.range || CELL * 1.8))
             .sort((a, b) => dist(a, p) - dist(b, p))[0];
           if (target && p.fireAt <= this.time) {
-            p.angle = Math.atan2(target.y - p.y, target.x - p.x);
-            this.specialShot(
+            p.turretAngle = Math.atan2(target.y - p.y, target.x - p.x);
+            const shot = this.specialShot(
               {
                 kind: p.sourceKind,
                 owner: p.owner,
@@ -6096,9 +6298,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               target,
               { damage: p.damage, pierce: p.pierce, air: p.air, slow: 0.8 },
               1,
-              0.13,
+              p.splash ? 0.38 : 0.13,
+              p.splash || 0,
             );
-            p.fireAt = this.time + (p.level >= 4 ? 0.45 : 0.7);
+            if (shot && p.vehicle === "tank") shot.vehicleShell = "tank";
+            if (shot && p.vehicle === "rocket") {
+              shot.trait = "missiles";
+              shot.splashTrack = true;
+              shot.lob = false;
+            }
+            p.recoilUntil = this.time + 0.2;
+            p.fireAt = this.time + (p.rate || (p.level >= 4 ? 0.45 : 0.7));
           }
           if (
             p.contactAt <= this.time &&
@@ -6190,7 +6400,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return { ok: false, reason: "No target in this tower's range." };
       t.abilityReady = this.time + d.cooldown;
       t.activeUntil = this.time + 8;
-      if (d.family === "support") {
+      if (d.trait === "clock") {
+        t.clockArmed = true;
+        for (const q of targets)
+          q.stunUntil = Math.max(
+            q.stunUntil,
+            this.time + (q.kind === "boss" ? 0.3 : 2),
+          );
+        this.fireSpecial(t, { ...s, damage: s.damage * 2 }, targets);
+        this.emit("pulse", {
+          x: t.x,
+          y: t.y,
+          r: s.range,
+          color: d.color,
+          form: "clock",
+        });
+      } else if (d.family === "support") {
         if (d.trait === "discount") this.addCash(100 * t.level, t.owner);
         if (d.trait === "cleanse")
           this.baseHp = Math.min(this.baseMax, this.baseHp + 12);
@@ -6367,22 +6592,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           y2: e.y,
           color: "#d8dac5",
         });
-      } else if (t.kind === "railgun") {
-        const dx = Math.cos(t.angle),
-          dy = Math.sin(t.angle);
-        for (const q of targets) {
-          const along = (q.x - t.x) * dx + (q.y - t.y) * dy,
-            across = Math.abs((q.x - t.x) * dy - (q.y - t.y) * dx);
-          if (along > 0 && across < (t.level >= 3 ? 30 : 20))
-            this.hit(q, s.damage, t.owner, true);
-        }
-        this.emit("beam", {
-          x: t.x,
-          y: t.y,
-          x2: t.x + dx * s.range,
-          y2: t.y + dy * s.range,
-          color: "#92dce5",
-        });
       } else if (t.kind === "prism") {
         const ramp =
           1 + Math.min(2, (this.time - t.lockAt) * (t.level >= 3 ? 0.95 : 0.6));
@@ -6408,7 +6617,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             q.burnOwner = t.owner;
           }
         }
-        this.emit("flame", { x: t.x, y: t.y, angle: t.angle, r: s.range });
+        this.emit("flame", {
+          x: t.x,
+          y: t.y,
+          angle: t.angle,
+          r: s.range,
+          form: "fire",
+          level: t.level,
+        });
       } else {
         this.launch(t, e, s);
         if (t.level >= 3 && ["scout", "drone"].includes(t.kind))
@@ -6516,25 +6732,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           damage: s.damage * 14,
           owner: t.owner,
           until: this.time + 8,
-        });
-      } else if (t.kind === "railgun") {
-        const range = s.range * 1.2,
-          dx = Math.cos(t.angle),
-          dy = Math.sin(t.angle);
-        for (const q of this.enemies)
-          if (!q.dead) {
-            const along = (q.x - t.x) * dx + (q.y - t.y) * dy,
-              across = Math.abs((q.x - t.x) * dy - (q.y - t.y) * dx);
-            if (along > 0 && along < range && across < 34)
-              this.hit(q, s.damage * 5, t.owner, true);
-          }
-        this.emit("beam", {
-          x: t.x,
-          y: t.y,
-          x2: t.x + dx * range,
-          y2: t.y + dy * range,
-          color: "#bceaf2",
-          big: true,
+          color: DEF[t.kind].color,
+          form: "cinder",
         });
       } else if (t.kind === "drone") {
         for (const q of targets.slice(0, 5))
@@ -6937,6 +7136,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
       for (const t of this.towers)
+        if (DEF[t.kind].trait === "clock" && t.stunUntil <= this.time)
+          this.updateClock(t);
+      for (const t of this.towers)
         if (
           !DEF[t.kind].passive &&
           t.stunUntil <= this.time &&
@@ -6986,35 +7188,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                     Math.hypot(e.x - s.toX, e.y - s.toY) < s.splash,
                 )
               : this.enemies.filter((e) => e.id === s.target && !e.dead);
-            for (const e of victims) this.applyTrait(t, e, stats);
-            if (s.relay && victims[0]) {
-              const visited = new Set([victims[0].id]);
-              let last = victims[0];
-              for (let i = 1; i < s.relay; i++) {
-                const next = this.enemies
-                  .filter(
-                    (e) =>
-                      !e.dead &&
-                      !visited.has(e.id) &&
-                      !(e.burrowUntil > this.time) &&
-                      (!e.air || s.air) &&
-                      dist(e, last) < CELL * 1.8 &&
-                      dist(e, { x: s.fromX, y: s.fromY }) <
-                        DEF[s.sourceKind].range * CELL * LEVELS[s.level].range,
-                  )
-                  .sort((a, b) => dist(a, last) - dist(b, last))[0];
-                if (!next) break;
-                this.applyTrait(t, next, stats, s.level >= 6 ? 0.9 : 0.75);
-                this.emit("arc", {
-                  x: last.x,
-                  y: last.y,
-                  x2: next.x,
-                  y2: next.y,
-                  color: s.color,
-                });
-                visited.add(next.id);
-                last = next;
-              }
+            for (const e of victims) {
+              this.applyTrait(t, e, stats);
+              if (s.clockRewind) this.rewind(e, s.clockRewind);
             }
             if (s.burnPatch)
               this.specialField(t, { x: s.toX, y: s.toY }, stats, {
@@ -7133,7 +7309,48 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return { version: 3, data };
     }
     static restore(save) {
-      const d = save?.version === 3 && save.data;
+      const raw = save?.version === 3 && save.data;
+      const hasRetired =
+        raw &&
+        [raw.players, raw.towers, raw.shots, raw.fields, raw.devices].some(
+          (list) =>
+            Array.isArray(list) &&
+            list.some(
+              (item) =>
+                item &&
+                (Object.hasOwn(RETIRED_TOWERS, item.kind) ||
+                  Object.hasOwn(RETIRED_TOWERS, item.sourceKind) ||
+                  (Array.isArray(item.loadout) &&
+                    item.loadout.some((k) =>
+                      Object.hasOwn(RETIRED_TOWERS, k),
+                    ))),
+            ),
+        );
+      const d = hasRetired
+        ? {
+            ...raw,
+            players: Array.isArray(raw.players)
+              ? raw.players.map((p) => ({
+                  ...p,
+                  loadout: normalizeLoadout(p.loadout),
+                }))
+              : raw.players,
+            ...Object.fromEntries(
+              ["towers", "shots", "fields", "devices"]
+                .filter((k) => Array.isArray(raw[k]))
+                .map((k) => [
+                  k,
+                  raw[k].map((t) => ({
+                    ...t,
+                    kind: resolveTower(t.kind),
+                    ...(t.sourceKind
+                      ? { sourceKind: resolveTower(t.sourceKind) }
+                      : {}),
+                  })),
+                ]),
+            ),
+          }
+        : raw;
       if (
         !d ||
         !Number.isInteger(d.map) ||
@@ -7197,6 +7414,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     DT,
     MAPS,
     LEVELS,
+    resolveTower,
+    normalizeLoadout,
+    VEHICLES,
+    patrolVehicle,
+    droneOffset,
     MODES,
     generateMap,
     MAP_VARIANTS,
@@ -7339,6 +7561,1311 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     return assets;
   });
   root.GridAssets = assets;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const TAU = Math.PI * 2;
+  function box(g, x, y, w, h, fill, r = 2) {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fill();
+  }
+  function disk(g, x, y, r, fill) {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(x, y, r, 0, TAU);
+    g.fill();
+  }
+  function line(g, points, color, width = 2) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.stroke();
+  }
+  function metal(g) {
+    const p = g.createLinearGradient(-20, -20, 23, 22);
+    p.addColorStop(0, "#c6d0c3");
+    p.addColorStop(0.3, "#819a9b");
+    p.addColorStop(0.65, "#526d74");
+    p.addColorStop(1, "#263e49");
+    return p;
+  }
+  function platform(g, w = 46, h = 36) {
+    box(g, -w / 2 + 2, -h / 2 + 4, w, h, "#142e3866", 5);
+    box(g, -w / 2, -h / 2, w, h, "#405a60", 4);
+    g.strokeStyle = "#9daea244";
+    g.lineWidth = 1;
+    g.stroke();
+    for (const x of [-w / 2 + 4, w / 2 - 4])
+      for (const y of [-h / 2 + 4, h / 2 - 4]) disk(g, x, y, 1.2, "#bdc9b9");
+  }
+  function barrel(g, x, y, w, h, material, color) {
+    box(g, x - w / 2, y, w, h, material, 2);
+    box(g, x - w / 2 - 1, y + 2, w + 2, 4, "#2b414a", 1);
+    box(g, x - w / 2 + 2, y + 8, 2, Math.max(2, h - 12), "#d0d5c266", 1);
+    if (color) box(g, x - w / 2, y + h - 6, w, 3, color, 1);
+  }
+  function vents(g, x, y, n = 4) {
+    for (let i = 0; i < n; i++) box(g, x, y + i * 3, 8, 1.2, "#263c44", 0);
+  }
+  function quad(g, x, y, time, size = 1) {
+    g.save();
+    g.translate(x, y);
+    g.scale(size, size);
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        line(
+          g,
+          [
+            [0, 0],
+            [sx * 11, sy * 9],
+          ],
+          "#334c57",
+          3,
+        );
+        disk(g, sx * 12, sy * 10, 6, "#9eafad28");
+        line(
+          g,
+          [
+            [
+              sx * 12 - 5 * Math.cos(time * 38),
+              sy * 10 - 5 * Math.sin(time * 38),
+            ],
+            [
+              sx * 12 + 5 * Math.cos(time * 38),
+              sy * 10 + 5 * Math.sin(time * 38),
+            ],
+          ],
+          "#c5d6ce99",
+          1,
+        );
+        disk(g, sx * 12, sy * 10, 1.8, "#253e49");
+      }
+    box(g, -6, -7, 12, 14, "#a9c0b5", 3);
+    box(g, -4, -3, 8, 7, "#425e67", 2);
+    disk(g, 0, 5, 2, "#bde2e0");
+    g.restore();
+  }
+  function vehicle(
+    g,
+    type,
+    angle = 0,
+    turretAngle = angle,
+    time = 0,
+    recoil = 0,
+    scale = 1,
+  ) {
+    g.save();
+    g.scale(scale, scale);
+    g.rotate(angle);
+    const tank = type === "tank",
+      apc = type === "apc",
+      rocket = type === "rocket",
+      buggy = type === "buggy",
+      length = tank ? 48 : rocket ? 50 : apc ? 46 : 38,
+      width = tank ? 29 : apc ? 26 : buggy ? 26 : 23;
+    g.fillStyle = "#132e3866";
+    g.beginPath();
+    g.ellipse(3, 6, length * 0.58, width * 0.6, 0, 0, TAU);
+    g.fill();
+    if (tank) {
+      for (const side of [-1, 1]) {
+        box(g, -26, side * 17 - 5, 51, 10, "#263c41", 3);
+        for (let i = 0; i < 7; i++) {
+          box(g, -24 + i * 7, side * 17 - 5, 3, 10, "#6a8079", 1);
+          disk(g, -19 + i * 6, side * 17, 2.2, "#a0ad96");
+        }
+      }
+    } else
+      for (const side of [-1, 1])
+        for (const x of apc || rocket ? [-17, 0, 17] : [-12, 12]) {
+          box(g, x - 5, side * (width / 2 + 2) - 4, 10, 8, "#24383f", 2);
+          box(g, x - 3, side * (width / 2 + 3) - 2, 6, 3, "#657777", 1);
+        }
+    const material = metal(g);
+    box(g, -length / 2, -width / 2, length, width, material, 4);
+    box(
+      g,
+      -length / 2 + 3,
+      -width / 2 + 3,
+      length - 6,
+      width - 6,
+      tank ? "#7c8e6d" : apc ? "#718e80" : rocket ? "#7d8d7a" : "#8ba99a",
+      3,
+    );
+    if (tank || apc) {
+      for (const side of [-1, 1]) {
+        box(
+          g,
+          -length / 2 + 4,
+          side * (width / 2 - 3) - 2,
+          length - 8,
+          4,
+          "#afbaa0",
+          1,
+        );
+        for (let i = 0; i < 4; i++)
+          disk(g, -14 + i * 9, side * (width / 2 - 3), 0.8, "#465a50");
+      }
+      disk(g, -11, -4, 5, "#455f59");
+      line(
+        g,
+        [
+          [-11, -8],
+          [-11, 0],
+        ],
+        "#a6b29a",
+        1,
+      );
+      vents(g, -20, 2, 3);
+    } else {
+      box(g, -11, -9, 20, 18, "#324d59", 3);
+      box(g, -10, -8, 8, 16, "#638d96", 1);
+      box(g, 1, -8, 7, 16, "#7099a0", 1);
+      box(g, -1, -10, 2, 20, "#b3c6ba", 1);
+      box(g, 10, -8, 7, 16, "#708d7c", 2);
+      vents(g, 11, -5, 4);
+      if (buggy) {
+        line(
+          g,
+          [
+            [-12, -10],
+            [9, -10],
+            [9, 10],
+            [-12, 10],
+            [-12, -10],
+          ],
+          "#d0d0ad",
+          2,
+        );
+        box(g, -22, -7, 8, 14, "#334e54", 1);
+      }
+    }
+    for (const side of [-1, 1]) {
+      box(g, length / 2 - 3, side * (width / 2 - 4) - 2, 3, 4, "#e9ddb2", 1);
+      box(g, -length / 2, side * (width / 2 - 4) - 2, 2, 3, "#a26e59", 1);
+    }
+    if (rocket) {
+      g.save();
+      g.translate(-10, 0);
+      g.rotate(turretAngle - angle);
+      box(g, -10, -11, 22, 22, "#3b535c", 3);
+      for (const y of [-7, 0, 7]) {
+        barrel(g, 1, y - 2, 22, 4, "#a7b3a0");
+        box(g, 7, y - 2, 5, 4, "#263d46", 1);
+      }
+      g.restore();
+    } else {
+      g.save();
+      g.rotate(turretAngle - angle);
+      box(g, -9, -8, tank ? 21 : 15, tank ? 16 : 13, "#4a6864", tank ? 5 : 3);
+      disk(g, -3, -2, tank ? 6 : 4, "#a4b39c");
+      box(
+        g,
+        3 - recoil * 3,
+        -(tank ? 3 : 1.5),
+        tank ? 30 : 17,
+        tank ? 6 : 3,
+        material,
+        2,
+      );
+      box(
+        g,
+        (tank ? 29 : 17) - recoil * 3,
+        -(tank ? 4 : 2),
+        5,
+        tank ? 8 : 4,
+        "#29414a",
+        1,
+      );
+      g.restore();
+    }
+    g.restore();
+  }
+  function tower(g, d, level, angle, time, recoil = 0, state = null) {
+    const f = d.family,
+      c = d.color,
+      elite = level >= 3,
+      advanced = level >= 4,
+      master = level >= 6,
+      m = metal(g);
+    if (
+      d.id === "mortar" ||
+      (d.family === "arsenal" && !["warden", "ember-kiln"].includes(d.id))
+    )
+      return false;
+    g.save();
+    if (d.trait === "clock") {
+      platform(g, 45, 44);
+      box(g, -18, -23, 36, 44, "#746b50", 5);
+      box(g, -14, -20, 28, 38, "#b3a77b", 4);
+      disk(g, 0, -4, 17, "#394d55");
+      disk(g, 0, -4, 14, "#d8d6b6");
+      for (let i = 0; i < 12; i++) {
+        const a = (i * TAU) / 12 - Math.PI / 2;
+        disk(
+          g,
+          Math.cos(a) * 11,
+          -4 + Math.sin(a) * 11,
+          i % 3 ? 1 : 1.5,
+          "#53605b",
+        );
+      }
+      const a = state?.clockArmed
+        ? -Math.PI / 2
+        : (((time - (state?.clockStart || 0)) % 10) / 10) * TAU - Math.PI / 2;
+      line(
+        g,
+        [
+          [0, -4],
+          [Math.cos(a) * 10, -4 + Math.sin(a) * 10],
+        ],
+        "#354b53",
+        2,
+      );
+      line(
+        g,
+        [
+          [0, -4],
+          [-5, -8],
+        ],
+        "#8e7052",
+        2.5,
+      );
+      disk(g, 0, -4, 2, "#a08455");
+      line(
+        g,
+        [
+          [0, 13],
+          [Math.sin(time * 3) * 5, 21],
+        ],
+        "#d2c59a",
+        1.5,
+      );
+      disk(g, Math.sin(time * 3) * 5, 21, 4, "#a98e55");
+      if (state?.clockArmed) {
+        g.strokeStyle = "#a9dfdd";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(0, -4, 18, 0, TAU);
+        g.stroke();
+      }
+    } else if (
+      f === "summon" &&
+      ["swarm", "hunt", "dragon", "bomb"].includes(d.trait)
+    ) {
+      platform(g, 50, 39);
+      if (d.trait === "swarm") {
+        box(g, -17, -17, 34, 34, "#b79d67", 5);
+        for (let y = -11; y <= 11; y += 11)
+          for (let x = -10; x <= 10; x += 10) {
+            disk(g, x, y, 4.5, "#5f634a");
+            disk(g, x, y, 2.5, "#d3bc77");
+          }
+        for (let i = 0; i < 3; i++) {
+          const a = time * 1.5 + (i * TAU) / 3,
+            x = Math.cos(a) * 24,
+            y = Math.sin(a) * 13;
+          disk(g, x - 3, y - 2, 4, "#c5d9d74f");
+          disk(g, x + 3, y - 2, 4, "#c5d9d74f");
+          box(g, x - 3, y - 2, 6, 5, "#d3c175", 2);
+          box(g, x - 1, y - 2, 2, 5, "#4d5f56", 0);
+        }
+      } else if (d.trait === "bomb") {
+        for (const x of [-19, 19])
+          line(
+            g,
+            [
+              [x, 15],
+              [x, -5],
+            ],
+            "#b0c2ae",
+            2,
+          );
+        box(g, -22, 12, 44, 7, "#b0a17d", 2);
+        g.fillStyle = "#aab4a6";
+        g.beginPath();
+        g.ellipse(0, -9, 27, 14, 0, 0, TAU);
+        g.fill();
+        line(
+          g,
+          [
+            [-18, -17],
+            [18, -17],
+          ],
+          "#d6d8bd",
+          2,
+        );
+        box(g, -7, 2, 15, 8, "#617b80", 2);
+      } else if (d.trait === "hunt") {
+        for (const x of [-20, 20]) {
+          line(
+            g,
+            [
+              [x, 20],
+              [x, -24],
+            ],
+            "#a6b6a5",
+            3,
+          );
+        }
+        line(
+          g,
+          [
+            [-22, -23],
+            [22, -23],
+          ],
+          "#a6b6a5",
+          3,
+        );
+        box(g, -18, 15, 36, 7, "#746e52", 2);
+        g.fillStyle = "#c4c2a1";
+        g.beginPath();
+        g.moveTo(-20, -10);
+        g.lineTo(-4, -4);
+        g.lineTo(0, -12);
+        g.lineTo(4, -4);
+        g.lineTo(20, -10);
+        g.lineTo(5, 4);
+        g.lineTo(-5, 4);
+        g.closePath();
+        g.fill();
+        disk(g, 0, -7, 3, "#697e75");
+      } else {
+        disk(g, 0, 6, 21, "#6d7665");
+        for (let i = 0; i < 7; i++) {
+          const a = (i * TAU) / 7;
+          disk(g, Math.cos(a) * 18, 6 + Math.sin(a) * 12, 5, "#9ba78b");
+        }
+        g.fillStyle = "#81978b";
+        g.beginPath();
+        g.moveTo(-26, -15);
+        g.lineTo(-8, -6);
+        g.lineTo(0, -23);
+        g.lineTo(8, -6);
+        g.lineTo(26, -15);
+        g.lineTo(19, 4);
+        g.lineTo(0, 10);
+        g.lineTo(-19, 4);
+        g.closePath();
+        g.fill();
+        line(
+          g,
+          [
+            [0, 8],
+            [0, -18],
+            [9, -23],
+          ],
+          "#c5c7a6",
+          4,
+        );
+        disk(g, 8, -23, 3, "#bac6ad");
+      }
+    } else if (d.id === "drone" || f === "summon") {
+      platform(g, 62, 40);
+      box(g, -28, -15, 43, 29, "#6f827b", 2);
+      for (const y of [-11, 11])
+        line(
+          g,
+          [
+            [-24, y],
+            [12, y],
+          ],
+          "#d5c898",
+          1.4,
+        );
+      line(
+        g,
+        [
+          [-12, -7],
+          [-12, 7],
+          [-12, 0],
+          [0, 0],
+          [0, -7],
+          [0, 7],
+        ],
+        "#d8d6b3",
+        2,
+      );
+      box(g, 17, -17, 13, 34, "#889d94", 2);
+      box(g, 19, -13, 9, 11, "#45636e", 1);
+      vents(g, 19, 3, 4);
+      line(
+        g,
+        [
+          [24, -17],
+          [24, -27],
+        ],
+        "#b9c7b6",
+        1.6,
+      );
+      disk(g, 24, -27, 2, c);
+      const count = master ? 3 : elite ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const p = root.GridDefense.droneOffset(time, level, i);
+        quad(g, p.x, p.y, time, 0.65);
+      }
+    } else if (d.id === "warden") {
+      platform(g, 64, 43);
+      box(g, -28, -22, 55, 34, "#7b9388", 3);
+      box(g, -27, -25, 55, 8, "#b1c1a8", 2);
+      box(g, -22, -14, 43, 25, "#203b44", 2);
+      for (const x of [-23, 23]) {
+        box(g, x, -13, 3, 24, "#9ea88d", 1);
+        for (let i = 0; i < 4; i++) box(g, x, -11 + i * 6, 3, 2, "#d3c797", 0);
+      }
+      box(g, -24, 12, 48, 10, "#667d78", 1);
+      for (let i = 0; i < 5; i++)
+        line(
+          g,
+          [
+            [-21 + i * 10, 13],
+            [-16 + i * 10, 20],
+          ],
+          "#d4c698",
+          2,
+        );
+      if (advanced) {
+        box(g, 18, -19, 12, 14, "#415f67", 2);
+        box(g, 20, -17, 8, 7, "#8ba8ab", 1);
+        line(
+          g,
+          [
+            [25, -19],
+            [25, -33],
+          ],
+          "#aabbaa",
+          2,
+        );
+        disk(g, 25, -33, 2, "#d4d9b5");
+      }
+      const type = master ? "tank" : advanced ? "apc" : "jeep";
+      g.save();
+      g.translate(-1, 4);
+      vehicle(g, type, -Math.PI / 2, -Math.PI / 2, time, 0, 0.48);
+      g.restore();
+    } else if (d.id === "ember-kiln") {
+      platform(g, 49, 42);
+      box(g, -23, -21, 46, 39, "#8c7664", 4);
+      for (let y = -18; y < 16; y += 7) {
+        for (let x = -20; x < 20; x += 11)
+          box(g, x + (y % 2 ? 3 : 0), y, 9, 5, "#a38a6e", 1);
+      }
+      box(g, -17, -14, 34, 26, "#344a4c", 5);
+      box(g, -13, -10, 26, 18, "#302b25", 4);
+      const glow = 0.6 + 0.15 * Math.sin(time * 8);
+      g.fillStyle = "#efaa58";
+      g.globalAlpha = glow;
+      g.beginPath();
+      g.ellipse(0, 0, 11, 7, 0, 0, TAU);
+      g.fill();
+      g.globalAlpha = 1;
+      for (let x = -10; x <= 10; x += 5) box(g, x, -9, 2, 18, "#535950", 0);
+      box(g, -25, -22, 8, 27, m, 2);
+      box(g, -27, -25, 12, 5, "#b2b9a7", 1);
+      box(g, 17, -24, 8, 29, m, 2);
+      box(g, 15, -27, 12, 5, "#b2b9a7", 1);
+      box(g, -17, 16, 34, 7, "#b5a47a", 1);
+      if (elite) {
+        box(g, -9, -22, 18, 10, "#798a80", 2);
+        box(g, -6, -25, 12, 5, "#bbbd9d", 1);
+      }
+      if (master) {
+        for (const x of [-13, 13]) {
+          box(g, x - 5, 17, 10, 7, "#3c545a", 2);
+          disk(g, x, 21, 2, "#f1bb71");
+        }
+      }
+    } else if (d.id === "farm" || f === "industry") {
+      platform(g, 49, 40);
+      if (d.id === "farm" || d.trait === "farm") {
+        box(g, -22, -17, 44, 32, "#8c7753", 2);
+        for (let y = -13; y <= 13; y += 9) {
+          line(
+            g,
+            [
+              [-18, y],
+              [18, y],
+            ],
+            "#b6a36f",
+            2,
+          );
+          for (let x = -16; x <= 16; x += 8) {
+            disk(g, x, y, 3, "#719457");
+            disk(g, x - 1, y - 1, 1.2, "#bfd087");
+          }
+        }
+        if (elite) {
+          line(
+            g,
+            [
+              [-22, -18],
+              [22, -18],
+              [22, 16],
+            ],
+            "#b2c7b6",
+            2,
+          );
+          box(g, -4, -23, 8, 5, "#5c8290", 2);
+        }
+      } else {
+        box(g, -22, -17, 44, 33, "#82978d", 3);
+        box(g, -16, -11, 32, 27, "#2f4a53", 1);
+        for (let i = 0; i < 4; i++)
+          box(g, -14, -9 + i * 6, 28, 3, "#7f9590", 0);
+        box(g, -23, -20, 47, 5, "#b4bfa8", 1);
+        box(g, -25, 15, 50, 5, "#a99b6c", 1);
+        vents(g, 16, -15, 3);
+        if (elite) {
+          line(
+            g,
+            [
+              [-23, -16],
+              [-23, -30],
+              [15, -30],
+              [15, -21],
+            ],
+            "#9fac98",
+            3,
+          );
+          line(
+            g,
+            [
+              [9, -30],
+              [9, -21],
+            ],
+            "#d5be84",
+            1.5,
+          );
+        }
+      }
+    } else if (
+      d.id === "flame" ||
+      f === "venom" ||
+      f === "cryo" ||
+      d.id === "freezer"
+    ) {
+      platform(g, 44, 39);
+      const fire = d.id === "flame",
+        toxin = f === "venom",
+        tankColor = fire ? "#a08c5b" : toxin ? "#89a46e" : "#89abb2";
+      for (const side of [-1, 1]) {
+        box(g, side * 16 - 6, -16, 12, 31, m, 5);
+        box(g, side * 16 - 4, -13, 8, 24, tankColor, 3);
+        box(g, side * 16 - 6, -9, 12, 3, "#344c50", 1);
+        box(g, side * 16 - 6, 7, 12, 3, "#344c50", 1);
+        box(g, side * 16 - 2, -20, 4, 5, "#c7cbb3", 1);
+      }
+      line(
+        g,
+        [
+          [-16, 13],
+          [-11, 20],
+          [10, 18],
+          [15, 4],
+        ],
+        "#192f38",
+        4,
+      );
+      line(
+        g,
+        [
+          [-16, 13],
+          [-11, 20],
+          [10, 18],
+          [15, 4],
+        ],
+        "#839382",
+        1,
+      );
+      g.save();
+      g.rotate(angle + Math.PI / 2);
+      disk(g, 0, 1, 10, "#3e5d61");
+      barrel(g, 0, -29, elite ? 12 : 9, 34, m, c);
+      for (let i = 0; i < 4; i++) box(g, -3, -23 + i * 5, 6, 2, "#253c44", 1);
+      if (fire) {
+        box(g, 5, -28, 3, 10, "#c5ac7b", 1);
+        disk(g, 6, -28, 1.6, "#f4c987");
+      } else {
+        disk(g, 0, -30, 4, c);
+        if (advanced) for (const x of [-8, 8]) barrel(g, x, -24, 4, 20, m, c);
+      }
+      g.restore();
+    } else if (d.id === "beacon" || f === "support" || d.id === "tesla") {
+      platform(g, 43, 39);
+      box(g, -16, -12, 32, 27, m, 3);
+      vents(g, -12, 2, 4);
+      vents(g, 5, 2, 4);
+      const tesla = d.id === "tesla";
+      if (tesla) {
+        for (const side of [-1, 1]) {
+          box(g, side * 12 - 3, -22, 6, 30, "#6c7570", 2);
+          for (let i = 0; i < (elite ? 5 : 3); i++)
+            box(
+              g,
+              side * 12 - 6,
+              -18 + i * 5,
+              12,
+              3,
+              i % 2 ? "#a9b5a9" : "#b39773",
+              2,
+            );
+          disk(g, side * 12, -24, 5, "#b5c6c5");
+        }
+        disk(g, 0, -2, 7, "#394b59");
+        disk(g, 0, -2, 3, c);
+        line(
+          g,
+          [
+            [-12, -24],
+            [-5, -29],
+            [2, -21],
+            [12, -24],
+          ],
+          c,
+          1.4,
+        );
+      } else {
+        line(
+          g,
+          [
+            [0, 10],
+            [0, -25],
+          ],
+          "#c0cbbd",
+          3,
+        );
+        box(g, -18, -20, 36, 6, "#8daba4", 2);
+        for (const side of [-1, 1])
+          line(
+            g,
+            [
+              [side * 10, -25],
+              [side * 10, -13],
+            ],
+            "#d5d5b5",
+            2,
+          );
+        disk(g, 0, -29, 3, c);
+        box(g, -7, 2, 14, 10, "#3c5c68", 2);
+        box(g, -4, 4, 8, 5, c, 1);
+        if (elite) {
+          g.strokeStyle = "#aebfb4";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.ellipse(16, -4, 10, 4, -0.7, 0, TAU);
+          g.stroke();
+        }
+      }
+    } else if (
+      d.id === "prism" ||
+      ["gravity", "hex", "orbit", "seismic", "ricochet", "traps"].includes(f)
+    ) {
+      platform(g, 46, 40);
+      for (const side of [-1, 1]) {
+        box(g, side * 17 - 4, -14, 8, 28, m, 3);
+        vents(g, side * 17 - 3, -4, 3);
+      }
+      if (f === "seismic") {
+        box(g, -11, -18, 22, 35, "#2d444d", 3);
+        box(g, -7, -15, 14, 26, m, 2);
+        box(g, -12, -4, 24, 7, c, 1);
+        box(g, -15, 16, 30, 7, "#abb7a8", 2);
+      } else if (f === "traps") {
+        for (let i = 0; i < (elite ? 3 : 2); i++) {
+          box(g, -13 + i * 10, -14, 8, 29, "#526b72", 2);
+          disk(g, -9 + i * 10, 0, 4, c);
+          disk(g, -9 + i * 10, 0, 1, "#d5d9b8");
+        }
+        line(
+          g,
+          [
+            [-23, 19],
+            [23, 19],
+          ],
+          "#c3b382",
+          3,
+        );
+      } else if (f === "ricochet") {
+        g.save();
+        g.rotate(time * 2);
+        g.fillStyle = "#a4b9ad";
+        g.beginPath();
+        for (let i = 0; i < 12; i++) {
+          const a = (i * TAU) / 12,
+            r = i % 2 ? 13 : 19;
+          i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(r, 0);
+        }
+        g.closePath();
+        g.fill();
+        disk(g, 0, 0, 9, "#3d5964");
+        disk(g, 0, 0, 4, c);
+        g.restore();
+      } else {
+        disk(g, 0, 0, 17, "#263e4d");
+        g.strokeStyle = "#a5bbb4";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(0, 0, 17, -2.5, 0.6);
+        g.stroke();
+        disk(g, 0, 0, 10, c);
+        disk(g, -3, -4, 3, "#e4eddb");
+        for (let i = 0; i < 3; i++) {
+          const a = time * 0.7 + (i * TAU) / 3;
+          disk(g, Math.cos(a) * 21, Math.sin(a) * 16, 2, c);
+        }
+      }
+    } else {
+      // Physical receivers, recoil assemblies, feeds and supports for each gun discipline.
+      platform(g, advanced ? 49 : 43, 38);
+      disk(g, 0, 2, 15, "#3d5965");
+      g.save();
+      g.rotate(angle + Math.PI / 2);
+      const scatter = f === "scatter",
+        siege = f === "siege" || d.id === "cannon",
+        sniper = d.id === "sniper" || f === "execution",
+        laser = f === "laser",
+        n = scatter
+          ? master
+            ? 4
+            : elite
+              ? 3
+              : 2
+          : f === "burst" || d.id === "scout"
+            ? master
+              ? 3
+              : elite
+                ? 2
+                : 1
+            : 1;
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * (scatter ? 8 : 9);
+        barrel(
+          g,
+          x,
+          -(sniper ? 35 : siege ? 27 : 26) + recoil * 4,
+          siege ? 15 : sniper ? 7 : 6,
+          sniper ? 39 : 32,
+          m,
+          c,
+        );
+      }
+      box(g, -11, -7, 22, 19, "#718d8e", 3);
+      box(g, -7, -4, 14, 12, m, 2);
+      if (sniper) {
+        barrel(g, 0, -14, 11, 18, "#354f5b", c);
+        box(g, -4, -13, 8, 4, "#95bac1", 1);
+        line(
+          g,
+          [
+            [-4, -15],
+            [-12, -25],
+          ],
+          "#a3b9b0",
+          2,
+        );
+        line(
+          g,
+          [
+            [4, -15],
+            [12, -25],
+          ],
+          "#a3b9b0",
+          2,
+        );
+      } else if (laser) {
+        box(g, -6, -25, 12, 12, c, 2);
+        for (let i = 0; i < 3; i++)
+          box(g, -9, -25 + i * 5, 18, 2, "#3a535b", 1);
+      } else {
+        box(g, 12, -4, 8, 16, "#8e9c87", 2);
+        for (let i = 0; i < 4; i++) box(g, 13, -2 + i * 4, 6, 2, "#d8bd83", 1);
+      }
+      if (advanced)
+        for (const side of [-1, 1])
+          box(g, side * 19 - 3, -2, 6, 16, "#a1b3a7", 2);
+      g.restore();
+    }
+    const v = d.variant || 0;
+    if (f === "industry" && d.trait === "interest") {
+      disk(g, 0, -1, 17, "#516c75");
+      disk(g, 0, -1, 12, "#9cb0a4");
+      disk(g, 0, -1, 8, "#647c7b");
+      for (let i = 0; i < 4; i++) {
+        const a = (i * TAU) / 4;
+        line(
+          g,
+          [
+            [0, -1],
+            [Math.cos(a) * 10, -1 + Math.sin(a) * 10],
+          ],
+          "#d0d2b3",
+          2,
+        );
+      }
+      disk(g, 0, -1, 2, "#3a515c");
+    }
+    if (f === "industry" && d.trait === "forge") {
+      box(g, -14, -12, 28, 27, "#344d59", 3);
+      box(g, -10, -8, 20, 18, "#a0c9c5", 3);
+      for (let i = 0; i < 4; i++) box(g, -10 + i * 6, -8, 2, 18, "#4b6771", 0);
+    }
+    if (f === "support" && d.trait === "discount") {
+      for (const x of [-10, 10]) {
+        box(g, x - 8, -6, 16, 22, "#9c9674", 2);
+        line(
+          g,
+          [
+            [x - 6, -4],
+            [x + 6, 14],
+            [x + 6, -4],
+            [x - 6, 14],
+          ],
+          "#d1c49b",
+          1,
+        );
+      }
+    }
+    if (f === "support" && d.trait === "reveal") {
+      box(g, -15, -17, 30, 18, "#9aaa8c", 2);
+      box(g, -11, -14, 22, 10, "#486970", 1);
+      barrel(g, 4, -28, 5, 17, m, c);
+    }
+    if (f === "support" && d.trait === "cleanse") {
+      box(g, -14, -9, 28, 23, "#b4c7b5", 3);
+      box(g, -3, -6, 6, 17, "#558f80", 1);
+      box(g, -9, -1, 18, 6, "#558f80", 1);
+    }
+    if (f === "venom") {
+      if (v === 1) {
+        line(
+          g,
+          [
+            [-23, 0],
+            [23, 0],
+          ],
+          "#7e9976",
+          5,
+        );
+        disk(g, 22, 0, 3, "#c6d99c");
+      }
+      if (v === 2) {
+        box(g, -12, -7, 24, 14, "#627f6c", 3);
+        disk(g, -5, 0, 3, "#c1d0a7");
+        disk(g, 5, 0, 3, "#c1d0a7");
+      }
+      if (v === 3) {
+        for (let i = 0; i < 6; i++) {
+          const a = (i * TAU) / 6;
+          line(
+            g,
+            [
+              [0, 0],
+              [Math.cos(a) * 24, Math.sin(a) * 20],
+            ],
+            "#cad9bc",
+            1,
+          );
+        }
+        disk(g, 0, 0, 7, "#3b5352");
+      }
+      if (v === 4) {
+        disk(g, 0, 3, 12, "#a7bca0");
+        disk(g, 0, 3, 8, "#74986d");
+        box(g, -4, -13, 8, 10, "#cccea4", 1);
+      }
+      if (v === 5) {
+        for (const side of [-1, 1]) {
+          line(
+            g,
+            [
+              [0, 13],
+              [side * 25, 7],
+              [side * 20, -12],
+            ],
+            "#a4be84",
+            3,
+          );
+          disk(g, side * 22, -5, 5, "#7a9a66");
+        }
+      }
+    }
+    if (f === "cryo") {
+      if (v === 1) {
+        g.save();
+        g.rotate(angle + Math.PI / 2);
+        line(
+          g,
+          [
+            [-23, -10],
+            [0, -25],
+            [23, -10],
+          ],
+          "#c4ded5",
+          3,
+        );
+        line(
+          g,
+          [
+            [-23, -10],
+            [0, 2],
+            [23, -10],
+          ],
+          "#92b6ba",
+          1,
+        );
+        g.restore();
+      }
+      if (v === 2 || v === 4) {
+        for (let i = 0; i < (v === 4 ? 5 : 3); i++)
+          box(g, -17 + i * (v === 4 ? 8 : 15), -13, 4, 27, "#d2e1d1", 1);
+      }
+      if (v === 3) {
+        disk(g, 0, 0, 13, "#496973");
+        disk(g, 0, 0, 9, "#b7dad9");
+        for (let i = 0; i < 4; i++)
+          disk(
+            g,
+            Math.cos((i * TAU) / 4) * 16,
+            Math.sin((i * TAU) / 4) * 16,
+            3,
+            "#d7e7de",
+          );
+      }
+      if (v === 5) {
+        disk(g, 0, 0, 14, "#234e60");
+        g.strokeStyle = "#a9e1df";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(0, 0, 19, 8, time, 0, TAU);
+        g.stroke();
+      }
+    }
+    if (f === "gravity") {
+      if (v === 0) {
+        g.strokeStyle = "#c3bdad";
+        g.lineWidth = 6;
+        g.beginPath();
+        g.arc(0, -2, 14, 0.1, Math.PI - 0.1);
+        g.stroke();
+        box(g, -18, -9, 8, 11, "#c47e73", 1);
+        box(g, 10, -9, 8, 11, "#8bafc0", 1);
+      }
+      if (v === 1) {
+        g.strokeStyle = "#b7c9b9";
+        g.lineWidth = 2;
+        for (const r of [7, 12, 18]) {
+          g.beginPath();
+          g.arc(0, 0, r, Math.PI * 0.12, Math.PI * 1.88);
+          g.stroke();
+        }
+      }
+      if (v === 2) {
+        g.save();
+        g.rotate(angle + Math.PI / 2);
+        barrel(g, 0, -31, 14, 37, m, c);
+        g.restore();
+      }
+      if (v === 3 || v === 5) {
+        disk(g, 0, 0, v === 5 ? 13 : 10, "#152b3c");
+        g.strokeStyle = "#b9acd7";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(0, 0, 20, 8, time, 0, TAU);
+        g.stroke();
+        if (v === 5) {
+          g.beginPath();
+          g.ellipse(0, 0, 20, 8, -time, 0, TAU);
+          g.stroke();
+        }
+      }
+      if (v === 4) {
+        disk(g, -9, 0, 8, "#596a88");
+        disk(g, 9, 0, 8, "#b4c2d2");
+        line(
+          g,
+          [
+            [-16, 14],
+            [0, 9],
+            [16, 14],
+          ],
+          "#c8bfda",
+          2,
+        );
+      }
+    }
+    if (f === "hex") {
+      if (d.trait === "soul") {
+        box(g, -12, -15, 24, 29, "#bec5ac", 3);
+        box(g, -9, -12, 18, 23, "#5e6b80", 2);
+        for (const x of [-6, 0, 6]) box(g, x, -12, 1, 23, "#c4c2a6", 0);
+      }
+      if (d.trait === "reflect") {
+        g.save();
+        g.rotate(-0.2);
+        box(g, -13, -20, 26, 37, "#c9cfb8", 4);
+        box(g, -10, -17, 20, 31, "#83a9b6", 3);
+        line(
+          g,
+          [
+            [-8, 9],
+            [7, -13],
+          ],
+          "#c8e0db",
+          3,
+        );
+        g.restore();
+      }
+      if (d.trait === "doom") {
+        g.strokeStyle = "#d2c4bd";
+        g.lineWidth = 4;
+        g.beginPath();
+        g.arc(0, 0, 17, -Math.PI * 0.8, Math.PI * 0.8);
+        g.stroke();
+        disk(g, -5, -2, 9, "#5d536d");
+      }
+    }
+    if (["burst", "scatter", "laser", "execution"].includes(f)) {
+      if (v === 1) {
+        box(g, 14, -14, 10, 13, "#c1b08b", 2);
+        box(g, 16, -11, 6, 4, c, 1);
+      }
+      if (v === 2) {
+        line(
+          g,
+          [
+            [-19, 10],
+            [-25, 0],
+            [-25, -20],
+          ],
+          "#a7c3b9",
+          2,
+        );
+        disk(g, -25, -20, 3, c);
+      }
+      if (v === 3) {
+        disk(g, 14, 1, 9, "#a1b09d");
+        for (let i = 0; i < 6; i++)
+          disk(
+            g,
+            14 + Math.cos((i * TAU) / 6) * 5,
+            1 + Math.sin((i * TAU) / 6) * 5,
+            1.5,
+            "#3d535d",
+          );
+      }
+      if (v === 4) {
+        for (const side of [-1, 1]) {
+          box(g, side * 20 - 3, -15, 6, 21, "#91a6a2", 2);
+          vents(g, side * 20 - 3, -12, 5);
+        }
+      }
+      if (v === 5) {
+        for (const side of [-1, 1]) {
+          box(g, side * 22 - 4, -11, 8, 29, "#bdc6b4", 3);
+          box(g, side * 22 - 2, -8, 4, 7, c, 1);
+        }
+      }
+    }
+    if (level >= 2) {
+      for (const side of [-1, 1]) disk(g, side * 21, 15, 1.5, "#cfccb0");
+    }
+    if (level >= 5) {
+      box(g, -10, 16, 20, 6, "#304a55", 2);
+      for (let i = 0; i < 3; i++)
+        box(g, -7 + i * 6, 18, 3, 2, i === 1 ? "#dfc88e" : c, 0);
+    }
+    g.restore();
+    return true;
+  }
+  const flameAtlas = new Map();
+  function flameTexture(color) {
+    if (flameAtlas.has(color)) return flameAtlas.get(color);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const g = canvas.getContext("2d"),
+      r = g.createRadialGradient(32, 32, 0, 32, 32, 31);
+    r.addColorStop(0, color + "d0");
+    r.addColorStop(0.35, color + "a0");
+    r.addColorStop(0.7, color + "35");
+    r.addColorStop(1, color + "00");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+    flameAtlas.set(color, canvas);
+    return canvas;
+  }
+  function flame(g, e, age, time, low = false) {
+    if (e.form === "cryo") {
+      g.save();
+      g.translate(e.x, e.y);
+      g.rotate(e.angle || 0);
+      g.globalAlpha *= Math.max(0, 1 - age) * 0.5;
+      for (let i = 0; i < (low ? 4 : 7); i++) {
+        const u = i / (low ? 4 : 7),
+          size = 8 + u * (e.r || 100) * 0.2,
+          x = 20 + u * ((e.r || 100) - 20),
+          y = Math.sin(time * 7 + i) * u * 12;
+        g.drawImage(
+          flameTexture("#a8d6de"),
+          x - size,
+          y - size * 0.5,
+          size * 2,
+          size,
+        );
+      }
+      g.restore();
+      return;
+    }
+
+    const range = e.r || 110,
+      decay = Math.max(0, 1 - age),
+      n = low ? 4 : 8;
+    g.save();
+    g.translate(e.x, e.y);
+    g.rotate(e.angle || 0);
+    g.globalAlpha *= decay * 0.55;
+    // A narrow blue pilot, hot white core, orange turbulent body and wispy smoke.
+    g.globalCompositeOperation = "source-over";
+    for (let i = 0; i < n; i++) {
+      const u = (i / n + ((time * 2.8 + (e.id || 0) * 0.13) % 1) / n) % 1,
+        x = 21 + u * (range - 21),
+        y = Math.sin(u * 17 + time * 13 + (e.id || 0)) * (3 + u * range * 0.16),
+        size = 8 + u * range * 0.2;
+      const color = u < 0.18 ? "#ffe8b0" : u < 0.62 ? "#f2ab4c" : "#d7753d";
+      g.drawImage(
+        flameTexture(color),
+        x - size,
+        y - size * 0.8,
+        size * 2,
+        size * 1.6,
+      );
+      if (i % 2 === 0) {
+        g.fillStyle = color + "a0";
+        g.beginPath();
+        g.moveTo(x - size * 0.8, y + size * 0.15);
+        g.quadraticCurveTo(x - size * 0.15, y - size * 0.6, x + size * 0.7, y);
+        g.quadraticCurveTo(
+          x - size * 0.2,
+          y + size * 0.45,
+          x - size * 0.8,
+          y + size * 0.15,
+        );
+        g.fill();
+      }
+      if (i % 3 === 0) {
+        g.fillStyle = "#ffdb8b";
+        g.beginPath();
+        g.ellipse(
+          x,
+          y,
+          Math.max(2, size * 0.35),
+          Math.max(1, size * 0.15),
+          0.3,
+          0,
+          TAU,
+        );
+        g.fill();
+      }
+    }
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha *= 0.55;
+    if (!low)
+      for (let i = 0; i < 3; i++) {
+        const u = 0.75 + i * 0.08,
+          x = range * u,
+          y = Math.sin(time * 4 + i) * range * 0.14;
+        g.drawImage(flameTexture("#65716b"), x - 12, y - 18, 30, 26);
+      }
+    g.globalAlpha = decay * 0.8;
+    line(
+      g,
+      [
+        [18, 0],
+        [31, 0],
+      ],
+      "#93bce0",
+      3,
+    );
+    line(
+      g,
+      [
+        [23, 0],
+        [43, 0],
+      ],
+      "#fff0c7",
+      2,
+    );
+    g.restore();
+  }
+  function firebed(g, f, time, low = false) {
+    g.save();
+    g.translate(f.x, f.y);
+    g.fillStyle = "#3d342c55";
+    g.beginPath();
+    g.ellipse(0, 0, f.r, f.r * 0.75, 0, 0, TAU);
+    g.fill();
+    const n = low ? 5 : 9;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4,
+        r = f.r * (0.2 + (i % 3) * 0.22),
+        x = Math.cos(a) * r,
+        y = Math.sin(a) * r,
+        size = 8 + Math.sin(time * 8 + i) * 3;
+      g.globalAlpha = 0.65;
+      g.drawImage(
+        flameTexture(i % 2 ? "#e9a450" : "#ce753d"),
+        x - size,
+        y - size * 1.5,
+        size * 2,
+        size * 2,
+      );
+      g.globalAlpha = 1;
+      disk(g, x, y, 1.5, "#edc077");
+    }
+    if (!low)
+      for (let i = 0; i < 3; i++) {
+        const u = (time * 0.35 + i * 0.32) % 1;
+        g.globalAlpha = (1 - u) * 0.2;
+        g.drawImage(
+          flameTexture("#90958d"),
+          -f.r * 0.6 + i * f.r * 0.55 - u * 4,
+          -u * 28 - 12,
+          24 + u * 20,
+          20 + u * 20,
+        );
+      }
+    g.restore();
+  }
+  function clockPulse(g, e, progress) {
+    g.save();
+    g.translate(e.x, e.y);
+    g.globalAlpha *= 1 - progress;
+    g.strokeStyle = "#b6dad2";
+    g.lineWidth = 1.5;
+    const r = (e.r || 120) * (0.4 + progress * 0.6);
+    g.beginPath();
+    g.arc(0, 0, r, 0, TAU);
+    g.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i * TAU) / 12;
+      line(
+        g,
+        [
+          [Math.cos(a) * (r - 6), Math.sin(a) * (r - 6)],
+          [Math.cos(a) * r, Math.sin(a) * r],
+        ],
+        "#d0c69c",
+        1.5,
+      );
+    }
+    g.restore();
+  }
+  root.GridHardware = { tower, vehicle, flame, firebed, clockPulse };
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -8024,6 +9551,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     angle = -Math.PI / 2,
     time = 0,
     recoil = 0,
+    state = null,
   ) {
     const d = DEF[kind];
     g.save();
@@ -8045,7 +9573,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       for (const side of [-1, 1]) g.fillRect(side * 21 - 2, -9, 4, 18);
     }
     sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
-    if (d.family === "arsenal") arsenal(g, d, level, angle, time);
+    const detailed = root.GridHardware.tower(
+      g,
+      d,
+      level,
+      angle,
+      time,
+      recoil,
+      state,
+    );
+    if (detailed) {
+    } else if (d.family === "arsenal") arsenal(g, d, level, angle, time);
     else if (d.trait) specialist(g, d, level, angle, time);
     else if (kind === "mortar") mortar(g, d, level, angle, recoil);
     else if (kind === "farm") {
@@ -8089,20 +9627,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         d.gun,
         0,
         -2,
-        kind === "railgun" || kind === "sniper" ? 43 : 37,
-        kind === "railgun" ? 47 : 37,
+        kind === "sniper" ? 43 : 37,
+        37,
         angle + Math.PI / 2,
       );
-      if (
-        level >= 3 &&
-        ["scout", "cannon", "sniper", "railgun", "flame"].includes(kind)
-      ) {
+      if (level >= 3 && ["scout", "cannon", "sniper", "flame"].includes(kind)) {
         g.save();
         g.rotate(angle + Math.PI / 2);
         const n = kind === "scout" ? (level >= 6 ? 3 : 2) : 1;
         for (let i = 0; i < n; i++) {
           const xx = (i - (n - 1) / 2) * 10,
-            len = kind === "sniper" || kind === "railgun" ? 37 : 24;
+            len = kind === "sniper" ? 37 : 24;
           g.fillStyle = "#29404a";
           round(g, xx - 3, -len, 6, len, 2);
           g.fill();
@@ -8128,7 +9663,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g.stroke();
       }
     }
-    if (level >= 2) {
+    if (!detailed && level >= 2) {
       g.fillStyle = "#28434e";
       g.strokeStyle = "#9fb5b55a";
       g.lineWidth = 1;
@@ -8141,7 +9676,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g.fillStyle = "#28434e";
       }
     }
-    if (level >= 4) {
+    if (!detailed && level >= 4) {
       for (const side of [-1, 1]) {
         g.fillStyle = "#6f898c";
         g.strokeStyle = "#bfd0c2";
@@ -8158,7 +9693,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g.fillRect(side * 23 - 2, 12, 4, 3);
       }
     }
-    if (level >= 5) {
+    if (!detailed && level >= 5) {
       g.fillStyle = "#243e4a";
       round(g, -12, 12, 24, 10, 3);
       g.fill();
@@ -8169,7 +9704,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       g.fillStyle = "#c6d3c3";
       g.fillRect(18, -23, 6, 5);
     }
-    if (level === 6) {
+    if (!detailed && level === 6) {
       g.strokeStyle = d.color;
       g.lineWidth = 1.5;
       g.beginPath();
@@ -8183,7 +9718,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       g.fillStyle = d.color;
       g.fillRect(-16 + i * 6, 21, 4, 3);
     }
-    if (level >= 3) {
+    if (!detailed && level >= 3) {
       g.strokeStyle = d.color + "aa";
       g.lineWidth = 1.5;
       g.beginPath();
@@ -8201,7 +9736,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     create(g) {
       const floors = new WeakMap(),
         decorations = new WeakMap(),
-        towerFrames = new WeakMap();
+        towerFrames = new WeakMap(),
+        deviceFrames = new WeakMap();
       function floor(index) {
         const m = typeof index === "object" ? index : MAPS[index];
         let cached = floors.get(m);
@@ -8831,7 +10367,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       function tower(t, game) {
         // Cache detailed tower bodies independently of the 60 Hz simulation,
         // projectiles and screen movement. Angles invalidate immediately.
-        const frame = Math.floor(game.time * 30),
+        const d = DEF[t.kind],
+          animated =
+            t.kind === "drone" ||
+            t.kind === "ember-kiln" ||
+            t.kind === "tesla" ||
+            d.trait === "clock" ||
+            ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
+              d.family,
+            ),
+          frame =
+            animated || (t.recoilUntil > game.time && t.kind !== "flame")
+              ? Math.floor(game.time * 24)
+              : 0,
           key =
             t.kind +
             ":" +
@@ -8863,6 +10411,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.angle,
             game.time,
             clamp(((t.recoilUntil || 0) - game.time) / 0.2, 0, 1),
+            t,
           );
           cached.key = key;
         }
@@ -8898,7 +10447,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           }
           g.restore();
         }
-        if (t.kind !== "mortar" && t.recoilUntil > game.time) {
+        if (
+          !["mortar", "flame", "drone", "warden"].includes(t.kind) &&
+          t.recoilUntil > game.time
+        ) {
           g.save();
           g.translate(t.x, t.y);
           g.rotate(t.angle);
@@ -9267,7 +10819,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           }
         }
       }
-      function shots(game) {
+      function shots(game, low = false) {
         for (const s of game.shots) {
           if (game.time < s.born) continue;
           const f = clamp((game.time - s.born) / (s.at - s.born), 0, 1),
@@ -9330,7 +10882,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.lineTo(-i * 8, 0);
             g.stroke();
           }
-          if (s.piercingBolt) {
+          if (s.family === "clock") {
+            g.fillStyle = s.clockRewind ? "#e0d7ab" : "#bac7af";
+            g.beginPath();
+            g.arc(0, 0, s.clockRewind ? 8 : 6, 0, TAU);
+            g.fill();
+            g.strokeStyle = "#3b5962";
+            g.lineWidth = 1;
+            g.stroke();
+            g.beginPath();
+            g.moveTo(0, -4);
+            g.lineTo(0, 0);
+            g.lineTo(3, 2);
+            g.stroke();
+          } else if (s.piercingBolt) {
             g.fillStyle = "#786548";
             g.fillRect(-24, -1.5, 28, 3);
             g.fillStyle = "#d4dfce";
@@ -9422,7 +10987,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.beginPath();
             g.arc(-3, -2, 1.8, 0, TAU);
             g.fill();
-          } else if (s.kind === "mortar") {
+          } else if (s.kind === "mortar" || s.vehicleShell === "tank") {
             g.fillStyle = "#4d6259";
             g.beginPath();
             g.ellipse(1, 0, 10, 5, 0, 0, TAU);
@@ -9491,18 +11056,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             continue;
           }
           if (f.form === "cinder") {
-            for (let i = 0; i < 7; i++) {
-              const a = i * 2.4,
-                r = f.r * (0.2 + (i % 3) * 0.23),
-                x = f.x + Math.cos(a) * r,
-                y = f.y + Math.sin(a) * r;
-              g.fillStyle = i % 2 ? "#efbc79" : "#bc794c";
-              g.globalAlpha = 0.6 + 0.2 * Math.sin(game.time * 7 + i);
-              g.beginPath();
-              g.ellipse(x, y, 3, 2, 0, 0, TAU);
-              g.fill();
-            }
-            g.globalAlpha = 1;
+            root.GridHardware.firebed(g, f, game.time, low);
             continue;
           }
           for (let i = 0; i < 4; i++) {
@@ -9555,29 +11109,41 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.arc(0, 0, 3, 0, TAU);
             g.fill();
           } else {
-            g.rotate(p.angle);
-            g.fillStyle = "#293e46";
-            for (const side of [-1, 1])
-              for (const xx of [-10, 9]) {
-                round(g, xx - 4, side * 9 - 3, 8, 6, 2);
-                g.fill();
-              }
-            g.fillStyle = p.level >= 4 ? "#a3b5a0" : "#7c9680";
-            round(g, -16, -9, 32, 18, 4);
-            g.fill();
-            g.strokeStyle = "#d0d3b6";
-            g.lineWidth = 1;
-            g.stroke();
-            g.fillStyle = "#334e5a";
-            g.fillRect(3, -6, 6, 12);
-            g.fillStyle = "#d2d7b5";
-            g.fillRect(12, -6, 3, 3);
-            g.fillRect(12, 3, 3, 3);
-            g.fillStyle = "#4c6970";
-            round(g, -8, -6, 12, 12, 3);
-            g.fill();
-            g.fillStyle = "#d3dbbf";
-            g.fillRect(-1, -2, 15, 4);
+            const type = p.vehicle || "jeep",
+              turret = p.turretAngle ?? p.angle,
+              recoil = clamp(((p.recoilUntil || 0) - game.time) / 0.2, 0, 1),
+              key =
+                type +
+                ":" +
+                p.angle +
+                ":" +
+                Math.round((turret * 64) / TAU) +
+                ":" +
+                Math.round(recoil * 4);
+            let cached = deviceFrames.get(p);
+            if (!cached) {
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = 128;
+              cached = { canvas, key: null };
+              deviceFrames.set(p, cached);
+            }
+            if (cached.key !== key) {
+              const c = cached.canvas.getContext("2d");
+              c.clearRect(0, 0, 128, 128);
+              c.save();
+              c.translate(64, 64);
+              root.GridHardware.vehicle(
+                c,
+                type,
+                p.angle,
+                turret,
+                game.time,
+                recoil,
+              );
+              c.restore();
+              cached.key = key;
+            }
+            g.drawImage(cached.canvas, -64, -64);
           }
           g.restore();
           if (p.form === "patrol" && p.hp < p.maxHp) {
@@ -9837,9 +11403,28 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         level === this.level
       )
         return false;
+      const g = this.game,
+        t = this.tower,
+        oldInterval = this.stats.rate || 1,
+        remaining = clamp((t.fireAt - g.time) / oldInterval, 0, 1),
+        wasUnlocked = g.abilityUnlocked(t);
       this.level = level;
-      this.restart();
+      t.level = level;
+      t.upgradeAt = g.time;
+      if (!g.abilityUnlocked(t)) t.activeUntil = 0;
+      t.fireAt = g.time + remaining * (this.stats.rate || 0);
+      if (!wasUnlocked && g.abilityUnlocked(t)) t.abilityReady = g.time;
+      g.emit("upgrade", {
+        x: t.x,
+        y: t.y,
+        kind: this.kind,
+        level,
+        color: DEF[this.kind].color,
+      });
       return true;
+    }
+    useAbility() {
+      return this.game.ability(0, this.tower);
     }
     restart() {
       const g = new Game({
@@ -9947,6 +11532,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       MAPS,
       MODES,
       LEVELS,
+      resolveTower,
       randomBattlefield,
       cameraLayout,
       BOSSES,
@@ -9990,15 +11576,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ...new Set(
         [
           ...STARTERS,
-          ...(Array.isArray(old.unlocked) ? old.unlocked : []),
+          ...(Array.isArray(old.unlocked)
+            ? old.unlocked.map(resolveTower)
+            : []),
         ].filter((k) => DEF[k]),
       ),
     ];
     p.loadout = [
       ...new Set(
-        (Array.isArray(old.loadout) ? old.loadout : STARTERS).filter((k) =>
-          p.unlocked.includes(k),
-        ),
+        (Array.isArray(old.loadout)
+          ? old.loadout.map(resolveTower)
+          : STARTERS
+        ).filter((k) => p.unlocked.includes(k)),
       ),
     ].slice(0, 5);
     for (const key of STARTERS)
@@ -10445,6 +12034,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     $("preview-up").disabled = p.level === 6;
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
+    previewAbilityUi();
     $("preview-note").textContent = income
       ? "A test payout every 6s represents wave income. Free preview upgrades."
       : d.passive
@@ -10453,10 +12043,35 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
-      previewEffects = [];
       previewUi();
     }
   }
+  function previewAbilityUi() {
+    const g = towerPreview.game,
+      t = towerPreview.tower,
+      d = DEF[t.kind],
+      remaining = Math.max(0, t.abilityReady - g.time),
+      unlocked = g.abilityUnlocked(t);
+    $("preview-ability").hidden = !unlocked;
+    $("preview-ability").disabled =
+      previewPaused ||
+      remaining > 0 ||
+      (t.kind === "farm" && t.lastHarvest === g.wave);
+    $("preview-ability").textContent =
+      "F · " +
+      d.ability.toUpperCase() +
+      (remaining > 0
+        ? " · " + Math.ceil(remaining) + "s"
+        : t.kind === "farm" && t.lastHarvest === g.wave
+          ? " · USED"
+          : "");
+  }
+  $("preview-ability").onclick = () => {
+    if (previewPaused) return;
+    const result = towerPreview.useAbility();
+    if (!result.ok) toast(result.reason);
+    previewUi();
+  };
   $("preview-up").onclick = () => previewTier(1);
   $("preview-down").onclick = () => previewTier(-1);
   $("preview-reset").onclick = () => {
@@ -10487,8 +12102,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             "cash",
             "signature",
           ].includes(e.type)
-        )
+        ) {
+          if (e.type === "flame")
+            previewEffects = previewEffects.filter(
+              (old) => old.type !== "flame" || old.x !== e.x || old.y !== e.y,
+            );
           previewEffects.push({ ...e, born: now });
+        }
     }
     previewEffects = previewEffects
       .filter((e) => now - e.born < 300)
@@ -10531,7 +12151,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     c.globalAlpha = 1;
     for (const t of g.towers) previewArt.tower(t, g);
     for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
-    previewArt.shots(g);
+    previewArt.shots(g, $("low-effects").checked);
     previewArt.devices(g, g.frameAlpha);
     for (const e of previewEffects) {
       const f = (now - e.born) / 300;
@@ -10540,7 +12160,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       c.strokeStyle = e.color || "#cee2cd";
       c.fillStyle = e.color || "#ead2a0";
       c.lineWidth = e.type === "beam" ? 2.2 : 1.4;
-      if (e.type === "beam" || e.type === "arc") {
+      if (
+        (e.type === "pulse" || e.type === "signature") &&
+        e.form === "clock"
+      ) {
+        root.GridHardware.clockPulse(c, e, f);
+      } else if (e.type === "beam" || e.type === "arc") {
         c.beginPath();
         c.moveTo(e.x, e.y);
         if (e.type === "arc")
@@ -10548,14 +12173,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         c.lineTo(e.x2, e.y2);
         c.stroke();
       } else if (e.type === "flame") {
-        c.translate(e.x, e.y);
-        c.rotate(e.angle);
-        c.globalAlpha *= 0.25;
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.arc(0, 0, e.r, -0.5, 0.5);
-        c.closePath();
-        c.fill();
+        root.GridHardware.flame(c, e, f, g.time, $("low-effects").checked);
       } else if (e.type === "cash") {
         c.font = "bold 15px system-ui";
         c.textAlign = "center";
@@ -10575,6 +12193,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     c.restore();
     if (now - previewMeterAt > 150) {
+      previewAbilityUi();
+      const stats = p.stats,
+        key = [stats.damage, stats.rate, stats.range].join(":");
+      if ($("preview-stats").dataset.key !== key) {
+        $("preview-stats").dataset.key = key;
+        previewUi();
+      }
       $("preview-meter").textContent =
         g.income(p.tower) > 0
           ? money(p.payouts) + " EARNED"
@@ -10945,6 +12570,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   for (const button of $("speed-controls").querySelectorAll("button"))
     button.onclick = () => setSpeed(+button.dataset.speed);
+  function toggleAutoWaves() {
+    if (!inGame || !game) return;
+    game.auto = !game.auto;
+    $("auto-waves").checked = game.auto;
+    savePrefs();
+    saveRun();
+    ui();
+  }
+  $("auto-wave-toggle").onclick = toggleAutoWaves;
   $("start-wave").onclick = () => {
     if (!paused && game.startWave()) {
       phaseKey = "";
@@ -11046,10 +12680,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       e.preventDefault();
       $("tower-search").focus();
       return;
-    } else if (["KeyZ", "KeyX", "KeyP"].includes(e.code)) {
+    } else if (["KeyZ", "KeyX", "KeyP", "KeyF"].includes(e.code)) {
       e.preventDefault();
       if (e.repeat) return;
-      if (e.code === "KeyP") $("preview-pause").click();
+      if (e.code === "KeyF") $("preview-ability").click();
+      else if (e.code === "KeyP") $("preview-pause").click();
       else previewTier(e.code === "KeyX" ? 1 : -1);
       return;
     } else if (e.code === "KeyC") {
@@ -11155,6 +12790,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       e.code === "Tab" ||
       e.code === "Space" ||
       e.code === "KeyP" ||
+      e.code === "KeyO" ||
       e.code === "BracketLeft" ||
       e.code === "BracketRight" ||
       e.code === "Period" ||
@@ -11167,6 +12803,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if (e.repeat) return;
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
       setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
+      return;
+    }
+    if (e.code === "KeyO") {
+      toggleAutoWaves();
       return;
     }
     if (e.code === "KeyP") {
@@ -11717,6 +13357,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         String(+button.dataset.speed === game.speed),
       );
     }
+    $("auto-wave-toggle").textContent =
+      "O · AUTO WAVES " + (game.auto ? "ON" : "OFF");
+    $("auto-wave-toggle").setAttribute("aria-pressed", String(game.auto));
     $("away").hidden = !suspended || !inGame;
   }
   function handleEvents(g, real) {
@@ -11756,6 +13399,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             until: performance.now() + 2200,
           });
       }
+      if (e.type === "flame")
+        effects = effects.filter(
+          (old) => old.type !== "flame" || old.x !== e.x || old.y !== e.y,
+        );
       if (
         [
           "signature",
@@ -11800,7 +13447,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                         ? 95
                         : 220
                       : e.type === "flame"
-                        ? 150
+                        ? 230
                         : e.type === "cash"
                           ? 950
                           : e.type === "bossphase"
@@ -11866,6 +13513,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ctx.restore();
       return;
     }
+    if ((e.type === "pulse" || e.type === "signature") && e.form === "clock") {
+      root.GridHardware.clockPulse(ctx, e, t);
+      ctx.restore();
+      return;
+    }
     if (e.type === "signature" || e.type === "pulse") {
       root.GridArt.signature(ctx, e, t, $("low-effects").checked);
       ctx.restore();
@@ -11910,21 +13562,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ctx.textAlign = "center";
       ctx.fillText("+" + money(e.value), e.x, e.y - 15 - t * 35);
     } else if (e.type === "flame") {
-      ctx.fillStyle = (e.color || "#eda762") + "1f";
-      ctx.translate(e.x, e.y);
-      ctx.rotate(e.angle);
-      ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.arc(0, 0, e.r, -0.6, 0.6);
-      ctx.closePath();
-      ctx.fill();
-      if (!$("low-effects").checked)
-        for (let i = 0; i < 4; i++) {
-          const im = A.images[e.form === "cryo" ? "gem" : "tdFire"],
-            xx = 20 + (e.r - 30) * ((t + i * 0.23) % 1),
-            yy = Math.sin(i * 3) * xx * 0.25;
-          if (im) ctx.drawImage(im, xx - 8, yy - 15, 16, 28);
-        }
+      root.GridHardware.flame(
+        ctx,
+        e,
+        t,
+        game?.time || 0,
+        $("low-effects").checked,
+      );
     } else {
       const color =
           e.color ||
@@ -12103,7 +13747,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
-    art.shots(g);
+    art.shots(g, $("low-effects").checked);
     art.devices(g, alpha);
     art.bossHazards(g);
     art.bossProjectiles(g);

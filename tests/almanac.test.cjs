@@ -52,15 +52,21 @@ test("boss HP is reduced 12 percent across milestones and Sniper fires slower at
     assert.ok(p.stats.rate > 2.3 * LEVELS[level].rate);
   }
 });
-test("almanac uses actual tower stats, records shots and damage, and restarts safely between preview levels", () => {
+test("almanac uses actual tower stats, records shots and damage, and preserves the running fight across preview levels", () => {
   const p = new TowerPreview("scout"),
     before = p.stats;
   tick(p, 4);
   assert.ok(p.shotsFired > 3);
   assert.ok(p.game.players[0].damage > 0);
+  const time = p.game.time,
+    damage = p.game.players[0].damage,
+    enemies = p.game.enemies.map((e) => ({ ...e })),
+    shots = p.game.shots.map((s) => ({ ...s }));
   assert.ok(p.setLevel(6));
-  assert.equal(p.game.players[0].damage, 0);
-  assert.equal(p.game.time, 0);
+  assert.equal(p.game.players[0].damage, damage);
+  assert.equal(p.game.time, time);
+  assert.deepEqual(p.game.enemies, enemies);
+  assert.deepEqual(p.game.shots, shots);
   assert.equal(p.tower.level, 6);
   assert.ok(p.stats.damage > before.damage);
   assert.ok(p.stats.rate < before.rate);

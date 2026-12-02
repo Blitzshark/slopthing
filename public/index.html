@@ -46,7 +46,7 @@
         <label class="cash-choice"
           ><input id="shared-cash" type="checkbox" checked /><span
             >SHARED CASH<small
-              >Uncheck for separate player wallets.</small
+              >Shared income +10%; uncheck for separate wallets.</small
             ></span
           ></label
         ><button id="continue" class="primary" hidden>
@@ -93,7 +93,7 @@
         <footer>17 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.14 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.15 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -179,6 +179,29 @@
           </div>
           <p id="placement-reason"></p>
         </div>
+      </aside>
+      <aside id="base-inspector" class="tower-inspector base-inspector" hidden>
+        <div class="inspect-top">
+          <span id="base-owner">PLAYER 1 · BASE</span
+          ><button id="base-close" aria-label="Close base upgrades">
+            B · CLOSE
+          </button>
+        </div>
+        <h2>Base upgrades</h2>
+        <p id="base-wallet" class="base-wallet"></p>
+        <div class="inspector-actions base-upgrade-actions">
+          <button id="base-saw">
+            <b>Rolling Saw · $650</b
+            ><span>450 damage · launches every 30s · ground enemies</span
+            ><kbd id="base-saw-key">E</kbd>
+          </button>
+          <button id="base-armor">
+            <b>Reinforcement · $450</b
+            ><span>+20 base HP · 20% less incoming damage</span
+            ><kbd id="base-armor-key">R</kbd>
+          </button>
+        </div>
+        <p id="base-status"></p>
       </aside>
       <div id="wave-action">
         <button id="start-wave" class="primary">
@@ -335,13 +358,13 @@
           <p>
             <b>PLAYER 1</b><br />WASD · Move<br />1–5 · Choose tower<br />E ·
             Place / inspect<br />R · Upgrade<br />F · Remote ability<br />X ·
-            Hold to sell<br />T · Target priority
+            Hold to sell<br />T · Target priority<br />B · Base upgrades
           </p>
           <p>
             <b>PLAYER 2</b><br />Arrows · Move<br />6–0 / Numpad 1–5 · Tower<br />Enter
             · Place / inspect<br />Right Shift · Upgrade<br />/ · Remote
             ability<br />Backspace · Hold to sell<br />Period / Numpad decimal ·
-            Priority
+            Priority<br />N · Base upgrades
           </p>
         </div>
         <small
@@ -374,7 +397,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.14</span>
+        <span class="version">GRID DEFENSE · 4.15</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -385,6 +408,7 @@
     <script defer src="hardware.js"></script>
     <script defer src="art.js"></script>
     <script defer src="almanac.js"></script>
+    <script defer src="missile.js"></script>
     <script defer src="game.js"></script>
   </body>
 </html>

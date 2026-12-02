@@ -2816,3 +2816,100 @@ h1 {
     width: 155px;
   }
 }
+
+.hotbar-header .base-open {
+  flex-shrink: 0;
+  font-size: 8px;
+  padding: 4px 7px;
+  margin-left: auto;
+  color: #f0d49d;
+  background: #274550;
+}
+#hud .base-inspector {
+  gap: 8px;
+}
+#hud .base-inspector h2 {
+  margin: 3px 0;
+  font-size: 18px;
+}
+#hud .base-inspector .base-wallet {
+  margin: 0;
+  font:
+    10px ui-monospace,
+    monospace;
+  color: #e9cc96;
+}
+#hud .base-inspector .inspect-top button {
+  padding: 4px;
+  font-size: 7px;
+}
+#hud .base-upgrade-actions {
+  display: grid;
+  gap: 8px;
+}
+#hud .base-upgrade-actions button {
+  position: relative;
+  text-align: left;
+  padding: 10px 8px 25px;
+  width: 100%;
+}
+#hud .base-upgrade-actions b {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+}
+#hud .base-upgrade-actions span {
+  display: block;
+  font-size: 9px;
+  line-height: 1.5;
+  margin-top: 6px;
+  color: #b5ccca;
+}
+#hud .base-upgrade-actions kbd {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  font:
+    8px ui-monospace,
+    monospace;
+  color: #ead1a0;
+}
+#hud .base-upgrade-actions .installed b::after {
+  content: " · INSTALLED";
+  color: #a8d5ad;
+}
+#hud .base-inspector :is(#base-status, #base-status-p2) {
+  margin: 0;
+  color: #aac3bf;
+  font-size: 8px;
+  line-height: 1.4;
+}
+@media (max-width: 760px) {
+  #hud .base-inspector {
+    padding: 8px;
+    gap: 5px;
+  }
+  #hud .base-upgrade-actions button {
+    padding: 7px 6px 19px;
+  }
+  #hud .base-upgrade-actions b {
+    font-size: 10px;
+  }
+  #hud .base-upgrade-actions span {
+    font-size: 8px;
+  }
+  .hotbar-header .base-open {
+    font-size: 7px;
+    padding: 3px;
+  }
+}
+
+/* Hidden pilot bars must leave their grid column vacant for the teammate. */
+#hud.split-screen .hotbar[data-player="0"] {
+  grid-column: 1;
+  grid-row: 1;
+}
+#hud.split-screen .hotbar[data-player="1"] {
+  grid-column: 2;
+  grid-row: 1;
+}

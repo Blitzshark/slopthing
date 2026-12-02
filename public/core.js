@@ -358,7 +358,7 @@
     variant: 0,
     price: 35,
     unlock: 50,
-    damage: 2,
+    damage: 18,
     rate: 1,
     range: 3,
     air: true,
@@ -376,12 +376,12 @@
     abilityWave: 0,
     cooldown: 1,
     abilityText:
-      "Relay mirrors add 45% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
+      "Relay mirrors add 100% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
     desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a slowing beam. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
     upgrades: [
       {
         name: "Light Cannon",
-        note: "Small light pulses deal low damage. Hits ground and air.",
+        note: "Focused light pulses deal 18 damage. Hits ground and air.",
       },
       {
         name: "Long Exposure",
@@ -389,7 +389,7 @@
       },
       {
         name: "Reflect",
-        note: "Unlocks relay-mirror placements. Each reflection adds 45% damage and 0.34 seconds of warmup. Reflected beams turn hot red.",
+        note: "Unlocks relay-mirror placements. Each reflection adds 100% damage and 0.34 seconds of warmup. Reflected beams turn hot red.",
       },
     ],
   });
@@ -1248,7 +1248,7 @@
       hp: 1,
       speed: 0.58,
       armor: 0.2,
-      leak: 20,
+      leak: 60,
       reward: 360,
       sprite: "tdArmor",
       color: "#e9ab7c",
@@ -1547,6 +1547,13 @@
             ? 80
             : 100;
       this.baseHp = this.baseMax;
+      this.baseUpgrades = {
+        saw: false,
+        armor: false,
+        sawOwner: 0,
+        nextSawAt: 0,
+      };
+      this.baseSaws = [];
       this.cash = this.count * 500;
       this.players = Array.from({ length: this.count }, (_, id) => {
         const m = this.arena,
@@ -1976,11 +1983,16 @@
       else this.players[id].cash -= cost;
       return true;
     }
-    addCash(amount, owner = 0, split = false) {
+    cashBonus() {
+      return this.shared && this.count > 1 ? 1.1 : 1;
+    }
+    addCash(amount, owner = 0, split = false, reward = true) {
+      if (reward) amount *= this.cashBonus();
       if (this.shared) this.cash += amount;
       else if (split) {
         for (const p of this.players) p.cash += amount / this.count;
       } else if (this.players[owner]) this.players[owner].cash += amount;
+      return amount;
     }
     select(id, slot) {
       const p = this.players[id];
@@ -2100,6 +2112,9 @@
     canControl(id, t) {
       return !!t && (t.owner === id || this.shared);
     }
+    canUpgrade(id, t) {
+      return !!this.players[id] && !!t;
+    }
     upgradeCost(t) {
       if (DEF[t.kind].upgradeCosts)
         return DEF[t.kind].upgradeCosts[t.level] || 0;
@@ -2124,8 +2139,8 @@
     upgrade(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (!["build", "playing"].includes(this.phase))
         return { ok: false, reason: "The match has ended." };
-      if (!this.canControl(id, t))
-        return { ok: false, reason: "This tower belongs to the other player." };
+      if (!this.canUpgrade(id, t))
+        return { ok: false, reason: "Select a tower to upgrade." };
       if (t.level >= this.maxLevel(t))
         return { ok: false, reason: "Maximum upgrade reached." };
       const price = this.upgradeCost(t);
@@ -2157,7 +2172,7 @@
       if (!["build", "playing"].includes(this.phase) || !t || t.owner !== id)
         return { ok: false, reason: "Only the owner can sell this tower." };
       const amount = Math.floor(t.spent * 0.7);
-      this.addCash(amount, id);
+      this.addCash(amount, id, false, false);
       this.towers = this.towers.filter((q) => q !== t);
       this.emit("sell", { x: t.x, y: t.y });
       return { ok: true, amount };
@@ -2196,7 +2211,7 @@
         };
       if (t.kind === "mirror") {
         const level = clamp(t.level, 1, 3);
-        s.damage = t.mirrorPanel ? 0 : [0, 2, 4, 7][level];
+        s.damage = t.mirrorPanel ? 0 : [0, 18, 11, 24][level];
         s.rate = [0, 1, 0.25, 0.25][level];
         s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
         s.slow = 0.65;
@@ -3560,6 +3575,96 @@
       }
       this.bearTraps = this.bearTraps.filter((t) => t.until > this.time);
     }
+    baseUpgradeCost(kind) {
+      return { saw: 650, armor: 450 }[kind] || 0;
+    }
+    buyBaseUpgrade(id, kind) {
+      const price = this.baseUpgradeCost(kind);
+      if (!this.players[id] || !price)
+        return { ok: false, reason: "Choose a base upgrade." };
+      if (!["build", "playing"].includes(this.phase))
+        return { ok: false, reason: "The match has ended." };
+      if (this.baseUpgrades[kind])
+        return { ok: false, reason: "Already installed." };
+      if (!this.spend(id, price))
+        return {
+          ok: false,
+          reason: "Need $" + Math.ceil(price - this.balance(id)) + " more.",
+        };
+      this.baseUpgrades[kind] = true;
+      if (kind === "armor") {
+        this.baseMax += 20;
+        this.baseHp += 20;
+      } else {
+        this.baseUpgrades.sawOwner = id;
+        this.baseUpgrades.nextSawAt = this.elapsed + 30;
+      }
+      this.emit("baseupgrade", { kind, owner: id });
+      return { ok: true };
+    }
+    baseDamage(e) {
+      return ENEMIES[e.kind].leak * (this.baseUpgrades.armor ? 0.8 : 1);
+    }
+    updateBaseSaws(dt) {
+      if (
+        this.phase === "playing" &&
+        this.baseUpgrades.saw &&
+        this.elapsed >= this.baseUpgrades.nextSawAt
+      ) {
+        this.baseUpgrades.nextSawAt = this.elapsed + 30;
+        if (this.baseSaws.length < 8) {
+          const lane = 0,
+            progress = this.arena.paths[lane].total,
+            p = position(this.arena, lane, progress);
+          this.baseSaws.push({
+            id: ++this.serial,
+            lane,
+            progress,
+            x: p.x,
+            y: p.y,
+            px: p.x,
+            py: p.y,
+            angle: p.angle + Math.PI,
+            owner: this.baseUpgrades.sawOwner,
+            damage: 450,
+            hitIds: [],
+            born: this.time,
+          });
+          this.emit("sawlaunch", { x: p.x, y: p.y });
+        }
+      }
+      for (const saw of this.baseSaws) {
+        const from = saw.progress;
+        saw.progress -= 240 * dt;
+        for (const e of this.enemies)
+          if (
+            !e.dead &&
+            !e.air &&
+            !(e.burrowUntil > this.time) &&
+            e.lane === saw.lane &&
+            e.progress >= saw.progress - CELL * 0.45 &&
+            e.progress <= from + CELL * 0.45 &&
+            saw.hitIds.length < 256 &&
+            !saw.hitIds.includes(e.id)
+          ) {
+            saw.hitIds.push(e.id);
+            this.hit(e, saw.damage, saw.owner, true);
+            this.emit("impact", {
+              x: e.x,
+              y: e.y,
+              family: "saw",
+              color: "#d3dfc7",
+            });
+          }
+        saw.px = saw.x;
+        saw.py = saw.y;
+        const at = position(this.arena, saw.lane, Math.max(0, saw.progress));
+        saw.x = at.x;
+        saw.y = at.y;
+        saw.angle = at.angle + Math.PI;
+      }
+      this.baseSaws = this.baseSaws.filter((s) => s.progress >= 0);
+    }
     airstrikeFor(id) {
       return this.airstrikes.find((a) => a.owner === id);
     }
@@ -3571,6 +3676,12 @@
       a.inputY = clamp(y / n, -1, 1);
       return true;
     }
+    boostAirstrike(id) {
+      const a = this.airstrikeFor(id);
+      if (!a) return false;
+      a.boosted = true;
+      return true;
+    }
     diveAirstrike(id) {
       const a = this.airstrikeFor(id);
       if (!a) return { ok: false, reason: "No missile in flight." };
@@ -3578,18 +3689,31 @@
       return { ok: true };
     }
     updateAirstrikes(dt) {
+      dt = clamp(dt, 0, 0.05);
       for (const a of this.airstrikes) {
+        const expired = this.time >= a.impactAt,
+          realDt = dt / this.speed;
+        a.flightLeft ??= Math.max(0, (a.impactAt - this.time) / this.speed);
+        a.flightLeft = Math.max(0, a.flightLeft - realDt * (a.boosted ? 3 : 1));
+        const steer = a.boosted ? 540 : 360;
         a.x = clamp(
-          a.x + (a.inputX || 0) * 360 * dt,
+          a.x + (a.inputX || 0) * steer * realDt,
           CELL * 0.5,
           this.arena.w - CELL * 0.5,
         );
         a.y = clamp(
-          a.y + (a.inputY || 0) * 360 * dt,
+          a.y + (a.inputY || 0) * steer * realDt,
           CELL * 0.5,
           this.arena.h - CELL * 0.5,
         );
-        if ((a.dive && this.time > a.start + 0.4) || this.time >= a.impactAt) {
+        a.altitude = (a.launchAltitude || CELL * 16) * (a.flightLeft / 9);
+        a.impactAt =
+          this.time + (a.flightLeft * this.speed) / (a.boosted ? 3 : 1);
+        if (
+          (a.dive && this.time > a.start + 0.4) ||
+          expired ||
+          a.flightLeft <= 0
+        ) {
           for (const e of [...this.enemies])
             if (
               !e.dead &&
@@ -3989,7 +4113,21 @@
           x: e.x,
           y: e.y,
           start: this.time,
-          impactAt: this.time + 9,
+          impactAt: this.time + 9 * this.speed,
+          flightLeft: 9,
+          altitude:
+            CELL *
+            Math.min(
+              16,
+              Math.max(6, Math.min(this.arena.cols, this.arena.rows) * 0.75),
+            ),
+          launchAltitude:
+            CELL *
+            Math.min(
+              16,
+              Math.max(6, Math.min(this.arena.cols, this.arena.rows) * 0.75),
+            ),
+          boosted: false,
           radius: CELL * 3.25,
           damage: s.damage * 120,
           inputX: 0,
@@ -4240,7 +4378,7 @@
         hitAt: this.time + warmup,
         pulseAt: this.time + warmup,
         until: this.time + warmup + 2.2,
-        damage: s.damage * (1 + route.nodes.length * 0.45),
+        damage: s.damage * (1 + route.nodes.length),
       };
       t.fireAt = t.mirrorBeam.until + 0.4;
     }
@@ -4273,12 +4411,21 @@
       }
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
-          next = nodes[i + 1] || e;
-        m.angle = Math.atan2(next.y - m.y, next.x - m.x);
+          previous = path[i],
+          next = nodes[i + 1] || e,
+          incoming = Math.max(1e-8, dist(previous, m)),
+          outgoing = Math.max(1e-8, dist(m, next)),
+          nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
+          ny = (m.y - previous.y) / incoming - (next.y - m.y) / outgoing;
+        m.angle =
+          Math.hypot(nx, ny) > 1e-6
+            ? Math.atan2(ny, nx)
+            : Math.atan2(next.y - m.y, next.x - m.x) + Math.PI / 2;
         if (this.time >= beam.start + (i + 1) * 0.34)
           m.mirrorLitUntil = this.time + 0.1;
       }
       if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      beam.damage = s.damage * (1 + nodes.length);
       if (this.time + 1e-9 >= beam.pulseAt && this.time + 1e-9 >= beam.hitAt) {
         this.hit(e, beam.damage, t.owner, s.pierce, t);
         if (!e.dead) {
@@ -4769,8 +4916,9 @@
         e.escaped = true;
         this.leaks++;
         this.waveResolved++;
-        this.baseHp = Math.max(0, this.baseHp - ENEMIES[e.kind].leak);
-        this.emit("leak", { damage: ENEMIES[e.kind].leak });
+        const damage = this.baseDamage(e);
+        this.baseHp = Math.max(0, this.baseHp - damage);
+        this.emit("leak", { damage });
         return;
       }
       const p = position(this.arena, e.lane, e.progress);
@@ -4781,7 +4929,11 @@
     income(t) {
       const d = DEF[t.kind];
       if (t.kind === "farm")
-        return Math.round(55 * Math.pow(1.75, t.level - 1)) * CASH_MULTIPLIER;
+        return (
+          Math.round(55 * Math.pow(1.75, t.level - 1)) *
+          CASH_MULTIPLIER *
+          this.cashBonus()
+        );
       if (d.family !== "industry" || d.trait === "bounty") return 0;
       let amount = d.price * 0.19 * LEVELS[t.level].damage;
       if (d.trait === "interest")
@@ -4790,7 +4942,11 @@
           this.balance(t.owner) * 0.055 + amount * 0.45,
         );
       if (d.trait === "mint") amount *= 1 + Math.min(1, this.wave * 0.035);
-      return Math.round(amount * (t.dividend ? 2 : 1)) * CASH_MULTIPLIER;
+      return (
+        Math.round(amount * (t.dividend ? 2 : 1)) *
+        CASH_MULTIPLIER *
+        this.cashBonus()
+      );
     }
     finishWave() {
       this.airstrikes = [];
@@ -4803,13 +4959,14 @@
       }
       const bonus =
         Math.round((85 + this.wave * 9) * MODES[this.mode].income) *
-        CASH_MULTIPLIER;
-      for (const p of this.players) this.addCash(bonus, p.id);
+        CASH_MULTIPLIER *
+        this.cashBonus();
+      for (const p of this.players) this.addCash(bonus, p.id, false, false);
       let income = 0;
       for (const t of this.towers) {
         const amount = this.income(t);
         if (amount) {
-          this.addCash(amount, t.owner);
+          this.addCash(amount, t.owner, false, false);
           income += amount;
           t.dividend = false;
           this.emit("cash", { x: t.x, y: t.y, value: amount });
@@ -4864,6 +5021,7 @@
         p.y += ((p.r + 0.5) * CELL - p.y) * (1 - Math.exp(-22 * dt));
       }
       if (this.phase === "build") {
+        this.updateBaseSaws(dt);
         this.updateDevices(dt);
         this.chasms = this.chasms.filter((c) => c.until > this.time);
         this.bearTraps = this.bearTraps.filter((t) => t.until > this.time);
@@ -4893,6 +5051,7 @@
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
       this.updateChasms(dt);
+      this.updateBaseSaws(dt);
       this.updateBearTraps();
       for (const t of this.towers) {
         if (t.kind === "magician") this.updateMagician(t);
@@ -5204,6 +5363,21 @@
         ) ||
         !Array.isArray(d.enemies) ||
         d.enemies.length > 125 ||
+        (d.baseUpgrades !== undefined &&
+          (!d.baseUpgrades ||
+            typeof d.baseUpgrades.saw !== "boolean" ||
+            typeof d.baseUpgrades.armor !== "boolean" ||
+            !Number.isFinite(d.baseUpgrades.nextSawAt))) ||
+        (d.baseSaws !== undefined &&
+          (!Array.isArray(d.baseSaws) ||
+            d.baseSaws.length > 8 ||
+            !d.baseSaws.every(
+              (s) =>
+                s &&
+                Number.isFinite(s.progress) &&
+                Array.isArray(s.hitIds) &&
+                s.hitIds.length <= 256,
+            ))) ||
         !Array.isArray(d.shots) ||
         d.shots.length > 700 ||
         !Array.isArray(d.fields) ||

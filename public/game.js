@@ -36,6 +36,12 @@
   p2Inspector.dataset.player = "1";
   $("inspector").classList.add("tower-inspector");
   p2Inspector.classList.add("tower-inspector");
+  const p2Base = $("base-inspector").cloneNode(true);
+  p2Base.id = "base-inspector-p2";
+  for (const el of p2Base.querySelectorAll("[id]")) el.id += "-p2";
+  $("base-inspector").after(p2Base);
+  $("base-inspector").dataset.player = "0";
+  p2Base.dataset.player = "1";
   let prefs = {};
   try {
     const p = JSON.parse(localStorage.getItem(STORE) || "{}");
@@ -85,6 +91,9 @@
     held = new Set(),
     nextMove = [0, 0],
     sellHold = [null, null],
+    baseMenus = [false, false],
+    missileTaps = [-Infinity, -Infinity],
+    previewMissileTap = -Infinity,
     armoryPlayer = 0,
     armorySlot = 4,
     armoryFocus = 0,
@@ -179,6 +188,8 @@
   }
   function clearInput() {
     held.clear();
+    missileTaps = [-Infinity, -Infinity];
+    previewMissileTap = -Infinity;
     sellHold = [null, null];
     nextMove = [0, 0];
   }
@@ -310,6 +321,8 @@
       });
     inGame = true;
     paused = false;
+    baseMenus = [false, false];
+    $("base-inspector").hidden = $("base-inspector-p2").hidden = true;
     active = 0;
     recorded = false;
     effects = [];
@@ -428,7 +441,10 @@
   $("low-effects").onchange = savePrefs;
   function syncSplit() {
     $("split-lobby").checked = $("split-setting").checked = splitScreen;
-    const enabled = inGame && game?.count === 2 && splitScreen;
+    const enabled =
+      inGame &&
+      game?.count === 2 &&
+      (splitScreen || game.airstrikes.length > 0);
     $("hud").classList.toggle("split-screen", enabled);
     $("split-divider").hidden = !enabled;
     inspectKey = "";
@@ -556,10 +572,10 @@
     $("preview-note").textContent =
       p.kind === "mirror"
         ? p.level >= 3
-          ? "Three preview relays: +45% damage and +0.34s travel per reflection."
+          ? "Three preview relays: +100% damage and +0.34s travel per reflection."
           : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
         : p.kind === "warden" && p.game.airstrikeFor(0)
-          ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
+          ? "MISSILE CAMERA · WASD / arrows · double W / ↑ boost · E / Enter strike."
           : p.kind === "magician"
             ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
             : p.kind === "sniper"
@@ -587,8 +603,8 @@
       unlocked = g.abilityUnlocked(t);
     if (t.kind === "warden")
       $("preview-note").textContent = g.airstrikeFor(0)
-        ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
-        : "Convoys advance from the base. Max level unlocks a guided airstrike.";
+        ? "MISSILE CAMERA · WASD / arrows · double W / ↑ boost · E / Enter strike."
+        : "Max level: first-person missile. WASD / arrows steer; double W / ↑ boosts.";
     $("preview-ability").hidden = !unlocked;
     $("preview-ability").disabled = previewPaused;
     $("preview-ability").textContent = g.airstrikeFor(0)
@@ -654,6 +670,17 @@
     previewEffects = previewEffects
       .filter((e) => now - e.born < 300)
       .slice(-60);
+    if (g.airstrikeFor(0)) {
+      root.GridMissile.draw(
+        c,
+        g,
+        g.airstrikeFor(0),
+        { x: 0, y: 0, w, h },
+        $("low-effects").checked,
+      );
+      previewAbilityUi();
+      return;
+    }
     c.clearRect(0, 0, w, h);
     c.fillStyle = "#19343e";
     c.fillRect(0, 0, w, h);
@@ -737,6 +764,7 @@
     previewArt.shots(g, $("low-effects").checked);
     previewArt.streams(g, $("low-effects").checked);
     previewArt.mirrorBeams(g, $("low-effects").checked);
+    previewArt.baseSaws(g, g.frameAlpha, $("low-effects").checked);
     previewArt.aircraft(g);
     previewArt.devices(g, g.frameAlpha);
     previewArt.hats(g);
@@ -1027,20 +1055,25 @@
     });
   function remoteAbilities() {
     const unlocked = game.players.map((p) => game.abilities(p.id));
-    const key = unlocked
-      .flat()
-      .map((t) =>
-        [
-          t.id,
-          t.level,
-          Math.ceil(t.abilityReady - game.time),
-          t.stunUntil > game.time,
-          t.activeUntil > game.time,
-          game.phase,
-          t.lastHarvest === game.wave,
-        ].join(":"),
-      )
-      .join("|");
+    const key =
+      unlocked
+        .flat()
+        .map((t) =>
+          [
+            t.id,
+            t.level,
+            Math.ceil(t.abilityReady - game.time),
+            t.stunUntil > game.time,
+            t.activeUntil > game.time,
+            game.phase,
+            t.lastHarvest === game.wave,
+          ].join(":"),
+        )
+        .join("|") +
+      "|pilots:" +
+      game.airstrikes.map((a) => a.owner).join(",") +
+      "|base:" +
+      baseMenus.join(",");
     $("hud").classList.toggle(
       "has-abilities",
       unlocked.some((a) => a.length),
@@ -1051,7 +1084,10 @@
       ...game.players.map((p) => {
         const rail = document.createElement("section");
         rail.className = "ability-rail p" + (p.id + 1);
-        rail.hidden = !unlocked[p.id].length;
+        rail.hidden =
+          !unlocked[p.id].length ||
+          !!game.airstrikeFor(p.id) ||
+          baseMenus[p.id];
         const header = document.createElement("header");
         header.textContent =
           "P" + (p.id + 1) + " ABILITIES · " + (p.id ? "/" : "F");
@@ -1135,6 +1171,13 @@
       if (name === "place" || name === "ability")
         resultAction(game.diveAirstrike(id));
       return;
+    }
+    if (baseMenus[id]) {
+      if (name === "place" || name === "upgrade")
+        resultAction(
+          game.buyBaseUpgrade(id, name === "place" ? "saw" : "armor"),
+        );
+      if (name !== "ability") return;
     }
     const t = game.towerAt(p.c, p.r);
     if (name === "place") {
@@ -1251,6 +1294,12 @@
         "ArrowRight",
       ];
       if (movement.includes(e.code)) {
+        if (!e.repeat && ["KeyW", "ArrowUp"].includes(e.code)) {
+          const now = performance.now() / 1000;
+          if (now - previewMissileTap < 0.32)
+            towerPreview.game.boostAirstrike(0);
+          previewMissileTap = now;
+        }
         e.preventDefault();
         held.add(e.code);
         return;
@@ -1440,6 +1489,21 @@
       ["over", "won"].includes(game.phase)
     )
       return;
+    if (["KeyB", "KeyN"].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) toggleBase(e.code === "KeyB" ? 0 : 1);
+      return;
+    }
+    if (!e.repeat)
+      for (let id = 0; id < game.count; id++)
+        if (
+          game.airstrikeFor(id) &&
+          (e.code === MOVE[id].up || (game.count === 1 && e.code === "ArrowUp"))
+        ) {
+          const now = performance.now() / 1000;
+          if (now - missileTaps[id] < 0.32) game.boostAirstrike(id);
+          missileTaps[id] = now;
+        }
     const known =
       e.code === "Tab" ||
       e.code === "Space" ||
@@ -1518,7 +1582,17 @@
         x = Number(held.has(m.right)) - Number(held.has(m.left)),
         y = Number(held.has(m.down)) - Number(held.has(m.up));
       if (game.airstrikeFor(id)) {
-        game.guideAirstrike(id, x, y);
+        game.guideAirstrike(
+          id,
+          game.count === 1
+            ? Number(held.has("KeyD") || held.has("ArrowRight")) -
+                Number(held.has("KeyA") || held.has("ArrowLeft"))
+            : x,
+          game.count === 1
+            ? Number(held.has("KeyS") || held.has("ArrowDown")) -
+                Number(held.has("KeyW") || held.has("ArrowUp"))
+            : y,
+        );
         continue;
       }
       if ((x || y) && realTime >= nextMove[id]) {
@@ -1560,7 +1634,8 @@
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
-    const split = splitScreen && game?.count === 2,
+    const split =
+        (splitScreen || game?.airstrikes.length > 0) && game?.count === 2,
       views = cameraLayout(innerWidth, innerHeight, game?.count || 1, split),
       id = split ? (x < innerWidth / 2 ? 0 : 1) : active,
       v = views[split ? id : 0],
@@ -1572,9 +1647,9 @@
     };
   }
   canvas.addEventListener("pointerdown", (e) => {
-    if (!inGame || paused || !$("settings").hidden || game.airstrikeFor(active))
-      return;
+    if (!inGame || paused || !$("settings").hidden) return;
     const cell = screenToCell(e.clientX, e.clientY);
+    if (game.airstrikeFor(active)) return;
     game.setCursor(active, cell.c, cell.r);
     inspectKey = "";
     ui();
@@ -1591,7 +1666,7 @@
       if (inGame && !paused) {
         e.preventDefault();
         const cam =
-          splitScreen && game.count === 2
+          (splitScreen || game.airstrikes.length > 0) && game.count === 2
             ? splitCameras[e.clientX < innerWidth / 2 ? 0 : 1]
             : camera;
         cam.desired = clamp(
@@ -1620,7 +1695,11 @@
       hint.textContent = p.id
         ? "ARROWS · ENTER BUILD · SHIFT UPGRADE · / ABILITY"
         : "WASD · E BUILD · R UPGRADE · F ABILITY";
-      header.append(name, hint);
+      const baseButton = document.createElement("button");
+      baseButton.className = "base-open";
+      baseButton.textContent = "BASE · " + (p.id ? "N" : "B");
+      baseButton.onclick = () => toggleBase(p.id);
+      header.append(name, hint, baseButton);
       slots.className = "tower-slots";
       p.loadout.forEach((key, i) => {
         const b = document.createElement("button"),
@@ -1666,14 +1745,61 @@
       panel.style.maxHeight = available + "px";
       panel.classList.toggle("compact", available < 480);
       panel.classList.toggle("short", available < 340);
+      const base = $("base-inspector" + (id ? "-p2" : ""));
+      base.style.top = top + "px";
+      base.style.maxHeight = available + "px";
     }
+  }
+  function toggleBase(id) {
+    if (!inGame || !game.players[id] || paused || game.airstrikeFor(id)) return;
+    baseMenus[id] = !baseMenus[id];
+    active = id;
+    inspectKey = "";
+    ui();
+  }
+  for (const id of [0, 1]) {
+    const suffix = id ? "-p2" : "";
+    $("base-close" + suffix).onclick = () => toggleBase(id);
+    for (const kind of ["saw", "armor"])
+      $("base-" + kind + suffix).onclick = () => {
+        if (!paused && !suspended) resultAction(game.buyBaseUpgrade(id, kind));
+      };
+  }
+  function baseInspector(id) {
+    const suffix = id ? "-p2" : "",
+      panel = $("base-inspector" + suffix);
+    panel.hidden = !baseMenus[id] || !!game.airstrikeFor(id);
+    if (panel.hidden) return;
+    $("base-owner" + suffix).textContent = "PLAYER " + (id + 1) + " · BASE";
+    $("base-close" + suffix).textContent = (id ? "N" : "B") + " · CLOSE";
+    $("base-wallet" + suffix).textContent =
+      (game.shared ? "SHARED CASH " : "YOUR CASH ") + money(game.balance(id));
+    $("base-saw-key" + suffix).textContent = id ? "ENTER" : "E";
+    $("base-armor-key" + suffix).textContent = id ? "RSHIFT" : "R";
+    for (const kind of ["saw", "armor"]) {
+      const button = $("base-" + kind + suffix);
+      button.disabled =
+        game.baseUpgrades[kind] ||
+        game.balance(id) < game.baseUpgradeCost(kind);
+      button.classList.toggle("installed", game.baseUpgrades[kind]);
+    }
+    $("base-status" + suffix).textContent =
+      (game.baseUpgrades.saw
+        ? "Saw launcher installed · next in " +
+          Math.max(0, Math.ceil(game.baseUpgrades.nextSawAt - game.elapsed)) +
+          "s of combat."
+        : "Saw launcher not installed.") +
+      " " +
+      (game.baseUpgrades.armor
+        ? "Reinforced · 20% damage reduction."
+        : "Reinforcement not installed.");
   }
   function inspector(id) {
     const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
     const p = game.players[id];
     if (!p) return;
-    $("inspector").hidden = !!game.airstrikeFor(id);
-    if (game.airstrikeFor(id)) return;
+    $("inspector").hidden = !!game.airstrikeFor(id) || baseMenus[id];
+    if (game.airstrikeFor(id) || baseMenus[id]) return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       relay =
@@ -1725,7 +1851,7 @@
         relay ? { mirrorPanel: true } : t,
       );
       $("inspect-desc").textContent = relay
-        ? "Reflects your cannons' light. Each relay adds 45% base damage and 0.34 seconds of travel. Link range: 6 tiles. Does not fire independently."
+        ? "Reflects your cannons' light. Each relay adds 100% base damage and 0.34 seconds of travel. Link range: 6 tiles. Does not fire independently."
         : d.desc;
       const stats = t
           ? game.stats(t)
@@ -1733,7 +1859,7 @@
         data = relay
           ? [
               ["ROLE", "RELAY"],
-              ["DAMAGE", "+45%"],
+              ["DAMAGE", "+100%"],
               ["DELAY", "+0.34s"],
               ["LINK", "6 TILES"],
               ["LIMIT", "10 / P"],
@@ -1877,7 +2003,7 @@
             : "UPGRADE · " + money(game.upgradeCost(t));
         $("upgrade-button").disabled =
           t.level >= maxLevel ||
-          !game.canControl(id, t) ||
+          !game.canUpgrade(id, t) ||
           game.balance(id) < game.upgradeCost(t);
         $("priority").textContent =
           (id ? ". · " : "T · ") + "TARGET: " + t.priority.toUpperCase();
@@ -1887,18 +2013,19 @@
           money(t.spent * 0.7);
         $("sell").disabled = t.owner !== id;
         $("priority").disabled = relay || !game.canControl(id, t);
-        $("placement-reason").textContent = !game.canControl(id, t)
-          ? "Separate wallets: only the owner can upgrade this tower."
-          : t.kind === "farm"
-            ? "Income goes to " +
-              (game.shared
-                ? "the shared bank."
-                : "Player " + (t.owner + 1) + ".")
-            : "Change targeting with " +
-              (id ? "Period" : "T") +
-              ". Hold " +
-              (id ? "Backspace" : "X") +
-              " to sell.";
+        $("placement-reason").textContent =
+          t.owner !== id && !game.shared
+            ? "Upgrades use your wallet. Only the owner can sell."
+            : t.kind === "farm"
+              ? "Income goes to " +
+                (game.shared
+                  ? "the shared bank."
+                  : "Player " + (t.owner + 1) + ".")
+              : "Change targeting with " +
+                (id ? "Period" : "T") +
+                ". Hold " +
+                (id ? "Backspace" : "X") +
+                " to sell.";
       } else
         $("placement-reason").textContent = game.placement(id).ok
           ? "Select a tile, then place your tower."
@@ -1938,6 +2065,10 @@
   }
   function ui() {
     if (!game || !inGame) return;
+    const effectiveSplit =
+      game.count === 2 && (splitScreen || game.airstrikes.length > 0);
+    if ($("hud").classList.contains("split-screen") !== effectiveSplit)
+      syncSplit();
     $("hud").classList.toggle("preparing", game.phase === "build");
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
@@ -1973,9 +2104,12 @@
     }
     for (const p of game.players) {
       const pre = "p" + (p.id + 1);
+      $(pre + "-wallet").hidden = !!game.airstrikeFor(p.id);
       $(pre + "-cash").textContent = money(game.balance(p.id));
       $(pre + "-wallet-label").textContent = game.shared
-        ? "SHARED CASH"
+        ? game.count > 1
+          ? "SHARED CASH +10%"
+          : "CASH"
         : "PERSONAL CASH";
       $(pre + "-built").textContent =
         game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
@@ -2025,12 +2159,15 @@
           : b.attackWarnUntil > game.time
             ? "AIMING · VOLLEY"
             : "PHASE " + b.phase;
+      $("boss-phase").textContent +=
+        " · BASE HIT " + Math.ceil(game.baseDamage(b));
       $("boss-panel").title = BOSSES[b.bossType]?.skill || b.name;
       $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
     }
     for (const bar of $("hotbars").children) {
       const id = +bar.dataset.player,
         p = game.players[id];
+      bar.hidden = !!game.airstrikeFor(id);
       bar.classList.toggle("active", active === id);
       for (const button of bar.querySelectorAll(".tower-slot")) {
         const slot = +button.dataset.slot;
@@ -2047,7 +2184,10 @@
       inspectKeys = ["", ""];
       inspectKey = "valid";
     }
-    for (let id = 0; id < game.count; id++) inspector(id);
+    for (let id = 0; id < game.count; id++) {
+      inspector(id);
+      baseInspector(id);
+    }
     for (const button of $("speed-controls").querySelectorAll("button")) {
       button.classList.toggle("selected", +button.dataset.speed === game.speed);
       button.setAttribute(
@@ -2401,6 +2541,17 @@
   }
   let demo = demoGame();
   function renderView(g, v, camera, dt, now, alpha) {
+    const missile = inGame && g.airstrikeFor(v.id === null ? 0 : v.id);
+    if (missile) {
+      root.GridMissile.draw(
+        ctx,
+        g,
+        missile,
+        { x: v.x, y: v.y, w: v.w, h: v.h },
+        $("low-effects").checked,
+      );
+      return;
+    }
     const m = g.arena,
       controllers = g.airstrikes || [],
       tracked = (v.id === null ? g.players : [g.players[v.id]]).map((p) => {
@@ -2517,6 +2668,7 @@
     art.shots(g, $("low-effects").checked);
     art.streams(g, $("low-effects").checked);
     art.mirrorBeams(g, $("low-effects").checked);
+    art.baseSaws(g, alpha, $("low-effects").checked);
     art.aircraft(g);
     art.devices(g, alpha);
     art.hats(g);
@@ -2536,37 +2688,6 @@
           );
     for (const e of effects) effect(e, now);
     ctx.restore();
-    const control = controllers.find((a) => v.id === null || a.owner === v.id);
-    if (control && inGame) {
-      ctx.save();
-      ctx.fillStyle = "#142a31db";
-      ctx.fillRect(v.x + v.w * 0.24, v.y + 145, v.w * 0.52, 54);
-      ctx.fillStyle = "#f0d3a0";
-      ctx.textAlign = "center";
-      ctx.font = "bold 12px monospace";
-      const sharedPilots = v.id === null && controllers.length > 1;
-      ctx.fillText(
-        sharedPilots
-          ? "P1 + P2 · GUIDED AIRSTRIKES"
-          : "P" + (control.owner + 1) + " · GUIDED AIRSTRIKE",
-        v.x + v.w * 0.5,
-        v.y + 166,
-      );
-      ctx.font = "11px monospace";
-      ctx.fillText(
-        (sharedPilots
-          ? "P1 WASD / E · P2 ARROWS / ENTER"
-          : control.owner
-            ? "ARROWS · ENTER"
-            : "WASD · E") +
-          " TO STRIKE · " +
-          Math.max(0, control.impactAt - g.time).toFixed(1) +
-          "s",
-        v.x + v.w * 0.5,
-        v.y + 185,
-      );
-      ctx.restore();
-    }
     if (shock && now - shock.born < 42) {
       ctx.save();
       ctx.fillStyle = "#f7e8d5";
@@ -2614,7 +2735,8 @@
     ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
     const g = inGame ? game : demo,
-      split = inGame && g.count === 2 && splitScreen,
+      split =
+        inGame && g.count === 2 && (splitScreen || g.airstrikes.length > 0),
       views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
     effects = effects.filter((e) => now - e.born < e.life);
@@ -2658,7 +2780,7 @@
         innerWidth,
         innerHeight,
         game?.count || 1,
-        splitScreen && game?.count === 2,
+        (splitScreen || game?.airstrikes.length > 0) && game?.count === 2,
       ).map((v) => ({
         ...v,
         camera: { ...(v.id === null ? camera : splitCameras[v.id]) },

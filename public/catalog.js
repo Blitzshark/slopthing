@@ -468,7 +468,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Deploys two vehicles alongside the armed escort.",
         "Armored carriers and a second trooper join the convoy.",
         "Tanks join the convoy with armor-piercing splash shells.",
-        "Unlocks a keyboard-guided heavy airstrike at wave 12. Long cooldown; convoys include troops and a mobile gun cart.",
+        "Unlocks a first-person guided missile at wave 12. Double-tap forward to boost. Convoys include troops and a mobile gun cart.",
       ],
     ],
   ];
@@ -789,7 +789,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     {
       cooldown: 110,
       abilityText:
-        "Pilot a heavy missile with your movement keys; interact or ability fires it. Automatic impact after nine seconds. A 110-second cooldown.",
+        "Pilot a first-person missile with WASD or arrow keys. Double-tap W / Up to boost; interact or ability detonates it. Nine-second flight; 110-second cooldown.",
     },
   );
   roster.retired = retired;

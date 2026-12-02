@@ -2823,6 +2823,103 @@ h1 {
     width: 155px;
   }
 }
+
+.hotbar-header .base-open {
+  flex-shrink: 0;
+  font-size: 8px;
+  padding: 4px 7px;
+  margin-left: auto;
+  color: #f0d49d;
+  background: #274550;
+}
+#hud .base-inspector {
+  gap: 8px;
+}
+#hud .base-inspector h2 {
+  margin: 3px 0;
+  font-size: 18px;
+}
+#hud .base-inspector .base-wallet {
+  margin: 0;
+  font:
+    10px ui-monospace,
+    monospace;
+  color: #e9cc96;
+}
+#hud .base-inspector .inspect-top button {
+  padding: 4px;
+  font-size: 7px;
+}
+#hud .base-upgrade-actions {
+  display: grid;
+  gap: 8px;
+}
+#hud .base-upgrade-actions button {
+  position: relative;
+  text-align: left;
+  padding: 10px 8px 25px;
+  width: 100%;
+}
+#hud .base-upgrade-actions b {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+}
+#hud .base-upgrade-actions span {
+  display: block;
+  font-size: 9px;
+  line-height: 1.5;
+  margin-top: 6px;
+  color: #b5ccca;
+}
+#hud .base-upgrade-actions kbd {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  font:
+    8px ui-monospace,
+    monospace;
+  color: #ead1a0;
+}
+#hud .base-upgrade-actions .installed b::after {
+  content: " · INSTALLED";
+  color: #a8d5ad;
+}
+#hud .base-inspector :is(#base-status, #base-status-p2) {
+  margin: 0;
+  color: #aac3bf;
+  font-size: 8px;
+  line-height: 1.4;
+}
+@media (max-width: 760px) {
+  #hud .base-inspector {
+    padding: 8px;
+    gap: 5px;
+  }
+  #hud .base-upgrade-actions button {
+    padding: 7px 6px 19px;
+  }
+  #hud .base-upgrade-actions b {
+    font-size: 10px;
+  }
+  #hud .base-upgrade-actions span {
+    font-size: 8px;
+  }
+  .hotbar-header .base-open {
+    font-size: 7px;
+    padding: 3px;
+  }
+}
+
+/* Hidden pilot bars must leave their grid column vacant for the teammate. */
+#hud.split-screen .hotbar[data-player="0"] {
+  grid-column: 1;
+  grid-row: 1;
+}
+#hud.split-screen .hotbar[data-player="1"] {
+  grid-column: 2;
+  grid-row: 1;
+}
 </style>
   </head>
   <body>
@@ -2864,7 +2961,7 @@ h1 {
         <label class="cash-choice"
           ><input id="shared-cash" type="checkbox" checked /><span
             >SHARED CASH<small
-              >Uncheck for separate player wallets.</small
+              >Shared income +10%; uncheck for separate wallets.</small
             ></span
           ></label
         ><button id="continue" class="primary" hidden>
@@ -2911,7 +3008,7 @@ h1 {
         <footer>17 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.14 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.15 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -2997,6 +3094,29 @@ h1 {
           </div>
           <p id="placement-reason"></p>
         </div>
+      </aside>
+      <aside id="base-inspector" class="tower-inspector base-inspector" hidden>
+        <div class="inspect-top">
+          <span id="base-owner">PLAYER 1 · BASE</span
+          ><button id="base-close" aria-label="Close base upgrades">
+            B · CLOSE
+          </button>
+        </div>
+        <h2>Base upgrades</h2>
+        <p id="base-wallet" class="base-wallet"></p>
+        <div class="inspector-actions base-upgrade-actions">
+          <button id="base-saw">
+            <b>Rolling Saw · $650</b
+            ><span>450 damage · launches every 30s · ground enemies</span
+            ><kbd id="base-saw-key">E</kbd>
+          </button>
+          <button id="base-armor">
+            <b>Reinforcement · $450</b
+            ><span>+20 base HP · 20% less incoming damage</span
+            ><kbd id="base-armor-key">R</kbd>
+          </button>
+        </div>
+        <p id="base-status"></p>
       </aside>
       <div id="wave-action">
         <button id="start-wave" class="primary">
@@ -3153,13 +3273,13 @@ h1 {
           <p>
             <b>PLAYER 1</b><br />WASD · Move<br />1–5 · Choose tower<br />E ·
             Place / inspect<br />R · Upgrade<br />F · Remote ability<br />X ·
-            Hold to sell<br />T · Target priority
+            Hold to sell<br />T · Target priority<br />B · Base upgrades
           </p>
           <p>
             <b>PLAYER 2</b><br />Arrows · Move<br />6–0 / Numpad 1–5 · Tower<br />Enter
             · Place / inspect<br />Right Shift · Upgrade<br />/ · Remote
             ability<br />Backspace · Hold to sell<br />Period / Numpad decimal ·
-            Priority
+            Priority<br />N · Base upgrades
           </p>
         </div>
         <small
@@ -3192,7 +3312,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.14</span>
+        <span class="version">GRID DEFENSE · 4.15</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -3667,7 +3787,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Deploys two vehicles alongside the armed escort.",
         "Armored carriers and a second trooper join the convoy.",
         "Tanks join the convoy with armor-piercing splash shells.",
-        "Unlocks a keyboard-guided heavy airstrike at wave 12. Long cooldown; convoys include troops and a mobile gun cart.",
+        "Unlocks a first-person guided missile at wave 12. Double-tap forward to boost. Convoys include troops and a mobile gun cart.",
       ],
     ],
   ];
@@ -3988,7 +4108,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     {
       cooldown: 110,
       abilityText:
-        "Pilot a heavy missile with your movement keys; interact or ability fires it. Automatic impact after nine seconds. A 110-second cooldown.",
+        "Pilot a first-person missile with WASD or arrow keys. Double-tap W / Up to boost; interact or ability detonates it. Nine-second flight; 110-second cooldown.",
     },
   );
   roster.retired = retired;
@@ -4357,7 +4477,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     variant: 0,
     price: 35,
     unlock: 50,
-    damage: 2,
+    damage: 18,
     rate: 1,
     range: 3,
     air: true,
@@ -4375,12 +4495,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     abilityWave: 0,
     cooldown: 1,
     abilityText:
-      "Relay mirrors add 45% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
+      "Relay mirrors add 100% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
     desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a slowing beam. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
     upgrades: [
       {
         name: "Light Cannon",
-        note: "Small light pulses deal low damage. Hits ground and air.",
+        note: "Focused light pulses deal 18 damage. Hits ground and air.",
       },
       {
         name: "Long Exposure",
@@ -4388,7 +4508,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       },
       {
         name: "Reflect",
-        note: "Unlocks relay-mirror placements. Each reflection adds 45% damage and 0.34 seconds of warmup. Reflected beams turn hot red.",
+        note: "Unlocks relay-mirror placements. Each reflection adds 100% damage and 0.34 seconds of warmup. Reflected beams turn hot red.",
       },
     ],
   });
@@ -5247,7 +5367,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       hp: 1,
       speed: 0.58,
       armor: 0.2,
-      leak: 20,
+      leak: 60,
       reward: 360,
       sprite: "tdArmor",
       color: "#e9ab7c",
@@ -5546,6 +5666,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             ? 80
             : 100;
       this.baseHp = this.baseMax;
+      this.baseUpgrades = {
+        saw: false,
+        armor: false,
+        sawOwner: 0,
+        nextSawAt: 0,
+      };
+      this.baseSaws = [];
       this.cash = this.count * 500;
       this.players = Array.from({ length: this.count }, (_, id) => {
         const m = this.arena,
@@ -5975,11 +6102,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       else this.players[id].cash -= cost;
       return true;
     }
-    addCash(amount, owner = 0, split = false) {
+    cashBonus() {
+      return this.shared && this.count > 1 ? 1.1 : 1;
+    }
+    addCash(amount, owner = 0, split = false, reward = true) {
+      if (reward) amount *= this.cashBonus();
       if (this.shared) this.cash += amount;
       else if (split) {
         for (const p of this.players) p.cash += amount / this.count;
       } else if (this.players[owner]) this.players[owner].cash += amount;
+      return amount;
     }
     select(id, slot) {
       const p = this.players[id];
@@ -6099,6 +6231,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     canControl(id, t) {
       return !!t && (t.owner === id || this.shared);
     }
+    canUpgrade(id, t) {
+      return !!this.players[id] && !!t;
+    }
     upgradeCost(t) {
       if (DEF[t.kind].upgradeCosts)
         return DEF[t.kind].upgradeCosts[t.level] || 0;
@@ -6123,8 +6258,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     upgrade(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (!["build", "playing"].includes(this.phase))
         return { ok: false, reason: "The match has ended." };
-      if (!this.canControl(id, t))
-        return { ok: false, reason: "This tower belongs to the other player." };
+      if (!this.canUpgrade(id, t))
+        return { ok: false, reason: "Select a tower to upgrade." };
       if (t.level >= this.maxLevel(t))
         return { ok: false, reason: "Maximum upgrade reached." };
       const price = this.upgradeCost(t);
@@ -6156,7 +6291,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (!["build", "playing"].includes(this.phase) || !t || t.owner !== id)
         return { ok: false, reason: "Only the owner can sell this tower." };
       const amount = Math.floor(t.spent * 0.7);
-      this.addCash(amount, id);
+      this.addCash(amount, id, false, false);
       this.towers = this.towers.filter((q) => q !== t);
       this.emit("sell", { x: t.x, y: t.y });
       return { ok: true, amount };
@@ -6195,7 +6330,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         };
       if (t.kind === "mirror") {
         const level = clamp(t.level, 1, 3);
-        s.damage = t.mirrorPanel ? 0 : [0, 2, 4, 7][level];
+        s.damage = t.mirrorPanel ? 0 : [0, 18, 11, 24][level];
         s.rate = [0, 1, 0.25, 0.25][level];
         s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
         s.slow = 0.65;
@@ -7559,6 +7694,96 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       this.bearTraps = this.bearTraps.filter((t) => t.until > this.time);
     }
+    baseUpgradeCost(kind) {
+      return { saw: 650, armor: 450 }[kind] || 0;
+    }
+    buyBaseUpgrade(id, kind) {
+      const price = this.baseUpgradeCost(kind);
+      if (!this.players[id] || !price)
+        return { ok: false, reason: "Choose a base upgrade." };
+      if (!["build", "playing"].includes(this.phase))
+        return { ok: false, reason: "The match has ended." };
+      if (this.baseUpgrades[kind])
+        return { ok: false, reason: "Already installed." };
+      if (!this.spend(id, price))
+        return {
+          ok: false,
+          reason: "Need $" + Math.ceil(price - this.balance(id)) + " more.",
+        };
+      this.baseUpgrades[kind] = true;
+      if (kind === "armor") {
+        this.baseMax += 20;
+        this.baseHp += 20;
+      } else {
+        this.baseUpgrades.sawOwner = id;
+        this.baseUpgrades.nextSawAt = this.elapsed + 30;
+      }
+      this.emit("baseupgrade", { kind, owner: id });
+      return { ok: true };
+    }
+    baseDamage(e) {
+      return ENEMIES[e.kind].leak * (this.baseUpgrades.armor ? 0.8 : 1);
+    }
+    updateBaseSaws(dt) {
+      if (
+        this.phase === "playing" &&
+        this.baseUpgrades.saw &&
+        this.elapsed >= this.baseUpgrades.nextSawAt
+      ) {
+        this.baseUpgrades.nextSawAt = this.elapsed + 30;
+        if (this.baseSaws.length < 8) {
+          const lane = 0,
+            progress = this.arena.paths[lane].total,
+            p = position(this.arena, lane, progress);
+          this.baseSaws.push({
+            id: ++this.serial,
+            lane,
+            progress,
+            x: p.x,
+            y: p.y,
+            px: p.x,
+            py: p.y,
+            angle: p.angle + Math.PI,
+            owner: this.baseUpgrades.sawOwner,
+            damage: 450,
+            hitIds: [],
+            born: this.time,
+          });
+          this.emit("sawlaunch", { x: p.x, y: p.y });
+        }
+      }
+      for (const saw of this.baseSaws) {
+        const from = saw.progress;
+        saw.progress -= 240 * dt;
+        for (const e of this.enemies)
+          if (
+            !e.dead &&
+            !e.air &&
+            !(e.burrowUntil > this.time) &&
+            e.lane === saw.lane &&
+            e.progress >= saw.progress - CELL * 0.45 &&
+            e.progress <= from + CELL * 0.45 &&
+            saw.hitIds.length < 256 &&
+            !saw.hitIds.includes(e.id)
+          ) {
+            saw.hitIds.push(e.id);
+            this.hit(e, saw.damage, saw.owner, true);
+            this.emit("impact", {
+              x: e.x,
+              y: e.y,
+              family: "saw",
+              color: "#d3dfc7",
+            });
+          }
+        saw.px = saw.x;
+        saw.py = saw.y;
+        const at = position(this.arena, saw.lane, Math.max(0, saw.progress));
+        saw.x = at.x;
+        saw.y = at.y;
+        saw.angle = at.angle + Math.PI;
+      }
+      this.baseSaws = this.baseSaws.filter((s) => s.progress >= 0);
+    }
     airstrikeFor(id) {
       return this.airstrikes.find((a) => a.owner === id);
     }
@@ -7570,6 +7795,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       a.inputY = clamp(y / n, -1, 1);
       return true;
     }
+    boostAirstrike(id) {
+      const a = this.airstrikeFor(id);
+      if (!a) return false;
+      a.boosted = true;
+      return true;
+    }
     diveAirstrike(id) {
       const a = this.airstrikeFor(id);
       if (!a) return { ok: false, reason: "No missile in flight." };
@@ -7577,18 +7808,31 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return { ok: true };
     }
     updateAirstrikes(dt) {
+      dt = clamp(dt, 0, 0.05);
       for (const a of this.airstrikes) {
+        const expired = this.time >= a.impactAt,
+          realDt = dt / this.speed;
+        a.flightLeft ??= Math.max(0, (a.impactAt - this.time) / this.speed);
+        a.flightLeft = Math.max(0, a.flightLeft - realDt * (a.boosted ? 3 : 1));
+        const steer = a.boosted ? 540 : 360;
         a.x = clamp(
-          a.x + (a.inputX || 0) * 360 * dt,
+          a.x + (a.inputX || 0) * steer * realDt,
           CELL * 0.5,
           this.arena.w - CELL * 0.5,
         );
         a.y = clamp(
-          a.y + (a.inputY || 0) * 360 * dt,
+          a.y + (a.inputY || 0) * steer * realDt,
           CELL * 0.5,
           this.arena.h - CELL * 0.5,
         );
-        if ((a.dive && this.time > a.start + 0.4) || this.time >= a.impactAt) {
+        a.altitude = (a.launchAltitude || CELL * 16) * (a.flightLeft / 9);
+        a.impactAt =
+          this.time + (a.flightLeft * this.speed) / (a.boosted ? 3 : 1);
+        if (
+          (a.dive && this.time > a.start + 0.4) ||
+          expired ||
+          a.flightLeft <= 0
+        ) {
           for (const e of [...this.enemies])
             if (
               !e.dead &&
@@ -7988,7 +8232,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           x: e.x,
           y: e.y,
           start: this.time,
-          impactAt: this.time + 9,
+          impactAt: this.time + 9 * this.speed,
+          flightLeft: 9,
+          altitude:
+            CELL *
+            Math.min(
+              16,
+              Math.max(6, Math.min(this.arena.cols, this.arena.rows) * 0.75),
+            ),
+          launchAltitude:
+            CELL *
+            Math.min(
+              16,
+              Math.max(6, Math.min(this.arena.cols, this.arena.rows) * 0.75),
+            ),
+          boosted: false,
           radius: CELL * 3.25,
           damage: s.damage * 120,
           inputX: 0,
@@ -8239,7 +8497,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         hitAt: this.time + warmup,
         pulseAt: this.time + warmup,
         until: this.time + warmup + 2.2,
-        damage: s.damage * (1 + route.nodes.length * 0.45),
+        damage: s.damage * (1 + route.nodes.length),
       };
       t.fireAt = t.mirrorBeam.until + 0.4;
     }
@@ -8272,12 +8530,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
-          next = nodes[i + 1] || e;
-        m.angle = Math.atan2(next.y - m.y, next.x - m.x);
+          previous = path[i],
+          next = nodes[i + 1] || e,
+          incoming = Math.max(1e-8, dist(previous, m)),
+          outgoing = Math.max(1e-8, dist(m, next)),
+          nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
+          ny = (m.y - previous.y) / incoming - (next.y - m.y) / outgoing;
+        m.angle =
+          Math.hypot(nx, ny) > 1e-6
+            ? Math.atan2(ny, nx)
+            : Math.atan2(next.y - m.y, next.x - m.x) + Math.PI / 2;
         if (this.time >= beam.start + (i + 1) * 0.34)
           m.mirrorLitUntil = this.time + 0.1;
       }
       if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      beam.damage = s.damage * (1 + nodes.length);
       if (this.time + 1e-9 >= beam.pulseAt && this.time + 1e-9 >= beam.hitAt) {
         this.hit(e, beam.damage, t.owner, s.pierce, t);
         if (!e.dead) {
@@ -8768,8 +9035,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         e.escaped = true;
         this.leaks++;
         this.waveResolved++;
-        this.baseHp = Math.max(0, this.baseHp - ENEMIES[e.kind].leak);
-        this.emit("leak", { damage: ENEMIES[e.kind].leak });
+        const damage = this.baseDamage(e);
+        this.baseHp = Math.max(0, this.baseHp - damage);
+        this.emit("leak", { damage });
         return;
       }
       const p = position(this.arena, e.lane, e.progress);
@@ -8780,7 +9048,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     income(t) {
       const d = DEF[t.kind];
       if (t.kind === "farm")
-        return Math.round(55 * Math.pow(1.75, t.level - 1)) * CASH_MULTIPLIER;
+        return (
+          Math.round(55 * Math.pow(1.75, t.level - 1)) *
+          CASH_MULTIPLIER *
+          this.cashBonus()
+        );
       if (d.family !== "industry" || d.trait === "bounty") return 0;
       let amount = d.price * 0.19 * LEVELS[t.level].damage;
       if (d.trait === "interest")
@@ -8789,7 +9061,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           this.balance(t.owner) * 0.055 + amount * 0.45,
         );
       if (d.trait === "mint") amount *= 1 + Math.min(1, this.wave * 0.035);
-      return Math.round(amount * (t.dividend ? 2 : 1)) * CASH_MULTIPLIER;
+      return (
+        Math.round(amount * (t.dividend ? 2 : 1)) *
+        CASH_MULTIPLIER *
+        this.cashBonus()
+      );
     }
     finishWave() {
       this.airstrikes = [];
@@ -8802,13 +9078,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       const bonus =
         Math.round((85 + this.wave * 9) * MODES[this.mode].income) *
-        CASH_MULTIPLIER;
-      for (const p of this.players) this.addCash(bonus, p.id);
+        CASH_MULTIPLIER *
+        this.cashBonus();
+      for (const p of this.players) this.addCash(bonus, p.id, false, false);
       let income = 0;
       for (const t of this.towers) {
         const amount = this.income(t);
         if (amount) {
-          this.addCash(amount, t.owner);
+          this.addCash(amount, t.owner, false, false);
           income += amount;
           t.dividend = false;
           this.emit("cash", { x: t.x, y: t.y, value: amount });
@@ -8863,6 +9140,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         p.y += ((p.r + 0.5) * CELL - p.y) * (1 - Math.exp(-22 * dt));
       }
       if (this.phase === "build") {
+        this.updateBaseSaws(dt);
         this.updateDevices(dt);
         this.chasms = this.chasms.filter((c) => c.until > this.time);
         this.bearTraps = this.bearTraps.filter((t) => t.until > this.time);
@@ -8892,6 +9170,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
       this.updateChasms(dt);
+      this.updateBaseSaws(dt);
       this.updateBearTraps();
       for (const t of this.towers) {
         if (t.kind === "magician") this.updateMagician(t);
@@ -9203,6 +9482,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         ) ||
         !Array.isArray(d.enemies) ||
         d.enemies.length > 125 ||
+        (d.baseUpgrades !== undefined &&
+          (!d.baseUpgrades ||
+            typeof d.baseUpgrades.saw !== "boolean" ||
+            typeof d.baseUpgrades.armor !== "boolean" ||
+            !Number.isFinite(d.baseUpgrades.nextSawAt))) ||
+        (d.baseSaws !== undefined &&
+          (!Array.isArray(d.baseSaws) ||
+            d.baseSaws.length > 8 ||
+            !d.baseSaws.every(
+              (s) =>
+                s &&
+                Number.isFinite(s.progress) &&
+                Array.isArray(s.hitIds) &&
+                s.hitIds.length <= 256,
+            ))) ||
         !Array.isArray(d.shots) ||
         d.shots.length > 700 ||
         !Array.isArray(d.fields) ||
@@ -13287,6 +13581,47 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
         sprite(g, "tdBase", 0, 0, 66, 47);
         sprite(g, "tdMortar", 0, -5, 32);
+        if (game.baseUpgrades?.armor) {
+          g.strokeStyle = "#d5d1af";
+          g.lineWidth = 4;
+          for (const side of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(side * 44, -22);
+            g.lineTo(side * 44, 22);
+            g.stroke();
+            for (const y of [-18, 0, 18]) {
+              g.fillStyle = "#526a67";
+              g.fillRect(side * 43 - 5, y - 4, 10, 8);
+            }
+          }
+          g.strokeStyle = "#c4d2a8";
+          g.lineWidth = 2;
+          g.strokeRect(-36, -24, 72, 48);
+        }
+        if (game.baseUpgrades?.saw) {
+          const angle =
+            m.paths[0].cells.length > 1
+              ? root.GridDefense.position(m, 0, m.paths[0].total).angle +
+                Math.PI
+              : Math.PI;
+          g.save();
+          g.rotate(angle);
+          g.fillStyle = "#324e56";
+          g.fillRect(-4, -15, 36, 30);
+          for (const side of [-1, 1]) {
+            g.fillStyle = "#b9c6b6";
+            g.fillRect(0, side * 12 - 2, 32, 4);
+          }
+          g.fillStyle = "#d9e1c5";
+          g.beginPath();
+          g.arc(18, 0, 11, 0, TAU);
+          g.fill();
+          g.fillStyle = "#4d6970";
+          g.beginPath();
+          g.arc(18, 0, 5, 0, TAU);
+          g.fill();
+          g.restore();
+        }
         g.fillStyle = "#ecf6d4";
         g.font = "bold 8px system-ui";
         g.textAlign = "center";
@@ -14403,6 +14738,55 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           g.restore();
         }
       }
+      function baseSaws(game, alpha = 1, low = false) {
+        for (const saw of game.baseSaws || []) {
+          const x = saw.px + (saw.x - saw.px) * alpha,
+            y = saw.py + (saw.y - saw.py) * alpha;
+          g.save();
+          g.translate(x, y);
+          g.fillStyle = "#102a3644";
+          g.beginPath();
+          g.ellipse(2, 5, 20, 10, 0, 0, TAU);
+          g.fill();
+          if (!low) {
+            g.strokeStyle = "#d1dfba55";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.moveTo(-Math.cos(saw.angle) * 28, -Math.sin(saw.angle) * 28);
+            g.lineTo(0, 0);
+            g.stroke();
+          }
+          g.rotate(game.time * 13);
+          g.fillStyle = "#c7d3ca";
+          g.strokeStyle = "#e8eddf";
+          g.lineWidth = 1;
+          g.beginPath();
+          for (let i = 0; i < 24; i++) {
+            const a = (i * TAU) / 24,
+              r = i % 2 ? 12 : 18;
+            i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(r, 0);
+          }
+          g.closePath();
+          g.fill();
+          g.stroke();
+          g.fillStyle = "#526e73";
+          g.beginPath();
+          g.arc(0, 0, 8, 0, TAU);
+          g.fill();
+          g.fillStyle = "#e2d7aa";
+          g.beginPath();
+          g.arc(0, 0, 3, 0, TAU);
+          g.fill();
+          for (let i = 0; i < 3; i++) {
+            const a = (i * TAU) / 3;
+            g.fillStyle = "#a7c8c3";
+            g.beginPath();
+            g.arc(Math.cos(a) * 5, Math.sin(a) * 5, 1, 0, TAU);
+            g.fill();
+          }
+          g.restore();
+        }
+      }
       function mirrorBeams(game, low = false) {
         if (game.phase !== "playing") return;
         for (const t of game.towers) {
@@ -14426,7 +14810,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               hot = i > 0,
               color = hot ? "#ff6245" : "#acebff",
               pulse = 0.9 + Math.sin(game.time * 24 + i) * 0.1,
-              width = (hot ? 3 + i * 0.35 : 2.4) * pulse;
+              width = (hot ? 4 + i * 0.6 : 2.4) * pulse;
             if (!low) {
               g.strokeStyle = hot ? "#ff503420" : "#a3e9ff20";
               g.lineWidth = width * 4;
@@ -15229,6 +15613,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         shots,
         streams,
         mirrorBeams,
+        baseSaws,
         sniperScopes,
         bearTraps,
         groundChanges,
@@ -15460,6 +15845,402 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
 </script>
     <script>(function (root) {
   "use strict";
+  const C = root.GridDefense.CELL,
+    TAU = Math.PI * 2,
+    clamp = root.GridDefense.clamp,
+    plans = new WeakMap(),
+    artists = new WeakMap();
+  // A projected nose-camera feed. It reads the live battlefield; there is no
+  // second simulation, network asset or general-purpose 3D mode to initialize.
+  function draw(g, game, a, view, low = false) {
+    const { x: ox = 0, y: oy = 0, w, h } = view,
+      altitude = Math.max(C * 0.15, a.altitude ?? C * 16),
+      tilt = 1.13,
+      cs = Math.cos(tilt),
+      sn = Math.sin(tilt),
+      focal = Math.min(w, h * 1.8) * 0.75,
+      cameraY = a.y + (altitude * cs) / sn,
+      transform = (x, y, z = 0) => {
+        const dx = (x - a.x) / C,
+          dy = (y - cameraY) / C,
+          dz = (z - altitude) / C;
+        return { x: dx, y: -dy * sn + dz * cs, z: -dy * cs - dz * sn };
+      },
+      screen = (p) => ({
+        x: w / 2 + (p.x * focal) / p.z,
+        y: h / 2 - (p.y * focal) / p.z,
+        depth: p.z,
+      }),
+      project = (x, y, z = 0) => {
+        const p = transform(x, y, z);
+        return p.z > 0.15 ? screen(p) : null;
+      };
+    g.save();
+    g.beginPath();
+    g.rect(ox, oy, w, h);
+    g.clip();
+    g.translate(ox, oy);
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#344b4e");
+    sky.addColorStop(1, "#172b2c");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    function face(points, color, stroke = null) {
+      let poly = points.map((p) => transform(...p)),
+        clipped = [];
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i],
+          q = poly[(i + 1) % poly.length],
+          inside = p.z > 0.15,
+          next = q.z > 0.15;
+        if (inside) clipped.push(p);
+        if (inside !== next) {
+          const t = (0.15 - p.z) / (q.z - p.z);
+          clipped.push({
+            x: p.x + (q.x - p.x) * t,
+            y: p.y + (q.y - p.y) * t,
+            z: 0.15,
+          });
+        }
+      }
+      if (clipped.length < 3) return;
+      const s = clipped.map(screen);
+      if (
+        s.every((p) => p.x < 0) ||
+        s.every((p) => p.x > w) ||
+        s.every((p) => p.y < 0) ||
+        s.every((p) => p.y > h)
+      )
+        return;
+      g.beginPath();
+      s.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+      g.closePath();
+      g.fillStyle = color;
+      g.fill();
+      if (stroke) {
+        g.strokeStyle = stroke;
+        g.lineWidth = 0.5;
+        g.stroke();
+      }
+    }
+    const tile = (x, y, ww, hh, color, z = 0) =>
+        face(
+          [
+            [x, y, z],
+            [x + ww, y, z],
+            [x + ww, y + hh, z],
+            [x, y + hh, z],
+          ],
+          color,
+        ),
+      box = (x, y, ww, hh, z, color) => {
+        const x0 = x - ww / 2,
+          x1 = x + ww / 2,
+          y0 = y - hh / 2,
+          y1 = y + hh / 2;
+        face(
+          [
+            [x0, y0, 0],
+            [x0, y1, 0],
+            [x0, y1, z],
+            [x0, y0, z],
+          ],
+          "#34464a",
+        );
+        face(
+          [
+            [x0, y1, 0],
+            [x1, y1, 0],
+            [x1, y1, z],
+            [x0, y1, z],
+          ],
+          "#45595b",
+        );
+        face(
+          [
+            [x1, y0, 0],
+            [x1, y1, 0],
+            [x1, y1, z],
+            [x1, y0, z],
+          ],
+          "#293e43",
+        );
+        tile(x0, y0, ww, hh, color, z);
+      },
+      m = game.arena,
+      colors =
+        m.theme === "snow"
+          ? ["#90a5a1", "#8ba09b", "#9aadaa"]
+          : m.theme === "quarry"
+            ? ["#64716a", "#6a746a", "#5c6c64"]
+            : ["#4b6658", "#4e6959", "#526d5b"],
+      step = low ? 4 : 2;
+    tile(-C * 20, -C * 20, m.w + C * 40, m.h + C * 40, "#334c48");
+    for (let r = 0; r < m.rows; r += step)
+      for (let c = 0; c < m.cols; c += step)
+        tile(
+          c * C,
+          r * C,
+          Math.min(step, m.cols - c) * C,
+          Math.min(step, m.rows - r) * C,
+          colors[((c * 7 + r * 11 + (game.seed || 0)) >>> 0) % 3],
+          0.02,
+        );
+    for (const p of m.water || [])
+      tile(p.c * C, p.r * C, p.w * C, p.h * C, "#446b72", 0.04);
+    for (const path of m.paths)
+      for (let i = 0; i < path.cells.length; i++) {
+        const p = path.cells[i];
+        tile(
+          (p.c + 0.02) * C,
+          (p.r + 0.02) * C,
+          C * 0.96,
+          C * 0.96,
+          "#aaa58a",
+          0.08,
+        );
+        if (i % 3 === 0)
+          tile(
+            (p.c + 0.43) * C,
+            (p.r + 0.38) * C,
+            C * 0.14,
+            C * 0.24,
+            "#d1cab0",
+            0.1,
+          );
+      }
+    for (const edge of [
+      [m.w / 2, 0, m.w, C * 0.14],
+      [m.w / 2, m.h, m.w, C * 0.14],
+      [0, m.h / 2, C * 0.14, m.h],
+      [m.w, m.h / 2, C * 0.14, m.h],
+    ])
+      box(...edge, C * 0.3, "#91a3a0");
+    const base = m.paths[0].cells.at(-1);
+    box(
+      (base.c + 0.5) * C,
+      (base.r + 0.5) * C,
+      C * 1.5,
+      C * 1.1,
+      C * 0.7,
+      game.baseUpgrades?.armor ? "#b3b79a" : "#91a49c",
+    );
+    let props = plans.get(m);
+    if (!props) {
+      props = root.GridDefense.sceneryPlan(m);
+      plans.set(m, props);
+    }
+    const objects = [
+      ...props.map((p) => ({
+        type: "prop",
+        p,
+        x: (p.c + 0.5) * C,
+        y: (p.r + 0.5) * C,
+      })),
+      ...game.towers.map((p) => ({ type: "tower", p, x: p.x, y: p.y })),
+      ...game.enemies
+        .filter((p) => !p.dead)
+        .map((p) => ({ type: "enemy", p, x: p.x, y: p.y })),
+      ...(game.baseSaws || []).map((p) => ({ type: "saw", p, x: p.x, y: p.y })),
+    ]
+      .map((o) => ({
+        ...o,
+        at: project(
+          o.x,
+          o.y,
+          o.type === "enemy" && o.p.air ? C * 1.2 : C * 0.35,
+        ),
+      }))
+      .filter(
+        (o) =>
+          o.at &&
+          o.at.x > -150 &&
+          o.at.x < w + 150 &&
+          o.at.y > -200 &&
+          o.at.y < h + 150,
+      )
+      .sort((a, b) => b.at.depth - a.at.depth);
+    let art = artists.get(g);
+    if (!art) {
+      art = root.GridArt.create(g);
+      artists.set(g, art);
+    }
+    for (const o of objects) {
+      const p = o.p,
+        scale = clamp(focal / o.at.depth / C, 0.05, 4);
+      if (o.type === "prop") {
+        const tree = ["pine", "tree", "bush"].includes(p.kind),
+          rock = ["rock", "ice", "ore"].includes(p.kind);
+        box(
+          o.x,
+          o.y,
+          C * 0.55,
+          C * 0.55,
+          C * (tree ? 0.5 : rock ? 0.4 : 0.65),
+          tree ? "#465e51" : rock ? "#8d9a91" : "#758783",
+        );
+        if (tree) {
+          const top = project(o.x, o.y, C * 1.5),
+            left = project(o.x - C * 0.5, o.y, C * 0.3),
+            right = project(o.x + C * 0.5, o.y, C * 0.3);
+          if (top && left && right) {
+            g.fillStyle = "#36554a";
+            g.beginPath();
+            g.moveTo(top.x, top.y);
+            g.lineTo(left.x, left.y);
+            g.lineTo(right.x, right.y);
+            g.closePath();
+            g.fill();
+          }
+        }
+      } else if (o.type === "tower") {
+        box(o.x, o.y, C * 0.6, C * 0.6, C * 0.25, "#7c9694");
+        g.save();
+        g.translate(o.at.x, o.at.y);
+        g.scale(scale, scale);
+        root.GridArt.icon(
+          g,
+          0,
+          0,
+          p.kind,
+          44,
+          p.level,
+          p.angle,
+          game.time,
+          0,
+          p,
+        );
+        g.restore();
+      } else if (o.type === "enemy") {
+        if (!p.air) box(o.x, o.y, C * 0.45, C * 0.45, C * 0.3, "#8c796d");
+        g.save();
+        g.translate(o.at.x, o.at.y);
+        g.scale(scale, scale);
+        art.enemy({ ...p, x: 0, y: 0, px: 0, py: 0 }, game, 1, true);
+        g.restore();
+        const r = clamp(17 * scale, 5, 36);
+        g.strokeStyle = p.kind === "boss" ? "#ffc993" : "#f18d7c";
+        g.lineWidth = 1;
+        for (const sx of [-1, 1])
+          for (const sy of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(o.at.x + sx * r, o.at.y + sy * (r - 5));
+            g.lineTo(o.at.x + sx * r, o.at.y + sy * r);
+            g.lineTo(o.at.x + sx * (r - 5), o.at.y + sy * r);
+            g.stroke();
+          }
+      } else {
+        g.save();
+        g.translate(o.at.x, o.at.y);
+        g.rotate(game.time * 12);
+        g.strokeStyle = "#d6e4d8";
+        g.lineWidth = 4 * scale;
+        g.beginPath();
+        g.arc(0, 0, 13 * scale, 0, TAU);
+        g.stroke();
+        g.restore();
+      }
+    }
+    // The crosshair is the actual ground impact point, even while the camera descends.
+    g.strokeStyle = "#c8e3d680";
+    g.lineWidth = 1;
+    g.beginPath();
+    let drawn = false;
+    for (let i = 0; i <= 48; i++) {
+      const n = (i / 48) * TAU,
+        p = project(
+          a.x + Math.cos(n) * a.radius,
+          a.y + Math.sin(n) * a.radius,
+          0.2,
+        );
+      if (!p) {
+        drawn = false;
+        continue;
+      }
+      drawn ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y);
+      drawn = true;
+    }
+    g.stroke();
+    const vignette = g.createRadialGradient(
+      w / 2,
+      h / 2,
+      h * 0.15,
+      w / 2,
+      h / 2,
+      Math.max(w, h) * 0.7,
+    );
+    vignette.addColorStop(0, "#06161900");
+    vignette.addColorStop(1, "#051316c0");
+    g.fillStyle = vignette;
+    g.fillRect(0, 0, w, h);
+    const small = h < 350,
+      margin = small ? 12 : 25,
+      cx = w / 2,
+      cy = h / 2,
+      headerY = small ? margin : h - 180;
+    g.strokeStyle = "#d6eee0";
+    g.lineWidth = 1.3;
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(cx + side * 9, cy);
+      g.lineTo(cx + side * 27, cy);
+      g.moveTo(cx, cy + side * 9);
+      g.lineTo(cx, cy + side * 27);
+      g.stroke();
+    }
+    g.strokeRect(cx - 5, cy - 5, 10, 10);
+    g.fillStyle = "#152829c9";
+    g.fillRect(margin, headerY, w - margin * 2, small ? 25 : 58);
+    g.textAlign = "left";
+    g.fillStyle = "#e0ede1";
+    g.font = `bold ${small ? 11 : 15}px ui-monospace,monospace`;
+    g.fillText(
+      `P${a.owner + 1} · MISSILE CAMERA`,
+      margin + 10,
+      headerY + (small ? 17 : 23),
+    );
+    g.textAlign = small ? "right" : "left";
+    g.fillStyle = a.boosted ? "#ffbf85" : "#c3ddd2";
+    g.font = `${small ? 10 : 13}px ui-monospace,monospace`;
+    g.fillText(
+      a.boosted ? "BOOST ENGAGED" : `ALT ${(altitude / C).toFixed(1)} m`,
+      small ? w - margin - 10 : margin + 10,
+      headerY + (small ? 17 : 46),
+    );
+    const controls = small
+      ? "WASD / ARROWS · DOUBLE W / ↑ BOOST · E STRIKE"
+      : a.owner
+        ? "ARROWS STEER · DOUBLE ↑ BOOST · ENTER STRIKE"
+        : game.count === 1
+          ? "WASD / ARROWS STEER · DOUBLE W / ↑ BOOST · E STRIKE"
+          : "WASD STEER · DOUBLE W BOOST · E STRIKE";
+    g.fillStyle = "#102426dd";
+    g.fillRect(
+      margin,
+      h - margin - (small ? 27 : 37),
+      w - margin * 2,
+      small ? 27 : 37,
+    );
+    g.textAlign = "center";
+    g.fillStyle = "#d9e9da";
+    g.font = `${small ? 9 : 11}px ui-monospace,monospace`;
+    g.fillText(controls, w / 2, h - margin - (small ? 10 : 14));
+    if (!small) {
+      g.textAlign = "left";
+      g.font = "12px ui-monospace,monospace";
+      g.fillText(
+        `IMPACT ${Math.max(0, (a.flightLeft || 0) / (a.boosted ? 3 : 1)).toFixed(1)}s`,
+        margin + 10,
+        h - margin - 55,
+      );
+    }
+    g.restore();
+  }
+  root.GridMissile = { draw };
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
   const {
       Game,
       CELL: C,
@@ -15496,6 +16277,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   p2Inspector.dataset.player = "1";
   $("inspector").classList.add("tower-inspector");
   p2Inspector.classList.add("tower-inspector");
+  const p2Base = $("base-inspector").cloneNode(true);
+  p2Base.id = "base-inspector-p2";
+  for (const el of p2Base.querySelectorAll("[id]")) el.id += "-p2";
+  $("base-inspector").after(p2Base);
+  $("base-inspector").dataset.player = "0";
+  p2Base.dataset.player = "1";
   let prefs = {};
   try {
     const p = JSON.parse(localStorage.getItem(STORE) || "{}");
@@ -15545,6 +16332,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     held = new Set(),
     nextMove = [0, 0],
     sellHold = [null, null],
+    baseMenus = [false, false],
+    missileTaps = [-Infinity, -Infinity],
+    previewMissileTap = -Infinity,
     armoryPlayer = 0,
     armorySlot = 4,
     armoryFocus = 0,
@@ -15639,6 +16429,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   function clearInput() {
     held.clear();
+    missileTaps = [-Infinity, -Infinity];
+    previewMissileTap = -Infinity;
     sellHold = [null, null];
     nextMove = [0, 0];
   }
@@ -15770,6 +16562,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       });
     inGame = true;
     paused = false;
+    baseMenus = [false, false];
+    $("base-inspector").hidden = $("base-inspector-p2").hidden = true;
     active = 0;
     recorded = false;
     effects = [];
@@ -15888,7 +16682,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   $("low-effects").onchange = savePrefs;
   function syncSplit() {
     $("split-lobby").checked = $("split-setting").checked = splitScreen;
-    const enabled = inGame && game?.count === 2 && splitScreen;
+    const enabled =
+      inGame &&
+      game?.count === 2 &&
+      (splitScreen || game.airstrikes.length > 0);
     $("hud").classList.toggle("split-screen", enabled);
     $("split-divider").hidden = !enabled;
     inspectKey = "";
@@ -16016,10 +16813,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     $("preview-note").textContent =
       p.kind === "mirror"
         ? p.level >= 3
-          ? "Three preview relays: +45% damage and +0.34s travel per reflection."
+          ? "Three preview relays: +100% damage and +0.34s travel per reflection."
           : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
         : p.kind === "warden" && p.game.airstrikeFor(0)
-          ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
+          ? "MISSILE CAMERA · WASD / arrows · double W / ↑ boost · E / Enter strike."
           : p.kind === "magician"
             ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
             : p.kind === "sniper"
@@ -16047,8 +16844,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       unlocked = g.abilityUnlocked(t);
     if (t.kind === "warden")
       $("preview-note").textContent = g.airstrikeFor(0)
-        ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
-        : "Convoys advance from the base. Max level unlocks a guided airstrike.";
+        ? "MISSILE CAMERA · WASD / arrows · double W / ↑ boost · E / Enter strike."
+        : "Max level: first-person missile. WASD / arrows steer; double W / ↑ boosts.";
     $("preview-ability").hidden = !unlocked;
     $("preview-ability").disabled = previewPaused;
     $("preview-ability").textContent = g.airstrikeFor(0)
@@ -16114,6 +16911,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     previewEffects = previewEffects
       .filter((e) => now - e.born < 300)
       .slice(-60);
+    if (g.airstrikeFor(0)) {
+      root.GridMissile.draw(
+        c,
+        g,
+        g.airstrikeFor(0),
+        { x: 0, y: 0, w, h },
+        $("low-effects").checked,
+      );
+      previewAbilityUi();
+      return;
+    }
     c.clearRect(0, 0, w, h);
     c.fillStyle = "#19343e";
     c.fillRect(0, 0, w, h);
@@ -16197,6 +17005,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     previewArt.shots(g, $("low-effects").checked);
     previewArt.streams(g, $("low-effects").checked);
     previewArt.mirrorBeams(g, $("low-effects").checked);
+    previewArt.baseSaws(g, g.frameAlpha, $("low-effects").checked);
     previewArt.aircraft(g);
     previewArt.devices(g, g.frameAlpha);
     previewArt.hats(g);
@@ -16487,20 +17296,25 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     });
   function remoteAbilities() {
     const unlocked = game.players.map((p) => game.abilities(p.id));
-    const key = unlocked
-      .flat()
-      .map((t) =>
-        [
-          t.id,
-          t.level,
-          Math.ceil(t.abilityReady - game.time),
-          t.stunUntil > game.time,
-          t.activeUntil > game.time,
-          game.phase,
-          t.lastHarvest === game.wave,
-        ].join(":"),
-      )
-      .join("|");
+    const key =
+      unlocked
+        .flat()
+        .map((t) =>
+          [
+            t.id,
+            t.level,
+            Math.ceil(t.abilityReady - game.time),
+            t.stunUntil > game.time,
+            t.activeUntil > game.time,
+            game.phase,
+            t.lastHarvest === game.wave,
+          ].join(":"),
+        )
+        .join("|") +
+      "|pilots:" +
+      game.airstrikes.map((a) => a.owner).join(",") +
+      "|base:" +
+      baseMenus.join(",");
     $("hud").classList.toggle(
       "has-abilities",
       unlocked.some((a) => a.length),
@@ -16511,7 +17325,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ...game.players.map((p) => {
         const rail = document.createElement("section");
         rail.className = "ability-rail p" + (p.id + 1);
-        rail.hidden = !unlocked[p.id].length;
+        rail.hidden =
+          !unlocked[p.id].length ||
+          !!game.airstrikeFor(p.id) ||
+          baseMenus[p.id];
         const header = document.createElement("header");
         header.textContent =
           "P" + (p.id + 1) + " ABILITIES · " + (p.id ? "/" : "F");
@@ -16595,6 +17412,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (name === "place" || name === "ability")
         resultAction(game.diveAirstrike(id));
       return;
+    }
+    if (baseMenus[id]) {
+      if (name === "place" || name === "upgrade")
+        resultAction(
+          game.buyBaseUpgrade(id, name === "place" ? "saw" : "armor"),
+        );
+      if (name !== "ability") return;
     }
     const t = game.towerAt(p.c, p.r);
     if (name === "place") {
@@ -16711,6 +17535,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "ArrowRight",
       ];
       if (movement.includes(e.code)) {
+        if (!e.repeat && ["KeyW", "ArrowUp"].includes(e.code)) {
+          const now = performance.now() / 1000;
+          if (now - previewMissileTap < 0.32)
+            towerPreview.game.boostAirstrike(0);
+          previewMissileTap = now;
+        }
         e.preventDefault();
         held.add(e.code);
         return;
@@ -16900,6 +17730,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ["over", "won"].includes(game.phase)
     )
       return;
+    if (["KeyB", "KeyN"].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) toggleBase(e.code === "KeyB" ? 0 : 1);
+      return;
+    }
+    if (!e.repeat)
+      for (let id = 0; id < game.count; id++)
+        if (
+          game.airstrikeFor(id) &&
+          (e.code === MOVE[id].up || (game.count === 1 && e.code === "ArrowUp"))
+        ) {
+          const now = performance.now() / 1000;
+          if (now - missileTaps[id] < 0.32) game.boostAirstrike(id);
+          missileTaps[id] = now;
+        }
     const known =
       e.code === "Tab" ||
       e.code === "Space" ||
@@ -16978,7 +17823,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         x = Number(held.has(m.right)) - Number(held.has(m.left)),
         y = Number(held.has(m.down)) - Number(held.has(m.up));
       if (game.airstrikeFor(id)) {
-        game.guideAirstrike(id, x, y);
+        game.guideAirstrike(
+          id,
+          game.count === 1
+            ? Number(held.has("KeyD") || held.has("ArrowRight")) -
+                Number(held.has("KeyA") || held.has("ArrowLeft"))
+            : x,
+          game.count === 1
+            ? Number(held.has("KeyS") || held.has("ArrowDown")) -
+                Number(held.has("KeyW") || held.has("ArrowUp"))
+            : y,
+        );
         continue;
       }
       if ((x || y) && realTime >= nextMove[id]) {
@@ -17020,7 +17875,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
-    const split = splitScreen && game?.count === 2,
+    const split =
+        (splitScreen || game?.airstrikes.length > 0) && game?.count === 2,
       views = cameraLayout(innerWidth, innerHeight, game?.count || 1, split),
       id = split ? (x < innerWidth / 2 ? 0 : 1) : active,
       v = views[split ? id : 0],
@@ -17032,9 +17888,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     };
   }
   canvas.addEventListener("pointerdown", (e) => {
-    if (!inGame || paused || !$("settings").hidden || game.airstrikeFor(active))
-      return;
+    if (!inGame || paused || !$("settings").hidden) return;
     const cell = screenToCell(e.clientX, e.clientY);
+    if (game.airstrikeFor(active)) return;
     game.setCursor(active, cell.c, cell.r);
     inspectKey = "";
     ui();
@@ -17051,7 +17907,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (inGame && !paused) {
         e.preventDefault();
         const cam =
-          splitScreen && game.count === 2
+          (splitScreen || game.airstrikes.length > 0) && game.count === 2
             ? splitCameras[e.clientX < innerWidth / 2 ? 0 : 1]
             : camera;
         cam.desired = clamp(
@@ -17080,7 +17936,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       hint.textContent = p.id
         ? "ARROWS · ENTER BUILD · SHIFT UPGRADE · / ABILITY"
         : "WASD · E BUILD · R UPGRADE · F ABILITY";
-      header.append(name, hint);
+      const baseButton = document.createElement("button");
+      baseButton.className = "base-open";
+      baseButton.textContent = "BASE · " + (p.id ? "N" : "B");
+      baseButton.onclick = () => toggleBase(p.id);
+      header.append(name, hint, baseButton);
       slots.className = "tower-slots";
       p.loadout.forEach((key, i) => {
         const b = document.createElement("button"),
@@ -17126,14 +17986,61 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       panel.style.maxHeight = available + "px";
       panel.classList.toggle("compact", available < 480);
       panel.classList.toggle("short", available < 340);
+      const base = $("base-inspector" + (id ? "-p2" : ""));
+      base.style.top = top + "px";
+      base.style.maxHeight = available + "px";
     }
+  }
+  function toggleBase(id) {
+    if (!inGame || !game.players[id] || paused || game.airstrikeFor(id)) return;
+    baseMenus[id] = !baseMenus[id];
+    active = id;
+    inspectKey = "";
+    ui();
+  }
+  for (const id of [0, 1]) {
+    const suffix = id ? "-p2" : "";
+    $("base-close" + suffix).onclick = () => toggleBase(id);
+    for (const kind of ["saw", "armor"])
+      $("base-" + kind + suffix).onclick = () => {
+        if (!paused && !suspended) resultAction(game.buyBaseUpgrade(id, kind));
+      };
+  }
+  function baseInspector(id) {
+    const suffix = id ? "-p2" : "",
+      panel = $("base-inspector" + suffix);
+    panel.hidden = !baseMenus[id] || !!game.airstrikeFor(id);
+    if (panel.hidden) return;
+    $("base-owner" + suffix).textContent = "PLAYER " + (id + 1) + " · BASE";
+    $("base-close" + suffix).textContent = (id ? "N" : "B") + " · CLOSE";
+    $("base-wallet" + suffix).textContent =
+      (game.shared ? "SHARED CASH " : "YOUR CASH ") + money(game.balance(id));
+    $("base-saw-key" + suffix).textContent = id ? "ENTER" : "E";
+    $("base-armor-key" + suffix).textContent = id ? "RSHIFT" : "R";
+    for (const kind of ["saw", "armor"]) {
+      const button = $("base-" + kind + suffix);
+      button.disabled =
+        game.baseUpgrades[kind] ||
+        game.balance(id) < game.baseUpgradeCost(kind);
+      button.classList.toggle("installed", game.baseUpgrades[kind]);
+    }
+    $("base-status" + suffix).textContent =
+      (game.baseUpgrades.saw
+        ? "Saw launcher installed · next in " +
+          Math.max(0, Math.ceil(game.baseUpgrades.nextSawAt - game.elapsed)) +
+          "s of combat."
+        : "Saw launcher not installed.") +
+      " " +
+      (game.baseUpgrades.armor
+        ? "Reinforced · 20% damage reduction."
+        : "Reinforcement not installed.");
   }
   function inspector(id) {
     const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
     const p = game.players[id];
     if (!p) return;
-    $("inspector").hidden = !!game.airstrikeFor(id);
-    if (game.airstrikeFor(id)) return;
+    $("inspector").hidden = !!game.airstrikeFor(id) || baseMenus[id];
+    if (game.airstrikeFor(id) || baseMenus[id]) return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       relay =
@@ -17185,7 +18092,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         relay ? { mirrorPanel: true } : t,
       );
       $("inspect-desc").textContent = relay
-        ? "Reflects your cannons' light. Each relay adds 45% base damage and 0.34 seconds of travel. Link range: 6 tiles. Does not fire independently."
+        ? "Reflects your cannons' light. Each relay adds 100% base damage and 0.34 seconds of travel. Link range: 6 tiles. Does not fire independently."
         : d.desc;
       const stats = t
           ? game.stats(t)
@@ -17193,7 +18100,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         data = relay
           ? [
               ["ROLE", "RELAY"],
-              ["DAMAGE", "+45%"],
+              ["DAMAGE", "+100%"],
               ["DELAY", "+0.34s"],
               ["LINK", "6 TILES"],
               ["LIMIT", "10 / P"],
@@ -17337,7 +18244,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             : "UPGRADE · " + money(game.upgradeCost(t));
         $("upgrade-button").disabled =
           t.level >= maxLevel ||
-          !game.canControl(id, t) ||
+          !game.canUpgrade(id, t) ||
           game.balance(id) < game.upgradeCost(t);
         $("priority").textContent =
           (id ? ". · " : "T · ") + "TARGET: " + t.priority.toUpperCase();
@@ -17347,18 +18254,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           money(t.spent * 0.7);
         $("sell").disabled = t.owner !== id;
         $("priority").disabled = relay || !game.canControl(id, t);
-        $("placement-reason").textContent = !game.canControl(id, t)
-          ? "Separate wallets: only the owner can upgrade this tower."
-          : t.kind === "farm"
-            ? "Income goes to " +
-              (game.shared
-                ? "the shared bank."
-                : "Player " + (t.owner + 1) + ".")
-            : "Change targeting with " +
-              (id ? "Period" : "T") +
-              ". Hold " +
-              (id ? "Backspace" : "X") +
-              " to sell.";
+        $("placement-reason").textContent =
+          t.owner !== id && !game.shared
+            ? "Upgrades use your wallet. Only the owner can sell."
+            : t.kind === "farm"
+              ? "Income goes to " +
+                (game.shared
+                  ? "the shared bank."
+                  : "Player " + (t.owner + 1) + ".")
+              : "Change targeting with " +
+                (id ? "Period" : "T") +
+                ". Hold " +
+                (id ? "Backspace" : "X") +
+                " to sell.";
       } else
         $("placement-reason").textContent = game.placement(id).ok
           ? "Select a tile, then place your tower."
@@ -17398,6 +18306,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   function ui() {
     if (!game || !inGame) return;
+    const effectiveSplit =
+      game.count === 2 && (splitScreen || game.airstrikes.length > 0);
+    if ($("hud").classList.contains("split-screen") !== effectiveSplit)
+      syncSplit();
     $("hud").classList.toggle("preparing", game.phase === "build");
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
@@ -17433,9 +18345,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     for (const p of game.players) {
       const pre = "p" + (p.id + 1);
+      $(pre + "-wallet").hidden = !!game.airstrikeFor(p.id);
       $(pre + "-cash").textContent = money(game.balance(p.id));
       $(pre + "-wallet-label").textContent = game.shared
-        ? "SHARED CASH"
+        ? game.count > 1
+          ? "SHARED CASH +10%"
+          : "CASH"
         : "PERSONAL CASH";
       $(pre + "-built").textContent =
         game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
@@ -17485,12 +18400,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           : b.attackWarnUntil > game.time
             ? "AIMING · VOLLEY"
             : "PHASE " + b.phase;
+      $("boss-phase").textContent +=
+        " · BASE HIT " + Math.ceil(game.baseDamage(b));
       $("boss-panel").title = BOSSES[b.bossType]?.skill || b.name;
       $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
     }
     for (const bar of $("hotbars").children) {
       const id = +bar.dataset.player,
         p = game.players[id];
+      bar.hidden = !!game.airstrikeFor(id);
       bar.classList.toggle("active", active === id);
       for (const button of bar.querySelectorAll(".tower-slot")) {
         const slot = +button.dataset.slot;
@@ -17507,7 +18425,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       inspectKeys = ["", ""];
       inspectKey = "valid";
     }
-    for (let id = 0; id < game.count; id++) inspector(id);
+    for (let id = 0; id < game.count; id++) {
+      inspector(id);
+      baseInspector(id);
+    }
     for (const button of $("speed-controls").querySelectorAll("button")) {
       button.classList.toggle("selected", +button.dataset.speed === game.speed);
       button.setAttribute(
@@ -17861,6 +18782,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   let demo = demoGame();
   function renderView(g, v, camera, dt, now, alpha) {
+    const missile = inGame && g.airstrikeFor(v.id === null ? 0 : v.id);
+    if (missile) {
+      root.GridMissile.draw(
+        ctx,
+        g,
+        missile,
+        { x: v.x, y: v.y, w: v.w, h: v.h },
+        $("low-effects").checked,
+      );
+      return;
+    }
     const m = g.arena,
       controllers = g.airstrikes || [],
       tracked = (v.id === null ? g.players : [g.players[v.id]]).map((p) => {
@@ -17977,6 +18909,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     art.shots(g, $("low-effects").checked);
     art.streams(g, $("low-effects").checked);
     art.mirrorBeams(g, $("low-effects").checked);
+    art.baseSaws(g, alpha, $("low-effects").checked);
     art.aircraft(g);
     art.devices(g, alpha);
     art.hats(g);
@@ -17996,37 +18929,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           );
     for (const e of effects) effect(e, now);
     ctx.restore();
-    const control = controllers.find((a) => v.id === null || a.owner === v.id);
-    if (control && inGame) {
-      ctx.save();
-      ctx.fillStyle = "#142a31db";
-      ctx.fillRect(v.x + v.w * 0.24, v.y + 145, v.w * 0.52, 54);
-      ctx.fillStyle = "#f0d3a0";
-      ctx.textAlign = "center";
-      ctx.font = "bold 12px monospace";
-      const sharedPilots = v.id === null && controllers.length > 1;
-      ctx.fillText(
-        sharedPilots
-          ? "P1 + P2 · GUIDED AIRSTRIKES"
-          : "P" + (control.owner + 1) + " · GUIDED AIRSTRIKE",
-        v.x + v.w * 0.5,
-        v.y + 166,
-      );
-      ctx.font = "11px monospace";
-      ctx.fillText(
-        (sharedPilots
-          ? "P1 WASD / E · P2 ARROWS / ENTER"
-          : control.owner
-            ? "ARROWS · ENTER"
-            : "WASD · E") +
-          " TO STRIKE · " +
-          Math.max(0, control.impactAt - g.time).toFixed(1) +
-          "s",
-        v.x + v.w * 0.5,
-        v.y + 185,
-      );
-      ctx.restore();
-    }
     if (shock && now - shock.born < 42) {
       ctx.save();
       ctx.fillStyle = "#f7e8d5";
@@ -18074,7 +18976,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
     const g = inGame ? game : demo,
-      split = inGame && g.count === 2 && splitScreen,
+      split =
+        inGame && g.count === 2 && (splitScreen || g.airstrikes.length > 0),
       views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
     effects = effects.filter((e) => now - e.born < e.life);
@@ -18118,7 +19021,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         innerWidth,
         innerHeight,
         game?.count || 1,
-        splitScreen && game?.count === 2,
+        (splitScreen || game?.airstrikes.length > 0) && game?.count === 2,
       ).map((v) => ({
         ...v,
         camera: { ...(v.id === null ? camera : splitCameras[v.id]) },

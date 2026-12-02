@@ -59,7 +59,7 @@ test("base light pulses travel before causing small damage; stage two sustains a
   assert.equal(g.shots.length, 1);
   assert.equal(g.shots[0].family, "mirror");
   tick(g, 0.2);
-  assert.equal(e.hp, e.maxHp - 2);
+  assert.equal(e.hp, e.maxHp - 18);
   g.shots = [];
   g.upgrade(0, t);
   t.fireAt = 0;
@@ -85,7 +85,7 @@ test("every reflection adds actual damage and delays the first hit; no damage oc
     assert.ok(b);
     assert.equal(b.nodes.length, n);
     assert.ok(Math.abs(b.hitAt - b.start - (0.12 + n * 0.34)) < 1e-10);
-    assert.equal(b.damage, g.stats(t).damage * (1 + n * 0.45));
+    assert.equal(b.damage, g.stats(t).damage * (1 + n));
     g.time = b.hitAt - 0.001;
     g.updateMirror(t);
     assert.equal(e.hp, e.maxHp);

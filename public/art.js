@@ -1448,6 +1448,47 @@
         }
         sprite(g, "tdBase", 0, 0, 66, 47);
         sprite(g, "tdMortar", 0, -5, 32);
+        if (game.baseUpgrades?.armor) {
+          g.strokeStyle = "#d5d1af";
+          g.lineWidth = 4;
+          for (const side of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(side * 44, -22);
+            g.lineTo(side * 44, 22);
+            g.stroke();
+            for (const y of [-18, 0, 18]) {
+              g.fillStyle = "#526a67";
+              g.fillRect(side * 43 - 5, y - 4, 10, 8);
+            }
+          }
+          g.strokeStyle = "#c4d2a8";
+          g.lineWidth = 2;
+          g.strokeRect(-36, -24, 72, 48);
+        }
+        if (game.baseUpgrades?.saw) {
+          const angle =
+            m.paths[0].cells.length > 1
+              ? root.GridDefense.position(m, 0, m.paths[0].total).angle +
+                Math.PI
+              : Math.PI;
+          g.save();
+          g.rotate(angle);
+          g.fillStyle = "#324e56";
+          g.fillRect(-4, -15, 36, 30);
+          for (const side of [-1, 1]) {
+            g.fillStyle = "#b9c6b6";
+            g.fillRect(0, side * 12 - 2, 32, 4);
+          }
+          g.fillStyle = "#d9e1c5";
+          g.beginPath();
+          g.arc(18, 0, 11, 0, TAU);
+          g.fill();
+          g.fillStyle = "#4d6970";
+          g.beginPath();
+          g.arc(18, 0, 5, 0, TAU);
+          g.fill();
+          g.restore();
+        }
         g.fillStyle = "#ecf6d4";
         g.font = "bold 8px system-ui";
         g.textAlign = "center";
@@ -2564,6 +2605,55 @@
           g.restore();
         }
       }
+      function baseSaws(game, alpha = 1, low = false) {
+        for (const saw of game.baseSaws || []) {
+          const x = saw.px + (saw.x - saw.px) * alpha,
+            y = saw.py + (saw.y - saw.py) * alpha;
+          g.save();
+          g.translate(x, y);
+          g.fillStyle = "#102a3644";
+          g.beginPath();
+          g.ellipse(2, 5, 20, 10, 0, 0, TAU);
+          g.fill();
+          if (!low) {
+            g.strokeStyle = "#d1dfba55";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.moveTo(-Math.cos(saw.angle) * 28, -Math.sin(saw.angle) * 28);
+            g.lineTo(0, 0);
+            g.stroke();
+          }
+          g.rotate(game.time * 13);
+          g.fillStyle = "#c7d3ca";
+          g.strokeStyle = "#e8eddf";
+          g.lineWidth = 1;
+          g.beginPath();
+          for (let i = 0; i < 24; i++) {
+            const a = (i * TAU) / 24,
+              r = i % 2 ? 12 : 18;
+            i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(r, 0);
+          }
+          g.closePath();
+          g.fill();
+          g.stroke();
+          g.fillStyle = "#526e73";
+          g.beginPath();
+          g.arc(0, 0, 8, 0, TAU);
+          g.fill();
+          g.fillStyle = "#e2d7aa";
+          g.beginPath();
+          g.arc(0, 0, 3, 0, TAU);
+          g.fill();
+          for (let i = 0; i < 3; i++) {
+            const a = (i * TAU) / 3;
+            g.fillStyle = "#a7c8c3";
+            g.beginPath();
+            g.arc(Math.cos(a) * 5, Math.sin(a) * 5, 1, 0, TAU);
+            g.fill();
+          }
+          g.restore();
+        }
+      }
       function mirrorBeams(game, low = false) {
         if (game.phase !== "playing") return;
         for (const t of game.towers) {
@@ -2587,7 +2677,7 @@
               hot = i > 0,
               color = hot ? "#ff6245" : "#acebff",
               pulse = 0.9 + Math.sin(game.time * 24 + i) * 0.1,
-              width = (hot ? 3 + i * 0.35 : 2.4) * pulse;
+              width = (hot ? 4 + i * 0.6 : 2.4) * pulse;
             if (!low) {
               g.strokeStyle = hot ? "#ff503420" : "#a3e9ff20";
               g.lineWidth = width * 4;
@@ -3390,6 +3480,7 @@
         shots,
         streams,
         mirrorBeams,
+        baseSaws,
         sniperScopes,
         bearTraps,
         groundChanges,

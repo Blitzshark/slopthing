@@ -2748,7 +2748,7 @@ h1 {
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>14 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
+        <footer>16 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
         <span>SHARED KEYBOARD · 1–2 PLAYERS</span
@@ -3028,7 +3028,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.8</span>
+        <span class="version">GRID DEFENSE · 4.9</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -3687,7 +3687,106 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ][i],
     })),
   });
-  const keep = new Set(["ranger", "chronologist", "warden", "magician"]),
+  for (let i = roster.length - 1; i >= 0; i--)
+    if (["reaper", "driller"].includes(roster[i].id)) roster.splice(i, 1);
+  roster.push(
+    {
+      id: "reaper",
+      name: "Reaper",
+      tag: "SCYTHE MELEE",
+      family: "melee",
+      trait: "reap",
+      variant: 0,
+      rarity: "legendary",
+      price: 500,
+      unlock: 320,
+      damage: 44,
+      rate: 1.4,
+      range: 1.7,
+      air: false,
+      color: "#b4cfbf",
+      base: "tdPlate",
+      gun: "tdHex",
+      passive: false,
+      cooldown: 65,
+      abilityLevel: 6,
+      abilityWave: 12,
+      ability: "Sever the Thread",
+      abilityText:
+        "Binds nearby life threads, then cuts them after a short windup. Normal enemies die instantly; minibosses lose 25–50% of maximum health by strength, bosses lose 10%.",
+      desc: "Close-range scythe sweeps hit groups. At mastery, each enemy killed by this Reaper restores one base HP, up to the base maximum.",
+      upgrades: [
+        "Gravekeeper",
+        "Veil Sight",
+        "Reaping Edge",
+        "Soulsteel",
+        "Black Harvest",
+        "Sever the Thread",
+      ].map((name, i) => ({
+        name,
+        note: [
+          "A deliberate scythe sweep cuts through nearby ground enemies.",
+          "Hidden detection and a reinforced scythe.",
+          "A wider reach and heavier blade.",
+          "Armor-piercing soulsteel cuts.",
+          "A stronger sweeping strike.",
+          "Each kill restores one base HP. Unlocks Sever the Thread at wave 12.",
+        ][i],
+      })),
+    },
+    {
+      id: "driller",
+      name: "Driller",
+      tag: "MOBILE EXCAVATOR",
+      family: "excavation",
+      trait: "borer",
+      variant: 0,
+      rarity: "epic",
+      price: 425,
+      unlock: 180,
+      damage: 5.5,
+      rate: 0.22,
+      range: 1.6,
+      air: false,
+      color: "#e9bd73",
+      base: "tdPlate",
+      gun: "tdCannon",
+      passive: false,
+      cooldown: 35,
+      abilityLevel: 5,
+      abilityWave: 8,
+      ability: "Deep Bore",
+      abilityText:
+        "Overdrives the drill for eight seconds, doubling damage and cutting faster.",
+      desc: "Rapid close-range drilling. From level 3, burrows every ten seconds toward ground enemies closest to the base. Drilled tiles need 18 seconds to recover before building.",
+      upgrades: [
+        "Excavator",
+        "Carbide Teeth",
+        "Tunnel Drive",
+        "Diamond Bore",
+        "Deep Bore",
+        "Earthbreaker",
+      ].map((name, i) => ({
+        name,
+        note: [
+          "A fast auger damages nearby ground enemies without projectiles.",
+          "Reinforced carbide teeth and stronger cutting.",
+          "Hidden detection. Burrows to another firing position every ten seconds, prioritizing threats near the base.",
+          "Diamond teeth pierce armor.",
+          "Unlocks Deep Bore at wave 8.",
+          "A larger industrial auger and maximum drilling power.",
+        ][i],
+      })),
+    },
+  );
+  const keep = new Set([
+      "ranger",
+      "chronologist",
+      "warden",
+      "magician",
+      "reaper",
+      "driller",
+    ]),
     retired = {};
   const replacement = {
     burst: "scout",
@@ -4648,6 +4747,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     magician: 2,
     chronologist: 3,
     warden: 4,
+    reaper: 2,
+    driller: 3,
   };
   for (const [kind, level] of Object.entries(HIDDEN_LEVELS)) {
     const d = DEF[kind];
@@ -4784,6 +4885,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     },
     bulwark: {
       name: "Bulwark",
+      miniboss: true,
+      minibossStrength: 0.85,
       hp: 4,
       speed: 0.55,
       armor: 0.55,
@@ -5091,6 +5194,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
+      this.drilledGround = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
       this.mode = MODES[mode] ? mode : "defense";
@@ -5548,6 +5652,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return { ok: false, reason: "Towers need solid ground." };
       if (this.towerAt(c, r))
         return { ok: false, reason: "A tower is already here." };
+      const crater = this.drilledAt(c, r);
+      if (crater)
+        return {
+          ok: false,
+          reason:
+            "Drilled ground recovers in " +
+            Math.ceil(crater.until - this.time) +
+            "s.",
+        };
       if (this.towers.filter((t) => t.owner === id).length >= 18)
         return { ok: false, reason: "Tower limit: 18 per player." };
       if (
@@ -5845,20 +5958,32 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       if (kind === "air" || def.air) e.air = true;
       e.hidden = !!def.hidden;
+      e.miniboss = !!def.miniboss;
+      if (def.miniboss) e.minibossStrength = def.minibossStrength ?? 0.5;
       this.enemies.push(e);
       return e;
     }
-    hit(e, damage, owner, ignoreArmor = false) {
+    hit(
+      e,
+      damage,
+      owner,
+      ignoreArmor = false,
+      source = null,
+      absolute = false,
+    ) {
       if (!e || e.dead || damage <= 0 || e.burrowUntil > this.time) return;
-      let actual =
-        damage *
-        (ignoreArmor ? 1 : 1 - e.armor) *
-        Math.max(
-          e.exposedUntil > this.time ? 1.25 : 1,
-          e.rangerMarkUntil > this.time ? e.rangerMultiplier || 1.25 : 1,
-        ) *
-        (e.doomUntil > this.time ? 1 + Math.min(0.6, (e.doom || 0) * 0.04) : 1);
-      const absorbed = Math.min(e.shield, actual);
+      let actual = absolute
+        ? damage
+        : damage *
+          (ignoreArmor ? 1 : 1 - e.armor) *
+          Math.max(
+            e.exposedUntil > this.time ? 1.25 : 1,
+            e.rangerMarkUntil > this.time ? e.rangerMultiplier || 1.25 : 1,
+          ) *
+          (e.doomUntil > this.time
+            ? 1 + Math.min(0.6, (e.doom || 0) * 0.04)
+            : 1);
+      const absorbed = absolute ? 0 : Math.min(e.shield, actual);
       e.shield -= absorbed;
       actual -= absorbed;
       e.hp -= actual;
@@ -5868,6 +5993,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         e.dead = true;
         this.kills++;
         this.waveResolved++;
+        if (source?.kind === "reaper" && source.level >= 6) {
+          this.baseHp = Math.min(this.baseMax, this.baseHp + 1);
+          source.harvested = (source.harvested || 0) + 1;
+          source.lastSoulAt = this.time;
+        }
         if (this.players[owner]) this.players[owner].kills++;
         this.addCash(e.reward + (e.bounty || 0), owner, true);
         if (e.leechUntil > this.time)
@@ -5993,6 +6123,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       });
     }
     protected(t) {
+      if (t.drillJourney && t.drillJourney.arriveAt > this.time) return true;
       if (t.kind === "ranger") return true;
       return this.towers.some(
         (b) =>
@@ -6195,6 +6326,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + Math.max(0.09, s.rate);
       t.recoilUntil = this.time + 0.07;
+      if (t.kind === "reaper") {
+        t.swingStartAt = this.time;
+        t.swingAt = this.time + 0.18;
+        t.swingDamage = s.damage;
+        return;
+      }
+      if (t.kind === "driller") {
+        t.drillTarget = e.id;
+        t.drillX = e.x;
+        t.drillY = e.y;
+        t.drillingUntil = this.time + Math.max(0.25, s.rate + 0.04);
+        this.hit(e, s.damage, t.owner, s.pierce, t);
+        return;
+      }
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       const beam = (q, mult = 1) => {
         this.applyTrait(t, q, s, mult);
@@ -6583,6 +6728,162 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
       }
     }
+    updateReaper(t) {
+      if (t.reapCutAt > 0) {
+        for (const thread of t.lifeThreads || []) {
+          const e = this.enemies.find((e) => e.id === thread.id && !e.dead);
+          if (e) {
+            thread.x = e.x;
+            thread.y = e.y;
+          }
+        }
+        if (this.time >= t.reapCutAt) {
+          for (const thread of t.lifeThreads || []) {
+            const e = this.enemies.find((e) => e.id === thread.id && !e.dead);
+            if (
+              !e ||
+              e.burrowUntil > this.time ||
+              dist(t, e) > t.reapRadius + CELL * 0.5
+            )
+              continue;
+            const strength = clamp(
+              e.minibossStrength ?? ENEMIES[e.kind].minibossStrength ?? 0.5,
+              0,
+              1,
+            );
+            const fraction =
+              e.kind === "boss"
+                ? 0.1
+                : e.miniboss || ENEMIES[e.kind].miniboss
+                  ? 0.5 - strength * 0.25
+                  : 1;
+            const damage = fraction === 1 ? e.hp + 1 : e.maxHp * fraction;
+            // Life severing bypasses shields, armor and damage multipliers: boss percentages stay exact.
+            this.hit(e, damage, t.owner, true, t, true);
+          }
+          t.reapCutAt = 0;
+          t.reapVisualUntil = this.time + 0.65;
+          t.swingStartAt = this.time;
+          t.swingAt = 0;
+        }
+        return;
+      }
+      if (t.swingAt > 0 && this.time >= t.swingAt) {
+        t.swingAt = 0;
+        if (t.stunUntil > this.time) return;
+        const s = this.stats(t);
+        for (const e of this.targets(t, s)) {
+          const angle = Math.atan2(e.y - t.y, e.x - t.x) - t.angle;
+          if (Math.cos(angle) > Math.cos(1.1))
+            this.hit(e, t.swingDamage, t.owner, s.pierce, t);
+        }
+      }
+    }
+    drilledAt(c, r) {
+      return this.drilledGround.find(
+        (p) => p.c === c && p.r === r && p.until > this.time,
+      );
+    }
+    scarGround(c, r) {
+      const old = this.drilledAt(c, r);
+      if (old) {
+        old.start = this.time;
+        old.until = this.time + 18;
+        return;
+      }
+      if (this.drilledGround.length >= 108) this.drilledGround.shift();
+      this.drilledGround.push({
+        c,
+        r,
+        start: this.time,
+        until: this.time + 18,
+      });
+    }
+    drillSite(t, s = this.stats(t)) {
+      const m = this.arena;
+      const enemies = this.enemies
+        .filter((e) => this.visibleTo(e, s))
+        .sort(
+          (a, b) =>
+            m.paths[a.lane].total -
+            a.progress -
+            (m.paths[b.lane].total - b.progress),
+        );
+      for (const e of enemies.slice(0, 16)) {
+        let best = null,
+          score = -Infinity;
+        const ec = Math.floor(e.x / CELL),
+          er = Math.floor(e.y / CELL);
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const c = ec + dx,
+              r = er + dy,
+              p = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL };
+            if (
+              c < 0 ||
+              r < 0 ||
+              c >= m.cols ||
+              r >= m.rows ||
+              m.roads.has(c + "," + r) ||
+              water(m, c, r) ||
+              this.towerAt(c, r) ||
+              this.drilledAt(c, r) ||
+              dist(p, e) > s.range * 0.95
+            )
+              continue;
+            const coverage = enemies.filter((q) => dist(p, q) < s.range).length;
+            const value =
+              coverage * CELL - dist(p, e) * 0.35 - dist(p, t) * 0.005;
+            if (value > score) {
+              best = { c, r, ...p };
+              score = value;
+            }
+          }
+        if (best) return best;
+      }
+      return null;
+    }
+    updateDriller(t) {
+      if (t.drillJourney) {
+        const j = t.drillJourney;
+        if (this.time < j.arriveAt) {
+          const f = clamp(
+              (this.time - j.start - 0.3) / (j.arriveAt - j.start - 0.6),
+              0,
+              1,
+            ),
+            smooth = f * f * (3 - 2 * f);
+          t.x = j.fromX + (j.toX - j.fromX) * smooth;
+          t.y = j.fromY + (j.toY - j.fromY) * smooth;
+          return;
+        }
+        t.x = j.toX;
+        t.y = j.toY;
+        this.scarGround(t.c, t.r);
+        t.drillJourney = null;
+        t.drillSurfaceAt = this.time;
+        t.fireAt = this.time + 0.12;
+      }
+      if (this.phase !== "playing" || t.level < 3 || t.stunUntil > this.time)
+        return;
+      t.drillMoveAt ??= this.time + 10;
+      if (t.drillMoveAt > this.time) return;
+      const site = this.drillSite(t);
+      t.drillMoveAt = this.time + (site ? 10 : 2);
+      if (!site) return;
+      this.scarGround(t.c, t.r);
+      t.drillingUntil = 0;
+      t.drillJourney = {
+        fromX: t.x,
+        fromY: t.y,
+        toX: site.x,
+        toY: site.y,
+        start: this.time,
+        arriveAt: this.time + 1.6,
+      };
+      t.c = site.c;
+      t.r = site.r;
+    }
     updateFlamethrower(t, dt) {
       t.streaming = false;
       if (t.stunUntil > this.time) return;
@@ -6892,7 +7193,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         s = this.stats(t),
         targets = this.targets(t, {
           ...s,
-          range: t.kind === "magician" ? 1e9 : s.range * 1.2,
+          range:
+            t.kind === "magician"
+              ? 1e9
+              : t.kind === "reaper"
+                ? CELL * 3.5
+                : s.range * 1.2,
+          air: t.kind === "reaper" || s.air,
         }),
         e = targets[0];
       if (
@@ -6912,9 +7219,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           ok: false,
           reason: "The road reinforcement limit is reached.",
         };
+      if (t.kind === "reaper" && t.reapCutAt > this.time)
+        return {
+          ok: false,
+          reason: "Life threads are already being gathered.",
+        };
       t.abilityReady = this.time + d.cooldown;
       t.activeUntil = this.time + 8;
-      if (t.kind === "magician") {
+      if (t.kind === "reaper") {
+        t.activeUntil = 0;
+        t.swingAt = 0;
+        t.reapStartAt = this.time;
+        t.reapCutAt = this.time + 1.8;
+        t.reapVisualUntil = t.reapCutAt + 0.65;
+        t.reapRadius = CELL * 3.5;
+        t.lifeThreads = targets.map((e) => ({ id: e.id, x: e.x, y: e.y }));
+        t.fireAt = t.reapCutAt + 0.4;
+      } else if (t.kind === "magician") {
         t.rabbitCastAt = this.time;
         this.spawnReinforcement(t, { ...s, hidden: true }, e.lane, "rabbit");
         this.emit("pulse", {
@@ -7077,6 +7398,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return { ok: true };
     }
     fire(t) {
+      if (t.drillJourney || t.reapCutAt > this.time) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
       const s = this.stats(t),
         targets = this.targets(t, s);
@@ -7145,6 +7467,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return { ok: false, reason: "Abilities are used during a wave." };
       if (!this.canControl(id, t))
         return { ok: false, reason: "Select one of your towers." };
+      if (t.drillJourney)
+        return { ok: false, reason: "The Driller is still underground." };
       if (!this.abilityUnlocked(t))
         return {
           ok: false,
@@ -7568,7 +7892,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return Math.round(amount * (t.dividend ? 2 : 1));
     }
     finishWave() {
-      for (const t of this.towers) t.streaming = false;
+      for (const t of this.towers) {
+        t.streaming = false;
+        t.swingAt = 0;
+        t.reapCutAt = 0;
+      }
       const bonus = Math.round((85 + this.wave * 9) * MODES[this.mode].income);
       for (const p of this.players) this.addCash(bonus, p.id);
       let income = 0;
@@ -7615,6 +7943,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase)) return;
       this.time += dt;
+      this.drilledGround = this.drilledGround.filter(
+        (p) => p.until > this.time,
+      );
+      for (const t of this.towers) {
+        if (t.kind === "driller") this.updateDriller(t);
+        if (t.kind === "reaper" && this.phase === "playing")
+          this.updateReaper(t);
+      }
       for (const p of this.players) {
         p.px = p.x;
         p.py = p.y;
@@ -7935,6 +8271,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         !Array.isArray(d.fields) ||
         (d.devices !== undefined &&
           (!Array.isArray(d.devices) || d.devices.length > 32)) ||
+        (d.drilledGround !== undefined &&
+          (!Array.isArray(d.drilledGround) ||
+            d.drilledGround.length > 108 ||
+            !d.drilledGround.every(
+              (p) =>
+                p &&
+                Number.isInteger(p.c) &&
+                Number.isInteger(p.r) &&
+                Number.isFinite(p.start) &&
+                Number.isFinite(p.until),
+            ))) ||
         !Array.isArray(d.queue) ||
         !Number.isFinite(d.time) ||
         !Number.isFinite(d.cash) ||
@@ -8575,7 +8922,174 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     )
       return false;
     g.save();
-    if (d.id === "ranger") {
+    if (d.id === "reaper") {
+      platform(g, 42, 38);
+      g.fillStyle = "#26383c";
+      g.beginPath();
+      g.moveTo(0, -18);
+      g.lineTo(-18, 17);
+      g.lineTo(-11, 13);
+      g.lineTo(-5, 20);
+      g.lineTo(2, 15);
+      g.lineTo(11, 20);
+      g.lineTo(18, 15);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [-9, -9],
+          [-14, 12],
+          [-7, 10],
+          [0, 16],
+          [7, 12],
+          [13, 15],
+        ],
+        "#52625b",
+        2,
+      );
+      g.fillStyle = "#19282f";
+      g.beginPath();
+      g.ellipse(0, -8, 12, 16, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = master ? "#e5e5c9" : "#c9c8b0";
+      g.beginPath();
+      g.ellipse(0, -9, 6, 8, 0, 0, TAU);
+      g.fill();
+      for (const side of [-1, 1]) {
+        disk(g, side * 3, -11, 2, "#253638");
+        if (advanced)
+          line(
+            g,
+            [
+              [side * 11, -8],
+              [side * 18, -4],
+            ],
+            "#b5bfa8",
+            3,
+          );
+      }
+      box(g, -3, -4, 6, 3, "#7d8c7b", 1);
+      const swing = time - (state?.swingStartAt ?? -10),
+        phase = Math.max(0, Math.min(1, swing / 0.38));
+      g.save();
+      g.rotate(
+        angle + (swing >= 0 && swing < 0.38 ? (phase - 0.45) * 2.1 : 0.2),
+      );
+      line(
+        g,
+        [
+          [-14, 9],
+          [29, -10],
+        ],
+        "#827961",
+        3,
+      );
+      line(
+        g,
+        [
+          [5, 0],
+          [23, -8],
+        ],
+        "#b5b59b",
+        1,
+      );
+      g.fillStyle = elite ? "#c4d7c8" : "#acbeb4";
+      g.beginPath();
+      g.moveTo(24, -13);
+      g.bezierCurveTo(38, -6, 36, 10, 14, 24);
+      g.bezierCurveTo(24, 10, 24, 1, 19, -6);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [27, -8],
+          [31, 0],
+          [28, 9],
+          [19, 19],
+        ],
+        master ? "#b6edce" : "#e6e9d1",
+        1.5,
+      );
+      disk(g, 4, 0, 4, "#b4b9a1");
+      g.restore();
+      if (master) {
+        disk(g, -16, 7, 5, "#457e73");
+        disk(g, -16, 7, 2.5, "#b4efd1");
+      }
+    } else if (d.id === "driller") {
+      platform(g, 46, 40);
+      for (const side of [-1, 1]) {
+        box(g, -22, side * 15 - 6, 44, 12, "#273d44", 4);
+        for (let i = 0; i < 4; i++)
+          box(g, -18 + i * 10, side * 15 - 4, 5, 8, "#586c6c", 1);
+      }
+      box(g, -17, -13, 34, 26, "#a6834c", 5);
+      box(g, -12, -10, 23, 20, "#d9af61", 4);
+      for (let i = 0; i < 3; i++) box(g, -11 + i * 6, -5, 3, 10, "#4b5a55", 1);
+      if (elite)
+        for (const side of [-1, 1]) {
+          box(g, -19, side * 20 - 4, 12, 8, "#c8b87f", 2);
+          line(
+            g,
+            [
+              [-17, side * 17],
+              [-25, side * 22],
+            ],
+            "#e1d4a4",
+            2,
+          );
+        }
+      g.save();
+      g.rotate(angle);
+      box(g, -3, -8, 20, 16, "#586b69", 3);
+      line(
+        g,
+        [
+          [2, -7],
+          [25, -5],
+        ],
+        "#d7c698",
+        3,
+      );
+      line(
+        g,
+        [
+          [2, 7],
+          [25, 5],
+        ],
+        "#d7c698",
+        3,
+      );
+      g.fillStyle = advanced ? "#b8d6d1" : "#a8b6ad";
+      g.beginPath();
+      g.moveTo(12, -7);
+      g.lineTo(34, 0);
+      g.lineTo(12, 7);
+      g.closePath();
+      g.fill();
+      for (let i = 0; i < 5; i++) {
+        const x = 12 + i * 4,
+          w = (34 - x) * 0.32;
+        line(
+          g,
+          [
+            [x, -w],
+            [x + Math.sin(time * 35 + i) * 2, w],
+          ],
+          "#4d6869",
+          1.5,
+        );
+      }
+      if (master) {
+        disk(g, 8, 0, 9, "#486c68");
+        disk(g, 8, 0, 5, "#aec7ab");
+        box(g, 5, -12, 6, 4, "#c9e7cb", 1);
+      }
+      g.restore();
+      disk(g, -12, -7, 3, master ? "#bfe5ca" : "#edce86");
+    } else if (d.id === "ranger") {
       platform(g, 46, 38);
       box(g, -22, -17, 44, 34, "#60734f", 5);
       const colors = ["#8d9a66", "#435f48", "#aaa47d", "#6e8256"];
@@ -11355,6 +11869,32 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
       }
       function tower(t, game) {
+        if (t.drillJourney && game.time < t.drillJourney.arriveAt) {
+          const j = t.drillJourney,
+            f = clamp((game.time - j.start) / (j.arriveAt - j.start), 0, 1);
+          g.save();
+          g.translate(t.x, t.y);
+          g.fillStyle = "#273f3c66";
+          g.beginPath();
+          g.ellipse(0, 3, 24, 14, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = "#8d7756";
+          g.beginPath();
+          g.ellipse(0, 0, 18, 11, 0, 0, TAU);
+          g.fill();
+          for (let i = 0; i < 5; i++) {
+            const a = (i * TAU) / 5 + game.time * 4;
+            g.fillStyle = i % 2 ? "#b49c72" : "#4d5143";
+            g.fillRect(Math.cos(a) * 18 - 2, Math.sin(a) * 12 - 2, 5, 4);
+          }
+          g.strokeStyle = "#dfbc79";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(0, 0, 23, -Math.PI / 2, -Math.PI / 2 + TAU * f);
+          g.stroke();
+          g.restore();
+          return;
+        }
         // Cache detailed tower bodies independently of the 60 Hz simulation,
         // projectiles and screen movement. Angles invalidate immediately.
         const d = DEF[t.kind],
@@ -11362,6 +11902,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
             t.kind === "magician" ||
+            ["reaper", "driller"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -11810,6 +12351,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           g.fillRect(-4, -20, 7, 40);
         }
         g.restore();
+        if (e.miniboss) {
+          g.save();
+          g.rotate(heading);
+          g.strokeStyle = "#e9c584";
+          g.lineWidth = 2;
+          for (let i = 0; i < 2; i++) {
+            g.beginPath();
+            g.moveTo(-12 + i * 7, -23);
+            g.lineTo(-6 + i * 7, -18);
+            g.lineTo(-12 + i * 7, -13);
+            g.stroke();
+          }
+          g.restore();
+        }
         if (e.shield > 0) {
           g.fillStyle = "#83c9ef19";
           g.strokeStyle = "#abe0f288";
@@ -11907,6 +12462,193 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.setLineDash([]);
             g.strokeRect(tower.x - 24, tower.y - 24, 48, 48);
           }
+        }
+      }
+      function groundChanges(game) {
+        for (const p of game.drilledGround || []) {
+          if (p.until <= game.time) continue;
+          const f = clamp((game.time - p.start) / (p.until - p.start), 0, 1),
+            x = (p.c + 0.5) * C,
+            y = (p.r + 0.5) * C;
+          g.save();
+          g.translate(x, y);
+          g.globalAlpha = 1 - f * 0.6;
+          g.fillStyle = "#a1875f";
+          g.beginPath();
+          g.ellipse(0, 1, 23, 17, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = "#3c4033";
+          g.beginPath();
+          g.ellipse(0, 0, 17 * (1 - f * 0.5), 11 * (1 - f * 0.5), 0, 0, TAU);
+          g.fill();
+          for (let i = 0; i < 7; i++) {
+            const a = (i * TAU) / 7;
+            g.fillStyle = i % 2 ? "#665c44" : "#b59a6d";
+            g.fillRect(Math.cos(a) * 19 - 2, Math.sin(a) * 13 - 2, 4, 3);
+          }
+          g.strokeStyle = "#e5bf79aa";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - f));
+          g.stroke();
+          g.font = "bold 9px system-ui";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillStyle = "#f6e7c3";
+          g.fillText(Math.ceil(p.until - game.time) + "s", 0, 0);
+          g.restore();
+        }
+      }
+      function melee(game, low = false) {
+        for (const t of game.towers) {
+          if (t.kind === "reaper") {
+            const age = game.time - (t.swingStartAt ?? -10);
+            if (age >= 0 && age < 0.42) {
+              const f = age / 0.42,
+                r = game.stats(t).range * 0.85;
+              g.save();
+              g.translate(t.x, t.y);
+              g.rotate(t.angle - 1.2 + f * 2.2);
+              g.globalAlpha = Math.sin(f * Math.PI) * 0.65;
+              g.strokeStyle = "#bbdbcc";
+              g.lineWidth = 5;
+              g.beginPath();
+              g.arc(0, 0, r, -0.7, 0.55);
+              g.stroke();
+              g.strokeStyle = "#f2f3d6";
+              g.lineWidth = 1.5;
+              g.beginPath();
+              g.arc(0, 0, r + 3, -0.6, 0.5);
+              g.stroke();
+              if (!low) {
+                g.strokeStyle = "#6f9e9255";
+                g.lineWidth = 9;
+                g.beginPath();
+                g.arc(0, 0, r - 8, -0.9, 0.25);
+                g.stroke();
+              }
+              g.restore();
+            }
+            if (game.time - (t.lastSoulAt ?? -10) < 0.65) {
+              const f = (game.time - t.lastSoulAt) / 0.65;
+              g.save();
+              g.fillStyle = "#b8e9c5";
+              g.globalAlpha = 1 - f;
+              g.beginPath();
+              g.arc(t.x, t.y - 12 - f * 25, 3 + f * 2, 0, TAU);
+              g.fill();
+              g.restore();
+            }
+          } else if (
+            t.kind === "driller" &&
+            !t.drillJourney &&
+            t.stunUntil <= game.time &&
+            t.drillingUntil > game.time
+          ) {
+            const e = game.enemies.find(
+                (e) => e.id === t.drillTarget && !e.dead,
+              ),
+              x = e?.x ?? t.drillX,
+              y = e?.y ?? t.drillY;
+            if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+            const angle = Math.atan2(y - t.y, x - t.x),
+              length = Math.hypot(x - t.x, y - t.y);
+            g.save();
+            g.translate(t.x, t.y);
+            g.rotate(angle);
+            g.lineCap = "round";
+            g.strokeStyle = "#344a4d";
+            g.lineWidth = 9;
+            g.beginPath();
+            g.moveTo(20, 0);
+            g.lineTo(length - 8, 0);
+            g.stroke();
+            g.strokeStyle = "#b2c3b7";
+            g.lineWidth = 4;
+            g.stroke();
+            g.strokeStyle = "#4f7472";
+            g.lineWidth = 2;
+            for (let x = 22; x < length - 5; x += 7) {
+              const wobble = Math.sin(game.time * 45 + x) * 4;
+              g.beginPath();
+              g.moveTo(x, -4);
+              g.lineTo(x + 4, wobble);
+              g.lineTo(x + 7, 4);
+              g.stroke();
+            }
+            g.strokeStyle = "#eac17d";
+            g.lineWidth = 1.5;
+            for (let i = 0; i < (low ? 2 : 5); i++) {
+              const a = game.time * 25 + i * 2;
+              g.beginPath();
+              g.moveTo(length, 0);
+              g.lineTo(length + Math.cos(a) * 10, Math.sin(a) * 10);
+              g.stroke();
+            }
+            g.restore();
+          }
+        }
+      }
+      function reaping(game, low = false) {
+        for (const t of game.towers) {
+          if (t.kind !== "reaper" || !(t.reapVisualUntil > game.time)) continue;
+          const age = game.time - t.reapStartAt,
+            cutting = t.reapCutAt === 0,
+            fade = cutting
+              ? clamp((t.reapVisualUntil - game.time) / 0.65, 0, 1)
+              : Math.min(1, age * 3),
+            r = t.reapRadius;
+          g.save();
+          g.globalAlpha = fade;
+          const dark = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r);
+          dark.addColorStop(0, "#070e20b0");
+          dark.addColorStop(0.7, "#0b1024a8");
+          dark.addColorStop(1, "#10192900");
+          g.fillStyle = dark;
+          g.fillRect(t.x - r, t.y - r, r * 2, r * 2);
+          const bind = clamp(age / 1.2, 0, 1),
+            knot = {
+              x: t.x + Math.cos(t.angle) * 30,
+              y: t.y + Math.sin(t.angle) * 30,
+            };
+          g.strokeStyle = cutting ? "#def3dd" : "#ad8cb5";
+          g.lineWidth = low ? 1 : 1.4;
+          for (const thread of (t.lifeThreads || []).slice(0, low ? 28 : 80)) {
+            const e = game.enemies.find((e) => e.id === thread.id && !e.dead),
+              x = e?.x ?? thread.x,
+              y = e?.y ?? thread.y;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(
+              (x + knot.x) / 2 + Math.sin(game.time * 8 + x) * 10 * (1 - bind),
+              (y + knot.y) / 2 - 18 * (1 - bind),
+              knot.x,
+              knot.y,
+            );
+            g.stroke();
+          }
+          g.strokeStyle = cutting ? "#f1eed4" : "#d5c7d4";
+          g.lineWidth = 5 * bind;
+          g.beginPath();
+          g.moveTo(knot.x, knot.y);
+          g.lineTo(t.x, t.y);
+          g.stroke();
+          if (cutting) {
+            const f = 1 - fade;
+            g.strokeStyle = "#e1ead8";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.arc(knot.x, knot.y, 10 + f * 32, -1.3 + f * 2, 1.3 + f * 2);
+            g.stroke();
+          } else {
+            g.strokeStyle = "#927a9c88";
+            g.lineWidth = 1;
+            g.setLineDash([5, 8]);
+            g.beginPath();
+            g.arc(t.x, t.y, r * 0.9, age * 0.4, age * 0.4 + TAU);
+            g.stroke();
+          }
+          g.restore();
         }
       }
       function streams(game, low = false) {
@@ -12612,6 +13354,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         enemy,
         shots,
         streams,
+        groundChanges,
+        melee,
+        reaping,
         aircraft,
         bossHazards,
         bossProjectiles,
@@ -12706,7 +13451,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       };
       g._previewUnlimitedAbilities = true;
       g.cash = 1e8;
-      g.setCursor(0, 5, 1);
+      g.setCursor(0, 5, ["reaper", "driller"].includes(this.kind) ? 2 : 1);
       this.tower = g.place(0).tower;
       while (this.tower.level < this.level) g.upgrade(0, this.tower);
       this.support = DEF[this.kind].passive;
@@ -13331,14 +14076,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
     $("preview-note").textContent =
-      p.kind === "warden" ||
-      (["ranger", "magician"].includes(p.kind) && p.level >= 6)
-        ? "Allies enter at the base on the right and advance toward enemies."
-        : income
-          ? "A test payout every 6s represents wave income. Free preview upgrades."
-          : d.passive
-            ? "Support shown beside a Scout. Free preview upgrades."
-            : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+      p.kind === "driller" && p.level >= 3
+        ? "Burrows every 10s. Drilled tiles recover after 18s."
+        : p.kind === "warden" ||
+            (["ranger", "magician"].includes(p.kind) && p.level >= 6)
+          ? "Allies enter at the base on the right and advance toward enemies."
+          : income
+            ? "A test payout every 6s represents wave income. Free preview upgrades."
+            : d.passive
+              ? "Support shown beside a Scout. Free preview upgrades."
+              : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -13452,8 +14199,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     c.globalAlpha = 0.25;
     previewArt.range(p.tower, g);
     c.globalAlpha = 1;
+    previewArt.groundChanges(g);
     for (const t of g.towers) previewArt.tower(t, g);
     for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
+    previewArt.melee(g, $("low-effects").checked);
+    previewArt.reaping(g, $("low-effects").checked);
     previewArt.shots(g, $("low-effects").checked);
     previewArt.streams(g, $("low-effects").checked);
     previewArt.aircraft(g);
@@ -15056,6 +15806,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           art.range(ghost, g);
         }
       }
+    art.groundChanges(g);
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
     for (const e of g.enemies
       .filter((e) =>
@@ -15069,6 +15820,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
+    art.melee(g, $("low-effects").checked);
+    art.reaping(g, $("low-effects").checked);
     art.shots(g, $("low-effects").checked);
     art.streams(g, $("low-effects").checked);
     art.aircraft(g);

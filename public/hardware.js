@@ -451,7 +451,174 @@
     )
       return false;
     g.save();
-    if (d.id === "ranger") {
+    if (d.id === "reaper") {
+      platform(g, 42, 38);
+      g.fillStyle = "#26383c";
+      g.beginPath();
+      g.moveTo(0, -18);
+      g.lineTo(-18, 17);
+      g.lineTo(-11, 13);
+      g.lineTo(-5, 20);
+      g.lineTo(2, 15);
+      g.lineTo(11, 20);
+      g.lineTo(18, 15);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [-9, -9],
+          [-14, 12],
+          [-7, 10],
+          [0, 16],
+          [7, 12],
+          [13, 15],
+        ],
+        "#52625b",
+        2,
+      );
+      g.fillStyle = "#19282f";
+      g.beginPath();
+      g.ellipse(0, -8, 12, 16, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = master ? "#e5e5c9" : "#c9c8b0";
+      g.beginPath();
+      g.ellipse(0, -9, 6, 8, 0, 0, TAU);
+      g.fill();
+      for (const side of [-1, 1]) {
+        disk(g, side * 3, -11, 2, "#253638");
+        if (advanced)
+          line(
+            g,
+            [
+              [side * 11, -8],
+              [side * 18, -4],
+            ],
+            "#b5bfa8",
+            3,
+          );
+      }
+      box(g, -3, -4, 6, 3, "#7d8c7b", 1);
+      const swing = time - (state?.swingStartAt ?? -10),
+        phase = Math.max(0, Math.min(1, swing / 0.38));
+      g.save();
+      g.rotate(
+        angle + (swing >= 0 && swing < 0.38 ? (phase - 0.45) * 2.1 : 0.2),
+      );
+      line(
+        g,
+        [
+          [-14, 9],
+          [29, -10],
+        ],
+        "#827961",
+        3,
+      );
+      line(
+        g,
+        [
+          [5, 0],
+          [23, -8],
+        ],
+        "#b5b59b",
+        1,
+      );
+      g.fillStyle = elite ? "#c4d7c8" : "#acbeb4";
+      g.beginPath();
+      g.moveTo(24, -13);
+      g.bezierCurveTo(38, -6, 36, 10, 14, 24);
+      g.bezierCurveTo(24, 10, 24, 1, 19, -6);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [27, -8],
+          [31, 0],
+          [28, 9],
+          [19, 19],
+        ],
+        master ? "#b6edce" : "#e6e9d1",
+        1.5,
+      );
+      disk(g, 4, 0, 4, "#b4b9a1");
+      g.restore();
+      if (master) {
+        disk(g, -16, 7, 5, "#457e73");
+        disk(g, -16, 7, 2.5, "#b4efd1");
+      }
+    } else if (d.id === "driller") {
+      platform(g, 46, 40);
+      for (const side of [-1, 1]) {
+        box(g, -22, side * 15 - 6, 44, 12, "#273d44", 4);
+        for (let i = 0; i < 4; i++)
+          box(g, -18 + i * 10, side * 15 - 4, 5, 8, "#586c6c", 1);
+      }
+      box(g, -17, -13, 34, 26, "#a6834c", 5);
+      box(g, -12, -10, 23, 20, "#d9af61", 4);
+      for (let i = 0; i < 3; i++) box(g, -11 + i * 6, -5, 3, 10, "#4b5a55", 1);
+      if (elite)
+        for (const side of [-1, 1]) {
+          box(g, -19, side * 20 - 4, 12, 8, "#c8b87f", 2);
+          line(
+            g,
+            [
+              [-17, side * 17],
+              [-25, side * 22],
+            ],
+            "#e1d4a4",
+            2,
+          );
+        }
+      g.save();
+      g.rotate(angle);
+      box(g, -3, -8, 20, 16, "#586b69", 3);
+      line(
+        g,
+        [
+          [2, -7],
+          [25, -5],
+        ],
+        "#d7c698",
+        3,
+      );
+      line(
+        g,
+        [
+          [2, 7],
+          [25, 5],
+        ],
+        "#d7c698",
+        3,
+      );
+      g.fillStyle = advanced ? "#b8d6d1" : "#a8b6ad";
+      g.beginPath();
+      g.moveTo(12, -7);
+      g.lineTo(34, 0);
+      g.lineTo(12, 7);
+      g.closePath();
+      g.fill();
+      for (let i = 0; i < 5; i++) {
+        const x = 12 + i * 4,
+          w = (34 - x) * 0.32;
+        line(
+          g,
+          [
+            [x, -w],
+            [x + Math.sin(time * 35 + i) * 2, w],
+          ],
+          "#4d6869",
+          1.5,
+        );
+      }
+      if (master) {
+        disk(g, 8, 0, 9, "#486c68");
+        disk(g, 8, 0, 5, "#aec7ab");
+        box(g, 5, -12, 6, 4, "#c9e7cb", 1);
+      }
+      g.restore();
+      disk(g, -12, -7, 3, master ? "#bfe5ca" : "#edce86");
+    } else if (d.id === "ranger") {
       platform(g, 46, 38);
       box(g, -22, -17, 44, 34, "#60734f", 5);
       const colors = ["#8d9a66", "#435f48", "#aaa47d", "#6e8256"];

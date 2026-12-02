@@ -521,14 +521,16 @@
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
     $("preview-note").textContent =
-      p.kind === "warden" ||
-      (["ranger", "magician"].includes(p.kind) && p.level >= 6)
-        ? "Allies enter at the base on the right and advance toward enemies."
-        : income
-          ? "A test payout every 6s represents wave income. Free preview upgrades."
-          : d.passive
-            ? "Support shown beside a Scout. Free preview upgrades."
-            : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+      p.kind === "driller" && p.level >= 3
+        ? "Burrows every 10s. Drilled tiles recover after 18s."
+        : p.kind === "warden" ||
+            (["ranger", "magician"].includes(p.kind) && p.level >= 6)
+          ? "Allies enter at the base on the right and advance toward enemies."
+          : income
+            ? "A test payout every 6s represents wave income. Free preview upgrades."
+            : d.passive
+              ? "Support shown beside a Scout. Free preview upgrades."
+              : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -642,8 +644,11 @@
     c.globalAlpha = 0.25;
     previewArt.range(p.tower, g);
     c.globalAlpha = 1;
+    previewArt.groundChanges(g);
     for (const t of g.towers) previewArt.tower(t, g);
     for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
+    previewArt.melee(g, $("low-effects").checked);
+    previewArt.reaping(g, $("low-effects").checked);
     previewArt.shots(g, $("low-effects").checked);
     previewArt.streams(g, $("low-effects").checked);
     previewArt.aircraft(g);
@@ -2246,6 +2251,7 @@
           art.range(ghost, g);
         }
       }
+    art.groundChanges(g);
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
     for (const e of g.enemies
       .filter((e) =>
@@ -2259,6 +2265,8 @@
       )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
+    art.melee(g, $("low-effects").checked);
+    art.reaping(g, $("low-effects").checked);
     art.shots(g, $("low-effects").checked);
     art.streams(g, $("low-effects").checked);
     art.aircraft(g);

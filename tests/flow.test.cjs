@@ -15,7 +15,7 @@ function fixture(kind, level = 1) {
   e.hp = e.maxHp = 1e6;
   return { p, g, t, e };
 }
-test("the roster contains only the originals without Beacon, the retained reworks and Magician", () => {
+test("the roster contains only the originals without Beacon, the retained reworks, Magician, Reaper and Driller", () => {
   assert.deepEqual(
     TOWERS.map((d) => d.id),
     [
@@ -33,6 +33,8 @@ test("the roster contains only the originals without Beacon, the retained rework
       "chronologist",
       "warden",
       "magician",
+      "reaper",
+      "driller",
     ],
   );
   for (const d of TOWERS) assert.notEqual(d.family, "ricochet");

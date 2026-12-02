@@ -1496,6 +1496,32 @@
         }
       }
       function tower(t, game) {
+        if (t.drillJourney && game.time < t.drillJourney.arriveAt) {
+          const j = t.drillJourney,
+            f = clamp((game.time - j.start) / (j.arriveAt - j.start), 0, 1);
+          g.save();
+          g.translate(t.x, t.y);
+          g.fillStyle = "#273f3c66";
+          g.beginPath();
+          g.ellipse(0, 3, 24, 14, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = "#8d7756";
+          g.beginPath();
+          g.ellipse(0, 0, 18, 11, 0, 0, TAU);
+          g.fill();
+          for (let i = 0; i < 5; i++) {
+            const a = (i * TAU) / 5 + game.time * 4;
+            g.fillStyle = i % 2 ? "#b49c72" : "#4d5143";
+            g.fillRect(Math.cos(a) * 18 - 2, Math.sin(a) * 12 - 2, 5, 4);
+          }
+          g.strokeStyle = "#dfbc79";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(0, 0, 23, -Math.PI / 2, -Math.PI / 2 + TAU * f);
+          g.stroke();
+          g.restore();
+          return;
+        }
         // Cache detailed tower bodies independently of the 60 Hz simulation,
         // projectiles and screen movement. Angles invalidate immediately.
         const d = DEF[t.kind],
@@ -1503,6 +1529,7 @@
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
             t.kind === "magician" ||
+            ["reaper", "driller"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1951,6 +1978,20 @@
           g.fillRect(-4, -20, 7, 40);
         }
         g.restore();
+        if (e.miniboss) {
+          g.save();
+          g.rotate(heading);
+          g.strokeStyle = "#e9c584";
+          g.lineWidth = 2;
+          for (let i = 0; i < 2; i++) {
+            g.beginPath();
+            g.moveTo(-12 + i * 7, -23);
+            g.lineTo(-6 + i * 7, -18);
+            g.lineTo(-12 + i * 7, -13);
+            g.stroke();
+          }
+          g.restore();
+        }
         if (e.shield > 0) {
           g.fillStyle = "#83c9ef19";
           g.strokeStyle = "#abe0f288";
@@ -2048,6 +2089,193 @@
             g.setLineDash([]);
             g.strokeRect(tower.x - 24, tower.y - 24, 48, 48);
           }
+        }
+      }
+      function groundChanges(game) {
+        for (const p of game.drilledGround || []) {
+          if (p.until <= game.time) continue;
+          const f = clamp((game.time - p.start) / (p.until - p.start), 0, 1),
+            x = (p.c + 0.5) * C,
+            y = (p.r + 0.5) * C;
+          g.save();
+          g.translate(x, y);
+          g.globalAlpha = 1 - f * 0.6;
+          g.fillStyle = "#a1875f";
+          g.beginPath();
+          g.ellipse(0, 1, 23, 17, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = "#3c4033";
+          g.beginPath();
+          g.ellipse(0, 0, 17 * (1 - f * 0.5), 11 * (1 - f * 0.5), 0, 0, TAU);
+          g.fill();
+          for (let i = 0; i < 7; i++) {
+            const a = (i * TAU) / 7;
+            g.fillStyle = i % 2 ? "#665c44" : "#b59a6d";
+            g.fillRect(Math.cos(a) * 19 - 2, Math.sin(a) * 13 - 2, 4, 3);
+          }
+          g.strokeStyle = "#e5bf79aa";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - f));
+          g.stroke();
+          g.font = "bold 9px system-ui";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillStyle = "#f6e7c3";
+          g.fillText(Math.ceil(p.until - game.time) + "s", 0, 0);
+          g.restore();
+        }
+      }
+      function melee(game, low = false) {
+        for (const t of game.towers) {
+          if (t.kind === "reaper") {
+            const age = game.time - (t.swingStartAt ?? -10);
+            if (age >= 0 && age < 0.42) {
+              const f = age / 0.42,
+                r = game.stats(t).range * 0.85;
+              g.save();
+              g.translate(t.x, t.y);
+              g.rotate(t.angle - 1.2 + f * 2.2);
+              g.globalAlpha = Math.sin(f * Math.PI) * 0.65;
+              g.strokeStyle = "#bbdbcc";
+              g.lineWidth = 5;
+              g.beginPath();
+              g.arc(0, 0, r, -0.7, 0.55);
+              g.stroke();
+              g.strokeStyle = "#f2f3d6";
+              g.lineWidth = 1.5;
+              g.beginPath();
+              g.arc(0, 0, r + 3, -0.6, 0.5);
+              g.stroke();
+              if (!low) {
+                g.strokeStyle = "#6f9e9255";
+                g.lineWidth = 9;
+                g.beginPath();
+                g.arc(0, 0, r - 8, -0.9, 0.25);
+                g.stroke();
+              }
+              g.restore();
+            }
+            if (game.time - (t.lastSoulAt ?? -10) < 0.65) {
+              const f = (game.time - t.lastSoulAt) / 0.65;
+              g.save();
+              g.fillStyle = "#b8e9c5";
+              g.globalAlpha = 1 - f;
+              g.beginPath();
+              g.arc(t.x, t.y - 12 - f * 25, 3 + f * 2, 0, TAU);
+              g.fill();
+              g.restore();
+            }
+          } else if (
+            t.kind === "driller" &&
+            !t.drillJourney &&
+            t.stunUntil <= game.time &&
+            t.drillingUntil > game.time
+          ) {
+            const e = game.enemies.find(
+                (e) => e.id === t.drillTarget && !e.dead,
+              ),
+              x = e?.x ?? t.drillX,
+              y = e?.y ?? t.drillY;
+            if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+            const angle = Math.atan2(y - t.y, x - t.x),
+              length = Math.hypot(x - t.x, y - t.y);
+            g.save();
+            g.translate(t.x, t.y);
+            g.rotate(angle);
+            g.lineCap = "round";
+            g.strokeStyle = "#344a4d";
+            g.lineWidth = 9;
+            g.beginPath();
+            g.moveTo(20, 0);
+            g.lineTo(length - 8, 0);
+            g.stroke();
+            g.strokeStyle = "#b2c3b7";
+            g.lineWidth = 4;
+            g.stroke();
+            g.strokeStyle = "#4f7472";
+            g.lineWidth = 2;
+            for (let x = 22; x < length - 5; x += 7) {
+              const wobble = Math.sin(game.time * 45 + x) * 4;
+              g.beginPath();
+              g.moveTo(x, -4);
+              g.lineTo(x + 4, wobble);
+              g.lineTo(x + 7, 4);
+              g.stroke();
+            }
+            g.strokeStyle = "#eac17d";
+            g.lineWidth = 1.5;
+            for (let i = 0; i < (low ? 2 : 5); i++) {
+              const a = game.time * 25 + i * 2;
+              g.beginPath();
+              g.moveTo(length, 0);
+              g.lineTo(length + Math.cos(a) * 10, Math.sin(a) * 10);
+              g.stroke();
+            }
+            g.restore();
+          }
+        }
+      }
+      function reaping(game, low = false) {
+        for (const t of game.towers) {
+          if (t.kind !== "reaper" || !(t.reapVisualUntil > game.time)) continue;
+          const age = game.time - t.reapStartAt,
+            cutting = t.reapCutAt === 0,
+            fade = cutting
+              ? clamp((t.reapVisualUntil - game.time) / 0.65, 0, 1)
+              : Math.min(1, age * 3),
+            r = t.reapRadius;
+          g.save();
+          g.globalAlpha = fade;
+          const dark = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r);
+          dark.addColorStop(0, "#070e20b0");
+          dark.addColorStop(0.7, "#0b1024a8");
+          dark.addColorStop(1, "#10192900");
+          g.fillStyle = dark;
+          g.fillRect(t.x - r, t.y - r, r * 2, r * 2);
+          const bind = clamp(age / 1.2, 0, 1),
+            knot = {
+              x: t.x + Math.cos(t.angle) * 30,
+              y: t.y + Math.sin(t.angle) * 30,
+            };
+          g.strokeStyle = cutting ? "#def3dd" : "#ad8cb5";
+          g.lineWidth = low ? 1 : 1.4;
+          for (const thread of (t.lifeThreads || []).slice(0, low ? 28 : 80)) {
+            const e = game.enemies.find((e) => e.id === thread.id && !e.dead),
+              x = e?.x ?? thread.x,
+              y = e?.y ?? thread.y;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(
+              (x + knot.x) / 2 + Math.sin(game.time * 8 + x) * 10 * (1 - bind),
+              (y + knot.y) / 2 - 18 * (1 - bind),
+              knot.x,
+              knot.y,
+            );
+            g.stroke();
+          }
+          g.strokeStyle = cutting ? "#f1eed4" : "#d5c7d4";
+          g.lineWidth = 5 * bind;
+          g.beginPath();
+          g.moveTo(knot.x, knot.y);
+          g.lineTo(t.x, t.y);
+          g.stroke();
+          if (cutting) {
+            const f = 1 - fade;
+            g.strokeStyle = "#e1ead8";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.arc(knot.x, knot.y, 10 + f * 32, -1.3 + f * 2, 1.3 + f * 2);
+            g.stroke();
+          } else {
+            g.strokeStyle = "#927a9c88";
+            g.lineWidth = 1;
+            g.setLineDash([5, 8]);
+            g.beginPath();
+            g.arc(t.x, t.y, r * 0.9, age * 0.4, age * 0.4 + TAU);
+            g.stroke();
+          }
+          g.restore();
         }
       }
       function streams(game, low = false) {
@@ -2753,6 +2981,9 @@
         enemy,
         shots,
         streams,
+        groundChanges,
+        melee,
+        reaping,
         aircraft,
         bossHazards,
         bossProjectiles,

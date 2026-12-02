@@ -926,6 +926,8 @@
     magician: 2,
     chronologist: 3,
     warden: 4,
+    reaper: 2,
+    driller: 3,
   };
   for (const [kind, level] of Object.entries(HIDDEN_LEVELS)) {
     const d = DEF[kind];
@@ -1062,6 +1064,8 @@
     },
     bulwark: {
       name: "Bulwark",
+      miniboss: true,
+      minibossStrength: 0.85,
       hp: 4,
       speed: 0.55,
       armor: 0.55,
@@ -1369,6 +1373,7 @@
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
+      this.drilledGround = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
       this.mode = MODES[mode] ? mode : "defense";
@@ -1826,6 +1831,15 @@
         return { ok: false, reason: "Towers need solid ground." };
       if (this.towerAt(c, r))
         return { ok: false, reason: "A tower is already here." };
+      const crater = this.drilledAt(c, r);
+      if (crater)
+        return {
+          ok: false,
+          reason:
+            "Drilled ground recovers in " +
+            Math.ceil(crater.until - this.time) +
+            "s.",
+        };
       if (this.towers.filter((t) => t.owner === id).length >= 18)
         return { ok: false, reason: "Tower limit: 18 per player." };
       if (
@@ -2123,20 +2137,32 @@
       }
       if (kind === "air" || def.air) e.air = true;
       e.hidden = !!def.hidden;
+      e.miniboss = !!def.miniboss;
+      if (def.miniboss) e.minibossStrength = def.minibossStrength ?? 0.5;
       this.enemies.push(e);
       return e;
     }
-    hit(e, damage, owner, ignoreArmor = false) {
+    hit(
+      e,
+      damage,
+      owner,
+      ignoreArmor = false,
+      source = null,
+      absolute = false,
+    ) {
       if (!e || e.dead || damage <= 0 || e.burrowUntil > this.time) return;
-      let actual =
-        damage *
-        (ignoreArmor ? 1 : 1 - e.armor) *
-        Math.max(
-          e.exposedUntil > this.time ? 1.25 : 1,
-          e.rangerMarkUntil > this.time ? e.rangerMultiplier || 1.25 : 1,
-        ) *
-        (e.doomUntil > this.time ? 1 + Math.min(0.6, (e.doom || 0) * 0.04) : 1);
-      const absorbed = Math.min(e.shield, actual);
+      let actual = absolute
+        ? damage
+        : damage *
+          (ignoreArmor ? 1 : 1 - e.armor) *
+          Math.max(
+            e.exposedUntil > this.time ? 1.25 : 1,
+            e.rangerMarkUntil > this.time ? e.rangerMultiplier || 1.25 : 1,
+          ) *
+          (e.doomUntil > this.time
+            ? 1 + Math.min(0.6, (e.doom || 0) * 0.04)
+            : 1);
+      const absorbed = absolute ? 0 : Math.min(e.shield, actual);
       e.shield -= absorbed;
       actual -= absorbed;
       e.hp -= actual;
@@ -2146,6 +2172,11 @@
         e.dead = true;
         this.kills++;
         this.waveResolved++;
+        if (source?.kind === "reaper" && source.level >= 6) {
+          this.baseHp = Math.min(this.baseMax, this.baseHp + 1);
+          source.harvested = (source.harvested || 0) + 1;
+          source.lastSoulAt = this.time;
+        }
         if (this.players[owner]) this.players[owner].kills++;
         this.addCash(e.reward + (e.bounty || 0), owner, true);
         if (e.leechUntil > this.time)
@@ -2271,6 +2302,7 @@
       });
     }
     protected(t) {
+      if (t.drillJourney && t.drillJourney.arriveAt > this.time) return true;
       if (t.kind === "ranger") return true;
       return this.towers.some(
         (b) =>
@@ -2473,6 +2505,20 @@
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + Math.max(0.09, s.rate);
       t.recoilUntil = this.time + 0.07;
+      if (t.kind === "reaper") {
+        t.swingStartAt = this.time;
+        t.swingAt = this.time + 0.18;
+        t.swingDamage = s.damage;
+        return;
+      }
+      if (t.kind === "driller") {
+        t.drillTarget = e.id;
+        t.drillX = e.x;
+        t.drillY = e.y;
+        t.drillingUntil = this.time + Math.max(0.25, s.rate + 0.04);
+        this.hit(e, s.damage, t.owner, s.pierce, t);
+        return;
+      }
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       const beam = (q, mult = 1) => {
         this.applyTrait(t, q, s, mult);
@@ -2861,6 +2907,162 @@
         }
       }
     }
+    updateReaper(t) {
+      if (t.reapCutAt > 0) {
+        for (const thread of t.lifeThreads || []) {
+          const e = this.enemies.find((e) => e.id === thread.id && !e.dead);
+          if (e) {
+            thread.x = e.x;
+            thread.y = e.y;
+          }
+        }
+        if (this.time >= t.reapCutAt) {
+          for (const thread of t.lifeThreads || []) {
+            const e = this.enemies.find((e) => e.id === thread.id && !e.dead);
+            if (
+              !e ||
+              e.burrowUntil > this.time ||
+              dist(t, e) > t.reapRadius + CELL * 0.5
+            )
+              continue;
+            const strength = clamp(
+              e.minibossStrength ?? ENEMIES[e.kind].minibossStrength ?? 0.5,
+              0,
+              1,
+            );
+            const fraction =
+              e.kind === "boss"
+                ? 0.1
+                : e.miniboss || ENEMIES[e.kind].miniboss
+                  ? 0.5 - strength * 0.25
+                  : 1;
+            const damage = fraction === 1 ? e.hp + 1 : e.maxHp * fraction;
+            // Life severing bypasses shields, armor and damage multipliers: boss percentages stay exact.
+            this.hit(e, damage, t.owner, true, t, true);
+          }
+          t.reapCutAt = 0;
+          t.reapVisualUntil = this.time + 0.65;
+          t.swingStartAt = this.time;
+          t.swingAt = 0;
+        }
+        return;
+      }
+      if (t.swingAt > 0 && this.time >= t.swingAt) {
+        t.swingAt = 0;
+        if (t.stunUntil > this.time) return;
+        const s = this.stats(t);
+        for (const e of this.targets(t, s)) {
+          const angle = Math.atan2(e.y - t.y, e.x - t.x) - t.angle;
+          if (Math.cos(angle) > Math.cos(1.1))
+            this.hit(e, t.swingDamage, t.owner, s.pierce, t);
+        }
+      }
+    }
+    drilledAt(c, r) {
+      return this.drilledGround.find(
+        (p) => p.c === c && p.r === r && p.until > this.time,
+      );
+    }
+    scarGround(c, r) {
+      const old = this.drilledAt(c, r);
+      if (old) {
+        old.start = this.time;
+        old.until = this.time + 18;
+        return;
+      }
+      if (this.drilledGround.length >= 108) this.drilledGround.shift();
+      this.drilledGround.push({
+        c,
+        r,
+        start: this.time,
+        until: this.time + 18,
+      });
+    }
+    drillSite(t, s = this.stats(t)) {
+      const m = this.arena;
+      const enemies = this.enemies
+        .filter((e) => this.visibleTo(e, s))
+        .sort(
+          (a, b) =>
+            m.paths[a.lane].total -
+            a.progress -
+            (m.paths[b.lane].total - b.progress),
+        );
+      for (const e of enemies.slice(0, 16)) {
+        let best = null,
+          score = -Infinity;
+        const ec = Math.floor(e.x / CELL),
+          er = Math.floor(e.y / CELL);
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const c = ec + dx,
+              r = er + dy,
+              p = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL };
+            if (
+              c < 0 ||
+              r < 0 ||
+              c >= m.cols ||
+              r >= m.rows ||
+              m.roads.has(c + "," + r) ||
+              water(m, c, r) ||
+              this.towerAt(c, r) ||
+              this.drilledAt(c, r) ||
+              dist(p, e) > s.range * 0.95
+            )
+              continue;
+            const coverage = enemies.filter((q) => dist(p, q) < s.range).length;
+            const value =
+              coverage * CELL - dist(p, e) * 0.35 - dist(p, t) * 0.005;
+            if (value > score) {
+              best = { c, r, ...p };
+              score = value;
+            }
+          }
+        if (best) return best;
+      }
+      return null;
+    }
+    updateDriller(t) {
+      if (t.drillJourney) {
+        const j = t.drillJourney;
+        if (this.time < j.arriveAt) {
+          const f = clamp(
+              (this.time - j.start - 0.3) / (j.arriveAt - j.start - 0.6),
+              0,
+              1,
+            ),
+            smooth = f * f * (3 - 2 * f);
+          t.x = j.fromX + (j.toX - j.fromX) * smooth;
+          t.y = j.fromY + (j.toY - j.fromY) * smooth;
+          return;
+        }
+        t.x = j.toX;
+        t.y = j.toY;
+        this.scarGround(t.c, t.r);
+        t.drillJourney = null;
+        t.drillSurfaceAt = this.time;
+        t.fireAt = this.time + 0.12;
+      }
+      if (this.phase !== "playing" || t.level < 3 || t.stunUntil > this.time)
+        return;
+      t.drillMoveAt ??= this.time + 10;
+      if (t.drillMoveAt > this.time) return;
+      const site = this.drillSite(t);
+      t.drillMoveAt = this.time + (site ? 10 : 2);
+      if (!site) return;
+      this.scarGround(t.c, t.r);
+      t.drillingUntil = 0;
+      t.drillJourney = {
+        fromX: t.x,
+        fromY: t.y,
+        toX: site.x,
+        toY: site.y,
+        start: this.time,
+        arriveAt: this.time + 1.6,
+      };
+      t.c = site.c;
+      t.r = site.r;
+    }
     updateFlamethrower(t, dt) {
       t.streaming = false;
       if (t.stunUntil > this.time) return;
@@ -3170,7 +3372,13 @@
         s = this.stats(t),
         targets = this.targets(t, {
           ...s,
-          range: t.kind === "magician" ? 1e9 : s.range * 1.2,
+          range:
+            t.kind === "magician"
+              ? 1e9
+              : t.kind === "reaper"
+                ? CELL * 3.5
+                : s.range * 1.2,
+          air: t.kind === "reaper" || s.air,
         }),
         e = targets[0];
       if (
@@ -3190,9 +3398,23 @@
           ok: false,
           reason: "The road reinforcement limit is reached.",
         };
+      if (t.kind === "reaper" && t.reapCutAt > this.time)
+        return {
+          ok: false,
+          reason: "Life threads are already being gathered.",
+        };
       t.abilityReady = this.time + d.cooldown;
       t.activeUntil = this.time + 8;
-      if (t.kind === "magician") {
+      if (t.kind === "reaper") {
+        t.activeUntil = 0;
+        t.swingAt = 0;
+        t.reapStartAt = this.time;
+        t.reapCutAt = this.time + 1.8;
+        t.reapVisualUntil = t.reapCutAt + 0.65;
+        t.reapRadius = CELL * 3.5;
+        t.lifeThreads = targets.map((e) => ({ id: e.id, x: e.x, y: e.y }));
+        t.fireAt = t.reapCutAt + 0.4;
+      } else if (t.kind === "magician") {
         t.rabbitCastAt = this.time;
         this.spawnReinforcement(t, { ...s, hidden: true }, e.lane, "rabbit");
         this.emit("pulse", {
@@ -3355,6 +3577,7 @@
       return { ok: true };
     }
     fire(t) {
+      if (t.drillJourney || t.reapCutAt > this.time) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
       const s = this.stats(t),
         targets = this.targets(t, s);
@@ -3423,6 +3646,8 @@
         return { ok: false, reason: "Abilities are used during a wave." };
       if (!this.canControl(id, t))
         return { ok: false, reason: "Select one of your towers." };
+      if (t.drillJourney)
+        return { ok: false, reason: "The Driller is still underground." };
       if (!this.abilityUnlocked(t))
         return {
           ok: false,
@@ -3846,7 +4071,11 @@
       return Math.round(amount * (t.dividend ? 2 : 1));
     }
     finishWave() {
-      for (const t of this.towers) t.streaming = false;
+      for (const t of this.towers) {
+        t.streaming = false;
+        t.swingAt = 0;
+        t.reapCutAt = 0;
+      }
       const bonus = Math.round((85 + this.wave * 9) * MODES[this.mode].income);
       for (const p of this.players) this.addCash(bonus, p.id);
       let income = 0;
@@ -3893,6 +4122,14 @@
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase)) return;
       this.time += dt;
+      this.drilledGround = this.drilledGround.filter(
+        (p) => p.until > this.time,
+      );
+      for (const t of this.towers) {
+        if (t.kind === "driller") this.updateDriller(t);
+        if (t.kind === "reaper" && this.phase === "playing")
+          this.updateReaper(t);
+      }
       for (const p of this.players) {
         p.px = p.x;
         p.py = p.y;
@@ -4213,6 +4450,17 @@
         !Array.isArray(d.fields) ||
         (d.devices !== undefined &&
           (!Array.isArray(d.devices) || d.devices.length > 32)) ||
+        (d.drilledGround !== undefined &&
+          (!Array.isArray(d.drilledGround) ||
+            d.drilledGround.length > 108 ||
+            !d.drilledGround.every(
+              (p) =>
+                p &&
+                Number.isInteger(p.c) &&
+                Number.isInteger(p.r) &&
+                Number.isFinite(p.start) &&
+                Number.isFinite(p.until),
+            ))) ||
         !Array.isArray(d.queue) ||
         !Number.isFinite(d.time) ||
         !Number.isFinite(d.cash) ||

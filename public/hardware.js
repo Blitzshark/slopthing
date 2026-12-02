@@ -141,9 +141,74 @@
       g.restore();
       return;
     }
-    if (type === "wolf" || type === "boar") {
+    if (type === "rabbit") {
+      const hop = Math.max(0, Math.sin(time * 7)) * 7;
+      g.translate(0, -hop);
+      g.fillStyle = "#19343855";
+      g.beginPath();
+      g.ellipse(-3, 16 + hop, 45, 23, 0, 0, TAU);
+      g.fill();
+      for (const side of [-1, 1]) {
+        g.fillStyle = "#d3d7d1";
+        g.beginPath();
+        g.ellipse(-17, side * 24, 21, 12, 0, 0, TAU);
+        g.fill();
+        line(
+          g,
+          [
+            [-8, side * 27],
+            [6, side * 27],
+          ],
+          "#aaaeb0",
+          2,
+        );
+      }
+      g.fillStyle = "#f4f2e5";
+      g.beginPath();
+      g.ellipse(-7, 0, 36, 25, 0, 0, TAU);
+      g.fill();
+      disk(g, -40, 0, 11, "#fff9eb");
+      for (const side of [-1, 1]) {
+        g.fillStyle = "#fff8e9";
+        g.beginPath();
+        g.ellipse(21, side * 19, 29, 9, side * 0.55, 0, TAU);
+        g.fill();
+        g.fillStyle = "#e9b3af";
+        g.beginPath();
+        g.ellipse(24, side * 20, 19, 4, side * 0.55, 0, TAU);
+        g.fill();
+      }
+      g.fillStyle = "#fffaf0";
+      g.beginPath();
+      g.ellipse(25, 0, 21, 19, 0, 0, TAU);
+      g.fill();
+      for (const side of [-1, 1]) {
+        disk(g, 35, side * 9, 3, "#b74343");
+        line(
+          g,
+          [
+            [29, side * 13],
+            [39, side * 7],
+          ],
+          "#5a4750",
+          3,
+        );
+      }
+      disk(g, 46, 0, 3, "#db8f99");
+      box(g, 40, -5, 7, 4, "#e0d7c4", 1);
+      box(g, 40, 1, 7, 4, "#e0d7c4", 1);
+      g.restore();
+      return;
+    }
+    if (["wolf", "boar", "bear", "stag", "fox"].includes(type)) {
       const boar = type === "boar",
-        coat = boar ? "#8c8268" : "#aaa998",
+        coat = {
+          boar: "#8c8268",
+          wolf: "#aaa998",
+          bear: "#71584c",
+          stag: "#bb9870",
+          fox: "#d78b50",
+        }[type],
         walk = Math.sin(time * 12) * 3;
       g.fillStyle = "#17313844";
       g.beginPath();
@@ -171,7 +236,15 @@
       }
       g.fillStyle = coat;
       g.beginPath();
-      g.ellipse(-2, 0, boar ? 17 : 15, boar ? 10 : 7, 0, 0, TAU);
+      g.ellipse(
+        -2,
+        0,
+        type === "bear" ? 21 : boar ? 17 : 15,
+        type === "bear" ? 14 : boar ? 10 : 7,
+        0,
+        0,
+        TAU,
+      );
       g.fill();
       disk(g, 15, 0, boar ? 8 : 6, coat);
       g.fillStyle = boar ? "#b8b59b" : "#d2ceae";
@@ -191,6 +264,30 @@
         g.fill();
         disk(g, 17, side * 3, 1, "#263a3c");
       }
+      if (type === "stag")
+        for (const side of [-1, 1]) {
+          line(
+            g,
+            [
+              [12, side * 5],
+              [5, side * 18],
+              [12, side * 25],
+            ],
+            "#d4c5a2",
+            2,
+          );
+          line(
+            g,
+            [
+              [6, side * 17],
+              [0, side * 24],
+            ],
+            "#d4c5a2",
+            2,
+          );
+        }
+      if (type === "bear")
+        for (const side of [-1, 1]) disk(g, 12, side * 8, 4, coat);
       line(
         g,
         [
@@ -378,11 +475,107 @@
         );
       g.save();
       g.rotate(angle + Math.PI / 2);
-      barrel(g, 0, -31, 6, 37, metal(g), "#a0b48a");
+      box(g, -3, -29, 6, 44, "#9c8861", 2);
+      line(
+        g,
+        [
+          [-22, -18],
+          [-16, -28],
+          [0, -23],
+          [16, -28],
+          [22, -18],
+        ],
+        "#99ad9a",
+        4,
+      );
+      line(
+        g,
+        [
+          [-22, -18],
+          [0, -6 + recoil * 12],
+          [22, -18],
+        ],
+        "#e2d7b2",
+        1,
+      );
+      line(
+        g,
+        [
+          [0, 2],
+          [0, -33],
+        ],
+        "#d8e0c9",
+        2,
+      );
+      g.fillStyle = "#d5e5d9";
+      g.beginPath();
+      g.moveTo(0, -38);
+      g.lineTo(-4, -29);
+      g.lineTo(4, -29);
+      g.fill();
       box(g, -8, -2, 16, 14, "#435d4c", 4);
       box(g, -5, -11, 10, 15, "#7c9580", 3);
       box(g, -3, -10, 6, 3, "#b8c5a8", 1);
       g.restore();
+    } else if (d.id === "magician") {
+      platform(g, 44, 40);
+      box(g, -18, -16, 36, 31, "#544667", 5);
+      disk(g, 0, 0, 22, "#252b3e");
+      disk(g, 0, -2, 16, "#32334d");
+      box(g, -14, -17, 28, 27, "#272b42", 4);
+      box(g, -14, 3, 28, 6, "#9c6fae", 1);
+      disk(g, 0, -12, 13, "#42425c");
+      disk(g, 0, -12, 8, "#161e32");
+      const castAge = time - (state?.rabbitCastAt ?? -10);
+      if (castAge >= 0 && castAge < 1.3) {
+        const lift = Math.sin((castAge / 1.3) * Math.PI);
+        g.save();
+        g.translate(0, -lift * 9);
+        g.fillStyle = "#f4f2e5";
+        for (const side of [-1, 1]) {
+          g.beginPath();
+          g.ellipse(
+            side * 6,
+            -12 - lift * 7,
+            3,
+            4 + lift * 8,
+            side * 0.2,
+            0,
+            TAU,
+          );
+          g.fill();
+          disk(g, side * 17, 0, 4, "#f4f2e5");
+        }
+        g.strokeStyle = "#c9a7ed";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(0, -6, 18 + lift * 7, 11 + lift * 4, 0, 0, TAU);
+        g.stroke();
+        g.restore();
+      }
+      g.save();
+      g.rotate(angle);
+      line(
+        g,
+        [
+          [8, 12],
+          [31, 12],
+        ],
+        "#d9cdb6",
+        4,
+      );
+      box(g, 25, 10, 7, 4, "#eee9d5", 1);
+      g.restore();
+      for (let i = 0; i < (elite ? 4 : 2); i++) {
+        const a = (i * TAU) / (elite ? 4 : 2) + time;
+        disk(
+          g,
+          Math.cos(a) * 24,
+          Math.sin(a) * 19,
+          3,
+          ["#bfa2ff", "#f5a152", "#9ed763", "#8bd5ff"][i],
+        );
+      }
     } else if (d.trait === "clock") {
       platform(g, 45, 44);
       box(g, -18, -23, 36, 44, "#746b50", 5);
@@ -1312,84 +1505,96 @@
 
     const range = e.r || 110,
       decay = Math.max(0, 1 - age),
-      n = low ? 4 : 8;
+      phase = time * 2.2 + (e.id || 0) * 0.17;
     g.save();
     g.translate(e.x, e.y);
     g.rotate(e.angle || 0);
-    g.globalAlpha *= decay * 0.55;
-    // A narrow blue pilot, hot white core, orange turbulent body and wispy smoke.
-    g.globalCompositeOperation = "source-over";
-    for (let i = 0; i < n; i++) {
-      const u = (i / n + ((time * 2.8 + (e.id || 0) * 0.13) % 1) / n) % 1,
-        x = 21 + u * (range - 21),
-        y = Math.sin(u * 17 + time * 13 + (e.id || 0)) * (3 + u * range * 0.16),
-        size = 8 + u * range * 0.2;
-      const color = u < 0.18 ? "#ffe8b0" : u < 0.62 ? "#f2ab4c" : "#d7753d";
-      g.drawImage(
-        flameTexture(color),
-        x - size,
-        y - size * 0.8,
-        size * 2,
-        size * 1.6,
-      );
-      if (i % 2 === 0) {
-        g.fillStyle = color + "a0";
-        g.beginPath();
-        g.moveTo(x - size * 0.8, y + size * 0.15);
-        g.quadraticCurveTo(x - size * 0.15, y - size * 0.6, x + size * 0.7, y);
-        g.quadraticCurveTo(
-          x - size * 0.2,
-          y + size * 0.45,
-          x - size * 0.8,
-          y + size * 0.15,
-        );
-        g.fill();
+    g.globalAlpha *= decay;
+    // Connected, tapering tongues: coherent pressurised core, turbulent fuel edges.
+    const glow = g.createLinearGradient(18, 0, range, 0);
+    glow.addColorStop(0, "#b8d7f080");
+    glow.addColorStop(0.1, "#fff2c8dc");
+    glow.addColorStop(0.35, "#ffbd5bc0");
+    glow.addColorStop(0.7, "#ee71367a");
+    glow.addColorStop(1, "#933b1800");
+    for (let j = 0; j < (low ? 2 : 4); j++) {
+      g.fillStyle = glow;
+      g.beginPath();
+      g.moveTo(20, -2);
+      const count = 12;
+      for (let i = 0; i <= count; i++) {
+        const u = i / count,
+          x = 21 + u * (range - 21),
+          w = (3 + u * range * 0.18) * (1 - u * 0.6),
+          curl = Math.sin(u * 17 - phase * 8 + j * 1.9) * u * range * 0.055;
+        g.lineTo(x, curl - w * (0.7 + 0.3 * Math.sin(u * 24 - phase * 12 + j)));
       }
-      if (i % 3 === 0) {
-        g.fillStyle = "#ffdb8b";
-        g.beginPath();
-        g.ellipse(
+      for (let i = count; i >= 0; i--) {
+        const u = i / count,
+          x = 21 + u * (range - 21),
+          w = (3 + u * range * 0.18) * (1 - u * 0.6),
+          curl = Math.sin(u * 17 - phase * 8 + j * 1.9) * u * range * 0.055;
+        g.lineTo(
           x,
-          y,
-          Math.max(2, size * 0.35),
-          Math.max(1, size * 0.15),
-          0.3,
-          0,
-          TAU,
+          curl + w * (0.65 + 0.35 * Math.sin(u * 21 - phase * 10 + j + 2)),
         );
-        g.fill();
+      }
+      g.closePath();
+      g.fill();
+    }
+    // Detached wisps convect outwards; a few embers and soft smoke follow the tip.
+    for (let i = 0; i < (low ? 3 : 9); i++) {
+      const u = (i / 9 + phase * 0.45) % 1,
+        x = 23 + u * (range - 20),
+        y = Math.sin(i * 4 + phase * 4 + u * 8) * u * range * 0.14,
+        size = 3 + u * 9;
+      g.globalAlpha = decay * (1 - u) * 0.55;
+      g.drawImage(
+        flameTexture(i % 2 ? "#ffb44e" : "#f47c35"),
+        x - size,
+        y - size * 0.7,
+        size * 2,
+        size * 1.4,
+      );
+      if (!low && i % 3 === 0) {
+        g.fillStyle = "#ffd88a";
+        g.fillRect(x, y, 2, 1);
       }
     }
-    g.globalCompositeOperation = "source-over";
-    g.globalAlpha *= 0.55;
     if (!low)
-      for (let i = 0; i < 3; i++) {
-        const u = 0.75 + i * 0.08,
-          x = range * u,
-          y = Math.sin(time * 4 + i) * range * 0.14;
-        g.drawImage(flameTexture("#65716b"), x - 12, y - 18, 30, 26);
+      for (let i = 0; i < 4; i++) {
+        const u = (phase * 0.25 + i * 0.25) % 1;
+        g.globalAlpha = decay * (1 - u) * 0.13;
+        g.drawImage(
+          flameTexture("#6b716d"),
+          range * (0.75 + u * 0.3) - 14,
+          Math.sin(i + time * 2) * 13 - u * 14,
+          28 + u * 25,
+          20 + u * 20,
+        );
       }
-    g.globalAlpha = decay * 0.8;
+    g.globalAlpha = decay * 0.85;
     line(
       g,
       [
         [18, 0],
-        [31, 0],
+        [30, 0],
       ],
-      "#93bce0",
+      "#8bceff",
       3,
     );
     line(
       g,
       [
         [23, 0],
-        [43, 0],
+        [range * 0.42, Math.sin(phase * 9) * 2],
       ],
-      "#fff0c7",
-      2,
+      "#fff5ce",
+      3,
     );
     g.restore();
   }
+
   function firebed(g, f, time, low = false) {
     g.save();
     g.translate(f.x, f.y);
@@ -1453,5 +1658,77 @@
     }
     g.restore();
   }
-  root.GridHardware = { tower, vehicle, flame, firebed, clockPulse, quad };
+  function orbImpact(g, e, age, low = false) {
+    const color = e.color || "#c2a7ff",
+      size = 10 + age * 27,
+      n = low ? 4 : 8;
+    g.save();
+    g.translate(e.x, e.y);
+    g.globalAlpha *= 1 - age;
+    g.fillStyle = color;
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    if (e.element === "arcane") {
+      g.rotate(age * 2);
+      g.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * TAU) / 6;
+        i
+          ? g.lineTo(Math.cos(a) * size, Math.sin(a) * size)
+          : g.moveTo(size, 0);
+      }
+      g.closePath();
+      g.stroke();
+      g.beginPath();
+      g.arc(0, 0, size * 0.65, 0, TAU);
+      g.stroke();
+    } else
+      for (let i = 0; i < n; i++) {
+        const a = (i * TAU) / n,
+          x = Math.cos(a) * size,
+          y = Math.sin(a) * size;
+        if (e.element === "fire")
+          g.drawImage(
+            flameTexture(i % 2 ? "#ffb552" : "#e76a32"),
+            x - 7,
+            y - 10,
+            14,
+            20,
+          );
+        else if (e.element === "poison") {
+          g.beginPath();
+          g.arc(x, y - age * 12, 3 + (1 - age) * 3, 0, TAU);
+          g.stroke();
+        } else if (e.element === "lightning") {
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(x * 0.4 + Math.sin(i + age * 20) * 6, y * 0.4);
+          g.lineTo(x * 0.7 - 5, y * 0.7 + 4);
+          g.lineTo(x, y);
+          g.stroke();
+        } else {
+          g.save();
+          g.translate(x, y);
+          g.rotate(a);
+          g.beginPath();
+          g.moveTo(9, 0);
+          g.lineTo(0, -4);
+          g.lineTo(-5, 0);
+          g.lineTo(0, 4);
+          g.closePath();
+          g.fill();
+          g.restore();
+        }
+      }
+    g.restore();
+  }
+  root.GridHardware = {
+    tower,
+    vehicle,
+    flame,
+    firebed,
+    clockPulse,
+    quad,
+    orbImpact,
+  };
 })(globalThis);

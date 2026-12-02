@@ -43,12 +43,12 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("13 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 13);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 13);
+test("14 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 14);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 14);
   const extra = TOWERS.filter((d) => d.trait);
-  assert.equal(extra.length, 3);
-  assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 3);
+  assert.equal(extra.length, 4);
+  assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 4);
   assert.equal(extra.filter((d) => d.rarity === "mythic").length, 1);
   for (const d of TOWERS) {
     assert.ok(d.price > 0 && d.unlock >= 0 && d.cooldown > 0, d.id);

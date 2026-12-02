@@ -13,7 +13,7 @@ const { TowerPreview } = require("../public/almanac.js");
 function tick(p, seconds) {
   for (let i = 0; i < seconds / DT; i++) p.advance(DT);
 }
-test("preview abilities obey real unlocks and cooldowns without resetting enemies or the clock", () => {
+test("preview abilities obey real unlocks without cooldowns without resetting enemies or the clock", () => {
   const p = new TowerPreview("scout");
   tick(p, 1);
   assert.equal(p.useAbility().ok, false);
@@ -26,7 +26,7 @@ test("preview abilities obey real unlocks and cooldowns without resetting enemie
   assert.equal(p.game.enemies[0], enemy);
   assert.equal(enemy.progress, progress);
   assert.ok(p.tower.activeUntil > time);
-  assert.equal(p.useAbility().ok, false);
+  assert.equal(p.useAbility().ok, true);
   const cooldown = p.tower.abilityReady;
   p.setLevel(6);
   assert.equal(p.tower.abilityReady, cooldown);
@@ -41,7 +41,7 @@ test("all towers expose a usable preview ability at their actual unlock level", 
     p.setLevel(d.abilityLevel);
     const result = p.useAbility();
     assert.equal(result.ok, true, d.id);
-    assert.ok(p.tower.abilityReady > p.game.time, d.id);
+    assert.equal(p.tower.abilityReady, p.game.time, d.id);
   }
 });
 test("removed Railgun and Storm Relay loadouts, placed towers and shots migrate without mutating the save", () => {

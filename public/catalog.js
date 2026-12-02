@@ -584,9 +584,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   });
   const ranger = roster.find((d) => d.id === "ranger");
   Object.assign(ranger, {
-    tag: "CAMOUFLAGED MARKSMAN",
+    tag: "CAMOUFLAGED CROSSBOW",
+    damage: 56,
+    rate: 2.7,
     color: "#91aa75",
-    desc: "Hidden from enemy attacks. Marks targets for five seconds, granting all towers 1.25–1.5× damage. At mastery, calls wild animals from the base.",
+    desc: "Heavy crossbow bolts. Hidden from enemy attacks. Detects hidden enemies from level 2. Marks targets for five seconds, granting all towers 1.25–1.5× damage. At mastery, calls wild animals from the base.",
     upgrades: [
       "Ranger",
       "Camo Netting",
@@ -598,15 +600,59 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       name,
       note: [
         "Camouflage hides the tower. Marks recharge randomly in five to ten seconds.",
-        "Reinforced camouflage and improved rifle.",
-        "An extra firing lane and improved range.",
-        "Armor-piercing rifle rounds.",
+        "Hidden detection, reinforced camouflage and a steel crossbow.",
+        "Heavy broadhead arrows and improved range.",
+        "Armor-piercing crossbow bolts.",
         "Unlocks Marked Volley at wave eight.",
         "Marks recharge in two to five seconds; wild animals advance from the base.",
       ][i],
     })),
   });
-  const keep = new Set(["ranger", "chronologist", "warden"]),
+  roster.push({
+    id: "magician",
+    name: "Magician",
+    tag: "ELEMENTAL MAGIC",
+    family: "magic",
+    trait: "arcane",
+    variant: 0,
+    rarity: "legendary",
+    price: 550,
+    unlock: 320,
+    damage: 20,
+    rate: 1.1,
+    range: 3.6,
+    air: true,
+    color: "#bfa2ff",
+    base: "tdPlate",
+    gun: "tdHex",
+    passive: false,
+    cooldown: 65,
+    abilityLevel: 6,
+    abilityWave: 12,
+    ability: "Rabbit Out of a Hat",
+    abilityText:
+      "A giant white rabbit marches from the base, trampling ground enemies and knocking bosses back. One rabbit per Magician at a time.",
+    desc: "Fires arcane orbs. From level 3, every fifth shot cycles fire, poison, lightning and frost. Mastery unlocks Rabbit Out of a Hat.",
+    upgrades: [
+      "Apprentice",
+      "Second Sight",
+      "Elemental Practice",
+      "Grand Illusion",
+      "Arcane Master",
+      "Rabbit Out of a Hat",
+    ].map((name, i) => ({
+      name,
+      note: [
+        "Arcane orbs strike ground and flying targets.",
+        "Second sight reveals hidden enemies.",
+        "Every fifth orb carries fire, poison, lightning or frost.",
+        "Elemental orbs spread their effect through a small impact area.",
+        "Stronger elemental effects and faster casting.",
+        "Unlocks a giant trampling rabbit at wave 12.",
+      ][i],
+    })),
+  });
+  const keep = new Set(["ranger", "chronologist", "warden", "magician"]),
     retired = {};
   const replacement = {
     burst: "scout",

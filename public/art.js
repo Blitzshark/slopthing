@@ -1502,6 +1502,7 @@
           animated =
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
+            t.kind === "magician" ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1660,6 +1661,8 @@
               : heading;
         g.save();
         g.translate(x, y + (e.air ? -7 - Math.sin(t * 3 + e.progress) * 2 : 0));
+        if (e.hidden)
+          g.globalAlpha *= 0.55 + Math.sin(t * 3 + e.progress) * 0.08;
         g.fillStyle = "#153b3459";
         g.beginPath();
         g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
@@ -1884,6 +1887,70 @@
             g.stroke();
           }
         }
+        g.save();
+        g.rotate(heading);
+        if (e.hidden) {
+          g.strokeStyle = "#baa5f0";
+          g.lineWidth = 1.5;
+          g.setLineDash([4, 5]);
+          g.beginPath();
+          g.ellipse(0, 0, r + 6, r + 3, 0, 0, TAU);
+          g.stroke();
+          g.setLineDash([]);
+          g.fillStyle = "#efe3ff";
+          g.fillRect(7, -6, 5, 2);
+          g.fillRect(7, 4, 5, 2);
+        }
+        if (e.kind === "brood") {
+          g.fillStyle = "#654b4c";
+          round(g, -21, -16, 36, 32, 6);
+          g.fill();
+          for (let i = 0; i < 3; i++) {
+            g.fillStyle = i % 2 ? "#d9b78c" : "#b38b9f";
+            g.beginPath();
+            g.ellipse(-13 + i * 10, 0, 6, 11, 0, 0, TAU);
+            g.fill();
+            g.strokeStyle = "#f4dbc3";
+            g.stroke();
+          }
+        }
+        if (e.kind === "bulwark") {
+          g.fillStyle = "#716e64";
+          round(g, -22, -17, 39, 34, 4);
+          g.fill();
+          g.strokeStyle = "#c6bfa2";
+          g.lineWidth = 3;
+          g.stroke();
+          g.fillStyle = "#c3aa7e";
+          g.fillRect(15, -23, 9, 46);
+          g.fillStyle = "#e3dbb7";
+          g.fillRect(23, -19, 3, 38);
+          for (const side of [-1, 1]) {
+            g.fillStyle = "#283b3d";
+            g.fillRect(-25, side * 21 - 4, 37, 8);
+          }
+        }
+        if (e.kind === "sprinter") {
+          g.strokeStyle = "#f5cf75";
+          g.lineWidth = 3;
+          for (const side of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(-20, side * 16);
+            g.lineTo(-4, side * 10);
+            g.lineTo(13, side * 8);
+            g.stroke();
+          }
+        }
+        if (e.kind === "bomber") {
+          g.fillStyle = "#e5b18b";
+          for (const side of [-1, 1]) {
+            round(g, -10, side * 17 - 5, 21, 10, 4);
+            g.fill();
+          }
+          g.fillStyle = "#5e3f3c";
+          g.fillRect(-4, -20, 7, 40);
+        }
+        g.restore();
         if (e.shield > 0) {
           g.fillStyle = "#83c9ef19";
           g.strokeStyle = "#abe0f288";
@@ -1924,18 +1991,38 @@
           g.fill();
         }
         if (e.rangerMarkUntil > t) {
+          const age = Math.max(0, t - (e.rangerMarkedAt ?? t)),
+            pop = 1 + 0.55 * Math.exp(-age * 8) * Math.cos(age * 18),
+            size = 18 * pop * (1 + Math.sin(t * 5) * 0.05);
+          g.save();
+          g.globalAlpha = 1;
           g.lineCap = "round";
+          g.shadowColor = "#ff3535";
+          g.shadowBlur = 8;
           g.beginPath();
-          g.moveTo(-10, 0);
-          g.lineTo(10, 0);
-          g.moveTo(0, -10);
-          g.lineTo(0, 10);
-          g.strokeStyle = "#462e32";
-          g.lineWidth = 5;
+          g.moveTo(-size, -size);
+          g.lineTo(size, size);
+          g.moveTo(-size, size);
+          g.lineTo(size, -size);
+          g.strokeStyle = "#531a2c";
+          g.lineWidth = 8;
           g.stroke();
-          g.strokeStyle = "#ec6a62";
-          g.lineWidth = 2.5;
+          g.strokeStyle = "#ff3b4f";
+          g.lineWidth = 4;
           g.stroke();
+          g.shadowBlur = 0;
+          g.strokeStyle = "#ffb2a4";
+          g.lineWidth = 1;
+          g.stroke();
+          if (age < 0.55) {
+            g.globalAlpha = (1 - age / 0.55) * 0.7;
+            g.strokeStyle = "#ff6a72";
+            g.lineWidth = 2;
+            g.beginPath();
+            g.arc(0, 0, 24 + age * 48, 0, TAU);
+            g.stroke();
+          }
+          g.restore();
         }
         if (e.hp < e.maxHp || e.kind === "boss") {
           const w = e.kind === "boss" ? 64 : 30;
@@ -2079,7 +2166,92 @@
             g.lineTo(-i * 8, 0);
             g.stroke();
           }
-          if (s.family === "clock") {
+          if (s.family === "magic") {
+            const pulse = 1 + Math.sin(game.time * 16 + s.id) * 0.12;
+            g.fillStyle = color + "30";
+            g.beginPath();
+            g.ellipse(-3, 0, 17 * pulse, 11 * pulse, 0, 0, TAU);
+            g.fill();
+            g.fillStyle = color;
+            g.beginPath();
+            g.arc(0, 0, 7 * pulse, 0, TAU);
+            g.fill();
+            g.fillStyle = "#fff9e7";
+            g.beginPath();
+            g.arc(2, -2, 3, 0, TAU);
+            g.fill();
+            if (s.element === "fire") {
+              g.fillStyle = "#ffb653";
+              g.beginPath();
+              g.moveTo(2, -7);
+              g.quadraticCurveTo(-25, -12, -32, 0);
+              g.quadraticCurveTo(-15, 8, 2, 7);
+              g.fill();
+            } else if (s.element === "poison")
+              for (let i = 0; i < 3; i++) {
+                g.fillStyle = "#b4e962";
+                g.beginPath();
+                g.arc(
+                  -12 - i * 6,
+                  Math.sin(game.time * 8 + i) * 8,
+                  3 - i * 0.5,
+                  0,
+                  TAU,
+                );
+                g.fill();
+              }
+            else if (s.element === "lightning") {
+              g.strokeStyle = "#d7faff";
+              g.lineWidth = 2;
+              g.beginPath();
+              for (let i = 0; i < 7; i++) {
+                const y =
+                  (i % 2 ? 1 : -1) * (5 + Math.sin(game.time * 28 + i) * 4);
+                i ? g.lineTo(-i * 5, y) : g.moveTo(3, 0);
+              }
+              g.stroke();
+            } else if (s.element === "frost") {
+              g.strokeStyle = "#e5fcff";
+              g.lineWidth = 1.5;
+              for (let i = 0; i < 6; i++) {
+                const a = (i * TAU) / 6;
+                g.beginPath();
+                g.moveTo(0, 0);
+                g.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+                g.stroke();
+              }
+            } else {
+              g.strokeStyle = "#e5cbff";
+              g.lineWidth = 1.5;
+              g.beginPath();
+              g.ellipse(0, 0, 12, 5, game.time * 4, 0, TAU);
+              g.stroke();
+            }
+          } else if (s.arrow) {
+            g.fillStyle = "#9e7d4e";
+            g.fillRect(-24, -1.5, 29, 3);
+            g.strokeStyle = "#dfdbbd";
+            g.lineWidth = 1;
+            g.beginPath();
+            g.moveTo(-23, -1);
+            g.lineTo(2, -1);
+            g.stroke();
+            g.fillStyle = "#dce6db";
+            g.beginPath();
+            g.moveTo(13, 0);
+            g.lineTo(1, -5);
+            g.lineTo(3, 0);
+            g.lineTo(1, 5);
+            g.fill();
+            g.fillStyle = "#bdcfab";
+            for (const side of [-1, 1]) {
+              g.beginPath();
+              g.moveTo(-20, 0);
+              g.lineTo(-29, side * 5);
+              g.lineTo(-21, side * 4);
+              g.fill();
+            }
+          } else if (s.family === "clock") {
             g.fillStyle = s.clockRewind ? "#e0d7ab" : "#bac7af";
             g.beginPath();
             g.arc(0, 0, s.clockRewind ? 8 : 6, 0, TAU);
@@ -2319,7 +2491,15 @@
                 ":" +
                 Math.round(recoil * 4) +
                 ":" +
-                (["trooper", "wolf", "boar"].includes(type)
+                ([
+                  "trooper",
+                  "wolf",
+                  "boar",
+                  "bear",
+                  "stag",
+                  "fox",
+                  "rabbit",
+                ].includes(type)
                   ? Math.floor(game.time * 12) % 8
                   : 0);
             let cached = deviceFrames.get(p);
@@ -2344,6 +2524,11 @@
               );
               c.restore();
               cached.key = key;
+            }
+            if (type === "rabbit") {
+              const appear = clamp((game.time - (p.enterAt || 0)) / 0.7, 0, 1),
+                size = 0.2 + 0.8 * (1 - Math.pow(1 - appear, 3));
+              g.scale(size, size);
             }
             g.drawImage(cached.canvas, -64, -64);
           }

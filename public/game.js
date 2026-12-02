@@ -501,6 +501,7 @@
               ["RANGE", (s.range / C).toFixed(1)],
             ]
           : combatReadout(d, s);
+    if (s.hidden) values.push(["DETECTION", "HIDDEN"]);
     $("preview-stats").replaceChildren(
       ...values.map(([label, value]) => {
         const span = document.createElement("span"),
@@ -520,13 +521,14 @@
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
     $("preview-note").textContent =
-      p.kind === "warden" || (p.kind === "ranger" && p.level >= 6)
+      p.kind === "warden" ||
+      (["ranger", "magician"].includes(p.kind) && p.level >= 6)
         ? "Allies enter at the base on the right and advance toward enemies."
         : income
           ? "A test payout every 6s represents wave income. Free preview upgrades."
           : d.passive
             ? "Support shown beside a Scout. Free preview upgrades."
-            : "500 HP targets · Free test upgrades · Loadouts start at level 1.";
+            : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -537,21 +539,11 @@
     const g = towerPreview.game,
       t = towerPreview.tower,
       d = DEF[t.kind],
-      remaining = Math.max(0, t.abilityReady - g.time),
       unlocked = g.abilityUnlocked(t);
     $("preview-ability").hidden = !unlocked;
-    $("preview-ability").disabled =
-      previewPaused ||
-      remaining > 0 ||
-      (t.kind === "farm" && t.lastHarvest === g.wave);
+    $("preview-ability").disabled = previewPaused;
     $("preview-ability").textContent =
-      "F · " +
-      d.ability.toUpperCase() +
-      (remaining > 0
-        ? " · " + Math.ceil(remaining) + "s"
-        : t.kind === "farm" && t.lastHarvest === g.wave
-          ? " · USED"
-          : "");
+      "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
     if (previewPaused) return;
@@ -604,7 +596,8 @@
     c.fillStyle = "#19343e";
     c.fillRect(0, 0, w, h);
     const reinforcement =
-        p.kind === "warden" || (p.kind === "ranger" && p.level >= 6),
+        p.kind === "warden" ||
+        (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13);
     c.save();
     c.translate(
@@ -662,7 +655,9 @@
       c.strokeStyle = e.color || "#cee2cd";
       c.fillStyle = e.color || "#ead2a0";
       c.lineWidth = e.type === "beam" ? 2.2 : 1.4;
-      if (
+      if (e.element) {
+        root.GridHardware.orbImpact(c, e, f, $("low-effects").checked);
+      } else if (
         (e.type === "pulse" || e.type === "signature") &&
         e.form === "clock"
       ) {
@@ -1942,8 +1937,9 @@
         effects.push({
           ...e,
           born: performance.now(),
-          life:
-            e.type === "impact"
+          life: e.element
+            ? 420
+            : e.type === "impact"
               ? 180
               : e.type === "upgrade"
                 ? 700
@@ -1990,6 +1986,11 @@
         }
       ctx.fillStyle = "#e8eee1";
       ctx.fillRect(-21, -25 + t * 50, 42, 1.5);
+      ctx.restore();
+      return;
+    }
+    if (e.element) {
+      root.GridHardware.orbImpact(ctx, e, t, $("low-effects").checked);
       ctx.restore();
       return;
     }

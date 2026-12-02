@@ -30,9 +30,9 @@ const REMOVED = [
 function tick(p, s) {
   for (let i = 0; i < s / DT; i++) p.advance(DT);
 }
-test("requested roster removals leave the original roster plus Ranger, Chrono and Warden", () => {
+test("requested roster removals leave the original roster plus the retained reworks and Magician", () => {
   for (const k of REMOVED) assert.equal(DEF[k], undefined, k);
-  assert.equal(TOWERS.length, 13);
+  assert.equal(TOWERS.length, 14);
   assert.ok(DEF.ranger && DEF.farm && DEF.warden && DEF.chronologist);
 });
 test("every retired tower can migrate in an existing defense with its level and spend preserved", () => {
@@ -74,7 +74,8 @@ test("the ten-second clock revolution arms the next bolt, which rewinds a surviv
   tick(p, 10.1);
   assert.equal(t.clockArmed, true);
   const e = g.enemies.find(
-    (e) => Math.hypot(e.x - t.x, e.y - t.y) < p.stats.range,
+    (e) =>
+      e.kind !== "boss" && Math.hypot(e.x - t.x, e.y - t.y) < p.stats.range,
   );
   assert.ok(e);
   e.hp = e.maxHp = 1e6;

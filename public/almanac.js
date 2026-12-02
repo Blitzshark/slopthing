@@ -47,7 +47,14 @@
       return true;
     }
     useAbility() {
-      return this.game.ability(0, this.tower);
+      const g = this.game,
+        t = this.tower;
+      t.abilityReady = g.time;
+      t.stunUntil = 0;
+      t.lastHarvest = -1;
+      const result = g.ability(0, t);
+      t.abilityReady = g.time;
+      return result;
     }
     restart() {
       const g = new Game({
@@ -72,6 +79,7 @@
         paths: [{ cells, total: C * 16 }],
         start: { c: 5, r: 1 },
       };
+      g._previewUnlimitedAbilities = true;
       g.cash = 1e8;
       g.setCursor(0, 5, 1);
       this.tower = g.place(0).tower;
@@ -95,16 +103,19 @@
       g.nextSpawn = 1e9;
       this.game = g;
       this.nextEnemy = 1;
+      this.nextBoss = 14;
+      this.bossSerial = 0;
       this.nextPayout = 6;
       this.payouts = 0;
       this.shotsFired = 0;
       this.elapsed = 0;
       for (const progress of [C * 2, C * 5, C * 8]) this.spawn(progress);
+      this.spawnBoss(C * 1);
       g.events = [];
     }
     spawn(progress = 0) {
       const g = this.game;
-      if (g.enemies.length >= 10) return;
+      if (g.enemies.length >= 9) return;
       const e = g.spawn("crawler", 0, progress, false);
       if (!e) return;
       e.hp = e.maxHp = 500;
@@ -113,12 +124,38 @@
       e.speed = 38;
       e.reward = 0;
     }
+    spawnBoss(progress = 0) {
+      const g = this.game;
+      if (
+        g.enemies.length >= 10 ||
+        g.enemies.some((e) => !e.dead && e.kind === "boss")
+      )
+        return;
+      // Rotate actual boss types while keeping preview health manageable.
+      const wave = g.wave;
+      g.wave = 5 + (this.bossSerial++ % 4) * 5;
+      const e = g.spawn("boss", 0, progress, false);
+      g.wave = wave;
+      if (e) {
+        e.hp = e.maxHp = 2500;
+        e.speed = 29;
+        e.reward = 0;
+        e.jamAt = e.attackAt = e.skillAt = 1e9;
+      }
+    }
     advance(seconds) {
       const g = this.game;
       g.advance(clamp(seconds, 0, 0.08), () => {
         if (g.time >= this.nextEnemy) {
           this.spawn();
           this.nextEnemy = g.time + 0.95;
+        }
+        if (g.time >= this.nextBoss) {
+          // Reserve a track slot even in a crowded test.
+          if (g.enemies.length >= 10)
+            g.enemies = g.enemies.filter((e) => !e.dead).slice(-9);
+          this.spawnBoss();
+          this.nextBoss = g.time + 14;
         }
         if (g.time >= this.nextPayout) {
           const payout = g.income(this.tower);

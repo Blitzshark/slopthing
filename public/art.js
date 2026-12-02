@@ -867,7 +867,8 @@
       const floors = new WeakMap(),
         decorations = new WeakMap(),
         towerFrames = new WeakMap(),
-        deviceFrames = new WeakMap();
+        deviceFrames = new WeakMap(),
+        aircraftFrames = new Map();
       function floor(index) {
         const m = typeof index === "object" ? index : MAPS[index];
         let cached = floors.get(m);
@@ -1499,7 +1500,6 @@
         // projectiles and screen movement. Angles invalidate immediately.
         const d = DEF[t.kind],
           animated =
-            t.kind === "drone" ||
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
             d.trait === "clock" ||
@@ -1923,6 +1923,20 @@
           g.arc(0, 0, r, 0, TAU);
           g.fill();
         }
+        if (e.rangerMarkUntil > t) {
+          g.lineCap = "round";
+          g.beginPath();
+          g.moveTo(-10, 0);
+          g.lineTo(10, 0);
+          g.moveTo(0, -10);
+          g.lineTo(0, 10);
+          g.strokeStyle = "#462e32";
+          g.lineWidth = 5;
+          g.stroke();
+          g.strokeStyle = "#ec6a62";
+          g.lineWidth = 2.5;
+          g.stroke();
+        }
         if (e.hp < e.maxHp || e.kind === "boss") {
           const w = e.kind === "boss" ? 64 : 30;
           g.fillStyle = "#15313bea";
@@ -1948,6 +1962,59 @@
             g.strokeRect(tower.x - 24, tower.y - 24, 48, 48);
           }
         }
+      }
+      function streams(game, low = false) {
+        if (game.phase !== "playing") return;
+        for (const t of game.towers)
+          if (t.kind === "flame" && t.streaming && t.stunUntil <= game.time) {
+            root.GridHardware.flame(
+              g,
+              {
+                id: Number(String(t.id).replace(/\D/g, "")) || 0,
+                x: t.x,
+                y: t.y,
+                angle: t.angle,
+                r: t.streamRange || game.stats(t).range,
+              },
+              0,
+              game.time,
+              low,
+            );
+          }
+      }
+      function aircraft(game) {
+        const frame = Math.floor(game.time * 24) % 8;
+        let sprite = aircraftFrames.get(frame);
+        if (!sprite) {
+          sprite = document.createElement("canvas");
+          sprite.width = sprite.height = 48;
+          root.GridHardware.quad(
+            sprite.getContext("2d"),
+            24,
+            24,
+            frame / 24,
+            1,
+          );
+          aircraftFrames.set(frame, sprite);
+        }
+        for (const t of game.towers)
+          if (t.kind === "drone") {
+            const count = t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1;
+            for (let i = 0; i < count; i++) {
+              const p = root.GridDefense.droneOffset(game.time, t.level, i),
+                x = t.x + p.x,
+                y = t.y + p.y;
+              g.save();
+              g.fillStyle = "#19323c35";
+              g.beginPath();
+              g.ellipse(x + 6, y + 8, 17, 10, 0, 0, TAU);
+              g.fill();
+              g.translate(x, y);
+              g.rotate(game.time * 0.85 + (i * TAU) / count + Math.PI / 2);
+              g.drawImage(sprite, -24, -24);
+              g.restore();
+            }
+          }
       }
       function shots(game, low = false) {
         for (const s of game.shots) {
@@ -2206,6 +2273,7 @@
       }
       function devices(game, alpha = 1) {
         for (const p of game.devices || []) {
+          if (p.enterAt > game.time) continue;
           const x = p.px + (p.x - p.px) * alpha,
             y = p.py + (p.y - p.py) * alpha;
           g.save();
@@ -2249,7 +2317,11 @@
                 ":" +
                 Math.round((turret * 64) / TAU) +
                 ":" +
-                Math.round(recoil * 4);
+                Math.round(recoil * 4) +
+                ":" +
+                (["trooper", "wolf", "boar"].includes(type)
+                  ? Math.floor(game.time * 12) % 8
+                  : 0);
             let cached = deviceFrames.get(p);
             if (!cached) {
               const canvas = document.createElement("canvas");
@@ -2276,7 +2348,7 @@
             g.drawImage(cached.canvas, -64, -64);
           }
           g.restore();
-          if (p.form === "patrol" && p.hp < p.maxHp) {
+          if ((p.form === "patrol" || p.form === "animal") && p.hp < p.maxHp) {
             g.fillStyle = "#1d343e";
             g.fillRect(x - 13, y + 16, 26, 3);
             g.fillStyle = p.color;
@@ -2495,6 +2567,8 @@
         tower,
         enemy,
         shots,
+        streams,
+        aircraft,
         bossHazards,
         bossProjectiles,
         devices,

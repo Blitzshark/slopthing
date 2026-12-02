@@ -43,13 +43,13 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("89 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 89);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 89);
+test("13 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 13);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 13);
   const extra = TOWERS.filter((d) => d.trait);
-  assert.equal(extra.length, 78);
-  assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 78);
-  assert.equal(extra.filter((d) => d.rarity === "mythic").length, 14);
+  assert.equal(extra.length, 3);
+  assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 3);
+  assert.equal(extra.filter((d) => d.rarity === "mythic").length, 1);
   for (const d of TOWERS) {
     assert.ok(d.price > 0 && d.unlock >= 0 && d.cooldown > 0, d.id);
     assert.ok([5, 6].includes(d.abilityLevel) && d.abilityWave >= 8);
@@ -157,6 +157,12 @@ test("every attacking tower can deal real finite damage over time at base and ma
         e = victim(g),
         others = [victim(g, 4 * CELL + 18), victim(g, 4 * CELL + 40)];
       e.armor = 0;
+      if (d.id === "warden")
+        for (const q of [e, ...others]) {
+          q.progress = g.arena.paths[0].total - 70;
+          q.speed = 0;
+          Object.assign(q, position(g.arena, 0, q.progress));
+        }
       // Mines are laid ahead of moving enemies; leave movement enabled.
       g.fire(t);
       tick(g, 5);
@@ -176,123 +182,17 @@ test("every attacking tower can deal real finite damage over time at base and ma
       assert.ok(g.shots.length <= 650 && g.fields.length <= 36);
     }
 });
-test("specialist upgrades add firing lanes and enhanced mechanics rather than only multiplying stats", () => {
-  const [g, t] = fixture("scout");
-  victim(g);
-  victim(g, 4 * CELL + 20);
-  g.fire(t);
-  assert.equal(g.shots.length, 1);
-  g.shots = [];
-  t.level = 3;
-  g.fire(t);
-  assert.equal(g.shots.length, 2);
-  const [f, ice] = fixture("freezer", 3);
-  const a = victim(f),
-    b = victim(f, 4 * CELL + 20);
-  f.fire(ice);
-  tick(f, 0.5);
-  assert.ok(a.slowUntil > f.time && b.slowUntil > f.time);
-  const [v, poison] = fixture("spore-pod", 1);
-  const q = victim(v);
-  v.fire(poison);
-  tick(v, 0.4);
-  const early = q.poisonUntil - v.time;
-  poison.level = 3;
-  v.fire(poison);
-  tick(v, 0.4);
-  assert.ok(q.poisonUntil - v.time > early + 1);
-});
-test("poison persists out of range, corrosion strips armor, and curses amplify allied damage", () => {
-  const [g, t] = fixture("spore-pod"),
-    e = victim(g);
-  g.applyTrait(t, e, g.stats(t));
-  const hp = e.hp;
-  t.stunUntil = 100;
-  e.progress = 14 * CELL;
-  Object.assign(e, position(g.arena, 0, e.progress));
-  tick(g, 1);
-  assert.ok(e.hp < hp);
-  const [a, acid] = fixture("acid-pump");
-  const tank = victim(a),
-    armor = tank.armor;
-  a.applyTrait(acid, tank, a.stats(acid));
-  assert.ok(tank.armor < armor);
-  const [m, hex] = fixture("ranger");
-  const cursed = victim(m),
-    plain = victim(m);
-  m.applyTrait(hex, cursed, m.stats(hex));
-  const h1 = cursed.hp,
-    h2 = plain.hp;
-  m.hit(cursed, 100, 0, true);
-  m.hit(plain, 100, 0, true);
-  assert.ok(h1 - cursed.hp > h2 - plain.hp);
-});
-test("infection spreads on death and silencing blocks enemy heals", () => {
-  const [p, doctor] = fixture("plague-doctor", 3);
-  const a = victim(p),
-    b = victim(p, 4 * CELL + 30);
-  p.applyTrait(doctor, a, p.stats(doctor));
-  p.hit(a, 1e8, 0, true);
-  assert.ok(b.poisonUntil > p.time);
-  const [s, silencer] = fixture("disruptor");
-  const medic = s.spawn("healer", 0, 4 * CELL),
-    q = victim(s, 4 * CELL + 20);
-  q.hp = 100;
-  medic.healAt = 0;
-  s.applyTrait(silencer, medic, s.stats(silencer));
-  const before = q.hp;
-  s.updateEnemy(medic, DT);
-  assert.equal(q.hp, before);
-});
-test("mines wait for contact, then apply their effect and disappear", () => {
-  const [g, t] = fixture("roadworker"),
-    e = victim(g);
-  e.speed = 90;
-  g.fire(t);
-  assert.equal(g.fields.filter((f) => f.mine).length, 1);
-  const hp = e.hp;
-  assert.equal(e.hp, hp);
-  t.stunUntil = 100;
-  tick(g, 1);
-  assert.ok(e.hp < hp);
-  assert.equal(g.fields.filter((f) => f.mine).length, 0);
-});
-test("support auras do not stack, discounts affect real prices, and cleansing prevents disruption", () => {
-  const [g, t] = fixture("scout");
-  const base = g.stats(t, false).range;
-  function add(kind, c, r) {
-    g.players[0].loadout[0] = kind;
-    g.setCursor(0, c, r);
-    return g.place(0).tower;
-  }
-  const signal = add("signal-post", 5, 7);
-  assert.ok(g.stats(t).range > base);
-  const buffed = g.stats(t).range;
-  add("signal-post", 4, 8);
-  assert.equal(g.stats(t).range, buffed);
-  const before = g.upgradeCost(t);
-  add("quartermaster", 5, 8);
-  assert.ok(g.upgradeCost(t) < before);
-  add("field-medic", 3, 8);
-  assert.equal(g.protected(t), true);
-  signal.level = 5;
-  g.wave = 8;
-  signal.abilityReady = 0;
-  t.stunUntil = 100;
-  assert.ok(g.ability(0, signal).ok);
-  assert.equal(t.stunUntil, 0);
-});
-test("income tower cap includes the original farm and new industry towers together", () => {
+test("income tower cap still limits Farm placements per player", () => {
   const [g, t] = fixture("farm");
   for (const [kind, c] of [
     ["farm", 5],
-    ["bank", 6],
+    ["farm", 6],
   ]) {
     g.players[0].loadout[0] = kind;
     g.setCursor(0, c, 7);
     assert.ok(g.place(0).ok);
   }
-  g.players[0].loadout[0] = "bank";
+  g.players[0].loadout[0] = "farm";
   g.setCursor(0, 8, 7);
   assert.equal(g.place(0).ok, false);
   const before = g.cash;
@@ -310,7 +210,7 @@ test("late abilities are listed by owner and activate remotely without moving a 
   assert.deepEqual(g.abilities(1), []);
   assert.ok(g.ability(0, t).ok);
   assert.equal(g.players[0].c, 26);
-  const [m, mythic] = fixture("singularity", 5);
+  const [m, mythic] = fixture("warden", 5);
   m.wave = 12;
   assert.equal(m.abilityUnlocked(mythic), false);
   mythic.level = 6;

@@ -116,11 +116,9 @@ test("each boss aims before launching real projectiles and effects apply only af
     assert.ok(g.events.some((e) => e.type === "bossimpact"));
   }
 });
-test("cleansing support protects towers from boss targeting and projectile effects", () => {
+test("Ranger camouflage protects the tower from boss targeting and projectile effects", () => {
   const [g, t, e] = fixture();
-  g.players[0].loadout[0] = "field-medic";
-  g.setCursor(0, 5, 7);
-  g.place(0);
+  t.kind = "ranger";
   assert.ok(g.protected(t));
   e.attackAt = 0;
   g.bossAttack(e);

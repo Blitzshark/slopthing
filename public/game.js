@@ -461,6 +461,19 @@
     $("tower-preview").style.marginTop = shift + "px";
   }
   window.addEventListener("resize", layoutPreview);
+  function combatReadout(d, s) {
+    return d.id === "flame"
+      ? [
+          ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
+          ["FIRING", "CONTINUOUS"],
+          ["RANGE", (s.range / C).toFixed(1)],
+        ]
+      : [
+          ["DAMAGE", Math.round(s.damage * 10) / 10],
+          ["INTERVAL", s.rate.toFixed(2) + "s"],
+          ["RANGE", (s.range / C).toFixed(1)],
+        ];
+  }
   function previewUi() {
     const p = towerPreview,
       g = p.game,
@@ -487,11 +500,7 @@
               ],
               ["RANGE", (s.range / C).toFixed(1)],
             ]
-          : [
-              ["DAMAGE", Math.round(s.damage * 10) / 10],
-              ["INTERVAL", s.rate.toFixed(2) + "s"],
-              ["RANGE", (s.range / C).toFixed(1)],
-            ];
+          : combatReadout(d, s);
     $("preview-stats").replaceChildren(
       ...values.map(([label, value]) => {
         const span = document.createElement("span"),
@@ -510,11 +519,14 @@
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
-    $("preview-note").textContent = income
-      ? "A test payout every 6s represents wave income. Free preview upgrades."
-      : d.passive
-        ? "Support shown beside a Scout. Free preview upgrades."
-        : "500 HP targets · Free test upgrades · Loadouts start at level 1.";
+    $("preview-note").textContent =
+      p.kind === "warden" || (p.kind === "ranger" && p.level >= 6)
+        ? "Allies enter at the base on the right and advance toward enemies."
+        : income
+          ? "A test payout every 6s represents wave income. Free preview upgrades."
+          : d.passive
+            ? "Support shown beside a Scout. Free preview upgrades."
+            : "500 HP targets · Free test upgrades · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -591,9 +603,14 @@
     c.clearRect(0, 0, w, h);
     c.fillStyle = "#19343e";
     c.fillRect(0, 0, w, h);
-    const scale = w / (C * 13);
+    const reinforcement =
+        p.kind === "warden" || (p.kind === "ranger" && p.level >= 6),
+      scale = reinforcement ? w / g.arena.w : w / (C * 13);
     c.save();
-    c.translate(w / 2 - p.tower.x * scale, 5);
+    c.translate(
+      reinforcement ? 0 : w / 2 - p.tower.x * scale,
+      p.kind === "drone" ? h / 2 - p.tower.y * scale : 5,
+    );
     c.scale(scale, scale);
     c.strokeStyle = "#39535b55";
     c.lineWidth = 1;
@@ -621,12 +638,22 @@
     c.lineTo(g.arena.w, C * 3.5);
     c.stroke();
     c.setLineDash([]);
+    if (reinforcement) {
+      c.fillStyle = "#abc2a2";
+      c.fillRect(g.arena.w - 17, C * 3 - 7, 14, C + 14);
+      c.fillStyle = "#d9dfbf";
+      c.font = "10px system-ui";
+      c.textAlign = "right";
+      c.fillText("BASE", g.arena.w - 9, C * 3 - 13);
+    }
     c.globalAlpha = 0.25;
     previewArt.range(p.tower, g);
     c.globalAlpha = 1;
     for (const t of g.towers) previewArt.tower(t, g);
     for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
     previewArt.shots(g, $("low-effects").checked);
+    previewArt.streams(g, $("low-effects").checked);
+    previewArt.aircraft(g);
     previewArt.devices(g, g.frameAlpha);
     for (const e of previewEffects) {
       const f = (now - e.born) / 300;
@@ -1555,11 +1582,7 @@
                     ["RANGE", (stats.range / C).toFixed(1)],
                     ["TYPE", "SUPPORT"],
                   ]
-                : [
-                    ["DAMAGE", Math.round(stats.damage * 10) / 10],
-                    ["INTERVAL", stats.rate.toFixed(2) + "s"],
-                    ["RANGE", (stats.range / C).toFixed(1)],
-                  ];
+                : combatReadout(d, stats);
       $("inspect-stats").replaceChildren(
         ...data.map(([label, value]) => {
           const div = document.createElement("div"),
@@ -1587,27 +1610,40 @@
         const comparisons =
           game.income(t) > 0
             ? [["INCOME", money(game.income(t)), money(game.income(next))]]
-            : d.passive
+            : d.id === "flame"
               ? [
+                  [
+                    "DPS",
+                    Math.round(stats.damage / Math.max(0.08, stats.rate)),
+                    Math.round(n.damage / Math.max(0.08, n.rate)),
+                  ],
                   [
                     "RANGE",
                     (stats.range / C).toFixed(1),
                     (n.range / C).toFixed(1),
                   ],
                 ]
-              : [
-                  ["DAMAGE", Math.round(stats.damage), Math.round(n.damage)],
-                  [
-                    "INTERVAL",
-                    stats.rate.toFixed(2) + "s",
-                    n.rate.toFixed(2) + "s",
-                  ],
-                  [
-                    "RANGE",
-                    (stats.range / C).toFixed(1),
-                    (n.range / C).toFixed(1),
-                  ],
-                ];
+              : d.passive
+                ? [
+                    [
+                      "RANGE",
+                      (stats.range / C).toFixed(1),
+                      (n.range / C).toFixed(1),
+                    ],
+                  ]
+                : [
+                    ["DAMAGE", Math.round(stats.damage), Math.round(n.damage)],
+                    [
+                      "INTERVAL",
+                      stats.rate.toFixed(2) + "s",
+                      n.rate.toFixed(2) + "s",
+                    ],
+                    [
+                      "RANGE",
+                      (stats.range / C).toFixed(1),
+                      (n.range / C).toFixed(1),
+                    ],
+                  ];
         line.className = "upgrade-comparison";
         for (const [label, from, to] of comparisons) {
           const stat = document.createElement("span"),
@@ -2223,6 +2259,8 @@
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
     art.shots(g, $("low-effects").checked);
+    art.streams(g, $("low-effects").checked);
+    art.aircraft(g);
     art.devices(g, alpha);
     art.bossHazards(g);
     art.bossProjectiles(g);

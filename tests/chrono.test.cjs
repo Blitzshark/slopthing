@@ -30,10 +30,10 @@ const REMOVED = [
 function tick(p, s) {
   for (let i = 0; i < s / DT; i++) p.advance(DT);
 }
-test("requested roster removals leave 89 distinct towers and preserve Bank and Farm", () => {
+test("requested roster removals leave the original roster plus Ranger, Chrono and Warden", () => {
   for (const k of REMOVED) assert.equal(DEF[k], undefined, k);
-  assert.equal(TOWERS.length, 89);
-  assert.ok(DEF.bank && DEF.farm);
+  assert.equal(TOWERS.length, 13);
+  assert.ok(DEF.ranger && DEF.farm && DEF.warden && DEF.chronologist);
 });
 test("every retired tower can migrate in an existing defense with its level and spend preserved", () => {
   for (const k of REMOVED) {

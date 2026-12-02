@@ -98,6 +98,125 @@
     g.save();
     g.scale(scale, scale);
     g.rotate(angle);
+    if (type === "trooper") {
+      g.rotate(-angle);
+      g.save();
+      g.rotate(turretAngle);
+      const walk = Math.sin(time * 10) * 3;
+      line(
+        g,
+        [
+          [-5, 4],
+          [-8, 11 + walk],
+        ],
+        "#405646",
+        4,
+      );
+      line(
+        g,
+        [
+          [5, 4],
+          [8, 11 - walk],
+        ],
+        "#405646",
+        4,
+      );
+      box(g, -7, -7, 14, 17, "#81966e", 4);
+      box(g, -5, -5, 10, 10, "#50664e", 2);
+      disk(g, 0, -9, 6, "#a7b18c");
+      box(g, -4, -9, 8, 3, "#394f4d", 1);
+      line(
+        g,
+        [
+          [-7, -1],
+          [3, 0],
+          [14, 0],
+        ],
+        "#bac4a5",
+        3,
+      );
+      box(g, 8, -2, 15, 4, "#354b51", 1);
+      box(g, 17, -3, 5, 6, "#637d72", 1);
+      g.restore();
+      g.restore();
+      return;
+    }
+    if (type === "wolf" || type === "boar") {
+      const boar = type === "boar",
+        coat = boar ? "#8c8268" : "#aaa998",
+        walk = Math.sin(time * 12) * 3;
+      g.fillStyle = "#17313844";
+      g.beginPath();
+      g.ellipse(0, 5, 20, 10, 0, 0, TAU);
+      g.fill();
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [-9, side * 5],
+            [-12 + walk, side * 12],
+          ],
+          "#636e5d",
+          3,
+        );
+        line(
+          g,
+          [
+            [8, side * 5],
+            [11 - walk, side * 12],
+          ],
+          "#636e5d",
+          3,
+        );
+      }
+      g.fillStyle = coat;
+      g.beginPath();
+      g.ellipse(-2, 0, boar ? 17 : 15, boar ? 10 : 7, 0, 0, TAU);
+      g.fill();
+      disk(g, 15, 0, boar ? 8 : 6, coat);
+      g.fillStyle = boar ? "#b8b59b" : "#d2ceae";
+      g.beginPath();
+      g.moveTo(25, 0);
+      g.lineTo(17, -5);
+      g.lineTo(17, 5);
+      g.closePath();
+      g.fill();
+      for (const side of [-1, 1]) {
+        g.fillStyle = "#6b7867";
+        g.beginPath();
+        g.moveTo(12, side * 3);
+        g.lineTo(9, side * 11);
+        g.lineTo(17, side * 5);
+        g.closePath();
+        g.fill();
+        disk(g, 17, side * 3, 1, "#263a3c");
+      }
+      line(
+        g,
+        [
+          [-15, 0],
+          [-25, Math.sin(time * 6) * 4],
+        ],
+        coat,
+        boar ? 2 : 5,
+      );
+      g.restore();
+      return;
+    }
+    if (type === "sentry") {
+      for (const side of [-1, 1]) {
+        box(g, -13, side * 10 - 3, 26, 6, "#304951", 2);
+        for (let i = 0; i < 4; i++)
+          disk(g, -9 + i * 6, side * 10, 2, "#8fa28a");
+      }
+      box(g, -15, -8, 30, 16, "#91a98e", 4);
+      g.rotate(turretAngle - angle);
+      box(g, -8, -7, 16, 14, "#58746e", 3);
+      for (const side of [-1, 1]) box(g, 0, side * 4 - 1, 23, 3, "#c0cbb3", 1);
+      disk(g, -4, 0, 3, "#cccfaa");
+      g.restore();
+      return;
+    }
     const tank = type === "tank",
       apc = type === "apc",
       rocket = type === "rocket",
@@ -235,7 +354,36 @@
     )
       return false;
     g.save();
-    if (d.trait === "clock") {
+    if (d.id === "ranger") {
+      platform(g, 46, 38);
+      box(g, -22, -17, 44, 34, "#60734f", 5);
+      const colors = ["#8d9a66", "#435f48", "#aaa47d", "#6e8256"];
+      for (let i = 0; i < 15; i++) {
+        const x = -20 + ((i * 13) % 38),
+          y = -15 + ((i * 7) % 28);
+        g.fillStyle = colors[i % 4];
+        g.beginPath();
+        g.ellipse(x, y, 6, 3, (i % 3) * 0.7, 0, TAU);
+        g.fill();
+      }
+      for (const side of [-1, 1])
+        line(
+          g,
+          [
+            [side * 22, -17],
+            [side * 19, 20],
+          ],
+          "#aab18b",
+          1,
+        );
+      g.save();
+      g.rotate(angle + Math.PI / 2);
+      barrel(g, 0, -31, 6, 37, metal(g), "#a0b48a");
+      box(g, -8, -2, 16, 14, "#435d4c", 4);
+      box(g, -5, -11, 10, 15, "#7c9580", 3);
+      box(g, -3, -10, 6, 3, "#b8c5a8", 1);
+      g.restore();
+    } else if (d.trait === "clock") {
       platform(g, 45, 44);
       box(g, -18, -23, 36, 44, "#746b50", 5);
       box(g, -14, -20, 28, 38, "#b3a77b", 4);
@@ -440,10 +588,12 @@
         1.6,
       );
       disk(g, 24, -27, 2, c);
-      const count = master ? 3 : elite ? 2 : 1;
-      for (let i = 0; i < count; i++) {
-        const p = root.GridDefense.droneOffset(time, level, i);
-        quad(g, p.x, p.y, time, 0.65);
+      if (!state) {
+        const count = master ? 3 : elite ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const a = time * 0.8 + (i * TAU) / count;
+          quad(g, Math.cos(a) * 19, Math.sin(a) * 11 - 3, time, 0.65);
+        }
       }
     } else if (d.id === "warden") {
       platform(g, 64, 43);
@@ -1065,7 +1215,10 @@
         disk(g, -5, -2, 9, "#5d536d");
       }
     }
-    if (["burst", "scatter", "laser", "execution"].includes(f)) {
+    if (
+      d.id !== "ranger" &&
+      ["burst", "scatter", "laser", "execution"].includes(f)
+    ) {
       if (v === 1) {
         box(g, 14, -14, 10, 13, "#c1b08b", 2);
         box(g, 16, -11, 6, 4, c, 1);
@@ -1300,5 +1453,5 @@
     }
     g.restore();
   }
-  root.GridHardware = { tower, vehicle, flame, firebed, clockPulse };
+  root.GridHardware = { tower, vehicle, flame, firebed, clockPulse, quad };
 })(globalThis);

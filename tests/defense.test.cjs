@@ -214,22 +214,6 @@ test("tesla chains and flamethrowers burn armored enemies", () => {
     if (kind === "flame") assert.ok(a.burnUntil > 0);
   }
 });
-test("beacon buffs do not stack and active Rally boosts neighboring towers", () => {
-  const [g, t] = fixture("scout");
-  g.players[0].loadout[0] = "beacon";
-  g.setCursor(0, 5, 7);
-  const b = g.place(0).tower;
-  const buff = g.stats(t).damage;
-  g.setCursor(0, 4, 8);
-  const b2 = g.place(0).tower;
-  assert.equal(g.stats(t).damage, buff);
-  fight(g);
-  b.level = 5;
-  g.wave = 8;
-  b.abilityReady = 0;
-  assert.ok(g.ability(0, b).ok);
-  assert.ok(g.stats(t).damage > buff);
-});
 test("all tower abilities require late upgrades and waves, have effects and respect cooldowns", () => {
   for (const def of TOWERS) {
     const [g, t] = fixture(def.id);

@@ -277,24 +277,6 @@
       desc: "Lobs wide explosions. Cannot hit very close targets.",
     },
     {
-      id: "beacon",
-      name: "Beacon",
-      tag: "SUPPORT",
-      price: 450,
-      unlock: 150,
-      damage: 0,
-      rate: 0,
-      range: 3.2,
-      air: false,
-      color: "#89d1bf",
-      base: "tdDiamond",
-      gun: "tdBeacon",
-      ability: "Rally",
-      abilityText: "Nearby towers fire faster and hit harder for 6 seconds.",
-      cooldown: 37,
-      desc: "Boosts nearby towers. Multiple beacons do not stack.",
-    },
-    {
       id: "drone",
       name: "Drone Bay",
       tag: "AIR SUPPORT",
@@ -337,7 +319,8 @@
       : root.GridRoster;
   TOWERS.forEach((d, i) =>
     Object.assign(d, {
-      rarity: i < 5 ? "common" : i < 9 ? "rare" : "epic",
+      rarity:
+        i < 5 ? "common" : ["drone", "prism"].includes(d.id) ? "epic" : "rare",
       abilityLevel: 5,
       abilityWave: 8,
       family: d.id,
@@ -347,6 +330,8 @@
   );
   TOWERS.push(...EXTRA);
   const RETIRED_TOWERS = Object.freeze({
+    ...(EXTRA.retired || root.GridRetired || {}),
+    beacon: "chronologist",
     railgun: "sniper",
     "storm-relay": "tesla",
     ballista: "sniper",
@@ -374,7 +359,10 @@
     seraph: "beacon",
   });
   function resolveTower(kind) {
-    return typeof kind === "string" ? RETIRED_TOWERS[kind] || kind : kind;
+    if (typeof kind !== "string") return kind;
+    for (let i = 0; i < 8 && Object.hasOwn(RETIRED_TOWERS, kind); i++)
+      kind = RETIRED_TOWERS[kind];
+    return kind;
   }
   function normalizeLoadout(list) {
     const result = [
@@ -391,6 +379,42 @@
     return result;
   }
   const VEHICLES = Object.freeze({
+    trooper: {
+      hp: 2,
+      speed: 46,
+      range: 2.1,
+      rate: 0.75,
+      damage: 0.5,
+      air: true,
+      splash: 0,
+    },
+    sentry: {
+      hp: 4,
+      speed: 36,
+      range: 2.4,
+      rate: 0.32,
+      damage: 0.65,
+      air: true,
+      splash: 0,
+    },
+    wolf: {
+      hp: 4,
+      speed: 92,
+      range: 0.6,
+      rate: 0.5,
+      damage: 1.6,
+      air: false,
+      splash: 0,
+    },
+    boar: {
+      hp: 6,
+      speed: 75,
+      range: 0.6,
+      rate: 0.6,
+      damage: 2.1,
+      air: false,
+      splash: 0,
+    },
     jeep: {
       hp: 3,
       speed: 52,
@@ -451,7 +475,8 @@
   function droneOffset(time, level, index = 0) {
     const count = level >= 6 ? 3 : level >= 3 ? 2 : 1,
       a = time * 0.85 + (index * Math.PI * 2) / count;
-    return { x: Math.cos(a) * (level >= 3 ? 27 : 23), y: Math.sin(a) * 14 - 4 };
+    const radius = CELL * (1.5 + level * 0.12);
+    return { x: Math.cos(a) * radius, y: Math.sin(a) * radius };
   }
   const LEVELS = [
     null,
@@ -1969,7 +1994,10 @@
       let actual =
         damage *
         (ignoreArmor ? 1 : 1 - e.armor) *
-        (e.exposedUntil > this.time ? 1.25 : 1) *
+        Math.max(
+          e.exposedUntil > this.time ? 1.25 : 1,
+          e.rangerMarkUntil > this.time ? e.rangerMultiplier || 1.25 : 1,
+        ) *
         (e.doomUntil > this.time ? 1 + Math.min(0.6, (e.doom || 0) * 0.04) : 1);
       const absorbed = Math.min(e.shield, actual);
       e.shield -= absorbed;
@@ -2089,6 +2117,7 @@
       });
     }
     protected(t) {
+      if (t.kind === "ranger") return true;
       return this.towers.some(
         (b) =>
           b !== t &&
@@ -2132,7 +2161,7 @@
         this.blast(e.x, e.y, CELL * 0.85, damage * 0.75, t.owner, s.air);
       if (trait === "shred" || trait === "plasma" || trait === "dragon")
         e.armor = Math.max(0, e.armor - (t.level >= 3 ? 0.08 : 0.04));
-      if (["mark", "brittle", "reveal"].includes(trait))
+      if (["mark", "brittle", "reveal"].includes(trait) && t.kind !== "ranger")
         e.exposedUntil = this.time + 4;
       if (trait === "doom") {
         e.doom = Math.min(15, (e.doom || 0) + 1);
@@ -2530,6 +2559,29 @@
       const d = DEF[t.kind],
         e = targets[0];
       if (!e) return;
+      if (t.kind === "warden") {
+        const n = t.level >= 3 ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          this.spawnReinforcement(
+            t,
+            s,
+            e.lane,
+            patrolVehicle(t.level, t.patrolSerial || 0),
+            i * 0.35,
+          );
+          t.patrolSerial = (t.patrolSerial || 0) + 1;
+        }
+        this.spawnReinforcement(t, s, e.lane, "trooper", n * 0.35);
+        if (t.level >= 4)
+          this.spawnReinforcement(
+            t,
+            s,
+            e.lane,
+            t.level >= 6 ? "sentry" : "trooper",
+            (n + 1) * 0.35,
+          );
+        return;
+      }
       if (d.trait === "bolt") {
         const shot = this.specialShot(t, e, s, 1, s.range / 580);
         if (shot?.sourceKind === t.kind) {
@@ -2612,6 +2664,135 @@
         }
       }
     }
+    updateFlamethrower(t, dt) {
+      t.streaming = false;
+      if (t.stunUntil > this.time) return;
+      const s = this.stats(t);
+      let e = this.enemies.find(
+        (e) =>
+          e.id === t.target &&
+          !e.dead &&
+          !e.air &&
+          !(e.burrowUntil > this.time) &&
+          dist(e, t) < s.range,
+      );
+      if (!e || !(t.flameAcquireAt > this.time)) {
+        e = this.targets(t, s)[0];
+        t.target = e?.id;
+        t.flameAcquireAt = this.time + 0.12;
+      }
+      if (!e) return;
+      t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      t.streaming = true;
+      t.streamRange = s.range;
+      const dps = s.damage / Math.max(0.08, s.rate);
+      for (const q of this.enemies)
+        if (
+          !q.dead &&
+          !q.air &&
+          !(q.burrowUntil > this.time) &&
+          dist(q, t) < s.range
+        ) {
+          const angle = Math.atan2(q.y - t.y, q.x - t.x) - t.angle;
+          if (Math.cos(angle) > Math.cos(0.65)) {
+            const flash = q.hitAt;
+            this.hit(q, dps * dt, t.owner, s.pierce);
+            if (this.time - flash < 0.16) q.hitAt = flash;
+            q.burnUntil = this.time + 3;
+            q.burn = Math.max(q.burn || 0, s.damage * 0.65);
+            q.burnOwner = t.owner;
+          }
+        }
+    }
+    towerRandom(t) {
+      t.randomState =
+        (Math.imul(
+          t.randomState ??
+            Math.imul(
+              this.seed ^
+                (Number(String(t.id).replace(/\D/g, "")) || this.serial) ^
+                7919,
+              0x9e3779b1,
+            ),
+          1664525,
+        ) +
+          1013904223) >>>
+        0;
+      return t.randomState / 4294967296;
+    }
+    updateRanger(t) {
+      const s = this.stats(t),
+        targets = this.targets(t, s);
+      if (targets.length && !(t.markAt > this.time)) {
+        const e = targets[0];
+        e.rangerMultiplier = 1.25 + this.towerRandom(t) * 0.25;
+        e.rangerMarkUntil = this.time + 5;
+        t.markAt =
+          this.time +
+          (t.level >= 6
+            ? 2 + this.towerRandom(t) * 3
+            : 5 + this.towerRandom(t) * 5);
+        this.emit("mark", { x: e.x, y: e.y, color: "#df7770" });
+      }
+      if (t.level >= 6) {
+        t.animalAt ??= this.time + 10;
+        if (this.time >= t.animalAt && this.enemies.some((e) => !e.dead)) {
+          const lane =
+            targets[0]?.lane ?? this.enemies.find((e) => !e.dead)?.lane ?? 0;
+          this.spawnReinforcement(
+            t,
+            s,
+            lane,
+            (t.animalSerial || 0) % 2 ? "boar" : "wolf",
+          );
+          t.animalSerial = (t.animalSerial || 0) + 1;
+          t.animalAt = this.time + 12;
+        }
+      }
+    }
+    spawnReinforcement(t, s, lane, vehicle, delay = 0) {
+      if (this.devices.length >= 32) return null;
+      const spec = VEHICLES[vehicle],
+        path = this.arena.paths[lane],
+        progress = path.total,
+        p = position(this.arena, lane, progress),
+        animal = vehicle === "wolf" || vehicle === "boar";
+      const device = {
+        id: ++this.serial,
+        form: animal ? "animal" : "patrol",
+        sourceKind: t.kind,
+        sourceId: t.id,
+        vehicle,
+        owner: t.owner,
+        level: t.level,
+        lane,
+        progress,
+        x: p.x,
+        y: p.y,
+        px: p.x,
+        py: p.y,
+        angle: p.angle + Math.PI,
+        turretAngle: p.angle + Math.PI,
+        speed: -spec.speed,
+        remaining: path.total,
+        damage: s.damage * spec.damage,
+        air: spec.air,
+        range: CELL * spec.range,
+        rate: spec.rate,
+        splash: CELL * spec.splash,
+        pierce: s.pierce,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        fireAt: this.time + delay,
+        contactAt: 0,
+        hitIds: {},
+        enterAt: this.time + delay,
+        until: this.time + delay + path.total / spec.speed + 15,
+        color: DEF[t.kind].color,
+      };
+      this.devices.push(device);
+      return device;
+    }
     updateClock(t) {
       t.clockStart ??= this.time;
       t.clockPulseAt ??= this.time + 5;
@@ -2642,7 +2823,13 @@
     }
     updateDevices(dt) {
       for (const p of this.devices) {
-        if (p.until <= this.time || p.hp <= 0 || p.remaining <= 0) continue;
+        if (
+          p.until <= this.time ||
+          p.hp <= 0 ||
+          p.remaining <= 0 ||
+          p.enterAt > this.time
+        )
+          continue;
         p.px = p.x;
         p.py = p.y;
         const movement = p.speed * dt;
@@ -2653,7 +2840,7 @@
           continue;
         }
         Object.assign(p, position(this.arena, p.lane, p.progress));
-        if (p.form === "patrol") p.angle += Math.PI;
+        if (p.speed < 0) p.angle += Math.PI;
         const nearby = this.enemies.filter(
           (e) => !e.dead && !(e.burrowUntil > this.time) && (!e.air || p.air),
         );
@@ -2710,6 +2897,13 @@
               (p.hitIds[e.id] || 0) <= this.time
             ) {
               this.hit(e, p.damage, p.owner, p.pierce);
+              if (p.form === "animal") {
+                this.slowEnemy(e, 0.35, 0.5);
+                if (p.contactAt <= this.time) {
+                  p.hp--;
+                  p.contactAt = this.time + 0.6;
+                }
+              }
               p.hitIds[e.id] = this.time + (p.level >= 6 ? 0.22 : 0.32);
               this.emit("impact", {
                 x: e.x,
@@ -2930,9 +3124,14 @@
       return { ok: true };
     }
     fire(t) {
+      if (t.kind === "flame") return this.updateFlamethrower(t, DT);
       const s = this.stats(t),
-        targets = this.targets(t, s),
-        e = targets[0];
+        targets = this.targets(t, s);
+      if (t.kind === "warden" && !targets.length) {
+        const enemy = this.enemies.find((e) => !e.dead);
+        if (enemy) targets.push(enemy);
+      }
+      const e = targets[0];
       if (!e) return;
       if (DEF[t.kind].trait) return this.fireSpecial(t, s, targets);
       if (t.target !== e.id) {
@@ -2980,27 +3179,6 @@
           y2: e.y,
           color: "#e4a6dc",
           small: true,
-        });
-      } else if (t.kind === "flame") {
-        for (const q of targets) {
-          const delta = Math.atan2(
-            Math.sin(Math.atan2(q.y - t.y, q.x - t.x) - t.angle),
-            Math.cos(Math.atan2(q.y - t.y, q.x - t.x) - t.angle),
-          );
-          if (Math.abs(delta) < 0.65) {
-            this.hit(q, s.damage, t.owner);
-            q.burnUntil = this.time + 3;
-            q.burn = Math.max(q.burn, s.damage * 0.65);
-            q.burnOwner = t.owner;
-          }
-        }
-        this.emit("flame", {
-          x: t.x,
-          y: t.y,
-          angle: t.angle,
-          r: s.range,
-          form: "fire",
-          level: t.level,
         });
       } else {
         this.launch(t, e, s);
@@ -3437,6 +3615,7 @@
       return Math.round(amount * (t.dividend ? 2 : 1));
     }
     finishWave() {
+      for (const t of this.towers) t.streaming = false;
       const bonus = Math.round((85 + this.wave * 9) * MODES[this.mode].income);
       for (const p of this.players) this.addCash(bonus, p.id);
       let income = 0;
@@ -3464,7 +3643,9 @@
         this.wave >= MODES[this.mode].waves && !this.endless ? "won" : "build";
       this.prepUntil = this.time + (this.mode === "rush" ? 10 : 18);
       this.shots = [];
-      this.devices = [];
+      this.devices = this.devices.filter(
+        (p) => p.form === "patrol" || p.form === "animal",
+      );
       this.fields = [];
       this.bossHazards = [];
       this.bossShots = [];
@@ -3488,6 +3669,7 @@
         p.y += ((p.r + 0.5) * CELL - p.y) * (1 - Math.exp(-22 * dt));
       }
       if (this.phase === "build") {
+        this.updateDevices(dt);
         if (
           this.auto &&
           this.wave > 0 &&
@@ -3512,11 +3694,16 @@
             MODES[this.mode].spawn;
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
-      for (const t of this.towers)
+      for (const t of this.towers) {
+        if (t.kind === "flame") this.updateFlamethrower(t, dt);
+        if (t.kind === "ranger" && t.stunUntil <= this.time)
+          this.updateRanger(t);
         if (DEF[t.kind].trait === "clock" && t.stunUntil <= this.time)
           this.updateClock(t);
+      }
       for (const t of this.towers)
         if (
+          t.kind !== "flame" &&
           !DEF[t.kind].passive &&
           t.stunUntil <= this.time &&
           t.fireAt <= this.time &&

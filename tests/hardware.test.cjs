@@ -131,10 +131,14 @@ test("tank patrols lob splash shells while rocket trucks fire homing projectiles
   g.fireArsenal(t, g.stats(t), g.targets(t));
   assert.deepEqual(
     g.devices.map((v) => v.vehicle),
-    ["tank", "rocket"],
+    ["tank", "rocket", "trooper", "sentry"],
   );
-  g.time = 0.2;
-  for (const enemy of g.enemies) enemy.y += 30;
+  g.time = 2;
+  for (const enemy of g.enemies) {
+    enemy.progress = g.arena.paths[0].total - 40;
+    enemy.x = g.arena.w - 64;
+    enemy.y = 3.5 * 48 + 30;
+  }
   g.updateDevices(DT);
   assert.ok(
     g.shots.some((s) => s.vehicleShell === "tank" && s.splash > 0 && s.lob),

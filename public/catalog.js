@@ -453,7 +453,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       "ROAD PATROL",
       true,
       "Reinforcements",
-      "Deploys patrol vehicles against traffic. Later upgrades unlock armored carriers, tanks and rocket trucks.",
+      "Sends vehicles and armed troops from the base toward the enemy entrance. Later upgrades add armored carriers, tanks, rocket trucks and a mobile gun cart.",
       [
         "Patrol Post",
         "Armor Kit",
@@ -463,12 +463,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Reinforcements",
       ],
       [
-        "One patrol with three contact hits.",
+        "A patrol vehicle and armed trooper enter from the base.",
         "Faster deployment and reinforced post.",
-        "Deploys two patrols.",
-        "Armored carriers take six hits and fire rapidly.",
+        "Deploys two vehicles alongside the armed escort.",
+        "Armored carriers and a second trooper join the convoy.",
         "Tanks join the convoy with armor-piercing splash shells.",
-        "Unlocks Reinforcements at wave 12; cycles tanks, rocket trucks and armored carriers.",
+        "Unlocks Reinforcements at wave 12; mixed convoys include troops and a mobile gun cart.",
       ],
     ],
   ];
@@ -582,6 +582,59 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ][i],
     })),
   });
+  const ranger = roster.find((d) => d.id === "ranger");
+  Object.assign(ranger, {
+    tag: "CAMOUFLAGED MARKSMAN",
+    color: "#91aa75",
+    desc: "Hidden from enemy attacks. Marks targets for five seconds, granting all towers 1.25–1.5× damage. At mastery, calls wild animals from the base.",
+    upgrades: [
+      "Ranger",
+      "Camo Netting",
+      "Trail Watch",
+      "Concealed Outpost",
+      "Marked Volley",
+      "Wildwarden",
+    ].map((name, i) => ({
+      name,
+      note: [
+        "Camouflage hides the tower. Marks recharge randomly in five to ten seconds.",
+        "Reinforced camouflage and improved rifle.",
+        "An extra firing lane and improved range.",
+        "Armor-piercing rifle rounds.",
+        "Unlocks Marked Volley at wave eight.",
+        "Marks recharge in two to five seconds; wild animals advance from the base.",
+      ][i],
+    })),
+  });
+  const keep = new Set(["ranger", "chronologist", "warden"]),
+    retired = {};
+  const replacement = {
+    burst: "scout",
+    scatter: "cannon",
+    ricochet: "scout",
+    venom: "flame",
+    cryo: "freezer",
+    seismic: "mortar",
+    laser: "sniper",
+    gravity: "chronologist",
+    traps: "warden",
+    summon: "drone",
+    support: "chronologist",
+    industry: "farm",
+    hex: "chronologist",
+    execution: "sniper",
+    orbit: "drone",
+    siege: "mortar",
+  };
+  for (let i = roster.length - 1; i >= 0; i--)
+    if (!keep.has(roster[i].id)) {
+      const d = roster[i];
+      retired[d.id] =
+        d.id === "ember-kiln" ? "flame" : replacement[d.family] || "mortar";
+      roster.splice(i, 1);
+    }
+  roster.retired = retired;
+  root.GridRetired = retired;
   root.GridRoster = roster;
   if (typeof module !== "undefined" && module.exports) module.exports = roster;
 })(globalThis);

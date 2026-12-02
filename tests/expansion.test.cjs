@@ -65,7 +65,10 @@ test("hundreds of seeds produce deterministic, bounded, connected roads and usab
       assert.deepEqual(m.paths, generateMap(biome, seed).paths);
       assert.ok(m.cols >= 40 && m.rows >= 28);
       for (const path of m.paths) {
-        assert.ok(path.total > 48 * 70);
+        assert.ok(
+          path.total >= CELL * (m.cols - 1) &&
+            path.total <= CELL * (m.cols + m.rows * 1.2),
+        );
         for (let i = 0; i < path.cells.length; i++) {
           const q = path.cells[i];
           assert.ok(q.c >= 0 && q.c < m.cols && q.r >= 0 && q.r < m.rows);
@@ -85,13 +88,12 @@ test("hundreds of seeds produce deterministic, bounded, connected roads and usab
     }
   assert.ok(fingerprints.size > 150);
 });
-test("loop layouts physically traverse repeated road cells before reaching the exit", () => {
+test("single routes never repeat a road cell before reaching the exit", () => {
   for (let seed = 0; seed < 40; seed++) {
     const m = generateMap(0, seed);
-    if (m.shape === "SWITCHBACK") continue;
     const path = m.paths[0],
       unique = new Set(path.cells.map((q) => q.c + "," + q.r));
-    assert.ok(path.cells.length > unique.size);
+    assert.equal(path.cells.length, unique.size);
     assert.deepEqual(position(m, 0, path.total), {
       x: (path.cells.at(-1).c + 0.5) * CELL,
       y: (path.cells.at(-1).r + 0.5) * CELL,

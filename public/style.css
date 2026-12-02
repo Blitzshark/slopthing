@@ -1971,9 +1971,6 @@ h1 {
     left: 10px;
     width: 145px;
   }
-  #hud.has-abilities .tower-inspector {
-    display: none;
-  }
   .game-modes button {
     font-size: 8px;
   }
@@ -2664,62 +2661,158 @@ h1 {
   }
 }
 
-#arena-3d {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  outline: none;
+/* Fixed action footer: no scrolling is required to upgrade, target or sell. */
+#unlock-all {
+  margin-top: 7px;
 }
-#first-person-hud {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  color: #f0eee2;
+#unlock-all:disabled {
+  opacity: 0.65;
 }
-.fp-pane {
-  position: absolute;
-  top: 0;
-  height: 100%;
+#hud .tower-inspector {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
 }
-.fp-crosshair {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font: 25px monospace;
-  text-shadow: 0 1px 3px #162a32;
+#hud .tower-inspector > :not(.inspector-details) {
+  flex-shrink: 0;
 }
-.fp-caption {
-  position: absolute;
-  bottom: 190px;
-  left: 22%;
-  right: 3%;
-  padding: 10px;
-  background: #122b33c9;
-  border: 1px solid #a9bfb333;
-  border-radius: 5px;
+#hud .inspector-details {
+  min-height: 0;
+  overflow: hidden;
+  flex: 1 1 auto;
+}
+#hud .inspector-actions {
+  flex: 0 0 auto;
+  padding-top: 6px;
+}
+#hud .inspect-stats {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 4px 0 9px;
+}
+#hud .inspect-stats b {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+#hud .tower-inspector :is(#inspect-desc, #inspect-desc-p2) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 9px;
+  line-height: 1.5;
+  margin: 4px 0 8px;
+}
+#hud .tower-inspector :is(#placement-reason, #placement-reason-p2) {
+  display: none;
+}
+#hud .tower-inspector :is(#tower-tools, #tower-tools-p2) {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin-top: 6px;
+}
+#hud .tower-inspector :is(#tower-tools, #tower-tools-p2) button {
+  padding: 7px 4px;
+  font-size: 8px;
+  line-height: 1.25;
+  min-height: 27px;
+}
+#hud .tower-inspector :is(#sell, #sell-p2) {
+  color: #e4c496;
+}
+#hud .tower-inspector .primary {
+  padding: 10px 8px;
+  min-height: 34px;
+}
+#hud .tower-inspector :is(#upgrade-preview, #upgrade-preview-p2) {
+  margin: 6px 0;
+  padding: 7px 0;
+}
+#hud .tower-inspector .tier-models {
+  height: 38px;
+  margin: 2px 0;
+}
+#hud .tower-inspector .tier-models canvas {
+  width: 35px;
+  height: 35px;
+}
+#hud .tower-inspector :is(#upgrade-preview, #upgrade-preview-p2) > small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 8px;
+  line-height: 1.4;
+}
+#hud .tower-inspector :is(#upgrade-preview, #upgrade-preview-p2) > b {
+  font-size: 9px;
+}
+#hud .tower-inspector .upgrade-comparison {
+  margin: 4px 0;
+}
+#hud .tower-inspector.compact {
+  padding: 10px;
+}
+#hud .tower-inspector.compact .inspect-title {
+  margin: 6px 0;
+  gap: 7px;
+}
+#hud .tower-inspector.compact .inspect-title canvas {
+  width: 35px;
+  height: 35px;
+}
+#hud .tower-inspector.compact .inspect-title h2 {
+  font-size: 16px;
+}
+#hud .tower-inspector.short :is(#inspect-desc, #inspect-desc-p2) {
+  -webkit-line-clamp: 2;
+}
+#hud .tower-inspector.short .tier-models,
+#hud .tower-inspector.short :is(#upgrade-preview, #upgrade-preview-p2) > small {
+  display: none;
+}
+#hud .tower-inspector.short .inspect-stats {
+  gap: 4px;
+  margin-bottom: 4px;
+}
+#hud .tower-inspector.short :is(#tower-tools, #tower-tools-p2) button {
+  min-height: 24px;
+  padding: 5px 3px;
+}
+#hud .tower-inspector .inspect-top > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#hud .tower-inspector.short .inspect-title {
+  margin: 4px 0;
   gap: 5px;
-  font: 10px monospace;
 }
-.fp-caption b {
-  font-size: 12px;
-  color: #e9ca92;
+#hud .tower-inspector.short .inspect-title canvas {
+  width: 28px;
+  height: 28px;
 }
-#fp-support {
-  line-height: 1.65;
-  max-width: 500px;
+#hud .tower-inspector.short .inspect-title h2 {
+  font-size: 14px;
+}
+#hud .tower-inspector.short .inspect-stats b {
+  font-size: 10px;
+}
+#hud .tower-inspector.short .primary {
+  min-height: 30px;
+  padding: 7px 6px;
+  line-height: 1.2;
+}
+#hud .tower-inspector.short .primary > span {
+  font-size: 8px;
 }
 
-#hud {
-  z-index: 2;
-}
-.screen {
-  z-index: 4;
-}
-#first-person-hud {
-  z-index: 1;
+@media (max-width: 760px) {
+  #hud.split-screen .tower-inspector {
+    width: 155px;
+  }
 }

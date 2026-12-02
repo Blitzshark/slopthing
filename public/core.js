@@ -131,6 +131,17 @@
       { c: 5, r: 9 },
     ),
   ];
+  const LEGACY_MAPS = [...MAPS];
+  for (let i = 0; i < MAPS.length; i++) {
+    const m = MAPS[i],
+      cells = m.paths[0].cells;
+    MAPS[i] = {
+      ...m,
+      paths: [m.paths[0]],
+      roads: new Set(cells.map((q) => q.c + "," + q.r)),
+    };
+  }
+  const CASH_MULTIPLIER = 1.5;
   const TOWERS = [
     {
       id: "scout",
@@ -670,15 +681,15 @@
   }
   const ROUTE_STYLES = [
     "Switchback",
-    "Circuit",
-    "Crossroads",
-    "Twin Loop",
+    "Valley Road",
+    "Ridgeline",
+    "Long Curve",
     "Terraces",
     "Canal Run",
-    "Spiral",
+    "Canyon Pass",
     "Stairway",
-    "Courtyards",
-    "Hairpin",
+    "Orchard Road",
+    "River Bend",
   ];
   const REGIONS = [
     "Highland",
@@ -706,7 +717,7 @@
         MAP_VARIANTS.length,
     );
   }
-  function generateMap(index, seed, layoutId = null) {
+  function oldGeneratedMap(index, seed, layoutId = null) {
     if (layoutId === null || layoutId === undefined)
       return legacyMap(index, seed);
     const layout = MAP_VARIANTS[clamp(layoutId | 0, 0, 119)],
@@ -907,6 +918,77 @@
     m.layoutName = layout.name;
     m.shape = ROUTE_STYLES[layout.style].toUpperCase();
     m.key = index + "-" + seed + "-layout-" + layout.id;
+    return m;
+  }
+  // One entrance, one exit, no repeated cells. Horizontal progress is monotonic.
+  function generateMap(index, seed, layoutId = null) {
+    const id =
+        layoutId == null
+          ? chooseLayout(seed, index)
+          : clamp(layoutId | 0, 0, 119),
+      layout = MAP_VARIANTS[id],
+      v = layout.region,
+      random = rng((seed + id * 39119 + index * 91193) >>> 0),
+      pick = (a, b) => a + Math.floor(random() * (b - a + 1)),
+      cols = 40 + index * 6 + (v % 3) * 2,
+      rows = 28 + index * 4 + Math.floor(v / 3) * 2,
+      center = Math.floor(rows / 2) + pick(-3, 3),
+      step = 3 + (v % 3),
+      patterns = [
+        [0, -1, 0],
+        [0, 1, 1],
+        [-1, 0, 1],
+        [1, 0, -1],
+        [-1, 0, 0, 1],
+        [1, 0, 0, -1],
+        [0, -1, 0, 1],
+        [-1, 0, 1, 1],
+        [1, 1, 0, -1],
+        [0, 1, 0, -1],
+      ],
+      levels = patterns[layout.style],
+      flip = random() < 0.5 ? -1 : 1,
+      laneRows = levels.map((n) =>
+        clamp(center + n * step * flip, 3, rows - 4),
+      ),
+      entryRow = 3 + v,
+      entryX = 3 + layout.style;
+    if (laneRows[0] === entryRow)
+      for (let i = 0; i < laneRows.length; i++)
+        laneRows[i] += entryRow < rows / 2 ? 2 : -2;
+    const points = [
+      [0, entryRow],
+      [entryX, entryRow],
+      [entryX, laneRows[0]],
+    ];
+    for (let i = 1; i < laneRows.length; i++) {
+      const x =
+        entryX +
+        Math.floor(((cols - entryX) * i) / laneRows.length) +
+        pick(-1, 1);
+      points.push([x, laneRows[i - 1]], [x, laneRows[i]]);
+    }
+    points.push([cols - 1, laneRows.at(-1)]);
+    const lakes = Array.from({ length: 3 + (v % 4) + index }, () => ({
+      c: pick(2, cols - 7),
+      r: pick(2, rows - 7),
+      w: pick(2, 4),
+      h: pick(2, 4),
+    }));
+    const m = map(
+      ["PINE RIDGE", "SPLIT QUARRY", "FROST FRONTIER"][index],
+      cols,
+      rows,
+      ["grass", "quarry", "snow"][index],
+      [points],
+      lakes,
+      { c: 4, r: clamp(laneRows[0] + 2, 1, rows - 2) },
+    );
+    m.seed = seed >>> 0;
+    m.layoutId = id;
+    m.layoutName = layout.name;
+    m.shape = ROUTE_STYLES[layout.style].toUpperCase();
+    m.key = index + "-" + seed + "-single-" + id;
     return m;
   }
   const BOSSES = [
@@ -1388,6 +1470,8 @@
           ? layoutId
           : null;
       this.speed = [1, 2, 3].includes(speed) ? speed : 1;
+      this.routeRevision = 2;
+      this.balanceRevision = 2;
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
@@ -2125,7 +2209,7 @@
                 ? 22000
                 : 80000 * Math.pow(1.16, this.wave - 20),
         hp =
-          (kind === "boss" ? bossHp * 0.88 : base * def.hp) *
+          (kind === "boss" ? bossHp * 0.264 : base * def.hp) *
           factor *
           (this.count === 2 ? 1.3 : 1) *
           MODES[this.mode].hp,
@@ -2152,9 +2236,7 @@
           def.speed *
           (this.difficulty === "veteran" ? 1.07 : 1) *
           MODES[this.mode].speed *
-          (this.procedural
-            ? Math.min(1.65, this.arena.paths[lane].total / (CELL * 80))
-            : 1),
+          1.1,
         slow: 1,
         slowUntil: 0,
         stunUntil: 0,
@@ -2165,7 +2247,7 @@
         jamAt: this.time + 7,
         hitAt: -10,
         dead: false,
-        reward: reward ? def.reward : 0,
+        reward: reward ? def.reward * CASH_MULTIPLIER : 0,
         bossType,
         phase: 1,
         jamTargets: [],
@@ -2226,7 +2308,7 @@
           source.lastSoulAt = this.time;
         }
         if (this.players[owner]) this.players[owner].kills++;
-        this.addCash(e.reward + (e.bounty || 0), owner, true);
+        this.addCash(e.reward + (e.bounty || 0) * CASH_MULTIPLIER, owner, true);
         if (e.leechUntil > this.time)
           this.baseHp = Math.min(this.baseMax, this.baseHp + 0.35);
         for (const t of this.towers)
@@ -2261,178 +2343,6 @@
       if (e.kind === "boss") factor = Math.max(0.75, factor);
       if (e.slowUntil <= this.time || factor < e.slow) e.slow = factor;
       e.slowUntil = Math.max(e.slowUntil, this.time + duration);
-    }
-    setFirstPerson(value) {
-      for (const p of this.players) {
-        if (value && !p.firstPerson) {
-          p.fpX = (p.c + 0.5) * CELL;
-          p.fpY = (p.r + 0.5) * CELL;
-          p.fpYaw = -Math.PI / 2;
-          p.fpPitch = -0.12;
-        }
-        p.firstPerson = !!value;
-        if (!value) p.controlledTower = null;
-      }
-    }
-    controlledBy(t) {
-      return this.players.find((p) => p.controlledTower === t.id);
-    }
-    controlledTower(id) {
-      return (
-        this.towers.find((t) => t.id === this.players[id]?.controlledTower) ||
-        null
-      );
-    }
-    lookFirstPerson(id, yaw, pitch) {
-      const p = this.players[id];
-      if (!p) return;
-      p.fpYaw = Math.atan2(
-        Math.sin((p.fpYaw || 0) + yaw),
-        Math.cos((p.fpYaw || 0) + yaw),
-      );
-      p.fpPitch = clamp((p.fpPitch || 0) + pitch, -0.85, 0.75);
-      const t = this.controlledTower(id);
-      if (t) t.angle = p.fpYaw;
-    }
-    moveFirstPerson(id, forward, right, dt) {
-      const p = this.players[id];
-      if (!p || this.controlledTower(id)) return;
-      const yaw = p.fpYaw || 0,
-        n = Math.max(1, Math.hypot(forward, right)),
-        speed = (CELL * 2.8 * dt) / n;
-      const x = clamp(
-          p.fpX + (Math.cos(yaw) * forward - Math.sin(yaw) * right) * speed,
-          CELL * 0.25,
-          this.arena.w - CELL * 0.25,
-        ),
-        y = clamp(
-          p.fpY + (Math.sin(yaw) * forward + Math.cos(yaw) * right) * speed,
-          CELL * 0.25,
-          this.arena.h - CELL * 0.25,
-        );
-      const legal = (x, y) =>
-        !(this._fpObstacles || []).some(
-          (o) => Math.hypot(o.x - x, o.y - y) < o.r + CELL * 0.15,
-        ) &&
-        !water(this.arena, Math.floor(x / CELL), Math.floor(y / CELL)) &&
-        !this.towers.some(
-          (t) =>
-            Math.hypot(t.x - x, t.y - y) < CELL * 0.38 &&
-            Math.hypot(t.x - x, t.y - y) <
-              Math.hypot(t.x - p.fpX, t.y - p.fpY) - 1e-6,
-        );
-      if (legal(x, p.fpY)) p.fpX = x;
-      if (legal(p.fpX, y)) p.fpY = y;
-      p.c = Math.floor(p.fpX / CELL);
-      p.r = Math.floor(p.fpY / CELL);
-    }
-    nearestTower(id) {
-      const p = this.players[id];
-      if (!p) return null;
-      return (
-        this.towers
-          .filter(
-            (t) =>
-              this.canControl(id, t) &&
-              Math.hypot(t.x - p.fpX, t.y - p.fpY) < CELL * 1.7,
-          )
-          .sort(
-            (a, b) =>
-              Math.hypot(a.x - p.fpX, a.y - p.fpY) -
-              Math.hypot(b.x - p.fpX, b.y - p.fpY),
-          )[0] || null
-      );
-    }
-    controlTower(id) {
-      const p = this.players[id];
-      if (!p) return { ok: false };
-      if (p.controlledTower) {
-        p.controlledTower = null;
-        return { ok: true };
-      }
-      const near = this.towers
-        .filter(
-          (t) =>
-            this.canControl(id, t) &&
-            !this.controlledBy(t) &&
-            !t.drillJourney &&
-            dist({ x: p.fpX, y: p.fpY }, t) < CELL * 1.7,
-        )
-        .sort(
-          (a, b) =>
-            dist({ x: p.fpX, y: p.fpY }, a) - dist({ x: p.fpX, y: p.fpY }, b),
-        )[0];
-      if (!near)
-        return { ok: false, reason: "Move close to a tower to control it." };
-      if (DEF[near.kind].passive)
-        return { ok: false, reason: "This tower works automatically." };
-      p.controlledTower = near.id;
-      p.fpYaw = near.angle;
-      p.fpPitch = -0.12;
-      return { ok: true };
-    }
-    enemyHeight(e) {
-      let height = e.air ? 3.05 : 0.55;
-      if (e.chasmPullUntil > this.time) {
-        const f = clamp(
-            (this.time - e.chasmGrabAt) / (e.chasmPullUntil - e.chasmGrabAt),
-            0,
-            1,
-          ),
-          heavy = e.kind === "boss" || e.miniboss,
-          up = heavy ? 0.18 : 0.75;
-        height +=
-          f < 0.25
-            ? (up * f) / 0.25
-            : f < 0.7
-              ? up
-              : up - ((f - 0.7) / 0.3) * (heavy ? up : up + 1.1);
-      }
-      return height;
-    }
-    manualFire(id) {
-      const p = this.players[id],
-        t = this.controlledTower(id);
-      if (!t || this.phase !== "playing" || t.stunUntil > this.time)
-        return false;
-      const s = this.stats(t),
-        yaw = p.fpYaw || 0,
-        pitch = p.fpPitch || 0;
-      const targets = this.targets(t, s)
-        .filter((e) => {
-          const a = Math.atan2(e.y - t.y, e.x - t.x),
-            delta = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)),
-            elev = Math.atan2(this.enemyHeight(e) - 1.35, dist(t, e) / CELL);
-          return (
-            Math.abs(delta) < 0.13 + Math.atan2(CELL * 0.22, dist(t, e)) &&
-            Math.abs(elev - pitch) < 0.19
-          );
-        })
-        .sort((a, b) => dist(a, t) - dist(b, t));
-      const e = targets[0];
-      t.angle = yaw;
-      t.manualTarget = e?.id;
-      t.manualFiringUntil = this.time + 0.1;
-      if (t.kind === "flame") return true;
-      if (t.fireAt > this.time || t.snipeLock || t.reapCutAt > this.time)
-        return false;
-      if (e || t.kind === "warden") this.fire(t, e || null);
-      else {
-        t.fireAt = this.time + Math.max(0.09, s.rate);
-        t.recoilUntil = this.time + 0.15;
-        if (t.kind === "reaper") t.swingStartAt = this.time;
-        this.emit("manualshot", {
-          x: t.x,
-          y: t.y,
-          x2: t.x + Math.cos(yaw) * s.range,
-          y2: t.y + Math.sin(yaw) * s.range,
-          kind: t.kind,
-          pitch,
-          sourceId: t.id,
-          color: DEF[t.kind].color,
-        });
-      }
-      return true;
     }
     detectsHidden(t) {
       const level = HIDDEN_LEVELS[t.kind];
@@ -3337,12 +3247,7 @@
         t.drillSurfaceAt = this.time;
         t.fireAt = this.time + 0.12;
       }
-      if (
-        this.phase !== "playing" ||
-        t.level < 3 ||
-        t.stunUntil > this.time ||
-        this.controlledBy(t)
-      )
+      if (this.phase !== "playing" || t.level < 3 || t.stunUntil > this.time)
         return;
       t.drillMoveAt ??= this.time + 10;
       if (t.drillMoveAt > this.time) return;
@@ -3365,24 +3270,13 @@
     updateFlamethrower(t, dt) {
       t.streaming = false;
       if (t.stunUntil > this.time) return;
-      const s = this.stats(t),
-        controller = this.controlledBy(t);
-      if (controller && !(t.manualFiringUntil > this.time)) return;
+      const s = this.stats(t);
       let e = this.enemies.find(
         (e) =>
-          e.id === (controller ? t.manualTarget : t.target) &&
-          this.visibleTo(e, s) &&
-          dist(e, t) < s.range,
+          e.id === t.target && this.visibleTo(e, s) && dist(e, t) < s.range,
       );
       if (!e || !(t.flameAcquireAt > this.time)) {
-        e = controller
-          ? this.enemies.find(
-              (e) =>
-                e.id === t.manualTarget &&
-                this.visibleTo(e, s) &&
-                dist(t, e) < s.range,
-            )
-          : this.targets(t, s)[0];
+        e = this.targets(t, s)[0];
         t.target = e?.id;
         t.flameAcquireAt = this.time + 0.12;
       }
@@ -4050,7 +3944,8 @@
           form: "clock",
         });
       } else if (d.family === "support") {
-        if (d.trait === "discount") this.addCash(100 * t.level, t.owner);
+        if (d.trait === "discount")
+          this.addCash(100 * t.level * CASH_MULTIPLIER, t.owner);
         if (d.trait === "cleanse")
           this.baseHp = Math.min(this.baseMax, this.baseHp + 12);
         for (const q of this.towers)
@@ -4069,8 +3964,13 @@
             r: CELL * 2.2,
           });
         else if (d.trait === "forge")
-          for (const p of this.players) this.addCash(100 * t.level, p.id);
-        else this.addCash(Math.round(d.price * 0.6 * t.level), t.owner);
+          for (const p of this.players)
+            this.addCash(100 * t.level * CASH_MULTIPLIER, p.id);
+        else
+          this.addCash(
+            Math.round(d.price * 0.6 * t.level) * CASH_MULTIPLIER,
+            t.owner,
+          );
       } else if (d.family === "traps") {
         for (let i = 0; i < Math.min(8, targets.length + 3); i++) {
           const q = targets[i % targets.length],
@@ -4187,11 +4087,11 @@
       this.emit("ability", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       return { ok: true };
     }
-    fire(t, manualTarget = null) {
+    fire(t) {
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
       const s = this.stats(t),
-        targets = manualTarget ? [manualTarget] : this.targets(t, s);
+        targets = this.targets(t, s);
       if (t.kind === "warden" && !targets.length) {
         const enemy = this.enemies.find((e) => !e.dead);
         if (enemy) targets.push(enemy);
@@ -4301,9 +4201,13 @@
       if (t.kind === "scout" || t.kind === "tesla")
         t.activeUntil = this.time + 6;
       else if (t.kind === "farm") {
-        this.addCash(90 * t.level, t.owner);
+        this.addCash(90 * t.level * CASH_MULTIPLIER, t.owner);
         t.lastHarvest = this.wave;
-        this.emit("cash", { x: t.x, y: t.y, value: 90 * t.level });
+        this.emit("cash", {
+          x: t.x,
+          y: t.y,
+          value: 90 * t.level * CASH_MULTIPLIER,
+        });
       } else if (t.kind === "beacon") {
         for (const q of this.towers)
           if (dist(t, q) < s.range) q.rallyUntil = this.time + 6;
@@ -4674,7 +4578,7 @@
     income(t) {
       const d = DEF[t.kind];
       if (t.kind === "farm")
-        return Math.round(55 * Math.pow(1.75, t.level - 1));
+        return Math.round(55 * Math.pow(1.75, t.level - 1)) * CASH_MULTIPLIER;
       if (d.family !== "industry" || d.trait === "bounty") return 0;
       let amount = d.price * 0.19 * LEVELS[t.level].damage;
       if (d.trait === "interest")
@@ -4683,7 +4587,7 @@
           this.balance(t.owner) * 0.055 + amount * 0.45,
         );
       if (d.trait === "mint") amount *= 1 + Math.min(1, this.wave * 0.035);
-      return Math.round(amount * (t.dividend ? 2 : 1));
+      return Math.round(amount * (t.dividend ? 2 : 1)) * CASH_MULTIPLIER;
     }
     finishWave() {
       this.airstrikes = [];
@@ -4693,7 +4597,9 @@
         t.reapCutAt = 0;
         t.snipeLock = null;
       }
-      const bonus = Math.round((85 + this.wave * 9) * MODES[this.mode].income);
+      const bonus =
+        Math.round((85 + this.wave * 9) * MODES[this.mode].income) *
+        CASH_MULTIPLIER;
       for (const p of this.players) this.addCash(bonus, p.id);
       let income = 0;
       for (const t of this.towers) {
@@ -4748,15 +4654,6 @@
           this.updateReaper(t);
       }
       for (const p of this.players) {
-        if (p.firstPerson) {
-          p.x = p.fpX;
-          p.y = p.fpY;
-          p.px = p.x;
-          p.py = p.y;
-          if (p.controlledTower && !this.controlledTower(p.id))
-            p.controlledTower = null;
-          continue;
-        }
         p.px = p.x;
         p.py = p.y;
         p.x += ((p.c + 0.5) * CELL - p.x) * (1 - Math.exp(-22 * dt));
@@ -4805,7 +4702,6 @@
       for (const t of this.towers)
         if (
           t.kind !== "flame" &&
-          !this.controlledBy(t) &&
           !DEF[t.kind].passive &&
           t.stunUntil <= this.time &&
           t.fireAt <= this.time &&
@@ -5160,6 +5056,99 @@
         if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
           g[key] = d[key];
       g.speed = [1, 2, 3].includes(g.speed) ? g.speed : 1;
+      for (const p of g.players) {
+        if (p.firstPerson || Number.isFinite(p.fpX)) {
+          p.x = p.px = (p.c + 0.5) * CELL;
+          p.y = p.py = (p.r + 0.5) * CELL;
+        }
+        for (const field of [
+          "firstPerson",
+          "fpX",
+          "fpY",
+          "fpYaw",
+          "fpPitch",
+          "controlledTower",
+        ])
+          delete p[field];
+      }
+      for (const t of g.towers) {
+        delete t.manualTarget;
+        delete t.manualFiringUntil;
+      }
+      if (d.routeRevision !== 2) {
+        const oldMap = g.procedural
+          ? oldGeneratedMap(g.map, g.seed, g.layoutId)
+          : LEGACY_MAPS[g.map];
+        const remap = (actor) => {
+          if (!actor || !Number.isFinite(actor.progress)) return;
+          const oldPath = oldMap.paths[actor.lane || 0] || oldMap.paths[0];
+          actor.progress =
+            clamp(actor.progress / oldPath.total, 0, 1) *
+            g.arena.paths[0].total;
+          actor.lane = 0;
+          const at = position(g.arena, 0, actor.progress);
+          actor.x = actor.px = at.x;
+          actor.y = actor.py = at.y;
+          actor.angle = at.angle;
+        };
+        for (const actor of [
+          ...g.enemies,
+          ...g.devices,
+          ...g.bearTraps,
+          ...g.chasms,
+        ])
+          remap(actor);
+        for (const t of g.towers) {
+          if (t.reapSite) remap(t.reapSite);
+          if (t.magicHat) remap(t.magicHat);
+          t.drillJourney = null;
+          let c = Number.isInteger(t.c) ? t.c : Math.floor(t.x / CELL),
+            r = Number.isInteger(t.r) ? t.r : Math.floor(t.y / CELL);
+          const legal = (c, r) =>
+            c >= 0 &&
+            r >= 0 &&
+            c < g.arena.cols &&
+            r < g.arena.rows &&
+            !g.arena.roads.has(c + "," + r) &&
+            !water(g.arena, c, r) &&
+            !g.towers.some((q) => q !== t && q.c === c && q.r === r);
+          if (!legal(c, r)) {
+            const sites = [];
+            for (let y = 0; y < g.arena.rows; y++)
+              for (let x = 0; x < g.arena.cols; x++)
+                if (legal(x, y))
+                  sites.push({ c: x, r: y, d: Math.hypot(x - c, y - r) });
+            const site = sites.sort((a, b) => a.d - b.d)[0];
+            if (site) {
+              c = site.c;
+              r = site.r;
+            }
+          }
+          t.c = c;
+          t.r = r;
+          t.x = (c + 0.5) * CELL;
+          t.y = (r + 0.5) * CELL;
+        }
+        g.routeRevision = 2;
+      }
+      if (d.balanceRevision !== 2) {
+        for (const e of g.enemies) {
+          if (e.kind === "boss") {
+            e.hp *= 0.3;
+            e.maxHp *= 0.3;
+            e.shield = (e.shield || 0) * 0.3;
+            e.maxShield = (e.maxShield || 0) * 0.3;
+          }
+          e.reward *= CASH_MULTIPLIER;
+          e.speed =
+            (40 + g.wave * 0.65) *
+            ENEMIES[e.kind].speed *
+            (g.difficulty === "veteran" ? 1.07 : 1) *
+            MODES[g.mode].speed *
+            1.1;
+        }
+        g.balanceRevision = 2;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -5188,6 +5177,7 @@
     }
   }
   const api = {
+    CASH_MULTIPLIER,
     CELL,
     DT,
     MAPS,

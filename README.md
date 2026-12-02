@@ -41,6 +41,8 @@ Subsequent updates to `main` publish automatically. Reload the game after deploy
 
 **Game speed:** use the **1× / 2× / 3×** buttons at the bottom left or **[ / ]** to slow down or speed up the simulation. Combat, enemy movement, waves, income timing and cooldowns accelerate together through the same fixed simulation steps. Builder movement, camera smoothing and sell-hold timing stay on real time. Pausing or changing tabs suspends the simulation at every speed. The selected speed is saved with the defense and remembered for new games.
 
+**Unlock every tower:** click **UNLOCK ALL TOWERS** in the lobby or press **U**. It unlocks all 16 base tower types for both local players, keeps the current five-slot loadouts, and saves the unlocks.
+
 Both builders move independently. Shared view follows both players. Enable **Split Screen** in the lobby or Settings, or press **V**, for two side-by-side cameras. Each camera follows its own builder at a steady zoom, with that player's loadout, upgrades and abilities on their side. The simulation, base and waves remain shared. **Tab** shows a full-map overview in each pane; releasing it returns to the player. The split-screen preference is remembered, and solo always uses one camera. Leaving the window pauses the game; returning resumes without a popup.
 
 ## Towers, money and unlocks
@@ -83,7 +85,7 @@ Every tower now has **six levels**, from Deployed to Mastery. Damage progresses 
 
 ## Maps and waves
 
-There are **120 additional named route templates** across ten architectures and twelve regions. Each new defense randomly selects its biome, template and seed at deployment; dimensions, terrain, entrances and winding routes vary. Architectures include circuits, terraces, canal runs, spirals, stairways, courtyards and hairpins. The three biomes start at: **Pine Ridge** (40 × 28), **Split Quarry** (46 × 32) and **Frost Frontier** (52 × 36), with new variants extending up to 56 × 42. Routes include switchbacks, loops, crossroads and double loops, with branching entrances on larger maps. There is no map picker or reroll control. Forests feature clustered groves and camp outposts, quarries have mining equipment and pipe stacks, and frozen sites have ice formations and research huts. Terrain shading, road shoulders and tire marks, shoreline detail, fortified base gates, lamplights, windblown particles and water ripples add depth. Scenery is now concentrated in sparse, spaced clusters, leaving clear road shoulders and open building ground. Large props have almost two grid cells between their centers. Less terrain speckling and smoother quarry ground reduce visual noise. Scenic props stay off roads, water and the deployment space, and clear beneath placed towers and builders. Terrain and prop images are cached and off-screen scenery is culled for both cameras. Roads stay continuous and buildable land is kept around the routes. Saving and continuing preserves the exact generated map and layout ID. Earlier version-3 saved defenses still use the original generator, so their routes are preserved.
+There are **120 additional named route templates** across ten architectures and twelve regions. Each new defense randomly selects its biome, template and seed at deployment; dimensions, terrain, entrances and winding routes vary. Architectures include terraces, canal runs, ridgelines, stairways and river bends. The three biomes start at: **Pine Ridge** (40 × 28), **Split Quarry** (46 × 32) and **Frost Frontier** (52 × 36), with new variants extending up to 56 × 42. Each map has one entrance and one exit connected by a shorter road, without loops, crossings or repeated cells. There is no map picker or reroll control. Forests feature clustered groves and camp outposts, quarries have mining equipment and pipe stacks, and frozen sites have ice formations and research huts. Terrain shading, road shoulders and tire marks, shoreline detail, fortified base gates, lamplights, windblown particles and water ripples add depth. Scenery is now concentrated in sparse, spaced clusters, leaving clear road shoulders and open building ground. Large props have almost two grid cells between their centers. Less terrain speckling and smoother quarry ground reduce visual noise. Scenic props stay off roads, water and the deployment space, and clear beneath placed towers and builders. Terrain and prop images are cached and off-screen scenery is culled for both cameras. Roads stay continuous and buildable land is kept around the routes. Saving and continuing preserves the exact generated map and layout ID. Older saved defenses migrate to the single-route layout while retaining money, upgrades and normalized enemy progress.
 
 Choose a game mode as well as Relaxed, Standard or Veteran difficulty:
 
@@ -104,25 +106,9 @@ Boss health is 12% lower across wave milestones. Their projectile volleys, major
 
 Runs save locally when paused, between waves, when leaving the page, and through **Save & Return to Menu**. Continue restores the map, towers, wallets, enemies, projectiles and cooldowns. Coins and each player's equipped loadout are also saved. Browser storage must be available for saving; gameplay itself does not require storage.
 
-## Optional 3D first-person mode
-
-Enable **Settings → 3D first-person view**. Walk around the same battlefield, approach a tower and use interact to control or leave it. A controlled tower fires only when you shoot; other towers and tower passives continue normally. Real range, detection, upgrades, damage and cooldowns still apply. Farm works automatically. Camera FOV stays fixed, with no walking shake. With two players, 3D uses split screen automatically. Hold **Tab** for the original map view; guided airstrikes use the tactical view.
-
-| Action                                    | Player 1    | Player 2                                          |
-| ----------------------------------------- | ----------- | ------------------------------------------------- |
-| Walk                                      | WASD        | Arrows                                            |
-| Turn / look up and down                   | J/L and I/K | Home/End and Page Up/Down (or Numpad 4/6 and 8/2) |
-| Control / leave a nearby tower            | E           | Enter                                             |
-| Shoot / start next wave                   | Space       | Delete / Numpad 0                                 |
-| Build the selected tower ahead            | B           | Insert                                            |
-| Upgrade / use ability                     | R / F       | Right Shift / /                                   |
-| Hold to sell a nearby or controlled tower | X           | Backspace                                         |
-
-Solo players may click the 3D scene for optional mouse look and left-click firing. Both players can play entirely with the keyboard. The mode includes lit 3D terrain, tower and enemy models, moving aircraft and reinforcements, weapon views, particles, traps and chasm effects. **Fewer effects** disables 3D shadows and reduces particles. Mode preferences, builder positions, aim and tower control are saved. If WebGL 2 is unavailable, the game returns to 2D.
-
 ## Assets
 
-The game uses downloaded **Kenney CC0** sprites from Tower Defense (Top-down) and Topdown Shooter, plus RPG Audio and UI Audio sounds. Licenses and pinned source information are in `public/assets/`; credits are also available inside the standalone game. The gameplay, maps, interface and effects are original. The optional 3D renderer bundles Three.js 0.170.0 locally under the MIT license; its full license is included in the credits and `public/assets/licenses/THREE-LICENSE.txt`. No CDN or runtime downloads are used.
+The game uses downloaded **Kenney CC0** sprites from Tower Defense (Top-down) and Topdown Shooter, plus RPG Audio and UI Audio sounds. Licenses and pinned source information are in `public/assets/`; credits are also available inside the standalone game. The gameplay, maps, interface and effects are original. No CDN or runtime downloads are used.
 
 ## Optional development
 
@@ -135,3 +121,11 @@ npm run build   # regenerate PLAY.html after editing public/
 ```
 
 There are no runtime npm dependencies. The optional server binds to localhost and serves static files. All gameplay runs in the browser; there is no online server or network multiplayer. Editable sources are in `public/`, and `scripts/build.cjs` embeds the code, styles, images and sounds into `PLAY.html`.
+
+## Version 4.13 balance and controls
+
+3D mode has been removed. Combat is fully 2D, including continued saves from version 4.12. Bosses have **70% less HP** and enemies move **10% faster**. Kill rewards, wave cash and tower income pay **1.5×** their previous amounts; starting cash, armory coins and selling refunds are unchanged.
+
+New maps have a single route with no repeated cells or laps. The randomized layouts still have three biomes and 120 route variations. Existing defenses are moved onto the new road while retaining wave progress, money and tower upgrades. Towers affected by the road move to the nearest legal tile.
+
+The inspector keeps upgrade, targeting and sell actions in a fixed footer. Descriptions and next-tier models adapt to the available space, with full descriptions in the almanac. **P1 holds X to sell; P2 holds Backspace.** Both keys are written on the corresponding sell buttons and lobby controls.

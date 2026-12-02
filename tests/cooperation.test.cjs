@@ -71,7 +71,13 @@ test("all 120 new route templates are distinct, deterministic, connected and in 
       assert.equal(m.layoutId, id);
       assert.deepEqual(m.paths, generateMap(biome, 923, id).paths);
       for (const path of m.paths) {
-        assert.ok(path.total > CELL * 50);
+        assert.equal(m.paths.length, 1);
+        assert.ok(path.total >= CELL * (m.cols - 1));
+        assert.ok(path.total <= CELL * (m.cols + m.rows * 1.2));
+        assert.equal(
+          new Set(path.cells.map((q) => q.c + "," + q.r)).size,
+          path.cells.length,
+        );
         for (let i = 0; i < path.cells.length; i++) {
           const p = path.cells[i];
           assert.ok(p.c >= 0 && p.c < m.cols && p.r >= 0 && p.r < m.rows);
@@ -104,7 +110,7 @@ test("all 120 new route templates are distinct, deterministic, connected and in 
   );
   assert.equal(selected.size, 120);
 });
-test("new layout IDs and speed restore exactly while older saves keep their original routes", () => {
+test("layout IDs and speed restore exactly, including saves without layout metadata", () => {
   const g = new Game({
     seed: 11,
     map: 1,

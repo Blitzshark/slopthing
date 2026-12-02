@@ -8,7 +8,7 @@ function tick(preview, seconds) {
     events.push(...preview.advance(DT));
   return events;
 }
-test("enemy rewards are doubled, split evenly and still exclude summoned enemies", () => {
+test("enemy rewards include the new 1.5x multiplier, split evenly and still exclude summoned enemies", () => {
   assert.equal(ENEMIES.crawler.reward, 20);
   assert.equal(ENEMIES.armored.reward, 40);
   assert.equal(ENEMIES.boss.reward, 360);
@@ -19,21 +19,21 @@ test("enemy rewards are doubled, split evenly and still exclude summoned enemies
   g.hit(e, 1e6, 0);
   assert.deepEqual(
     g.players.map((p) => p.cash),
-    before.map((v) => v + 10),
+    before.map((v) => v + 15),
   );
   const summon = g.spawn("air", 0, 0, false);
   g.hit(summon, 1e6, 0);
   assert.deepEqual(
     g.players.map((p) => p.cash),
-    before.map((v) => v + 10),
+    before.map((v) => v + 15),
   );
   g.hit(e, 1e6, 0);
   assert.deepEqual(
     g.players.map((p) => p.cash),
-    before.map((v) => v + 10),
+    before.map((v) => v + 15),
   );
 });
-test("boss HP is reduced 12 percent across milestones and Sniper fires slower at all tiers", () => {
+test("boss HP is reduced 70 percent from version 4.12 across milestones and Sniper fires slower at all tiers", () => {
   for (const [wave, oldHp] of [
     [5, 1150],
     [10, 5700],
@@ -42,7 +42,7 @@ test("boss HP is reduced 12 percent across milestones and Sniper fires slower at
   ]) {
     const g = new Game({ count: 1 });
     g.wave = wave;
-    assert.equal(g.spawn("boss").maxHp, oldHp * 0.88);
+    assert.equal(g.spawn("boss").maxHp, oldHp * 0.264);
   }
   assert.equal(DEF.sniper.rate, 3.2);
   const p = new TowerPreview("sniper");

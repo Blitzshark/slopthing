@@ -1,3 +1,0 @@
-Three.js 0.170.0 is bundled locally for offline 3D rendering. MIT license: ../assets/licenses/THREE-LICENSE.txt. The bundle contains only the classes used by first-person.js and BufferGeometryUtils.mergeGeometries; no loaders or network access are included. No runtime package installation is needed.
-
-To regenerate the committed bundle, install three@0.170.0 and esbuild in a temporary tools directory, then bundle scripts/three-entry.mjs as an IIFE into public/vendor/three.min.js. esbuild supports NODE_PATH for resolving packages from that directory. The regular npm run build command uses the committed bundle and embeds it into PLAY.html.

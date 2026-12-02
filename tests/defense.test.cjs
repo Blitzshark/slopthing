@@ -47,7 +47,7 @@ test("each builder has five distinct slots, larger maps and independent grid mov
   assert.equal(g.players[0].c, p1 + 1);
   assert.equal(g.players[1].r, p2 + 1);
   assert.ok(MAPS[2].w > MAPS[1].w && MAPS[1].w > MAPS[0].w);
-  assert.equal(MAPS[1].paths.length, 2);
+  assert.ok(MAPS.every((m) => m.paths.length === 1));
 });
 test("roads, water, occupied tiles and unaffordable builds cannot receive towers", () => {
   const g = new Game({ count: 1 });
@@ -83,9 +83,9 @@ test("shared cash is one pool while separate wallets preserve ownership and spli
   g.hit(e, 999, 0);
   assert.equal(
     g.balance(0),
-    500 - DEF.scout.price + ENEMIES.crawler.reward / 2,
+    500 - DEF.scout.price + (ENEMIES.crawler.reward * 1.5) / 2,
   );
-  assert.equal(g.balance(1), 500 + ENEMIES.crawler.reward / 2);
+  assert.equal(g.balance(1), 500 + (ENEMIES.crawler.reward * 1.5) / 2);
 });
 test("upgrades increase real damage, rate and range, stop at level six and sell for 70%", () => {
   const [g, t] = fixture();
@@ -116,8 +116,8 @@ test("farms are capped and generate owner or shared income at wave end", () => {
     other = g.balance(1);
   g.wave = 1;
   g.finishWave();
-  assert.equal(g.balance(0), before + 94 + 165);
-  assert.equal(g.balance(1), other + 94);
+  assert.equal(g.balance(0), before + (94 + 165) * 1.5);
+  assert.equal(g.balance(1), other + 94 * 1.5);
   assert.ok(g.events.some((e) => e.type === "clear" && e.coins > 0));
 });
 test("no wave can start without an attacking tower and plans introduce harder enemies", () => {
@@ -157,12 +157,12 @@ test("scout bullets travel and deal damage on impact rather than firing through 
   advance(g, 0.5);
   assert.ok(e.hp < hp);
 });
-test("first and last priorities compare distance to the base across different routes", () => {
+test("first and last priorities compare progress on the single route", () => {
   const g = new Game({ map: 1 });
   fight(g);
   const t = { kind: "scout", x: 0, y: 0, priority: "first" };
   const a = g.spawn("crawler", 0, MAPS[1].paths[0].total - 200);
-  const b = g.spawn("crawler", 1, MAPS[1].paths[1].total - 400);
+  const b = g.spawn("crawler", 0, MAPS[1].paths[0].total - 400);
   assert.equal(g.targets(t, { air: true, range: 1e6 })[0], a);
   t.priority = "last";
   assert.equal(g.targets(t, { air: true, range: 1e6 })[0], b);

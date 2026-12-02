@@ -186,7 +186,7 @@
       <div class="armory-wrap">
         <div class="armory-header">
           <div>
-            <span class="eyebrow">TOWER ARMORY</span>
+            <span class="eyebrow">TOWER ARMORY · ALMANAC</span>
             <h2>Choose your five.</h2>
           </div>
           <button id="armory-close" class="close" aria-label="Close armory">
@@ -204,7 +204,8 @@
         <div class="armory-key-guide">
           <kbd>WASD / ARROWS</kbd> Browse <kbd>E / ENTER</kbd> Buy / equip
           <kbd>1–5</kbd> P1 slot <kbd>6–0</kbd> P2 slot <kbd>Q</kbd> Player
-          <kbd>/</kbd> Search <kbd>ESC</kbd> Back
+          <kbd>/</kbd> Search <kbd>Z / X</kbd> Preview tier <kbd>P</kbd> Preview
+          pause <kbd>ESC</kbd> Back
         </div>
         <div id="loadout-slots"></div>
         <p class="small-copy" id="replace-hint">
@@ -232,7 +233,37 @@
           <label><input id="owned-filter" type="checkbox" /> OWNED ONLY</label>
         </div>
         <p id="catalog-count" class="small-copy"></p>
-        <div id="tower-catalog"></div>
+        <div class="almanac-layout">
+          <aside id="tower-preview" aria-label="Tower almanac test range">
+            <header>
+              <span class="eyebrow">LIVE TEST RANGE</span
+              ><b id="preview-name">Scout</b
+              ><small id="preview-tier">LEVEL 1</small>
+            </header>
+            <canvas
+              id="preview-canvas"
+              width="680"
+              height="260"
+              aria-label="Selected tower fighting training targets"
+            ></canvas>
+            <div id="preview-stats"></div>
+            <p id="preview-mechanic"></p>
+            <div class="preview-controls">
+              <button id="preview-down"><kbd>Z</kbd> DOWNGRADE</button
+              ><button id="preview-up"><kbd>X</kbd> UPGRADE</button>
+            </div>
+            <div class="preview-secondary">
+              <button id="preview-pause"><kbd>P</kbd> PAUSE</button
+              ><button id="preview-reset">RESTART</button
+              ><span id="preview-meter">0 DAMAGE</span>
+            </div>
+            <small class="preview-note" id="preview-note"
+              >500 HP targets · Free test upgrades · Loadout starts at level
+              1.</small
+            >
+          </aside>
+          <div id="tower-catalog"></div>
+        </div>
       </div>
     </section>
     <section id="pause" class="screen overlay" hidden>
@@ -329,7 +360,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.4</span>
+        <span class="version">GRID DEFENSE · 4.5</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -338,6 +369,7 @@
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="art.js"></script>
+    <script defer src="almanac.js"></script>
     <script defer src="game.js"></script>
   </body>
 </html>

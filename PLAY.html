@@ -2469,6 +2469,168 @@ h1 {
   justify-content: space-between;
   align-items: center;
 }
+/* One shared live preview, using the selected card's real combat rules. */
+.almanac-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  align-items: start;
+}
+.almanac-layout #tower-catalog {
+  grid-column: 1;
+  grid-row: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#tower-preview {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 65px;
+  border: 1px solid #75929366;
+  border-radius: 8px;
+  background: #19343e;
+  overflow: hidden;
+}
+#tower-preview > header {
+  padding: 14px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#preview-name {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+#preview-tier {
+  font-size: 9px;
+  color: #dec697;
+  line-height: 1.5;
+}
+#preview-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-top: 1px solid #69838344;
+  border-bottom: 1px solid #69838344;
+}
+#preview-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 13px 14px;
+}
+#preview-stats > span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#preview-stats small {
+  font-size: 7px;
+  color: #95aeb3;
+  letter-spacing: 0.05em;
+}
+#preview-stats b {
+  font-size: 13px;
+  color: #dce5cd;
+  font-variant-numeric: tabular-nums;
+}
+#preview-mechanic {
+  font-size: 10px;
+  color: #b3c6c4;
+  line-height: 1.6;
+  margin: 0;
+  padding: 0 14px 13px;
+  min-height: 47px;
+}
+.preview-controls,
+.preview-secondary {
+  display: flex;
+  gap: 6px;
+  padding: 0 12px 10px;
+  align-items: center;
+}
+.preview-controls button {
+  flex: 1;
+  padding: 9px 5px;
+  font-size: 8px;
+  letter-spacing: 0.025em;
+}
+.preview-controls button:last-child {
+  background: #dcb67e;
+  color: #263b40;
+  border-color: #dcb67e;
+}
+.preview-secondary {
+  flex-wrap: wrap;
+}
+.preview-secondary button {
+  font-size: 7px;
+  padding: 6px;
+}
+#preview-meter {
+  font-size: 8px;
+  color: #a7c5bc;
+  margin-left: auto;
+}
+.preview-note {
+  font-size: 9px;
+  line-height: 1.6;
+  display: block;
+  padding: 0 14px 13px;
+  color: #8fa7ad;
+}
+@media (max-width: 1000px) {
+  .almanac-layout {
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 12px;
+  }
+  .almanac-layout #tower-catalog {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 660px) {
+  .almanac-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  #tower-preview {
+    position: relative;
+    top: auto;
+    width: 100%;
+  }
+  .almanac-layout #tower-catalog {
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+  #preview-canvas {
+    max-height: 180px;
+  }
+  #preview-name {
+    font-size: 17px;
+  }
+}
+@media (min-width: 1001px) {
+  #armory :is(#loadout-slots, #replace-hint, .catalog-filters, #catalog-count) {
+    width: calc(100% - 338px);
+  }
+  .catalog-filters select {
+    max-width: 135px;
+  }
+  .catalog-filters input[type="search"] {
+    min-width: 180px;
+  }
+}
+@media (min-width: 661px) and (max-width: 1000px) {
+  #armory :is(#loadout-slots, #replace-hint, .catalog-filters, #catalog-count) {
+    width: calc(100% - 282px);
+  }
+  #tower-preview {
+    top: 112px;
+  }
+  .catalog-filters input[type="search"] {
+    min-width: 100%;
+  }
+}
 </style>
   </head>
   <body>
@@ -2650,7 +2812,7 @@ h1 {
       <div class="armory-wrap">
         <div class="armory-header">
           <div>
-            <span class="eyebrow">TOWER ARMORY</span>
+            <span class="eyebrow">TOWER ARMORY · ALMANAC</span>
             <h2>Choose your five.</h2>
           </div>
           <button id="armory-close" class="close" aria-label="Close armory">
@@ -2668,7 +2830,8 @@ h1 {
         <div class="armory-key-guide">
           <kbd>WASD / ARROWS</kbd> Browse <kbd>E / ENTER</kbd> Buy / equip
           <kbd>1–5</kbd> P1 slot <kbd>6–0</kbd> P2 slot <kbd>Q</kbd> Player
-          <kbd>/</kbd> Search <kbd>ESC</kbd> Back
+          <kbd>/</kbd> Search <kbd>Z / X</kbd> Preview tier <kbd>P</kbd> Preview
+          pause <kbd>ESC</kbd> Back
         </div>
         <div id="loadout-slots"></div>
         <p class="small-copy" id="replace-hint">
@@ -2696,7 +2859,37 @@ h1 {
           <label><input id="owned-filter" type="checkbox" /> OWNED ONLY</label>
         </div>
         <p id="catalog-count" class="small-copy"></p>
-        <div id="tower-catalog"></div>
+        <div class="almanac-layout">
+          <aside id="tower-preview" aria-label="Tower almanac test range">
+            <header>
+              <span class="eyebrow">LIVE TEST RANGE</span
+              ><b id="preview-name">Scout</b
+              ><small id="preview-tier">LEVEL 1</small>
+            </header>
+            <canvas
+              id="preview-canvas"
+              width="680"
+              height="260"
+              aria-label="Selected tower fighting training targets"
+            ></canvas>
+            <div id="preview-stats"></div>
+            <p id="preview-mechanic"></p>
+            <div class="preview-controls">
+              <button id="preview-down"><kbd>Z</kbd> DOWNGRADE</button
+              ><button id="preview-up"><kbd>X</kbd> UPGRADE</button>
+            </div>
+            <div class="preview-secondary">
+              <button id="preview-pause"><kbd>P</kbd> PAUSE</button
+              ><button id="preview-reset">RESTART</button
+              ><span id="preview-meter">0 DAMAGE</span>
+            </div>
+            <small class="preview-note" id="preview-note"
+              >500 HP targets · Free test upgrades · Loadout starts at level
+              1.</small
+            >
+          </aside>
+          <div id="tower-catalog"></div>
+        </div>
       </div>
     </section>
     <section id="pause" class="screen overlay" hidden>
@@ -2793,7 +2986,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.4</span>
+        <span class="version">GRID DEFENSE · 4.5</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -3590,7 +3783,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       price: 425,
       unlock: 100,
       damage: 70,
-      rate: 2.3,
+      rate: 3.2,
       range: 6.4,
       air: true,
       color: "#aab7cf",
@@ -4134,7 +4327,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 1,
       armor: 0,
       leak: 1,
-      reward: 10,
+      reward: 20,
       sprite: "tdTank",
       color: "#84b899",
     },
@@ -4144,7 +4337,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 1.8,
       armor: 0,
       leak: 1,
-      reward: 11,
+      reward: 22,
       sprite: "tdRunner",
       color: "#dcaf75",
     },
@@ -4154,7 +4347,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 0.68,
       armor: 0.4,
       leak: 3,
-      reward: 20,
+      reward: 40,
       sprite: "tdArmor",
       color: "#a7b9c3",
     },
@@ -4164,7 +4357,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 0.82,
       armor: 0.1,
       leak: 2,
-      reward: 18,
+      reward: 36,
       sprite: "tdSplitter",
       color: "#8dc4e5",
     },
@@ -4174,7 +4367,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 0.9,
       armor: 0,
       leak: 2,
-      reward: 19,
+      reward: 38,
       sprite: "tdTank",
       color: "#a4d5a1",
     },
@@ -4184,7 +4377,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 0.85,
       armor: 0,
       leak: 2,
-      reward: 19,
+      reward: 38,
       sprite: "tdSplitter",
       color: "#cba2d9",
     },
@@ -4204,7 +4397,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 0.85,
       armor: 0.15,
       leak: 2,
-      reward: 23,
+      reward: 46,
       sprite: "tdArmor",
       color: "#e3a588",
     },
@@ -4214,7 +4407,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 1.35,
       armor: 0,
       leak: 2,
-      reward: 16,
+      reward: 32,
       sprite: "tdPlane",
       color: "#9dd3c7",
     },
@@ -4224,7 +4417,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       speed: 0.58,
       armor: 0.2,
       leak: 20,
-      reward: 180,
+      reward: 360,
       sprite: "tdArmor",
       color: "#e9ab7c",
     },
@@ -5183,7 +5376,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                 ? 22000
                 : 80000 * Math.pow(1.16, this.wave - 20),
         hp =
-          (kind === "boss" ? bossHp : base * def.hp) *
+          (kind === "boss" ? bossHp * 0.88 : base * def.hp) *
           factor *
           (this.count === 2 ? 1.3 : 1) *
           MODES[this.mode].hp,
@@ -6146,7 +6339,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + s.rate;
-      t.recoilUntil = this.time + 0.07;
+      t.recoilUntil = this.time + (t.kind === "mortar" ? 0.2 : 0.07);
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       if (t.kind === "tesla") {
         let current = e,
@@ -6418,7 +6611,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           .sort((a, b) => dist(a, e) - dist(b, e))
           .slice(0, e.phase === 2 ? 2 : 1);
         e.attackAt =
-          this.time + (targets.length ? (e.phase === 2 ? 10 : 13) : 2);
+          this.time + (targets.length ? (e.phase === 2 ? 11 : 14) : 2);
         if (targets.length) {
           e.attackWarnUntil = this.time + 1.1;
           e.attackTargets = targets.map((t) => t.id);
@@ -6534,7 +6727,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         e.skillTargets = [];
       }
       if (!e.skillWarnUntil && e.skillAt <= this.time) {
-        e.skillAt = this.time + (e.phase === 2 ? 13 : 16);
+        e.skillAt = this.time + (e.phase === 2 ? 14 : 17);
         e.skillWarnUntil = this.time + 1.3;
         e.skillRadius =
           CELL *
@@ -6608,7 +6801,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         e.jamAt <= this.time &&
         !(e.silencedUntil > this.time)
       ) {
-        e.jamAt = this.time + (e.kind === "boss" ? 9 : 8);
+        e.jamAt = this.time + (e.kind === "boss" ? 10 : 8);
         const nearby = this.towers
           .filter(
             (t) =>
@@ -7749,6 +7942,78 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     g.restore();
   }
+  function mortar(g, d, level, angle, recoil = 0) {
+    g.save();
+    g.rotate(angle + Math.PI / 2);
+    g.fillStyle = "#354b4e";
+    g.strokeStyle = "#a2b6ab";
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.ellipse(0, 14, 20, 13, 0, 0, TAU);
+    g.fill();
+    g.stroke();
+    // A planted base plate, two splayed bipod legs and one open steel tube.
+    g.strokeStyle = "#243a40";
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(-4, -8);
+    g.lineTo(-19, 21);
+    g.moveTo(4, -8);
+    g.lineTo(19, 21);
+    g.stroke();
+    g.strokeStyle = "#aab9aa";
+    g.lineWidth = 3;
+    g.stroke();
+    g.fillStyle = "#293f45";
+    g.fillRect(-23, 18, 11, 5);
+    g.fillRect(12, 18, 11, 5);
+    const width = level >= 4 ? 16 : level >= 2 ? 14 : 12,
+      len = level >= 6 ? 40 : level >= 3 ? 36 : 31;
+    g.translate(0, recoil * 4);
+    const steel = g.createLinearGradient(-width / 2, 0, width / 2, 0);
+    steel.addColorStop(0, "#31474e");
+    steel.addColorStop(0.35, "#a8bbb5");
+    steel.addColorStop(0.58, "#708b8b");
+    steel.addColorStop(1, "#253d45");
+    g.fillStyle = steel;
+    round(g, -width / 2, 9 - len, width, len, 4);
+    g.fill();
+    for (const y of [-9, 2]) {
+      g.fillStyle = "#344d52";
+      round(g, -width / 2 - 2, y, width + 4, 4, 1);
+      g.fill();
+    }
+    g.strokeStyle = "#c2d0ba";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(0, 9 - len, width / 2 + 1, 4, 0, 0, TAU);
+    g.stroke();
+    g.fillStyle = "#152b32";
+    g.beginPath();
+    g.ellipse(0, 9 - len, width / 2 - 1, 2.8, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = d.color;
+    g.fillRect(-width / 2, 7 - len, 3, 10);
+    if (level >= 3) {
+      g.strokeStyle = "#d3c497";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(9, -9);
+      g.lineTo(15, -9);
+      g.lineTo(15, -19);
+      g.stroke();
+      g.fillStyle = "#c5d4ba";
+      g.fillRect(12, -21, 6, 4);
+    }
+    if (level >= 5) {
+      g.fillStyle = "#809685";
+      round(g, -16, 6, 7, 12, 2);
+      g.fill();
+      g.fillStyle = "#d5cc9e";
+      g.fillRect(-15, 8, 5, 3);
+    }
+    g.restore();
+  }
   function icon(
     g,
     x,
@@ -7758,6 +8023,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     level = 1,
     angle = -Math.PI / 2,
     time = 0,
+    recoil = 0,
   ) {
     const d = DEF[kind];
     g.save();
@@ -7781,6 +8047,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
     if (d.family === "arsenal") arsenal(g, d, level, angle, time);
     else if (d.trait) specialist(g, d, level, angle, time);
+    else if (kind === "mortar") mortar(g, d, level, angle, recoil);
     else if (kind === "farm") {
       g.fillStyle = "#c9ac60";
       round(g, -16, -15, 32, 30, 3);
@@ -8586,7 +8853,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (cached.key !== key) {
           const c = cached.canvas.getContext("2d");
           c.clearRect(0, 0, 80, 80);
-          icon(c, 40, 40, t.kind, 43, t.level, t.angle, game.time);
+          icon(
+            c,
+            40,
+            40,
+            t.kind,
+            43,
+            t.level,
+            t.angle,
+            game.time,
+            clamp(((t.recoilUntil || 0) - game.time) / 0.2, 0, 1),
+          );
           cached.key = key;
         }
         g.drawImage(cached.canvas, t.x - 40, t.y - 40);
@@ -8605,7 +8882,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           }
           g.restore();
         }
-        if (t.recoilUntil > game.time) {
+        if (t.kind === "mortar" && t.recoilUntil > game.time) {
+          const f = 1 - clamp((t.recoilUntil - game.time) / 0.2, 0, 1);
+          g.save();
+          g.translate(
+            t.x + Math.cos(t.angle) * 30,
+            t.y + Math.sin(t.angle) * 30,
+          );
+          g.globalAlpha = (1 - f) * 0.5;
+          g.fillStyle = "#c9cbb0";
+          for (const side of [-1, 1]) {
+            g.beginPath();
+            g.arc(side * f * 10, -f * 10, 3 + f * 7, 0, TAU);
+            g.fill();
+          }
+          g.restore();
+        }
+        if (t.kind !== "mortar" && t.recoilUntil > game.time) {
           g.save();
           g.translate(t.x, t.y);
           g.rotate(t.angle);
@@ -9129,6 +9422,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.beginPath();
             g.arc(-3, -2, 1.8, 0, TAU);
             g.fill();
+          } else if (s.kind === "mortar") {
+            g.fillStyle = "#4d6259";
+            g.beginPath();
+            g.ellipse(1, 0, 10, 5, 0, 0, TAU);
+            g.fill();
+            g.fillStyle = "#c3c59f";
+            g.beginPath();
+            g.moveTo(11, 0);
+            g.lineTo(4, -4);
+            g.lineTo(4, 4);
+            g.closePath();
+            g.fill();
+            g.fillStyle = "#263d42";
+            g.fillRect(-13, -2, 6, 4);
+            g.fillRect(-14, -5, 3, 10);
+            g.fillStyle = "#e5d695";
+            g.fillRect(-1, -5, 3, 10);
           } else if (lob || s.kind === "cannon") {
             if (s.family === "orbit") {
               g.rotate(game.time * 9);
@@ -9497,6 +9807,135 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       };
     },
   };
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const core =
+      typeof module !== "undefined" && module.exports
+        ? require("./core.js")
+        : root.GridDefense,
+    { Game, CELL: C, DEF, STARTERS, clamp } = core;
+  // An isolated combat instance: no profiles, storage writes, rewards or real loadout changes.
+  class TowerPreview {
+    constructor(kind = "scout") {
+      this.select(kind);
+    }
+    select(kind) {
+      if (!Object.hasOwn(DEF, kind)) return false;
+      if (this.kind === kind) return false;
+      this.kind = kind;
+      this.level = 1;
+      this.restart();
+      return true;
+    }
+    setLevel(level) {
+      if (
+        !Number.isInteger(level) ||
+        level < 1 ||
+        level > 6 ||
+        level === this.level
+      )
+        return false;
+      this.level = level;
+      this.restart();
+      return true;
+    }
+    restart() {
+      const g = new Game({
+        count: 1,
+        seed: 518,
+        map: 0,
+        loadouts: [
+          [this.kind, ...STARTERS.filter((k) => k !== this.kind)].slice(0, 5),
+        ],
+      });
+      const cells = Array.from({ length: 17 }, (_, c) => ({ c, r: 3 }));
+      g.procedural = true;
+      g._arena = {
+        name: "TEST RANGE",
+        cols: 17,
+        rows: 6,
+        w: C * 17,
+        h: C * 6,
+        theme: "quarry",
+        water: [],
+        roads: new Set(cells.map((p) => p.c + "," + p.r)),
+        paths: [{ cells, total: C * 16 }],
+        start: { c: 5, r: 1 },
+      };
+      g.cash = 1e8;
+      g.setCursor(0, 5, 1);
+      this.tower = g.place(0).tower;
+      while (this.tower.level < this.level) g.upgrade(0, this.tower);
+      this.support = DEF[this.kind].passive;
+      if (
+        this.support &&
+        DEF[this.kind].family !== "industry" &&
+        this.kind !== "farm"
+      ) {
+        g.players[0].loadout[1] = "scout";
+        g.select(0, 1);
+        g.setCursor(0, 6, 1);
+        g.place(0);
+        g.select(0, 0);
+      }
+      g.phase = "playing";
+      g.wave = 12;
+      g.baseHp = g.baseMax = 1e9;
+      g.queue = ["crawler"];
+      g.nextSpawn = 1e9;
+      this.game = g;
+      this.nextEnemy = 1;
+      this.nextPayout = 6;
+      this.payouts = 0;
+      this.shotsFired = 0;
+      this.elapsed = 0;
+      for (const progress of [C * 2, C * 5, C * 8]) this.spawn(progress);
+      g.events = [];
+    }
+    spawn(progress = 0) {
+      const g = this.game;
+      if (g.enemies.length >= 10) return;
+      const e = g.spawn("crawler", 0, progress, false);
+      if (!e) return;
+      e.hp = e.maxHp = 500;
+      e.armor = 0;
+      e.shield = e.maxShield = 0;
+      e.speed = 38;
+      e.reward = 0;
+    }
+    advance(seconds) {
+      const g = this.game;
+      g.advance(clamp(seconds, 0, 0.08), () => {
+        if (g.time >= this.nextEnemy) {
+          this.spawn();
+          this.nextEnemy = g.time + 0.95;
+        }
+        if (g.time >= this.nextPayout) {
+          const payout = g.income(this.tower);
+          if (payout) {
+            this.payouts += payout;
+            g.addCash(payout);
+            g.emit("cash", { x: this.tower.x, y: this.tower.y, value: payout });
+          }
+          this.nextPayout = g.time + 6;
+        }
+      });
+      this.elapsed = g.time;
+      const events = g.events.splice(0);
+      this.shotsFired += events.filter(
+        (e) => e.type === "shot" && e.kind === this.kind,
+      ).length;
+      return events;
+    }
+    get stats() {
+      return this.game.stats(this.tower);
+    }
+  }
+  root.GridAlmanac = { TowerPreview };
+  if (typeof module !== "undefined" && module.exports)
+    module.exports = { TowerPreview };
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -9938,8 +10377,217 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           .catch(() => toast("Fullscreen is unavailable here."));
   $("credits-open").onclick = () => ($("credits").hidden = false);
   $("credits-close").onclick = () => ($("credits").hidden = true);
+  const towerPreview = new root.GridAlmanac.TowerPreview("scout"),
+    previewCanvas = $("preview-canvas"),
+    previewCtx = previewCanvas.getContext("2d"),
+    previewArt = root.GridArt.create(previewCtx);
+  let previewPaused = false,
+    previewEffects = [],
+    previewMeterAt = 0;
+  function layoutPreview() {
+    if ($("armory").hidden || $("tower-preview").hidden) return;
+    const shift =
+      innerWidth > 660
+        ? Math.min(
+            0,
+            $("loadout-slots").getBoundingClientRect().top -
+              $("tower-preview").parentElement.getBoundingClientRect().top,
+          )
+        : 0;
+    $("tower-preview").style.marginTop = shift + "px";
+  }
+  window.addEventListener("resize", layoutPreview);
+  function previewUi() {
+    const p = towerPreview,
+      g = p.game,
+      t = p.tower,
+      d = DEF[p.kind],
+      s = p.stats;
+    $("preview-name").textContent = d.name;
+    $("preview-tier").textContent =
+      "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
+    const income = g.income(t),
+      helper = g.towers.find((q) => q !== t),
+      values = income
+        ? [
+            ["PER WAVE", money(income)],
+            ["ROLE", "INCOME"],
+            ["RANGE", (s.range / C).toFixed(1)],
+          ]
+        : d.passive
+          ? [
+              ["ALLY DMG", helper ? Math.round(g.stats(helper).damage) : "—"],
+              [
+                "ALLY RATE",
+                helper ? g.stats(helper).rate.toFixed(2) + "s" : "—",
+              ],
+              ["RANGE", (s.range / C).toFixed(1)],
+            ]
+          : [
+              ["DAMAGE", Math.round(s.damage * 10) / 10],
+              ["INTERVAL", s.rate.toFixed(2) + "s"],
+              ["RANGE", (s.range / C).toFixed(1)],
+            ];
+    $("preview-stats").replaceChildren(
+      ...values.map(([label, value]) => {
+        const span = document.createElement("span"),
+          caption = document.createElement("small"),
+          b = document.createElement("b");
+        caption.textContent = label;
+        b.textContent = value;
+        span.append(caption, b);
+        return span;
+      }),
+    );
+    $("preview-mechanic").textContent =
+      p.level === 1 ? d.desc : g.upgradeNote({ ...t, level: p.level - 1 });
+    $("preview-down").disabled = p.level === 1;
+    $("preview-up").disabled = p.level === 6;
+    $("preview-pause").innerHTML =
+      "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
+    $("preview-note").textContent = income
+      ? "A test payout every 6s represents wave income. Free preview upgrades."
+      : d.passive
+        ? "Support shown beside a Scout. Free preview upgrades."
+        : "500 HP targets · Free test upgrades · Loadouts start at level 1.";
+  }
+  function previewTier(delta) {
+    if (towerPreview.setLevel(towerPreview.level + delta)) {
+      previewEffects = [];
+      previewUi();
+    }
+  }
+  $("preview-up").onclick = () => previewTier(1);
+  $("preview-down").onclick = () => previewTier(-1);
+  $("preview-reset").onclick = () => {
+    towerPreview.restart();
+    previewEffects = [];
+    previewUi();
+  };
+  $("preview-pause").onclick = () => {
+    previewPaused = !previewPaused;
+    previewUi();
+  };
+  function drawPreview(dt, now) {
+    const p = towerPreview,
+      g = p.game,
+      c = previewCtx,
+      w = previewCanvas.width,
+      h = previewCanvas.height;
+    if (!previewPaused && !suspended) {
+      for (const e of p.advance(dt))
+        if (
+          [
+            "beam",
+            "arc",
+            "blast",
+            "impact",
+            "flame",
+            "pulse",
+            "cash",
+            "signature",
+          ].includes(e.type)
+        )
+          previewEffects.push({ ...e, born: now });
+    }
+    previewEffects = previewEffects
+      .filter((e) => now - e.born < 300)
+      .slice(-60);
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = "#19343e";
+    c.fillRect(0, 0, w, h);
+    const scale = w / (C * 13);
+    c.save();
+    c.translate(w / 2 - p.tower.x * scale, 5);
+    c.scale(scale, scale);
+    c.strokeStyle = "#39535b55";
+    c.lineWidth = 1;
+    for (let x = 0; x < g.arena.w; x += C) {
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x, g.arena.h);
+      c.stroke();
+    }
+    for (let y = 0; y < g.arena.h; y += C) {
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(g.arena.w, y);
+      c.stroke();
+    }
+    c.fillStyle = "#718176";
+    c.fillRect(0, C * 3, g.arena.w, C);
+    c.fillStyle = "#8c998233";
+    c.fillRect(0, C * 3 + 5, g.arena.w, C - 10);
+    c.strokeStyle = "#d9d4b266";
+    c.lineWidth = 1.5;
+    c.setLineDash([9, 19]);
+    c.beginPath();
+    c.moveTo(0, C * 3.5);
+    c.lineTo(g.arena.w, C * 3.5);
+    c.stroke();
+    c.setLineDash([]);
+    c.globalAlpha = 0.25;
+    previewArt.range(p.tower, g);
+    c.globalAlpha = 1;
+    for (const t of g.towers) previewArt.tower(t, g);
+    for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
+    previewArt.shots(g);
+    previewArt.devices(g, g.frameAlpha);
+    for (const e of previewEffects) {
+      const f = (now - e.born) / 300;
+      c.save();
+      c.globalAlpha = 1 - f;
+      c.strokeStyle = e.color || "#cee2cd";
+      c.fillStyle = e.color || "#ead2a0";
+      c.lineWidth = e.type === "beam" ? 2.2 : 1.4;
+      if (e.type === "beam" || e.type === "arc") {
+        c.beginPath();
+        c.moveTo(e.x, e.y);
+        if (e.type === "arc")
+          c.lineTo((e.x + e.x2) / 2 + 6, (e.y + e.y2) / 2 - 8);
+        c.lineTo(e.x2, e.y2);
+        c.stroke();
+      } else if (e.type === "flame") {
+        c.translate(e.x, e.y);
+        c.rotate(e.angle);
+        c.globalAlpha *= 0.25;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.arc(0, 0, e.r, -0.5, 0.5);
+        c.closePath();
+        c.fill();
+      } else if (e.type === "cash") {
+        c.font = "bold 15px system-ui";
+        c.textAlign = "center";
+        c.fillText("+" + money(e.value), e.x, e.y - 30 - f * 15);
+      } else {
+        c.beginPath();
+        c.arc(
+          e.x,
+          e.y,
+          e.type === "blast" ? (e.r || 30) * f : 3 + f * 8,
+          0,
+          Math.PI * 2,
+        );
+        c.stroke();
+      }
+      c.restore();
+    }
+    c.restore();
+    if (now - previewMeterAt > 150) {
+      $("preview-meter").textContent =
+        g.income(p.tower) > 0
+          ? money(p.payouts) + " EARNED"
+          : Math.round(g.players[0].damage).toLocaleString() +
+            " DAMAGE · " +
+            g.kills +
+            " KOs";
+      previewMeterAt = now;
+    }
+  }
   function showArmory() {
     $("armory").hidden = false;
+    $("armory").querySelector(".armory-wrap").scrollTop = 0;
     armoryFocus = 0;
     armoryKey = "";
     armory();
@@ -10068,6 +10716,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       card.dataset.rarity = d.rarity;
       card.style.setProperty("--tower-color", d.color);
       head.className = "catalog-head";
+      card.onclick = (event) => {
+        if (event.target.closest("button")) return;
+        armoryFocus = filtered.indexOf(d);
+        armoryKey = "";
+        armory();
+      };
       icon.width = 64;
       icon.height = 64;
       towerIcon(icon, d.id, 1);
@@ -10094,6 +10748,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           sound("bank");
         }
         if (!p.loadout.includes(d.id)) p.loadout[armorySlot] = d.id;
+        armoryFocus = filtered.indexOf(d);
         savePrefs();
         armoryKey = "";
         armory();
@@ -10101,6 +10756,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       card.append(head, desc, ability, button);
       catalog.append(card);
     }
+    $("tower-preview").hidden = !filtered.length;
+    const selected = filtered[armoryFocus];
+    if (selected && towerPreview.select(selected.id)) previewEffects = [];
+    if (selected) previewUi();
+    layoutPreview();
   }
   for (const family of [...new Set(TOWERS.map((d) => d.family))].sort()) {
     const option = document.createElement("option");
@@ -10385,6 +11045,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     } else if (e.code === "Slash") {
       e.preventDefault();
       $("tower-search").focus();
+      return;
+    } else if (["KeyZ", "KeyX", "KeyP"].includes(e.code)) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === "KeyP") $("preview-pause").click();
+      else previewTier(e.code === "KeyX" ? 1 : -1);
       return;
     } else if (e.code === "KeyC") {
       e.preventDefault();
@@ -11477,6 +12143,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       handleEvents(demo, false);
       if (demo.phase !== "playing") demo = demoGame();
     }
+    if (!$("armory").hidden && !$("tower-preview").hidden) drawPreview(dt, now);
     const w = innerWidth,
       h = innerHeight,
       dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -11522,6 +12189,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   root.GridDefenseApp = {
     get game() {
       return game;
+    },
+    get preview() {
+      return towerPreview;
     },
     get active() {
       return active;

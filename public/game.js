@@ -437,8 +437,217 @@
           .catch(() => toast("Fullscreen is unavailable here."));
   $("credits-open").onclick = () => ($("credits").hidden = false);
   $("credits-close").onclick = () => ($("credits").hidden = true);
+  const towerPreview = new root.GridAlmanac.TowerPreview("scout"),
+    previewCanvas = $("preview-canvas"),
+    previewCtx = previewCanvas.getContext("2d"),
+    previewArt = root.GridArt.create(previewCtx);
+  let previewPaused = false,
+    previewEffects = [],
+    previewMeterAt = 0;
+  function layoutPreview() {
+    if ($("armory").hidden || $("tower-preview").hidden) return;
+    const shift =
+      innerWidth > 660
+        ? Math.min(
+            0,
+            $("loadout-slots").getBoundingClientRect().top -
+              $("tower-preview").parentElement.getBoundingClientRect().top,
+          )
+        : 0;
+    $("tower-preview").style.marginTop = shift + "px";
+  }
+  window.addEventListener("resize", layoutPreview);
+  function previewUi() {
+    const p = towerPreview,
+      g = p.game,
+      t = p.tower,
+      d = DEF[p.kind],
+      s = p.stats;
+    $("preview-name").textContent = d.name;
+    $("preview-tier").textContent =
+      "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
+    const income = g.income(t),
+      helper = g.towers.find((q) => q !== t),
+      values = income
+        ? [
+            ["PER WAVE", money(income)],
+            ["ROLE", "INCOME"],
+            ["RANGE", (s.range / C).toFixed(1)],
+          ]
+        : d.passive
+          ? [
+              ["ALLY DMG", helper ? Math.round(g.stats(helper).damage) : "—"],
+              [
+                "ALLY RATE",
+                helper ? g.stats(helper).rate.toFixed(2) + "s" : "—",
+              ],
+              ["RANGE", (s.range / C).toFixed(1)],
+            ]
+          : [
+              ["DAMAGE", Math.round(s.damage * 10) / 10],
+              ["INTERVAL", s.rate.toFixed(2) + "s"],
+              ["RANGE", (s.range / C).toFixed(1)],
+            ];
+    $("preview-stats").replaceChildren(
+      ...values.map(([label, value]) => {
+        const span = document.createElement("span"),
+          caption = document.createElement("small"),
+          b = document.createElement("b");
+        caption.textContent = label;
+        b.textContent = value;
+        span.append(caption, b);
+        return span;
+      }),
+    );
+    $("preview-mechanic").textContent =
+      p.level === 1 ? d.desc : g.upgradeNote({ ...t, level: p.level - 1 });
+    $("preview-down").disabled = p.level === 1;
+    $("preview-up").disabled = p.level === 6;
+    $("preview-pause").innerHTML =
+      "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
+    $("preview-note").textContent = income
+      ? "A test payout every 6s represents wave income. Free preview upgrades."
+      : d.passive
+        ? "Support shown beside a Scout. Free preview upgrades."
+        : "500 HP targets · Free test upgrades · Loadouts start at level 1.";
+  }
+  function previewTier(delta) {
+    if (towerPreview.setLevel(towerPreview.level + delta)) {
+      previewEffects = [];
+      previewUi();
+    }
+  }
+  $("preview-up").onclick = () => previewTier(1);
+  $("preview-down").onclick = () => previewTier(-1);
+  $("preview-reset").onclick = () => {
+    towerPreview.restart();
+    previewEffects = [];
+    previewUi();
+  };
+  $("preview-pause").onclick = () => {
+    previewPaused = !previewPaused;
+    previewUi();
+  };
+  function drawPreview(dt, now) {
+    const p = towerPreview,
+      g = p.game,
+      c = previewCtx,
+      w = previewCanvas.width,
+      h = previewCanvas.height;
+    if (!previewPaused && !suspended) {
+      for (const e of p.advance(dt))
+        if (
+          [
+            "beam",
+            "arc",
+            "blast",
+            "impact",
+            "flame",
+            "pulse",
+            "cash",
+            "signature",
+          ].includes(e.type)
+        )
+          previewEffects.push({ ...e, born: now });
+    }
+    previewEffects = previewEffects
+      .filter((e) => now - e.born < 300)
+      .slice(-60);
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = "#19343e";
+    c.fillRect(0, 0, w, h);
+    const scale = w / (C * 13);
+    c.save();
+    c.translate(w / 2 - p.tower.x * scale, 5);
+    c.scale(scale, scale);
+    c.strokeStyle = "#39535b55";
+    c.lineWidth = 1;
+    for (let x = 0; x < g.arena.w; x += C) {
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x, g.arena.h);
+      c.stroke();
+    }
+    for (let y = 0; y < g.arena.h; y += C) {
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(g.arena.w, y);
+      c.stroke();
+    }
+    c.fillStyle = "#718176";
+    c.fillRect(0, C * 3, g.arena.w, C);
+    c.fillStyle = "#8c998233";
+    c.fillRect(0, C * 3 + 5, g.arena.w, C - 10);
+    c.strokeStyle = "#d9d4b266";
+    c.lineWidth = 1.5;
+    c.setLineDash([9, 19]);
+    c.beginPath();
+    c.moveTo(0, C * 3.5);
+    c.lineTo(g.arena.w, C * 3.5);
+    c.stroke();
+    c.setLineDash([]);
+    c.globalAlpha = 0.25;
+    previewArt.range(p.tower, g);
+    c.globalAlpha = 1;
+    for (const t of g.towers) previewArt.tower(t, g);
+    for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
+    previewArt.shots(g);
+    previewArt.devices(g, g.frameAlpha);
+    for (const e of previewEffects) {
+      const f = (now - e.born) / 300;
+      c.save();
+      c.globalAlpha = 1 - f;
+      c.strokeStyle = e.color || "#cee2cd";
+      c.fillStyle = e.color || "#ead2a0";
+      c.lineWidth = e.type === "beam" ? 2.2 : 1.4;
+      if (e.type === "beam" || e.type === "arc") {
+        c.beginPath();
+        c.moveTo(e.x, e.y);
+        if (e.type === "arc")
+          c.lineTo((e.x + e.x2) / 2 + 6, (e.y + e.y2) / 2 - 8);
+        c.lineTo(e.x2, e.y2);
+        c.stroke();
+      } else if (e.type === "flame") {
+        c.translate(e.x, e.y);
+        c.rotate(e.angle);
+        c.globalAlpha *= 0.25;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.arc(0, 0, e.r, -0.5, 0.5);
+        c.closePath();
+        c.fill();
+      } else if (e.type === "cash") {
+        c.font = "bold 15px system-ui";
+        c.textAlign = "center";
+        c.fillText("+" + money(e.value), e.x, e.y - 30 - f * 15);
+      } else {
+        c.beginPath();
+        c.arc(
+          e.x,
+          e.y,
+          e.type === "blast" ? (e.r || 30) * f : 3 + f * 8,
+          0,
+          Math.PI * 2,
+        );
+        c.stroke();
+      }
+      c.restore();
+    }
+    c.restore();
+    if (now - previewMeterAt > 150) {
+      $("preview-meter").textContent =
+        g.income(p.tower) > 0
+          ? money(p.payouts) + " EARNED"
+          : Math.round(g.players[0].damage).toLocaleString() +
+            " DAMAGE · " +
+            g.kills +
+            " KOs";
+      previewMeterAt = now;
+    }
+  }
   function showArmory() {
     $("armory").hidden = false;
+    $("armory").querySelector(".armory-wrap").scrollTop = 0;
     armoryFocus = 0;
     armoryKey = "";
     armory();
@@ -567,6 +776,12 @@
       card.dataset.rarity = d.rarity;
       card.style.setProperty("--tower-color", d.color);
       head.className = "catalog-head";
+      card.onclick = (event) => {
+        if (event.target.closest("button")) return;
+        armoryFocus = filtered.indexOf(d);
+        armoryKey = "";
+        armory();
+      };
       icon.width = 64;
       icon.height = 64;
       towerIcon(icon, d.id, 1);
@@ -593,6 +808,7 @@
           sound("bank");
         }
         if (!p.loadout.includes(d.id)) p.loadout[armorySlot] = d.id;
+        armoryFocus = filtered.indexOf(d);
         savePrefs();
         armoryKey = "";
         armory();
@@ -600,6 +816,11 @@
       card.append(head, desc, ability, button);
       catalog.append(card);
     }
+    $("tower-preview").hidden = !filtered.length;
+    const selected = filtered[armoryFocus];
+    if (selected && towerPreview.select(selected.id)) previewEffects = [];
+    if (selected) previewUi();
+    layoutPreview();
   }
   for (const family of [...new Set(TOWERS.map((d) => d.family))].sort()) {
     const option = document.createElement("option");
@@ -884,6 +1105,12 @@
     } else if (e.code === "Slash") {
       e.preventDefault();
       $("tower-search").focus();
+      return;
+    } else if (["KeyZ", "KeyX", "KeyP"].includes(e.code)) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === "KeyP") $("preview-pause").click();
+      else previewTier(e.code === "KeyX" ? 1 : -1);
       return;
     } else if (e.code === "KeyC") {
       e.preventDefault();
@@ -1976,6 +2203,7 @@
       handleEvents(demo, false);
       if (demo.phase !== "playing") demo = demoGame();
     }
+    if (!$("armory").hidden && !$("tower-preview").hidden) drawPreview(dt, now);
     const w = innerWidth,
       h = innerHeight,
       dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -2021,6 +2249,9 @@
   root.GridDefenseApp = {
     get game() {
       return game;
+    },
+    get preview() {
+      return towerPreview;
     },
     get active() {
       return active;

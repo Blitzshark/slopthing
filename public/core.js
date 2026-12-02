@@ -229,7 +229,7 @@
       price: 425,
       unlock: 100,
       damage: 70,
-      rate: 2.3,
+      rate: 3.2,
       range: 6.4,
       air: true,
       color: "#aab7cf",
@@ -773,7 +773,7 @@
       speed: 1,
       armor: 0,
       leak: 1,
-      reward: 10,
+      reward: 20,
       sprite: "tdTank",
       color: "#84b899",
     },
@@ -783,7 +783,7 @@
       speed: 1.8,
       armor: 0,
       leak: 1,
-      reward: 11,
+      reward: 22,
       sprite: "tdRunner",
       color: "#dcaf75",
     },
@@ -793,7 +793,7 @@
       speed: 0.68,
       armor: 0.4,
       leak: 3,
-      reward: 20,
+      reward: 40,
       sprite: "tdArmor",
       color: "#a7b9c3",
     },
@@ -803,7 +803,7 @@
       speed: 0.82,
       armor: 0.1,
       leak: 2,
-      reward: 18,
+      reward: 36,
       sprite: "tdSplitter",
       color: "#8dc4e5",
     },
@@ -813,7 +813,7 @@
       speed: 0.9,
       armor: 0,
       leak: 2,
-      reward: 19,
+      reward: 38,
       sprite: "tdTank",
       color: "#a4d5a1",
     },
@@ -823,7 +823,7 @@
       speed: 0.85,
       armor: 0,
       leak: 2,
-      reward: 19,
+      reward: 38,
       sprite: "tdSplitter",
       color: "#cba2d9",
     },
@@ -843,7 +843,7 @@
       speed: 0.85,
       armor: 0.15,
       leak: 2,
-      reward: 23,
+      reward: 46,
       sprite: "tdArmor",
       color: "#e3a588",
     },
@@ -853,7 +853,7 @@
       speed: 1.35,
       armor: 0,
       leak: 2,
-      reward: 16,
+      reward: 32,
       sprite: "tdPlane",
       color: "#9dd3c7",
     },
@@ -863,7 +863,7 @@
       speed: 0.58,
       armor: 0.2,
       leak: 20,
-      reward: 180,
+      reward: 360,
       sprite: "tdArmor",
       color: "#e9ab7c",
     },
@@ -1822,7 +1822,7 @@
                 ? 22000
                 : 80000 * Math.pow(1.16, this.wave - 20),
         hp =
-          (kind === "boss" ? bossHp : base * def.hp) *
+          (kind === "boss" ? bossHp * 0.88 : base * def.hp) *
           factor *
           (this.count === 2 ? 1.3 : 1) *
           MODES[this.mode].hp,
@@ -2785,7 +2785,7 @@
       }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.fireAt = this.time + s.rate;
-      t.recoilUntil = this.time + 0.07;
+      t.recoilUntil = this.time + (t.kind === "mortar" ? 0.2 : 0.07);
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       if (t.kind === "tesla") {
         let current = e,
@@ -3057,7 +3057,7 @@
           .sort((a, b) => dist(a, e) - dist(b, e))
           .slice(0, e.phase === 2 ? 2 : 1);
         e.attackAt =
-          this.time + (targets.length ? (e.phase === 2 ? 10 : 13) : 2);
+          this.time + (targets.length ? (e.phase === 2 ? 11 : 14) : 2);
         if (targets.length) {
           e.attackWarnUntil = this.time + 1.1;
           e.attackTargets = targets.map((t) => t.id);
@@ -3173,7 +3173,7 @@
         e.skillTargets = [];
       }
       if (!e.skillWarnUntil && e.skillAt <= this.time) {
-        e.skillAt = this.time + (e.phase === 2 ? 13 : 16);
+        e.skillAt = this.time + (e.phase === 2 ? 14 : 17);
         e.skillWarnUntil = this.time + 1.3;
         e.skillRadius =
           CELL *
@@ -3247,7 +3247,7 @@
         e.jamAt <= this.time &&
         !(e.silencedUntil > this.time)
       ) {
-        e.jamAt = this.time + (e.kind === "boss" ? 9 : 8);
+        e.jamAt = this.time + (e.kind === "boss" ? 10 : 8);
         const nearby = this.towers
           .filter(
             (t) =>

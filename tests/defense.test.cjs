@@ -7,8 +7,8 @@ const {
   MAPS,
   TOWERS,
   DEF,
-  STARTERS,
   ENEMIES,
+  STARTERS,
   position,
   wavePlan,
   water,
@@ -81,8 +81,11 @@ test("shared cash is one pool while separate wallets preserve ownership and spli
   fight(g);
   const e = g.spawn("crawler", 0, 100);
   g.hit(e, 999, 0);
-  assert.equal(g.balance(0), 500 - DEF.scout.price + 5);
-  assert.equal(g.balance(1), 505);
+  assert.equal(
+    g.balance(0),
+    500 - DEF.scout.price + ENEMIES.crawler.reward / 2,
+  );
+  assert.equal(g.balance(1), 500 + ENEMIES.crawler.reward / 2);
 });
 test("upgrades increase real damage, rate and range, stop at level six and sell for 70%", () => {
   const [g, t] = fixture();

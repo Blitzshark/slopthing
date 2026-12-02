@@ -599,6 +599,78 @@
     }
     g.restore();
   }
+  function mortar(g, d, level, angle, recoil = 0) {
+    g.save();
+    g.rotate(angle + Math.PI / 2);
+    g.fillStyle = "#354b4e";
+    g.strokeStyle = "#a2b6ab";
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.ellipse(0, 14, 20, 13, 0, 0, TAU);
+    g.fill();
+    g.stroke();
+    // A planted base plate, two splayed bipod legs and one open steel tube.
+    g.strokeStyle = "#243a40";
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(-4, -8);
+    g.lineTo(-19, 21);
+    g.moveTo(4, -8);
+    g.lineTo(19, 21);
+    g.stroke();
+    g.strokeStyle = "#aab9aa";
+    g.lineWidth = 3;
+    g.stroke();
+    g.fillStyle = "#293f45";
+    g.fillRect(-23, 18, 11, 5);
+    g.fillRect(12, 18, 11, 5);
+    const width = level >= 4 ? 16 : level >= 2 ? 14 : 12,
+      len = level >= 6 ? 40 : level >= 3 ? 36 : 31;
+    g.translate(0, recoil * 4);
+    const steel = g.createLinearGradient(-width / 2, 0, width / 2, 0);
+    steel.addColorStop(0, "#31474e");
+    steel.addColorStop(0.35, "#a8bbb5");
+    steel.addColorStop(0.58, "#708b8b");
+    steel.addColorStop(1, "#253d45");
+    g.fillStyle = steel;
+    round(g, -width / 2, 9 - len, width, len, 4);
+    g.fill();
+    for (const y of [-9, 2]) {
+      g.fillStyle = "#344d52";
+      round(g, -width / 2 - 2, y, width + 4, 4, 1);
+      g.fill();
+    }
+    g.strokeStyle = "#c2d0ba";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(0, 9 - len, width / 2 + 1, 4, 0, 0, TAU);
+    g.stroke();
+    g.fillStyle = "#152b32";
+    g.beginPath();
+    g.ellipse(0, 9 - len, width / 2 - 1, 2.8, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = d.color;
+    g.fillRect(-width / 2, 7 - len, 3, 10);
+    if (level >= 3) {
+      g.strokeStyle = "#d3c497";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(9, -9);
+      g.lineTo(15, -9);
+      g.lineTo(15, -19);
+      g.stroke();
+      g.fillStyle = "#c5d4ba";
+      g.fillRect(12, -21, 6, 4);
+    }
+    if (level >= 5) {
+      g.fillStyle = "#809685";
+      round(g, -16, 6, 7, 12, 2);
+      g.fill();
+      g.fillStyle = "#d5cc9e";
+      g.fillRect(-15, 8, 5, 3);
+    }
+    g.restore();
+  }
   function icon(
     g,
     x,
@@ -608,6 +680,7 @@
     level = 1,
     angle = -Math.PI / 2,
     time = 0,
+    recoil = 0,
   ) {
     const d = DEF[kind];
     g.save();
@@ -631,6 +704,7 @@
     sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
     if (d.family === "arsenal") arsenal(g, d, level, angle, time);
     else if (d.trait) specialist(g, d, level, angle, time);
+    else if (kind === "mortar") mortar(g, d, level, angle, recoil);
     else if (kind === "farm") {
       g.fillStyle = "#c9ac60";
       round(g, -16, -15, 32, 30, 3);
@@ -1436,7 +1510,17 @@
         if (cached.key !== key) {
           const c = cached.canvas.getContext("2d");
           c.clearRect(0, 0, 80, 80);
-          icon(c, 40, 40, t.kind, 43, t.level, t.angle, game.time);
+          icon(
+            c,
+            40,
+            40,
+            t.kind,
+            43,
+            t.level,
+            t.angle,
+            game.time,
+            clamp(((t.recoilUntil || 0) - game.time) / 0.2, 0, 1),
+          );
           cached.key = key;
         }
         g.drawImage(cached.canvas, t.x - 40, t.y - 40);
@@ -1455,7 +1539,23 @@
           }
           g.restore();
         }
-        if (t.recoilUntil > game.time) {
+        if (t.kind === "mortar" && t.recoilUntil > game.time) {
+          const f = 1 - clamp((t.recoilUntil - game.time) / 0.2, 0, 1);
+          g.save();
+          g.translate(
+            t.x + Math.cos(t.angle) * 30,
+            t.y + Math.sin(t.angle) * 30,
+          );
+          g.globalAlpha = (1 - f) * 0.5;
+          g.fillStyle = "#c9cbb0";
+          for (const side of [-1, 1]) {
+            g.beginPath();
+            g.arc(side * f * 10, -f * 10, 3 + f * 7, 0, TAU);
+            g.fill();
+          }
+          g.restore();
+        }
+        if (t.kind !== "mortar" && t.recoilUntil > game.time) {
           g.save();
           g.translate(t.x, t.y);
           g.rotate(t.angle);
@@ -1979,6 +2079,23 @@
             g.beginPath();
             g.arc(-3, -2, 1.8, 0, TAU);
             g.fill();
+          } else if (s.kind === "mortar") {
+            g.fillStyle = "#4d6259";
+            g.beginPath();
+            g.ellipse(1, 0, 10, 5, 0, 0, TAU);
+            g.fill();
+            g.fillStyle = "#c3c59f";
+            g.beginPath();
+            g.moveTo(11, 0);
+            g.lineTo(4, -4);
+            g.lineTo(4, 4);
+            g.closePath();
+            g.fill();
+            g.fillStyle = "#263d42";
+            g.fillRect(-13, -2, 6, 4);
+            g.fillRect(-14, -5, 3, 10);
+            g.fillStyle = "#e5d695";
+            g.fillRect(-1, -5, 3, 10);
           } else if (lob || s.kind === "cannon") {
             if (s.family === "orbit") {
               g.rotate(game.time * 9);

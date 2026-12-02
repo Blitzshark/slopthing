@@ -2462,3 +2462,165 @@ h1 {
   justify-content: space-between;
   align-items: center;
 }
+/* One shared live preview, using the selected card's real combat rules. */
+.almanac-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  align-items: start;
+}
+.almanac-layout #tower-catalog {
+  grid-column: 1;
+  grid-row: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#tower-preview {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 65px;
+  border: 1px solid #75929366;
+  border-radius: 8px;
+  background: #19343e;
+  overflow: hidden;
+}
+#tower-preview > header {
+  padding: 14px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#preview-name {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+#preview-tier {
+  font-size: 9px;
+  color: #dec697;
+  line-height: 1.5;
+}
+#preview-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-top: 1px solid #69838344;
+  border-bottom: 1px solid #69838344;
+}
+#preview-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 13px 14px;
+}
+#preview-stats > span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#preview-stats small {
+  font-size: 7px;
+  color: #95aeb3;
+  letter-spacing: 0.05em;
+}
+#preview-stats b {
+  font-size: 13px;
+  color: #dce5cd;
+  font-variant-numeric: tabular-nums;
+}
+#preview-mechanic {
+  font-size: 10px;
+  color: #b3c6c4;
+  line-height: 1.6;
+  margin: 0;
+  padding: 0 14px 13px;
+  min-height: 47px;
+}
+.preview-controls,
+.preview-secondary {
+  display: flex;
+  gap: 6px;
+  padding: 0 12px 10px;
+  align-items: center;
+}
+.preview-controls button {
+  flex: 1;
+  padding: 9px 5px;
+  font-size: 8px;
+  letter-spacing: 0.025em;
+}
+.preview-controls button:last-child {
+  background: #dcb67e;
+  color: #263b40;
+  border-color: #dcb67e;
+}
+.preview-secondary {
+  flex-wrap: wrap;
+}
+.preview-secondary button {
+  font-size: 7px;
+  padding: 6px;
+}
+#preview-meter {
+  font-size: 8px;
+  color: #a7c5bc;
+  margin-left: auto;
+}
+.preview-note {
+  font-size: 9px;
+  line-height: 1.6;
+  display: block;
+  padding: 0 14px 13px;
+  color: #8fa7ad;
+}
+@media (max-width: 1000px) {
+  .almanac-layout {
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 12px;
+  }
+  .almanac-layout #tower-catalog {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 660px) {
+  .almanac-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  #tower-preview {
+    position: relative;
+    top: auto;
+    width: 100%;
+  }
+  .almanac-layout #tower-catalog {
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+  #preview-canvas {
+    max-height: 180px;
+  }
+  #preview-name {
+    font-size: 17px;
+  }
+}
+@media (min-width: 1001px) {
+  #armory :is(#loadout-slots, #replace-hint, .catalog-filters, #catalog-count) {
+    width: calc(100% - 338px);
+  }
+  .catalog-filters select {
+    max-width: 135px;
+  }
+  .catalog-filters input[type="search"] {
+    min-width: 180px;
+  }
+}
+@media (min-width: 661px) and (max-width: 1000px) {
+  #armory :is(#loadout-slots, #replace-hint, .catalog-filters, #catalog-count) {
+    width: calc(100% - 282px);
+  }
+  #tower-preview {
+    top: 112px;
+  }
+  .catalog-filters input[type="search"] {
+    min-width: 100%;
+  }
+}

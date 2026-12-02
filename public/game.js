@@ -7,9 +7,8 @@
       MAPS,
       MODES,
       LEVELS,
-      generateMap,
-      MAP_VARIANTS,
-      chooseLayout,
+      randomBattlefield,
+      cameraLayout,
       BOSSES,
       TOWERS,
       DEF,
@@ -70,8 +69,7 @@
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
   let count = prefs.count === 1 ? 1 : 2,
-    mapIndex = clamp(prefs.map || 0, 0, 2),
-    lobbySeed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
+    splitScreen = !!prefs.splitScreen,
     gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
     abilityKey = "",
     game = null,
@@ -106,6 +104,7 @@
       z: 1,
       desired: 0.92,
     },
+    splitCameras = [0, 1].map(() => ({ ...camera })),
     soundPools = new Map(),
     money = (n) => "$" + Math.floor(n).toLocaleString("en-US"),
     clock = (t) =>
@@ -123,7 +122,7 @@
     prefs = {
       ...prefs,
       count,
-      map: mapIndex,
+      splitScreen,
       gameMode,
       shared: $("shared-cash").checked,
       auto: $("auto-waves").checked,
@@ -192,35 +191,6 @@
       0,
     );
   }
-  function maps() {
-    const root = $("map-options");
-    root.replaceChildren();
-    for (let i = 0; i < MAPS.length; i++) {
-      const b = document.createElement("button"),
-        preview = document.createElement("canvas"),
-        name = document.createElement("b"),
-        size = document.createElement("small");
-      b.className = "map-card" + (mapIndex === i ? " selected" : "");
-      preview.width = 180;
-      preview.height = 96;
-      const previewMap = generateMap(i, lobbySeed, chooseLayout(lobbySeed, i));
-      art.preview(preview, previewMap);
-      name.textContent = MAPS[i].name;
-      size.textContent =
-        previewMap.cols +
-        " × " +
-        previewMap.rows +
-        " · " +
-        (previewMap.layoutName || previewMap.shape);
-      b.append(preview, name, size);
-      b.onclick = () => {
-        mapIndex = i;
-        savePrefs();
-        menuState();
-      };
-      root.append(b);
-    }
-  }
   function menuState() {
     $("mode-coop").classList.toggle("selected", count === 2);
     $("mode-solo").classList.toggle("selected", count === 1);
@@ -240,25 +210,7 @@
         "CONTINUE · WAVE " +
         (saved.phase === "build" ? saved.wave + 1 : saved.wave) +
         " ";
-    maps();
-    const layout = generateMap(
-      mapIndex,
-      lobbySeed,
-      chooseLayout(lobbySeed, mapIndex),
-    );
-    $("layout-info").textContent =
-      "SEED " +
-      lobbySeed +
-      " · " +
-      layout.paths.length +
-      " ROUTE" +
-      (layout.paths.length > 1 ? "S" : "") +
-      " · " +
-      (layout.layoutName || layout.shape).toUpperCase() +
-      " · LAYOUT " +
-      (layout.layoutId + 1) +
-      " / " +
-      MAP_VARIANTS.length;
+    $("split-choice").hidden = count !== 2;
     $("mode-description").textContent = MODES[gameMode].desc;
     $("game-modes").replaceChildren(
       ...Object.entries(MODES).map(([id, d]) => {
@@ -307,10 +259,6 @@
       }),
     );
   }
-  $("reroll-map").onclick = () => {
-    lobbySeed = (Math.random() * 4294967296) >>> 0;
-    menuState();
-  };
   $("mode-coop").onclick = () => {
     count = 2;
     savePrefs();
@@ -328,10 +276,9 @@
       existing ||
       new Game({
         count,
-        map: mapIndex,
-        seed: lobbySeed,
-        procedural: true,
-        layoutId: chooseLayout(lobbySeed, mapIndex),
+        ...randomBattlefield(
+          (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0,
+        ),
         speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
         mode: gameMode,
         shared: $("shared-cash").checked,
@@ -339,7 +286,6 @@
         auto: $("auto-waves").checked,
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
-    lobbySeed = (Math.random() * 4294967296) >>> 0;
     inGame = true;
     paused = false;
     active = 0;
@@ -354,6 +300,15 @@
     camera.y = game.players[0].y;
     camera.desired = 0.92;
     camera.z = 0.9;
+    splitCameras.forEach((cam, id) =>
+      Object.assign(cam, {
+        x: game.players[id]?.x || camera.x,
+        y: game.players[id]?.y || camera.y,
+        z: 0.9,
+        desired: 0.92,
+      }),
+    );
+    syncSplit();
     for (const id of [
       "menu",
       "result",
@@ -449,6 +404,26 @@
       for (const pool of soundPools.values()) for (const a of pool) a.pause();
   };
   $("low-effects").onchange = savePrefs;
+  function syncSplit() {
+    $("split-lobby").checked = $("split-setting").checked = splitScreen;
+    const enabled = inGame && game?.count === 2 && splitScreen;
+    $("hud").classList.toggle("split-screen", enabled);
+    $("split-divider").hidden = !enabled;
+    inspectKey = "";
+  }
+  function setSplit(value) {
+    splitScreen = value;
+    syncSplit();
+    savePrefs();
+    if (inGame) {
+      layoutInspectors();
+      ui();
+    }
+  }
+  $("split-lobby").onchange = () => setSplit($("split-lobby").checked);
+  $("split-setting").onchange = () => setSplit($("split-setting").checked);
+  syncSplit();
+
   $("auto-waves").onchange = () => {
     if (game) game.auto = $("auto-waves").checked;
     savePrefs();
@@ -950,6 +925,11 @@
       $("menu").hidden === false &&
       !document.activeElement?.matches("input,select")
     ) {
+      if (e.code === "KeyV" && count === 2) {
+        e.preventDefault();
+        if (!e.repeat) setSplit(!splitScreen);
+        return;
+      }
       if (e.code === "KeyB" || e.code === "KeyN") {
         e.preventDefault();
         armoryPlayer = e.code === "KeyN" ? 1 : 0;
@@ -964,6 +944,16 @@
         if (!e.repeat) start();
         return;
       }
+    }
+    if (
+      e.code === "KeyV" &&
+      inGame &&
+      game.count === 2 &&
+      $("settings").hidden
+    ) {
+      e.preventDefault();
+      if (!e.repeat) setSplit(!splitScreen);
+      return;
     }
     if (e.code === "KeyP" && inGame && paused && $("settings").hidden) {
       e.preventDefault();
@@ -1105,11 +1095,15 @@
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
-    const cx = viewport().cx,
-      cy = viewport().cy;
+    const split = splitScreen && game?.count === 2,
+      views = cameraLayout(innerWidth, innerHeight, game?.count || 1, split),
+      id = split ? (x < innerWidth / 2 ? 0 : 1) : active,
+      v = views[split ? id : 0],
+      cam = split ? splitCameras[id] : camera;
+    if (split) active = id;
     return {
-      c: Math.floor(((x - cx) / camera.z + camera.x) / C),
-      r: Math.floor(((y - cy) / camera.z + camera.y) / C),
+      c: Math.floor(((x - v.cx) / cam.z + cam.x) / C),
+      r: Math.floor(((y - v.cy) / cam.z + cam.y) / C),
     };
   }
   canvas.addEventListener("pointerdown", (e) => {
@@ -1130,8 +1124,12 @@
     (e) => {
       if (inGame && !paused) {
         e.preventDefault();
-        camera.desired = clamp(
-          camera.desired * (e.deltaY > 0 ? 0.9 : 1.1),
+        const cam =
+          splitScreen && game.count === 2
+            ? splitCameras[e.clientX < innerWidth / 2 ? 0 : 1]
+            : camera;
+        cam.desired = clamp(
+          cam.desired * (e.deltaY > 0 ? 0.9 : 1.1),
           0.35,
           1.5,
         );
@@ -1268,7 +1266,7 @@
                 ? [
                     ["ROLE", d.tag],
                     ["RANGE", (stats.range / C).toFixed(1)],
-                    ["ABILITY", "LV " + d.abilityLevel],
+                    ["TYPE", "SUPPORT"],
                   ]
                 : [
                     ["DAMAGE", Math.round(stats.damage * 10) / 10],
@@ -1360,11 +1358,11 @@
               (game.shared
                 ? "the shared bank."
                 : "Player " + (t.owner + 1) + ".")
-            : "Ability: level " +
-              d.abilityLevel +
-              " / wave " +
-              d.abilityWave +
-              ". Use it from the side panel.";
+            : "Change targeting with " +
+              (id ? "Period" : "T") +
+              ". Hold " +
+              (id ? "Backspace" : "X") +
+              " to sell.";
       } else
         $("placement-reason").textContent = game.placement(id).ok
           ? "Select a tile, then place your tower."
@@ -1381,6 +1379,7 @@
         !stunned &&
         cooldown <= 0 &&
         !(t.kind === "farm" && t.lastHarvest === game.wave);
+    $("ability-wrap").hidden = !t || !game.abilityUnlocked(t);
     $("ability-button").disabled = !allowed;
     $("ability-state").textContent =
       !t || !game.abilityUnlocked(t)
@@ -1762,26 +1761,6 @@
     }
     ctx.restore();
   }
-  function viewport() {
-    const w = innerWidth,
-      h = innerHeight,
-      side =
-        w > 1100
-          ? game?.count === 2 && inGame
-            ? 245
-            : 280
-          : w > 760
-            ? 215
-            : 0;
-    return {
-      w,
-      h,
-      usableW: w - side * (game?.count === 2 && inGame ? 2 : 1),
-      cx: game?.count === 2 && inGame ? w / 2 : (w - side) / 2,
-      cy: (h - 180 + 110) / 2,
-      usableH: h - 110 - 180,
-    };
-  }
   function demoGame() {
     const g = new Game({
       count: 1,
@@ -1809,6 +1788,105 @@
     return g;
   }
   let demo = demoGame();
+  function renderView(g, v, camera, dt, now, alpha) {
+    const m = g.arena,
+      tracked = v.id === null ? g.players : [g.players[v.id]],
+      cx = inGame ? v.cx : v.w / 2,
+      cy = inGame ? v.cy : v.h / 2;
+    let desired = inGame ? camera.desired : Math.max(v.w / 1800, v.h / 1100),
+      goal;
+    if (inGame) {
+      if (v.id === null) {
+        const cs = tracked.map((p) => p.c),
+          rs = tracked.map((p) => p.r);
+        desired = Math.min(
+          desired,
+          v.usableW / ((Math.max(...cs) - Math.min(...cs) + 7) * C),
+          v.usableH / ((Math.max(...rs) - Math.min(...rs) + 7) * C),
+        );
+      }
+      if (held.has("Tab"))
+        desired = Math.min(v.usableW / m.w, v.usableH / m.h) * 0.96;
+      const x =
+          tracked.reduce((n, p) => n + (p.c + 0.5) * C, 0) / tracked.length,
+        y = tracked.reduce((n, p) => n + (p.r + 0.5) * C, 0) / tracked.length;
+      goal = {
+        x:
+          v.usableW / desired >= m.w
+            ? m.w / 2
+            : clamp(x, v.usableW / desired / 2, m.w - v.usableW / desired / 2),
+        y:
+          v.usableH / desired >= m.h
+            ? m.h / 2
+            : clamp(y, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
+      };
+    } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
+    camera.z +=
+      (desired - camera.z) *
+      (1 - Math.exp(-(desired < camera.z ? 12 : 6) * dt));
+    camera.x += (goal.x - camera.x) * (1 - Math.exp(-10 * dt));
+    camera.y += (goal.y - camera.y) * (1 - Math.exp(-10 * dt));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(v.x, v.y, v.w, v.h);
+    ctx.clip();
+    ctx.translate(cx, cy);
+    ctx.scale(camera.z, camera.z);
+    ctx.translate(-camera.x, -camera.y);
+    const visible = (o, r = 65) =>
+      o.x + r >= camera.x - (cx - v.x) / camera.z &&
+      o.x - r <= camera.x + (v.x + v.w - cx) / camera.z &&
+      o.y + r >= camera.y - (cy - v.y) / camera.z &&
+      o.y - r <= camera.y + (v.y + v.h - cy) / camera.z;
+    art.floor(g.arena);
+    art.decor(g, visible);
+    art.pathIndicators(g);
+    art.base(g, g.time);
+    if (inGame)
+      for (const p of tracked) {
+        const t = g.towerAt(p.c, p.r);
+        if (t) art.range(t, g);
+        else {
+          const d = DEF[p.loadout[p.slot]],
+            ghost = {
+              x: (p.c + 0.5) * C,
+              y: (p.r + 0.5) * C,
+              kind: d.id,
+              level: 1,
+              activeUntil: 0,
+              rallyUntil: 0,
+            };
+          art.range(ghost, g);
+        }
+      }
+    for (const t of g.towers) if (visible(t)) art.tower(t, g);
+    for (const e of g.enemies
+      .filter((e) =>
+        visible(
+          e,
+          e.kind === "boss" &&
+            (e.skillWarnUntil > g.time || e.warnUntil > g.time)
+            ? e.skillRadius || C * 5
+            : 85,
+        ),
+      )
+      .sort((a, b) => a.y - b.y))
+      art.enemy(e, g, alpha);
+    art.shots(g);
+    art.bossHazards(g);
+    art.bossProjectiles(g);
+    art.atmosphere(g, $("low-effects").checked);
+    if (inGame)
+      for (const p of g.players)
+        art.cursor(
+          p,
+          g,
+          alpha,
+          v.id === null ? p.id === active : p.id === v.id,
+        );
+    for (const e of effects) effect(e, now);
+    ctx.restore();
+  }
   function draw(now) {
     const dt = Math.min(0.08, (now - previous) / 1000);
     previous = now;
@@ -1847,96 +1925,12 @@
     ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
     const g = inGame ? game : demo,
-      m = g.arena,
-      v = viewport(),
-      players = g.players,
+      split = inGame && g.count === 2 && splitScreen,
+      views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
-    let desired = inGame ? camera.desired : Math.max(w / 1800, h / 1100),
-      goal;
-    if (inGame) {
-      const minC = Math.min(...players.map((p) => p.c)),
-        maxC = Math.max(...players.map((p) => p.c)),
-        minR = Math.min(...players.map((p) => p.r)),
-        maxR = Math.max(...players.map((p) => p.r));
-      desired = Math.min(
-        desired,
-        v.usableW / ((maxC - minC + 7) * C),
-        v.usableH / ((maxR - minR + 7) * C),
-      );
-      if (held.has("Tab"))
-        desired = Math.min(v.usableW / m.w, v.usableH / m.h) * 0.96;
-      const cx =
-          players.reduce((n, p) => n + (p.c + 0.5) * C, 0) / players.length,
-        cy = players.reduce((n, p) => n + (p.r + 0.5) * C, 0) / players.length;
-      goal = {
-        x:
-          v.usableW / desired >= m.w
-            ? m.w / 2
-            : clamp(cx, v.usableW / desired / 2, m.w - v.usableW / desired / 2),
-        y:
-          v.usableH / desired >= m.h
-            ? m.h / 2
-            : clamp(cy, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
-      };
-    } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
-    camera.z +=
-      (desired - camera.z) *
-      (1 - Math.exp(-(desired < camera.z ? 12 : 6) * dt));
-    camera.x += (goal.x - camera.x) * (1 - Math.exp(-10 * dt));
-    camera.y += (goal.y - camera.y) * (1 - Math.exp(-10 * dt));
-    const cx = inGame ? v.cx : w / 2,
-      cy = inGame ? v.cy : h / 2;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(camera.z, camera.z);
-    ctx.translate(-camera.x, -camera.y);
-    art.floor(g.arena);
-    art.decor(g);
-    art.pathIndicators(g);
-    art.base(g, g.time);
-    if (inGame)
-      for (const p of players) {
-        const t = g.towerAt(p.c, p.r);
-        if (t) art.range(t, g);
-        else {
-          const d = DEF[p.loadout[p.slot]],
-            ghost = {
-              x: (p.c + 0.5) * C,
-              y: (p.r + 0.5) * C,
-              kind: d.id,
-              level: 1,
-              activeUntil: 0,
-              rallyUntil: 0,
-            };
-          art.range(ghost, g);
-        }
-      }
-    const visible = (o, r = 65) =>
-      o.x + r >= camera.x - cx / camera.z &&
-      o.x - r <= camera.x + (w - cx) / camera.z &&
-      o.y + r >= camera.y - cy / camera.z &&
-      o.y - r <= camera.y + (h - cy) / camera.z;
-    for (const t of g.towers) if (visible(t)) art.tower(t, g);
-    for (const e of g.enemies
-      .filter((e) =>
-        visible(
-          e,
-          e.kind === "boss" &&
-            (e.skillWarnUntil > g.time || e.warnUntil > g.time)
-            ? e.skillRadius || C * 5
-            : 85,
-        ),
-      )
-      .sort((a, b) => a.y - b.y))
-      art.enemy(e, g, alpha);
-    art.shots(g);
-    art.bossHazards(g);
-    art.bossProjectiles(g);
-    if (inGame)
-      for (const p of players) art.cursor(p, g, alpha, p.id === active);
     effects = effects.filter((e) => now - e.born < e.life);
-    for (const e of effects) effect(e, now);
-    ctx.restore();
+    for (const v of views)
+      renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
     if (inGame) {
       if (now - lastUI > 100) {
         ui();
@@ -1967,6 +1961,20 @@
       return active;
     },
     start,
+    get views() {
+      return cameraLayout(
+        innerWidth,
+        innerHeight,
+        game?.count || 1,
+        splitScreen && game?.count === 2,
+      ).map((v) => ({
+        ...v,
+        camera: { ...(v.id === null ? camera : splitCameras[v.id]) },
+      }));
+    },
+    get splitScreen() {
+      return splitScreen;
+    },
     save: saveRun,
     get paused() {
       return paused;

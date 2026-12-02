@@ -2182,6 +2182,205 @@ h1 {
   border-color: #d6bc86;
   box-shadow: 0 0 0 4px #d6bc8612;
 }
+
+/* A deployment assigns its battlefield. There are no selectable map cards. */
+.random-expedition {
+  margin: 20px 0 14px;
+  padding: 17px 19px;
+  border: 1px solid #75929455;
+  border-left: 3px solid #a1b998;
+  border-radius: 7px;
+  background: linear-gradient(115deg, #2c4b45c9, #18343ceb);
+}
+.random-expedition b {
+  display: block;
+  font-size: 18px;
+  margin: 8px 0;
+  color: #e1e4ce;
+}
+.random-expedition p {
+  color: #b1c1b2;
+  font-size: 11px;
+  margin: 0 0 6px;
+}
+.random-expedition small {
+  color: #8ca5a7;
+  font-size: 10px;
+}
+#split-choice {
+  margin: 12px 0;
+  gap: 8px;
+}
+#split-choice small {
+  font-size: 9px;
+  color: #8ea9af;
+}
+#split-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-2px);
+  background: #0f262c;
+  box-shadow: 0 0 0 1px #8ba8aa44;
+  z-index: 0;
+  pointer-events: none;
+}
+#split-divider span {
+  position: absolute;
+  top: 92px;
+  font-size: 8px;
+  background: #17333cea;
+  border: 1px solid #6f929966;
+  padding: 5px 8px;
+  border-radius: 3px;
+  color: #b0d5d7;
+}
+#split-divider span:first-child {
+  right: 14px;
+}
+#split-divider span:last-child {
+  left: 14px;
+  color: #e5ce91;
+}
+#hud.split-screen .tower-inspector {
+  width: 180px;
+  padding: 12px;
+}
+#hud.split-screen .tower-inspector[data-player="0"] {
+  left: 12px;
+  right: auto;
+}
+#hud.split-screen .tower-inspector[data-player="1"] {
+  left: calc(50% + 12px);
+  right: auto;
+}
+#hud.split-screen .tower-inspector .inspect-title h2 {
+  font-size: 18px;
+}
+#hud.split-screen .tower-inspector .inspect-title canvas {
+  width: 40px;
+  height: 40px;
+}
+#hud.split-screen .tower-inspector :is(#inspect-desc, #inspect-desc-p2) {
+  font-size: 9px;
+}
+#hud.split-screen .tower-inspector .inspect-stats b {
+  font-size: 11px;
+}
+#hud.split-screen .tower-inspector .primary {
+  padding: 10px 8px;
+  font-size: 8px;
+}
+#hud.split-screen #hotbars {
+  left: 0;
+  right: 0;
+  bottom: 48px;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  gap: 0;
+}
+#hud.split-screen .hotbar {
+  width: calc(100% - 24px);
+  margin: 0;
+  max-width: 520px;
+  justify-self: center;
+}
+#hud.split-screen .tower-slot {
+  min-width: 0;
+}
+#hud.split-screen .tower-slot canvas {
+  width: 38px;
+  height: 38px;
+}
+#hud.split-screen .ability-rail {
+  width: 180px;
+  left: 12px;
+  right: auto;
+  max-height: 200px;
+}
+#hud.split-screen .ability-rail.p2 {
+  left: calc(50% + 12px);
+}
+#hud.split-screen .wallet.p2 {
+  left: auto;
+  right: 12px;
+}
+#hud.split-screen .wallet {
+  left: 12px;
+  min-width: 180px;
+  padding: 12px;
+}
+#hud.split-screen .wallet strong {
+  font-size: 20px;
+}
+#hud.split-screen .wave-panel {
+  top: 12px;
+  width: 230px;
+}
+#hud.split-screen .wave-panel > strong {
+  font-size: 18px;
+}
+#hud.split-screen #boss-panel {
+  top: 90px;
+  max-width: 230px;
+}
+@media (max-width: 1100px) {
+  #hud.split-screen .tower-inspector {
+    width: 150px;
+    padding: 9px;
+  }
+  #hud.split-screen .ability-rail {
+    width: 150px;
+  }
+  #hud.split-screen .wallet {
+    min-width: 145px;
+  }
+  #hud.split-screen .hotbar header {
+    font-size: 6px;
+  }
+  #hud.split-screen .hotbar header small {
+    display: none;
+  }
+  #hud.split-screen .tower-slot canvas {
+    width: 29px;
+    height: 29px;
+  }
+}
+@media (max-width: 760px) {
+  #hud.split-screen .tower-inspector {
+    width: 130px;
+    max-height: 45vh;
+  }
+  #hud.split-screen .tower-inspector .inspect-title h2 {
+    font-size: 13px;
+  }
+  #hud.split-screen .tower-inspector :is(#inspect-desc, #inspect-desc-p2) {
+    display: none;
+  }
+  #hud.split-screen .hotbar {
+    padding: 7px;
+    margin: 0;
+    width: calc(100% - 12px);
+  }
+  #hud.split-screen .wave-panel {
+    width: 145px;
+  }
+}
+
+#hud.split-screen .wave-panel,
+#hud.split-screen #wave-action,
+#hud.split-screen #boss-panel {
+  z-index: 2;
+}
+#hud.split-screen .wave-panel {
+  background: #18333ce8;
+  border: 1px solid #6c898944;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
 </style>
   </head>
   <body>
@@ -2197,12 +2396,12 @@ h1 {
           Five tower slots each. Build on the grid,<br />upgrade your defenses
           and protect the base.
         </p>
-        <div class="lobby-section-title">
-          <span>BATTLEFIELD</span
-          ><button id="reroll-map" class="text-button">↻ NEW LAYOUT</button>
+        <div class="random-expedition">
+          <span class="eyebrow">RANDOM BATTLEFIELD</span>
+          <b>Deploy somewhere new.</b>
+          <p>Forests · Quarry works · Frozen outposts</p>
+          <small>Terrain and enemy formations change every defense.</small>
         </div>
-        <div id="map-options" class="map-options"></div>
-        <p id="layout-info" class="layout-info"></p>
         <div id="game-modes" class="game-modes"></div>
         <p id="mode-description" class="layout-info"></p>
         <div class="run-options">
@@ -2216,6 +2415,10 @@ h1 {
             <option value="veteran">VETERAN</option>
           </select>
         </div>
+        <label class="setting-check" id="split-choice"
+          ><input id="split-lobby" type="checkbox" /> SPLIT SCREEN
+          <small>Independent cameras · V</small></label
+        >
         <label class="cash-choice"
           ><input id="shared-cash" type="checkbox" checked /><span
             >SHARED CASH<small
@@ -2265,6 +2468,9 @@ h1 {
       </footer>
     </main>
     <div id="hud" hidden>
+      <div id="split-divider" aria-hidden="true" hidden>
+        <span>P1</span><span>P2</span>
+      </div>
       <div id="p1-wallet" class="wallet">
         <b>P1</b>
         <div>
@@ -2322,7 +2528,7 @@ h1 {
           ><kbd id="upgrade-key">R</kbd>
         </button>
         <div id="upgrade-preview"></div>
-        <div id="ability-wrap">
+        <div id="ability-wrap" hidden>
           <button id="ability-button">
             <span
               ><b id="ability-name">RAPID FIRE</b
@@ -2451,6 +2657,9 @@ h1 {
           ><input id="sound" type="checkbox" checked /> Sound effects</label
         ><label class="setting-check"
           ><input id="low-effects" type="checkbox" /> Fewer effects</label
+        ><label class="setting-check"
+          ><input id="split-setting" type="checkbox" /> Split screen (two
+          players · V)</label
         ><button id="fullscreen" class="text-button">FULLSCREEN</button>
         <h3>Keyboard controls</h3>
         <div class="control-guide">
@@ -2467,7 +2676,8 @@ h1 {
           </p>
         </div>
         <small
-          >Space starts a wave · Tab shows the whole map · Escape pauses</small
+          >Space starts a wave · Tab shows the whole map · V toggles split
+          screen · Escape pauses</small
         >
       </div>
     </section>
@@ -2495,7 +2705,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.2</span>
+        <span class="version">GRID DEFENSE · 4.3</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -3734,7 +3944,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     for (let i = 0; i < n; i++) {
       const r = random();
       let kind = "crawler";
-      if (wave >= 2 && r < 0.24) kind = "runner";
+      if ((wave >= 2 && r < 0.24) || (wave === 1 && i > 3 && r < 0.12))
+        kind = "runner";
       if (wave >= 3 && r >= 0.24 && r < 0.4) kind = "armored";
       if (wave >= 4 && r >= 0.4 && r < 0.5) kind = "shield";
       if (wave >= 6 && r >= 0.5 && r < 0.65) kind = "air";
@@ -3760,6 +3971,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (wave % 2 === 0 && !units.includes("boss")) units.push("boss");
       if (wave >= 2) units.unshift("armored", "shield");
     }
+    const boss = units.indexOf("boss");
+    if (boss >= 0) units.splice(boss, 1);
+    for (let i = units.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [units[i], units[j]] = [units[j], units[i]];
+    }
+    if (boss >= 0) units.push("boss");
     return units;
   }
   function freshProfile() {
@@ -3775,6 +3993,128 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         markers.push({ ...position(game.arena, lane, progress), lane });
     });
     return markers;
+  }
+  // Fresh runs draw a biome and route from a seed; saved defenses retain theirs.
+  function randomBattlefield(seed) {
+    const random = rng(Math.imul(seed >>> 0, 0x9e3779b1) ^ 0x67a1b39d),
+      map = Math.floor(random() * MAPS.length);
+    return {
+      map,
+      seed: seed >>> 0,
+      procedural: true,
+      layoutId: chooseLayout(seed, map),
+    };
+  }
+  function cameraLayout(width, height, count = 2, split = false) {
+    if (split && count === 2) {
+      const paneWidth = width / 2,
+        side = width > 1100 ? 194 : width > 760 ? 162 : 0;
+      return [0, 1].map((id) => ({
+        id,
+        x: id * paneWidth,
+        y: 0,
+        w: paneWidth,
+        h: height,
+        cx: id * paneWidth + (paneWidth + side) / 2,
+        cy: (height - 150 + 100) / 2,
+        usableW: Math.max(160, paneWidth - side - 24),
+        usableH: Math.max(160, height - 250),
+      }));
+    }
+    const side =
+      width > 1100 ? (count === 2 ? 245 : 280) : width > 760 ? 215 : 0;
+    return [
+      {
+        id: null,
+        x: 0,
+        y: 0,
+        w: width,
+        h: height,
+        cx: count === 2 ? width / 2 : (width - side) / 2,
+        cy: (height - 180 + 110) / 2,
+        usableW: Math.max(160, width - side * (count === 2 ? 2 : 1)),
+        usableH: Math.max(160, height - 290),
+      },
+    ];
+  }
+  function enemyLook(seed, wave, serial, kind) {
+    const random = rng(
+        (seed ^ Math.imul(wave + 1, 73519) ^ Math.imul(serial, 19391)) >>> 0,
+      ),
+      palettes = [
+        "#e5a46b",
+        "#b4cad1",
+        "#e0cc89",
+        "#9db9a3",
+        "#a8a6d3",
+        "#be8d88",
+      ],
+      faction = Math.floor(
+        rng(seed ^ Math.imul(wave + 1, 4783))() * palettes.length,
+      );
+    return {
+      variant: Math.floor(random() * 4),
+      accent: palettes[faction],
+      scale: kind === "boss" ? 1 : 0.93 + random() * 0.14,
+      stripe: random() > 0.5,
+      wear: Math.floor(random() * 4),
+    };
+  }
+  // Scenic tiles remain buildable. Their props clear beneath builders and towers.
+  function sceneryPlan(m) {
+    const random = rng((m.seed || 1) ^ 0x51a79c13),
+      items = [];
+    const safe = (c, r) =>
+      c >= 1 &&
+      r >= 1 &&
+      c < m.cols - 1 &&
+      r < m.rows - 1 &&
+      !m.roads.has(c + "," + r) &&
+      !water(m, c, r) &&
+      Math.hypot(c - m.start.c, r - m.start.r) > 2.5;
+    const nearRoad = (c, r) =>
+      [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dc, dr]) => m.roads.has(c + dc + "," + (r + dr)));
+    const clusters = Array.from({ length: 12 }, () => ({
+      c: random() * m.cols,
+      r: random() * m.rows,
+    }));
+    for (let r = 1; r < m.rows - 1; r++)
+      for (let c = 1; c < m.cols - 1; c++) {
+        if (!safe(c, r)) continue;
+        const edge = nearRoad(c, r),
+          center = Math.min(
+            ...clusters.map((p) => Math.hypot(c - p.c, r - p.r)),
+          ),
+          cluster = center < 2.6;
+        const roll = random();
+        if (roll > (edge ? 0.12 : cluster ? 0.68 : 0.15)) continue;
+        const kinds = edge
+          ? ["lamp", "crate", "barrier", "sign"]
+          : m.theme === "grass"
+            ? center < 1.1
+              ? ["tent", "crate", "lamp"]
+              : ["pine", "pine", "tree", "bush", "rock"]
+            : m.theme === "quarry"
+              ? ["rock", "rock", "ore", "pipe", "crate", "pump", "barrier"]
+              : center < 1.1
+                ? ["hut", "antenna", "crate"]
+                : ["pine", "rock", "ice", "ice"];
+        const kind = kinds[Math.floor(random() * kinds.length)];
+        items.push({
+          c,
+          r,
+          kind,
+          size: 0.8 + random() * 0.35,
+          rotation: (Math.floor(random() * 4) * Math.PI) / 2,
+          variant: Math.floor(random() * 3),
+        });
+      }
+    return items;
   }
   class Game {
     constructor({
@@ -4278,6 +4618,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       const e = {
         id: "e" + ++this.serial,
         kind,
+        look: enemyLook(this.seed, this.wave, this.serial, kind),
         lane,
         progress,
         x: point.x,
@@ -5841,6 +6182,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     generateMap,
     MAP_VARIANTS,
     chooseLayout,
+    randomBattlefield,
+    cameraLayout,
+    enemyLook,
+    sceneryPlan,
     BOSSES,
     bossFor,
     routeMarkers,
@@ -5986,6 +6331,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ENEMIES,
       BOSSES,
       routeMarkers,
+      sceneryPlan,
       clamp,
       water,
     } = root.GridDefense,
@@ -6626,11 +6972,106 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             c.fillStyle = glow;
             c.fillRect(x - r, y - r, r * 2, r * 2);
           }
+          // Terrain details are baked once, so both cameras reuse the same layer.
+          const random = (() => {
+            let n = (m.seed || 11) >>> 0;
+            return () => {
+              n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+              return n / 4294967296;
+            };
+          })();
+          c.fillStyle =
+            m.theme === "grass"
+              ? "#183e31aa"
+              : m.theme === "quarry"
+                ? "#443c31aa"
+                : "#647d82aa";
+          c.fillRect(0, 0, m.w, m.h);
+          for (let i = 0; i < 45; i++) {
+            const x = random() * m.w,
+              y = random() * m.h,
+              r = 60 + random() * 150,
+              shade = c.createRadialGradient(x, y, 0, x, y, r);
+            shade.addColorStop(
+              0,
+              m.theme === "grass"
+                ? i % 2
+                  ? "#a7ad6e28"
+                  : "#122f3590"
+                : m.theme === "quarry"
+                  ? i % 2
+                    ? "#debd7c28"
+                    : "#262c3888"
+                  : "#edf5e742",
+            );
+            shade.addColorStop(1, "#00000000");
+            c.fillStyle = shade;
+            c.fillRect(x - r, y - r, r * 2, r * 2);
+          }
+          for (let r = 0; r < m.rows; r++)
+            for (let x = 0; x < m.cols; x++) {
+              if (m.roads.has(x + "," + r)) continue;
+              if (water(m, x, r)) {
+                c.fillStyle = m.theme === "snow" ? "#5d8a9b88" : "#2c6c7b88";
+                c.fillRect(x * C, r * C, C, C);
+                c.strokeStyle = m.theme === "snow" ? "#d6e2d2aa" : "#8c9e7577";
+                c.lineWidth = 5;
+                for (const [dx, dy] of [
+                  [1, 0],
+                  [-1, 0],
+                  [0, 1],
+                  [0, -1],
+                ])
+                  if (!water(m, x + dx, r + dy)) {
+                    c.beginPath();
+                    if (dx) {
+                      c.moveTo((x + (dx > 0 ? 1 : 0)) * C, r * C);
+                      c.lineTo((x + (dx > 0 ? 1 : 0)) * C, (r + 1) * C);
+                    } else {
+                      c.moveTo(x * C, (r + (dy > 0 ? 1 : 0)) * C);
+                      c.lineTo((x + 1) * C, (r + (dy > 0 ? 1 : 0)) * C);
+                    }
+                    c.stroke();
+                  }
+                continue;
+              }
+              for (let k = 0; k < 5; k++) {
+                const xx = (x + random()) * C,
+                  yy = (r + random()) * C;
+                c.fillStyle =
+                  m.theme === "grass"
+                    ? k % 2
+                      ? "#b5ba7a35"
+                      : "#122f3944"
+                    : m.theme === "quarry"
+                      ? "#d7bf9366"
+                      : "#dceae055";
+                if (m.theme === "grass") {
+                  c.beginPath();
+                  c.moveTo(xx - 2, yy + 3);
+                  c.lineTo(xx, yy - 3);
+                  c.lineTo(xx + 2, yy + 2);
+                  c.fill();
+                } else {
+                  c.beginPath();
+                  c.ellipse(
+                    xx,
+                    yy,
+                    1 + random() * 3,
+                    1 + random() * 2,
+                    random() * 3,
+                    0,
+                    TAU,
+                  );
+                  c.fill();
+                }
+              }
+            }
           for (const path of m.paths) {
-            c.lineWidth = C * 0.94;
+            c.lineWidth = C * 1.12;
             c.lineCap = "square";
             c.lineJoin = "round";
-            c.strokeStyle = "#6d603e44";
+            c.strokeStyle = m.theme === "snow" ? "#d5dfccaa" : "#263d32cc";
             c.beginPath();
             path.cells.forEach((p, i) =>
               i
@@ -6639,9 +7080,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             );
             c.stroke();
             c.lineWidth = C * 0.87;
-            c.strokeStyle = A.images.tdDirt
-              ? c.createPattern(A.images.tdDirt, "repeat")
-              : "#b99465";
+            c.strokeStyle =
+              m.theme === "grass"
+                ? "#a59065"
+                : m.theme === "quarry"
+                  ? "#a79273"
+                  : "#95a9a5";
             c.beginPath();
             path.cells.forEach((p, i) =>
               i
@@ -6649,13 +7093,27 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                 : c.moveTo((p.c + 0.5) * C, (p.r + 0.5) * C),
             );
             c.stroke();
-            c.strokeStyle = "#ecd2952b";
+            c.strokeStyle = "#e6d5aa55";
             c.lineWidth = 2;
             c.setLineDash([5, 17]);
             c.stroke();
             c.setLineDash([]);
           }
-          c.strokeStyle = "#0c352713";
+          for (const path of m.paths)
+            for (let i = 1; i < path.cells.length - 1; i += 2) {
+              const p = path.cells[i],
+                q = path.cells[i + 1],
+                a = Math.atan2(q.r - p.r, q.c - p.c);
+              c.save();
+              c.translate((p.c + 0.5) * C, (p.r + 0.5) * C);
+              c.rotate(a);
+              c.fillStyle = "#34463e23";
+              for (let j = -1; j <= 1; j++)
+                for (const side of [-1, 1])
+                  c.fillRect(j * 10 - 3, side * 10 - 3, 5, 6);
+              c.restore();
+            }
+          c.strokeStyle = "#172f3012";
           c.lineWidth = 1;
           for (let x = 0; x <= m.cols; x++) {
             c.beginPath();
@@ -6677,52 +7135,293 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
         g.drawImage(cached.canvas, 0, 0);
       }
-      function decor(game) {
-        const m = game.arena,
-          occupied = new Set(game.towers.map((t) => t.c + "," + t.r));
+      const scenerySprites = new Map();
+      function scenicSprite(kind, theme, variant = 0) {
+        const key = kind + theme + variant + A.ready;
+        if (scenerySprites.has(key)) return scenerySprites.get(key);
+        const canvas = document.createElement("canvas");
+        canvas.width = 112;
+        canvas.height = 112;
+        const c = canvas.getContext("2d");
+        c.translate(56, 56);
+        const snow = theme === "snow",
+          quarry = theme === "quarry";
+        c.fillStyle = "#112b3955";
+        c.beginPath();
+        c.ellipse(9, 13, 28, 14, -0.3, 0, TAU);
+        c.fill();
+        c.lineJoin = "round";
+        const box = (x, y, w, h, fill) => {
+          c.fillStyle = fill;
+          round(c, x, y, w, h, 3);
+          c.fill();
+        };
+        if (kind === "pine") {
+          box(-4, 12, 8, 18, "#554b3b");
+          for (let i = 0; i < 3; i++) {
+            const w = 30 - i * 6,
+              y = 18 - i * 16;
+            c.fillStyle = snow
+              ? ["#4f7879", "#729797", "#b5cdca"][i]
+              : ["#294e43", "#386452", "#548264"][i];
+            c.beginPath();
+            c.moveTo(-w, y);
+            c.lineTo(0, y - 42);
+            c.lineTo(w, y);
+            c.closePath();
+            c.fill();
+            c.strokeStyle = "#163d3844";
+            c.lineWidth = 2;
+            c.stroke();
+          }
+          if (snow) {
+            c.fillStyle = "#d9e5df";
+            c.beginPath();
+            c.moveTo(-13, -20);
+            c.lineTo(0, -55);
+            c.lineTo(14, -20);
+            c.lineTo(0, -25);
+            c.closePath();
+            c.fill();
+          }
+        } else if (kind === "tree" || kind === "bush") {
+          const size = kind === "tree" ? 1 : 0.55;
+          c.scale(size, size);
+          box(-5, 5, 10, 30, "#5a4d37");
+          for (const [x, y, r] of [
+            [-14, -4, 20],
+            [15, -2, 22],
+            [0, -22, 24],
+          ]) {
+            c.fillStyle = x < 0 ? "#31573e" : x > 0 ? "#42734b" : "#5b8c53";
+            c.beginPath();
+            c.arc(x, y, r, 0, TAU);
+            c.fill();
+            c.fillStyle = "#b0c67f33";
+            c.beginPath();
+            c.arc(x - 5, y - 7, r * 0.4, 0, TAU);
+            c.fill();
+          }
+        } else if (kind === "rock" || kind === "ore" || kind === "ice") {
+          c.fillStyle =
+            kind === "ice" ? "#9fbfc5" : quarry ? "#807b72" : "#768a87";
+          c.beginPath();
+          [
+            [-28, 10],
+            [-18, -20],
+            [5, -31],
+            [29, -12],
+            [30, 14],
+            [6, 25],
+          ].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+          c.closePath();
+          c.fill();
+          c.fillStyle = kind === "ice" ? "#d5e5e7" : "#b4b3a066";
+          c.beginPath();
+          c.moveTo(-18, -20);
+          c.lineTo(5, -31);
+          c.lineTo(8, 6);
+          c.lineTo(-28, 10);
+          c.fill();
+          c.strokeStyle = "#344c4955";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(5, -29);
+          c.lineTo(8, 6);
+          c.lineTo(29, 14);
+          c.stroke();
+          if (kind === "ore") {
+            c.fillStyle = variant % 2 ? "#b48d5a" : "#b5c4b7";
+            for (let i = 0; i < 5; i++)
+              c.fillRect(-12 + ((i * 13) % 29), -14 + ((i * 7) % 27), 5, 5);
+          }
+          if (snow) {
+            box(-17, -22, 30, 6, "#dae5df");
+          }
+        } else if (kind === "crate") {
+          box(-22, -22, 44, 44, "#394b4b");
+          box(-20, -21, 39, 36, quarry ? "#8d7552" : "#777c60");
+          c.strokeStyle = "#c6b991";
+          c.lineWidth = 4;
+          c.strokeRect(-15, -16, 29, 26);
+          c.beginPath();
+          c.moveTo(-14, -15);
+          c.lineTo(13, 10);
+          c.stroke();
+          box(-23, -4, 44, 7, "#45595c");
+          box(-4, -23, 7, 45, "#45595c");
+        } else if (kind === "tent" || kind === "hut") {
+          box(-28, -17, 57, 44, "#384e4b");
+          box(-26, -25, 52, 44, kind === "tent" ? "#7e8161" : "#a0afb0");
+          c.fillStyle = kind === "tent" ? "#a2a179" : "#c5d1cd";
+          c.beginPath();
+          c.moveTo(-30, -25);
+          c.lineTo(0, -38);
+          c.lineTo(30, -25);
+          c.lineTo(0, -13);
+          c.closePath();
+          c.fill();
+          box(-8, 0, 16, 25, "#253d40");
+          box(-24, -10, 12, 8, "#779b9e");
+          box(12, -10, 12, 8, "#779b9e");
+          c.strokeStyle = "#6a797164";
+          c.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            c.moveTo(-22 + i * 14, -24);
+            c.lineTo(-22 + i * 14, 18);
+            c.stroke();
+          }
+          if (snow) box(-29, -28, 58, 6, "#e1e8df");
+        } else if (kind === "lamp" || kind === "antenna") {
+          box(-10, 13, 20, 12, "#54686a");
+          box(-3, -27, 6, 45, "#394c54");
+          if (kind === "lamp") {
+            box(-3, -30, 25, 5, "#3b4f53");
+            box(13, -32, 16, 8, "#c8b991");
+            box(16, -30, 10, 4, "#ffe5ae");
+            c.fillStyle = "#ffe0a525";
+            c.beginPath();
+            c.ellipse(24, 10, 21, 15, 0, 0, TAU);
+            c.fill();
+          } else {
+            c.strokeStyle = "#98b5b3";
+            c.lineWidth = 3;
+            for (let i = 0; i < 3; i++) {
+              c.beginPath();
+              c.moveTo(-18 + i * 4, -21 + i * 8);
+              c.lineTo(18 - i * 4, -21 + i * 8);
+              c.stroke();
+            }
+            box(-2, -37, 4, 12, "#b69678");
+          }
+        } else if (kind === "pipe") {
+          for (let i = 0; i < 3; i++) {
+            box(-26, -22 + i * 15, 52, 12, "#525e5e");
+            box(-22, -21 + i * 15, 44, 4, "#99a29a");
+            c.fillStyle = "#263d40";
+            c.beginPath();
+            c.ellipse(26, -16 + i * 15, 5, 6, 0, 0, TAU);
+            c.fill();
+          }
+        } else if (kind === "pump") {
+          box(-26, -20, 52, 43, "#4e625d");
+          box(-21, -24, 42, 37, "#a58a59");
+          box(-15, -18, 26, 15, "#364e53");
+          box(13, -16, 5, 8, "#b5c4b0");
+          box(-26, 17, 52, 7, "#34494e");
+          c.strokeStyle = "#d4b96f";
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(-14, 4);
+          c.lineTo(14, 4);
+          c.stroke();
+        } else if (kind === "barrier") {
+          box(-31, 1, 62, 14, "#43534c");
+          box(-28, -8, 56, 19, quarry ? "#b0a275" : "#7b8b77");
+          c.strokeStyle = "#d9c999";
+          c.lineWidth = 5;
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            c.moveTo(-24 + i * 15, -7);
+            c.lineTo(-15 + i * 15, 9);
+            c.stroke();
+          }
+          box(-24, 13, 8, 8, "#344844");
+          box(17, 13, 8, 8, "#344844");
+        } else {
+          box(-3, -4, 6, 30, "#534f40");
+          box(-21, -24, 42, 24, "#6b7e6b");
+          c.fillStyle = "#e2d6a0";
+          c.beginPath();
+          c.moveTo(-11, -13);
+          c.lineTo(7, -13);
+          c.lineTo(3, -18);
+          c.lineTo(14, -12);
+          c.lineTo(3, -6);
+          c.lineTo(7, -11);
+          c.lineTo(-11, -11);
+          c.fill();
+        }
+        scenerySprites.set(key, canvas);
+        return canvas;
+      }
+      function decor(game, visible = () => true) {
+        const m = game.arena;
         let items = decorations.get(m);
         if (!items) {
-          items = [];
-          for (let r = 0; r < m.rows; r++)
-            for (let c = 0; c < m.cols; c++) {
-              if (m.roads.has(c + "," + r) || water(m, c, r)) continue;
-              const hash =
-                (c * 97 + r * 43 + ((game.seed || 0) % 997) + game.map * 37) %
-                67;
-              if (hash === 0 || (hash === 1 && c < 3))
-                items.push({ c, r, hash });
-            }
+          items = sceneryPlan(m);
           decorations.set(m, items);
         }
-        for (const item of items)
-          if (
-            !occupied.has(item.c + "," + item.r) &&
-            !game.players.some((p) => p.c === item.c && p.r === item.r)
-          )
-            sprite(
-              g,
-              m.theme === "grass" ? "tdTree" : "tdRock",
-              (item.c + 0.5) * C,
-              (item.r + 0.5) * C,
-              item.hash === 0 ? 36 : 24,
-            );
-        if (m.layoutId !== undefined)
-          for (const item of items.slice(0, 3 + (m.layoutId % 4)))
-            if (!occupied.has(item.c + "," + item.r)) {
-              const x = (item.c + 0.5) * C,
-                y = (item.r + 0.5) * C;
-              sprite(
-                g,
-                m.layoutId % 3 === 0
-                  ? "tdPlate"
-                  : m.layoutId % 3 === 1
-                    ? "tdRock"
-                    : "tdTree",
-                x + 12,
-                y + 10,
-                20,
-              );
+        const occupied = new Set(
+          [...game.towers, ...game.players].map((t) => t.c + "," + t.r),
+        );
+        for (const item of items) {
+          if (occupied.has(item.c + "," + item.r)) continue;
+          const size = C * 1.8 * item.size;
+          if (!visible({ x: (item.c + 0.5) * C, y: (item.r + 0.5) * C }, size))
+            continue;
+          g.drawImage(
+            scenicSprite(item.kind, m.theme, item.variant),
+            (item.c + 0.5) * C - size / 2,
+            (item.r + 0.5) * C - size / 2,
+            size,
+            size,
+          );
+        }
+      }
+      function atmosphere(game, low) {
+        const m = game.arena,
+          n = low ? 10 : 26,
+          t = game.time;
+        g.save();
+        for (let i = 0; i < n; i++) {
+          const x =
+              (((i * 173.7 +
+                ((m.seed || 0) % m.w) +
+                t * (m.theme === "snow" ? 13 : 5)) %
+                m.w) +
+                m.w) %
+              m.w,
+            y = (i * 291.3 + t * (m.theme === "snow" ? 17 : 2)) % m.h;
+          g.globalAlpha = 0.12 + Math.sin(i + t) * 0.06;
+          g.fillStyle =
+            m.theme === "snow"
+              ? "#f7fbef"
+              : m.theme === "quarry"
+                ? "#e7d3ad"
+                : "#e6e5a6";
+          g.beginPath();
+          g.ellipse(
+            x,
+            y,
+            m.theme === "snow" ? 2 : 1.5,
+            m.theme === "snow" ? 3 : 1.5,
+            0.5,
+            0,
+            TAU,
+          );
+          g.fill();
+        }
+        for (const [i, area] of m.water.entries()) {
+          g.globalAlpha = 0.16;
+          g.strokeStyle = "#e0eddd";
+          g.lineWidth = 1;
+          for (let j = 0; j < 3; j++) {
+            const x =
+                (area.c +
+                  0.25 +
+                  ((t * 0.08 + j * 0.3 + i) % Math.max(0.5, area.w - 0.5))) *
+                C,
+              y = (area.r + 0.5 + j * 0.7) * C;
+            if (y < (area.r + area.h - 0.1) * C) {
+              g.beginPath();
+              g.ellipse(x, y, 10 + j * 4, 2, 0, 0.1, Math.PI);
+              g.stroke();
             }
+          }
+        }
+        g.restore();
       }
       function pathIndicators(game) {
         if (game.phase !== "build") return;
@@ -6771,17 +7470,44 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g.beginPath();
         g.arc(0, 0, 34, 0, TAU);
         g.fill();
+        g.fillStyle = "#243d43";
+        round(g, -41, -28, 82, 58, 6);
+        g.fill();
+        g.strokeStyle = "#87a2a077";
+        g.lineWidth = 2;
+        g.stroke();
+        for (const side of [-1, 1]) {
+          g.fillStyle = "#405e62";
+          round(g, -36, side * 28 - 7, 72, 14, 3);
+          g.fill();
+          g.fillStyle = "#b7b68d";
+          for (let j = 0; j < 4; j++)
+            g.fillRect(-26 + j * 17, side * 28 - 2, 7, 4);
+          g.fillStyle = "#8bc5c0";
+          g.fillRect(side * 35 - 2, -18, 4, 8);
+        }
         sprite(g, "tdBase", 0, 0, 66, 47);
         sprite(g, "tdMortar", 0, -5, 32);
         g.fillStyle = "#ecf6d4";
         g.font = "bold 8px system-ui";
         g.textAlign = "center";
-        g.fillText("BASE", 0, -36);
+        g.fillText("BASE", 0, -44);
         g.restore();
         for (let i = 0; i < m.paths.length; i++) {
-          const p = m.paths[i].cells[0];
+          const p = m.paths[i].cells[0],
+            next = m.paths[i].cells[1];
           g.save();
           g.translate((p.c + 0.5) * C, (p.r + 0.5) * C);
+          g.rotate(Math.atan2(next.r - p.r, next.c - p.c));
+          for (const side of [-1, 1]) {
+            g.fillStyle = "#30494b";
+            round(g, -18, side * 24 - 6, 35, 12, 3);
+            g.fill();
+            g.fillStyle = "#8c9a89";
+            g.fillRect(-13, side * 24 - 3, 22, 5);
+            g.fillStyle = "#e3ad76";
+            g.fillRect(11, side * 24 - 3, 4, 5);
+          }
           g.fillStyle = "#e1c287";
           g.beginPath();
           g.moveTo(-14, -11);
@@ -7052,7 +7778,69 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.setLineDash([]);
           }
         } else {
+          const look = e.look || {
+            variant: 0,
+            accent: d.color || "#b4cad1",
+            scale: 1,
+          };
+          g.save();
+          g.scale(look.scale, look.scale);
           sprite(g, d.sprite, 0, 0, r * 2.3, r * 2.3, heading);
+          g.save();
+          g.rotate(heading);
+          const accent = look.accent;
+          g.fillStyle = accent;
+          g.strokeStyle = "#253e43";
+          g.lineWidth = 1;
+          if (look.variant === 0) {
+            round(g, -6, -9, 14, 18, 3);
+            g.fill();
+            g.stroke();
+            g.fillStyle = "#d9e4d2";
+            g.fillRect(5, -3, 9, 6);
+          } else if (look.variant === 1) {
+            for (const side of [-1, 1]) {
+              g.fillRect(-9, side * 11 - 2, 20, 4);
+              g.strokeRect(-9, side * 11 - 2, 20, 4);
+            }
+            g.fillStyle = "#273f45";
+            g.fillRect(-7, -5, 14, 10);
+          } else if (look.variant === 2) {
+            g.beginPath();
+            g.moveTo(14, 0);
+            g.lineTo(-5, -10);
+            g.lineTo(-10, 0);
+            g.lineTo(-5, 10);
+            g.closePath();
+            g.fill();
+            g.stroke();
+          } else {
+            g.fillRect(-9, -8, 11, 16);
+            g.fillRect(4, -6, 7, 12);
+            g.strokeRect(-9, -8, 11, 16);
+            g.strokeStyle = accent;
+            g.beginPath();
+            g.moveTo(-8, -5);
+            g.lineTo(-16, -15);
+            g.stroke();
+            g.fillStyle = "#d9dfc4";
+            g.fillRect(-18, -18, 4, 4);
+          }
+          if (look.stripe) {
+            g.fillStyle = "#f1dfba";
+            g.fillRect(-4, -4, 3, 8);
+          }
+          g.strokeStyle = "#1d373a66";
+          g.lineWidth = 1;
+          for (let i = 0; i < (look.wear || 0); i++) {
+            g.beginPath();
+            g.moveTo(-8 + i * 6, -5);
+            g.lineTo(-5 + i * 6, 0);
+            g.stroke();
+          }
+
+          g.restore();
+          g.restore();
           if (e.kind === "armored") {
             sprite(g, "tdHex", 0, 0, 28, 28, heading);
             g.strokeStyle = "#e0e9da88";
@@ -7451,6 +8239,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         floor,
         pathIndicators,
         decor,
+        atmosphere,
         base,
         range,
         tower,
@@ -7474,9 +8263,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       MAPS,
       MODES,
       LEVELS,
-      generateMap,
-      MAP_VARIANTS,
-      chooseLayout,
+      randomBattlefield,
+      cameraLayout,
       BOSSES,
       TOWERS,
       DEF,
@@ -7537,8 +8325,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
   let count = prefs.count === 1 ? 1 : 2,
-    mapIndex = clamp(prefs.map || 0, 0, 2),
-    lobbySeed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
+    splitScreen = !!prefs.splitScreen,
     gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
     abilityKey = "",
     game = null,
@@ -7573,6 +8360,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       z: 1,
       desired: 0.92,
     },
+    splitCameras = [0, 1].map(() => ({ ...camera })),
     soundPools = new Map(),
     money = (n) => "$" + Math.floor(n).toLocaleString("en-US"),
     clock = (t) =>
@@ -7590,7 +8378,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     prefs = {
       ...prefs,
       count,
-      map: mapIndex,
+      splitScreen,
       gameMode,
       shared: $("shared-cash").checked,
       auto: $("auto-waves").checked,
@@ -7659,35 +8447,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       0,
     );
   }
-  function maps() {
-    const root = $("map-options");
-    root.replaceChildren();
-    for (let i = 0; i < MAPS.length; i++) {
-      const b = document.createElement("button"),
-        preview = document.createElement("canvas"),
-        name = document.createElement("b"),
-        size = document.createElement("small");
-      b.className = "map-card" + (mapIndex === i ? " selected" : "");
-      preview.width = 180;
-      preview.height = 96;
-      const previewMap = generateMap(i, lobbySeed, chooseLayout(lobbySeed, i));
-      art.preview(preview, previewMap);
-      name.textContent = MAPS[i].name;
-      size.textContent =
-        previewMap.cols +
-        " × " +
-        previewMap.rows +
-        " · " +
-        (previewMap.layoutName || previewMap.shape);
-      b.append(preview, name, size);
-      b.onclick = () => {
-        mapIndex = i;
-        savePrefs();
-        menuState();
-      };
-      root.append(b);
-    }
-  }
   function menuState() {
     $("mode-coop").classList.toggle("selected", count === 2);
     $("mode-solo").classList.toggle("selected", count === 1);
@@ -7707,25 +8466,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "CONTINUE · WAVE " +
         (saved.phase === "build" ? saved.wave + 1 : saved.wave) +
         " ";
-    maps();
-    const layout = generateMap(
-      mapIndex,
-      lobbySeed,
-      chooseLayout(lobbySeed, mapIndex),
-    );
-    $("layout-info").textContent =
-      "SEED " +
-      lobbySeed +
-      " · " +
-      layout.paths.length +
-      " ROUTE" +
-      (layout.paths.length > 1 ? "S" : "") +
-      " · " +
-      (layout.layoutName || layout.shape).toUpperCase() +
-      " · LAYOUT " +
-      (layout.layoutId + 1) +
-      " / " +
-      MAP_VARIANTS.length;
+    $("split-choice").hidden = count !== 2;
     $("mode-description").textContent = MODES[gameMode].desc;
     $("game-modes").replaceChildren(
       ...Object.entries(MODES).map(([id, d]) => {
@@ -7774,10 +8515,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }),
     );
   }
-  $("reroll-map").onclick = () => {
-    lobbySeed = (Math.random() * 4294967296) >>> 0;
-    menuState();
-  };
   $("mode-coop").onclick = () => {
     count = 2;
     savePrefs();
@@ -7795,10 +8532,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       existing ||
       new Game({
         count,
-        map: mapIndex,
-        seed: lobbySeed,
-        procedural: true,
-        layoutId: chooseLayout(lobbySeed, mapIndex),
+        ...randomBattlefield(
+          (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0,
+        ),
         speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
         mode: gameMode,
         shared: $("shared-cash").checked,
@@ -7806,7 +8542,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         auto: $("auto-waves").checked,
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
-    lobbySeed = (Math.random() * 4294967296) >>> 0;
     inGame = true;
     paused = false;
     active = 0;
@@ -7821,6 +8556,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     camera.y = game.players[0].y;
     camera.desired = 0.92;
     camera.z = 0.9;
+    splitCameras.forEach((cam, id) =>
+      Object.assign(cam, {
+        x: game.players[id]?.x || camera.x,
+        y: game.players[id]?.y || camera.y,
+        z: 0.9,
+        desired: 0.92,
+      }),
+    );
+    syncSplit();
     for (const id of [
       "menu",
       "result",
@@ -7916,6 +8660,26 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       for (const pool of soundPools.values()) for (const a of pool) a.pause();
   };
   $("low-effects").onchange = savePrefs;
+  function syncSplit() {
+    $("split-lobby").checked = $("split-setting").checked = splitScreen;
+    const enabled = inGame && game?.count === 2 && splitScreen;
+    $("hud").classList.toggle("split-screen", enabled);
+    $("split-divider").hidden = !enabled;
+    inspectKey = "";
+  }
+  function setSplit(value) {
+    splitScreen = value;
+    syncSplit();
+    savePrefs();
+    if (inGame) {
+      layoutInspectors();
+      ui();
+    }
+  }
+  $("split-lobby").onchange = () => setSplit($("split-lobby").checked);
+  $("split-setting").onchange = () => setSplit($("split-setting").checked);
+  syncSplit();
+
   $("auto-waves").onchange = () => {
     if (game) game.auto = $("auto-waves").checked;
     savePrefs();
@@ -8417,6 +9181,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $("menu").hidden === false &&
       !document.activeElement?.matches("input,select")
     ) {
+      if (e.code === "KeyV" && count === 2) {
+        e.preventDefault();
+        if (!e.repeat) setSplit(!splitScreen);
+        return;
+      }
       if (e.code === "KeyB" || e.code === "KeyN") {
         e.preventDefault();
         armoryPlayer = e.code === "KeyN" ? 1 : 0;
@@ -8431,6 +9200,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (!e.repeat) start();
         return;
       }
+    }
+    if (
+      e.code === "KeyV" &&
+      inGame &&
+      game.count === 2 &&
+      $("settings").hidden
+    ) {
+      e.preventDefault();
+      if (!e.repeat) setSplit(!splitScreen);
+      return;
     }
     if (e.code === "KeyP" && inGame && paused && $("settings").hidden) {
       e.preventDefault();
@@ -8572,11 +9351,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
-    const cx = viewport().cx,
-      cy = viewport().cy;
+    const split = splitScreen && game?.count === 2,
+      views = cameraLayout(innerWidth, innerHeight, game?.count || 1, split),
+      id = split ? (x < innerWidth / 2 ? 0 : 1) : active,
+      v = views[split ? id : 0],
+      cam = split ? splitCameras[id] : camera;
+    if (split) active = id;
     return {
-      c: Math.floor(((x - cx) / camera.z + camera.x) / C),
-      r: Math.floor(((y - cy) / camera.z + camera.y) / C),
+      c: Math.floor(((x - v.cx) / cam.z + cam.x) / C),
+      r: Math.floor(((y - v.cy) / cam.z + cam.y) / C),
     };
   }
   canvas.addEventListener("pointerdown", (e) => {
@@ -8597,8 +9380,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     (e) => {
       if (inGame && !paused) {
         e.preventDefault();
-        camera.desired = clamp(
-          camera.desired * (e.deltaY > 0 ? 0.9 : 1.1),
+        const cam =
+          splitScreen && game.count === 2
+            ? splitCameras[e.clientX < innerWidth / 2 ? 0 : 1]
+            : camera;
+        cam.desired = clamp(
+          cam.desired * (e.deltaY > 0 ? 0.9 : 1.1),
           0.35,
           1.5,
         );
@@ -8735,7 +9522,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                 ? [
                     ["ROLE", d.tag],
                     ["RANGE", (stats.range / C).toFixed(1)],
-                    ["ABILITY", "LV " + d.abilityLevel],
+                    ["TYPE", "SUPPORT"],
                   ]
                 : [
                     ["DAMAGE", Math.round(stats.damage * 10) / 10],
@@ -8827,11 +9614,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               (game.shared
                 ? "the shared bank."
                 : "Player " + (t.owner + 1) + ".")
-            : "Ability: level " +
-              d.abilityLevel +
-              " / wave " +
-              d.abilityWave +
-              ". Use it from the side panel.";
+            : "Change targeting with " +
+              (id ? "Period" : "T") +
+              ". Hold " +
+              (id ? "Backspace" : "X") +
+              " to sell.";
       } else
         $("placement-reason").textContent = game.placement(id).ok
           ? "Select a tile, then place your tower."
@@ -8848,6 +9635,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         !stunned &&
         cooldown <= 0 &&
         !(t.kind === "farm" && t.lastHarvest === game.wave);
+    $("ability-wrap").hidden = !t || !game.abilityUnlocked(t);
     $("ability-button").disabled = !allowed;
     $("ability-state").textContent =
       !t || !game.abilityUnlocked(t)
@@ -9229,26 +10017,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     ctx.restore();
   }
-  function viewport() {
-    const w = innerWidth,
-      h = innerHeight,
-      side =
-        w > 1100
-          ? game?.count === 2 && inGame
-            ? 245
-            : 280
-          : w > 760
-            ? 215
-            : 0;
-    return {
-      w,
-      h,
-      usableW: w - side * (game?.count === 2 && inGame ? 2 : 1),
-      cx: game?.count === 2 && inGame ? w / 2 : (w - side) / 2,
-      cy: (h - 180 + 110) / 2,
-      usableH: h - 110 - 180,
-    };
-  }
   function demoGame() {
     const g = new Game({
       count: 1,
@@ -9276,6 +10044,105 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     return g;
   }
   let demo = demoGame();
+  function renderView(g, v, camera, dt, now, alpha) {
+    const m = g.arena,
+      tracked = v.id === null ? g.players : [g.players[v.id]],
+      cx = inGame ? v.cx : v.w / 2,
+      cy = inGame ? v.cy : v.h / 2;
+    let desired = inGame ? camera.desired : Math.max(v.w / 1800, v.h / 1100),
+      goal;
+    if (inGame) {
+      if (v.id === null) {
+        const cs = tracked.map((p) => p.c),
+          rs = tracked.map((p) => p.r);
+        desired = Math.min(
+          desired,
+          v.usableW / ((Math.max(...cs) - Math.min(...cs) + 7) * C),
+          v.usableH / ((Math.max(...rs) - Math.min(...rs) + 7) * C),
+        );
+      }
+      if (held.has("Tab"))
+        desired = Math.min(v.usableW / m.w, v.usableH / m.h) * 0.96;
+      const x =
+          tracked.reduce((n, p) => n + (p.c + 0.5) * C, 0) / tracked.length,
+        y = tracked.reduce((n, p) => n + (p.r + 0.5) * C, 0) / tracked.length;
+      goal = {
+        x:
+          v.usableW / desired >= m.w
+            ? m.w / 2
+            : clamp(x, v.usableW / desired / 2, m.w - v.usableW / desired / 2),
+        y:
+          v.usableH / desired >= m.h
+            ? m.h / 2
+            : clamp(y, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
+      };
+    } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
+    camera.z +=
+      (desired - camera.z) *
+      (1 - Math.exp(-(desired < camera.z ? 12 : 6) * dt));
+    camera.x += (goal.x - camera.x) * (1 - Math.exp(-10 * dt));
+    camera.y += (goal.y - camera.y) * (1 - Math.exp(-10 * dt));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(v.x, v.y, v.w, v.h);
+    ctx.clip();
+    ctx.translate(cx, cy);
+    ctx.scale(camera.z, camera.z);
+    ctx.translate(-camera.x, -camera.y);
+    const visible = (o, r = 65) =>
+      o.x + r >= camera.x - (cx - v.x) / camera.z &&
+      o.x - r <= camera.x + (v.x + v.w - cx) / camera.z &&
+      o.y + r >= camera.y - (cy - v.y) / camera.z &&
+      o.y - r <= camera.y + (v.y + v.h - cy) / camera.z;
+    art.floor(g.arena);
+    art.decor(g, visible);
+    art.pathIndicators(g);
+    art.base(g, g.time);
+    if (inGame)
+      for (const p of tracked) {
+        const t = g.towerAt(p.c, p.r);
+        if (t) art.range(t, g);
+        else {
+          const d = DEF[p.loadout[p.slot]],
+            ghost = {
+              x: (p.c + 0.5) * C,
+              y: (p.r + 0.5) * C,
+              kind: d.id,
+              level: 1,
+              activeUntil: 0,
+              rallyUntil: 0,
+            };
+          art.range(ghost, g);
+        }
+      }
+    for (const t of g.towers) if (visible(t)) art.tower(t, g);
+    for (const e of g.enemies
+      .filter((e) =>
+        visible(
+          e,
+          e.kind === "boss" &&
+            (e.skillWarnUntil > g.time || e.warnUntil > g.time)
+            ? e.skillRadius || C * 5
+            : 85,
+        ),
+      )
+      .sort((a, b) => a.y - b.y))
+      art.enemy(e, g, alpha);
+    art.shots(g);
+    art.bossHazards(g);
+    art.bossProjectiles(g);
+    art.atmosphere(g, $("low-effects").checked);
+    if (inGame)
+      for (const p of g.players)
+        art.cursor(
+          p,
+          g,
+          alpha,
+          v.id === null ? p.id === active : p.id === v.id,
+        );
+    for (const e of effects) effect(e, now);
+    ctx.restore();
+  }
   function draw(now) {
     const dt = Math.min(0.08, (now - previous) / 1000);
     previous = now;
@@ -9314,96 +10181,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
     const g = inGame ? game : demo,
-      m = g.arena,
-      v = viewport(),
-      players = g.players,
+      split = inGame && g.count === 2 && splitScreen,
+      views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
-    let desired = inGame ? camera.desired : Math.max(w / 1800, h / 1100),
-      goal;
-    if (inGame) {
-      const minC = Math.min(...players.map((p) => p.c)),
-        maxC = Math.max(...players.map((p) => p.c)),
-        minR = Math.min(...players.map((p) => p.r)),
-        maxR = Math.max(...players.map((p) => p.r));
-      desired = Math.min(
-        desired,
-        v.usableW / ((maxC - minC + 7) * C),
-        v.usableH / ((maxR - minR + 7) * C),
-      );
-      if (held.has("Tab"))
-        desired = Math.min(v.usableW / m.w, v.usableH / m.h) * 0.96;
-      const cx =
-          players.reduce((n, p) => n + (p.c + 0.5) * C, 0) / players.length,
-        cy = players.reduce((n, p) => n + (p.r + 0.5) * C, 0) / players.length;
-      goal = {
-        x:
-          v.usableW / desired >= m.w
-            ? m.w / 2
-            : clamp(cx, v.usableW / desired / 2, m.w - v.usableW / desired / 2),
-        y:
-          v.usableH / desired >= m.h
-            ? m.h / 2
-            : clamp(cy, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
-      };
-    } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
-    camera.z +=
-      (desired - camera.z) *
-      (1 - Math.exp(-(desired < camera.z ? 12 : 6) * dt));
-    camera.x += (goal.x - camera.x) * (1 - Math.exp(-10 * dt));
-    camera.y += (goal.y - camera.y) * (1 - Math.exp(-10 * dt));
-    const cx = inGame ? v.cx : w / 2,
-      cy = inGame ? v.cy : h / 2;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(camera.z, camera.z);
-    ctx.translate(-camera.x, -camera.y);
-    art.floor(g.arena);
-    art.decor(g);
-    art.pathIndicators(g);
-    art.base(g, g.time);
-    if (inGame)
-      for (const p of players) {
-        const t = g.towerAt(p.c, p.r);
-        if (t) art.range(t, g);
-        else {
-          const d = DEF[p.loadout[p.slot]],
-            ghost = {
-              x: (p.c + 0.5) * C,
-              y: (p.r + 0.5) * C,
-              kind: d.id,
-              level: 1,
-              activeUntil: 0,
-              rallyUntil: 0,
-            };
-          art.range(ghost, g);
-        }
-      }
-    const visible = (o, r = 65) =>
-      o.x + r >= camera.x - cx / camera.z &&
-      o.x - r <= camera.x + (w - cx) / camera.z &&
-      o.y + r >= camera.y - cy / camera.z &&
-      o.y - r <= camera.y + (h - cy) / camera.z;
-    for (const t of g.towers) if (visible(t)) art.tower(t, g);
-    for (const e of g.enemies
-      .filter((e) =>
-        visible(
-          e,
-          e.kind === "boss" &&
-            (e.skillWarnUntil > g.time || e.warnUntil > g.time)
-            ? e.skillRadius || C * 5
-            : 85,
-        ),
-      )
-      .sort((a, b) => a.y - b.y))
-      art.enemy(e, g, alpha);
-    art.shots(g);
-    art.bossHazards(g);
-    art.bossProjectiles(g);
-    if (inGame)
-      for (const p of players) art.cursor(p, g, alpha, p.id === active);
     effects = effects.filter((e) => now - e.born < e.life);
-    for (const e of effects) effect(e, now);
-    ctx.restore();
+    for (const v of views)
+      renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
     if (inGame) {
       if (now - lastUI > 100) {
         ui();
@@ -9434,6 +10217,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return active;
     },
     start,
+    get views() {
+      return cameraLayout(
+        innerWidth,
+        innerHeight,
+        game?.count || 1,
+        splitScreen && game?.count === 2,
+      ).map((v) => ({
+        ...v,
+        camera: { ...(v.id === null ? camera : splitCameras[v.id]) },
+      }));
+    },
+    get splitScreen() {
+      return splitScreen;
+    },
     save: saveRun,
     get paused() {
       return paused;

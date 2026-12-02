@@ -7,6 +7,7 @@
       ENEMIES,
       BOSSES,
       routeMarkers,
+      sceneryPlan,
       clamp,
       water,
     } = root.GridDefense,
@@ -647,11 +648,106 @@
             c.fillStyle = glow;
             c.fillRect(x - r, y - r, r * 2, r * 2);
           }
+          // Terrain details are baked once, so both cameras reuse the same layer.
+          const random = (() => {
+            let n = (m.seed || 11) >>> 0;
+            return () => {
+              n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+              return n / 4294967296;
+            };
+          })();
+          c.fillStyle =
+            m.theme === "grass"
+              ? "#183e31aa"
+              : m.theme === "quarry"
+                ? "#443c31aa"
+                : "#647d82aa";
+          c.fillRect(0, 0, m.w, m.h);
+          for (let i = 0; i < 45; i++) {
+            const x = random() * m.w,
+              y = random() * m.h,
+              r = 60 + random() * 150,
+              shade = c.createRadialGradient(x, y, 0, x, y, r);
+            shade.addColorStop(
+              0,
+              m.theme === "grass"
+                ? i % 2
+                  ? "#a7ad6e28"
+                  : "#122f3590"
+                : m.theme === "quarry"
+                  ? i % 2
+                    ? "#debd7c28"
+                    : "#262c3888"
+                  : "#edf5e742",
+            );
+            shade.addColorStop(1, "#00000000");
+            c.fillStyle = shade;
+            c.fillRect(x - r, y - r, r * 2, r * 2);
+          }
+          for (let r = 0; r < m.rows; r++)
+            for (let x = 0; x < m.cols; x++) {
+              if (m.roads.has(x + "," + r)) continue;
+              if (water(m, x, r)) {
+                c.fillStyle = m.theme === "snow" ? "#5d8a9b88" : "#2c6c7b88";
+                c.fillRect(x * C, r * C, C, C);
+                c.strokeStyle = m.theme === "snow" ? "#d6e2d2aa" : "#8c9e7577";
+                c.lineWidth = 5;
+                for (const [dx, dy] of [
+                  [1, 0],
+                  [-1, 0],
+                  [0, 1],
+                  [0, -1],
+                ])
+                  if (!water(m, x + dx, r + dy)) {
+                    c.beginPath();
+                    if (dx) {
+                      c.moveTo((x + (dx > 0 ? 1 : 0)) * C, r * C);
+                      c.lineTo((x + (dx > 0 ? 1 : 0)) * C, (r + 1) * C);
+                    } else {
+                      c.moveTo(x * C, (r + (dy > 0 ? 1 : 0)) * C);
+                      c.lineTo((x + 1) * C, (r + (dy > 0 ? 1 : 0)) * C);
+                    }
+                    c.stroke();
+                  }
+                continue;
+              }
+              for (let k = 0; k < 5; k++) {
+                const xx = (x + random()) * C,
+                  yy = (r + random()) * C;
+                c.fillStyle =
+                  m.theme === "grass"
+                    ? k % 2
+                      ? "#b5ba7a35"
+                      : "#122f3944"
+                    : m.theme === "quarry"
+                      ? "#d7bf9366"
+                      : "#dceae055";
+                if (m.theme === "grass") {
+                  c.beginPath();
+                  c.moveTo(xx - 2, yy + 3);
+                  c.lineTo(xx, yy - 3);
+                  c.lineTo(xx + 2, yy + 2);
+                  c.fill();
+                } else {
+                  c.beginPath();
+                  c.ellipse(
+                    xx,
+                    yy,
+                    1 + random() * 3,
+                    1 + random() * 2,
+                    random() * 3,
+                    0,
+                    TAU,
+                  );
+                  c.fill();
+                }
+              }
+            }
           for (const path of m.paths) {
-            c.lineWidth = C * 0.94;
+            c.lineWidth = C * 1.12;
             c.lineCap = "square";
             c.lineJoin = "round";
-            c.strokeStyle = "#6d603e44";
+            c.strokeStyle = m.theme === "snow" ? "#d5dfccaa" : "#263d32cc";
             c.beginPath();
             path.cells.forEach((p, i) =>
               i
@@ -660,9 +756,12 @@
             );
             c.stroke();
             c.lineWidth = C * 0.87;
-            c.strokeStyle = A.images.tdDirt
-              ? c.createPattern(A.images.tdDirt, "repeat")
-              : "#b99465";
+            c.strokeStyle =
+              m.theme === "grass"
+                ? "#a59065"
+                : m.theme === "quarry"
+                  ? "#a79273"
+                  : "#95a9a5";
             c.beginPath();
             path.cells.forEach((p, i) =>
               i
@@ -670,13 +769,27 @@
                 : c.moveTo((p.c + 0.5) * C, (p.r + 0.5) * C),
             );
             c.stroke();
-            c.strokeStyle = "#ecd2952b";
+            c.strokeStyle = "#e6d5aa55";
             c.lineWidth = 2;
             c.setLineDash([5, 17]);
             c.stroke();
             c.setLineDash([]);
           }
-          c.strokeStyle = "#0c352713";
+          for (const path of m.paths)
+            for (let i = 1; i < path.cells.length - 1; i += 2) {
+              const p = path.cells[i],
+                q = path.cells[i + 1],
+                a = Math.atan2(q.r - p.r, q.c - p.c);
+              c.save();
+              c.translate((p.c + 0.5) * C, (p.r + 0.5) * C);
+              c.rotate(a);
+              c.fillStyle = "#34463e23";
+              for (let j = -1; j <= 1; j++)
+                for (const side of [-1, 1])
+                  c.fillRect(j * 10 - 3, side * 10 - 3, 5, 6);
+              c.restore();
+            }
+          c.strokeStyle = "#172f3012";
           c.lineWidth = 1;
           for (let x = 0; x <= m.cols; x++) {
             c.beginPath();
@@ -698,52 +811,293 @@
         }
         g.drawImage(cached.canvas, 0, 0);
       }
-      function decor(game) {
-        const m = game.arena,
-          occupied = new Set(game.towers.map((t) => t.c + "," + t.r));
+      const scenerySprites = new Map();
+      function scenicSprite(kind, theme, variant = 0) {
+        const key = kind + theme + variant + A.ready;
+        if (scenerySprites.has(key)) return scenerySprites.get(key);
+        const canvas = document.createElement("canvas");
+        canvas.width = 112;
+        canvas.height = 112;
+        const c = canvas.getContext("2d");
+        c.translate(56, 56);
+        const snow = theme === "snow",
+          quarry = theme === "quarry";
+        c.fillStyle = "#112b3955";
+        c.beginPath();
+        c.ellipse(9, 13, 28, 14, -0.3, 0, TAU);
+        c.fill();
+        c.lineJoin = "round";
+        const box = (x, y, w, h, fill) => {
+          c.fillStyle = fill;
+          round(c, x, y, w, h, 3);
+          c.fill();
+        };
+        if (kind === "pine") {
+          box(-4, 12, 8, 18, "#554b3b");
+          for (let i = 0; i < 3; i++) {
+            const w = 30 - i * 6,
+              y = 18 - i * 16;
+            c.fillStyle = snow
+              ? ["#4f7879", "#729797", "#b5cdca"][i]
+              : ["#294e43", "#386452", "#548264"][i];
+            c.beginPath();
+            c.moveTo(-w, y);
+            c.lineTo(0, y - 42);
+            c.lineTo(w, y);
+            c.closePath();
+            c.fill();
+            c.strokeStyle = "#163d3844";
+            c.lineWidth = 2;
+            c.stroke();
+          }
+          if (snow) {
+            c.fillStyle = "#d9e5df";
+            c.beginPath();
+            c.moveTo(-13, -20);
+            c.lineTo(0, -55);
+            c.lineTo(14, -20);
+            c.lineTo(0, -25);
+            c.closePath();
+            c.fill();
+          }
+        } else if (kind === "tree" || kind === "bush") {
+          const size = kind === "tree" ? 1 : 0.55;
+          c.scale(size, size);
+          box(-5, 5, 10, 30, "#5a4d37");
+          for (const [x, y, r] of [
+            [-14, -4, 20],
+            [15, -2, 22],
+            [0, -22, 24],
+          ]) {
+            c.fillStyle = x < 0 ? "#31573e" : x > 0 ? "#42734b" : "#5b8c53";
+            c.beginPath();
+            c.arc(x, y, r, 0, TAU);
+            c.fill();
+            c.fillStyle = "#b0c67f33";
+            c.beginPath();
+            c.arc(x - 5, y - 7, r * 0.4, 0, TAU);
+            c.fill();
+          }
+        } else if (kind === "rock" || kind === "ore" || kind === "ice") {
+          c.fillStyle =
+            kind === "ice" ? "#9fbfc5" : quarry ? "#807b72" : "#768a87";
+          c.beginPath();
+          [
+            [-28, 10],
+            [-18, -20],
+            [5, -31],
+            [29, -12],
+            [30, 14],
+            [6, 25],
+          ].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+          c.closePath();
+          c.fill();
+          c.fillStyle = kind === "ice" ? "#d5e5e7" : "#b4b3a066";
+          c.beginPath();
+          c.moveTo(-18, -20);
+          c.lineTo(5, -31);
+          c.lineTo(8, 6);
+          c.lineTo(-28, 10);
+          c.fill();
+          c.strokeStyle = "#344c4955";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(5, -29);
+          c.lineTo(8, 6);
+          c.lineTo(29, 14);
+          c.stroke();
+          if (kind === "ore") {
+            c.fillStyle = variant % 2 ? "#b48d5a" : "#b5c4b7";
+            for (let i = 0; i < 5; i++)
+              c.fillRect(-12 + ((i * 13) % 29), -14 + ((i * 7) % 27), 5, 5);
+          }
+          if (snow) {
+            box(-17, -22, 30, 6, "#dae5df");
+          }
+        } else if (kind === "crate") {
+          box(-22, -22, 44, 44, "#394b4b");
+          box(-20, -21, 39, 36, quarry ? "#8d7552" : "#777c60");
+          c.strokeStyle = "#c6b991";
+          c.lineWidth = 4;
+          c.strokeRect(-15, -16, 29, 26);
+          c.beginPath();
+          c.moveTo(-14, -15);
+          c.lineTo(13, 10);
+          c.stroke();
+          box(-23, -4, 44, 7, "#45595c");
+          box(-4, -23, 7, 45, "#45595c");
+        } else if (kind === "tent" || kind === "hut") {
+          box(-28, -17, 57, 44, "#384e4b");
+          box(-26, -25, 52, 44, kind === "tent" ? "#7e8161" : "#a0afb0");
+          c.fillStyle = kind === "tent" ? "#a2a179" : "#c5d1cd";
+          c.beginPath();
+          c.moveTo(-30, -25);
+          c.lineTo(0, -38);
+          c.lineTo(30, -25);
+          c.lineTo(0, -13);
+          c.closePath();
+          c.fill();
+          box(-8, 0, 16, 25, "#253d40");
+          box(-24, -10, 12, 8, "#779b9e");
+          box(12, -10, 12, 8, "#779b9e");
+          c.strokeStyle = "#6a797164";
+          c.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            c.moveTo(-22 + i * 14, -24);
+            c.lineTo(-22 + i * 14, 18);
+            c.stroke();
+          }
+          if (snow) box(-29, -28, 58, 6, "#e1e8df");
+        } else if (kind === "lamp" || kind === "antenna") {
+          box(-10, 13, 20, 12, "#54686a");
+          box(-3, -27, 6, 45, "#394c54");
+          if (kind === "lamp") {
+            box(-3, -30, 25, 5, "#3b4f53");
+            box(13, -32, 16, 8, "#c8b991");
+            box(16, -30, 10, 4, "#ffe5ae");
+            c.fillStyle = "#ffe0a525";
+            c.beginPath();
+            c.ellipse(24, 10, 21, 15, 0, 0, TAU);
+            c.fill();
+          } else {
+            c.strokeStyle = "#98b5b3";
+            c.lineWidth = 3;
+            for (let i = 0; i < 3; i++) {
+              c.beginPath();
+              c.moveTo(-18 + i * 4, -21 + i * 8);
+              c.lineTo(18 - i * 4, -21 + i * 8);
+              c.stroke();
+            }
+            box(-2, -37, 4, 12, "#b69678");
+          }
+        } else if (kind === "pipe") {
+          for (let i = 0; i < 3; i++) {
+            box(-26, -22 + i * 15, 52, 12, "#525e5e");
+            box(-22, -21 + i * 15, 44, 4, "#99a29a");
+            c.fillStyle = "#263d40";
+            c.beginPath();
+            c.ellipse(26, -16 + i * 15, 5, 6, 0, 0, TAU);
+            c.fill();
+          }
+        } else if (kind === "pump") {
+          box(-26, -20, 52, 43, "#4e625d");
+          box(-21, -24, 42, 37, "#a58a59");
+          box(-15, -18, 26, 15, "#364e53");
+          box(13, -16, 5, 8, "#b5c4b0");
+          box(-26, 17, 52, 7, "#34494e");
+          c.strokeStyle = "#d4b96f";
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(-14, 4);
+          c.lineTo(14, 4);
+          c.stroke();
+        } else if (kind === "barrier") {
+          box(-31, 1, 62, 14, "#43534c");
+          box(-28, -8, 56, 19, quarry ? "#b0a275" : "#7b8b77");
+          c.strokeStyle = "#d9c999";
+          c.lineWidth = 5;
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            c.moveTo(-24 + i * 15, -7);
+            c.lineTo(-15 + i * 15, 9);
+            c.stroke();
+          }
+          box(-24, 13, 8, 8, "#344844");
+          box(17, 13, 8, 8, "#344844");
+        } else {
+          box(-3, -4, 6, 30, "#534f40");
+          box(-21, -24, 42, 24, "#6b7e6b");
+          c.fillStyle = "#e2d6a0";
+          c.beginPath();
+          c.moveTo(-11, -13);
+          c.lineTo(7, -13);
+          c.lineTo(3, -18);
+          c.lineTo(14, -12);
+          c.lineTo(3, -6);
+          c.lineTo(7, -11);
+          c.lineTo(-11, -11);
+          c.fill();
+        }
+        scenerySprites.set(key, canvas);
+        return canvas;
+      }
+      function decor(game, visible = () => true) {
+        const m = game.arena;
         let items = decorations.get(m);
         if (!items) {
-          items = [];
-          for (let r = 0; r < m.rows; r++)
-            for (let c = 0; c < m.cols; c++) {
-              if (m.roads.has(c + "," + r) || water(m, c, r)) continue;
-              const hash =
-                (c * 97 + r * 43 + ((game.seed || 0) % 997) + game.map * 37) %
-                67;
-              if (hash === 0 || (hash === 1 && c < 3))
-                items.push({ c, r, hash });
-            }
+          items = sceneryPlan(m);
           decorations.set(m, items);
         }
-        for (const item of items)
-          if (
-            !occupied.has(item.c + "," + item.r) &&
-            !game.players.some((p) => p.c === item.c && p.r === item.r)
-          )
-            sprite(
-              g,
-              m.theme === "grass" ? "tdTree" : "tdRock",
-              (item.c + 0.5) * C,
-              (item.r + 0.5) * C,
-              item.hash === 0 ? 36 : 24,
-            );
-        if (m.layoutId !== undefined)
-          for (const item of items.slice(0, 3 + (m.layoutId % 4)))
-            if (!occupied.has(item.c + "," + item.r)) {
-              const x = (item.c + 0.5) * C,
-                y = (item.r + 0.5) * C;
-              sprite(
-                g,
-                m.layoutId % 3 === 0
-                  ? "tdPlate"
-                  : m.layoutId % 3 === 1
-                    ? "tdRock"
-                    : "tdTree",
-                x + 12,
-                y + 10,
-                20,
-              );
+        const occupied = new Set(
+          [...game.towers, ...game.players].map((t) => t.c + "," + t.r),
+        );
+        for (const item of items) {
+          if (occupied.has(item.c + "," + item.r)) continue;
+          const size = C * 1.8 * item.size;
+          if (!visible({ x: (item.c + 0.5) * C, y: (item.r + 0.5) * C }, size))
+            continue;
+          g.drawImage(
+            scenicSprite(item.kind, m.theme, item.variant),
+            (item.c + 0.5) * C - size / 2,
+            (item.r + 0.5) * C - size / 2,
+            size,
+            size,
+          );
+        }
+      }
+      function atmosphere(game, low) {
+        const m = game.arena,
+          n = low ? 10 : 26,
+          t = game.time;
+        g.save();
+        for (let i = 0; i < n; i++) {
+          const x =
+              (((i * 173.7 +
+                ((m.seed || 0) % m.w) +
+                t * (m.theme === "snow" ? 13 : 5)) %
+                m.w) +
+                m.w) %
+              m.w,
+            y = (i * 291.3 + t * (m.theme === "snow" ? 17 : 2)) % m.h;
+          g.globalAlpha = 0.12 + Math.sin(i + t) * 0.06;
+          g.fillStyle =
+            m.theme === "snow"
+              ? "#f7fbef"
+              : m.theme === "quarry"
+                ? "#e7d3ad"
+                : "#e6e5a6";
+          g.beginPath();
+          g.ellipse(
+            x,
+            y,
+            m.theme === "snow" ? 2 : 1.5,
+            m.theme === "snow" ? 3 : 1.5,
+            0.5,
+            0,
+            TAU,
+          );
+          g.fill();
+        }
+        for (const [i, area] of m.water.entries()) {
+          g.globalAlpha = 0.16;
+          g.strokeStyle = "#e0eddd";
+          g.lineWidth = 1;
+          for (let j = 0; j < 3; j++) {
+            const x =
+                (area.c +
+                  0.25 +
+                  ((t * 0.08 + j * 0.3 + i) % Math.max(0.5, area.w - 0.5))) *
+                C,
+              y = (area.r + 0.5 + j * 0.7) * C;
+            if (y < (area.r + area.h - 0.1) * C) {
+              g.beginPath();
+              g.ellipse(x, y, 10 + j * 4, 2, 0, 0.1, Math.PI);
+              g.stroke();
             }
+          }
+        }
+        g.restore();
       }
       function pathIndicators(game) {
         if (game.phase !== "build") return;
@@ -792,17 +1146,44 @@
         g.beginPath();
         g.arc(0, 0, 34, 0, TAU);
         g.fill();
+        g.fillStyle = "#243d43";
+        round(g, -41, -28, 82, 58, 6);
+        g.fill();
+        g.strokeStyle = "#87a2a077";
+        g.lineWidth = 2;
+        g.stroke();
+        for (const side of [-1, 1]) {
+          g.fillStyle = "#405e62";
+          round(g, -36, side * 28 - 7, 72, 14, 3);
+          g.fill();
+          g.fillStyle = "#b7b68d";
+          for (let j = 0; j < 4; j++)
+            g.fillRect(-26 + j * 17, side * 28 - 2, 7, 4);
+          g.fillStyle = "#8bc5c0";
+          g.fillRect(side * 35 - 2, -18, 4, 8);
+        }
         sprite(g, "tdBase", 0, 0, 66, 47);
         sprite(g, "tdMortar", 0, -5, 32);
         g.fillStyle = "#ecf6d4";
         g.font = "bold 8px system-ui";
         g.textAlign = "center";
-        g.fillText("BASE", 0, -36);
+        g.fillText("BASE", 0, -44);
         g.restore();
         for (let i = 0; i < m.paths.length; i++) {
-          const p = m.paths[i].cells[0];
+          const p = m.paths[i].cells[0],
+            next = m.paths[i].cells[1];
           g.save();
           g.translate((p.c + 0.5) * C, (p.r + 0.5) * C);
+          g.rotate(Math.atan2(next.r - p.r, next.c - p.c));
+          for (const side of [-1, 1]) {
+            g.fillStyle = "#30494b";
+            round(g, -18, side * 24 - 6, 35, 12, 3);
+            g.fill();
+            g.fillStyle = "#8c9a89";
+            g.fillRect(-13, side * 24 - 3, 22, 5);
+            g.fillStyle = "#e3ad76";
+            g.fillRect(11, side * 24 - 3, 4, 5);
+          }
           g.fillStyle = "#e1c287";
           g.beginPath();
           g.moveTo(-14, -11);
@@ -1073,7 +1454,69 @@
             g.setLineDash([]);
           }
         } else {
+          const look = e.look || {
+            variant: 0,
+            accent: d.color || "#b4cad1",
+            scale: 1,
+          };
+          g.save();
+          g.scale(look.scale, look.scale);
           sprite(g, d.sprite, 0, 0, r * 2.3, r * 2.3, heading);
+          g.save();
+          g.rotate(heading);
+          const accent = look.accent;
+          g.fillStyle = accent;
+          g.strokeStyle = "#253e43";
+          g.lineWidth = 1;
+          if (look.variant === 0) {
+            round(g, -6, -9, 14, 18, 3);
+            g.fill();
+            g.stroke();
+            g.fillStyle = "#d9e4d2";
+            g.fillRect(5, -3, 9, 6);
+          } else if (look.variant === 1) {
+            for (const side of [-1, 1]) {
+              g.fillRect(-9, side * 11 - 2, 20, 4);
+              g.strokeRect(-9, side * 11 - 2, 20, 4);
+            }
+            g.fillStyle = "#273f45";
+            g.fillRect(-7, -5, 14, 10);
+          } else if (look.variant === 2) {
+            g.beginPath();
+            g.moveTo(14, 0);
+            g.lineTo(-5, -10);
+            g.lineTo(-10, 0);
+            g.lineTo(-5, 10);
+            g.closePath();
+            g.fill();
+            g.stroke();
+          } else {
+            g.fillRect(-9, -8, 11, 16);
+            g.fillRect(4, -6, 7, 12);
+            g.strokeRect(-9, -8, 11, 16);
+            g.strokeStyle = accent;
+            g.beginPath();
+            g.moveTo(-8, -5);
+            g.lineTo(-16, -15);
+            g.stroke();
+            g.fillStyle = "#d9dfc4";
+            g.fillRect(-18, -18, 4, 4);
+          }
+          if (look.stripe) {
+            g.fillStyle = "#f1dfba";
+            g.fillRect(-4, -4, 3, 8);
+          }
+          g.strokeStyle = "#1d373a66";
+          g.lineWidth = 1;
+          for (let i = 0; i < (look.wear || 0); i++) {
+            g.beginPath();
+            g.moveTo(-8 + i * 6, -5);
+            g.lineTo(-5 + i * 6, 0);
+            g.stroke();
+          }
+
+          g.restore();
+          g.restore();
           if (e.kind === "armored") {
             sprite(g, "tdHex", 0, 0, 28, 28, heading);
             g.strokeStyle = "#e0e9da88";
@@ -1472,6 +1915,7 @@
         floor,
         pathIndicators,
         decor,
+        atmosphere,
         base,
         range,
         tower,

@@ -911,7 +911,8 @@
     for (let i = 0; i < n; i++) {
       const r = random();
       let kind = "crawler";
-      if (wave >= 2 && r < 0.24) kind = "runner";
+      if ((wave >= 2 && r < 0.24) || (wave === 1 && i > 3 && r < 0.12))
+        kind = "runner";
       if (wave >= 3 && r >= 0.24 && r < 0.4) kind = "armored";
       if (wave >= 4 && r >= 0.4 && r < 0.5) kind = "shield";
       if (wave >= 6 && r >= 0.5 && r < 0.65) kind = "air";
@@ -937,6 +938,13 @@
       if (wave % 2 === 0 && !units.includes("boss")) units.push("boss");
       if (wave >= 2) units.unshift("armored", "shield");
     }
+    const boss = units.indexOf("boss");
+    if (boss >= 0) units.splice(boss, 1);
+    for (let i = units.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [units[i], units[j]] = [units[j], units[i]];
+    }
+    if (boss >= 0) units.push("boss");
     return units;
   }
   function freshProfile() {
@@ -952,6 +960,128 @@
         markers.push({ ...position(game.arena, lane, progress), lane });
     });
     return markers;
+  }
+  // Fresh runs draw a biome and route from a seed; saved defenses retain theirs.
+  function randomBattlefield(seed) {
+    const random = rng(Math.imul(seed >>> 0, 0x9e3779b1) ^ 0x67a1b39d),
+      map = Math.floor(random() * MAPS.length);
+    return {
+      map,
+      seed: seed >>> 0,
+      procedural: true,
+      layoutId: chooseLayout(seed, map),
+    };
+  }
+  function cameraLayout(width, height, count = 2, split = false) {
+    if (split && count === 2) {
+      const paneWidth = width / 2,
+        side = width > 1100 ? 194 : width > 760 ? 162 : 0;
+      return [0, 1].map((id) => ({
+        id,
+        x: id * paneWidth,
+        y: 0,
+        w: paneWidth,
+        h: height,
+        cx: id * paneWidth + (paneWidth + side) / 2,
+        cy: (height - 150 + 100) / 2,
+        usableW: Math.max(160, paneWidth - side - 24),
+        usableH: Math.max(160, height - 250),
+      }));
+    }
+    const side =
+      width > 1100 ? (count === 2 ? 245 : 280) : width > 760 ? 215 : 0;
+    return [
+      {
+        id: null,
+        x: 0,
+        y: 0,
+        w: width,
+        h: height,
+        cx: count === 2 ? width / 2 : (width - side) / 2,
+        cy: (height - 180 + 110) / 2,
+        usableW: Math.max(160, width - side * (count === 2 ? 2 : 1)),
+        usableH: Math.max(160, height - 290),
+      },
+    ];
+  }
+  function enemyLook(seed, wave, serial, kind) {
+    const random = rng(
+        (seed ^ Math.imul(wave + 1, 73519) ^ Math.imul(serial, 19391)) >>> 0,
+      ),
+      palettes = [
+        "#e5a46b",
+        "#b4cad1",
+        "#e0cc89",
+        "#9db9a3",
+        "#a8a6d3",
+        "#be8d88",
+      ],
+      faction = Math.floor(
+        rng(seed ^ Math.imul(wave + 1, 4783))() * palettes.length,
+      );
+    return {
+      variant: Math.floor(random() * 4),
+      accent: palettes[faction],
+      scale: kind === "boss" ? 1 : 0.93 + random() * 0.14,
+      stripe: random() > 0.5,
+      wear: Math.floor(random() * 4),
+    };
+  }
+  // Scenic tiles remain buildable. Their props clear beneath builders and towers.
+  function sceneryPlan(m) {
+    const random = rng((m.seed || 1) ^ 0x51a79c13),
+      items = [];
+    const safe = (c, r) =>
+      c >= 1 &&
+      r >= 1 &&
+      c < m.cols - 1 &&
+      r < m.rows - 1 &&
+      !m.roads.has(c + "," + r) &&
+      !water(m, c, r) &&
+      Math.hypot(c - m.start.c, r - m.start.r) > 2.5;
+    const nearRoad = (c, r) =>
+      [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dc, dr]) => m.roads.has(c + dc + "," + (r + dr)));
+    const clusters = Array.from({ length: 12 }, () => ({
+      c: random() * m.cols,
+      r: random() * m.rows,
+    }));
+    for (let r = 1; r < m.rows - 1; r++)
+      for (let c = 1; c < m.cols - 1; c++) {
+        if (!safe(c, r)) continue;
+        const edge = nearRoad(c, r),
+          center = Math.min(
+            ...clusters.map((p) => Math.hypot(c - p.c, r - p.r)),
+          ),
+          cluster = center < 2.6;
+        const roll = random();
+        if (roll > (edge ? 0.12 : cluster ? 0.68 : 0.15)) continue;
+        const kinds = edge
+          ? ["lamp", "crate", "barrier", "sign"]
+          : m.theme === "grass"
+            ? center < 1.1
+              ? ["tent", "crate", "lamp"]
+              : ["pine", "pine", "tree", "bush", "rock"]
+            : m.theme === "quarry"
+              ? ["rock", "rock", "ore", "pipe", "crate", "pump", "barrier"]
+              : center < 1.1
+                ? ["hut", "antenna", "crate"]
+                : ["pine", "rock", "ice", "ice"];
+        const kind = kinds[Math.floor(random() * kinds.length)];
+        items.push({
+          c,
+          r,
+          kind,
+          size: 0.8 + random() * 0.35,
+          rotation: (Math.floor(random() * 4) * Math.PI) / 2,
+          variant: Math.floor(random() * 3),
+        });
+      }
+    return items;
   }
   class Game {
     constructor({
@@ -1455,6 +1585,7 @@
       const e = {
         id: "e" + ++this.serial,
         kind,
+        look: enemyLook(this.seed, this.wave, this.serial, kind),
         lane,
         progress,
         x: point.x,
@@ -3018,6 +3149,10 @@
     generateMap,
     MAP_VARIANTS,
     chooseLayout,
+    randomBattlefield,
+    cameraLayout,
+    enemyLook,
+    sceneryPlan,
     BOSSES,
     bossFor,
     routeMarkers,

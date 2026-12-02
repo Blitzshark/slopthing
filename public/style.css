@@ -2175,3 +2175,202 @@ h1 {
   border-color: #d6bc86;
   box-shadow: 0 0 0 4px #d6bc8612;
 }
+
+/* A deployment assigns its battlefield. There are no selectable map cards. */
+.random-expedition {
+  margin: 20px 0 14px;
+  padding: 17px 19px;
+  border: 1px solid #75929455;
+  border-left: 3px solid #a1b998;
+  border-radius: 7px;
+  background: linear-gradient(115deg, #2c4b45c9, #18343ceb);
+}
+.random-expedition b {
+  display: block;
+  font-size: 18px;
+  margin: 8px 0;
+  color: #e1e4ce;
+}
+.random-expedition p {
+  color: #b1c1b2;
+  font-size: 11px;
+  margin: 0 0 6px;
+}
+.random-expedition small {
+  color: #8ca5a7;
+  font-size: 10px;
+}
+#split-choice {
+  margin: 12px 0;
+  gap: 8px;
+}
+#split-choice small {
+  font-size: 9px;
+  color: #8ea9af;
+}
+#split-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-2px);
+  background: #0f262c;
+  box-shadow: 0 0 0 1px #8ba8aa44;
+  z-index: 0;
+  pointer-events: none;
+}
+#split-divider span {
+  position: absolute;
+  top: 92px;
+  font-size: 8px;
+  background: #17333cea;
+  border: 1px solid #6f929966;
+  padding: 5px 8px;
+  border-radius: 3px;
+  color: #b0d5d7;
+}
+#split-divider span:first-child {
+  right: 14px;
+}
+#split-divider span:last-child {
+  left: 14px;
+  color: #e5ce91;
+}
+#hud.split-screen .tower-inspector {
+  width: 180px;
+  padding: 12px;
+}
+#hud.split-screen .tower-inspector[data-player="0"] {
+  left: 12px;
+  right: auto;
+}
+#hud.split-screen .tower-inspector[data-player="1"] {
+  left: calc(50% + 12px);
+  right: auto;
+}
+#hud.split-screen .tower-inspector .inspect-title h2 {
+  font-size: 18px;
+}
+#hud.split-screen .tower-inspector .inspect-title canvas {
+  width: 40px;
+  height: 40px;
+}
+#hud.split-screen .tower-inspector :is(#inspect-desc, #inspect-desc-p2) {
+  font-size: 9px;
+}
+#hud.split-screen .tower-inspector .inspect-stats b {
+  font-size: 11px;
+}
+#hud.split-screen .tower-inspector .primary {
+  padding: 10px 8px;
+  font-size: 8px;
+}
+#hud.split-screen #hotbars {
+  left: 0;
+  right: 0;
+  bottom: 48px;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  gap: 0;
+}
+#hud.split-screen .hotbar {
+  width: calc(100% - 24px);
+  margin: 0;
+  max-width: 520px;
+  justify-self: center;
+}
+#hud.split-screen .tower-slot {
+  min-width: 0;
+}
+#hud.split-screen .tower-slot canvas {
+  width: 38px;
+  height: 38px;
+}
+#hud.split-screen .ability-rail {
+  width: 180px;
+  left: 12px;
+  right: auto;
+  max-height: 200px;
+}
+#hud.split-screen .ability-rail.p2 {
+  left: calc(50% + 12px);
+}
+#hud.split-screen .wallet.p2 {
+  left: auto;
+  right: 12px;
+}
+#hud.split-screen .wallet {
+  left: 12px;
+  min-width: 180px;
+  padding: 12px;
+}
+#hud.split-screen .wallet strong {
+  font-size: 20px;
+}
+#hud.split-screen .wave-panel {
+  top: 12px;
+  width: 230px;
+}
+#hud.split-screen .wave-panel > strong {
+  font-size: 18px;
+}
+#hud.split-screen #boss-panel {
+  top: 90px;
+  max-width: 230px;
+}
+@media (max-width: 1100px) {
+  #hud.split-screen .tower-inspector {
+    width: 150px;
+    padding: 9px;
+  }
+  #hud.split-screen .ability-rail {
+    width: 150px;
+  }
+  #hud.split-screen .wallet {
+    min-width: 145px;
+  }
+  #hud.split-screen .hotbar header {
+    font-size: 6px;
+  }
+  #hud.split-screen .hotbar header small {
+    display: none;
+  }
+  #hud.split-screen .tower-slot canvas {
+    width: 29px;
+    height: 29px;
+  }
+}
+@media (max-width: 760px) {
+  #hud.split-screen .tower-inspector {
+    width: 130px;
+    max-height: 45vh;
+  }
+  #hud.split-screen .tower-inspector .inspect-title h2 {
+    font-size: 13px;
+  }
+  #hud.split-screen .tower-inspector :is(#inspect-desc, #inspect-desc-p2) {
+    display: none;
+  }
+  #hud.split-screen .hotbar {
+    padding: 7px;
+    margin: 0;
+    width: calc(100% - 12px);
+  }
+  #hud.split-screen .wave-panel {
+    width: 145px;
+  }
+}
+
+#hud.split-screen .wave-panel,
+#hud.split-screen #wave-action,
+#hud.split-screen #boss-panel {
+  z-index: 2;
+}
+#hud.split-screen .wave-panel {
+  background: #18333ce8;
+  border: 1px solid #6c898944;
+  border-radius: 6px;
+  padding: 8px 12px;
+}

@@ -20,12 +20,12 @@
           Five tower slots each. Build on the grid,<br />upgrade your defenses
           and protect the base.
         </p>
-        <div class="lobby-section-title">
-          <span>BATTLEFIELD</span
-          ><button id="reroll-map" class="text-button">↻ NEW LAYOUT</button>
+        <div class="random-expedition">
+          <span class="eyebrow">RANDOM BATTLEFIELD</span>
+          <b>Deploy somewhere new.</b>
+          <p>Forests · Quarry works · Frozen outposts</p>
+          <small>Terrain and enemy formations change every defense.</small>
         </div>
-        <div id="map-options" class="map-options"></div>
-        <p id="layout-info" class="layout-info"></p>
         <div id="game-modes" class="game-modes"></div>
         <p id="mode-description" class="layout-info"></p>
         <div class="run-options">
@@ -39,6 +39,10 @@
             <option value="veteran">VETERAN</option>
           </select>
         </div>
+        <label class="setting-check" id="split-choice"
+          ><input id="split-lobby" type="checkbox" /> SPLIT SCREEN
+          <small>Independent cameras · V</small></label
+        >
         <label class="cash-choice"
           ><input id="shared-cash" type="checkbox" checked /><span
             >SHARED CASH<small
@@ -88,6 +92,9 @@
       </footer>
     </main>
     <div id="hud" hidden>
+      <div id="split-divider" aria-hidden="true" hidden>
+        <span>P1</span><span>P2</span>
+      </div>
       <div id="p1-wallet" class="wallet">
         <b>P1</b>
         <div>
@@ -145,7 +152,7 @@
           ><kbd id="upgrade-key">R</kbd>
         </button>
         <div id="upgrade-preview"></div>
-        <div id="ability-wrap">
+        <div id="ability-wrap" hidden>
           <button id="ability-button">
             <span
               ><b id="ability-name">RAPID FIRE</b
@@ -274,6 +281,9 @@
           ><input id="sound" type="checkbox" checked /> Sound effects</label
         ><label class="setting-check"
           ><input id="low-effects" type="checkbox" /> Fewer effects</label
+        ><label class="setting-check"
+          ><input id="split-setting" type="checkbox" /> Split screen (two
+          players · V)</label
         ><button id="fullscreen" class="text-button">FULLSCREEN</button>
         <h3>Keyboard controls</h3>
         <div class="control-guide">
@@ -290,7 +300,8 @@
           </p>
         </div>
         <small
-          >Space starts a wave · Tab shows the whole map · Escape pauses</small
+          >Space starts a wave · Tab shows the whole map · V toggles split
+          screen · Escape pauses</small
         >
       </div>
     </section>
@@ -318,7 +329,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.2</span>
+        <span class="version">GRID DEFENSE · 4.3</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>

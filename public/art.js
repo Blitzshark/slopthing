@@ -2014,6 +2014,7 @@
           g.closePath();
           g.stroke();
         }
+        root.GridHardware.iceCube(g, e, t, r);
         if (e.burnUntil > t) {
           for (let i = 0; i < 2; i++)
             sprite(
@@ -2275,6 +2276,68 @@
             g.arc(t.x, t.y, r * 0.9, age * 0.4, age * 0.4 + TAU);
             g.stroke();
           }
+          g.restore();
+        }
+      }
+      function sniperScopes(game) {
+        for (const t of game.towers) {
+          if (t.kind !== "sniper" || !t.snipeLock) continue;
+          const lock = t.snipeLock,
+            e = game.enemies.find((e) => e.id === lock.target && !e.dead);
+          if (!e) continue;
+          const f = clamp(
+              (game.time - lock.start) / (lock.fireAt - lock.start),
+              0,
+              1,
+            ),
+            r = (e.kind === "boss" ? 48 : 27) * (1.3 - f * 0.3),
+            w = r * 1.12,
+            h = r * 0.82;
+          const color =
+            "rgb(" +
+            Math.round(204 + f * 44) +
+            "," +
+            Math.round(225 - f * 178) +
+            "," +
+            Math.round(204 - f * 150) +
+            ")";
+          g.save();
+          g.translate(e.x, e.y - (e.air ? 8 : 0));
+          g.strokeStyle = color;
+          g.lineWidth = 2;
+          for (const sx of [-1, 1])
+            for (const sy of [-1, 1]) {
+              g.beginPath();
+              g.moveTo(sx * (w - 11), sy * h);
+              g.lineTo(sx * w, sy * h);
+              g.lineTo(sx * w, sy * (h - 10));
+              g.stroke();
+            }
+          g.globalAlpha = 0.35 + f * 0.4;
+          g.lineWidth = 1;
+          g.strokeRect(-w, -h, w * 2, h * 2);
+          g.globalAlpha = 0.8;
+          g.beginPath();
+          g.moveTo(-10, 0);
+          g.lineTo(-3, 0);
+          g.moveTo(3, 0);
+          g.lineTo(10, 0);
+          g.moveTo(0, -10);
+          g.lineTo(0, -3);
+          g.moveTo(0, 3);
+          g.lineTo(0, 10);
+          g.stroke();
+          for (const side of [-1, 1])
+            for (let i = 0; i < 4; i++) {
+              g.beginPath();
+              g.moveTo(side * (w + 4), -9 + i * 6);
+              g.lineTo(side * (w + 8 + (i === 1 ? 3 : 0)), -9 + i * 6);
+              g.stroke();
+            }
+          g.fillStyle = "#243742";
+          g.fillRect(-w, h + 5, w * 2, 3);
+          g.fillStyle = color;
+          g.fillRect(-w, h + 5, w * 2 * f, 3);
           g.restore();
         }
       }
@@ -2981,6 +3044,7 @@
         enemy,
         shots,
         streams,
+        sniperScopes,
         groundChanges,
         melee,
         reaping,

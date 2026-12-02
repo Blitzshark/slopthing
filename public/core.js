@@ -184,7 +184,7 @@
       ability: "Deep Freeze",
       abilityText: "Freeze nearby enemies. Bosses resist the duration.",
       cooldown: 27,
-      desc: "Slows ground enemies so other towers can finish them.",
+      desc: "Slows ground enemies. From level 4, direct hits can encase targets in an ice cube; higher tiers improve the chance.",
     },
     {
       id: "tesla",
@@ -235,10 +235,13 @@
       color: "#aab7cf",
       base: "tdPlate",
       gun: "tdSniper",
-      ability: "Deadshot",
-      abilityText: "A precision shot deals 8× damage.",
+      ability: "Execution",
+      activeAbility: false,
+      passiveLevel: 6,
+      abilityText:
+        "At maximum level, automatically locks a target every ten seconds. A 2.4-second charge ends in a lethal shot: normal enemies die, minibosses lose 50% maximum HP and bosses lose 25%.",
       cooldown: 32,
-      desc: "Huge range and strong armor penetration.",
+      desc: "Huge range and strong armor penetration. No active ability. At maximum level, automatically charges Execution every ten seconds.",
     },
     {
       id: "flame",
@@ -1496,7 +1499,11 @@
     }
     abilityUnlocked(t) {
       const d = DEF[t.kind];
-      return t.level >= d.abilityLevel && this.wave >= d.abilityWave;
+      return (
+        d.activeAbility !== false &&
+        t.level >= d.abilityLevel &&
+        this.wave >= d.abilityWave
+      );
     }
     abilities(id) {
       return this.towers.filter(
@@ -1519,8 +1526,8 @@
             "Optic Kit",
             "Marked Rounds",
             "Anti-Materiel",
-            "Deadshot",
-            "Overwatch",
+            "Stabilized Optics",
+            "Execution",
           ],
           cannon: [
             "Field Gun",
@@ -1727,6 +1734,16 @@
       const d = DEF[t.kind],
         next = t.level + 1;
       if (next > 6) return "Mastery complete.";
+      if (t.kind === "sniper" && next === 5)
+        return "Stabilized Optics · Stronger precision fire. Execution unlocks at maximum level; no active ability.";
+      if (t.kind === "sniper" && next === 6)
+        return "Execution · Automatically charges a lethal shot every 10s: kills normal enemies, 50% maximum HP against minibosses, 25% against bosses.";
+      if (t.kind === "freezer" && next >= 4)
+        return [
+          "Cryo Chamber · Direct hits have a 15% chance to encase enemies in ice.",
+          "Deep Freeze · Ice-cube chance rises to 24%; unlocks Deep Freeze at wave 8.",
+          "Polar Battery · Ice-cube chance rises to 35%. Minibosses and bosses resist duration; thawed enemies briefly resist refreezing.",
+        ][next - 4];
       if (d.upgrades) return d.upgrades[next - 1].note;
       const specialty = {
         scout: "Adds a second firing lane.",
@@ -1925,6 +1942,10 @@
           reason: "Need $" + Math.ceil(price - this.balance(id)) + " more.",
         };
       t.level++;
+      if (t.kind === "sniper" && t.level === 6) {
+        t.deadshotReadyAt = this.time + 10;
+        t.snipeLock = null;
+      }
       t.spent += price;
       if (t.level === DEF[t.kind].abilityLevel) t.abilityReady = this.time + 2;
       t.upgradeAt = this.time;
@@ -2283,6 +2304,8 @@
       this.shots.push({
         id: ++this.serial,
         kind: t.kind,
+        iceRoll:
+          t.kind === "freezer" && t.level >= 4 ? this.towerRandom(t) : null,
         owner: t.owner,
         x: t.x,
         y: t.y,
@@ -2906,6 +2929,85 @@
           });
         }
       }
+    }
+    tryIceCube(e, level, roll) {
+      const chance =
+        level >= 6 ? 0.35 : level === 5 ? 0.24 : level === 4 ? 0.15 : 0;
+      if (
+        !chance ||
+        !e ||
+        e.dead ||
+        e.air ||
+        !Number.isFinite(roll) ||
+        roll >= chance ||
+        e.iceCubeImmuneUntil > this.time ||
+        e.burrowUntil > this.time
+      )
+        return false;
+      const duration =
+        e.kind === "boss"
+          ? 0.45
+          : e.miniboss || ENEMIES[e.kind].miniboss
+            ? 1.1
+            : 2;
+      e.iceCubeStart = this.time;
+      e.iceCubeUntil = this.time + duration;
+      e.iceCubeImmuneUntil = e.iceCubeUntil + 4;
+      e.stunUntil = Math.max(e.stunUntil, e.iceCubeUntil);
+      return true;
+    }
+    updateSniper(t) {
+      if (t.level < 6) {
+        t.snipeLock = null;
+        t.deadshotReadyAt = null;
+        return;
+      }
+      t.deadshotReadyAt ??= this.time + 10;
+      const s = this.stats(t);
+      if (t.snipeLock) {
+        const lock = t.snipeLock,
+          e = this.enemies.find((e) => e.id === lock.target);
+        if (
+          t.stunUntil > this.time ||
+          !e ||
+          !this.visibleTo(e, s) ||
+          dist(t, e) >= s.range
+        ) {
+          t.snipeLock = null;
+          t.fireAt = this.time + 0.15;
+          return;
+        }
+        t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+        if (this.time >= lock.fireAt) {
+          const damage =
+            e.kind === "boss"
+              ? e.maxHp * 0.25
+              : e.miniboss || ENEMIES[e.kind].miniboss
+                ? e.maxHp * 0.5
+                : e.hp + 1;
+          this.hit(e, damage, t.owner, true, t, true);
+          this.emit("deadshot", {
+            x: t.x,
+            y: t.y,
+            x2: e.x,
+            y2: e.y,
+            sourceId: t.id,
+            color: "#ef675e",
+          });
+          t.snipeLock = null;
+          t.fireAt = this.time + 0.55;
+          t.recoilUntil = this.time + 0.3;
+        }
+        return;
+      }
+      if (t.stunUntil > this.time || this.time < t.deadshotReadyAt) return;
+      const e = this.targets(t, s)[0];
+      if (!e) {
+        t.deadshotReadyAt = this.time + 0.25;
+        return;
+      }
+      t.snipeLock = { target: e.id, start: this.time, fireAt: this.time + 2.4 };
+      t.deadshotReadyAt = this.time + 10;
     }
     updateReaper(t) {
       if (t.reapCutAt > 0) {
@@ -3577,7 +3679,7 @@
       return { ok: true };
     }
     fire(t) {
-      if (t.drillJourney || t.reapCutAt > this.time) return;
+      if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
       const s = this.stats(t),
         targets = this.targets(t, s);
@@ -3648,6 +3750,12 @@
         return { ok: false, reason: "Select one of your towers." };
       if (t.drillJourney)
         return { ok: false, reason: "The Driller is still underground." };
+      if (DEF[t.kind].activeAbility === false)
+        return {
+          ok: false,
+          reason:
+            "Sniper uses an automatic max-level passive, not an active ability.",
+        };
       if (!this.abilityUnlocked(t))
         return {
           ok: false,
@@ -3700,16 +3808,6 @@
           this.slowEnemy(q, 0.4, 5);
         }
         this.emit("freeze", { x: t.x, y: t.y, r: s.range });
-      } else if (t.kind === "sniper") {
-        this.hit(e, s.damage * 8, t.owner, true);
-        this.emit("beam", {
-          x: t.x,
-          y: t.y,
-          x2: e.x,
-          y2: e.y,
-          color: "#fff0bb",
-          big: true,
-        });
       } else if (t.kind === "cannon" || t.kind === "mortar") {
         const n = t.kind === "mortar" ? 6 : 4;
         for (let i = 0; i < n && this.shots.length < 650; i++) {
@@ -4075,6 +4173,7 @@
         t.streaming = false;
         t.swingAt = 0;
         t.reapCutAt = 0;
+        t.snipeLock = null;
       }
       const bonus = Math.round((85 + this.wave * 9) * MODES[this.mode].income);
       for (const p of this.players) this.addCash(bonus, p.id);
@@ -4163,6 +4262,7 @@
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
       for (const t of this.towers) {
+        if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "ranger" && t.stunUntil <= this.time)
           this.updateRanger(t);
@@ -4303,6 +4403,7 @@
                 family: s.kind,
               });
               if (s.kind === "freezer") {
+                this.tryIceCube(target, s.level, s.iceRoll);
                 this.slowEnemy(target, s.slow, 1.8);
                 if (s.level >= 3)
                   for (const q of this.enemies)

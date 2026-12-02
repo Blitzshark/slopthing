@@ -1889,6 +1889,145 @@
       }
     g.restore();
   }
+  function iceCube(g, e, time, r) {
+    if (!e.iceCubeUntil) return;
+    const age = time - e.iceCubeUntil,
+      w = r + 10,
+      h = r + 13;
+    g.save();
+    if (age < 0) {
+      const appear = Math.min(1, (time - e.iceCubeStart) * 10);
+      g.globalAlpha *= Math.max(0.25, appear);
+      g.fillStyle = "#98dce84a";
+      g.strokeStyle = "#c8f2f4bf";
+      g.lineWidth = 1.4;
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(0, -h + 7);
+        g.lineTo(side * w, -h);
+        g.lineTo(side * w, h - 7);
+        g.lineTo(0, h + 2);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = "#dcffff3c";
+      g.beginPath();
+      g.moveTo(-w, -h);
+      g.lineTo(0, -h - 10);
+      g.lineTo(w, -h);
+      g.lineTo(0, -h + 7);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      line(
+        g,
+        [
+          [-w + 4, -h + 8],
+          [-w + 4, h - 13],
+        ],
+        "#e0ffff9c",
+        2,
+      );
+      line(
+        g,
+        [
+          [4, -h + 14],
+          [w - 5, -h + 7],
+        ],
+        "#eaffff90",
+        2,
+      );
+      line(
+        g,
+        [
+          [-w + 3, 3],
+          [-5, -8],
+          [3, -3],
+          [w - 7, -13],
+        ],
+        "#c6f2f57a",
+        1,
+      );
+      for (let i = 0; i < 3; i++) {
+        const x = -w * 0.55 + i * w * 0.55,
+          y = Math.sin(time * 4 + i) * 8;
+        disk(g, x, y, 1.3, "#eaffff");
+      }
+    } else if (age < 0.3) {
+      g.globalAlpha *= 1 - age / 0.3;
+      g.fillStyle = "#bbeef3";
+      for (let i = 0; i < 7; i++) {
+        const a = (i * TAU) / 7,
+          x = Math.cos(a) * (w + age * 40),
+          y = Math.sin(a) * (h + age * 30);
+        g.beginPath();
+        g.moveTo(x, y - 4);
+        g.lineTo(x + 5, y + 2);
+        g.lineTo(x - 3, y + 3);
+        g.fill();
+      }
+    }
+    g.restore();
+  }
+  function deadshot(g, e, age, low = false) {
+    const f = Math.max(0, Math.min(1, age)),
+      dx = e.x2 - e.x,
+      dy = e.y2 - e.y,
+      angle = Math.atan2(dy, dx);
+    g.save();
+    g.globalAlpha *= 1 - f;
+    g.lineCap = "round";
+    if (!low) {
+      g.strokeStyle = "#f35d4d35";
+      g.lineWidth = 18 * (1 - f) + 3;
+      g.beginPath();
+      g.moveTo(e.x, e.y);
+      g.lineTo(e.x2, e.y2);
+      g.stroke();
+    }
+    g.strokeStyle = f < 0.18 ? "#fff6df" : "#efb18c";
+    g.lineWidth = 5 * (1 - f) + 1;
+    g.beginPath();
+    g.moveTo(e.x, e.y);
+    g.lineTo(e.x2, e.y2);
+    g.stroke();
+    g.translate(e.x2, e.y2);
+    g.rotate(angle);
+    if (!low && f < 0.18) {
+      g.fillStyle = "#172432";
+      g.beginPath();
+      g.arc(0, 0, 38, 0, TAU);
+      g.fill();
+      g.fillStyle = "#fffae0";
+      g.beginPath();
+      g.moveTo(-45, 0);
+      g.lineTo(-8, -7);
+      g.lineTo(0, -38);
+      g.lineTo(8, -7);
+      g.lineTo(45, 0);
+      g.lineTo(8, 7);
+      g.lineTo(0, 38);
+      g.lineTo(-8, 7);
+      g.closePath();
+      g.fill();
+    }
+    g.strokeStyle = "#f1c69e";
+    g.lineWidth = 2.5 * (1 - f) + 0.5;
+    g.beginPath();
+    g.ellipse(0, 0, 12 + f * 42, 7 + f * 31, 0, 0, TAU);
+    g.stroke();
+    for (let i = 0; i < (low ? 4 : 10); i++) {
+      const a = (i * TAU) / (low ? 4 : 10) + (e.id || 0);
+      g.strokeStyle = i % 2 ? "#ffe4b8" : "#dc7960";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * (8 + f * 20), Math.sin(a) * (8 + f * 20));
+      g.lineTo(Math.cos(a) * (18 + f * 49), Math.sin(a) * (18 + f * 49));
+      g.stroke();
+    }
+    g.restore();
+  }
   root.GridHardware = {
     tower,
     vehicle,
@@ -1897,5 +2036,7 @@
     clockPulse,
     quad,
     orbImpact,
+    iceCube,
+    deadshot,
   };
 })(globalThis);

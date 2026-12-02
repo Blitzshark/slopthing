@@ -34,6 +34,10 @@
       this.level = level;
       t.level = level;
       t.upgradeAt = g.time;
+      if (t.kind === "sniper") {
+        t.snipeLock = null;
+        t.deadshotReadyAt = level >= 6 ? g.time + 10 : null;
+      }
       if (!g.abilityUnlocked(t)) t.activeUntil = 0;
       t.fireAt = g.time + remaining * (this.stats.rate || 0);
       if (!wasUnlocked && g.abilityUnlocked(t)) t.abilityReady = g.time;

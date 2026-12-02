@@ -521,16 +521,18 @@
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
     $("preview-note").textContent =
-      p.kind === "driller" && p.level >= 3
-        ? "Burrows every 10s. Drilled tiles recover after 18s."
-        : p.kind === "warden" ||
-            (["ranger", "magician"].includes(p.kind) && p.level >= 6)
-          ? "Allies enter at the base on the right and advance toward enemies."
-          : income
-            ? "A test payout every 6s represents wave income. Free preview upgrades."
-            : d.passive
-              ? "Support shown beside a Scout. Free preview upgrades."
-              : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+      p.kind === "sniper"
+        ? "Max level: automatic Execution every 10s. No active ability."
+        : p.kind === "driller" && p.level >= 3
+          ? "Burrows every 10s. Drilled tiles recover after 18s."
+          : p.kind === "warden" ||
+              (["ranger", "magician"].includes(p.kind) && p.level >= 6)
+            ? "Allies enter at the base on the right and advance toward enemies."
+            : income
+              ? "A test payout every 6s represents wave income. Free preview upgrades."
+              : d.passive
+                ? "Support shown beside a Scout. Free preview upgrades."
+                : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -548,7 +550,7 @@
       "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
-    if (previewPaused) return;
+    if (previewPaused || DEF[towerPreview.kind].activeAbility === false) return;
     const result = towerPreview.useAbility();
     if (!result.ok) toast(result.reason);
     previewUi();
@@ -582,6 +584,7 @@
             "pulse",
             "cash",
             "signature",
+            "deadshot",
           ].includes(e.type)
         ) {
           if (e.type === "flame")
@@ -602,6 +605,18 @@
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13);
     c.save();
+    const shock = !$("low-effects").checked
+      ? previewEffects.findLast(
+          (e) => e.type === "deadshot" && now - e.born < 180,
+        )
+      : null;
+    if (shock) {
+      const a = (now - shock.born) / 180;
+      c.translate(
+        Math.sin(a * 43) * 4 * (1 - a),
+        Math.cos(a * 59) * 3 * (1 - a),
+      );
+    }
     c.translate(
       reinforcement ? 0 : w / 2 - p.tower.x * scale,
       p.kind === "drone" ? h / 2 - p.tower.y * scale : 5,
@@ -647,6 +662,7 @@
     previewArt.groundChanges(g);
     for (const t of g.towers) previewArt.tower(t, g);
     for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
+    previewArt.sniperScopes(g);
     previewArt.melee(g, $("low-effects").checked);
     previewArt.reaping(g, $("low-effects").checked);
     previewArt.shots(g, $("low-effects").checked);
@@ -660,7 +676,9 @@
       c.strokeStyle = e.color || "#cee2cd";
       c.fillStyle = e.color || "#ead2a0";
       c.lineWidth = e.type === "beam" ? 2.2 : 1.4;
-      if (e.element) {
+      if (e.type === "deadshot") {
+        root.GridHardware.deadshot(c, e, f, $("low-effects").checked);
+      } else if (e.element) {
         root.GridHardware.orbImpact(c, e, f, $("low-effects").checked);
       } else if (
         (e.type === "pulse" || e.type === "signature") &&
@@ -859,7 +877,14 @@
       head.append(icon, copy);
       desc.textContent = d.desc;
       ability.textContent =
-        "LV " + d.abilityLevel + " / WAVE " + d.abilityWave + " · " + d.ability;
+        d.activeAbility === false
+          ? "LV " + d.passiveLevel + " PASSIVE · " + d.ability + " · EVERY 10s"
+          : "LV " +
+            d.abilityLevel +
+            " / WAVE " +
+            d.abilityWave +
+            " · " +
+            d.ability;
       button.textContent = equipped
         ? "EQUIPPED"
         : unlocked
@@ -1881,7 +1906,10 @@
           lastShot = performance.now();
         } else if (e.type === "build" || e.type === "upgrade")
           sound("click", 0.13);
-        else if (e.type === "ability") sound("dash", 0.15);
+        else if (e.type === "deadshot") {
+          sound("hit", 0.3);
+          sound("dash", 0.18);
+        } else if (e.type === "ability") sound("dash", 0.15);
         else if (e.type === "leak") {
           sound("hit", 0.18);
           notices.push({
@@ -1937,34 +1965,38 @@
           "bossfire",
           "impact",
           "bosswarn",
+          "deadshot",
         ].includes(e.type)
       )
         effects.push({
           ...e,
           born: performance.now(),
-          life: e.element
-            ? 420
-            : e.type === "impact"
-              ? 180
-              : e.type === "upgrade"
-                ? 700
-                : e.type === "signature"
-                  ? e.mythic
-                    ? 1800
-                    : 1000
-                  : e.type === "pulse"
-                    ? 750
-                    : e.type === "beam"
-                      ? e.small
-                        ? 95
-                        : 220
-                      : e.type === "flame"
-                        ? 230
-                        : e.type === "cash"
-                          ? 950
-                          : e.type === "bossphase"
-                            ? 1000
-                            : 450,
+          life:
+            e.type === "deadshot"
+              ? 420
+              : e.element
+                ? 420
+                : e.type === "impact"
+                  ? 180
+                  : e.type === "upgrade"
+                    ? 700
+                    : e.type === "signature"
+                      ? e.mythic
+                        ? 1800
+                        : 1000
+                      : e.type === "pulse"
+                        ? 750
+                        : e.type === "beam"
+                          ? e.small
+                            ? 95
+                            : 220
+                          : e.type === "flame"
+                            ? 230
+                            : e.type === "cash"
+                              ? 950
+                              : e.type === "bossphase"
+                                ? 1000
+                                : 450,
         });
     }
     g.events = [];
@@ -1976,6 +2008,11 @@
     const t = clamp((now - e.born) / e.life, 0, 1);
     ctx.save();
     ctx.globalAlpha = 1 - t;
+    if (e.type === "deadshot") {
+      root.GridHardware.deadshot(ctx, e, t, $("low-effects").checked);
+      ctx.restore();
+      return;
+    }
     if (e.type === "upgrade") {
       const radius = 22 + t * 20;
       ctx.translate(e.x, e.y);
@@ -2222,6 +2259,24 @@
     ctx.beginPath();
     ctx.rect(v.x, v.y, v.w, v.h);
     ctx.clip();
+    const shock =
+      !$("low-effects").checked && inGame
+        ? effects.findLast(
+            (e) =>
+              e.type === "deadshot" &&
+              now - e.born < 180 &&
+              Math.abs(e.x2 - camera.x) * camera.z < v.w * 0.65 &&
+              Math.abs(e.y2 - camera.y) * camera.z < v.h * 0.65,
+          )
+        : null;
+    if (shock) {
+      const age = (now - shock.born) / 180,
+        amplitude = 6 * (1 - age);
+      ctx.translate(
+        Math.sin(age * 43) * amplitude,
+        Math.cos(age * 59) * amplitude * 0.65,
+      );
+    }
     ctx.translate(cx, cy);
     ctx.scale(camera.z, camera.z);
     ctx.translate(-camera.x, -camera.y);
@@ -2265,6 +2320,7 @@
       )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
+    art.sniperScopes(g);
     art.melee(g, $("low-effects").checked);
     art.reaping(g, $("low-effects").checked);
     art.shots(g, $("low-effects").checked);
@@ -2284,6 +2340,13 @@
         );
     for (const e of effects) effect(e, now);
     ctx.restore();
+    if (shock && now - shock.born < 42) {
+      ctx.save();
+      ctx.fillStyle = "#f7e8d5";
+      ctx.globalAlpha = 0.12;
+      ctx.fillRect(v.x, v.y, v.w, v.h);
+      ctx.restore();
+    }
   }
   function draw(now) {
     const dt = Math.min(0.08, (now - previous) / 1000);

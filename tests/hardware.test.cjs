@@ -35,12 +35,12 @@ test("preview abilities obey real unlocks without cooldowns without resetting en
   assert.equal(p.tower.activeUntil, 0);
   assert.equal(p.useAbility().ok, false);
 });
-test("all towers expose a usable preview ability at their actual unlock level", () => {
+test("active towers expose usable preview abilities; Sniper retains its automatic passive", () => {
   for (const d of TOWERS) {
     const p = new TowerPreview(d.id);
     p.setLevel(d.abilityLevel);
     const result = p.useAbility();
-    assert.equal(result.ok, true, d.id);
+    assert.equal(result.ok, d.activeAbility !== false, d.id);
     assert.equal(p.tower.abilityReady, p.game.time, d.id);
   }
 });

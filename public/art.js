@@ -1660,7 +1660,7 @@
           g.fill();
         }
       }
-      function enemy(e, game, alpha) {
+      function enemy(e, game, alpha, low = false) {
         const d = ENEMIES[e.kind],
           x = e.px + (e.x - e.px) * alpha,
           y = e.py + (e.y - e.py) * alpha,
@@ -1690,6 +1690,17 @@
         g.translate(x, y + (e.air ? -7 - Math.sin(t * 3 + e.progress) * 2 : 0));
         if (e.hidden)
           g.globalAlpha *= 0.55 + Math.sin(t * 3 + e.progress) * 0.08;
+        if (e.chasmPullUntil > t) {
+          const f = clamp(
+              (t - e.chasmGrabAt) / (e.chasmPullUntil - e.chasmGrabAt),
+              0,
+              1,
+            ),
+            heavy = e.kind === "boss" || e.miniboss;
+          g.translate(0, f * (heavy ? 4 : 15));
+          const shrink = 1 - f * (heavy ? 0.15 : 0.92);
+          g.scale(shrink, shrink);
+        }
         g.fillStyle = "#153b3459";
         g.beginPath();
         g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
@@ -1978,6 +1989,28 @@
           g.fillRect(-4, -20, 7, 40);
         }
         g.restore();
+        if (e.timeRewindUntil > t) {
+          g.save();
+          g.globalCompositeOperation = "saturation";
+          g.fillStyle = "#999999";
+          g.beginPath();
+          g.arc(0, 0, r + 13, 0, TAU);
+          g.fill();
+          g.restore();
+          g.strokeStyle = "#d1d5d5a0";
+          g.lineWidth = 2;
+          g.save();
+          g.rotate(heading);
+          for (let i = 0; i < 2; i++) {
+            g.beginPath();
+            g.moveTo(-26 - i * 8, -6);
+            g.lineTo(-31 - i * 8, 0);
+            g.lineTo(-26 - i * 8, 6);
+            g.stroke();
+          }
+          g.restore();
+        }
+        root.GridHardware.magicStatus(g, e, t, low);
         if (e.miniboss) {
           g.save();
           g.rotate(heading);
@@ -2218,64 +2251,164 @@
         }
       }
       function reaping(game, low = false) {
-        for (const t of game.towers) {
-          if (t.kind !== "reaper" || !(t.reapVisualUntil > game.time)) continue;
-          const age = game.time - t.reapStartAt,
-            cutting = t.reapCutAt === 0,
-            fade = cutting
-              ? clamp((t.reapVisualUntil - game.time) / 0.65, 0, 1)
-              : Math.min(1, age * 3),
-            r = t.reapRadius;
+        for (const t of game.towers)
+          if (t.kind === "reaper" && t.reapVisualUntil > game.time) {
+            const f = clamp((game.time - t.reapStartAt) / 1.2, 0, 1),
+              r = t.reapRadius;
+            g.save();
+            g.translate(t.x, t.y);
+            g.rotate(t.angle);
+            g.globalAlpha = (1 - f) * 0.7;
+            g.fillStyle = "#10122255";
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.arc(0, 0, r, -1.4, 1.4);
+            g.closePath();
+            g.fill();
+            g.strokeStyle = "#c8d2bf";
+            g.lineWidth = 5 * (1 - f) + 1;
+            g.beginPath();
+            g.arc(0, 0, r * 0.85, -1.4 + f * 2.1, -0.8 + f * 2.1);
+            g.stroke();
+            g.restore();
+          }
+      }
+      function voidGround(game) {
+        for (const c of game.chasms || []) {
+          const open =
+            clamp((game.time - c.openAt) / 0.55, 0, 1) *
+            clamp((c.until - game.time) / 0.8, 0, 1);
+          if (open <= 0) continue;
+          const path = game.arena.paths[c.lane],
+            from = Math.max(0, c.progress - c.half),
+            to = Math.min(path.total, c.progress + c.half);
           g.save();
-          g.globalAlpha = fade;
-          const dark = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r);
-          dark.addColorStop(0, "#070e20b0");
-          dark.addColorStop(0.7, "#0b1024a8");
-          dark.addColorStop(1, "#10192900");
-          g.fillStyle = dark;
-          g.fillRect(t.x - r, t.y - r, r * 2, r * 2);
-          const bind = clamp(age / 1.2, 0, 1),
-            knot = {
-              x: t.x + Math.cos(t.angle) * 30,
-              y: t.y + Math.sin(t.angle) * 30,
-            };
-          g.strokeStyle = cutting ? "#def3dd" : "#ad8cb5";
-          g.lineWidth = low ? 1 : 1.4;
-          for (const thread of (t.lifeThreads || []).slice(0, low ? 28 : 80)) {
-            const e = game.enemies.find((e) => e.id === thread.id && !e.dead),
-              x = e?.x ?? thread.x,
-              y = e?.y ?? thread.y;
+          g.lineCap = "round";
+          g.lineJoin = "round";
+          for (const [width, color] of [
+            [37, "#26302ac0"],
+            [30, "#302333"],
+            [22, "#090e19"],
+          ]) {
+            g.strokeStyle = color;
+            g.lineWidth = width * open;
             g.beginPath();
-            g.moveTo(x, y);
-            g.quadraticCurveTo(
-              (x + knot.x) / 2 + Math.sin(game.time * 8 + x) * 10 * (1 - bind),
-              (y + knot.y) / 2 - 18 * (1 - bind),
-              knot.x,
-              knot.y,
+            let first = true;
+            for (let d = from; d <= to; d += 9) {
+              const p = root.GridDefense.position(game.arena, c.lane, d),
+                j = Math.sin(d * 0.24 + c.id) * 2;
+              first ? g.moveTo(p.x + j, p.y) : g.lineTo(p.x + j, p.y);
+              first = false;
+            }
+            g.stroke();
+          }
+          g.strokeStyle = "#74516d";
+          g.lineWidth = 1;
+          for (let d = from; d < to; d += 23) {
+            const p = root.GridDefense.position(game.arena, c.lane, d);
+            g.save();
+            g.translate(p.x, p.y);
+            g.rotate(p.angle);
+            g.beginPath();
+            g.moveTo(-8, -11 * open);
+            g.lineTo(2, -17 * open);
+            g.lineTo(6, -21 * open);
+            g.stroke();
+            g.beginPath();
+            g.moveTo(-3, 10 * open);
+            g.lineTo(7, 16 * open);
+            g.stroke();
+            g.restore();
+          }
+          g.restore();
+        }
+      }
+      function undeadHands(game, low = false) {
+        for (const c of game.chasms || [])
+          for (const grab of c.grabs.slice(0, low ? 3 : 6)) {
+            const f = clamp(
+              (game.time - grab.start) / (grab.end - grab.start),
+              0,
+              1,
             );
-            g.stroke();
+            root.GridHardware.undeadHands(
+              g,
+              grab.x,
+              grab.y,
+              f,
+              grab.heavy,
+              low,
+            );
           }
-          g.strokeStyle = cutting ? "#f1eed4" : "#d5c7d4";
-          g.lineWidth = 5 * bind;
+      }
+      function hats(game) {
+        for (const t of game.towers) {
+          const h = t.magicHat;
+          if (!h || h.until < game.time) continue;
+          const f = clamp((game.time - h.start) / (h.landAt - h.start), 0, 1),
+            x = h.fromX + (h.x - h.fromX) * f,
+            y = h.fromY + (h.y - h.fromY) * f - Math.sin(f * Math.PI) * 80;
+          g.save();
+          g.translate(x, y);
+          if (f < 1) g.rotate(f * TAU);
+          g.fillStyle = "#1a2034";
           g.beginPath();
-          g.moveTo(knot.x, knot.y);
-          g.lineTo(t.x, t.y);
-          g.stroke();
-          if (cutting) {
-            const f = 1 - fade;
-            g.strokeStyle = "#e1ead8";
-            g.lineWidth = 3;
+          g.ellipse(0, 6, 20, 11, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = "#39344e";
+          round(g, -12, -14, 24, 22, 4);
+          g.fill();
+          g.fillStyle = "#b48bbd";
+          g.fillRect(-12, 1, 24, 4);
+          g.fillStyle = "#0b1125";
+          g.beginPath();
+          g.ellipse(0, -12, 12, 6, 0, 0, TAU);
+          g.fill();
+          if (f === 1) {
+            g.strokeStyle = "#d4b1e9";
+            g.globalAlpha = 0.6;
+            g.lineWidth = 2;
             g.beginPath();
-            g.arc(knot.x, knot.y, 10 + f * 32, -1.3 + f * 2, 1.3 + f * 2);
-            g.stroke();
-          } else {
-            g.strokeStyle = "#927a9c88";
-            g.lineWidth = 1;
-            g.setLineDash([5, 8]);
-            g.beginPath();
-            g.arc(t.x, t.y, r * 0.9, age * 0.4, age * 0.4 + TAU);
+            g.ellipse(0, -12, 15 + Math.sin(game.time * 12) * 2, 8, 0, 0, TAU);
             g.stroke();
           }
+          g.restore();
+        }
+      }
+      function airstrikeTargets(game) {
+        for (const a of game.airstrikes || []) {
+          g.save();
+          g.translate(a.x, a.y);
+          g.strokeStyle = a.owner ? "#8ed9e5" : "#f4d6a1";
+          g.lineWidth = 2;
+          g.setLineDash([8, 9]);
+          g.beginPath();
+          g.arc(0, 0, a.radius, 0, TAU);
+          g.stroke();
+          g.setLineDash([]);
+          g.strokeRect(-28, -22, 56, 44);
+          g.beginPath();
+          g.moveTo(-44, 0);
+          g.lineTo(-9, 0);
+          g.moveTo(9, 0);
+          g.lineTo(44, 0);
+          g.moveTo(0, -38);
+          g.lineTo(0, -8);
+          g.moveTo(0, 8);
+          g.lineTo(0, 38);
+          g.stroke();
+          g.fillStyle = "#f0d3a1";
+          g.font = "bold 13px monospace";
+          g.textAlign = "center";
+          g.fillText(
+            "P" +
+              (a.owner + 1) +
+              " · " +
+              Math.max(0, a.impactAt - game.time).toFixed(1) +
+              "s",
+            0,
+            -34,
+          );
           g.restore();
         }
       }
@@ -2457,7 +2590,24 @@
             g.lineTo(-i * 8, 0);
             g.stroke();
           }
-          if (s.family === "magic") {
+          if (s.suit) {
+            g.rotate(game.time * 7 + s.id * 0.3);
+            g.fillStyle = "#f0ead9";
+            round(g, -6, -9, 12, 18, 2);
+            g.fill();
+            g.strokeStyle = "#263740";
+            g.lineWidth = 1;
+            g.stroke();
+            g.fillStyle = color;
+            g.font = "bold 12px serif";
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillText(
+              { hearts: "♥", clubs: "♣", diamonds: "♦", spades: "♠" }[s.suit],
+              0,
+              0,
+            );
+          } else if (s.family === "magic") {
             const pulse = 1 + Math.sin(game.time * 16 + s.id) * 0.12;
             g.fillStyle = color + "30";
             g.beginPath();
@@ -2519,6 +2669,19 @@
               g.stroke();
             }
           } else if (s.arrow) {
+            g.strokeStyle = "#d2e9d788";
+            g.lineWidth = 1.5;
+            for (const side of [-1, 1]) {
+              g.beginPath();
+              g.moveTo(-65, side * 7);
+              g.quadraticCurveTo(-35, side * 13, -6, side * 3);
+              g.stroke();
+            }
+            g.strokeStyle = "#b5d2bd55";
+            g.beginPath();
+            g.moveTo(-90, 0);
+            g.lineTo(-33, 0);
+            g.stroke();
             g.fillStyle = "#9e7d4e";
             g.fillRect(-24, -1.5, 29, 3);
             g.strokeStyle = "#dfdbbd";
@@ -3048,6 +3211,10 @@
         groundChanges,
         melee,
         reaping,
+        voidGround,
+        undeadHands,
+        hats,
+        airstrikeTargets,
         aircraft,
         bossHazards,
         bossProjectiles,

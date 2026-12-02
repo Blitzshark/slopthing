@@ -700,17 +700,6 @@
         g.translate(0, -lift * 9);
         g.fillStyle = "#f4f2e5";
         for (const side of [-1, 1]) {
-          g.beginPath();
-          g.ellipse(
-            side * 6,
-            -12 - lift * 7,
-            3,
-            4 + lift * 8,
-            side * 0.2,
-            0,
-            TAU,
-          );
-          g.fill();
           disk(g, side * 17, 0, 4, "#f4f2e5");
         }
         g.strokeStyle = "#c9a7ed";
@@ -2028,6 +2017,127 @@
     }
     g.restore();
   }
+  function magicStatus(g, e, time, low = false) {
+    const status = e.magicStatuses;
+    if (!status) return;
+    g.save();
+    const seed = Number(String(e.id).replace(/\D/g, "")) || 0;
+    for (const [type, until] of Object.entries(status)) {
+      if (until <= time) continue;
+      for (let i = 0; i < (low ? 2 : 4); i++) {
+        const a = (i * TAU) / 4 + time * 1.8 + seed,
+          x = Math.cos(a) * 20,
+          y = Math.sin(a) * 13 - 4;
+        if (type === "fire") {
+          g.globalAlpha = 0.55;
+          g.drawImage(
+            flameTexture(i % 2 ? "#f7ba64" : "#ec8045"),
+            x - 4,
+            y - 7,
+            8,
+            14,
+          );
+        } else if (type === "poison") {
+          g.strokeStyle = "#a7df76";
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(x, y - ((time * 12 + i * 7) % 18), 2.5, 0, TAU);
+          g.stroke();
+        } else if (type === "lightning") {
+          g.strokeStyle = "#c6eefe";
+          g.lineWidth = 1.3;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x + Math.sin(time * 22 + i) * 7, y + 3);
+          g.lineTo(x - 2, y + 9);
+          g.stroke();
+        } else {
+          g.strokeStyle = "#d4f6f7";
+          g.lineWidth = 1;
+          line(
+            g,
+            [
+              [x - 3, y],
+              [x + 3, y],
+            ],
+            "#d4f6f7",
+            1,
+          );
+          line(
+            g,
+            [
+              [x, y - 3],
+              [x, y + 3],
+            ],
+            "#d4f6f7",
+            1,
+          );
+        }
+      }
+    }
+    g.restore();
+  }
+  function undeadHands(g, x, y, f, heavy = false, low = false) {
+    g.save();
+    g.translate(x, y);
+    const reach = Math.min(1, f * 3),
+      sink = heavy ? 0 : Math.max(0, (f - 0.5) * 2);
+    for (const side of [-1, 1]) {
+      const wristX = side * (24 - 14 * reach),
+        wristY = 14 + sink * 8;
+      g.strokeStyle = "#263228";
+      g.lineWidth = 8;
+      g.beginPath();
+      g.moveTo(side * 36, 23);
+      g.quadraticCurveTo(side * 29, 2, wristX, wristY);
+      g.stroke();
+      g.strokeStyle = "#87977b";
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = "#a9b59a";
+      g.beginPath();
+      g.ellipse(wristX, wristY - 4, 7, 9, -side * 0.5, 0, TAU);
+      g.fill();
+      for (let i = 0; i < (low ? 3 : 4); i++) {
+        const fx = wristX + side * (i - 1) * 3,
+          fy = wristY - 8;
+        g.strokeStyle = "#c0c9ad";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(fx, fy);
+        g.quadraticCurveTo(
+          fx - side * 5,
+          fy - 13 * reach,
+          fx - side * (3 + reach * 5),
+          fy - 5 - 5 * reach + sink * 5,
+        );
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+  function arrowImpact(g, e, f, low = false) {
+    g.save();
+    g.translate(e.x, e.y);
+    g.rotate(e.angle || 0);
+    g.globalAlpha *= 1 - f;
+    g.strokeStyle = "#e6eed1";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-26 * (1 - f), 0);
+    g.lineTo(13, 0);
+    g.stroke();
+    g.strokeStyle = "#bfd5bd";
+    g.lineWidth = 1.5;
+    for (let i = 0; i < (low ? 3 : 6); i++) {
+      const a = (i * TAU) / 6;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * 4, Math.sin(a) * 4);
+      g.lineTo(Math.cos(a) * (9 + f * 17), Math.sin(a) * (9 + f * 17));
+      g.stroke();
+    }
+    g.restore();
+  }
   root.GridHardware = {
     tower,
     vehicle,
@@ -2038,5 +2148,8 @@
     orbImpact,
     iceCube,
     deadshot,
+    magicStatus,
+    undeadHands,
+    arrowImpact,
   };
 })(globalThis);

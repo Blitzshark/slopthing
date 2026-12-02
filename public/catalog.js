@@ -452,7 +452,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       "#a9c8ac",
       "ROAD PATROL",
       true,
-      "Reinforcements",
+      "Guided Airstrike",
       "Sends vehicles and armed troops from the base toward the enemy entrance. Later upgrades add armored carriers, tanks, rocket trucks and a mobile gun cart.",
       [
         "Patrol Post",
@@ -460,7 +460,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Escort Pair",
         "Heavy Patrol",
         "Rapid Deployment",
-        "Reinforcements",
+        "Guided Airstrike",
       ],
       [
         "A patrol vehicle and armed trooper enter from the base.",
@@ -468,7 +468,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Deploys two vehicles alongside the armed escort.",
         "Armored carriers and a second trooper join the convoy.",
         "Tanks join the convoy with armor-piercing splash shells.",
-        "Unlocks Reinforcements at wave 12; mixed convoys include troops and a mobile gun cart.",
+        "Unlocks a keyboard-guided heavy airstrike at wave 12. Long cooldown; convoys include troops and a mobile gun cart.",
       ],
     ],
   ];
@@ -561,7 +561,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     passive: false,
     ability: "Midnight",
     abilityText:
-      "Stops nearby enemies for two seconds and fires an empowered rewind bolt. Bosses resist time control.",
+      "Turns nearby enemies grey and reverses their path movement for five seconds. Bosses rewind for 2.5 seconds.",
     desc: "Stops nearby enemies briefly every five seconds. Its ten-second clock cycle arms the next bolt to rewind the target five road cells.",
     upgrades: [
       "Clockwork",
@@ -577,7 +577,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Stronger bolts and a larger clock mechanism.",
         "A ten-second revolution arms a five-cell rewind bolt.",
         "Armor-piercing clock bolts and a longer stop pulse.",
-        "Unlocks Midnight at wave eight.",
+        "Unlocks Midnight at wave eight: five seconds of reverse time (bosses: 2.5).",
         "Maximum clock power and coverage. Bosses resist stopping and rewind.",
       ][i],
     })),
@@ -631,8 +631,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     abilityWave: 12,
     ability: "Rabbit Out of a Hat",
     abilityText:
-      "A giant white rabbit marches from the base, trampling ground enemies and knocking bosses back. One rabbit per Magician at a time.",
-    desc: "Fires arcane orbs. From level 3, every fifth shot cycles fire, poison, lightning and frost. Mastery unlocks Rabbit Out of a Hat.",
+      "Throws a hat ahead of the enemy line. A giant rabbit or, with a 50% chance, a swarm of armed minions emerges from it.",
+    desc: "Fires arcane orbs. From level 3, every fifth shot cycles elements. Every 30s, throws 52 cards with four suit effects. Mastery throws a summoning hat ahead of enemies.",
     upgrades: [
       "Apprentice",
       "Second Sight",
@@ -648,7 +648,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Every fifth orb carries fire, poison, lightning or frost.",
         "Elemental orbs spread their effect through a small impact area.",
         "Stronger elemental effects and faster casting.",
-        "Unlocks a giant trampling rabbit at wave 12.",
+        "Unlocks a thrown hat at wave 12: 50% giant rabbit, 50% troop swarm.",
       ][i],
     })),
   });
@@ -676,9 +676,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       cooldown: 65,
       abilityLevel: 6,
       abilityWave: 12,
-      ability: "Sever the Thread",
+      ability: "Grave Rift",
       abilityText:
-        "Binds nearby life threads, then cuts them after a short windup. Normal enemies die instantly; minibosses lose 25–50% of maximum health by strength, bosses lose 10%.",
+        "A broad reap splits the road into an oozing chasm. Undead hands grasp and drag normal enemies under; bosses and minibosses resist the pull.",
       desc: "Close-range scythe sweeps hit groups. At mastery, each enemy killed by this Reaper restores one base HP, up to the base maximum.",
       upgrades: [
         "Gravekeeper",
@@ -686,7 +686,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Reaping Edge",
         "Soulsteel",
         "Black Harvest",
-        "Sever the Thread",
+        "Grave Rift",
       ].map((name, i) => ({
         name,
         note: [
@@ -695,7 +695,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           "A wider reach and heavier blade.",
           "Armor-piercing soulsteel cuts.",
           "A stronger sweeping strike.",
-          "Each kill restores one base HP. Unlocks Sever the Thread at wave 12.",
+          "Each kill restores one base HP. Unlocks Grave Rift at wave 12.",
         ][i],
       })),
     },
@@ -778,6 +778,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         d.id === "ember-kiln" ? "flame" : replacement[d.family] || "mortar";
       roster.splice(i, 1);
     }
+  Object.assign(
+    roster.find((d) => d.id === "warden"),
+    {
+      cooldown: 110,
+      abilityText:
+        "Pilot a heavy missile with your movement keys; interact or ability fires it. Automatic impact after nine seconds. A 110-second cooldown.",
+    },
+  );
   roster.retired = retired;
   root.GridRetired = retired;
   root.GridRoster = roster;

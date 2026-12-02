@@ -122,7 +122,7 @@
       if (g.enemies.length >= 9) return;
       const e = g.spawn("crawler", 0, progress, false);
       if (!e) return;
-      e.hp = e.maxHp = 500;
+      e.hp = e.maxHp = this.kind === "reaper" ? 3000 : 500;
       e.armor = 0;
       e.shield = e.maxShield = 0;
       e.speed = 38;

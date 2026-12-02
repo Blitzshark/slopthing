@@ -105,7 +105,7 @@ test("every fifth Magician orb cycles four elements with distinct gameplay statu
   for (let i = 0; i < 5; i++) base.g.fire(base.t);
   assert.ok(base.g.shots.every((s) => s.element === "arcane"));
 });
-test("Rabbit ability unlocks at mastery, starts at the base, tramples and pushes bosses, and retains live cooldowns", () => {
+test("Rabbit ability unlocks at mastery, emerges from a thrown hat, tramples and pushes bosses, and retains live cooldowns", () => {
   const { p, g, t } = fixture("magician", 5);
   assert.equal(p.useAbility().ok, false);
   p.setLevel(6);
@@ -116,9 +116,13 @@ test("Rabbit ability unlocks at mastery, starts at the base, tramples and pushes
   t.abilityReady = g.time;
   assert.equal(g.ability(0, t).ok, true);
   assert.equal(g.ability(0, t).ok, false);
+  t.magicHat.mode = "rabbit";
+  const hatProgress = t.magicHat.progress;
+  g.time = t.magicHat.landAt + 0.01;
+  g.updateMagician(t);
   const rabbit = g.devices.find((d) => d.vehicle === "rabbit");
   assert.ok(rabbit);
-  assert.equal(rabbit.progress, g.arena.paths[0].total);
+  assert.equal(rabbit.progress, hatProgress);
   assert.ok(rabbit.speed < 0);
   const hp = boss.hp,
     progress = boss.progress;
@@ -141,12 +145,16 @@ test("Ranger cycles five distinct pets with different reinforcement stats", () =
   assert.ok(new Set(g.devices.map((d) => d.maxHp)).size >= 4);
   assert.ok(new Set(g.devices.map((d) => d.speed)).size >= 4);
 });
-test("almanac contains real bosses, replenishes them, and allows repeated abilities including harvests and rabbits", () => {
-  for (const kind of ["scout", "farm", "magician"]) {
+test("almanac contains real bosses, replenishes them, and allows repeated abilities without cooldowns after the hat lands", () => {
+  for (const kind of ["scout", "magician"]) {
     const p = new TowerPreview(kind);
     p.setLevel(DEF[kind].abilityLevel);
     assert.ok(p.game.enemies.some((e) => e.kind === "boss"));
     assert.equal(p.useAbility().ok, true);
+    if (kind === "magician") {
+      p.game.time += 0.71;
+      p.game.updateMagician(p.tower);
+    }
     assert.equal(p.useAbility().ok, true);
     assert.equal(p.tower.abilityReady, p.game.time);
   }

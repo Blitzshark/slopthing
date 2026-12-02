@@ -521,18 +521,22 @@
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
     $("preview-note").textContent =
-      p.kind === "sniper"
-        ? "Max level: automatic Execution every 10s. No active ability."
-        : p.kind === "driller" && p.level >= 3
-          ? "Burrows every 10s. Drilled tiles recover after 18s."
-          : p.kind === "warden" ||
-              (["ranger", "magician"].includes(p.kind) && p.level >= 6)
-            ? "Allies enter at the base on the right and advance toward enemies."
-            : income
-              ? "A test payout every 6s represents wave income. Free preview upgrades."
-              : d.passive
-                ? "Support shown beside a Scout. Free preview upgrades."
-                : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+      p.kind === "warden" && p.game.airstrikeFor(0)
+        ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
+        : p.kind === "magician"
+          ? "52-card deck every 30s. Hat summons at the enemy line."
+          : p.kind === "sniper"
+            ? "Max level: automatic Execution every 10s. No active ability."
+            : p.kind === "driller" && p.level >= 3
+              ? "Burrows every 10s. Drilled tiles recover after 18s."
+              : p.kind === "warden" ||
+                  (["ranger", "magician"].includes(p.kind) && p.level >= 6)
+                ? "Allies enter at the base on the right and advance toward enemies."
+                : income
+                  ? "A test payout every 6s represents wave income. Free preview upgrades."
+                  : d.passive
+                    ? "Support shown beside a Scout. Free preview upgrades."
+                    : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -544,14 +548,21 @@
       t = towerPreview.tower,
       d = DEF[t.kind],
       unlocked = g.abilityUnlocked(t);
+    if (t.kind === "warden")
+      $("preview-note").textContent = g.airstrikeFor(0)
+        ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
+        : "Convoys advance from the base. Max level unlocks a guided airstrike.";
     $("preview-ability").hidden = !unlocked;
     $("preview-ability").disabled = previewPaused;
-    $("preview-ability").textContent =
-      "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
+    $("preview-ability").textContent = g.airstrikeFor(0)
+      ? "F / E · STRIKE"
+      : "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
     if (previewPaused || DEF[towerPreview.kind].activeAbility === false) return;
-    const result = towerPreview.useAbility();
+    const result = towerPreview.game.airstrikeFor(0)
+      ? towerPreview.game.diveAirstrike(0)
+      : towerPreview.useAbility();
     if (!result.ok) toast(result.reason);
     previewUi();
   };
@@ -573,6 +584,14 @@
       w = previewCanvas.width,
       h = previewCanvas.height;
     if (!previewPaused && !suspended) {
+      if (g.airstrikeFor(0))
+        g.guideAirstrike(
+          0,
+          Number(held.has("KeyD") || held.has("ArrowRight")) -
+            Number(held.has("KeyA") || held.has("ArrowLeft")),
+          Number(held.has("KeyS") || held.has("ArrowDown")) -
+            Number(held.has("KeyW") || held.has("ArrowUp")),
+        );
       for (const e of p.advance(dt))
         if (
           [
@@ -585,6 +604,7 @@
             "cash",
             "signature",
             "deadshot",
+            "airstrike",
           ].includes(e.type)
         ) {
           if (e.type === "flame")
@@ -660,8 +680,10 @@
     previewArt.range(p.tower, g);
     c.globalAlpha = 1;
     previewArt.groundChanges(g);
+    previewArt.voidGround(g);
     for (const t of g.towers) previewArt.tower(t, g);
-    for (const e of g.enemies) previewArt.enemy(e, g, g.frameAlpha);
+    for (const e of g.enemies)
+      previewArt.enemy(e, g, g.frameAlpha, $("low-effects").checked);
     previewArt.sniperScopes(g);
     previewArt.melee(g, $("low-effects").checked);
     previewArt.reaping(g, $("low-effects").checked);
@@ -669,6 +691,9 @@
     previewArt.streams(g, $("low-effects").checked);
     previewArt.aircraft(g);
     previewArt.devices(g, g.frameAlpha);
+    previewArt.hats(g);
+    previewArt.undeadHands(g, $("low-effects").checked);
+    previewArt.airstrikeTargets(g);
     for (const e of previewEffects) {
       const f = (now - e.born) / 300;
       c.save();
@@ -678,6 +703,19 @@
       c.lineWidth = e.type === "beam" ? 2.2 : 1.4;
       if (e.type === "deadshot") {
         root.GridHardware.deadshot(c, e, f, $("low-effects").checked);
+      } else if (e.family === "crossbow") {
+        root.GridHardware.arrowImpact(c, e, f, $("low-effects").checked);
+      } else if (e.type === "airstrike") {
+        root.GridHardware.deadshot(
+          c,
+          { ...e, x2: e.x, y2: e.y },
+          f,
+          $("low-effects").checked,
+        );
+        c.strokeStyle = "#f3bc73";
+        c.beginPath();
+        c.arc(e.x, e.y, (e.r || 80) * f, 0, Math.PI * 2);
+        c.stroke();
       } else if (e.element) {
         root.GridHardware.orbImpact(c, e, f, $("low-effects").checked);
       } else if (
@@ -877,14 +915,20 @@
       head.append(icon, copy);
       desc.textContent = d.desc;
       ability.textContent =
-        d.activeAbility === false
-          ? "LV " + d.passiveLevel + " PASSIVE · " + d.ability + " · EVERY 10s"
-          : "LV " +
-            d.abilityLevel +
-            " / WAVE " +
-            d.abilityWave +
-            " · " +
-            d.ability;
+        d.activeAbility === false && !d.passiveLevel
+          ? "NO ACTIVE ABILITY"
+          : d.activeAbility === false
+            ? "LV " +
+              d.passiveLevel +
+              " PASSIVE · " +
+              d.ability +
+              " · EVERY 10s"
+            : "LV " +
+              d.abilityLevel +
+              " / WAVE " +
+              d.abilityWave +
+              " · " +
+              d.ability;
       button.textContent = equipped
         ? "EQUIPPED"
         : unlocked
@@ -1037,6 +1081,11 @@
     active = id;
     const p = game.players[id];
     if (!p) return;
+    if (game.airstrikeFor(id)) {
+      if (name === "place" || name === "ability")
+        resultAction(game.diveAirstrike(id));
+      return;
+    }
     const t = game.towerAt(p.c, p.r);
     if (name === "place") {
       if (t) {
@@ -1140,6 +1189,29 @@
       },
     ];
   function armoryKeyboard(e) {
+    if (towerPreview?.game.airstrikeFor(0)) {
+      const movement = [
+        "KeyW",
+        "KeyA",
+        "KeyS",
+        "KeyD",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+      ];
+      if (movement.includes(e.code)) {
+        e.preventDefault();
+        held.add(e.code);
+        return;
+      }
+      if (["KeyE", "Enter", "KeyF"].includes(e.code)) {
+        e.preventDefault();
+        towerPreview.game.diveAirstrike(0);
+        return;
+      }
+    }
+
     const focused = document.activeElement;
     if (focused?.matches("input,select")) {
       if (e.code === "Enter") {
@@ -1390,6 +1462,10 @@
         m = MOVE[id],
         x = Number(held.has(m.right)) - Number(held.has(m.left)),
         y = Number(held.has(m.down)) - Number(held.has(m.up));
+      if (game.airstrikeFor(id)) {
+        game.guideAirstrike(id, x, y);
+        continue;
+      }
       if ((x || y) && realTime >= nextMove[id]) {
         game.moveCursor(id, x, y);
         nextMove[id] = realTime + (x && y ? 0.17 : 0.12);
@@ -1441,7 +1517,8 @@
     };
   }
   canvas.addEventListener("pointerdown", (e) => {
-    if (!inGame || paused || !$("settings").hidden) return;
+    if (!inGame || paused || !$("settings").hidden || game.airstrikeFor(active))
+      return;
     const cell = screenToCell(e.clientX, e.clientY);
     game.setCursor(active, cell.c, cell.r);
     inspectKey = "";
@@ -1537,6 +1614,8 @@
     const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
     const p = game.players[id];
     if (!p) return;
+    $("inspector").hidden = !!game.airstrikeFor(id);
+    if (game.airstrikeFor(id)) return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       key = [
@@ -1906,7 +1985,7 @@
           lastShot = performance.now();
         } else if (e.type === "build" || e.type === "upgrade")
           sound("click", 0.13);
-        else if (e.type === "deadshot") {
+        else if (e.type === "deadshot" || e.type === "airstrike") {
           sound("hit", 0.3);
           sound("dash", 0.18);
         } else if (e.type === "ability") sound("dash", 0.15);
@@ -1966,6 +2045,7 @@
           "impact",
           "bosswarn",
           "deadshot",
+          "airstrike",
         ].includes(e.type)
       )
         effects.push({
@@ -2028,6 +2108,26 @@
         }
       ctx.fillStyle = "#e8eee1";
       ctx.fillRect(-21, -25 + t * 50, 42, 1.5);
+      ctx.restore();
+      return;
+    }
+    if (e.family === "crossbow") {
+      root.GridHardware.arrowImpact(ctx, e, t, $("low-effects").checked);
+      ctx.restore();
+      return;
+    }
+    if (e.type === "airstrike") {
+      root.GridHardware.deadshot(
+        ctx,
+        { ...e, x2: e.x, y2: e.y },
+        t,
+        $("low-effects").checked,
+      );
+      ctx.strokeStyle = "#e9ad67";
+      ctx.lineWidth = 5 * (1 - t) + 1;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, (e.r || 100) * t, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
       return;
     }
@@ -2219,7 +2319,11 @@
   let demo = demoGame();
   function renderView(g, v, camera, dt, now, alpha) {
     const m = g.arena,
-      tracked = v.id === null ? g.players : [g.players[v.id]],
+      controllers = g.airstrikes || [],
+      tracked = (v.id === null ? g.players : [g.players[v.id]]).map((p) => {
+        const a = controllers.find((a) => a.owner === p.id);
+        return a ? { ...p, c: a.x / C - 0.5, r: a.y / C - 0.5 } : p;
+      }),
       cx = inGame ? v.cx : v.w / 2,
       cy = inGame ? v.cy : v.h / 2;
     let desired = inGame ? camera.desired : Math.max(v.w / 1800, v.h / 1100),
@@ -2263,10 +2367,10 @@
       !$("low-effects").checked && inGame
         ? effects.findLast(
             (e) =>
-              e.type === "deadshot" &&
+              ["deadshot", "airstrike"].includes(e.type) &&
               now - e.born < 180 &&
-              Math.abs(e.x2 - camera.x) * camera.z < v.w * 0.65 &&
-              Math.abs(e.y2 - camera.y) * camera.z < v.h * 0.65,
+              Math.abs((e.x2 ?? e.x) - camera.x) * camera.z < v.w * 0.65 &&
+              Math.abs((e.y2 ?? e.y) - camera.y) * camera.z < v.h * 0.65,
           )
         : null;
     if (shock) {
@@ -2291,6 +2395,7 @@
     art.base(g, g.time);
     if (inGame)
       for (const p of tracked) {
+        if (g.airstrikeFor(p.id)) continue;
         const t = g.towerAt(p.c, p.r);
         if (t) art.range(t, g);
         else {
@@ -2307,6 +2412,7 @@
         }
       }
     art.groundChanges(g);
+    art.voidGround(g);
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
     for (const e of g.enemies
       .filter((e) =>
@@ -2319,7 +2425,7 @@
         ),
       )
       .sort((a, b) => a.y - b.y))
-      art.enemy(e, g, alpha);
+      art.enemy(e, g, alpha, $("low-effects").checked);
     art.sniperScopes(g);
     art.melee(g, $("low-effects").checked);
     art.reaping(g, $("low-effects").checked);
@@ -2327,19 +2433,54 @@
     art.streams(g, $("low-effects").checked);
     art.aircraft(g);
     art.devices(g, alpha);
+    art.hats(g);
+    art.undeadHands(g, $("low-effects").checked);
+    art.airstrikeTargets(g);
     art.bossHazards(g);
     art.bossProjectiles(g);
     art.atmosphere(g, $("low-effects").checked);
     if (inGame)
       for (const p of g.players)
-        art.cursor(
-          p,
-          g,
-          alpha,
-          v.id === null ? p.id === active : p.id === v.id,
-        );
+        if (!g.airstrikeFor(p.id))
+          art.cursor(
+            p,
+            g,
+            alpha,
+            v.id === null ? p.id === active : p.id === v.id,
+          );
     for (const e of effects) effect(e, now);
     ctx.restore();
+    const control = controllers.find((a) => v.id === null || a.owner === v.id);
+    if (control && inGame) {
+      ctx.save();
+      ctx.fillStyle = "#142a31db";
+      ctx.fillRect(v.x + v.w * 0.24, v.y + 145, v.w * 0.52, 54);
+      ctx.fillStyle = "#f0d3a0";
+      ctx.textAlign = "center";
+      ctx.font = "bold 12px monospace";
+      const sharedPilots = v.id === null && controllers.length > 1;
+      ctx.fillText(
+        sharedPilots
+          ? "P1 + P2 · GUIDED AIRSTRIKES"
+          : "P" + (control.owner + 1) + " · GUIDED AIRSTRIKE",
+        v.x + v.w * 0.5,
+        v.y + 166,
+      );
+      ctx.font = "11px monospace";
+      ctx.fillText(
+        (sharedPilots
+          ? "P1 WASD / E · P2 ARROWS / ENTER"
+          : control.owner
+            ? "ARROWS · ENTER"
+            : "WASD · E") +
+          " TO STRIKE · " +
+          Math.max(0, control.impactAt - g.time).toFixed(1) +
+          "s",
+        v.x + v.w * 0.5,
+        v.y + 185,
+      );
+      ctx.restore();
+    }
     if (shock && now - shock.born < 42) {
       ctx.save();
       ctx.fillStyle = "#f7e8d5";

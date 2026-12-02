@@ -331,6 +331,12 @@
       passive: d.damage === 0,
     }),
   );
+  for (const kind of ["drone", "farm", "flame", "freezer", "tesla", "prism"]) {
+    const d = TOWERS.find((d) => d.id === kind);
+    d.activeAbility = false;
+    d.ability = "";
+    d.abilityText = "";
+  }
   TOWERS.push(...EXTRA);
   const RETIRED_TOWERS = Object.freeze({
     ...(EXTRA.retired || root.GridRetired || {}),
@@ -1376,6 +1382,8 @@
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
+      this.airstrikes = [];
+      this.chasms = [];
       this.drilledGround = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
@@ -1542,7 +1550,7 @@
             "Chiller",
             "Ice Burst",
             "Cryo Chamber",
-            "Deep Freeze",
+            "Cryogenic Array",
             "Polar Battery",
           ],
           tesla: [
@@ -1734,6 +1742,14 @@
       const d = DEF[t.kind],
         next = t.level + 1;
       if (next > 6) return "Mastery complete.";
+      if (
+        d.activeAbility === false &&
+        !["sniper", "freezer"].includes(t.kind) &&
+        next === 5
+      )
+        return t.kind === "farm"
+          ? "Expanded planting and increased wave income. No active ability."
+          : "Improved damage, fire rate and coverage. No active ability.";
       if (t.kind === "sniper" && next === 5)
         return "Stabilized Optics · Stronger precision fire. Execution unlocks at maximum level; no active ability.";
       if (t.kind === "sniper" && next === 6)
@@ -1741,7 +1757,7 @@
       if (t.kind === "freezer" && next >= 4)
         return [
           "Cryo Chamber · Direct hits have a 15% chance to encase enemies in ice.",
-          "Deep Freeze · Ice-cube chance rises to 24%; unlocks Deep Freeze at wave 8.",
+          "Cryogenic Array · Ice-cube chance rises to 24%; improved fire and range.",
           "Polar Battery · Ice-cube chance rises to 35%. Minibosses and bosses resist duration; thawed enemies briefly resist refreezing.",
         ][next - 4];
       if (d.upgrades) return d.upgrades[next - 1].note;
@@ -2000,6 +2016,7 @@
           source: t.kind,
           level: t.level,
         };
+      if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
       if (t.level >= 3) {
         if (t.kind === "cannon") s.splash *= 1.4;
         if (t.kind === "freezer") s.splash = CELL * (0.8 + t.level * 0.05);
@@ -2275,6 +2292,13 @@
           this.hit(e, damage, owner, ignore);
       this.emit("blast", { x, y, r: radius });
     }
+    enemyVelocity(e) {
+      if (e.underworldHoldUntil > this.time) return 0;
+      if (e.timeRewindUntil > this.time) return -(e.rewindSpeed || 70);
+      return e.stunUntil > this.time
+        ? 0
+        : e.speed * (e.slowUntil > this.time ? e.slow : 1);
+    }
     launch(t, e, s, mult = 1) {
       if (this.shots.length >= 650) return;
       const duration =
@@ -2286,10 +2310,7 @@
       const future = position(
           this.arena,
           e.lane,
-          e.progress +
-            (e.stunUntil > this.time
-              ? 0
-              : e.speed * (e.slowUntil > this.time ? e.slow : 1) * duration),
+          e.progress + this.enemyVelocity(e) * duration,
         ),
         target = t.kind === "mortar" || t.kind === "cannon" ? future : e;
       const offset =
@@ -2455,10 +2476,7 @@
         p = position(
           this.arena,
           e.lane,
-          e.progress +
-            (e.stunUntil > this.time
-              ? 0
-              : e.speed * (e.slowUntil > this.time ? e.slow : 1) * delay),
+          e.progress + this.enemyVelocity(e) * delay,
         );
       const shot = {
         id: ++this.serial,
@@ -2787,7 +2805,7 @@
         e = targets[0];
       if (!e) return;
       if (t.kind === "ranger") {
-        const shot = this.specialShot(t, e, s, 1, 0.22 + dist(t, e) / 800);
+        const shot = this.specialShot(t, e, s, 1, 0.06 + dist(t, e) / 1800);
         if (shot) {
           shot.arrow = true;
           shot.family = "crossbow";
@@ -3011,39 +3029,30 @@
     }
     updateReaper(t) {
       if (t.reapCutAt > 0) {
-        for (const thread of t.lifeThreads || []) {
-          const e = this.enemies.find((e) => e.id === thread.id && !e.dead);
-          if (e) {
-            thread.x = e.x;
-            thread.y = e.y;
-          }
-        }
         if (this.time >= t.reapCutAt) {
-          for (const thread of t.lifeThreads || []) {
-            const e = this.enemies.find((e) => e.id === thread.id && !e.dead);
-            if (
-              !e ||
-              e.burrowUntil > this.time ||
-              dist(t, e) > t.reapRadius + CELL * 0.5
-            )
-              continue;
-            const strength = clamp(
-              e.minibossStrength ?? ENEMIES[e.kind].minibossStrength ?? 0.5,
-              0,
-              1,
-            );
-            const fraction =
-              e.kind === "boss"
-                ? 0.1
-                : e.miniboss || ENEMIES[e.kind].miniboss
-                  ? 0.5 - strength * 0.25
-                  : 1;
-            const damage = fraction === 1 ? e.hp + 1 : e.maxHp * fraction;
-            // Life severing bypasses shields, armor and damage multipliers: boss percentages stay exact.
-            this.hit(e, damage, t.owner, true, t, true);
+          const s = this.stats(t);
+          for (const e of this.targets(t, { ...s, range: t.reapRadius })) {
+            const a = Math.atan2(e.y - t.y, e.x - t.x) - t.angle;
+            if (Math.cos(a) > Math.cos(1.5))
+              this.hit(e, s.damage * 2.2, t.owner, s.pierce, t);
           }
+          if (t.reapSite && this.chasms.length < 12)
+            this.chasms.push({
+              id: ++this.serial,
+              sourceId: t.id,
+              owner: t.owner,
+              level: t.level,
+              lane: t.reapSite.lane,
+              progress: t.reapSite.progress,
+              start: this.time,
+              openAt: this.time + 0.65,
+              until: this.time + 9,
+              half: CELL * 2.3,
+              damage: s.damage * 0.4,
+              grabs: [],
+            });
           t.reapCutAt = 0;
-          t.reapVisualUntil = this.time + 0.65;
+          t.reapVisualUntil = this.time + 0.7;
           t.swingStartAt = this.time;
           t.swingAt = 0;
         }
@@ -3243,11 +3252,11 @@
         }
       }
     }
-    spawnReinforcement(t, s, lane, vehicle, delay = 0) {
+    spawnReinforcement(t, s, lane, vehicle, delay = 0, entryProgress = null) {
       if (this.devices.length >= 32) return null;
       const spec = VEHICLES[vehicle],
         path = this.arena.paths[lane],
-        progress = path.total,
+        progress = clamp(entryProgress ?? path.total, 0, path.total),
         p = position(this.arena, lane, progress),
         animal = ["wolf", "boar", "bear", "stag", "fox", "rabbit"].includes(
           vehicle,
@@ -3269,7 +3278,7 @@
         angle: p.angle + Math.PI,
         turretAngle: p.angle + Math.PI,
         speed: -spec.speed,
-        remaining: path.total,
+        remaining: progress,
         damage: s.damage * spec.damage,
         air: spec.air,
         hidden: s.hidden || vehicle === "rabbit",
@@ -3283,11 +3292,200 @@
         contactAt: 0,
         hitIds: {},
         enterAt: this.time + delay,
-        until: this.time + delay + path.total / spec.speed + 15,
+        until: this.time + delay + progress / spec.speed + 15,
         color: DEF[t.kind].color,
       };
       this.devices.push(device);
       return device;
+    }
+    airstrikeFor(id) {
+      return this.airstrikes.find((a) => a.owner === id);
+    }
+    guideAirstrike(id, x, y) {
+      const a = this.airstrikeFor(id);
+      if (!a) return false;
+      const n = Math.hypot(x, y) || 1;
+      a.inputX = clamp(x / n, -1, 1);
+      a.inputY = clamp(y / n, -1, 1);
+      return true;
+    }
+    diveAirstrike(id) {
+      const a = this.airstrikeFor(id);
+      if (!a) return { ok: false, reason: "No missile in flight." };
+      a.dive = true;
+      return { ok: true };
+    }
+    updateAirstrikes(dt) {
+      for (const a of this.airstrikes) {
+        a.x = clamp(
+          a.x + (a.inputX || 0) * 360 * dt,
+          CELL * 0.5,
+          this.arena.w - CELL * 0.5,
+        );
+        a.y = clamp(
+          a.y + (a.inputY || 0) * 360 * dt,
+          CELL * 0.5,
+          this.arena.h - CELL * 0.5,
+        );
+        if ((a.dive && this.time > a.start + 0.4) || this.time >= a.impactAt) {
+          for (const e of [...this.enemies])
+            if (
+              !e.dead &&
+              !(e.burrowUntil > this.time) &&
+              dist(a, e) < a.radius
+            )
+              this.hit(
+                e,
+                a.damage * (dist(a, e) < CELL * 1.2 ? 2 : 1),
+                a.credit,
+                true,
+              );
+          a.done = true;
+          this.emit("airstrike", {
+            x: a.x,
+            y: a.y,
+            r: a.radius,
+            color: "#f2b76c",
+          });
+        }
+      }
+      this.airstrikes = this.airstrikes.filter((a) => !a.done);
+    }
+    updateMagician(t) {
+      const s = this.stats(t),
+        hat = t.magicHat;
+      if (hat && !hat.spawned && this.time >= hat.landAt) {
+        hat.spawned = true;
+        if (hat.mode === "rabbit")
+          this.spawnReinforcement(
+            t,
+            { ...s, hidden: true },
+            hat.lane,
+            "rabbit",
+            0,
+            hat.progress,
+          );
+        else
+          for (let i = 0; i < 16; i++)
+            this.spawnReinforcement(
+              t,
+              { ...s, hidden: true },
+              hat.lane,
+              i % 5 === 4 ? "sentry" : "trooper",
+              i * 0.08,
+              hat.progress,
+            );
+        this.emit("pulse", {
+          x: hat.x,
+          y: hat.y,
+          r: CELL * 1.25,
+          color: "#d8b7f1",
+          form: "magic",
+        });
+      }
+      if (t.stunUntil > this.time) return;
+      t.deckAt ??= this.time + 30;
+      if (this.time < t.deckAt) return;
+      const targets = this.targets(t, s);
+      if (
+        !targets.length ||
+        this.shots.length > 570 ||
+        this.shots.filter((s) => s.suit).length > 104
+      ) {
+        t.deckAt = this.time + 0.5;
+        return;
+      }
+      const suits = ["hearts", "clubs", "diamonds", "spades"],
+        elements = ["fire", "poison", "lightning", "frost"],
+        colors = ["#f38e69", "#9ee073", "#f2db8a", "#a8e5f1"];
+      for (let i = 0; i < 52; i++) {
+        const k = i % 4,
+          shot = this.specialShot(
+            t,
+            targets[i % targets.length],
+            s,
+            0.18,
+            0.5 + i * 0.007,
+          );
+        if (shot) {
+          shot.suit = suits[k];
+          shot.element = elements[k];
+          shot.color = colors[k];
+          shot.family = "cards";
+          shot.lob = false;
+          shot.fromX = t.x + Math.cos(i * 0.43) * 12;
+          shot.fromY = t.y + Math.sin(i * 0.43) * 12;
+        }
+      }
+      t.deckAt = this.time + 30;
+      t.cardThrowAt = this.time;
+    }
+    updateChasms(dt) {
+      for (const c of this.chasms) {
+        if (this.time >= c.until || this.time < c.openAt) continue;
+        const source = this.towers.find((t) => t.id === c.sourceId) || {
+          kind: "reaper",
+          owner: c.owner,
+          level: c.level,
+        };
+        for (const grab of c.grabs) {
+          const e = this.enemies.find((e) => e.id === grab.id && !e.dead);
+          if (!e || grab.done) continue;
+          grab.x = e.x;
+          grab.y = e.y;
+          if (this.time >= grab.end) {
+            const heavy =
+              e.kind === "boss" || e.miniboss || ENEMIES[e.kind].miniboss;
+            this.hit(
+              e,
+              heavy ? e.maxHp * (e.kind === "boss" ? 0.04 : 0.18) : e.hp + 1,
+              c.owner,
+              true,
+              source,
+              true,
+            );
+            grab.done = true;
+          } else e.underworldHoldUntil = this.time + 0.08;
+        }
+        const victims = this.enemies.filter(
+          (e) =>
+            !e.dead &&
+            !e.air &&
+            !(e.burrowUntil > this.time) &&
+            e.lane === c.lane &&
+            Math.abs(e.progress - c.progress) < c.half,
+        );
+        for (const e of victims)
+          this.hit(e, c.damage * dt, c.owner, false, source);
+        const active = c.grabs.filter(
+          (g) => !g.done && g.end > this.time,
+        ).length;
+        for (const e of victims
+          .filter((e) => !e.dead && !(e.chasmImmuneUntil > this.time))
+          .slice(0, Math.max(0, 5 - active))) {
+          const duration =
+            e.kind === "boss"
+              ? 1.8
+              : e.miniboss || ENEMIES[e.kind].miniboss
+                ? 1.5
+                : 1.1;
+          e.chasmImmuneUntil = this.time + 10;
+          e.chasmGrabAt = this.time;
+          e.chasmPullUntil = this.time + duration;
+          e.underworldHoldUntil = this.time + 0.08;
+          c.grabs.push({
+            id: e.id,
+            x: e.x,
+            y: e.y,
+            start: this.time,
+            end: this.time + duration,
+            heavy:
+              e.kind === "boss" || e.miniboss || !!ENEMIES[e.kind].miniboss,
+          });
+        }
+        c.grabs = c.grabs.filter((g) => this.time < g.end + 0.4).slice(-12);
+      }
+      this.chasms = this.chasms.filter((c) => c.until > this.time);
     }
     updateClock(t) {
       t.clockStart ??= this.time;
@@ -3474,13 +3672,12 @@
         s = this.stats(t),
         targets = this.targets(t, {
           ...s,
-          range:
-            t.kind === "magician"
-              ? 1e9
-              : t.kind === "reaper"
-                ? CELL * 3.5
-                : s.range * 1.2,
-          air: t.kind === "reaper" || s.air,
+          range: ["magician", "warden"].includes(t.kind)
+            ? 1e9
+            : t.kind === "reaper"
+              ? CELL * 3.5
+              : s.range * 1.2,
+          air: s.air,
         }),
         e = targets[0];
       if (
@@ -3489,12 +3686,15 @@
           d.trait === "oil")
       )
         return { ok: false, reason: "No target in this tower's range." };
-      if (
-        t.kind === "magician" &&
-        !this._previewUnlimitedAbilities &&
-        this.devices.some((p) => p.sourceId === t.id && p.vehicle === "rabbit")
-      )
-        return { ok: false, reason: "Your rabbit is still on the path." };
+      if (t.kind === "warden" && this.airstrikeFor(id))
+        return {
+          ok: false,
+          reason: "Finish piloting your current airstrike first.",
+        };
+      if (t.kind === "magician" && t.magicHat && !t.magicHat.spawned)
+        return { ok: false, reason: "The hat is still in the air." };
+      if (t.kind === "reaper" && this.chasms.length >= 12)
+        return { ok: false, reason: "Too many open rifts." };
       if (t.kind === "magician" && this.devices.length >= 32)
         return {
           ok: false,
@@ -3503,42 +3703,76 @@
       if (t.kind === "reaper" && t.reapCutAt > this.time)
         return {
           ok: false,
-          reason: "Life threads are already being gathered.",
+          reason: "The Reaper is already winding up.",
         };
       t.abilityReady = this.time + d.cooldown;
       t.activeUntil = this.time + 8;
       if (t.kind === "reaper") {
+        t.angle = Math.atan2(e.y - t.y, e.x - t.x);
         t.activeUntil = 0;
         t.swingAt = 0;
         t.reapStartAt = this.time;
-        t.reapCutAt = this.time + 1.8;
-        t.reapVisualUntil = t.reapCutAt + 0.65;
+        t.reapCutAt = this.time + 0.5;
+        t.reapVisualUntil = this.time + 1.2;
         t.reapRadius = CELL * 3.5;
-        t.lifeThreads = targets.map((e) => ({ id: e.id, x: e.x, y: e.y }));
-        t.fireAt = t.reapCutAt + 0.4;
-      } else if (t.kind === "magician") {
-        t.rabbitCastAt = this.time;
-        this.spawnReinforcement(t, { ...s, hidden: true }, e.lane, "rabbit");
-        this.emit("pulse", {
-          x: t.x,
-          y: t.y,
-          r: CELL * 2,
-          color: "#e5c8ff",
-          form: "magic",
+        t.reapSite = { lane: e.lane, progress: e.progress };
+        t.lifeThreads = [];
+        t.fireAt = t.reapCutAt + 0.35;
+      } else if (t.kind === "warden") {
+        t.activeUntil = 0;
+        this.airstrikes.push({
+          id: ++this.serial,
+          owner: id,
+          credit: t.owner,
+          sourceId: t.id,
+          x: e.x,
+          y: e.y,
+          start: this.time,
+          impactAt: this.time + 9,
+          radius: CELL * 3.25,
+          damage: s.damage * 120,
+          inputX: 0,
+          inputY: 0,
         });
+      } else if (t.kind === "magician") {
+        t.activeUntil = 0;
+        t.rabbitCastAt = this.time;
+        const progress = Math.min(
+            this.arena.paths[e.lane].total - CELL * 0.25,
+            e.progress + CELL * 2.5,
+          ),
+          p = position(this.arena, e.lane, progress);
+        t.magicHat = {
+          fromX: t.x,
+          fromY: t.y,
+          x: p.x,
+          y: p.y,
+          lane: e.lane,
+          progress,
+          start: this.time,
+          landAt: this.time + 0.7,
+          until: this.time + 3.5,
+          mode: this.towerRandom(t) < 0.5 ? "troops" : "rabbit",
+          spawned: false,
+        };
       } else if (d.trait === "clock") {
-        t.clockArmed = true;
-        for (const q of targets)
-          q.stunUntil = Math.max(
-            q.stunUntil,
-            this.time + (q.kind === "boss" ? 0.3 : 2),
-          );
-        this.fireSpecial(t, { ...s, damage: s.damage * 2 }, targets);
+        t.activeUntil = 0;
+        for (const q of targets) {
+          q.warnUntil = 0;
+          q.jamTargets = [];
+          q.attackWarnUntil = 0;
+          q.attackTargets = [];
+          q.skillWarnUntil = 0;
+          q.skillTargets = [];
+          q.timeRewindStart = this.time;
+          q.timeRewindUntil = this.time + (q.kind === "boss" ? 2.5 : 5);
+          q.rewindSpeed = Math.max(70, q.speed * 1.5);
+        }
         this.emit("pulse", {
           x: t.x,
           y: t.y,
           r: s.range,
-          color: d.color,
+          color: "#bfc6c7",
           form: "clock",
         });
       } else if (d.family === "support") {
@@ -3664,17 +3898,18 @@
         for (let i = 0; i < (d.family === "burst" ? 3 : 1); i++)
           this.fireSpecial(t, boosted, targets);
       }
-      this.emit("signature", {
-        x: t.x,
-        y: t.y,
-        x2: e?.x ?? t.x,
-        y2: e?.y ?? t.y,
-        r: s.range,
-        color: d.color,
-        form: d.family,
-        variant: d.variant,
-        mythic: d.rarity === "mythic",
-      });
+      if (!["warden", "magician", "reaper"].includes(t.kind))
+        this.emit("signature", {
+          x: t.x,
+          y: t.y,
+          x2: e?.x ?? t.x,
+          y2: e?.y ?? t.y,
+          r: s.range,
+          color: d.color,
+          form: d.family,
+          variant: d.variant,
+          mythic: d.rarity === "mythic",
+        });
       this.emit("ability", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       return { ok: true };
     }
@@ -3753,8 +3988,7 @@
       if (DEF[t.kind].activeAbility === false)
         return {
           ok: false,
-          reason:
-            "Sniper uses an automatic max-level passive, not an active ability.",
+          reason: DEF[t.kind].name + " has no active ability.",
         };
       if (!this.abilityUnlocked(t))
         return {
@@ -4102,6 +4336,15 @@
       if (e.poisonUntil > this.time)
         this.hit(e, e.poison * dt, e.poisonOwner, true);
       if (e.dead) return;
+      if (e.underworldHoldUntil > this.time) return;
+      if (e.timeRewindUntil > this.time) {
+        e.progress = Math.max(0, e.progress - (e.rewindSpeed || 70) * dt);
+        const p = position(this.arena, e.lane, e.progress);
+        e.x = p.x;
+        e.y = p.y;
+        e.angle = p.angle + Math.PI;
+        return;
+      }
       if (e.stunUntil > this.time) return;
       if (e.kind === "boss") this.updateBoss(e);
       if (
@@ -4169,6 +4412,7 @@
       return Math.round(amount * (t.dividend ? 2 : 1));
     }
     finishWave() {
+      this.airstrikes = [];
       for (const t of this.towers) {
         t.streaming = false;
         t.swingAt = 0;
@@ -4237,6 +4481,7 @@
       }
       if (this.phase === "build") {
         this.updateDevices(dt);
+        this.chasms = this.chasms.filter((c) => c.until > this.time);
         if (
           this.auto &&
           this.wave > 0 &&
@@ -4247,6 +4492,7 @@
         return;
       }
       this.elapsed += dt;
+      this.updateAirstrikes(dt);
       if (
         this.queue.length &&
         this.time >= this.nextSpawn &&
@@ -4261,7 +4507,9 @@
             MODES[this.mode].spawn;
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
+      this.updateChasms(dt);
       for (const t of this.towers) {
+        if (t.kind === "magician") this.updateMagician(t);
         if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "ranger" && t.stunUntil <= this.time)
@@ -4323,6 +4571,13 @@
             for (const e of victims) {
               this.applyTrait(t, e, stats);
               if (s.clockRewind) this.rewind(e, s.clockRewind);
+              if (s.element && s.element !== "arcane") {
+                e.magicStatuses ||= {};
+                e.magicStatuses[s.element] =
+                  this.time +
+                  ({ fire: 4, poison: 6, lightning: 1, frost: 3 }[s.element] ||
+                    1);
+              }
               if (s.element === "fire") {
                 e.burn = Math.max(e.burn || 0, s.damage * 0.4);
                 e.burnUntil = this.time + 4;
@@ -4379,6 +4634,7 @@
                 color: s.color,
                 family: s.family || s.kind,
                 element: s.element,
+                angle: Math.atan2(s.toY - s.fromY, s.toX - s.fromX),
               });
             if (s.splash)
               this.emit("blast", {
@@ -4562,6 +4818,26 @@
                 Number.isFinite(p.start) &&
                 Number.isFinite(p.until),
             ))) ||
+        (d.airstrikes !== undefined &&
+          (!Array.isArray(d.airstrikes) ||
+            d.airstrikes.length > 2 ||
+            !d.airstrikes.every(
+              (a) =>
+                a &&
+                Number.isFinite(a.x) &&
+                Number.isFinite(a.y) &&
+                Number.isFinite(a.impactAt),
+            ))) ||
+        (d.chasms !== undefined &&
+          (!Array.isArray(d.chasms) ||
+            d.chasms.length > 12 ||
+            !d.chasms.every(
+              (c) =>
+                c &&
+                Number.isFinite(c.until) &&
+                Array.isArray(c.grabs) &&
+                c.grabs.length <= 12,
+            ))) ||
         !Array.isArray(d.queue) ||
         !Number.isFinite(d.time) ||
         !Number.isFinite(d.cash) ||
@@ -4591,6 +4867,10 @@
         if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
           g[key] = d[key];
       g.speed = [1, 2, 3].includes(g.speed) ? g.speed : 1;
+      g.airstrikes.forEach((a) => {
+        a.inputX = 0;
+        a.inputY = 0;
+      });
       g.events = [];
       return g;
     }

@@ -62,48 +62,39 @@ test("max Reaper heals exactly once for its own kills, never for allied kills, a
   g.hit(enemy(g), 1e9, 0, true, t);
   assert.equal(g.baseHp, 50);
 });
-test("Sever binds nearby life threads before cutting; kills normal ground, hidden and flying units and uses exact miniboss/boss health percentages", () => {
-  const { p, g, t } = fixture("reaper", 6);
-  const normal = enemy(g),
+test("Grave Rift deals a moderate initial reap, then undead hands drag normal ground enemies under while elites resist", () => {
+  const { p, g, t } = fixture("reaper", 6),
+    normal = enemy(g),
     hidden = enemy(g, "stalker"),
     air = enemy(g, "air"),
     boss = enemy(g, "boss"),
+    mini = enemy(g, "bulwark"),
     outside = enemy(g, "crawler", 14 * CELL);
   boss.burrowUntil = 0;
-  boss.shield = 500;
-  boss.armor = 0.5;
-  boss.rangerMarkUntil = 10;
-  boss.rangerMultiplier = 1.5;
-  const minis = [0, 0.5, 1].map((strength) => {
-    const e = enemy(g, "bulwark");
-    e.minibossStrength = strength;
-    e.shield = 300;
-    e.armor = 0.55;
-    return e;
-  });
+  boss.air = false;
   assert.equal(p.useAbility().ok, true);
   assert.equal(normal.dead, false);
-  assert.ok(t.lifeThreads.length >= 7);
-  assert.equal(p.useAbility().ok, false);
-  g.time = 1.7;
+  g.time = 0.51;
   g.updateReaper(t);
-  assert.equal(normal.dead, false);
-  g.time = 1.81;
-  g.updateReaper(t);
-  assert.ok(normal.dead && hidden.dead && air.dead);
+  assert.equal(g.chasms.length, 1);
+  assert.ok(normal.hp < normal.maxHp && !normal.dead);
+  const c = g.chasms[0];
+  g.time = c.openAt + 0.01;
+  g.updateChasms(DT);
+  assert.ok(c.grabs.length > 0);
+  assert.ok(normal.chasmPullUntil > g.time);
+  for (let i = 0; i < 130; i++) {
+    g.time += DT;
+    g.updateChasms(DT);
+  }
+  assert.ok(normal.dead && hidden.dead);
+  assert.equal(air.hp, air.maxHp);
   assert.equal(outside.hp, outside.maxHp);
-  assert.equal(boss.hp, 9000);
-  assert.equal(boss.shield, 500);
-  minis.forEach((e, i) =>
-    assert.equal(e.hp, e.maxHp * (1 - (0.5 - [0, 0.5, 1][i] * 0.25))),
-  );
-  assert.equal(g.baseHp, 63);
-  assert.equal(t.reapCutAt, 0);
-  g.updateReaper(t);
-  assert.equal(g.baseHp, 63);
-  assert.equal(boss.hp, 9000);
+  assert.ok(!boss.dead && boss.hp < boss.maxHp);
+  assert.ok(!mini.dead && mini.hp < mini.maxHp);
+  assert.equal(g.baseHp, 62);
 });
-test("Reaper windup, bound targets, remaining cooldown and terrain survive saves; old saves need no terrain field", () => {
+test("Reaper windup, rift site, remaining cooldown and terrain survive saves; old saves need no terrain field", () => {
   const { p, g, t } = fixture("reaper", 6);
   enemy(g);
   assert.equal(p.useAbility().ok, true);
@@ -111,11 +102,18 @@ test("Reaper windup, bound targets, remaining cooldown and terrain survive saves
   const data = JSON.parse(JSON.stringify(g.serialize()));
   const r = Game.restore(data);
   assert.ok(r);
-  assert.deepEqual(r.towers[0].lifeThreads, t.lifeThreads);
+  assert.deepEqual(r.towers[0].reapSite, t.reapSite);
   assert.equal(r.towers[0].reapCutAt, t.reapCutAt);
   assert.deepEqual(r.drilledGround, g.drilledGround);
   r.time = 2;
   r.updateReaper(r.towers[0]);
+  assert.equal(r.chasms.length, 1);
+  r.time = r.chasms[0].openAt + 0.01;
+  r.updateChasms(DT);
+  for (let i = 0; i < 80; i++) {
+    r.time += DT;
+    r.updateChasms(DT);
+  }
   assert.equal(r.baseHp, 61);
   delete data.data.drilledGround;
   assert.deepEqual(Game.restore(data).drilledGround, []);

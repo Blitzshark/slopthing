@@ -52,8 +52,13 @@ test("scenery stays off roads, water and deployment space across all 120 layouts
     for (let layoutId = 0; layoutId < 120; layoutId++) {
       const m = generateMap(map, 236, layoutId),
         items = sceneryPlan(m);
-      assert.ok(items.length > 25 && items.length < 700);
+      assert.ok(items.length > 10 && items.length < m.cols * m.rows * 0.08);
       assert.deepEqual(items, sceneryPlan(m));
+      for (let i = 0; i < items.length; i++)
+        for (let j = 0; j < i; j++)
+          assert.ok(
+            Math.hypot(items[i].c - items[j].c, items[i].r - items[j].r) >= 1.9,
+          );
       for (const p of items) {
         assert.ok(!m.roads.has(p.c + "," + p.r));
         assert.ok(!water(m, p.c, p.r));

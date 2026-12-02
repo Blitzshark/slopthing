@@ -228,7 +228,7 @@ test("beacon buffs do not stack and active Rally boosts neighboring towers", () 
   assert.ok(g.ability(0, b).ok);
   assert.ok(g.stats(t).damage > buff);
 });
-test("all 108 tower abilities require late upgrades and waves, have effects and respect cooldowns", () => {
+test("all tower abilities require late upgrades and waves, have effects and respect cooldowns", () => {
   for (const def of TOWERS) {
     const [g, t] = fixture(def.id);
     fight(g);

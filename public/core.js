@@ -1046,7 +1046,7 @@
         [0, 1],
         [0, -1],
       ].some(([dc, dr]) => m.roads.has(c + dc + "," + (r + dr)));
-    const clusters = Array.from({ length: 12 }, () => ({
+    const clusters = Array.from({ length: 7 }, () => ({
       c: random() * m.cols,
       r: random() * m.rows,
     }));
@@ -1059,7 +1059,7 @@
           ),
           cluster = center < 2.6;
         const roll = random();
-        if (roll > (edge ? 0.12 : cluster ? 0.68 : 0.15)) continue;
+        if (roll > (edge ? 0.025 : cluster ? 0.34 : 0.028)) continue;
         const kinds = edge
           ? ["lamp", "crate", "barrier", "sign"]
           : m.theme === "grass"
@@ -1072,6 +1072,14 @@
                 ? ["hut", "antenna", "crate"]
                 : ["pine", "rock", "ice", "ice"];
         const kind = kinds[Math.floor(random() * kinds.length)];
+        if (items.some((p) => Math.hypot(p.c - c, p.r - r) < 1.9)) continue;
+        if (
+          (!edge && nearRoad(c + 1, r)) ||
+          (!edge && nearRoad(c - 1, r)) ||
+          (!edge && nearRoad(c, r + 1)) ||
+          (!edge && nearRoad(c, r - 1))
+        )
+          continue;
         items.push({
           c,
           r,
@@ -1111,6 +1119,7 @@
       this.speed = [1, 2, 3].includes(speed) ? speed : 1;
       this.bossHazards = [];
       this.bossShots = [];
+      this.devices = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
       this.mode = MODES[mode] ? mode : "defense";
@@ -1240,10 +1249,239 @@
         (t) => t.owner === id && this.abilityUnlocked(t),
       );
     }
+    upgradeName(kind, level) {
+      const d = DEF[kind],
+        names = {
+          scout: [
+            "Scout",
+            "Range Kit",
+            "Dual Fire",
+            "Combat Armor",
+            "Rapid Fire",
+            "Field Commander",
+          ],
+          sniper: [
+            "Spotter",
+            "Optic Kit",
+            "Marked Rounds",
+            "Anti-Materiel",
+            "Deadshot",
+            "Overwatch",
+          ],
+          cannon: [
+            "Field Gun",
+            "Breech Kit",
+            "Blast Shells",
+            "Heavy Barrel",
+            "Bombardment",
+            "Siege Cannon",
+          ],
+          freezer: [
+            "Coolant Gun",
+            "Chiller",
+            "Ice Burst",
+            "Cryo Chamber",
+            "Deep Freeze",
+            "Polar Battery",
+          ],
+          tesla: [
+            "Arc Coil",
+            "Capacitor",
+            "Chain Node",
+            "High Voltage",
+            "Overload",
+            "Storm Coil",
+          ],
+          farm: [
+            "Smallholding",
+            "Irrigation",
+            "Greenhouse",
+            "Plantation",
+            "Harvest Crew",
+            "Agri Complex",
+          ],
+          flame: [
+            "Burner",
+            "Fuel Tank",
+            "Wide Nozzle",
+            "Pressurized Fuel",
+            "Inferno",
+            "Dragonfire",
+          ],
+          mortar: [
+            "Mortar",
+            "Loader",
+            "Heavy Shells",
+            "Fortified Pit",
+            "Barrage",
+            "Siege Mortar",
+          ],
+          beacon: [
+            "Beacon",
+            "Signal Boost",
+            "Command Link",
+            "Forward HQ",
+            "Rally Station",
+            "High Command",
+          ],
+          railgun: [
+            "Rail Mount",
+            "Power Bank",
+            "Wide Rail",
+            "Accelerator",
+            "Overcharge",
+            "Rail Fortress",
+          ],
+          drone: [
+            "Drone Dock",
+            "Flight Control",
+            "Wingman",
+            "Armored Hangar",
+            "Sortie",
+            "Carrier Dock",
+          ],
+          prism: [
+            "Lens",
+            "Focus Ring",
+            "Refraction",
+            "Resonator",
+            "Prism Storm",
+            "Spectrum Array",
+          ],
+        };
+      const specialistNames = {
+        burst: [
+          "Breech Kit",
+          "Triple Breech",
+          "Penetrator",
+          "Fire Control",
+          "Barrage Frame",
+        ],
+        scatter: [
+          "Choke Kit",
+          "Spread Rack",
+          "Flechettes",
+          "Fire Control",
+          "Broadside",
+        ],
+        ricochet: [
+          "Hard Edges",
+          "Third Bounce",
+          "Piercing Rim",
+          "Circuit Drive",
+          "Return Array",
+        ],
+        venom: [
+          "Pressure Kit",
+          "Long Exposure",
+          "Corrosive Mix",
+          "Catalyst Control",
+          "Bio Reactor",
+        ],
+        cryo: [
+          "Coolant Kit",
+          "Deep Chill",
+          "Ice Lenses",
+          "Cryo Control",
+          "Glacial Core",
+        ],
+        seismic: [
+          "Hydraulic Kit",
+          "Wide Impact",
+          "Tungsten Ram",
+          "Pulse Control",
+          "Fault Engine",
+        ],
+        laser: [
+          "Focus Kit",
+          "Split Lens",
+          "Particle Core",
+          "Beam Control",
+          "Radiant Array",
+        ],
+        gravity: [
+          "Mass Kit",
+          "Wide Field",
+          "Dense Core",
+          "Field Control",
+          "Event Engine",
+        ],
+        traps: [
+          "Contact Fuse",
+          "Heavy Charge",
+          "Shaped Charge",
+          "Remote Control",
+          "Road Network",
+        ],
+        summon: [
+          "Flight Kit",
+          "Wingman",
+          "Armored Wings",
+          "Squadron Control",
+          "Fleet Dock",
+        ],
+        support: [
+          "Signal Kit",
+          "Wide Coverage",
+          "Hardened Relay",
+          "Command Link",
+          "Network Core",
+        ],
+        industry: [
+          "Production Kit",
+          "Assembly Line",
+          "Heavy Industry",
+          "Supply Control",
+          "Industrial Hub",
+        ],
+        hex: [
+          "Etched Core",
+          "Deep Mark",
+          "Bound Sigil",
+          "Ritual Control",
+          "Eclipse Shrine",
+        ],
+        execution: [
+          "Optic Kit",
+          "Heavy Rounds",
+          "Piercing Chamber",
+          "Target Control",
+          "Judgment Frame",
+        ],
+        orbit: [
+          "Tracking Kit",
+          "Orbital Links",
+          "Dense Payload",
+          "Orbital Control",
+          "Celestial Array",
+        ],
+        siege: [
+          "Loading Kit",
+          "Heavy Payload",
+          "Shaped Shell",
+          "Battery Control",
+          "Fortress Frame",
+        ],
+      };
+      return (
+        d.upgrades?.[level - 1]?.name ||
+        names[kind]?.[level - 1] ||
+        (level > 1 && specialistNames[d.family]?.[level - 2]) ||
+        [
+          d.name,
+          "Reinforced " + d.name,
+          "Specialist " + d.name,
+          "Elite " + d.name,
+          "Command " + d.name,
+          "Masterwork " + d.name,
+        ][level - 1]
+      );
+    }
     upgradeNote(t) {
       const d = DEF[t.kind],
         next = t.level + 1;
       if (next > 6) return "Mastery complete.";
+      if (d.upgrades) return d.upgrades[next - 1].note;
       const specialty = {
         scout: "Adds a second firing lane.",
         cannon: "Wider explosive radius.",
@@ -1275,7 +1513,7 @@
         siege: "A wider and heavier artillery barrage.",
       };
       return (
-        LEVELS[next].name +
+        this.upgradeName(t.kind, next) +
         " · " +
         (next === 3
           ? specialty[d.family]
@@ -1435,7 +1673,15 @@
       t.level++;
       t.spent += price;
       if (t.level === DEF[t.kind].abilityLevel) t.abilityReady = this.time + 2;
-      this.emit("upgrade", { x: t.x, y: t.y, owner: t.owner });
+      t.upgradeAt = this.time;
+      this.emit("upgrade", {
+        x: t.x,
+        y: t.y,
+        owner: t.owner,
+        kind: t.kind,
+        level: t.level,
+        color: DEF[t.kind].color,
+      });
       return { ok: true };
     }
     sell(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
@@ -1887,7 +2133,7 @@
               ? 0
               : e.speed * (e.slowUntil > this.time ? e.slow : 1) * delay),
         );
-      this.shots.push({
+      const shot = {
         id: ++this.serial,
         kind: "special",
         sourceKind: t.kind,
@@ -1911,8 +2157,16 @@
         air: s.air,
         pierce: s.pierce,
         slow: s.slow,
-        lob: splash > 0,
-      });
+        lob: splash > 0 && d.trait !== "missiles",
+        splashTrack: d.trait === "missiles",
+        piercingBolt:
+          d.trait === "bolt" ? (t.level >= 6 ? 5 : t.level >= 3 ? 3 : 2) : 0,
+        relay:
+          d.trait === "relay" ? (t.level >= 6 ? 5 : t.level >= 3 ? 3 : 1) : 0,
+        burnPatch: d.trait === "cinder",
+      };
+      this.shots.push(shot);
+      return shot;
     }
     specialField(t, e, s, extra = {}) {
       if (this.fields.length >= 36) this.fields.shift();
@@ -1981,7 +2235,8 @@
           big: s.active,
         });
       };
-      if (d.family === "burst") {
+      if (d.family === "arsenal") this.fireArsenal(t, s, targets);
+      else if (d.family === "burst") {
         for (
           let i = 0;
           i < Math.min(12, s.count + (trait === "burst" ? 1 : 0));
@@ -2175,6 +2430,198 @@
             s.splash * (trait === "meteor" ? 1.6 : 1),
           );
       }
+    }
+    fireArsenal(t, s, targets) {
+      const d = DEF[t.kind],
+        e = targets[0];
+      if (!e) return;
+      if (d.trait === "bolt") {
+        const shot = this.specialShot(t, e, s, 1, s.range / 580);
+        if (shot?.sourceKind === t.kind) {
+          shot.toX = t.x + Math.cos(t.angle) * s.range;
+          shot.toY = t.y + Math.sin(t.angle) * s.range;
+          shot.hitIds = [];
+          shot.lastF = 0;
+        }
+      } else if (d.trait === "missiles") {
+        const n = t.level >= 6 ? 6 : t.level >= 3 ? 4 : 2;
+        for (let i = 0; i < n; i++) {
+          const shot = this.specialShot(
+            t,
+            targets[i % targets.length],
+            s,
+            0.7,
+            0.5,
+            CELL * (t.level >= 6 ? 1.05 : t.level >= 4 ? 0.85 : 0.6),
+          );
+          if (shot?.sourceKind === t.kind) {
+            shot.born += i * 0.12;
+            shot.at += i * 0.12;
+          }
+        }
+      } else if (d.trait === "cinder")
+        this.specialShot(t, e, s, 1, 0.68, CELL * (t.level >= 4 ? 1.05 : 0.75));
+      else if (d.trait === "relay") this.specialShot(t, e, s, 1, 0.25);
+      else {
+        const patrol = d.trait === "patrol",
+          n = t.level >= 3 ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          if (this.devices.length >= 32) break;
+          const progress = Math.max(
+              0,
+              e.progress + (patrol ? CELL : -CELL - i * CELL * 0.65),
+            ),
+            p = position(this.arena, e.lane, progress);
+          this.devices.push({
+            id: ++this.serial,
+            form: patrol ? "patrol" : "saw",
+            sourceKind: t.kind,
+            sourceId: t.id,
+            owner: t.owner,
+            level: t.level,
+            lane: e.lane,
+            progress,
+            x: p.x,
+            y: p.y,
+            px: p.x,
+            py: p.y,
+            angle: p.angle,
+            speed: patrol ? -45 : 190,
+            remaining:
+              CELL *
+              (t.level >= 6 || (patrol && t.level >= 5)
+                ? 8
+                : t.level >= 3
+                  ? 6
+                  : 4),
+            damage: s.damage * (patrol ? 0.8 : 0.7),
+            air: s.air,
+            pierce: s.pierce,
+            hp: t.level >= 6 ? 7 : t.level >= 4 ? 5 : 3,
+            maxHp: t.level >= 6 ? 7 : t.level >= 4 ? 5 : 3,
+            fireAt: this.time + i * 0.15,
+            contactAt: 0,
+            hitIds: {},
+            until: this.time + (patrol ? 12 : 5),
+            color: d.color,
+          });
+        }
+      }
+    }
+    updateDevices(dt) {
+      for (const p of this.devices) {
+        if (p.until <= this.time || p.hp <= 0 || p.remaining <= 0) continue;
+        p.px = p.x;
+        p.py = p.y;
+        const movement = p.speed * dt;
+        p.progress += movement;
+        p.remaining -= Math.abs(movement);
+        if (p.progress < 0 || p.progress > this.arena.paths[p.lane].total) {
+          p.until = this.time;
+          continue;
+        }
+        Object.assign(p, position(this.arena, p.lane, p.progress));
+        const nearby = this.enemies.filter(
+          (e) => !e.dead && !(e.burrowUntil > this.time) && (!e.air || p.air),
+        );
+        if (p.form === "patrol") {
+          const target = nearby
+            .filter((e) => dist(e, p) < CELL * 1.8)
+            .sort((a, b) => dist(a, p) - dist(b, p))[0];
+          if (target && p.fireAt <= this.time) {
+            p.angle = Math.atan2(target.y - p.y, target.x - p.x);
+            this.specialShot(
+              {
+                kind: p.sourceKind,
+                owner: p.owner,
+                level: p.level,
+                x: p.x,
+                y: p.y,
+                fired: 1,
+              },
+              target,
+              { damage: p.damage, pierce: p.pierce, air: p.air, slow: 0.8 },
+              1,
+              0.13,
+            );
+            p.fireAt = this.time + (p.level >= 4 ? 0.45 : 0.7);
+          }
+          if (
+            p.contactAt <= this.time &&
+            nearby.some((e) => !e.air && dist(e, p) < 21)
+          ) {
+            p.hp--;
+            p.contactAt = this.time + 0.6;
+            for (const e of nearby)
+              if (!e.air && dist(e, p) < 21) this.slowEnemy(e, 0.35, 0.45);
+            this.emit("impact", {
+              x: p.x,
+              y: p.y,
+              color: p.color,
+              family: "patrol",
+            });
+          }
+        } else
+          for (const e of nearby)
+            if (
+              !e.air &&
+              dist(e, p) < 25 &&
+              (p.hitIds[e.id] || 0) <= this.time
+            ) {
+              this.hit(e, p.damage, p.owner, p.pierce);
+              p.hitIds[e.id] = this.time + (p.level >= 6 ? 0.22 : 0.32);
+              this.emit("impact", {
+                x: e.x,
+                y: e.y,
+                color: p.color,
+                family: "saw",
+              });
+            }
+      }
+      this.devices = this.devices.filter(
+        (p) => p.until > this.time && p.hp > 0 && p.remaining > 0,
+      );
+    }
+    updateBolt(s) {
+      const dx = s.toX - s.fromX,
+        dy = s.toY - s.fromY,
+        length = Math.hypot(dx, dy),
+        f = clamp((this.time - s.born) / (s.at - s.born), 0, 1),
+        previous = s.lastF || 0,
+        dirX = dx / length,
+        dirY = dy / length;
+      const contacts = this.enemies
+        .filter((e) => {
+          const along = (e.x - s.fromX) * dirX + (e.y - s.fromY) * dirY,
+            across = Math.abs((e.x - s.fromX) * dirY - (e.y - s.fromY) * dirX);
+          return (
+            !e.dead &&
+            !(e.burrowUntil > this.time) &&
+            (!e.air || s.air) &&
+            !s.hitIds.includes(e.id) &&
+            across < (s.level >= 4 ? 24 : 16) &&
+            along >= previous * length - 12 &&
+            along <= f * length + 12 &&
+            along >= 0 &&
+            along <= length
+          );
+        })
+        .sort(
+          (a, b) =>
+            dist(a, { x: s.fromX, y: s.fromY }) -
+            dist(b, { x: s.fromX, y: s.fromY }),
+        );
+      for (const e of contacts) {
+        this.hit(e, s.damage, s.owner, s.pierce);
+        s.hitIds.push(e.id);
+        this.emit("impact", { x: e.x, y: e.y, color: s.color, family: "bolt" });
+        if (s.hitIds.length >= s.piercingBolt) {
+          s.done = true;
+          break;
+        }
+      }
+      s.lastF = f;
+      if (f >= 1) s.done = true;
     }
     signatureAbility(id, t) {
       const d = DEF[t.kind],
@@ -2887,6 +3334,7 @@
         this.wave >= MODES[this.mode].waves && !this.endless ? "won" : "build";
       this.prepUntil = this.time + (this.mode === "rush" ? 10 : 18);
       this.shots = [];
+      this.devices = [];
       this.fields = [];
       this.bossHazards = [];
       this.bossShots = [];
@@ -2943,7 +3391,17 @@
         )
           this.fire(t);
       for (const s of this.shots) {
-        if (s.target && !s.lob && !["cannon", "mortar"].includes(s.kind)) {
+        if (this.time < s.born) continue;
+        if (s.piercingBolt) {
+          this.updateBolt(s);
+          continue;
+        }
+        if (
+          s.target &&
+          (!s.lob || s.splashTrack) &&
+          !s.piercingBolt &&
+          !["cannon", "mortar"].includes(s.kind)
+        ) {
           const target = this.enemies.find((e) => e.id === s.target && !e.dead);
           if (target) {
             s.toX = target.x;
@@ -2975,6 +3433,43 @@
                 )
               : this.enemies.filter((e) => e.id === s.target && !e.dead);
             for (const e of victims) this.applyTrait(t, e, stats);
+            if (s.relay && victims[0]) {
+              const visited = new Set([victims[0].id]);
+              let last = victims[0];
+              for (let i = 1; i < s.relay; i++) {
+                const next = this.enemies
+                  .filter(
+                    (e) =>
+                      !e.dead &&
+                      !visited.has(e.id) &&
+                      !(e.burrowUntil > this.time) &&
+                      (!e.air || s.air) &&
+                      dist(e, last) < CELL * 1.8 &&
+                      dist(e, { x: s.fromX, y: s.fromY }) <
+                        DEF[s.sourceKind].range * CELL * LEVELS[s.level].range,
+                  )
+                  .sort((a, b) => dist(a, last) - dist(b, last))[0];
+                if (!next) break;
+                this.applyTrait(t, next, stats, s.level >= 6 ? 0.9 : 0.75);
+                this.emit("arc", {
+                  x: last.x,
+                  y: last.y,
+                  x2: next.x,
+                  y2: next.y,
+                  color: s.color,
+                });
+                visited.add(next.id);
+                last = next;
+              }
+            }
+            if (s.burnPatch)
+              this.specialField(t, { x: s.toX, y: s.toY }, stats, {
+                form: "cinder",
+                r: s.splash,
+                damage: s.damage * 0.45,
+                until: this.time + (s.level >= 6 ? 5 : s.level >= 3 ? 3 : 2),
+              });
+
             if (!s.splash)
               this.emit("impact", {
                 x: s.toX,
@@ -3062,6 +3557,7 @@
         }
       }
       this.fields = this.fields.filter((f) => f.until > this.time).slice(-36);
+      this.updateDevices(dt);
       this.updateBossShots();
       this.bossHazards = this.bossHazards.filter((h) => h.until > this.time);
       for (const h of this.bossHazards)
@@ -3107,6 +3603,8 @@
         !Array.isArray(d.shots) ||
         d.shots.length > 700 ||
         !Array.isArray(d.fields) ||
+        (d.devices !== undefined &&
+          (!Array.isArray(d.devices) || d.devices.length > 32)) ||
         !Array.isArray(d.queue) ||
         !Number.isFinite(d.time) ||
         !Number.isFinite(d.cash) ||

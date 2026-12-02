@@ -1223,7 +1223,12 @@
     if (key !== inspectKeys[id]) {
       inspectKeys[id] = key;
       $("inspect-owner").textContent = t
-        ? "PLAYER " + (t.owner + 1) + " · LEVEL " + t.level
+        ? "P" +
+          (t.owner + 1) +
+          " · LV " +
+          t.level +
+          " · " +
+          game.upgradeName(t.kind, t.level)
         : "PLAYER " + (id + 1) + " · BUILD";
       $("inspect-owner").style.color = t
         ? game.players[t.owner].color
@@ -1294,35 +1299,61 @@
           line = document.createElement("span"),
           note = document.createElement("small");
         title.textContent =
-          t.level >= 6 ? "MASTERY COMPLETE" : "NEXT · LEVEL " + next.level;
-        line.textContent =
+          t.level >= 6
+            ? "MASTERY COMPLETE"
+            : "LV " + next.level + " · " + game.upgradeName(t.kind, next.level);
+        const comparisons =
           game.income(t) > 0
-            ? money(game.income(t)) +
-              " → " +
-              money(game.income(next)) +
-              " / WAVE"
+            ? [["INCOME", money(game.income(t)), money(game.income(next))]]
             : d.passive
-              ? "Range " +
-                (stats.range / C).toFixed(1) +
-                " → " +
-                (n.range / C).toFixed(1) +
-                " · stronger support"
-              : Math.round(stats.damage) +
-                " → " +
-                Math.round(n.damage) +
-                " DMG · " +
-                stats.rate.toFixed(2) +
-                " → " +
-                n.rate.toFixed(2) +
-                "s";
-        note.textContent = game.upgradeNote(t);
+              ? [
+                  [
+                    "RANGE",
+                    (stats.range / C).toFixed(1),
+                    (n.range / C).toFixed(1),
+                  ],
+                ]
+              : [
+                  ["DAMAGE", Math.round(stats.damage), Math.round(n.damage)],
+                  [
+                    "INTERVAL",
+                    stats.rate.toFixed(2) + "s",
+                    n.rate.toFixed(2) + "s",
+                  ],
+                  [
+                    "RANGE",
+                    (stats.range / C).toFixed(1),
+                    (n.range / C).toFixed(1),
+                  ],
+                ];
+        line.className = "upgrade-comparison";
+        for (const [label, from, to] of comparisons) {
+          const stat = document.createElement("span"),
+            caption = document.createElement("small"),
+            value = document.createElement("b");
+          caption.textContent = label;
+          value.textContent = from + " → " + to;
+          stat.append(caption, value);
+          line.append(stat);
+        }
+        note.textContent = game
+          .upgradeNote(t)
+          .replace(game.upgradeName(t.kind, next.level) + " · ", "");
         if (t.level < 6) {
           const model = document.createElement("canvas");
           model.width = 60;
           model.height = 60;
           model.className = "next-tier-icon";
           towerIcon(model, d.id, next.level);
-          preview.append(model);
+          const pair = document.createElement("div"),
+            current = document.createElement("canvas"),
+            arrow = document.createElement("span");
+          pair.className = "tier-models";
+          current.width = current.height = 60;
+          arrow.textContent = "→";
+          towerIcon(current, d.id, t.level);
+          pair.append(current, arrow, model);
+          preview.append(pair);
         }
         preview.append(title, line, note);
       }
@@ -1587,23 +1618,27 @@
           ...e,
           born: performance.now(),
           life:
-            e.type === "signature"
-              ? e.mythic
-                ? 1800
-                : 1000
-              : e.type === "pulse"
-                ? 750
-                : e.type === "beam"
-                  ? e.small
-                    ? 95
-                    : 220
-                  : e.type === "flame"
-                    ? 150
-                    : e.type === "cash"
-                      ? 950
-                      : e.type === "bossphase"
-                        ? 1000
-                        : 450,
+            e.type === "impact"
+              ? 180
+              : e.type === "upgrade"
+                ? 700
+                : e.type === "signature"
+                  ? e.mythic
+                    ? 1800
+                    : 1000
+                  : e.type === "pulse"
+                    ? 750
+                    : e.type === "beam"
+                      ? e.small
+                        ? 95
+                        : 220
+                      : e.type === "flame"
+                        ? 150
+                        : e.type === "cash"
+                          ? 950
+                          : e.type === "bossphase"
+                            ? 1000
+                            : 450,
         });
     }
     g.events = [];
@@ -1615,12 +1650,30 @@
     const t = clamp((now - e.born) / e.life, 0, 1);
     ctx.save();
     ctx.globalAlpha = 1 - t;
+    if (e.type === "upgrade") {
+      const radius = 22 + t * 20;
+      ctx.translate(e.x, e.y);
+      ctx.strokeStyle = e.color || "#bdd7cd";
+      ctx.lineWidth = 2;
+      for (const sx of [-1, 1])
+        for (const sy of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(sx * radius, sy * (radius - 9));
+          ctx.lineTo(sx * radius, sy * radius);
+          ctx.lineTo(sx * (radius - 9), sy * radius);
+          ctx.stroke();
+        }
+      ctx.fillStyle = "#e8eee1";
+      ctx.fillRect(-21, -25 + t * 50, 42, 1.5);
+      ctx.restore();
+      return;
+    }
     if (e.type === "impact" || e.type === "bossimpact") {
       const color = e.color || "#efd19c",
         cold = ["cryo", "freezer", "frost", "crystal"].includes(
           e.family || e.form,
         ),
-        size = e.type === "bossimpact" ? e.r || 32 : cold ? 20 : 15;
+        size = e.type === "bossimpact" ? e.r || 32 : cold ? 12 : 9;
       ctx.translate(e.x, e.y);
       const radius = 3 + t * size;
       if (!$("low-effects").checked) {
@@ -1657,8 +1710,19 @@
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(e.x, e.y);
-      if (e.type === "arc")
-        ctx.lineTo((e.x + e.x2) / 2 + 7, (e.y + e.y2) / 2 - 9);
+      if (e.type === "arc") {
+        const dx = e.x2 - e.x,
+          dy = e.y2 - e.y,
+          len = Math.hypot(dx, dy) || 1;
+        for (let i = 1; i < 7; i++) {
+          const a = i / 7,
+            jitter = Math.sin(e.id * 2 + i * 7) * 8;
+          ctx.lineTo(
+            e.x + dx * a - (dy / len) * jitter,
+            e.y + dy * a + (dx / len) * jitter,
+          );
+        }
+      }
       ctx.lineTo(e.x2, e.y2);
       if (!$("low-effects").checked) {
         ctx.save();
@@ -1668,9 +1732,9 @@
         ctx.restore();
       }
       ctx.stroke();
-      if (e.big) {
-        ctx.strokeStyle = "#fff0c2";
-        ctx.lineWidth = 2;
+      if (e.big || e.type === "beam") {
+        ctx.strokeStyle = "#fff0d8";
+        ctx.lineWidth = e.big ? 2 : 0.8;
         ctx.stroke();
       }
     } else if (e.type === "cash") {
@@ -1873,6 +1937,7 @@
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha);
     art.shots(g);
+    art.devices(g, alpha);
     art.bossHazards(g);
     art.bossProjectiles(g);
     art.atmosphere(g, $("low-effects").checked);

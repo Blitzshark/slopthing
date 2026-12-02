@@ -182,7 +182,7 @@
     sellHold = [null, null];
     nextMove = [0, 0];
   }
-  function towerIcon(canvas, kind, level = 1) {
+  function towerIcon(canvas, kind, level = 1, state = null) {
     const c = canvas.getContext("2d");
     c.clearRect(0, 0, canvas.width, canvas.height);
     root.GridArt.icon(
@@ -194,6 +194,8 @@
       level,
       -Math.PI / 2,
       0,
+      0,
+      state,
     );
   }
   function menuState() {
@@ -479,17 +481,23 @@
   window.addEventListener("resize", layoutPreview);
   function combatReadout(d, s) {
     const values =
-      d.id === "flame"
+      d.id === "mirror" && s.level >= 2
         ? [
-            ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
-            ["FIRING", "CONTINUOUS"],
+            ["DPS", Math.round(s.damage / s.rate)],
+            ["BEAM", "SUSTAINED"],
             ["RANGE", (s.range / C).toFixed(1)],
           ]
-        : [
-            ["DAMAGE", Math.round(s.damage * 10) / 10],
-            ["INTERVAL", s.rate.toFixed(2) + "s"],
-            ["RANGE", (s.range / C).toFixed(1)],
-          ];
+        : d.id === "flame"
+          ? [
+              ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
+              ["FIRING", "CONTINUOUS"],
+              ["RANGE", (s.range / C).toFixed(1)],
+            ]
+          : [
+              ["DAMAGE", Math.round(s.damage * 10) / 10],
+              ["INTERVAL", s.rate.toFixed(2) + "s"],
+              ["RANGE", (s.range / C).toFixed(1)],
+            ];
     values.push(
       ["HIDDEN", s.hidden ? "YES" : "LEVEL " + d.hiddenLevel],
       [
@@ -541,27 +549,31 @@
     $("preview-mechanic").textContent =
       p.level === 1 ? d.desc : g.upgradeNote({ ...t, level: p.level - 1 });
     $("preview-down").disabled = p.level === 1;
-    $("preview-up").disabled = p.level === 6;
+    $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
     $("preview-note").textContent =
-      p.kind === "warden" && p.game.airstrikeFor(0)
-        ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
-        : p.kind === "magician"
-          ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
-          : p.kind === "sniper"
-            ? "Max level: automatic Execution every 10s. No active ability."
-            : p.kind === "driller" && p.level >= 3
-              ? "Burrows every 10s. Drilled tiles recover after 18s."
-              : p.kind === "warden" ||
-                  (["ranger", "magician"].includes(p.kind) && p.level >= 6)
-                ? "Allies enter at the base on the right and advance toward enemies."
-                : income
-                  ? "A test payout every 6s represents wave income. Free preview upgrades."
-                  : d.passive
-                    ? "Support shown beside a Scout. Free preview upgrades."
-                    : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+      p.kind === "mirror"
+        ? p.level >= 3
+          ? "Three preview relays: +45% damage and +0.34s travel per reflection."
+          : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
+        : p.kind === "warden" && p.game.airstrikeFor(0)
+          ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
+          : p.kind === "magician"
+            ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
+            : p.kind === "sniper"
+              ? "Max level: automatic Execution every 10s. No active ability."
+              : p.kind === "driller" && p.level >= 3
+                ? "Burrows every 10s. Drilled tiles recover after 18s."
+                : p.kind === "warden" ||
+                    (["ranger", "magician"].includes(p.kind) && p.level >= 6)
+                  ? "Allies enter at the base on the right and advance toward enemies."
+                  : income
+                    ? "A test payout every 6s represents wave income. Free preview upgrades."
+                    : d.passive
+                      ? "Support shown beside a Scout. Free preview upgrades."
+                      : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -648,7 +660,16 @@
     const reinforcement =
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
-      scale = reinforcement ? w / g.arena.w : w / (C * 13);
+      scale = reinforcement ? w / g.arena.w : w / (C * 13),
+      focusX =
+        p.kind === "mirror" && p.level >= 3
+          ? (p.tower.x +
+              Math.max(
+                p.tower.x,
+                ...g.towers.filter((t) => t.mirrorPanel).map((t) => t.x),
+              )) /
+            2
+          : p.tower.x;
     c.save();
     const shock = !$("low-effects").checked
       ? previewEffects.findLast(
@@ -663,7 +684,7 @@
       );
     }
     c.translate(
-      reinforcement ? 0 : w / 2 - p.tower.x * scale,
+      reinforcement ? 0 : w / 2 - focusX * scale,
       p.kind === "drone" ? h / 2 - p.tower.y * scale : 5,
     );
     c.scale(scale, scale);
@@ -715,6 +736,7 @@
     previewArt.reaping(g, $("low-effects").checked);
     previewArt.shots(g, $("low-effects").checked);
     previewArt.streams(g, $("low-effects").checked);
+    previewArt.mirrorBeams(g, $("low-effects").checked);
     previewArt.aircraft(g);
     previewArt.devices(g, g.frameAlpha);
     previewArt.hats(g);
@@ -941,20 +963,22 @@
       head.append(icon, copy);
       desc.textContent = d.desc;
       ability.textContent =
-        d.activeAbility === false && !d.passiveLevel
-          ? "NO ACTIVE ABILITY"
-          : d.activeAbility === false
-            ? "LV " +
-              d.passiveLevel +
-              " PASSIVE · " +
-              d.ability +
-              " · EVERY 10s"
-            : "LV " +
-              d.abilityLevel +
-              " / WAVE " +
-              d.abilityWave +
-              " · " +
-              d.ability;
+        d.id === "mirror"
+          ? "STAGE 3 PASSIVE · REFLECT · LIMIT 10 PER PLAYER"
+          : d.activeAbility === false && !d.passiveLevel
+            ? "NO ACTIVE ABILITY"
+            : d.activeAbility === false
+              ? "LV " +
+                d.passiveLevel +
+                " PASSIVE · " +
+                d.ability +
+                " · EVERY 10s"
+              : "LV " +
+                d.abilityLevel +
+                " / WAVE " +
+                d.abilityWave +
+                " · " +
+                d.ability;
       button.textContent = equipped
         ? "EQUIPPED"
         : unlocked
@@ -1652,7 +1676,13 @@
     if (game.airstrikeFor(id)) return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
+      relay =
+        !!t?.mirrorPanel ||
+        (!t && d.id === "mirror" && game.mirrorReflectUnlocked(id)),
+      maxLevel = game.maxLevel(d.id),
       key = [
+        relay,
+        game.towers.length,
         p.id,
         p.c,
         p.r,
@@ -1686,15 +1716,29 @@
         " · " +
         (p.r + 1);
       $("inspector").classList.toggle("empty", !t);
-      $("inspect-name").textContent = d.name;
+      $("inspect-name").textContent = relay ? "Relay Mirror" : d.name;
       $("inspect-kind").textContent = d.tag;
-      towerIcon($("inspect-icon"), d.id, t?.level || 1);
-      $("inspect-desc").textContent = d.desc;
+      towerIcon(
+        $("inspect-icon"),
+        d.id,
+        relay ? 3 : t?.level || 1,
+        relay ? { mirrorPanel: true } : t,
+      );
+      $("inspect-desc").textContent = relay
+        ? "Reflects your cannons' light. Each relay adds 45% base damage and 0.34 seconds of travel. Link range: 6 tiles. Does not fire independently."
+        : d.desc;
       const stats = t
           ? game.stats(t)
           : { damage: d.damage, rate: d.rate, range: d.range * C },
-        data =
-          d.id === "farm" || (d.family === "industry" && d.trait !== "bounty")
+        data = relay
+          ? [
+              ["ROLE", "RELAY"],
+              ["DAMAGE", "+45%"],
+              ["DELAY", "+0.34s"],
+              ["LINK", "6 TILES"],
+              ["LIMIT", "10 / P"],
+            ]
+          : d.id === "farm" || (d.family === "industry" && d.trait !== "bounty")
             ? [
                 [
                   "INCOME",
@@ -1733,22 +1777,22 @@
         }),
       );
       const preview = $("upgrade-preview");
-      preview.hidden = !t;
+      preview.hidden = !t || relay;
       if (t) {
-        const next = { ...t, level: Math.min(6, t.level + 1) },
+        const next = { ...t, level: Math.min(maxLevel, t.level + 1) },
           n = game.stats(next);
         preview.replaceChildren();
         const title = document.createElement("b"),
           line = document.createElement("span"),
           note = document.createElement("small");
         title.textContent =
-          t.level >= 6
+          t.level >= maxLevel
             ? "MASTERY COMPLETE"
             : "LV " + next.level + " · " + game.upgradeName(t.kind, next.level);
         const comparisons =
           game.income(t) > 0
             ? [["INCOME", money(game.income(t)), money(game.income(next))]]
-            : d.id === "flame"
+            : ["flame", "mirror"].includes(d.id)
               ? [
                   [
                     "DPS",
@@ -1795,7 +1839,7 @@
         note.textContent = game
           .upgradeNote(t)
           .replace(game.upgradeName(t.kind, next.level) + " · ", "");
-        if (t.level < 6) {
+        if (t.level < maxLevel) {
           const model = document.createElement("canvas");
           model.width = 60;
           model.height = 60;
@@ -1816,7 +1860,8 @@
       $("build-button").hidden = !!t;
       $("upgrade-button").hidden = !t;
       $("tower-tools").hidden = !t;
-      $("build-label").textContent = "PLACE · " + money(d.price);
+      $("build-label").textContent =
+        (relay ? "PLACE RELAY · " : "PLACE · ") + money(d.price);
       $("build-key").textContent = id ? "ENTER" : "E";
       $("upgrade-key").textContent = id ? "RSHIFT" : "R";
       $("ability-key").textContent = id ? "/" : "F";
@@ -1825,11 +1870,13 @@
       $("build-button").disabled = !game.placement(id).ok;
       if (t) {
         $("upgrade-label").textContent =
-          t.level >= 6
-            ? "MAXIMUM LEVEL"
+          t.level >= maxLevel
+            ? relay
+              ? "RELAY MIRROR"
+              : "MAXIMUM LEVEL"
             : "UPGRADE · " + money(game.upgradeCost(t));
         $("upgrade-button").disabled =
-          t.level >= 6 ||
+          t.level >= maxLevel ||
           !game.canControl(id, t) ||
           game.balance(id) < game.upgradeCost(t);
         $("priority").textContent =
@@ -1839,7 +1886,7 @@
           " · SELL " +
           money(t.spent * 0.7);
         $("sell").disabled = t.owner !== id;
-        $("priority").disabled = !game.canControl(id, t);
+        $("priority").disabled = relay || !game.canControl(id, t);
         $("placement-reason").textContent = !game.canControl(id, t)
           ? "Separate wallets: only the owner can upgrade this tower."
           : t.kind === "farm"
@@ -2440,7 +2487,8 @@
               x: (p.c + 0.5) * C,
               y: (p.r + 0.5) * C,
               kind: d.id,
-              level: 1,
+              level: d.id === "mirror" && g.mirrorReflectUnlocked(p.id) ? 3 : 1,
+              mirrorPanel: d.id === "mirror" && g.mirrorReflectUnlocked(p.id),
               activeUntil: 0,
               rallyUntil: 0,
             };
@@ -2468,6 +2516,7 @@
     art.reaping(g, $("low-effects").checked);
     art.shots(g, $("low-effects").checked);
     art.streams(g, $("low-effects").checked);
+    art.mirrorBeams(g, $("low-effects").checked);
     art.aircraft(g);
     art.devices(g, alpha);
     art.hats(g);

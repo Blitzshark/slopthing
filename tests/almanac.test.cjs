@@ -80,7 +80,7 @@ test("almanac uses actual tower stats, records shots and damage, and preserves t
 });
 test("every attack tower fights in the range at base and mastery, and passive towers have accurate support or income demonstrations", () => {
   for (const d of TOWERS)
-    for (const level of [1, 6]) {
+    for (const level of [1, d.maxLevel || 6]) {
       const p = new TowerPreview(d.id);
       p.setLevel(level);
       tick(p, 7);

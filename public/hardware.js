@@ -451,7 +451,103 @@
     )
       return false;
     g.save();
-    if (d.id === "reaper") {
+    if (d.id === "mirror") {
+      const panel = !!state?.mirrorPanel,
+        lit = (state?.mirrorLitUntil || 0) > time;
+      platform(g, panel ? 46 : 44, 38);
+      disk(g, 0, 3, panel ? 11 : 14, "#526a74");
+      g.rotate(angle + Math.PI / 2);
+      const surface = (x, y, w, h, hot = false) => {
+        box(
+          g,
+          x - 2,
+          y - 2,
+          w + 4,
+          h + 4,
+          level >= 3 ? "#bda979" : "#9eb5be",
+          2,
+        );
+        const glass = g.createLinearGradient(x, y, x + w, y + h);
+        glass.addColorStop(0, hot ? "#f18978" : "#6b9dac");
+        glass.addColorStop(0.35, "#eafaff");
+        glass.addColorStop(0.52, hot ? "#ffc2ac" : "#9bcbd5");
+        glass.addColorStop(0.72, "#f4fcff");
+        glass.addColorStop(1, hot ? "#ad4c45" : "#486e80");
+        box(g, x, y, w, h, glass, 1);
+        line(
+          g,
+          [
+            [x + 2, y + h - 4],
+            [x + w - 3, y + 3],
+          ],
+          "#ffffffaa",
+          1.5,
+        );
+        for (const side of [-1, 1])
+          disk(g, x + w / 2 + side * (w / 2 + 1), y + h / 2, 1.5, "#edf3eb");
+      };
+      if (panel) {
+        for (const side of [-1, 1]) {
+          box(g, side * 16 - 3, 10, 6, 11, "#304650", 1);
+          box(g, side * 16 - 6, 17, 12, 4, m, 1);
+        }
+        box(g, -3, 4, 6, 12, "#96adb3", 1);
+        surface(-21, -18, 42, 30, lit);
+        line(
+          g,
+          [
+            [-16, -20],
+            [16, -20],
+          ],
+          "#e6dcaa",
+          2,
+        );
+        disk(g, 0, 16, 3, lit ? "#ff6c49" : "#89c9d6");
+      } else {
+        for (const side of [-1, 1]) {
+          box(g, side * 15 - 3, -2, 6, 11, "#364e59", 1);
+          surface(side * 18 - 5, -16, 10, 28);
+        }
+        box(g, -10, -9, 20, 25, m, 4);
+        box(g, -7, 9, 14, 7, "#304651", 2);
+        const len = level >= 2 ? 28 : 23;
+        box(g, -6, -len, 12, len + 4, "#2d4651", 2);
+        box(g, -4, -len + 2, 8, len - 4, "#9dbbc3", 1);
+        box(g, -9, -len - 3, 18, 7, level >= 3 ? "#cbb27f" : "#758e98", 2);
+        box(g, -6, -len - 4, 12, 3, "#c3f6ff", 1);
+        disk(g, 0, -4, 6, level >= 3 ? "#e3c784" : "#7ac0d1");
+        disk(g, -1, -5, 3, "#edfaff");
+        if (level >= 2) {
+          for (const side of [-1, 1]) {
+            line(
+              g,
+              [
+                [side * 8, 8],
+                [side * 12, 4],
+                [side * 12, -7],
+              ],
+              "#7daebb",
+              2,
+            );
+            disk(g, side * 12, 5, 2, "#d6f7ff");
+          }
+        }
+        if (level >= 3) {
+          line(
+            g,
+            [
+              [-12, -12],
+              [-12, -23],
+              [12, -23],
+              [12, -12],
+            ],
+            "#e5cd8d",
+            2,
+          );
+          box(g, -3, 12, 6, 5, "#e7bf76", 1);
+        }
+      }
+    } else if (d.id === "reaper") {
       platform(g, 42, 38);
       for (const side of [-1, 1]) {
         line(

@@ -349,6 +349,50 @@
     d.abilityText = "";
   }
   TOWERS.push(...EXTRA);
+  TOWERS.push({
+    id: "mirror",
+    name: "Mirror",
+    tag: "REFRACTED LIGHT",
+    family: "mirror",
+    rarity: "common",
+    variant: 0,
+    price: 35,
+    unlock: 50,
+    damage: 2,
+    rate: 1,
+    range: 3,
+    air: true,
+    color: "#a6e4ef",
+    base: "tdPlate",
+    gun: "tdCannon",
+    maxLevel: 3,
+    limit: 10,
+    upgradeCosts: [0, 60, 140],
+    passive: false,
+    activeAbility: false,
+    passiveLevel: 3,
+    ability: "Reflect",
+    abilityLevel: 3,
+    abilityWave: 0,
+    cooldown: 1,
+    abilityText:
+      "Relay mirrors add 45% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
+    desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a slowing beam. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
+    upgrades: [
+      {
+        name: "Light Cannon",
+        note: "Small light pulses deal low damage. Hits ground and air.",
+      },
+      {
+        name: "Long Exposure",
+        note: "A sustained beam slows its target without stopping it. Adds hidden detection.",
+      },
+      {
+        name: "Reflect",
+        note: "Unlocks relay-mirror placements. Each reflection adds 45% damage and 0.34 seconds of warmup. Reflected beams turn hot red.",
+      },
+    ],
+  });
   const RETIRED_TOWERS = Object.freeze({
     ...(EXTRA.retired || root.GridRetired || {}),
     beacon: "chronologist",
@@ -1008,6 +1052,7 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
+    mirror: 2,
     scout: 3,
     cannon: 4,
     flame: 4,
@@ -1031,9 +1076,12 @@
   }
   for (const [kind, level] of Object.entries(HIDDEN_LEVELS)) {
     const d = DEF[kind];
-    if (d.upgrades?.[level - 1] && !["ranger", "magician"].includes(kind))
+    if (
+      d.upgrades?.[level - 1] &&
+      !["ranger", "magician", "mirror"].includes(kind)
+    )
       d.upgrades[level - 1].note += " Unlocks hidden detection.";
-    if (!["ranger", "magician"].includes(kind))
+    if (!["ranger", "magician", "mirror"].includes(kind))
       d.desc += " Hidden detection at level " + level + ".";
   }
   const ENEMIES = {
@@ -1599,6 +1647,18 @@
     get frameAlpha() {
       return clamp((this._accumulator || 0) / DT, 0, 1);
     }
+    maxLevel(kind) {
+      return DEF[typeof kind === "string" ? kind : kind.kind].maxLevel || 6;
+    }
+    mirrorReflectUnlocked(owner) {
+      return this.towers.some(
+        (t) =>
+          t.kind === "mirror" &&
+          t.owner === owner &&
+          !t.mirrorPanel &&
+          t.level >= 3,
+      );
+    }
     abilityUnlocked(t) {
       const d = DEF[t.kind];
       return (
@@ -1835,7 +1895,7 @@
     upgradeNote(t) {
       const d = DEF[t.kind],
         next = t.level + 1;
-      if (next > 6) return "Mastery complete.";
+      if (next > this.maxLevel(t)) return "Mastery complete.";
       if (
         d.activeAbility === false &&
         !["sniper", "freezer"].includes(t.kind) &&
@@ -1967,6 +2027,19 @@
             Math.ceil(crater.until - this.time) +
             "s.",
         };
+      if (
+        def.limit &&
+        this.towers.filter((t) => t.kind === def.id && t.owner === id).length >=
+          def.limit
+      )
+        return {
+          ok: false,
+          reason:
+            def.name +
+            " limit: " +
+            def.limit +
+            " per player, including relays.",
+        };
       if (this.towers.filter((t) => t.owner === id).length >= 18)
         return { ok: false, reason: "Tower limit: 18 per player." };
       if (
@@ -1983,7 +2056,12 @@
           ok: false,
           reason: "Need $" + Math.ceil(def.price - this.balance(id)) + " more.",
         };
-      return { ok: true, price: def.price, kind: def.id };
+      return {
+        ok: true,
+        price: def.price,
+        kind: def.id,
+        mirrorPanel: def.id === "mirror" && this.mirrorReflectUnlocked(id),
+      };
     }
     place(id) {
       const p = this.players[id],
@@ -1999,7 +2077,10 @@
         r: p.r,
         x: (p.c + 0.5) * CELL,
         y: (p.r + 0.5) * CELL,
-        level: 1,
+        level: check.mirrorPanel ? 3 : 1,
+        ...(check.kind === "mirror"
+          ? { mirrorPanel: !!check.mirrorPanel }
+          : {}),
         spent: check.price,
         angle: -Math.PI / 2,
         fireAt: this.time + 0.1,
@@ -2020,6 +2101,8 @@
       return !!t && (t.owner === id || this.shared);
     }
     upgradeCost(t) {
+      if (DEF[t.kind].upgradeCosts)
+        return DEF[t.kind].upgradeCosts[t.level] || 0;
       const supplier = this.towers
         .filter(
           (b) =>
@@ -2043,7 +2126,7 @@
         return { ok: false, reason: "The match has ended." };
       if (!this.canControl(id, t))
         return { ok: false, reason: "This tower belongs to the other player." };
-      if (t.level >= 6)
+      if (t.level >= this.maxLevel(t))
         return { ok: false, reason: "Maximum upgrade reached." };
       const price = this.upgradeCost(t);
       if (!this.spend(id, price))
@@ -2052,6 +2135,7 @@
           reason: "Need $" + Math.ceil(price - this.balance(id)) + " more.",
         };
       t.level++;
+      if (t.kind === "mirror") t.mirrorBeam = null;
       if (t.kind === "sniper" && t.level === 6) {
         t.deadshotReadyAt = this.time + 10;
         t.snipeLock = null;
@@ -2110,6 +2194,14 @@
           source: t.kind,
           level: t.level,
         };
+      if (t.kind === "mirror") {
+        const level = clamp(t.level, 1, 3);
+        s.damage = t.mirrorPanel ? 0 : [0, 2, 4, 7][level];
+        s.rate = [0, 1, 0.25, 0.25][level];
+        s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
+        s.slow = 0.65;
+        s.pierce = level >= 3;
+      }
       if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
       if (t.level >= 3) {
         if (t.kind === "cannon") s.splash *= 1.4;
@@ -2175,7 +2267,8 @@
     }
     canStart() {
       return (
-        this.phase === "build" && this.towers.some((t) => !DEF[t.kind].passive)
+        this.phase === "build" &&
+        this.towers.some((t) => !DEF[t.kind].passive && !t.mirrorPanel)
       );
     }
     startWave() {
@@ -4087,7 +4180,117 @@
       this.emit("ability", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       return { ok: true };
     }
+    mirrorRoute(t, s = this.stats(t)) {
+      const chain = [t],
+        remaining = this.towers.filter(
+          (m) =>
+            m.kind === "mirror" &&
+            m.mirrorPanel &&
+            m.owner === t.owner &&
+            m.stunUntil <= this.time,
+        );
+      if (t.level >= 3) {
+        while (remaining.length && chain.length < 10) {
+          const from = chain.at(-1);
+          remaining.sort(
+            (a, b) =>
+              dist(a, from) - dist(b, from) ||
+              String(a.id).localeCompare(String(b.id)),
+          );
+          if (dist(from, remaining[0]) > CELL * 6) break;
+          chain.push(remaining.shift());
+        }
+      }
+      // Use the longest reachable prefix that can see a target. Distant or
+      // disconnected mirrors never grant damage or unlimited enemy range.
+      for (let i = chain.length - 1; i >= 0; i--) {
+        const e = this.targets({ ...t, x: chain[i].x, y: chain[i].y }, s)[0];
+        if (e)
+          return { nodes: chain.slice(1, i + 1).map((m) => m.id), target: e };
+      }
+      return null;
+    }
+    fireMirror(t) {
+      if (
+        t.mirrorPanel ||
+        t.stunUntil > this.time ||
+        t.fireAt > this.time ||
+        t.mirrorBeam
+      )
+        return;
+      const s = this.stats(t),
+        route = this.mirrorRoute(t, s);
+      if (!route) return;
+      const e = route.target;
+      t.target = e.id;
+      const first = this.towers.find((m) => m.id === route.nodes[0]) || e;
+      t.angle = Math.atan2(first.y - t.y, first.x - t.x);
+      this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
+      if (t.level === 1) {
+        this.specialShot(t, e, s, 1, 0.18);
+        t.fireAt = this.time + s.rate;
+        t.recoilUntil = this.time + 0.1;
+        return;
+      }
+      const warmup = 0.12 + route.nodes.length * 0.34;
+      t.mirrorBeam = {
+        target: e.id,
+        nodes: route.nodes,
+        start: this.time,
+        hitAt: this.time + warmup,
+        pulseAt: this.time + warmup,
+        until: this.time + warmup + 2.2,
+        damage: s.damage * (1 + route.nodes.length * 0.45),
+      };
+      t.fireAt = t.mirrorBeam.until + 0.4;
+    }
+    updateMirror(t) {
+      const beam = t.mirrorBeam;
+      if (!beam) return;
+      const s = this.stats(t),
+        e = this.enemies.find((e) => e.id === beam.target),
+        nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
+        path = [t, ...nodes];
+      const valid =
+        t.stunUntil <= this.time &&
+        !t.mirrorPanel &&
+        this.time < beam.until &&
+        e &&
+        this.visibleTo(e, s) &&
+        nodes.every(
+          (m, i) =>
+            m &&
+            m.mirrorPanel &&
+            m.owner === t.owner &&
+            m.stunUntil <= this.time &&
+            dist(path[i], m) <= CELL * 6,
+        ) &&
+        dist(path.at(-1), e) < s.range;
+      if (!valid) {
+        t.mirrorBeam = null;
+        t.fireAt = Math.min(t.fireAt, this.time + 0.25);
+        return;
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        const m = nodes[i],
+          next = nodes[i + 1] || e;
+        m.angle = Math.atan2(next.y - m.y, next.x - m.x);
+        if (this.time >= beam.start + (i + 1) * 0.34)
+          m.mirrorLitUntil = this.time + 0.1;
+      }
+      if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      if (this.time + 1e-9 >= beam.pulseAt && this.time + 1e-9 >= beam.hitAt) {
+        this.hit(e, beam.damage, t.owner, s.pierce, t);
+        if (!e.dead) {
+          this.slowEnemy(e, s.slow, 0.4);
+          e.mirrorSlowUntil = this.time + 0.4;
+        }
+        beam.pulseAt = this.time + s.rate;
+        beam.lastHitAt = this.time;
+      }
+    }
     fire(t) {
+      if (t.kind === "mirror") return this.fireMirror(t);
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
       const s = this.stats(t),
@@ -4596,6 +4799,7 @@
         t.swingAt = 0;
         t.reapCutAt = 0;
         t.snipeLock = null;
+        t.mirrorBeam = null;
       }
       const bonus =
         Math.round((85 + this.wave * 9) * MODES[this.mode].income) *
@@ -4694,6 +4898,7 @@
         if (t.kind === "magician") this.updateMagician(t);
         if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
+        if (t.kind === "mirror") this.updateMirror(t);
         if (t.kind === "ranger" && t.stunUntil <= this.time)
           this.updateRanger(t);
         if (DEF[t.kind].trait === "clock" && t.stunUntil <= this.time)
@@ -4703,6 +4908,7 @@
         if (
           t.kind !== "flame" &&
           !DEF[t.kind].passive &&
+          !t.mirrorPanel &&
           t.stunUntil <= this.time &&
           t.fireAt <= this.time &&
           this.shots.length < 650
@@ -4980,7 +5186,21 @@
             Number.isFinite(t.x) &&
             Number.isFinite(t.y) &&
             t.level >= 1 &&
-            t.level <= 6,
+            t.level <= (DEF[t.kind].maxLevel || 6) &&
+            (!t.mirrorBeam ||
+              (Array.isArray(t.mirrorBeam.nodes) &&
+                t.mirrorBeam.nodes.length <= 9 &&
+                new Set(t.mirrorBeam.nodes).size ===
+                  t.mirrorBeam.nodes.length &&
+                t.mirrorBeam.nodes.every(
+                  (id) => typeof id === "string" && id !== t.id,
+                ) &&
+                ["start", "hitAt", "until", "pulseAt", "damage"].every((key) =>
+                  Number.isFinite(t.mirrorBeam[key]),
+                ) &&
+                t.mirrorBeam.damage >= 0 &&
+                t.mirrorBeam.hitAt >= t.mirrorBeam.start &&
+                t.mirrorBeam.until > t.mirrorBeam.hitAt)),
         ) ||
         !Array.isArray(d.enemies) ||
         d.enemies.length > 125 ||

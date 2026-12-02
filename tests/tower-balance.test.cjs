@@ -4,7 +4,7 @@ const { Game, TOWERS, CELL, VEHICLES } = require("../public/core.js");
 const { TowerPreview } = require("../public/almanac.js");
 function fixture(kind = "scout", level = 6) {
   const p = new TowerPreview(kind);
-  p.setLevel(level);
+  p.setLevel(Math.min(level, p.game.maxLevel(kind)));
   const g = p.game,
     t = p.tower;
   g.enemies = [];

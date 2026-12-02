@@ -22,7 +22,7 @@
       if (
         !Number.isInteger(level) ||
         level < 1 ||
-        level > 6 ||
+        level > this.game.maxLevel(this.kind) ||
         level === this.level
       )
         return false;
@@ -33,6 +33,10 @@
         wasUnlocked = g.abilityUnlocked(t);
       this.level = level;
       t.level = level;
+      if (t.kind === "mirror") {
+        t.mirrorBeam = null;
+        this.syncMirrors();
+      }
       t.upgradeAt = g.time;
       if (t.kind === "sniper") {
         t.snipeLock = null;
@@ -106,6 +110,7 @@
       g.queue = ["crawler"];
       g.nextSpawn = 1e9;
       this.game = g;
+      if (this.kind === "mirror") this.syncMirrors();
       this.nextEnemy = 1;
       this.nextBoss = 14;
       this.bossSerial = 0;
@@ -116,6 +121,21 @@
       for (const progress of [C * 2, C * 5, C * 8]) this.spawn(progress);
       this.spawnBoss(C * 1);
       g.events = [];
+    }
+    syncMirrors() {
+      const g = this.game,
+        t = this.tower;
+      if (!g || t.kind !== "mirror") return;
+      g.towers = g.towers.filter((q) => q === t || !q.mirrorPanel);
+      if (t.level < 3) return;
+      const p = g.players[0],
+        cursor = { c: p.c, r: p.r, slot: p.slot };
+      p.slot = 0;
+      for (const c of [7, 10, 12]) {
+        g.setCursor(0, c, 1);
+        g.place(0);
+      }
+      Object.assign(p, cursor);
     }
     spawn(progress = 0) {
       const g = this.game;

@@ -43,16 +43,17 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("16 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 16);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 16);
+test("17 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 17);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 17);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);
   assert.equal(extra.filter((d) => d.rarity === "mythic").length, 1);
   for (const d of TOWERS) {
     assert.ok(d.price > 0 && d.unlock >= 0 && d.cooldown > 0, d.id);
-    assert.ok([5, 6].includes(d.abilityLevel) && d.abilityWave >= 8);
+    if (d.activeAbility !== false)
+      assert.ok([5, 6].includes(d.abilityLevel) && d.abilityWave >= 8);
     assert.ok(d.passive || d.rate > 0, d.id);
   }
 });
@@ -154,7 +155,7 @@ test("game modes change enemy plans, speed, payouts, and victory conditions", ()
 });
 test("every attacking tower can deal real finite damage over time at base and mastery levels", () => {
   for (const d of TOWERS.filter((d) => !d.passive))
-    for (const level of [1, 6]) {
+    for (const level of [1, d.maxLevel || 6]) {
       const [g, t] = fixture(d.id, level),
         e = victim(g),
         others = [victim(g, 4 * CELL + 18), victim(g, 4 * CELL + 40)];

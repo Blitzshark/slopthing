@@ -1529,6 +1529,8 @@
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
             t.kind === "magician" ||
+            (t.kind === "mirror" &&
+              (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
@@ -1694,6 +1696,28 @@
         g.beginPath();
         g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
         g.fill();
+        if (e.mirrorSlowUntil > t) {
+          g.save();
+          g.translate(0, -r - 19);
+          g.strokeStyle = "#a8edff";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.ellipse(0, 0, 10, 4, 0, 0, TAU);
+          g.stroke();
+          g.strokeStyle = "#f0fcff";
+          g.lineWidth = 1;
+          g.beginPath();
+          g.arc(0, 0, 11, t * 3, t * 3 + 1.5);
+          g.stroke();
+          for (let i = 0; i < 3; i++) {
+            const a = t * 3 + (i * TAU) / 3;
+            g.fillStyle = "#e4faff";
+            g.beginPath();
+            g.arc(Math.cos(a) * 10, Math.sin(a) * 4, 1.8, 0, TAU);
+            g.fill();
+          }
+          g.restore();
+        }
         if (e.chasmPullUntil > t) {
           const f = clamp(
               (t - e.chasmGrabAt) / (e.chasmPullUntil - e.chasmGrabAt),
@@ -2540,6 +2564,71 @@
           g.restore();
         }
       }
+      function mirrorBeams(game, low = false) {
+        if (game.phase !== "playing") return;
+        for (const t of game.towers) {
+          const b = t.kind === "mirror" && t.mirrorBeam;
+          if (!b || b.until <= game.time || t.stunUntil > game.time) continue;
+          const e = game.enemies.find((e) => e.id === b.target && !e.dead),
+            nodes = b.nodes.map((id) => game.towers.find((m) => m.id === id));
+          if (!e || nodes.some((m) => !m)) continue;
+          const points = [t, ...nodes, e],
+            age = game.time - b.start;
+          g.save();
+          g.lineCap = "round";
+          for (let i = 0; i < points.length - 1; i++) {
+            const a = points[i],
+              end = points[i + 1],
+              duration = i < nodes.length ? 0.34 : 0.12,
+              progress = clamp((age - i * 0.34) / duration, 0, 1);
+            if (progress <= 0) break;
+            const x = a.x + (end.x - a.x) * progress,
+              y = a.y + (end.y - a.y) * progress,
+              hot = i > 0,
+              color = hot ? "#ff6245" : "#acebff",
+              pulse = 0.9 + Math.sin(game.time * 24 + i) * 0.1,
+              width = (hot ? 3 + i * 0.35 : 2.4) * pulse;
+            if (!low) {
+              g.strokeStyle = hot ? "#ff503420" : "#a3e9ff20";
+              g.lineWidth = width * 4;
+              g.beginPath();
+              g.moveTo(a.x, a.y);
+              g.lineTo(x, y);
+              g.stroke();
+            }
+            g.strokeStyle = color;
+            g.lineWidth = width;
+            g.beginPath();
+            g.moveTo(a.x, a.y);
+            g.lineTo(x, y);
+            g.stroke();
+            g.strokeStyle = hot ? "#fff0cf" : "#f4ffff";
+            g.lineWidth = Math.max(0.9, width * 0.34);
+            g.stroke();
+            g.fillStyle = color;
+            g.beginPath();
+            g.arc(x, y, hot ? 4 : 3, 0, TAU);
+            g.fill();
+            g.fillStyle = "#fff9e9";
+            g.beginPath();
+            g.arc(x, y, 1.6, 0, TAU);
+            g.fill();
+            if (!low && hot && progress >= 1) {
+              g.strokeStyle = "#ffc89a99";
+              g.lineWidth = 1;
+              for (let j = 0; j < 3; j++) {
+                const a = game.time * 6 + (j * TAU) / 3 + i,
+                  r = 6 + Math.sin(game.time * 16 + j) * 2;
+                g.beginPath();
+                g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+                g.lineTo(x + Math.cos(a) * (r + 4), y + Math.sin(a) * (r + 4));
+                g.stroke();
+              }
+            }
+          }
+          g.restore();
+        }
+      }
       function streams(game, low = false) {
         if (game.phase !== "playing") return;
         for (const t of game.towers)
@@ -2673,6 +2762,20 @@
               0,
               0,
             );
+          } else if (s.family === "mirror") {
+            g.strokeStyle = "#b4efff";
+            g.lineWidth = 5;
+            g.beginPath();
+            g.moveTo(-8, 0);
+            g.lineTo(5, 0);
+            g.stroke();
+            g.strokeStyle = "#f2ffff";
+            g.lineWidth = 1.6;
+            g.stroke();
+            g.fillStyle = "#ffffff";
+            g.beginPath();
+            g.arc(4, 0, 2, 0, TAU);
+            g.fill();
           } else if (s.family === "magic") {
             const pulse = 1 + Math.sin(game.time * 16 + s.id) * 0.12;
             g.fillStyle = color + "30";
@@ -3200,7 +3303,20 @@
         g.stroke();
         if (!t) {
           g.globalAlpha = check.ok ? 0.38 : 0.17;
-          icon(g, x, y, p.loadout[p.slot], 38, 1, -Math.PI / 2, game.time);
+          const relay =
+            p.loadout[p.slot] === "mirror" && game.mirrorReflectUnlocked(p.id);
+          icon(
+            g,
+            x,
+            y,
+            p.loadout[p.slot],
+            38,
+            relay ? 3 : 1,
+            -Math.PI / 2,
+            game.time,
+            0,
+            relay ? { mirrorPanel: true } : null,
+          );
           g.globalAlpha = 1;
           const bx = p.px + (p.x - p.px) * alpha,
             by = p.py + (p.y - p.py) * alpha;
@@ -3273,6 +3389,7 @@
         enemy,
         shots,
         streams,
+        mirrorBeams,
         sniperScopes,
         bearTraps,
         groundChanges,

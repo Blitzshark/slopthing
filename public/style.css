@@ -438,6 +438,7 @@ h1 .dot {
   margin-top: 24px;
 }
 .menu-caption {
+  pointer-events: none;
   position: absolute;
   left: max(6vw, 30px);
   right: max(6vw, 30px);
@@ -2661,4 +2662,64 @@ h1 {
     right: 95px;
     bottom: 10px;
   }
+}
+
+#arena-3d {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  outline: none;
+}
+#first-person-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: #f0eee2;
+}
+.fp-pane {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.fp-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 25px monospace;
+  text-shadow: 0 1px 3px #162a32;
+}
+.fp-caption {
+  position: absolute;
+  bottom: 190px;
+  left: 22%;
+  right: 3%;
+  padding: 10px;
+  background: #122b33c9;
+  border: 1px solid #a9bfb333;
+  border-radius: 5px;
+  display: grid;
+  gap: 5px;
+  font: 10px monospace;
+}
+.fp-caption b {
+  font-size: 12px;
+  color: #e9ca92;
+}
+#fp-support {
+  line-height: 1.65;
+  max-width: 500px;
+}
+
+#hud {
+  z-index: 2;
+}
+.screen {
+  z-index: 4;
+}
+#first-person-hud {
+  z-index: 1;
 }

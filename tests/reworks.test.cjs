@@ -106,29 +106,29 @@ test("Chrono active reverses normal enemies for five seconds and bosses for 2.5 
   const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.equal(r.enemies[0].timeRewindUntil, normal.timeRewindUntil);
 });
-test("Magician throws exactly 52 cards every thirty seconds, with thirteen cards per suit and four distinct status effects", () => {
+test("Magician throws exactly 52 cards every fifteen seconds, with thirteen cards per suit and four distinct status effects", () => {
   const { g, t } = fixture("magician", 1);
   foe(g);
   g.updateMagician(t);
-  assert.equal(t.deckAt, 30);
-  g.time = 29.99;
+  assert.equal(t.deckAt, 15);
+  g.time = 14.99;
   g.updateMagician(t);
   assert.equal(g.shots.length, 0);
-  g.time = 30;
+  g.time = 15;
   g.updateMagician(t);
   assert.equal(g.shots.length, 52);
   for (const suit of ["hearts", "clubs", "diamonds", "spades"])
     assert.equal(g.shots.filter((s) => s.suit === suit).length, 13);
   assert.equal(new Set(g.shots.map((s) => s.element)).size, 4);
-  assert.equal(t.deckAt, 60);
+  assert.equal(t.deckAt, 30);
   g.updateMagician(t);
   assert.equal(g.shots.length, 52);
   const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.equal(r.shots.filter((s) => s.suit).length, 52);
 });
-test("Magician hat is thrown ahead of the enemy line and its deterministic half-chance produces a rabbit or sixteen supporters after landing", () => {
+test("Magician hat is thrown ahead of the enemy line and always summons a rabbit after landing", () => {
   for (const [roll, type] of [
-    [0.25, "troops"],
+    [0.25, "rabbit"],
     [0.75, "rabbit"],
   ]) {
     const { p, g, t } = fixture("magician");

@@ -1690,21 +1690,33 @@
         g.translate(x, y + (e.air ? -7 - Math.sin(t * 3 + e.progress) * 2 : 0));
         if (e.hidden)
           g.globalAlpha *= 0.55 + Math.sin(t * 3 + e.progress) * 0.08;
+        g.fillStyle = "#153b3459";
+        g.beginPath();
+        g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
+        g.fill();
         if (e.chasmPullUntil > t) {
           const f = clamp(
               (t - e.chasmGrabAt) / (e.chasmPullUntil - e.chasmGrabAt),
               0,
               1,
             ),
-            heavy = e.kind === "boss" || e.miniboss;
-          g.translate(0, f * (heavy ? 4 : 15));
-          const shrink = 1 - f * (heavy ? 0.15 : 0.92);
+            heavy = e.kind === "boss" || e.miniboss,
+            up = heavy ? 7 : 23;
+          const lift =
+            f < 0.25
+              ? (-up * f) / 0.25
+              : f < 0.7
+                ? -up
+                : -up + ((f - 0.7) / 0.3) * (heavy ? up : up + 22);
+          g.translate(Math.sin(f * 65) * (f < 0.7 ? 2 : 1), lift);
+          g.rotate(Math.sin(f * 55) * 0.055);
+          const shrink = heavy
+            ? 1
+            : f < 0.76
+              ? 1
+              : Math.max(0.06, 1 - ((f - 0.76) / 0.24) * 0.94);
           g.scale(shrink, shrink);
         }
-        g.fillStyle = "#153b3459";
-        g.beginPath();
-        g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
-        g.fill();
         if (e.kind === "boss") {
           if (e.burrowUntil > t) g.globalAlpha = 0.3;
           if (e.bossType === 1) {
@@ -2266,10 +2278,22 @@
             g.closePath();
             g.fill();
             g.strokeStyle = "#c8d2bf";
-            g.lineWidth = 5 * (1 - f) + 1;
+            g.lineWidth = 9 * (1 - f) + 1;
             g.beginPath();
             g.arc(0, 0, r * 0.85, -1.4 + f * 2.1, -0.8 + f * 2.1);
             g.stroke();
+            if (!low) {
+              g.strokeStyle = "#f1f0d5";
+              g.lineWidth = 1.3;
+              g.beginPath();
+              g.arc(0, 0, r * 0.9, -1.4 + f * 2.1, -0.75 + f * 2.1);
+              g.stroke();
+              g.strokeStyle = "#806f9c88";
+              g.lineWidth = 16 * (1 - f);
+              g.beginPath();
+              g.arc(0, 0, r * 0.73, -1.6 + f * 2.1, -1 + f * 2.1);
+              g.stroke();
+            }
             g.restore();
           }
       }
@@ -2409,6 +2433,48 @@
             0,
             -34,
           );
+          g.restore();
+        }
+      }
+      function bearTraps(game) {
+        for (const t of game.bearTraps || []) {
+          const f = clamp((game.time - t.start) / (t.landAt - t.start), 0, 1),
+            x = t.fromX + (t.x - t.fromX) * f,
+            y = t.fromY + (t.y - t.fromY) * f - Math.sin(f * Math.PI) * 45;
+          g.save();
+          g.translate(x, y);
+          if (f < 1) g.rotate(f * TAU * 2);
+          g.fillStyle = "#354641";
+          g.beginPath();
+          g.ellipse(0, 2, 15, 10, 0, 0, TAU);
+          g.fill();
+          g.strokeStyle = "#c5caba";
+          g.lineWidth = 2.5;
+          const snap =
+            t.triggeredAt === undefined
+              ? 0
+              : clamp((game.time - t.triggeredAt) * 12, 0, 1);
+          for (const side of [-1, 1]) {
+            g.beginPath();
+            g.arc(
+              0,
+              side * (6 - 5 * snap),
+              13,
+              -Math.PI + (side < 0 ? Math.PI : 0),
+              side < 0 ? TAU : 0,
+            );
+            g.stroke();
+            for (let i = 0; i < 5; i++) {
+              g.fillStyle = "#d7d8bd";
+              g.beginPath();
+              g.moveTo(-9 + i * 4, side * (7 - 5 * snap));
+              g.lineTo(-7 + i * 4, side * (2 - 3 * snap));
+              g.lineTo(-5 + i * 4, side * (7 - 5 * snap));
+              g.fill();
+            }
+          }
+          g.fillStyle = "#788373";
+          g.fillRect(-4, -3, 8, 6);
           g.restore();
         }
       }
@@ -3208,6 +3274,7 @@
         shots,
         streams,
         sniperScopes,
+        bearTraps,
         groundChanges,
         melee,
         reaping,

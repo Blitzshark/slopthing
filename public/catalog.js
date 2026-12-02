@@ -588,6 +588,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     damage: 56,
     rate: 2.7,
     color: "#91aa75",
+    ability: "Bear Trap Volley",
+    abilityLevel: 6,
+    abilityWave: 12,
+    cooldown: 40,
+    abilityText:
+      "Throws five bear traps along the road. Each instant trap kill has a 50% chance to throw another trap.",
     desc: "Heavy crossbow bolts. Hidden from enemy attacks. Detects hidden enemies from level 2. Marks targets for five seconds, granting all towers 1.25–1.5× damage. At mastery, calls wild animals from the base.",
     upgrades: [
       "Ranger",
@@ -603,8 +609,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Hidden detection, reinforced camouflage and a steel crossbow.",
         "Heavy broadhead arrows and improved range.",
         "Armor-piercing crossbow bolts.",
-        "Unlocks Marked Volley at wave eight.",
-        "Marks recharge in two to five seconds; wild animals advance from the base.",
+        "Heavy broadheads and faster crossbow fire.",
+        "Marks recharge in two to five seconds; calls animals and unlocks Bear Trap Volley at wave 12.",
       ][i],
     })),
   });
@@ -631,8 +637,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     abilityWave: 12,
     ability: "Rabbit Out of a Hat",
     abilityText:
-      "Throws a hat ahead of the enemy line. A giant rabbit or, with a 50% chance, a swarm of armed minions emerges from it.",
-    desc: "Fires arcane orbs. From level 3, every fifth shot cycles elements. Every 30s, throws 52 cards with four suit effects. Mastery throws a summoning hat ahead of enemies.",
+      "Throws a hat ahead of the enemy line. A giant white rabbit emerges from it.",
+    desc: "Fires arcane orbs. From level 3, every fifth shot cycles elements. Every 15s, throws 52 cards with four suit effects. Mastery throws a summoning hat ahead of enemies.",
     upgrades: [
       "Apprentice",
       "Second Sight",
@@ -648,7 +654,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "Every fifth orb carries fire, poison, lightning or frost.",
         "Elemental orbs spread their effect through a small impact area.",
         "Stronger elemental effects and faster casting.",
-        "Unlocks a thrown hat at wave 12: 50% giant rabbit, 50% troop swarm.",
+        "Unlocks a thrown hat at wave 12; a giant rabbit emerges where it lands.",
       ][i],
     })),
   });

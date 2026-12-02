@@ -453,6 +453,19 @@
     g.save();
     if (d.id === "reaper") {
       platform(g, 42, 38);
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [side * 19, 12],
+            [side * 21, -7],
+            [side * 10, -18],
+          ],
+          "#69756d",
+          2,
+        );
+        disk(g, side * 18, 13, 3, "#8fc5ae");
+      }
       g.fillStyle = "#26383c";
       g.beginPath();
       g.moveTo(0, -18);
@@ -499,6 +512,28 @@
           );
       }
       box(g, -3, -4, 6, 3, "#7d8c7b", 1);
+      line(
+        g,
+        [
+          [-7, -18],
+          [0, -24],
+          [8, -18],
+        ],
+        "#4f6965",
+        2,
+      );
+      for (const side of [-1, 1]) {
+        disk(g, side * 3, -11, 1.2, "#c6f2d8");
+        if (elite) {
+          g.fillStyle = "#8d9a86";
+          g.beginPath();
+          g.moveTo(side * 10, -10);
+          g.lineTo(side * 21, -17);
+          g.lineTo(side * 17, -3);
+          g.fill();
+        }
+      }
+
       const swing = time - (state?.swingStartAt ?? -10),
         phase = Math.max(0, Math.min(1, swing / 0.38));
       g.save();
@@ -2080,11 +2115,11 @@
   function undeadHands(g, x, y, f, heavy = false, low = false) {
     g.save();
     g.translate(x, y);
-    const reach = Math.min(1, f * 3),
-      sink = heavy ? 0 : Math.max(0, (f - 0.5) * 2);
+    const reach = Math.min(1, f * 4),
+      sink = heavy ? 0 : Math.max(0, (f - 0.7) / 0.3);
     for (const side of [-1, 1]) {
       const wristX = side * (24 - 14 * reach),
-        wristY = 14 + sink * 8;
+        wristY = 14 - Math.min(1, f / 0.25) * (heavy ? 7 : 23) + sink * 38;
       g.strokeStyle = "#263228";
       g.lineWidth = 8;
       g.beginPath();

@@ -72,6 +72,8 @@
   prefs.profiles = [profile(prefs.profiles?.[0]), profile(prefs.profiles?.[1])];
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
+  let firstPerson = !!prefs.firstPerson,
+    fpMouseDown = false;
   let count = prefs.count === 1 ? 1 : 2,
     splitScreen = !!prefs.splitScreen,
     gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
@@ -115,6 +117,7 @@
       `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   $("sound").checked = prefs.sound !== false;
   $("low-effects").checked = !!prefs.low;
+  $("first-person").checked = firstPerson;
   $("shared-cash").checked = prefs.shared !== false;
   $("auto-waves").checked = !!prefs.auto;
   $("difficulty").value = ["relaxed", "standard", "veteran"].includes(
@@ -128,6 +131,7 @@
       count,
       splitScreen,
       gameMode,
+      firstPerson,
       shared: $("shared-cash").checked,
       auto: $("auto-waves").checked,
       sound: $("sound").checked,
@@ -178,6 +182,8 @@
   }
   function clearInput() {
     held.clear();
+    fpMouseDown = false;
+    if (document.pointerLockElement) document.exitPointerLock?.();
     sellHold = [null, null];
     nextMove = [0, 0];
   }
@@ -292,6 +298,7 @@
       });
     inGame = true;
     paused = false;
+    game.setFirstPerson(firstPerson);
     active = 0;
     recorded = false;
     effects = [];
@@ -408,9 +415,48 @@
       for (const pool of soundPools.values()) for (const a of pool) a.pause();
   };
   $("low-effects").onchange = savePrefs;
+  $("first-person").onchange = () => {
+    firstPerson = $("first-person").checked;
+    if (firstPerson && !root.GridFirstPerson.init()) {
+      firstPerson = false;
+      $("first-person").checked = false;
+      $("fp-support").textContent =
+        "3D is unavailable in this browser. The 2D game is still available.";
+    }
+    if (game) game.setFirstPerson(firstPerson);
+    clearInput();
+    syncSplit();
+    savePrefs();
+  };
+  document.addEventListener("mousemove", (e) => {
+    if (
+      firstPerson &&
+      inGame &&
+      !paused &&
+      document.pointerLockElement === root.GridFirstPerson.canvas
+    )
+      game.lookFirstPerson(0, e.movementX * 0.002, -e.movementY * 0.002);
+  });
+  document.addEventListener("mouseup", () => (fpMouseDown = false));
+  document.addEventListener("mousedown", (e) => {
+    if (
+      firstPerson &&
+      inGame &&
+      !paused &&
+      game.count === 1 &&
+      e.target === root.GridFirstPerson.canvas
+    ) {
+      fpMouseDown = true;
+      if (!document.pointerLockElement) {
+        const promise = e.target.requestPointerLock?.();
+        promise?.catch?.(() => {});
+      }
+    }
+  });
+
   function syncSplit() {
     $("split-lobby").checked = $("split-setting").checked = splitScreen;
-    const enabled = inGame && game?.count === 2 && splitScreen;
+    const enabled = inGame && game?.count === 2 && (splitScreen || firstPerson);
     $("hud").classList.toggle("split-screen", enabled);
     $("split-divider").hidden = !enabled;
     inspectKey = "";
@@ -462,17 +508,26 @@
   }
   window.addEventListener("resize", layoutPreview);
   function combatReadout(d, s) {
-    return d.id === "flame"
-      ? [
-          ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
-          ["FIRING", "CONTINUOUS"],
-          ["RANGE", (s.range / C).toFixed(1)],
-        ]
-      : [
-          ["DAMAGE", Math.round(s.damage * 10) / 10],
-          ["INTERVAL", s.rate.toFixed(2) + "s"],
-          ["RANGE", (s.range / C).toFixed(1)],
-        ];
+    const values =
+      d.id === "flame"
+        ? [
+            ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
+            ["FIRING", "CONTINUOUS"],
+            ["RANGE", (s.range / C).toFixed(1)],
+          ]
+        : [
+            ["DAMAGE", Math.round(s.damage * 10) / 10],
+            ["INTERVAL", s.rate.toFixed(2) + "s"],
+            ["RANGE", (s.range / C).toFixed(1)],
+          ];
+    values.push(
+      ["HIDDEN", s.hidden ? "YES" : "LEVEL " + d.hiddenLevel],
+      [
+        "AIR",
+        s.air ? "YES" : d.airLevel ? "LEVEL " + d.airLevel : "GROUND ONLY",
+      ],
+    );
+    return values;
   }
   function previewUi() {
     const p = towerPreview,
@@ -501,7 +556,7 @@
               ["RANGE", (s.range / C).toFixed(1)],
             ]
           : combatReadout(d, s);
-    if (s.hidden) values.push(["DETECTION", "HIDDEN"]);
+
     $("preview-stats").replaceChildren(
       ...values.map(([label, value]) => {
         const span = document.createElement("span"),
@@ -524,7 +579,7 @@
       p.kind === "warden" && p.game.airstrikeFor(0)
         ? "GUIDED AIRSTRIKE · WASD / arrows steer · E / Enter strike."
         : p.kind === "magician"
-          ? "52-card deck every 30s. Hat summons at the enemy line."
+          ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
           : p.kind === "sniper"
             ? "Max level: automatic Execution every 10s. No active ability."
             : p.kind === "driller" && p.level >= 3
@@ -681,6 +736,7 @@
     c.globalAlpha = 1;
     previewArt.groundChanges(g);
     previewArt.voidGround(g);
+    previewArt.bearTraps(g);
     for (const t of g.towers) previewArt.tower(t, g);
     for (const e of g.enemies)
       previewArt.enemy(e, g, g.frameAlpha, $("low-effects").checked);
@@ -1086,7 +1142,18 @@
         resultAction(game.diveAirstrike(id));
       return;
     }
-    const t = game.towerAt(p.c, p.r);
+    const controlled = firstPerson ? game.controlledTower(id) : null;
+    const t =
+      controlled ||
+      (firstPerson ? game.nearestTower(id) : game.towerAt(p.c, p.r));
+    if (firstPerson && name === "place") {
+      resultAction(game.controlTower(id));
+      return;
+    }
+    if (firstPerson && name === "ability" && controlled) {
+      resultAction(game.ability(id, controlled));
+      return;
+    }
     if (name === "place") {
       if (t) {
         inspectKey = "";
@@ -1385,6 +1452,55 @@
       ["over", "won"].includes(game.phase)
     )
       return;
+    if (firstPerson) {
+      const fpKeys = [
+        "KeyI",
+        "KeyJ",
+        "KeyK",
+        "KeyL",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
+        "Delete",
+        "Numpad0",
+        "Numpad4",
+        "Numpad6",
+        "Numpad8",
+        "Numpad2",
+        "KeyB",
+        "Insert",
+      ];
+      if (
+        fpKeys.includes(e.code) ||
+        (e.code === "Space" && game.controlledTower(0))
+      ) {
+        e.preventDefault();
+        held.add(e.code);
+        if (
+          !e.repeat &&
+          game.phase === "build" &&
+          ["Space", "Delete", "Numpad0"].includes(e.code)
+        )
+          $("start-wave").click();
+        if (!e.repeat && (e.code === "KeyB" || e.code === "Insert")) {
+          const id = e.code === "KeyB" ? 0 : 1,
+            p = game.players[id];
+          if (p && !game.controlledTower(id)) {
+            const c = p.c,
+              r = p.r;
+            game.setCursor(
+              id,
+              Math.floor(p.fpX / C + Math.cos(p.fpYaw) * 1.1),
+              Math.floor(p.fpY / C + Math.sin(p.fpYaw) * 1.1),
+            );
+            resultAction(game.place(id));
+            game.setCursor(id, c, r);
+          }
+        }
+        return;
+      }
+    }
     const known =
       e.code === "Tab" ||
       e.code === "Space" ||
@@ -1444,6 +1560,9 @@
             sellHold[id] = {
               start: performance.now() / 1000,
               cell: game.players[id].c + "," + game.players[id].r,
+              targetId: firstPerson
+                ? (game.controlledTower(id) || game.nearestTower(id))?.id
+                : null,
               done: false,
             };
           } else action(id, name);
@@ -1464,6 +1583,38 @@
         y = Number(held.has(m.down)) - Number(held.has(m.up));
       if (game.airstrikeFor(id)) {
         game.guideAirstrike(id, x, y);
+        continue;
+      }
+      if (firstPerson) {
+        const yaw = id
+          ? Number(held.has("End") || held.has("Numpad6")) -
+            Number(held.has("Home") || held.has("Numpad4"))
+          : Number(held.has("KeyL")) - Number(held.has("KeyJ"));
+        const pitch = id
+          ? Number(held.has("PageUp") || held.has("Numpad8")) -
+            Number(held.has("PageDown") || held.has("Numpad2"))
+          : Number(held.has("KeyI")) - Number(held.has("KeyK"));
+        game.lookFirstPerson(
+          id,
+          (yaw * DT * 1.6) / game.speed,
+          (pitch * DT) / game.speed,
+        );
+        game.moveFirstPerson(id, -y, x, DT / game.speed);
+        if (
+          id
+            ? held.has("Delete") || held.has("Numpad0")
+            : held.has("Space") || fpMouseDown
+        )
+          game.manualFire(id);
+        const sell = sellHold[id];
+        if (sell && held.has(ACTIONS[id].sell) && !sell.done) {
+          const tower = game.controlledTower(id) || game.nearestTower(id);
+          if (!tower || tower.id !== sell.targetId) sell.done = true;
+          else if (realTime - sell.start > 0.65) {
+            sell.done = true;
+            action(id, "sell");
+          }
+        }
         continue;
       }
       if ((x || y) && realTime >= nextMove[id]) {
@@ -1505,7 +1656,7 @@
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
-    const split = splitScreen && game?.count === 2,
+    const split = (splitScreen || firstPerson) && game?.count === 2,
       views = cameraLayout(innerWidth, innerHeight, game?.count || 1, split),
       id = split ? (x < innerWidth / 2 ? 0 : 1) : active,
       v = views[split ? id : 0],
@@ -1614,8 +1765,8 @@
     const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
     const p = game.players[id];
     if (!p) return;
-    $("inspector").hidden = !!game.airstrikeFor(id);
-    if (game.airstrikeFor(id)) return;
+    $("inspector").hidden = firstPerson || !!game.airstrikeFor(id);
+    if (firstPerson || game.airstrikeFor(id)) return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       key = [
@@ -1856,6 +2007,9 @@
   function ui() {
     if (!game || !inGame) return;
     $("hud").classList.toggle("preparing", game.phase === "build");
+    $("help").textContent = firstPerson
+      ? "TAB MAP · E / ENTER CONTROL · X / BACKSPACE HOLD TO SELL"
+      : "TAB OVERVIEW · SCROLL ZOOM · CLICK A GRID TILE TO SELECT";
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
       phaseKey = phase;
@@ -2413,6 +2567,7 @@
       }
     art.groundChanges(g);
     art.voidGround(g);
+    art.bearTraps(g);
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
     for (const e of g.enemies
       .filter((e) =>
@@ -2528,12 +2683,30 @@
     ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
     const g = inGame ? game : demo,
-      split = inGame && g.count === 2 && splitScreen,
+      split = inGame && g.count === 2 && (splitScreen || firstPerson),
       views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
     effects = effects.filter((e) => now - e.born < e.life);
-    for (const v of views)
-      renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
+    const use3D =
+      firstPerson && inGame && !held.has("Tab") && !g.airstrikes.length;
+    const rendered =
+      use3D &&
+      root.GridFirstPerson.render(g, w, h, $("low-effects").checked, effects);
+    if (use3D && !rendered) {
+      firstPerson = false;
+      $("first-person").checked = false;
+      g.setFirstPerson(false);
+      syncSplit();
+      savePrefs();
+      toast("3D is unavailable here. Returned to 2D view.");
+    }
+    canvas.style.visibility = rendered ? "hidden" : "visible";
+    if (!rendered) {
+      root.GridFirstPerson.visible(false);
+      for (const v of views)
+        renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
+    }
+
     if (inGame) {
       if (now - lastUI > 100) {
         ui();
@@ -2572,11 +2745,14 @@
         innerWidth,
         innerHeight,
         game?.count || 1,
-        splitScreen && game?.count === 2,
+        (splitScreen || firstPerson) && game?.count === 2,
       ).map((v) => ({
         ...v,
         camera: { ...(v.id === null ? camera : splitCameras[v.id]) },
       }));
+    },
+    get firstPerson() {
+      return firstPerson;
     },
     get splitScreen() {
       return splitScreen;

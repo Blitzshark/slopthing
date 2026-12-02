@@ -83,7 +83,7 @@ test("Grave Rift deals a moderate initial reap, then undead hands drag normal gr
   g.updateChasms(DT);
   assert.ok(c.grabs.length > 0);
   assert.ok(normal.chasmPullUntil > g.time);
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 200; i++) {
     g.time += DT;
     g.updateChasms(DT);
   }
@@ -110,7 +110,7 @@ test("Reaper windup, rift site, remaining cooldown and terrain survive saves; ol
   assert.equal(r.chasms.length, 1);
   r.time = r.chasms[0].openAt + 0.01;
   r.updateChasms(DT);
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 150; i++) {
     r.time += DT;
     r.updateChasms(DT);
   }

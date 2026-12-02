@@ -398,7 +398,7 @@
       splash: 0,
     },
     bear: {
-      hp: 9,
+      hp: 5,
       speed: 58,
       range: 0.6,
       rate: 0.7,
@@ -407,7 +407,7 @@
       splash: 0,
     },
     stag: {
-      hp: 5,
+      hp: 3,
       speed: 104,
       range: 0.6,
       rate: 0.5,
@@ -416,7 +416,7 @@
       splash: 0,
     },
     fox: {
-      hp: 3,
+      hp: 2,
       speed: 118,
       range: 0.6,
       rate: 0.4,
@@ -443,7 +443,7 @@
       splash: 0,
     },
     wolf: {
-      hp: 4,
+      hp: 2,
       speed: 92,
       range: 0.6,
       rate: 0.5,
@@ -452,7 +452,7 @@
       splash: 0,
     },
     boar: {
-      hp: 6,
+      hp: 3,
       speed: 75,
       range: 0.6,
       rate: 0.6,
@@ -927,6 +927,10 @@
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
     scout: 3,
+    cannon: 4,
+    flame: 4,
+    freezer: 4,
+    mortar: 4,
     sniper: 2,
     ranger: 2,
     drone: 4,
@@ -938,6 +942,11 @@
     reaper: 2,
     driller: 3,
   };
+  const AIR_LEVELS = { cannon: 4, freezer: 5, flame: 5, mortar: 5 };
+  for (const d of TOWERS) {
+    d.hiddenLevel = HIDDEN_LEVELS[d.id] || null;
+    d.airLevel = d.air ? 1 : AIR_LEVELS[d.id] || null;
+  }
   for (const [kind, level] of Object.entries(HIDDEN_LEVELS)) {
     const d = DEF[kind];
     if (d.upgrades?.[level - 1] && !["ranger", "magician"].includes(kind))
@@ -1384,6 +1393,7 @@
       this.devices = [];
       this.airstrikes = [];
       this.chasms = [];
+      this.bearTraps = [];
       this.drilledGround = [];
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
@@ -1999,7 +2009,7 @@
           damage: d.damage * LEVELS[t.level].damage,
           rate: d.rate * LEVELS[t.level].rate,
           range: d.range * CELL * LEVELS[t.level].range,
-          air: d.air,
+          air: d.air || !!(AIR_LEVELS[t.kind] && t.level >= AIR_LEVELS[t.kind]),
           hidden: this.detectsHidden(t),
           slow: Math.max(0.25, 0.65 - (t.level - 1) * 0.08),
           splash:
@@ -2252,6 +2262,178 @@
       if (e.slowUntil <= this.time || factor < e.slow) e.slow = factor;
       e.slowUntil = Math.max(e.slowUntil, this.time + duration);
     }
+    setFirstPerson(value) {
+      for (const p of this.players) {
+        if (value && !p.firstPerson) {
+          p.fpX = (p.c + 0.5) * CELL;
+          p.fpY = (p.r + 0.5) * CELL;
+          p.fpYaw = -Math.PI / 2;
+          p.fpPitch = -0.12;
+        }
+        p.firstPerson = !!value;
+        if (!value) p.controlledTower = null;
+      }
+    }
+    controlledBy(t) {
+      return this.players.find((p) => p.controlledTower === t.id);
+    }
+    controlledTower(id) {
+      return (
+        this.towers.find((t) => t.id === this.players[id]?.controlledTower) ||
+        null
+      );
+    }
+    lookFirstPerson(id, yaw, pitch) {
+      const p = this.players[id];
+      if (!p) return;
+      p.fpYaw = Math.atan2(
+        Math.sin((p.fpYaw || 0) + yaw),
+        Math.cos((p.fpYaw || 0) + yaw),
+      );
+      p.fpPitch = clamp((p.fpPitch || 0) + pitch, -0.85, 0.75);
+      const t = this.controlledTower(id);
+      if (t) t.angle = p.fpYaw;
+    }
+    moveFirstPerson(id, forward, right, dt) {
+      const p = this.players[id];
+      if (!p || this.controlledTower(id)) return;
+      const yaw = p.fpYaw || 0,
+        n = Math.max(1, Math.hypot(forward, right)),
+        speed = (CELL * 2.8 * dt) / n;
+      const x = clamp(
+          p.fpX + (Math.cos(yaw) * forward - Math.sin(yaw) * right) * speed,
+          CELL * 0.25,
+          this.arena.w - CELL * 0.25,
+        ),
+        y = clamp(
+          p.fpY + (Math.sin(yaw) * forward + Math.cos(yaw) * right) * speed,
+          CELL * 0.25,
+          this.arena.h - CELL * 0.25,
+        );
+      const legal = (x, y) =>
+        !(this._fpObstacles || []).some(
+          (o) => Math.hypot(o.x - x, o.y - y) < o.r + CELL * 0.15,
+        ) &&
+        !water(this.arena, Math.floor(x / CELL), Math.floor(y / CELL)) &&
+        !this.towers.some(
+          (t) =>
+            Math.hypot(t.x - x, t.y - y) < CELL * 0.38 &&
+            Math.hypot(t.x - x, t.y - y) <
+              Math.hypot(t.x - p.fpX, t.y - p.fpY) - 1e-6,
+        );
+      if (legal(x, p.fpY)) p.fpX = x;
+      if (legal(p.fpX, y)) p.fpY = y;
+      p.c = Math.floor(p.fpX / CELL);
+      p.r = Math.floor(p.fpY / CELL);
+    }
+    nearestTower(id) {
+      const p = this.players[id];
+      if (!p) return null;
+      return (
+        this.towers
+          .filter(
+            (t) =>
+              this.canControl(id, t) &&
+              Math.hypot(t.x - p.fpX, t.y - p.fpY) < CELL * 1.7,
+          )
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - p.fpX, a.y - p.fpY) -
+              Math.hypot(b.x - p.fpX, b.y - p.fpY),
+          )[0] || null
+      );
+    }
+    controlTower(id) {
+      const p = this.players[id];
+      if (!p) return { ok: false };
+      if (p.controlledTower) {
+        p.controlledTower = null;
+        return { ok: true };
+      }
+      const near = this.towers
+        .filter(
+          (t) =>
+            this.canControl(id, t) &&
+            !this.controlledBy(t) &&
+            !t.drillJourney &&
+            dist({ x: p.fpX, y: p.fpY }, t) < CELL * 1.7,
+        )
+        .sort(
+          (a, b) =>
+            dist({ x: p.fpX, y: p.fpY }, a) - dist({ x: p.fpX, y: p.fpY }, b),
+        )[0];
+      if (!near)
+        return { ok: false, reason: "Move close to a tower to control it." };
+      if (DEF[near.kind].passive)
+        return { ok: false, reason: "This tower works automatically." };
+      p.controlledTower = near.id;
+      p.fpYaw = near.angle;
+      p.fpPitch = -0.12;
+      return { ok: true };
+    }
+    enemyHeight(e) {
+      let height = e.air ? 3.05 : 0.55;
+      if (e.chasmPullUntil > this.time) {
+        const f = clamp(
+            (this.time - e.chasmGrabAt) / (e.chasmPullUntil - e.chasmGrabAt),
+            0,
+            1,
+          ),
+          heavy = e.kind === "boss" || e.miniboss,
+          up = heavy ? 0.18 : 0.75;
+        height +=
+          f < 0.25
+            ? (up * f) / 0.25
+            : f < 0.7
+              ? up
+              : up - ((f - 0.7) / 0.3) * (heavy ? up : up + 1.1);
+      }
+      return height;
+    }
+    manualFire(id) {
+      const p = this.players[id],
+        t = this.controlledTower(id);
+      if (!t || this.phase !== "playing" || t.stunUntil > this.time)
+        return false;
+      const s = this.stats(t),
+        yaw = p.fpYaw || 0,
+        pitch = p.fpPitch || 0;
+      const targets = this.targets(t, s)
+        .filter((e) => {
+          const a = Math.atan2(e.y - t.y, e.x - t.x),
+            delta = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)),
+            elev = Math.atan2(this.enemyHeight(e) - 1.35, dist(t, e) / CELL);
+          return (
+            Math.abs(delta) < 0.13 + Math.atan2(CELL * 0.22, dist(t, e)) &&
+            Math.abs(elev - pitch) < 0.19
+          );
+        })
+        .sort((a, b) => dist(a, t) - dist(b, t));
+      const e = targets[0];
+      t.angle = yaw;
+      t.manualTarget = e?.id;
+      t.manualFiringUntil = this.time + 0.1;
+      if (t.kind === "flame") return true;
+      if (t.fireAt > this.time || t.snipeLock || t.reapCutAt > this.time)
+        return false;
+      if (e || t.kind === "warden") this.fire(t, e || null);
+      else {
+        t.fireAt = this.time + Math.max(0.09, s.rate);
+        t.recoilUntil = this.time + 0.15;
+        if (t.kind === "reaper") t.swingStartAt = this.time;
+        this.emit("manualshot", {
+          x: t.x,
+          y: t.y,
+          x2: t.x + Math.cos(yaw) * s.range,
+          y2: t.y + Math.sin(yaw) * s.range,
+          kind: t.kind,
+          pitch,
+          sourceId: t.id,
+          color: DEF[t.kind].color,
+        });
+      }
+      return true;
+    }
     detectsHidden(t) {
       const level = HIDDEN_LEVELS[t.kind];
       return !!level && t.level >= level;
@@ -2269,6 +2451,7 @@
         .filter(
           (e) =>
             this.visibleTo(e, s) &&
+            !(t.kind === "reaper" && e.chasmPullUntil > this.time) &&
             dist(t, e) < s.range &&
             (t.kind !== "mortar" || dist(t, e) > CELL * 1.5),
         )
@@ -3034,7 +3217,7 @@
           for (const e of this.targets(t, { ...s, range: t.reapRadius })) {
             const a = Math.atan2(e.y - t.y, e.x - t.x) - t.angle;
             if (Math.cos(a) > Math.cos(1.5))
-              this.hit(e, s.damage * 2.2, t.owner, s.pierce, t);
+              this.hit(e, s.damage * 0.9, t.owner, s.pierce, t);
           }
           if (t.reapSite && this.chasms.length < 12)
             this.chasms.push({
@@ -3154,7 +3337,12 @@
         t.drillSurfaceAt = this.time;
         t.fireAt = this.time + 0.12;
       }
-      if (this.phase !== "playing" || t.level < 3 || t.stunUntil > this.time)
+      if (
+        this.phase !== "playing" ||
+        t.level < 3 ||
+        t.stunUntil > this.time ||
+        this.controlledBy(t)
+      )
         return;
       t.drillMoveAt ??= this.time + 10;
       if (t.drillMoveAt > this.time) return;
@@ -3177,13 +3365,24 @@
     updateFlamethrower(t, dt) {
       t.streaming = false;
       if (t.stunUntil > this.time) return;
-      const s = this.stats(t);
+      const s = this.stats(t),
+        controller = this.controlledBy(t);
+      if (controller && !(t.manualFiringUntil > this.time)) return;
       let e = this.enemies.find(
         (e) =>
-          e.id === t.target && this.visibleTo(e, s) && dist(e, t) < s.range,
+          e.id === (controller ? t.manualTarget : t.target) &&
+          this.visibleTo(e, s) &&
+          dist(e, t) < s.range,
       );
       if (!e || !(t.flameAcquireAt > this.time)) {
-        e = this.targets(t, s)[0];
+        e = controller
+          ? this.enemies.find(
+              (e) =>
+                e.id === t.manualTarget &&
+                this.visibleTo(e, s) &&
+                dist(t, e) < s.range,
+            )
+          : this.targets(t, s)[0];
         t.target = e?.id;
         t.flameAcquireAt = this.time + 0.12;
       }
@@ -3298,6 +3497,82 @@
       this.devices.push(device);
       return device;
     }
+    throwBearTrap(t, lane, progress, delay = 0, generation = 0) {
+      if (this.bearTraps.length >= 64) return null;
+      const path = this.arena.paths[lane],
+        p = position(this.arena, lane, clamp(progress, 0, path.total)),
+        s = this.stats(t);
+      const trap = {
+        id: ++this.serial,
+        sourceId: t.id,
+        owner: t.owner,
+        lane,
+        progress: clamp(progress, 0, path.total),
+        x: p.x,
+        y: p.y,
+        fromX: t.x,
+        fromY: t.y,
+        start: this.time,
+        landAt: this.time + 0.4 + delay,
+        until: this.time + 30,
+        damage: s.damage * 1.25,
+        generation,
+      };
+      this.bearTraps.push(trap);
+      return trap;
+    }
+    updateBearTraps() {
+      for (const trap of [...this.bearTraps]) {
+        if (
+          trap.triggeredAt !== undefined ||
+          this.time < trap.landAt ||
+          this.time >= trap.until
+        )
+          continue;
+        const e = this.enemies.find(
+          (e) =>
+            !e.dead &&
+            !e.air &&
+            !(e.burrowUntil > this.time) &&
+            e.lane === trap.lane &&
+            Math.abs(e.progress - trap.progress) < CELL * 0.45,
+        );
+        if (!e) continue;
+        const source = this.towers.find((t) => t.id === trap.sourceId) || {
+          id: trap.sourceId,
+          kind: "ranger",
+          level: 6,
+          owner: trap.owner,
+          x: trap.fromX,
+          y: trap.fromY,
+        };
+        this.hit(e, trap.damage, trap.owner, true, source);
+        trap.triggeredAt = this.time;
+        trap.until = this.time + 1.2;
+        if (e.dead) {
+          if (trap.generation < 12 && this.towerRandom(source) < 0.5)
+            this.throwBearTrap(
+              source,
+              trap.lane,
+              trap.progress + CELL * 0.8,
+              0,
+              trap.generation + 1,
+            );
+        } else {
+          e.trappedUntil =
+            this.time + (e.kind === "boss" ? 0.5 : e.miniboss ? 1.6 : 3.2);
+          e.stunUntil = Math.max(e.stunUntil, e.trappedUntil);
+          this.slowEnemy(e, 0.4, 3);
+        }
+        this.emit("impact", {
+          x: trap.x,
+          y: trap.y,
+          color: "#d6c6a2",
+          family: "trap",
+        });
+      }
+      this.bearTraps = this.bearTraps.filter((t) => t.until > this.time);
+    }
     airstrikeFor(id) {
       return this.airstrikes.find((a) => a.owner === id);
     }
@@ -3356,25 +3631,14 @@
         hat = t.magicHat;
       if (hat && !hat.spawned && this.time >= hat.landAt) {
         hat.spawned = true;
-        if (hat.mode === "rabbit")
-          this.spawnReinforcement(
-            t,
-            { ...s, hidden: true },
-            hat.lane,
-            "rabbit",
-            0,
-            hat.progress,
-          );
-        else
-          for (let i = 0; i < 16; i++)
-            this.spawnReinforcement(
-              t,
-              { ...s, hidden: true },
-              hat.lane,
-              i % 5 === 4 ? "sentry" : "trooper",
-              i * 0.08,
-              hat.progress,
-            );
+        this.spawnReinforcement(
+          t,
+          { ...s, hidden: true },
+          hat.lane,
+          "rabbit",
+          0,
+          hat.progress,
+        );
         this.emit("pulse", {
           x: hat.x,
           y: hat.y,
@@ -3384,7 +3648,7 @@
         });
       }
       if (t.stunUntil > this.time) return;
-      t.deckAt ??= this.time + 30;
+      t.deckAt ??= this.time + 15;
       if (this.time < t.deckAt) return;
       const targets = this.targets(t, s);
       if (
@@ -3417,7 +3681,7 @@
           shot.fromY = t.y + Math.sin(i * 0.43) * 12;
         }
       }
-      t.deckAt = this.time + 30;
+      t.deckAt = this.time + 15;
       t.cardThrowAt = this.time;
     }
     updateChasms(dt) {
@@ -3456,7 +3720,8 @@
             Math.abs(e.progress - c.progress) < c.half,
         );
         for (const e of victims)
-          this.hit(e, c.damage * dt, c.owner, false, source);
+          if (!(e.chasmPullUntil > this.time))
+            this.hit(e, c.damage * dt, c.owner, false, source);
         const active = c.grabs.filter(
           (g) => !g.done && g.end > this.time,
         ).length;
@@ -3465,10 +3730,10 @@
           .slice(0, Math.max(0, 5 - active))) {
           const duration =
             e.kind === "boss"
-              ? 1.8
+              ? 2.8
               : e.miniboss || ENEMIES[e.kind].miniboss
-                ? 1.5
-                : 1.1;
+                ? 2.5
+                : 2.2;
           e.chasmImmuneUntil = this.time + 10;
           e.chasmGrabAt = this.time;
           e.chasmPullUntil = this.time + duration;
@@ -3672,7 +3937,7 @@
         s = this.stats(t),
         targets = this.targets(t, {
           ...s,
-          range: ["magician", "warden"].includes(t.kind)
+          range: ["magician", "warden", "ranger"].includes(t.kind)
             ? 1e9
             : t.kind === "reaper"
               ? CELL * 3.5
@@ -3707,7 +3972,16 @@
         };
       t.abilityReady = this.time + d.cooldown;
       t.activeUntil = this.time + 8;
-      if (t.kind === "reaper") {
+      if (t.kind === "ranger") {
+        t.activeUntil = 0;
+        for (let i = 0; i < 5; i++)
+          this.throwBearTrap(
+            t,
+            e.lane,
+            e.progress + CELL * (0.5 + i * 0.7),
+            i * 0.1,
+          );
+      } else if (t.kind === "reaper") {
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
         t.activeUntil = 0;
         t.swingAt = 0;
@@ -3752,7 +4026,7 @@
           start: this.time,
           landAt: this.time + 0.7,
           until: this.time + 3.5,
-          mode: this.towerRandom(t) < 0.5 ? "troops" : "rabbit",
+          mode: "rabbit",
           spawned: false,
         };
       } else if (d.trait === "clock") {
@@ -3913,11 +4187,11 @@
       this.emit("ability", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       return { ok: true };
     }
-    fire(t) {
+    fire(t, manualTarget = null) {
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
       const s = this.stats(t),
-        targets = this.targets(t, s);
+        targets = manualTarget ? [manualTarget] : this.targets(t, s);
       if (t.kind === "warden" && !targets.length) {
         const enemy = this.enemies.find((e) => !e.dead);
         if (enemy) targets.push(enemy);
@@ -4474,6 +4748,15 @@
           this.updateReaper(t);
       }
       for (const p of this.players) {
+        if (p.firstPerson) {
+          p.x = p.fpX;
+          p.y = p.fpY;
+          p.px = p.x;
+          p.py = p.y;
+          if (p.controlledTower && !this.controlledTower(p.id))
+            p.controlledTower = null;
+          continue;
+        }
         p.px = p.x;
         p.py = p.y;
         p.x += ((p.c + 0.5) * CELL - p.x) * (1 - Math.exp(-22 * dt));
@@ -4482,6 +4765,7 @@
       if (this.phase === "build") {
         this.updateDevices(dt);
         this.chasms = this.chasms.filter((c) => c.until > this.time);
+        this.bearTraps = this.bearTraps.filter((t) => t.until > this.time);
         if (
           this.auto &&
           this.wave > 0 &&
@@ -4508,6 +4792,7 @@
       }
       for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
       this.updateChasms(dt);
+      this.updateBearTraps();
       for (const t of this.towers) {
         if (t.kind === "magician") this.updateMagician(t);
         if (t.kind === "sniper") this.updateSniper(t);
@@ -4520,6 +4805,7 @@
       for (const t of this.towers)
         if (
           t.kind !== "flame" &&
+          !this.controlledBy(t) &&
           !DEF[t.kind].passive &&
           t.stunUntil <= this.time &&
           t.fireAt <= this.time &&
@@ -4838,6 +5124,13 @@
                 Array.isArray(c.grabs) &&
                 c.grabs.length <= 12,
             ))) ||
+        (d.bearTraps !== undefined &&
+          (!Array.isArray(d.bearTraps) ||
+            d.bearTraps.length > 64 ||
+            !d.bearTraps.every(
+              (t) =>
+                t && Number.isFinite(t.until) && Number.isFinite(t.progress),
+            ))) ||
         !Array.isArray(d.queue) ||
         !Number.isFinite(d.time) ||
         !Number.isFinite(d.cash) ||
@@ -4867,6 +5160,25 @@
         if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
           g[key] = d[key];
       g.speed = [1, 2, 3].includes(g.speed) ? g.speed : 1;
+      // Apply balance changes to saves from earlier versions as well.
+      for (const t of g.towers)
+        if (t.kind === "magician" && Number.isFinite(t.deckAt))
+          t.deckAt = Math.min(t.deckAt, g.time + 15);
+      g.devices = g.devices.filter(
+        (d) =>
+          !(
+            d.sourceKind === "magician" &&
+            ["trooper", "sentry"].includes(d.vehicle)
+          ),
+      );
+      for (const d of g.devices)
+        if (d.sourceKind === "ranger" && VEHICLES[d.vehicle]) {
+          d.maxHp = Math.min(
+            d.maxHp || VEHICLES[d.vehicle].hp,
+            VEHICLES[d.vehicle].hp,
+          );
+          d.hp = Math.min(d.hp, d.maxHp);
+        }
       g.airstrikes.forEach((a) => {
         a.inputX = 0;
         a.inputY = 0;

@@ -319,7 +319,17 @@
         ><label class="setting-check"
           ><input id="split-setting" type="checkbox" /> Split screen (two
           players · V)</label
-        ><button id="fullscreen" class="text-button">FULLSCREEN</button>
+        ><label class="setting-check"
+          ><input id="first-person" type="checkbox" /> 3D first-person
+          view</label
+        >
+        <p class="small-copy" id="fp-support">
+          P1: WASD move, IJKL look, E control/leave, Space fire, B build. P2:
+          arrows move, Home/End turn, Page Up/Down look, Enter control/leave,
+          Delete fire, Insert build. Hold Tab for the map. Solo: click the 3D
+          view for mouse look.
+        </p>
+        <button id="fullscreen" class="text-button">FULLSCREEN</button>
         <h3>Keyboard controls</h3>
         <div class="control-guide">
           <p>
@@ -364,9 +374,36 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.11</span>
+        <details>
+          <summary>Three.js 0.170.0 — MIT License</summary>
+          <pre style="white-space: pre-wrap; font-size: 10px">
+The MIT License
+
+Copyright © 2010-2024 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+</pre>
+        </details>
+        <span class="version">GRID DEFENSE · 4.12</span>
       </div>
     </section>
+    <div id="first-person-hud" hidden></div>
     <div id="toast" role="status" aria-live="polite"></div>
     <!-- EMBEDDED_ASSETS -->
     <script defer src="catalog.js"></script>
@@ -375,6 +412,8 @@
     <script defer src="hardware.js"></script>
     <script defer src="art.js"></script>
     <script defer src="almanac.js"></script>
+    <script defer src="vendor/three.min.js"></script>
+    <script defer src="first-person.js"></script>
     <script defer src="game.js"></script>
   </body>
 </html>

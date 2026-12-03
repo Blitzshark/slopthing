@@ -611,7 +611,7 @@
               : p.kind === "sniper"
                 ? "Max level: automatic Execution every 10s. No active ability."
                 : p.kind === "driller" && p.level >= 3
-                  ? "Burrows every 16s. Holes recover after 18 combat seconds."
+                  ? "Burrows when needed every 5–10s. Holes recover after 18 combat seconds."
                   : p.kind === "warden" ||
                       (["ranger", "magician"].includes(p.kind) && p.level >= 6)
                     ? "Allies enter at the base on the right and advance toward enemies."
@@ -666,20 +666,24 @@
     if (root.GridOddities.ids.includes(t.kind)) {
       $("preview-note").textContent =
         t.kind === "paperwright"
-          ? "FLYING FOLDS · Cranes, piercing darts and paper dragons. No active ability."
+          ? "PAPER CUT · Physical folds leave a three-second bleed. No active ability."
           : t.kind === "mycelium"
             ? "COLONIES · " +
               (t.colonies?.length || 0) +
               " · Infected enemy deaths grow temporary mushrooms."
-            : "SCRAP · " +
-              (t.scrapCharge || 0) +
-              " / 3 · Armor chips become a metal volley.";
+            : t.kind === "beekeeper"
+              ? "NECTAR · " +
+                (t.nectar || 0) +
+                " / 5 · Returning bees fuel a royal swarm."
+              : "SCRAP · " +
+                (t.scrapCharge || 0) +
+                " / 3 · Orbiting plates launch a piercing volley.";
     }
     if (root.GridRelics.ids.includes(t.kind)) {
       $("preview-note").textContent =
         t.kind === "cathedral-bell"
-          ? "RESONANCE · Three direct tolls shatter a target. Sound fronts have travel time."
-          : "ROYAL PATTERNS · Knight → rook → bishop → queen as upgrades unlock. No active ability.";
+          ? "RESONANCE · Light tolls; every third hit shatters. Max level: F calls durable royal guards."
+          : "ROYAL COURT · Pawn → knight → bishop → rook → queen as upgrades unlock. No active ability.";
     }
     if (t.kind === "hydra") {
       $("preview-note").textContent =

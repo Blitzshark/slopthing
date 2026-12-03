@@ -162,7 +162,7 @@ test("Driller prioritizes ground threats closest to the base, reserves its desti
   assert.equal(t.drillJourney, null);
   assert.equal(t.x, (target.c + 0.5) * CELL);
   assert.ok(g.drilledAt(target.c, target.r));
-  assert.equal(t.drillMoveAt, 16);
+  assert.ok(t.drillMoveAt >= 5 && t.drillMoveAt <= 10);
   g.fire(t);
   assert.ok(near.hp < hp);
 });

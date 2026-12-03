@@ -48,7 +48,7 @@ function tick(g, t, seconds) {
   }
 }
 test("placement costs rise modestly for every tower while upgrade ladders and historical spending remain intact", () => {
-  assert.equal(TOWERS.length, 29);
+  assert.equal(TOWERS.length, 30);
   for (const d of TOWERS) {
     assert.equal(d.price, Math.ceil((d.upgradePrice * 110) / 500) * 5);
     assert.ok(d.price > d.upgradePrice);
@@ -151,18 +151,19 @@ test("old saves migrate reduced HP, Drone shots and Driller timing exactly once 
     r.serialize(),
   );
 });
-test("Driller burrows every sixteen seconds and retains low-ground and combat-only crater rules", () => {
+test("Driller waits a random five to ten seconds before a necessary low-ground burrow", () => {
   const { g, t } = setup("driller", 3);
   foe(g, "armored", 14 * C);
   g.updateDriller(t);
-  assert.equal(t.drillMoveAt, 16);
-  g.time = 10;
+  assert.ok(t.drillMoveAt >= 5 && t.drillMoveAt <= 10);
+  const ready = t.drillMoveAt;
+  g.time = ready - 0.01;
   g.updateDriller(t);
   assert.equal(t.drillJourney, undefined);
-  g.time = 16;
+  g.time = ready;
   g.updateDriller(t);
   assert.ok(t.drillJourney);
-  assert.equal(t.drillMoveAt, 32);
+  assert.ok(t.drillMoveAt - g.time >= 5 && t.drillMoveAt - g.time <= 10);
 });
 test("Cathedral Bell has traveling fronts with one direct hit per enemy and a stronger third-toll shatter", () => {
   const { g, t } = setup("cathedral-bell", 1),
@@ -178,7 +179,7 @@ test("Cathedral Bell has traveling fronts with one direct hit per enemy and a st
   const hp = e.hp;
   g.fireRelic(t);
   tick(g, t, 1.5);
-  assert.ok(Math.abs(hp - e.hp - g.stats(t).damage * 4.5) < 1e-6);
+  assert.ok(Math.abs(hp - e.hp - g.stats(t).damage * 2) < 1e-6);
   assert.ok(t.bellMarks.some((q) => q.id === e.id && q.count === 0));
 });
 test("bell waves and their shatters remain bounded to tower range and never damage a target twice directly", () => {
@@ -194,12 +195,12 @@ test("bell waves and their shatters remain bounded to tower range and never dama
   assert.equal(e.hp, hp - g.stats(t).damage);
   assert.equal(t.bellWaves.length, 0);
 });
-test("Grandmaster unlocks four materially different patterns and damage waits for their physical attack", () => {
+test("Grandmaster unlocks five materially different patterns and damage waits for their physical attack", () => {
   for (const [level, expected] of [
-    [1, ["knight"]],
-    [2, ["knight", "rook"]],
-    [3, ["knight", "rook", "bishop"]],
-    [6, ["knight", "rook", "bishop", "queen"]],
+    [1, ["pawn"]],
+    [2, ["pawn", "knight"]],
+    [3, ["pawn", "knight", "bishop"]],
+    [6, ["pawn", "knight", "bishop", "rook", "queen"]],
   ]) {
     const { g, t } = setup("grandmaster", level),
       e = foe(g);
@@ -220,7 +221,7 @@ test("Grandmaster unlocks four materially different patterns and damage waits fo
 test("Grandmaster bishops cut diagonally while queens add straight lanes; all remain within reach", () => {
   for (const [piece, index] of [
     ["bishop", 2],
-    ["queen", 3],
+    ["queen", 4],
   ]) {
     const { g, t } = setup("grandmaster"),
       center = foe(g);
@@ -233,9 +234,9 @@ test("Grandmaster bishops cut diagonally while queens add straight lanes; all re
       far = foe(g);
     Object.assign(diagonal, { x: cast.x + 35, y: cast.y + 35 });
     Object.assign(straight, { x: cast.x + 50, y: cast.y });
-    Object.assign(off, { x: cast.x + 65, y: cast.y + 28 });
+    Object.assign(off, { x: cast.x + 95, y: cast.y + 43 });
     Object.assign(far, { x: t.x + 1000, y: t.y });
-    tick(g, t, 1.3);
+    tick(g, t, 2.0);
     assert.ok(diagonal.hp < diagonal.maxHp, piece);
     assert.equal(straight.hp < straight.maxHp, piece === "queen");
     assert.equal(off.hp, off.maxHp);
@@ -309,7 +310,7 @@ test("Defense runs thirty waves with bounded, deterministic later formations int
   g.finishWave();
   assert.equal(g.phase, "won");
 });
-test("ground convoys keep visual separation, faster followers do not pile into their leader, and air uses a separate lane", () => {
+test("ground and air enemies can overlap and faster enemies pass slower ones", () => {
   const g = new Game({ count: 1 });
   g.phase = "playing";
   g.queue = ["crawler"];
@@ -325,11 +326,11 @@ test("ground convoys keep visual separation, faster followers do not pile into t
     for (const e of [...g.enemies].sort((a, b) => b.progress - a.progress))
       g.updateEnemy(e, DT);
   }
-  assert.ok(lead.progress - follower.progress >= 42 - 1e-6);
+  assert.ok(follower.progress > lead.progress);
   assert.ok(plane.progress > lead.progress);
   assert.ok(follower.progress > 4 * C);
 });
-test("entry gates hold queued enemies until space opens and combat never exceeds the scheduled active-unit cap", () => {
+test("entry permits overlapping enemies while combat retains the scheduled active-unit cap", () => {
   const g = new Game({ count: 1 });
   g.phase = "playing";
   g.wave = 25;
@@ -337,19 +338,16 @@ test("entry gates hold queued enemies until space opens and combat never exceeds
   g.nextSpawn = 0;
   g.baseHp = g.baseMax = 1e9;
   const e = foe(g, "armored", 0);
-  assert.equal(g.entryClear("armored", 0), false);
+  assert.equal(g.entryClear("armored", 0), true);
   assert.equal(g.entryClear("air", 0), true);
   g.step();
-  assert.equal(g.queue.length, 90);
+  assert.equal(g.queue.length, 89);
   g.enemies = [];
   for (let i = 0; i < 60 * 70; i++) {
     g.step();
     assert.ok(g.enemies.length <= 48);
   }
   assert.ok(g.queue.length > 0);
-  const sorted = g.enemies.slice().sort((a, b) => b.progress - a.progress);
-  for (let i = 1; i < sorted.length; i++)
-    assert.ok(sorted[i - 1].progress - sorted[i].progress >= 42 - 1e-5);
 });
 test("new enemy mechanics provide regeneration, short burrows, solo sprints and a non-stacking escort field", () => {
   const g = new Game({ count: 1 }),

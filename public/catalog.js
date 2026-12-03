@@ -727,11 +727,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       abilityLevel: 5,
       abilityWave: 8,
       activeAbility: false,
-      passiveText: "PASSIVE · BURROWS EVERY 16s FROM LEVEL 3",
+      passiveText: "PASSIVE · BURROWS WHEN NEEDED · 5–10s FROM LEVEL 3",
       ability: "Tunnel Drive",
       abilityText:
-        "Automatically relocates every sixteen seconds from level 3. No active ability.",
-      desc: "Rapid close-range drilling. From level 3, burrows every sixteen seconds to low ground near enemies closest to the base. Drilled tiles need 18 combat seconds to recover; preparation does not heal them.",
+        "From level 3, checks for a useful relocation every 5–10 seconds. No active ability.",
+      desc: "Rapid close-range drilling. From level 3, burrows to low ground every 5–10 seconds only when it needs a better firing position near threats closest to the base. Drilled tiles need 18 combat seconds to recover; preparation does not heal them.",
       upgrades: [
         "Excavator",
         "Carbide Teeth",
@@ -744,7 +744,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         note: [
           "A fast auger damages nearby ground enemies without projectiles.",
           "Reinforced carbide teeth and stronger cutting.",
-          "Hidden detection. Burrows to another firing position every sixteen seconds, prioritizing threats near the base.",
+          "Hidden detection. Checks for a useful burrow every 5–10 seconds. Stays put while it can cover nearby threats; prioritizes uncovered enemies near the base.",
           "Diamond teeth pierce armor.",
           "Stronger drilling and more efficient cutting. No active ability.",
           "A larger industrial auger and maximum drilling power.",

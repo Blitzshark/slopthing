@@ -14,7 +14,7 @@
       3.5,
       true,
       "#d2c3aa",
-      "Folds paper cranes that fly into enemies. Later folds become piercing darts and sweeping paper dragons. Each attack is a physical flying fold.",
+      "Folds paper cranes that fly into enemies. Later folds become piercing darts and sweeping paper dragons. Each attack is a physical flying fold that leaves Paper Cut bleeding for three seconds.",
       [
         "Paper Desk",
         "Silver Ink",
@@ -87,9 +87,39 @@
         "Magnetic pulses chip armor. Three collected scrap charges trigger a metal volley.",
         "Stronger magnetic pulses and greater reach.",
         "Hidden detection and larger armor chips.",
-        "Piercing scrap volleys and faster charging.",
+        "Fast, piercing scrap volleys after collected plates orbit the magnet.",
         "Improved plate damage and faster magnetic pulses.",
         "Heavy armor salvage and reinforced metal volleys. Armor stripping never exceeds half the original armor.",
+      ],
+    ],
+    [
+      "beekeeper",
+      "Beekeeper",
+      "NECTAR RETURN",
+      "epic",
+      680,
+      260,
+      38,
+      1.7,
+      3.3,
+      true,
+      "#e6b84e",
+      "Bees chase and sting enemies, then return to the hive carrying nectar. Five successful returns fuel a royal swarm. Bees that miss bring nothing home.",
+      [
+        "Garden Hive",
+        "Wax Frames",
+        "Scout Bees",
+        "Royal Jelly",
+        "Honey Flight",
+        "Queen's Colony",
+      ],
+      [
+        "One bee stings, then returns with nectar. Five nectar power the next royal swarm.",
+        "Stronger stings and faster flights.",
+        "Two bees per flight and hidden detection.",
+        "Royal swarms include extra bees with stronger stings.",
+        "Faster departures and greater foraging range.",
+        "Three bees per flight; royal bees strike twice as hard.",
       ],
     ],
   ];
@@ -146,6 +176,8 @@
         t.colonies = [];
         t.metalFlights = [];
         t.magnetLock = null;
+        t.paperCuts = [];
+        t.bees = [];
       },
       fireOddity(t) {
         if (t.stunUntil > this.time || t.disabledUntil > this.time) return;
@@ -159,7 +191,32 @@
             : targets[0];
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
         t.target = e.id;
-        if (t.kind === "paperwright") {
+        if (t.kind === "beekeeper") {
+          t.bees ??= [];
+          const royal = (t.nectar || 0) >= 5;
+          if (royal) {
+            t.nectar -= 5;
+            t.royalSwarmAt = this.time;
+          }
+          const count =
+            (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1) + (royal ? 3 : 0);
+          for (let i = 0; i < count && t.bees.length < 18; i++) {
+            const target = targets[i % targets.length];
+            t.bees.push({
+              x: t.x,
+              y: t.y - 12,
+              start: this.time,
+              until: this.time + 8,
+              target: target.id,
+              phase: "outbound",
+              carrying: false,
+              royal,
+              angle: t.angle,
+              damage: s.damage * (royal ? 2 : 1),
+              phaseAt: this.time + i * 0.06,
+            });
+          }
+        } else if (t.kind === "paperwright") {
           t.paperFlights ??= [];
           if (t.paperFlights.length >= 8) return;
           t.folds = (t.folds || 0) + 1;
@@ -245,6 +302,57 @@
       updateOddity(t, dt) {
         const s = this.stats(t),
           stopped = t.stunUntil > this.time || t.disabledUntil > this.time;
+        if (t.kind === "beekeeper") {
+          for (const b of t.bees || []) {
+            if (b.until <= this.time || b.phaseAt > this.time) continue;
+            const target = this.enemies.find(
+              (e) => e.id === b.target && this.visibleTo(e, s),
+            );
+            if (
+              b.phase === "outbound" &&
+              (!target || dist(t, target) > s.range * 1.5 || stopped)
+            )
+              b.phase = "return";
+            const dest =
+              b.phase === "return" ? { x: t.x, y: t.y - 12 } : target;
+            const dx = dest.x - b.x,
+              dy = dest.y - b.y,
+              d = Math.hypot(dx, dy),
+              step = (b.royal ? 390 : 300) * dt;
+            b.angle = Math.atan2(dy, dx);
+            b.x += dx * Math.min(1, step / (d || 1));
+            b.y += dy * Math.min(1, step / (d || 1));
+            if (d <= step + 6) {
+              if (b.phase === "return") {
+                if (b.carrying) {
+                  t.nectar = Math.min(10, (t.nectar || 0) + 1);
+                  t.nectarAt = this.time;
+                }
+                b.until = this.time;
+              } else {
+                this.hit(target, b.damage, t.owner, s.pierce, t);
+                b.carrying = true;
+                b.phase = "return";
+                b.stingAt = this.time;
+              }
+            }
+          }
+          t.bees = (t.bees || []).filter((b) => b.until > this.time);
+          return;
+        }
+        if (t.kind === "paperwright") {
+          t.paperCuts = (t.paperCuts || []).filter(
+            (q) =>
+              q.until > this.time &&
+              this.enemies.some((e) => e.id === q.id && !e.dead),
+          );
+          if (!stopped)
+            for (const q of t.paperCuts) {
+              const e = this.enemies.find((e) => e.id === q.id);
+              if (this.visibleTo(e, s))
+                this.hit(e, q.damage * dt, t.owner, true, t);
+            }
+        }
         if (t.kind === "mycelium") {
           const keep = [];
           for (const q of t.infections || []) {
@@ -322,14 +430,15 @@
                   x: t.x,
                   y: t.y,
                   start: this.time,
-                  born: this.time + 0.18 + i * 0.07,
-                  until: this.time + 3,
+                  born: this.time + 1.15 + i * 0.1,
+                  until: this.time + 3.8,
                   target: target.id,
                   angle: t.angle,
                   damage: s.damage * 0.8,
                   hitIds: [],
                   trail: [],
-                  hits: 1,
+                  hits: 3,
+                  orbitIndex: i,
                   shape: "metal",
                 });
               }
@@ -339,7 +448,69 @@
         }
         const key = t.kind === "paperwright" ? "paperFlights" : "metalFlights";
         for (const f of t[key] || []) {
-          if (f.born > this.time || f.until <= this.time) continue;
+          if (f.until <= this.time) continue;
+          if (f.shape === "metal" && this.time < f.born) {
+            const a = this.time * 3.5 + ((f.orbitIndex || 0) * Math.PI * 2) / 3;
+            f.x = t.x + Math.cos(a) * 29;
+            f.y = t.y - 12 + Math.sin(a) * 15;
+            f.angle = a;
+            continue;
+          }
+          if (f.born > this.time) continue;
+          if (f.shape === "metal") {
+            if (!f.launched) {
+              const target =
+                this.enemies.find(
+                  (e) => e.id === f.target && this.visibleTo(e, s),
+                ) || this.targets(t, s)[0];
+              if (!target) {
+                f.until = this.time;
+                continue;
+              }
+              f.angle = Math.atan2(target.y - f.y, target.x - f.x);
+              f.launched = true;
+              f.launchX = f.x;
+              f.launchY = f.y;
+            }
+            const ox = f.x,
+              oy = f.y,
+              step = 1100 * dt;
+            f.x += Math.cos(f.angle) * step;
+            f.y += Math.sin(f.angle) * step;
+            f.trail.push({ x: ox, y: oy });
+            if (f.trail.length > 6) f.trail.shift();
+            const vx = f.x - ox,
+              vy = f.y - oy,
+              n = vx * vx + vy * vy || 1;
+            const contacts = this.enemies
+              .filter((e) => {
+                const u = Math.max(
+                  0,
+                  Math.min(1, ((e.x - ox) * vx + (e.y - oy) * vy) / n),
+                );
+                return (
+                  this.visibleTo(e, s) &&
+                  !f.hitIds.includes(e.id) &&
+                  Math.hypot(e.x - ox - u * vx, e.y - oy - u * vy) < 17
+                );
+              })
+              .sort(
+                (a, b) =>
+                  Math.hypot(a.x - ox, a.y - oy) -
+                  Math.hypot(b.x - ox, b.y - oy),
+              );
+            for (const e of contacts) {
+              this.hit(e, f.damage, t.owner, true, t);
+              f.hitIds.push(e.id);
+              if (f.hitIds.length >= f.hits) {
+                f.until = this.time;
+                break;
+              }
+            }
+            if (Math.hypot(f.x - f.launchX, f.y - f.launchY) > s.range * 1.7)
+              f.until = this.time;
+            continue;
+          }
           let e = this.enemies.find(
             (e) =>
               e.id === f.target &&
@@ -366,6 +537,19 @@
           if (f.trail.length > 6) f.trail.shift();
           if (dist(f, e) < 15) {
             this.hit(e, f.damage, t.owner, s.pierce, t);
+            if (!e.dead) {
+              t.paperCuts ??= [];
+              let cut = t.paperCuts.find((q) => q.id === e.id);
+              if (!cut && t.paperCuts.length < 40) {
+                cut = { id: e.id, damage: 0, until: 0 };
+                t.paperCuts.push(cut);
+              }
+              if (cut) {
+                cut.damage = Math.max(cut.damage, f.damage * 0.18);
+                cut.until = this.time + 3;
+              }
+              e.paperCutUntil = this.time + 3;
+            }
             f.hitIds.push(e.id);
             f.hitAt = this.time;
             const next = this.targets(t, { ...s, range: s.range * 1.3 }).find(
@@ -402,6 +586,33 @@
       f.trail.length <= 6 &&
       f.trail.every((p) => finite(p, ["x", "y"]));
     return (
+      list(
+        "bees",
+        18,
+        (b) =>
+          finite(b, [
+            "x",
+            "y",
+            "start",
+            "until",
+            "angle",
+            "damage",
+            "phaseAt",
+          ]) &&
+          ["outbound", "return"].includes(b.phase) &&
+          typeof b.target === "string" &&
+          typeof b.carrying === "boolean",
+      ) &&
+      (t.nectar === undefined ||
+        (Number.isFinite(t.nectar) && t.nectar >= 0 && t.nectar <= 10)) &&
+      list(
+        "paperCuts",
+        40,
+        (q) =>
+          typeof q.id === "string" &&
+          finite(q, ["damage", "until"]) &&
+          q.damage >= 0,
+      ) &&
       list("paperFlights", 8, flight) &&
       list("metalFlights", 9, flight) &&
       list(

@@ -112,9 +112,9 @@
           "Burst Chamber",
         ],
         [
-          "One floating bubble; its burst damages nearby enemies.",
-          "Larger bursts and stronger soap pressure.",
-          "Hidden detection and increased backward drift.",
+          "One short, 0.85-second bubble; its burst damages nearby enemies.",
+          "A 1.25-second bubble, larger bursts and stronger soap pressure.",
+          "Hidden detection, two-second bubbles and increased backward drift.",
           "Two simultaneous bubbles and armor-piercing bursts.",
           "Greater burst damage and faster soap production. No active ability.",
           "Three regular bubbles, wider bursts and longer drift.",
@@ -344,7 +344,9 @@
         }
         t.bubbles ??= [];
         if (t.bubbles.length >= 9) return false;
-        const duration = 2 + (party ? index * 0.16 : 0);
+        const duration =
+          (t.level === 1 ? 0.85 : t.level === 2 ? 1.25 : 2) +
+          (party ? index * 0.16 : 0);
         e.bubbleStart = this.time;
         e.bubbleUntil = this.time + duration;
         e.bubbleSource = t.id;

@@ -106,8 +106,8 @@
     g.scale(size, size);
     const body = g.createLinearGradient(-14, -35, 15, 14);
     body.addColorStop(0, color);
-    body.addColorStop(0.45, "#eee4cf");
-    body.addColorStop(1, "#8f8ca3");
+    body.addColorStop(0.45, color === "#393547" ? "#686275" : "#eee4cf");
+    body.addColorStop(1, color === "#393547" ? "#201e2d" : "#8f8ca3");
     g.fillStyle = body;
     g.beginPath();
     g.moveTo(-15, 15);
@@ -129,7 +129,20 @@
       "#a4a2ac",
       1,
     );
-    if (kind === "knight") {
+    if (kind === "pawn") {
+      disk(g, 0, -25, 10, body);
+      box(g, -9, -13, 18, 5, color, 2);
+      line(
+        g,
+        [
+          [-4, -30],
+          [0, -33],
+          [4, -31],
+        ],
+        color === "#393547" ? "#a4a2b3" : "#fff7df",
+        1.5,
+      );
+    } else if (kind === "knight") {
       poly(
         g,
         [
@@ -243,6 +256,52 @@
     }
     g.restore();
   }
+  function guard(g, angle, time, striking) {
+    g.save();
+    g.rotate(angle);
+    const step = Math.sin(time * 8) * 3;
+    box(g, -9, -11 - step, 9, 11, "#33434d", 3);
+    box(g, -9, step, 9, 11, "#33434d", 3);
+    box(g, -10, -11, 18, 22, "#a6a9ad", 4);
+    line(
+      g,
+      [
+        [-7, -7],
+        [3, -7],
+        [5, 7],
+        [-7, 7],
+      ],
+      "#d9d9ca",
+      2,
+    );
+    g.fillStyle = "#b34554";
+    g.beginPath();
+    g.ellipse(-6, 0, 15, 9, 0, 0, TAU);
+    g.fill();
+    box(g, -8, -9, 15, 18, "#b5b9b4", 5);
+    box(g, 1, -7, 4, 14, "#364753", 1);
+    box(g, 9, -13, 8, 26, "#aa3649", 3);
+    line(
+      g,
+      [
+        [14, -10],
+        [14, 10],
+      ],
+      "#e5c27c",
+      2,
+    );
+    line(
+      g,
+      [
+        [3, -12],
+        [striking ? 30 : 22, -18],
+      ],
+      "#dfd9bf",
+      3,
+    );
+    disk(g, 3, -12, 3, "#e0bc7a");
+    g.restore();
+  }
   function tower(g, d, level, angle, time, state) {
     state ||= {};
     g.save();
@@ -327,9 +386,12 @@
         2,
       );
       piece(g, 0, -3, "king", 0.86, "#d9d5bf", time);
-      if (level >= 2) piece(g, -22, 11, "rook", 0.35, "#c5c0d0", time);
+      if (level >= 2) piece(g, -22, 11, "knight", 0.35, "#c5c0d0", time);
       if (level >= 3) piece(g, 22, 11, "bishop", 0.35, "#d5cfb6", time);
-      if (level >= 4) piece(g, 18, -3, "queen", 0.38, "#d5c8b6", time);
+      if (level >= 4) piece(g, 18, -3, "rook", 0.38, "#d5c8b6", time);
+      piece(g, -16, 20, "pawn", 0.3, "#393547", time);
+      piece(g, 16, 20, "pawn", 0.3, "#ece5d2", time);
+      if (level >= 5) piece(g, 0, -18, "queen", 0.52, "#ece5d2", time);
       if (level >= 6) {
         for (const x of [-32, 32]) {
           disk(g, x, 31, 3, "#e3c786");
@@ -416,6 +478,33 @@
           fade = age < 0 ? 1 : clamp((cast.until - time) / 0.35, 0, 1);
         g.save();
         g.globalAlpha = fade;
+        if (cast.piece === "queen" && age < 0) {
+          const f = clamp(
+              (time - cast.start) / (cast.activeAt - cast.start),
+              0,
+              1,
+            ),
+            r = 7 + f * 24;
+          disk(g, cast.x, cast.y - 30, r * 1.7, "#cc993b18");
+          disk(g, cast.x, cast.y - 30, r, "#e6b94f");
+          disk(g, cast.x, cast.y - 30, r * 0.6, "#fff4cc");
+          for (let i = 0; i < (low ? 5 : 10); i++) {
+            const a = time * 2 + (i * TAU) / 10,
+              rr = 35 + (1 - ((time * 1.8 + i * 0.15) % 1)) * 65;
+            line(
+              g,
+              [
+                [cast.x + Math.cos(a) * rr, cast.y - 30 + Math.sin(a) * rr],
+                [
+                  cast.x + Math.cos(a) * rr * 0.8,
+                  cast.y - 30 + Math.sin(a) * rr * 0.8,
+                ],
+              ],
+              "#ffe29a99",
+              2,
+            );
+          }
+        }
         if (time < cast.activeAt) {
           const f = clamp(
             (time - cast.start) / (cast.activeAt - cast.start),
@@ -467,7 +556,7 @@
           g.beginPath();
           g.arc(t.x, t.y, cast.reach * 1.05, 0, TAU);
           g.clip();
-          if (cast.piece === "knight") {
+          if (cast.piece === "knight" || cast.piece === "pawn") {
             g.strokeStyle = color;
             g.lineWidth = 4 * (1 - f) + 1;
             g.beginPath();
@@ -503,10 +592,34 @@
                 [cast.x, cast.y],
                 [cast.x + Math.cos(a) * r, cast.y + Math.sin(a) * r],
               ];
-              if (!low) line(g, points, color + "22", 12);
-              line(g, points, color, 3);
-              line(g, points, "#f6eddf", 0.8);
+              if (!low)
+                line(
+                  g,
+                  points,
+                  color + "22",
+                  cast.piece === "queen" ? 48 * (1 - f) + 10 : 16,
+                );
+              line(
+                g,
+                points,
+                color,
+                cast.piece === "queen" ? 22 * (1 - f) + 5 : 3,
+              );
+              line(
+                g,
+                points,
+                "#fff7dd",
+                cast.piece === "queen" ? 7 * (1 - f) + 2 : 0.8,
+              );
             }
+          }
+          if (cast.piece === "queen") {
+            disk(g, cast.x, cast.y, 24 * (1 - f), "#fff3ca");
+            g.strokeStyle = "#ffe5a2";
+            g.lineWidth = 5 * (1 - f) + 1;
+            g.beginPath();
+            g.arc(cast.x, cast.y, cast.radius * f, 0, TAU);
+            g.stroke();
           }
           g.restore();
         }
@@ -530,13 +643,43 @@
           p.y - p.z - 8,
           cast.piece,
           cast.piece === "queen" ? 1 : 0.85,
-          "#d9d3ec",
+          cast.color || "#ece5d2",
           time,
+        );
+        if (cast.piece === "pawn")
+          piece(
+            g,
+            p.x + 14,
+            p.y - p.z + 5,
+            "pawn",
+            0.55,
+            cast.color || "#ece5d2",
+            time,
+          );
+        g.restore();
+      }
+      for (const q of t.chessEjections || []) {
+        const f = clamp((time - q.start) / 0.85, 0, 1),
+          x = q.x + Math.cos(q.angle) * 90 * f,
+          y = q.y + Math.sin(q.angle) * 90 * f - Math.sin(f * Math.PI) * 42;
+        g.save();
+        g.globalAlpha = 1 - f;
+        g.translate(x, y);
+        g.rotate(f * 5);
+        const def = root.GridDefense.ENEMIES[q.kind];
+        root.GridEnemyArt.body(
+          g,
+          { kind: q.kind, progress: f * 90, hp: 1, maxHp: 1 },
+          def,
+          0,
+          0,
+          time,
+          low,
         );
         g.restore();
       }
       g.restore();
     }
   }
-  root.GridRelicArt = { tower, draw, piece };
+  root.GridRelicArt = { tower, draw, piece, guard };
 })(globalThis);

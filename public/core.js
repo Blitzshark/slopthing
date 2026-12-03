@@ -547,6 +547,15 @@
     return result;
   }
   const VEHICLES = Object.freeze({
+    "royal-guard": {
+      hp: 60,
+      speed: 42,
+      range: 0.7,
+      rate: 0.8,
+      damage: 0.04,
+      air: false,
+      splash: 0,
+    },
     rabbit: {
       hp: 24,
       speed: 82,
@@ -1165,6 +1174,7 @@
     hydra: 3,
     "cathedral-bell": 1,
     grandmaster: 1,
+    beekeeper: 3,
     paperwright: 2,
     mycelium: 3,
     "scrap-magnet": 3,
@@ -1690,6 +1700,7 @@
       this.routeRevision = 2;
       this.balanceRevision = 2;
       this.towerBalanceRevision = 1;
+      this.courtRevision = 1;
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
@@ -2721,30 +2732,9 @@
           this.hit(e, damage, owner, ignore);
       this.emit("blast", { x, y, r: radius });
     }
-    enemySpacing(e) {
-      return e.kind === "boss"
-        ? 96
-        : e.miniboss
-          ? 64
-          : e.air
-            ? 54
-            : e.kind === "shard"
-              ? 24
-              : 42;
-    }
-    entryClear(kind, lane) {
-      const air =
-        !!ENEMIES[kind].air ||
-        kind === "air" ||
-        (kind === "boss" && bossFor(this.wave, this.seed) === 2);
-      const incoming = { kind, air, miniboss: !!ENEMIES[kind].miniboss };
-      return !this.enemies.some(
-        (e) =>
-          !e.dead &&
-          e.lane === lane &&
-          !!e.air === air &&
-          e.progress < (this.enemySpacing(e) + this.enemySpacing(incoming)) / 2,
-      );
+    entryClear() {
+      // Enemy bodies may overlap; only the bounded active-unit cap gates spawning.
+      return true;
     }
     enemyVelocity(e) {
       if (
@@ -3647,11 +3637,24 @@
       }
       if (this.phase !== "playing" || t.level < 3 || t.stunUntil > this.time)
         return;
-      t.drillMoveAt ??= this.time + 16;
+      t.drillMoveAt ??= this.time + 5 + this.towerRandom(t) * 5;
       if (t.drillMoveAt > this.time) return;
-      const site = this.drillSite(t);
-      t.drillMoveAt = this.time + (site ? 16 : 2);
-      if (!site) return;
+      const s = this.stats(t),
+        current = this.targets(t, s),
+        urgent = this.enemies
+          .filter((e) => this.visibleTo(e, s))
+          .sort(
+            (a, b) =>
+              this.arena.paths[a.lane].total -
+              a.progress -
+              (this.arena.paths[b.lane].total - b.progress),
+          )[0],
+        site =
+          !current.length || (urgent && dist(t, urgent) > s.range)
+            ? this.drillSite(t, s)
+            : null;
+      t.drillMoveAt = this.time + 5 + this.towerRandom(t) * 5;
+      if (!site || dist(site, t) < CELL * 0.75) return;
       this.scarGround(t.c, t.r);
       t.drillingUntil = 0;
       t.drillJourney = {
@@ -4204,7 +4207,34 @@
         Object.assign(p, position(this.arena, p.lane, p.progress));
         if (p.speed < 0) p.angle += Math.PI;
         const nearby = this.enemies.filter((e) => this.visibleTo(e, p));
-        if (p.form === "patrol") {
+        if (p.vehicle === "royal-guard") {
+          const contacts = nearby.filter(
+            (e) => !e.air && e.lane === p.lane && dist(e, p) < 32,
+          );
+          if (contacts.length) {
+            p.progress = Math.max(0, p.progress - movement);
+            p.remaining += Math.abs(movement);
+            Object.assign(p, position(this.arena, p.lane, p.progress));
+            p.angle += Math.PI;
+            for (const e of contacts) e.royalBlockedUntil = this.time + 0.09;
+            if (p.contactAt <= this.time) {
+              p.hp -= Math.min(
+                12,
+                contacts.reduce(
+                  (n, e) => n + (e.kind === "boss" ? 8 : e.miniboss ? 3 : 1),
+                  0,
+                ),
+              );
+              p.contactAt = this.time + 0.45;
+            }
+            if (p.fireAt <= this.time) {
+              for (const e of contacts.slice(0, 3))
+                this.hit(e, p.damage, p.owner, true);
+              p.fireAt = this.time + 0.8;
+              p.recoilUntil = this.time + 0.18;
+            }
+          }
+        } else if (p.form === "patrol") {
           const target = nearby
             .filter((e) => dist(e, p) < (p.range || CELL * 1.8))
             .sort((a, b) => dist(a, p) - dist(b, p))[0];
@@ -4804,6 +4834,7 @@
       }
       beam.idle = !e;
       if (!e) {
+        // Keep the route for seamless retargeting, but never render an idle beam.
         beam.until = Math.max(beam.hitAt + 0.2, this.time + 8);
         t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
         return;
@@ -4981,6 +5012,7 @@
         };
       if (t.disabledUntil > this.time)
         return { ok: false, reason: "Tower is cooling down." };
+      if (t.kind === "cathedral-bell") return this.callRoyalGuard(t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
@@ -5405,6 +5437,7 @@
             Math.abs(q.progress - e.progress) < CELL * 2,
         );
       const slow =
+        (e.royalBlockedUntil > this.time ? 0 : 1) *
         (e.courierBoost ? 1.4 : 1) *
         (e.slowUntil > this.time ? e.slow : 1) *
         (e.burrowUntil > this.time ? 1.55 : 1);
@@ -5412,25 +5445,6 @@
       if (push > 0) e.wreckPushLeft -= push;
       const previousProgress = e.progress;
       let next = Math.max(0, e.progress + e.speed * slow * dt - push);
-      const leader = this.enemies
-        .filter(
-          (q) =>
-            q !== e &&
-            !q.dead &&
-            q.lane === e.lane &&
-            !!q.air === !!e.air &&
-            q.progress > e.progress,
-        )
-        .sort((a, b) => a.progress - b.progress)[0];
-      if (leader && next > previousProgress)
-        next = Math.min(
-          next,
-          Math.max(
-            previousProgress,
-            leader.progress -
-              (this.enemySpacing(e) + this.enemySpacing(leader)) / 2,
-          ),
-        );
       e.flowVelocity = (next - previousProgress) / Math.max(DT / 2, dt);
       e.flowAt = this.time;
       e.progress = next;
@@ -6209,6 +6223,20 @@
           g.prepUntil = g.time + 18;
         }
         g.towerBalanceRevision = 1;
+      }
+      if (d.courtRevision !== 1) {
+        for (const t of g.towers) {
+          if (t.kind === "driller" && Number.isFinite(t.drillMoveAt))
+            t.drillMoveAt = g.time + clamp(t.drillMoveAt - g.time, 5, 10);
+          if (t.kind === "cathedral-bell")
+            for (const w of t.bellWaves || []) w.damage *= 130 / 1800;
+          if (t.kind === "grandmaster") {
+            t.chessCasts = [];
+            t.chessEjections = [];
+            t.chessSerial = 0;
+          }
+        }
+        g.courtRevision = 1;
       }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)

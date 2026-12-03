@@ -2098,6 +2098,21 @@
               24,
             );
         }
+        if (e.paperCutUntil > t) {
+          g.strokeStyle = "#f58787";
+          g.lineWidth = 1.4;
+          for (let i = 0; i < 3; i++) {
+            const yy = -12 + i * 8;
+            g.beginPath();
+            g.moveTo(-9, yy + 4);
+            g.lineTo(8, yy - 4);
+            g.stroke();
+          }
+          g.fillStyle = "#bb3f58";
+          g.beginPath();
+          g.ellipse(7, -5 + ((t * 18) % 14), 2, 3.2, 0, 0, TAU);
+          g.fill();
+        }
         if (e.hitAt > t - 0.07) {
           g.fillStyle = "#fff4d733";
           g.beginPath();
@@ -2636,9 +2651,9 @@
           const b = t.kind === "mirror" && t.mirrorBeam;
           if (!b || b.idle || b.until <= game.time || t.stunUntil > game.time)
             continue;
-          const e =
-              game.enemies.find((e) => e.id === b.target && !e.dead) ||
-              (Number.isFinite(b.aimX) ? { x: b.aimX, y: b.aimY } : null),
+          const e = game.enemies.find(
+              (e) => e.id === b.target && game.visibleTo(e, game.stats(t)),
+            ),
             nodes = b.nodes.map((id) => game.towers.find((m) => m.id === id));
           if (!e || nodes.some((m) => !m)) continue;
           const points = [t, ...nodes, e],
@@ -3199,6 +3214,13 @@
             g.beginPath();
             g.arc(0, 0, 3, 0, TAU);
             g.fill();
+          } else if (p.vehicle === "royal-guard") {
+            root.GridRelicArt.guard(
+              g,
+              p.angle,
+              game.time,
+              p.recoilUntil > game.time,
+            );
           } else {
             const type = p.vehicle || "jeep",
               turret = p.turretAngle ?? p.angle,

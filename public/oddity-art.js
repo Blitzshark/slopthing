@@ -316,10 +316,133 @@
     for (const side of [-1, 1]) disk(g, -2, side * 15, 2, "#d2c7a6");
     g.restore();
   }
+  function bee(g, x, y, a, time, royal = false, nectar = false) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.scale(royal ? 1.25 : 1, royal ? 1.25 : 1);
+    const wing = Math.abs(Math.sin(time * 48));
+    g.fillStyle = "#e1f5f0bd";
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(
+        -2,
+        side * (4 + wing * 3),
+        6,
+        3 + wing * 2,
+        side * 0.35,
+        0,
+        TAU,
+      );
+      g.fill();
+    }
+    g.fillStyle = royal ? "#ffd37c" : "#e6b74e";
+    g.beginPath();
+    g.ellipse(0, 0, 7, 4.5, 0, 0, TAU);
+    g.fill();
+    line(
+      g,
+      [
+        [-3, -3],
+        [-3, 3],
+      ],
+      "#423829",
+      2,
+    );
+    line(
+      g,
+      [
+        [1, -3.5],
+        [1, 3.5],
+      ],
+      "#423829",
+      2,
+    );
+    disk(g, 6, -0.5, 2.5, "#343837");
+    if (nectar) disk(g, -5, 4, 2.5, "#ffc252");
+    if (royal)
+      polygon(
+        g,
+        [
+          [-3, -5],
+          [-5, -10],
+          [0, -8],
+          [4, -11],
+          [3, -5],
+        ],
+        "#ffe9ad",
+      );
+    g.restore();
+  }
   function tower(g, d, level, angle, time, state) {
     state ||= {};
     g.save();
-    if (d.id === "paperwright") {
+    if (d.id === "beekeeper") {
+      box(g, -29, 15, 58, 12, "#596e61", 3);
+      for (let i = 0; i < 4; i++) {
+        const w = 48 - i * 5,
+          y = 5 - i * 11;
+        box(g, -w / 2, y, w, 13, i % 2 ? "#bb873c" : "#e2b35c", 4);
+        line(
+          g,
+          [
+            [-w / 2 + 3, y + 3],
+            [w / 2 - 3, y + 3],
+          ],
+          "#f5d18c",
+          1.4,
+        );
+      }
+      box(g, -12, 7, 24, 7, "#4e4634", 3);
+      box(g, -13, 13, 26, 3, "#f4d797", 1);
+      polygon(
+        g,
+        [
+          [-28, -25],
+          [0, -42],
+          [28, -25],
+        ],
+        "#798a64",
+      );
+      for (let i = 0; i < 5; i++)
+        disk(
+          g,
+          -16 + i * 8,
+          23,
+          2.3,
+          i < (state.nectar || 0) ? "#ffde7b" : "#6b5d41",
+        );
+      if (level >= 3) {
+        box(g, 24, 2, 13, 22, "#b17b3b", 3);
+        box(g, 23, 0, 15, 5, "#e2b967", 2);
+      }
+      if (level >= 5) {
+        line(
+          g,
+          [
+            [-30, 3],
+            [-40, -22],
+          ],
+          "#8b6c49",
+          3,
+        );
+        g.strokeStyle = "#d8e4cb";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.ellipse(-40, -27, 9, 13, -0.3, 0, TAU);
+        g.stroke();
+      }
+      for (let i = 0; i < (level >= 3 ? 3 : 2); i++)
+        bee(
+          g,
+          Math.cos(time * 1.8 + i * 3) * 28,
+          -18 + Math.sin(time * 2 + i * 2) * 13,
+          time + i,
+          time,
+          false,
+          false,
+        );
+    } else if (d.id === "paperwright") {
       box(g, -27, 10, 54, 14, "#80624e", 3);
       line(
         g,
@@ -488,6 +611,25 @@
       if (t.mimic) g.filter = "grayscale(1) brightness(1.4)";
       for (const f of [...(t.paperFlights || []), ...(t.metalFlights || [])]) {
         const age = time - f.start;
+        if (time < f.born && f.shape === "metal") {
+          if (time - f.start >= 0.45) {
+            g.save();
+            g.translate(f.x, f.y);
+            g.rotate(time * 3 + (f.orbitIndex || 0));
+            box(g, -6, -4, 12, 8, "#bfccc6", 1);
+            line(
+              g,
+              [
+                [-4, -2],
+                [4, -2],
+              ],
+              "#f1e4bf",
+              1.3,
+            );
+            g.restore();
+          }
+          continue;
+        }
         if (time < f.born) {
           const v = clamp(age / (f.born - f.start), 0, 1);
           g.save();
@@ -519,8 +661,8 @@
           line(
             g,
             f.trail.map((p) => [p.x, p.y]),
-            f.shape === "metal" ? "#b1c5c133" : "#d9d8b633",
-            2,
+            f.shape === "metal" ? "#e3e8b8aa" : "#d9d8b633",
+            f.shape === "metal" ? 3.5 : 2,
           );
         if (f.shape === "metal") {
           g.save();
@@ -564,6 +706,12 @@
         g.save();
         g.translate(c.x, c.y);
         g.scale(f, f);
+        disk(g, 0, 3, 27, "#234838bb");
+        g.strokeStyle = "#c7f8b9bb";
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.ellipse(0, 3, 27, 16, 0, 0, TAU);
+        g.stroke();
         for (let i = 0; i < 5; i++) {
           const a = (i * TAU) / 5;
           line(
@@ -576,8 +724,9 @@
             1,
           );
         }
-        mushroom(g, 0, 1, 0.7, time);
-        mushroom(g, 13, 8, 0.35, time, 1);
+        mushroom(g, 0, 1, 1.25, time);
+        mushroom(g, 18, 10, 0.65, time, 1);
+        mushroom(g, -16, 9, 0.7, time, 2);
         g.restore();
         if (!low)
           for (let i = 0; i < 4; i++) {
@@ -604,6 +753,45 @@
             1.6,
             "#bac9c4",
           );
+        }
+      }
+      for (const b of t.bees || []) {
+        if (b.phaseAt > time) continue;
+        if (b.royal && !low)
+          line(
+            g,
+            [
+              [b.x - Math.cos(b.angle) * 18, b.y - Math.sin(b.angle) * 18],
+              [b.x, b.y],
+            ],
+            "#ffe4a066",
+            3,
+          );
+        bee(g, b.x, b.y, b.angle, time, b.royal, b.carrying);
+      }
+      if (
+        t.kind === "scrap-magnet" &&
+        (t.scrapCharge || 0) > 0 &&
+        time - (t.salvageAt ?? -10) > 0.45
+      ) {
+        for (let i = 0; i < t.scrapCharge; i++) {
+          const a = time * 3.5 + (i * TAU) / Math.max(3, t.scrapCharge),
+            x = t.x + Math.cos(a) * 29,
+            y = t.y - 12 + Math.sin(a) * 15;
+          g.save();
+          g.translate(x, y);
+          g.rotate(a);
+          box(g, -5, -3, 10, 6, "#c1cfc3", 1);
+          line(
+            g,
+            [
+              [-3, -1],
+              [3, -1],
+            ],
+            "#f4dba3",
+            1,
+          );
+          g.restore();
         }
       }
       if (t.magnetLock) {

@@ -47,7 +47,7 @@ function tick(g, t, seconds, move = false) {
   }
 }
 test("removed abilities stay absent at mastery and Puppeteer migrates without losing an old defense", () => {
-  assert.equal(TOWERS.length, 29);
+  assert.equal(TOWERS.length, 30);
   assert.equal(DEF.puppeteer, undefined);
   for (const kind of ["wrecking-ball", "bubbleworks", "driller", ...Odd.ids]) {
     const { g, t } = setup(kind);
@@ -298,7 +298,7 @@ test("Scrap Magnet strips armor only on confirmed pulse impact and volleys real 
   assert.equal(t.metalFlights.length, 3);
   assert.equal(t.scrapCharge, 1);
   const hp = e.hp;
-  tick(g, t, 1);
+  tick(g, t, 1.5);
   assert.ok(e.hp < hp);
   for (let i = 0; i < 10; i++) {
     g.fireOddity(t);
@@ -369,7 +369,7 @@ test("a teammate killing a spore-infected enemy seeds exactly one colony before 
 
 test("Driller skips raised shelves and cancels an older burrow into high ground", () => {
   const { g, t } = setup("driller");
-  foe(g);
+  foe(g, 14 * C);
   const first = g.drillSite(t);
   assert.ok(first);
   g.arena.highGround.add(first.c + "," + first.r);

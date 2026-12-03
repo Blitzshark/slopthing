@@ -32,7 +32,7 @@ test("Reaper sweeps hit on the blade impact, have short ground-only range, and d
   g.fire(t);
   assert.equal(a.hp, a.maxHp);
   assert.equal(g.shots.length, 0);
-  g.time = 0.2;
+  g.time = 0.25;
   g.updateReaper(t);
   assert.ok(a.hp < a.maxHp && b.hp < b.maxHp);
   assert.equal(far.hp, far.maxHp);
@@ -45,7 +45,7 @@ test("max Reaper heals exactly once for its own kills, never for allied kills, a
   const e = enemy(g);
   e.hp = 1;
   g.fire(t);
-  g.time = 0.2;
+  g.time = 0.25;
   g.updateReaper(t);
   assert.equal(e.dead, true);
   assert.equal(g.baseHp, 61);
@@ -74,7 +74,7 @@ test("Grave Rift deals a moderate initial reap, then undead hands drag normal gr
   boss.air = false;
   assert.equal(p.useAbility().ok, true);
   assert.equal(normal.dead, false);
-  g.time = 0.51;
+  g.time = 1.16;
   g.updateReaper(t);
   assert.equal(g.chasms.length, 1);
   assert.ok(normal.hp < normal.maxHp && !normal.dead);

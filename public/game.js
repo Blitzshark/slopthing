@@ -201,7 +201,8 @@
       canvas.width / 2,
       canvas.height / 2,
       kind,
-      canvas.width * 0.78,
+      canvas.width *
+        (["reaper", "boxer", "corsair"].includes(kind) ? 0.48 : 0.78),
       level,
       -Math.PI / 2,
       0,
@@ -444,7 +445,9 @@
     const enabled =
       inGame &&
       game?.count === 2 &&
-      (splitScreen || game.airstrikes.length > 0);
+      (splitScreen ||
+        game.airstrikes.length > 0 ||
+        game.droneOrders.length > 0);
     $("hud").classList.toggle("split-screen", enabled);
     $("split-divider").hidden = !enabled;
     inspectKey = "";
@@ -503,17 +506,23 @@
             ["BEAM", "SUSTAINED"],
             ["RANGE", (s.range / C).toFixed(1)],
           ]
-        : d.id === "flame"
+        : d.id === "boxer"
           ? [
-              ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
-              ["FIRING", "CONTINUOUS"],
+              ["DAMAGE", (s.minDamage ?? 9) + "–" + (s.maxDamage ?? 23)],
+              ["FLURRY", "5 SECONDS"],
               ["RANGE", (s.range / C).toFixed(1)],
             ]
-          : [
-              ["DAMAGE", Math.round(s.damage * 10) / 10],
-              ["INTERVAL", s.rate.toFixed(2) + "s"],
-              ["RANGE", (s.range / C).toFixed(1)],
-            ];
+          : d.id === "flame"
+            ? [
+                ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
+                ["FIRING", "CONTINUOUS"],
+                ["RANGE", (s.range / C).toFixed(1)],
+              ]
+            : [
+                ["DAMAGE", Math.round(s.damage * 10) / 10],
+                ["INTERVAL", s.rate.toFixed(2) + "s"],
+                ["RANGE", (s.range / C).toFixed(1)],
+              ];
     values.push(
       ["HIDDEN", s.hidden ? "YES" : "LEVEL " + d.hiddenLevel],
       [
@@ -606,10 +615,23 @@
         ? "MISSILE CAMERA · WASD / arrows · double W / ↑ boost · E / Enter strike."
         : "Max level: first-person missile. WASD / arrows steer; double W / ↑ boosts.";
     $("preview-ability").hidden = !unlocked;
-    $("preview-ability").disabled = previewPaused;
-    $("preview-ability").textContent = g.airstrikeFor(0)
-      ? "F / E · STRIKE"
-      : "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
+    if (t.kind === "drone")
+      $("preview-note").textContent = g.droneOrderFor(0)
+        ? "WASD / arrows choose a grid · E / Enter / F deploy · Escape cancel."
+        : t.droneMission
+          ? "Squadron " +
+            g.dronePosition(t).phase +
+            " · returns before redeployment."
+          : "F selects a patrol grid. Drones patrol for 14s, return and can redeploy.";
+    $("preview-ability").disabled =
+      previewPaused || (t.kind === "drone" && !!t.droneMission);
+    $("preview-ability").textContent = g.droneOrderFor(0)
+      ? "F / E · DEPLOY"
+      : t.kind === "drone" && t.droneMission
+        ? "SQUADRON " + g.dronePosition(t).phase.toUpperCase()
+        : g.airstrikeFor(0)
+          ? "F / E · STRIKE"
+          : "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
     if (previewPaused || DEF[towerPreview.kind].activeAbility === false) return;
@@ -637,6 +659,18 @@
       w = previewCanvas.width,
       h = previewCanvas.height;
     if (!previewPaused && !suspended) {
+      if (g.droneOrderFor(0) && now / 1000 >= nextMove[0]) {
+        const x =
+            Number(held.has("KeyD") || held.has("ArrowRight")) -
+            Number(held.has("KeyA") || held.has("ArrowLeft")),
+          y =
+            Number(held.has("KeyS") || held.has("ArrowDown")) -
+            Number(held.has("KeyW") || held.has("ArrowUp"));
+        if (x || y) {
+          g.aimDrones(0, x, y);
+          nextMove[0] = now / 1000 + 0.12;
+        }
+      }
       if (g.airstrikeFor(0))
         g.guideAirstrike(
           0,
@@ -688,15 +722,18 @@
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13),
-      focusX =
-        p.kind === "mirror" && p.level >= 3
-          ? (p.tower.x +
-              Math.max(
-                p.tower.x,
-                ...g.towers.filter((t) => t.mirrorPanel).map((t) => t.x),
-              )) /
-            2
-          : p.tower.x;
+      focusX = g.droneOrderFor(0)
+        ? (g.droneOrderFor(0).c + 0.5) * C
+        : p.kind === "drone" && p.tower.droneMission
+          ? p.tower.droneMission.x
+          : p.kind === "mirror" && p.level >= 3
+            ? (p.tower.x +
+                Math.max(
+                  p.tower.x,
+                  ...g.towers.filter((t) => t.mirrorPanel).map((t) => t.x),
+                )) /
+              2
+            : p.tower.x;
     c.save();
     const shock = !$("low-effects").checked
       ? previewEffects.findLast(
@@ -712,7 +749,13 @@
     }
     c.translate(
       reinforcement ? 0 : w / 2 - focusX * scale,
-      p.kind === "drone" ? h / 2 - p.tower.y * scale : 5,
+      p.kind === "drone"
+        ? h / 2 -
+            (g.droneOrderFor(0)
+              ? (g.droneOrderFor(0).r + 0.5) * C
+              : (p.tower.droneMission?.y ?? p.tower.y)) *
+              scale
+        : 5,
     );
     c.scale(scale, scale);
     c.strokeStyle = "#39535b55";
@@ -764,6 +807,8 @@
     previewArt.shots(g, $("low-effects").checked);
     previewArt.streams(g, $("low-effects").checked);
     previewArt.mirrorBeams(g, $("low-effects").checked);
+    previewArt.specialists(g, $("low-effects").checked);
+    previewArt.droneOrders(g);
     previewArt.baseSaws(g, g.frameAlpha, $("low-effects").checked);
     previewArt.aircraft(g);
     previewArt.devices(g, g.frameAlpha);
@@ -990,8 +1035,9 @@
       copy.append(name, tag);
       head.append(icon, copy);
       desc.textContent = d.desc;
-      ability.textContent =
-        d.id === "mirror"
+      ability.textContent = d.passiveText
+        ? d.passiveText
+        : d.id === "mirror"
           ? "STAGE 3 PASSIVE · REFLECT · LIMIT 10 PER PLAYER"
           : d.activeAbility === false && !d.passiveLevel
             ? "NO ACTIVE ABILITY"
@@ -1073,7 +1119,9 @@
       "|pilots:" +
       game.airstrikes.map((a) => a.owner).join(",") +
       "|base:" +
-      baseMenus.join(",");
+      baseMenus.join(",") +
+      "|orders:" +
+      game.droneOrders.map((o) => o.owner).join(",");
     $("hud").classList.toggle(
       "has-abilities",
       unlocked.some((a) => a.length),
@@ -1087,6 +1135,7 @@
         rail.hidden =
           !unlocked[p.id].length ||
           !!game.airstrikeFor(p.id) ||
+          !!game.droneOrderFor(p.id) ||
           baseMenus[p.id];
         const header = document.createElement("header");
         header.textContent =
@@ -1120,17 +1169,19 @@
           state.textContent =
             game.phase !== "playing"
               ? "NEXT WAVE"
-              : ready.length
-                ? ready.length + " READY / " + towers.length
-                : t.stunUntil > game.time
-                  ? "DISRUPTED"
-                  : t.kind === "farm" && t.lastHarvest === game.wave
-                    ? "HARVESTED"
-                    : Math.max(1, Math.ceil(t.abilityReady - game.time)) +
-                      "s · " +
-                      towers.length +
-                      " TOWER" +
-                      (towers.length > 1 ? "S" : "");
+              : t.kind === "drone" && t.droneMission
+                ? "SQUADRON " + game.dronePosition(t).phase.toUpperCase()
+                : ready.length
+                  ? ready.length + " READY / " + towers.length
+                  : t.stunUntil > game.time
+                    ? "DISRUPTED"
+                    : t.kind === "farm" && t.lastHarvest === game.wave
+                      ? "HARVESTED"
+                      : Math.max(1, Math.ceil(t.abilityReady - game.time)) +
+                        "s · " +
+                        towers.length +
+                        " TOWER" +
+                        (towers.length > 1 ? "S" : "");
           copy.append(name, state);
           fill.style.width =
             clamp(1 - (t.abilityReady - game.time) / d.cooldown, 0, 1) * 100 +
@@ -1167,6 +1218,11 @@
     active = id;
     const p = game.players[id];
     if (!p) return;
+    if (game.droneOrderFor(id)) {
+      if (name === "place" || name === "ability")
+        resultAction(game.deployDrones(id));
+      return;
+    }
     if (game.airstrikeFor(id)) {
       if (name === "place" || name === "ability")
         resultAction(game.diveAirstrike(id));
@@ -1282,6 +1338,36 @@
       },
     ];
   function armoryKeyboard(e) {
+    if (towerPreview?.game.droneOrderFor(0)) {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        towerPreview.game.cancelDroneOrder(0);
+        previewUi();
+        return;
+      }
+      if (["KeyE", "Enter", "KeyF"].includes(e.code)) {
+        e.preventDefault();
+        towerPreview.game.deployDrones(0);
+        previewUi();
+        return;
+      }
+      if (
+        [
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+        ].includes(e.code)
+      ) {
+        e.preventDefault();
+        held.add(e.code);
+        return;
+      }
+    }
     if (towerPreview?.game.airstrikeFor(0)) {
       const movement = [
         "KeyW",
@@ -1467,6 +1553,11 @@
     }
     if (e.code === "Escape") {
       e.preventDefault();
+      if (inGame && !paused && game.droneOrders.length) {
+        const o = game.droneOrderFor(active) || game.droneOrders[0];
+        resultAction(game.cancelDroneOrder(o.owner));
+        return;
+      }
       if (!$("credits").hidden) {
         $("credits").hidden = true;
         return;
@@ -1581,6 +1672,14 @@
         m = MOVE[id],
         x = Number(held.has(m.right)) - Number(held.has(m.left)),
         y = Number(held.has(m.down)) - Number(held.has(m.up));
+      if (game.droneOrderFor(id)) {
+        if ((x || y) && realTime >= nextMove[id]) {
+          game.aimDrones(id, x, y);
+          nextMove[id] = realTime + 0.12;
+          active = id;
+        }
+        continue;
+      }
       if (game.airstrikeFor(id)) {
         game.guideAirstrike(
           id,
@@ -1635,7 +1734,10 @@
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
     const split =
-        (splitScreen || game?.airstrikes.length > 0) && game?.count === 2,
+        (splitScreen ||
+          game?.airstrikes.length > 0 ||
+          game?.droneOrders.length > 0) &&
+        game?.count === 2,
       views = cameraLayout(innerWidth, innerHeight, game?.count || 1, split),
       id = split ? (x < innerWidth / 2 ? 0 : 1) : active,
       v = views[split ? id : 0],
@@ -1650,7 +1752,11 @@
     if (!inGame || paused || !$("settings").hidden) return;
     const cell = screenToCell(e.clientX, e.clientY);
     if (game.airstrikeFor(active)) return;
-    game.setCursor(active, cell.c, cell.r);
+    const order = game.droneOrderFor(active);
+    if (order) {
+      order.c = clamp(cell.c, 0, game.arena.cols - 1);
+      order.r = clamp(cell.r, 0, game.arena.rows - 1);
+    } else game.setCursor(active, cell.c, cell.r);
     inspectKey = "";
     ui();
   });
@@ -1666,7 +1772,10 @@
       if (inGame && !paused) {
         e.preventDefault();
         const cam =
-          (splitScreen || game.airstrikes.length > 0) && game.count === 2
+          (splitScreen ||
+            game.airstrikes.length > 0 ||
+            game.droneOrders.length > 0) &&
+          game.count === 2
             ? splitCameras[e.clientX < innerWidth / 2 ? 0 : 1]
             : camera;
         cam.desired = clamp(
@@ -1751,7 +1860,14 @@
     }
   }
   function toggleBase(id) {
-    if (!inGame || !game.players[id] || paused || game.airstrikeFor(id)) return;
+    if (
+      !inGame ||
+      !game.players[id] ||
+      paused ||
+      game.airstrikeFor(id) ||
+      game.droneOrderFor(id)
+    )
+      return;
     baseMenus[id] = !baseMenus[id];
     active = id;
     inspectKey = "";
@@ -1768,7 +1884,8 @@
   function baseInspector(id) {
     const suffix = id ? "-p2" : "",
       panel = $("base-inspector" + suffix);
-    panel.hidden = !baseMenus[id] || !!game.airstrikeFor(id);
+    panel.hidden =
+      !baseMenus[id] || !!game.airstrikeFor(id) || !!game.droneOrderFor(id);
     if (panel.hidden) return;
     $("base-owner" + suffix).textContent = "PLAYER " + (id + 1) + " · BASE";
     $("base-close" + suffix).textContent = (id ? "N" : "B") + " · CLOSE";
@@ -1798,8 +1915,10 @@
     const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
     const p = game.players[id];
     if (!p) return;
-    $("inspector").hidden = !!game.airstrikeFor(id) || baseMenus[id];
-    if (game.airstrikeFor(id) || baseMenus[id]) return;
+    $("inspector").hidden =
+      !!game.airstrikeFor(id) || !!game.droneOrderFor(id) || baseMenus[id];
+    if (game.airstrikeFor(id) || game.droneOrderFor(id) || baseMenus[id])
+      return;
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       relay =
@@ -2066,7 +2185,10 @@
   function ui() {
     if (!game || !inGame) return;
     const effectiveSplit =
-      game.count === 2 && (splitScreen || game.airstrikes.length > 0);
+      game.count === 2 &&
+      (splitScreen ||
+        game.airstrikes.length > 0 ||
+        game.droneOrders.length > 0);
     if ($("hud").classList.contains("split-screen") !== effectiveSplit)
       syncSplit();
     $("hud").classList.toggle("preparing", game.phase === "build");
@@ -2167,7 +2289,7 @@
     for (const bar of $("hotbars").children) {
       const id = +bar.dataset.player,
         p = game.players[id];
-      bar.hidden = !!game.airstrikeFor(id);
+      bar.hidden = !!game.airstrikeFor(id) || !!game.droneOrderFor(id);
       bar.classList.toggle("active", active === id);
       for (const button of bar.querySelectorAll(".tower-slot")) {
         const slot = +button.dataset.slot;
@@ -2556,7 +2678,12 @@
       controllers = g.airstrikes || [],
       tracked = (v.id === null ? g.players : [g.players[v.id]]).map((p) => {
         const a = controllers.find((a) => a.owner === p.id);
-        return a ? { ...p, c: a.x / C - 0.5, r: a.y / C - 0.5 } : p;
+        const order = g.droneOrderFor(p.id);
+        return a
+          ? { ...p, c: a.x / C - 0.5, r: a.y / C - 0.5 }
+          : order
+            ? { ...p, c: order.c, r: order.r }
+            : p;
       }),
       cx = inGame ? v.cx : v.w / 2,
       cy = inGame ? v.cy : v.h / 2;
@@ -2668,6 +2795,8 @@
     art.shots(g, $("low-effects").checked);
     art.streams(g, $("low-effects").checked);
     art.mirrorBeams(g, $("low-effects").checked);
+    art.specialists(g, $("low-effects").checked);
+    art.droneOrders(g);
     art.baseSaws(g, alpha, $("low-effects").checked);
     art.aircraft(g);
     art.devices(g, alpha);
@@ -2688,6 +2817,27 @@
           );
     for (const e of effects) effect(e, now);
     ctx.restore();
+    const order = g.droneOrderFor(v.id === null ? active : v.id);
+    if (order && inGame) {
+      ctx.save();
+      ctx.fillStyle = "#17343deb";
+      ctx.fillRect(v.x + v.w * 0.1, v.y + 155, v.w * 0.8, 48);
+      ctx.fillStyle = "#e2dec1";
+      ctx.textAlign = "center";
+      ctx.font = "bold 11px monospace";
+      ctx.fillText(
+        "P" + (order.owner + 1) + " · DEPLOY SQUADRON",
+        v.x + v.w / 2,
+        v.y + 174,
+      );
+      ctx.font = "10px monospace";
+      ctx.fillText(
+        (order.owner ? "ARROWS · ENTER" : "WASD · E") + " DEPLOY · ESC CANCEL",
+        v.x + v.w / 2,
+        v.y + 193,
+      );
+      ctx.restore();
+    }
     if (shock && now - shock.born < 42) {
       ctx.save();
       ctx.fillStyle = "#f7e8d5";
@@ -2736,7 +2886,9 @@
     ctx.fillRect(0, 0, w, h);
     const g = inGame ? game : demo,
       split =
-        inGame && g.count === 2 && (splitScreen || g.airstrikes.length > 0),
+        inGame &&
+        g.count === 2 &&
+        (splitScreen || g.airstrikes.length > 0 || g.droneOrders.length > 0),
       views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
     effects = effects.filter((e) => now - e.born < e.life);
@@ -2780,7 +2932,10 @@
         innerWidth,
         innerHeight,
         game?.count || 1,
-        (splitScreen || game?.airstrikes.length > 0) && game?.count === 2,
+        (splitScreen ||
+          game?.airstrikes.length > 0 ||
+          game?.droneOrders.length > 0) &&
+          game?.count === 2,
       ).map((v) => ({
         ...v,
         camera: { ...(v.id === null ? camera : splitCameras[v.id]) },

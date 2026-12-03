@@ -27,7 +27,7 @@ function fixture(kind, level = 1) {
     ],
   });
   g.cash = 1e8;
-  g.setCursor(0, 4, ["reaper", "driller"].includes(kind) ? 6 : 7);
+  g.setCursor(0, 4, ["reaper", "driller", "boxer"].includes(kind) ? 6 : 7);
   const t = g.place(0).tower;
   t.level = level;
   g.phase = "playing";
@@ -43,9 +43,9 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("17 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 17);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 17);
+test("20 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 20);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 20);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);

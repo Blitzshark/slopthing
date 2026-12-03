@@ -89,7 +89,11 @@
       };
       g._previewUnlimitedAbilities = true;
       g.cash = 1e8;
-      g.setCursor(0, 5, ["reaper", "driller"].includes(this.kind) ? 2 : 1);
+      g.setCursor(
+        0,
+        5,
+        ["reaper", "driller", "boxer", "corsair"].includes(this.kind) ? 2 : 1,
+      );
       this.tower = g.place(0).tower;
       while (this.tower.level < this.level) g.upgrade(0, this.tower);
       this.support = DEF[this.kind].passive;

@@ -32,7 +32,7 @@ function tick(p, s) {
 }
 test("requested roster removals leave the original roster plus the retained reworks and Magician", () => {
   for (const k of REMOVED) assert.equal(DEF[k], undefined, k);
-  assert.equal(TOWERS.length, 17);
+  assert.equal(TOWERS.length, 20);
   assert.ok(DEF.ranger && DEF.farm && DEF.warden && DEF.chronologist);
 });
 test("every retired tower can migrate in an existing defense with its level and spend preserved", () => {

@@ -35,6 +35,9 @@ test("the roster contains only the originals without Beacon, the retained rework
       "magician",
       "reaper",
       "driller",
+      "corsair",
+      "boxer",
+      "echo-forge",
       "mirror",
     ],
   );

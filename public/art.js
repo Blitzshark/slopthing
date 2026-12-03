@@ -1572,7 +1572,9 @@
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller"].includes(t.kind) ||
+            ["reaper", "driller", "boxer", "corsair", "echo-forge"].includes(
+              t.kind,
+            ) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1594,18 +1596,22 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          canvas.width = 80;
-          canvas.height = 80;
+          const extent = ["reaper", "boxer", "corsair"].includes(t.kind)
+            ? 128
+            : 80;
+          canvas.width = extent;
+          canvas.height = extent;
           cached = { canvas, key: null };
           towerFrames.set(t, cached);
         }
         if (cached.key !== key) {
           const c = cached.canvas.getContext("2d");
-          c.clearRect(0, 0, 80, 80);
+          const half = cached.canvas.width / 2;
+          c.clearRect(0, 0, cached.canvas.width, cached.canvas.height);
           icon(
             c,
-            40,
-            40,
+            half,
+            half,
             t.kind,
             43,
             t.level,
@@ -1616,7 +1622,11 @@
           );
           cached.key = key;
         }
-        g.drawImage(cached.canvas, t.x - 40, t.y - 40);
+        g.drawImage(
+          cached.canvas,
+          t.x - cached.canvas.width / 2,
+          t.y - cached.canvas.height / 2,
+        );
         const assembly = game.time - (t.upgradeAt ?? -10);
         if (assembly >= 0 && assembly < 0.65) {
           g.save();
@@ -1758,6 +1768,20 @@
             g.fill();
           }
           g.restore();
+        }
+        if (e.krakenGrabUntil > t) {
+          const f = clamp(
+              (t - e.krakenGrabAt) / (e.krakenGrabUntil - e.krakenGrabAt),
+              0,
+              1,
+            ),
+            heavy = e.kind === "boss" || e.miniboss,
+            up = heavy ? 12 : 44;
+          g.translate(
+            f > 0.3 ? Math.sin(t * 38) * (heavy ? 1 : 3) : 0,
+            -Math.sin((Math.min(1, f / 0.3) * Math.PI) / 2) * up,
+          );
+          g.rotate(Math.sin(t * 30) * (heavy ? 0.01 : 0.07));
         }
         if (e.chasmPullUntil > t) {
           const f = clamp(
@@ -2328,39 +2352,7 @@
         }
       }
       function reaping(game, low = false) {
-        for (const t of game.towers)
-          if (t.kind === "reaper" && t.reapVisualUntil > game.time) {
-            const f = clamp((game.time - t.reapStartAt) / 1.2, 0, 1),
-              r = t.reapRadius;
-            g.save();
-            g.translate(t.x, t.y);
-            g.rotate(t.angle);
-            g.globalAlpha = (1 - f) * 0.7;
-            g.fillStyle = "#10122255";
-            g.beginPath();
-            g.moveTo(0, 0);
-            g.arc(0, 0, r, -1.4, 1.4);
-            g.closePath();
-            g.fill();
-            g.strokeStyle = "#c8d2bf";
-            g.lineWidth = 9 * (1 - f) + 1;
-            g.beginPath();
-            g.arc(0, 0, r * 0.85, -1.4 + f * 2.1, -0.8 + f * 2.1);
-            g.stroke();
-            if (!low) {
-              g.strokeStyle = "#f1f0d5";
-              g.lineWidth = 1.3;
-              g.beginPath();
-              g.arc(0, 0, r * 0.9, -1.4 + f * 2.1, -0.75 + f * 2.1);
-              g.stroke();
-              g.strokeStyle = "#806f9c88";
-              g.lineWidth = 16 * (1 - f);
-              g.beginPath();
-              g.arc(0, 0, r * 0.73, -1.6 + f * 2.1, -1 + f * 2.1);
-              g.stroke();
-            }
-            g.restore();
-          }
+        root.GridSpecialArt.reaping(g, game, low);
       }
       function voidGround(game) {
         for (const c of game.chasms || []) {
@@ -2375,9 +2367,9 @@
           g.lineCap = "round";
           g.lineJoin = "round";
           for (const [width, color] of [
-            [37, "#26302ac0"],
-            [30, "#302333"],
-            [22, "#090e19"],
+            [43, "#263d3b70"],
+            [33, "#263f43"],
+            [24, "#071620"],
           ]) {
             g.strokeStyle = color;
             g.lineWidth = width * open;
@@ -2391,7 +2383,7 @@
             }
             g.stroke();
           }
-          g.strokeStyle = "#74516d";
+          g.strokeStyle = "#7aafa3";
           g.lineWidth = 1;
           for (let d = from; d < to; d += 23) {
             const p = root.GridDefense.position(game.arena, c.lane, d);
@@ -2463,6 +2455,46 @@
           }
           g.restore();
         }
+      }
+      function droneOrders(game) {
+        for (const o of game.droneOrders) {
+          const t = game.towers.find((t) => t.id === o.sourceId),
+            x = (o.c + 0.5) * C,
+            y = (o.r + 0.5) * C,
+            r = C * (t?.level >= 6 ? 4.4 : 3.6);
+          g.save();
+          g.fillStyle = "#b4d6d014";
+          g.strokeStyle = "#d5e6c4";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(x, y, r, 0, TAU);
+          g.fill();
+          g.setLineDash([8, 7]);
+          g.stroke();
+          g.setLineDash([]);
+          g.strokeRect(x - C / 2, y - C / 2, C, C);
+          lineOrder(g, x, y);
+          g.restore();
+        }
+        for (const t of game.towers)
+          if (t.droneMission && game.droneOnStation(t)) {
+            const m = t.droneMission;
+            g.save();
+            g.strokeStyle = "#d0d69a44";
+            g.setLineDash([5, 12]);
+            g.beginPath();
+            g.arc(m.x, m.y, C * (t.level >= 6 ? 4.4 : 3.6), 0, TAU);
+            g.stroke();
+            g.restore();
+          }
+      }
+      function lineOrder(ctx, x, y) {
+        ctx.beginPath();
+        ctx.moveTo(x - 10, y);
+        ctx.lineTo(x + 10, y);
+        ctx.moveTo(x, y - 10);
+        ctx.lineTo(x, y + 10);
+        ctx.stroke();
       }
       function airstrikeTargets(game) {
         for (const a of game.airstrikes || []) {
@@ -2757,9 +2789,9 @@
           if (t.kind === "drone") {
             const count = t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1;
             for (let i = 0; i < count; i++) {
-              const p = root.GridDefense.droneOffset(game.time, t.level, i),
-                x = t.x + p.x,
-                y = t.y + p.y;
+              const p = game.dronePosition(t, i),
+                x = p.x,
+                y = p.y;
               g.save();
               g.fillStyle = "#19323c35";
               g.beginPath();
@@ -2771,6 +2803,12 @@
               g.restore();
             }
           }
+      }
+      function diskWater(ctx, x, y, r) {
+        ctx.fillStyle = "#b3eff1";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, TAU);
+        ctx.fill();
       }
       function shots(game, low = false) {
         for (const s of game.shots) {
@@ -2852,6 +2890,22 @@
               0,
               0,
             );
+          } else if (s.family === "water") {
+            g.fillStyle = "#85dbe788";
+            g.beginPath();
+            g.ellipse(0, 0, 11, 5, 0, 0, TAU);
+            g.fill();
+            g.fillStyle = "#d8f9f7";
+            g.beginPath();
+            g.arc(4, -1, 3, 0, TAU);
+            g.fill();
+            for (let i = 0; i < 3; i++)
+              diskWater(
+                g,
+                -10 - i * 7,
+                Math.sin(game.time * 20 + i) * 3,
+                2 - i * 0.3,
+              );
           } else if (s.family === "mirror") {
             g.strokeStyle = "#b4efff";
             g.lineWidth = 5;
@@ -3480,6 +3534,8 @@
         shots,
         streams,
         mirrorBeams,
+        specialists: (game, low) => root.GridSpecialArt.draw(g, game, low),
+        droneOrders,
         baseSaws,
         sniperScopes,
         bearTraps,

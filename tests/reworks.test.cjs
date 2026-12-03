@@ -22,8 +22,8 @@ function foe(g, kind = "crawler", progress = CELL * 5) {
   e.shield = 0;
   return e;
 }
-test("six removed actives stay disabled at every tier, while their ordinary attacks and passives remain", () => {
-  for (const kind of ["drone", "farm", "flame", "freezer", "tesla", "prism"]) {
+test("five removed actives stay disabled at every tier, while their ordinary attacks and passives remain", () => {
+  for (const kind of ["farm", "flame", "freezer", "tesla", "prism"]) {
     const { p, g, t } = fixture(kind);
     foe(g);
     assert.equal(DEF[kind].activeAbility, false);

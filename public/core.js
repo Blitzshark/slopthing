@@ -342,13 +342,18 @@
       passive: d.damage === 0,
     }),
   );
-  for (const kind of ["drone", "farm", "flame", "freezer", "tesla", "prism"]) {
+  for (const kind of ["farm", "flame", "freezer", "tesla", "prism"]) {
     const d = TOWERS.find((d) => d.id === kind);
     d.activeAbility = false;
     d.ability = "";
     d.abilityText = "";
   }
+  const SPECIALISTS =
+    typeof module !== "undefined" && module.exports
+      ? require("./specialists.js")
+      : root.GridSpecialists;
   TOWERS.push(...EXTRA);
+  TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push({
     id: "mirror",
     name: "Mirror",
@@ -393,6 +398,17 @@
       },
     ],
   });
+  Object.assign(
+    TOWERS.find((d) => d.id === "drone"),
+    {
+      activeAbility: true,
+      ability: "Deploy Squadron",
+      cooldown: 30,
+      abilityText:
+        "Choose a grid. Drones patrol a wide area for 14 seconds, return to the bay, and rearm for redeployment.",
+      desc: "Home patrol drones provide covering fire. At level 5, deploy the squadron to a chosen grid for a wide-area patrol.",
+    },
+  );
   const RETIRED_TOWERS = Object.freeze({
     ...(EXTRA.retired || root.GridRetired || {}),
     beacon: "chronologist",
@@ -1052,6 +1068,9 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
+    corsair: 3,
+    boxer: 2,
+    "echo-forge": 2,
     mirror: 2,
     scout: 3,
     cannon: 4,
@@ -1524,6 +1543,7 @@
       this.bossShots = [];
       this.devices = [];
       this.airstrikes = [];
+      this.droneOrders = [];
       this.chasms = [];
       this.bearTraps = [];
       this.drilledGround = [];
@@ -2217,6 +2237,12 @@
         s.slow = 0.65;
         s.pierce = level >= 3;
       }
+      if (t.kind === "boxer")
+        s.damage = d.damage * (1 + (LEVELS[t.level].damage - 1) * 0.48);
+      if (t.kind === "drone" && this.droneOnStation(t)) {
+        s.damage *= 1.5;
+        s.range = CELL * (t.level >= 6 ? 4.4 : 3.6);
+      }
       if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
       if (t.level >= 3) {
         if (t.kind === "cannon") s.splash *= 1.4;
@@ -2277,6 +2303,10 @@
           s.damage *= 2.5;
           s.chain = 6;
         }
+      }
+      if (t.kind === "boxer") {
+        s.minDamage = Math.round(s.damage * 0.55);
+        s.maxDamage = Math.round(s.damage * 1.45);
       }
       return s;
     }
@@ -2465,11 +2495,16 @@
       );
     }
     targets(t, s = this.stats(t)) {
+      if (t.kind === "drone" && t.droneMission) {
+        if (!this.droneOnStation(t)) return [];
+        t = { ...t, x: t.droneMission.x, y: t.droneMission.y };
+      }
       return this.enemies
         .filter(
           (e) =>
             this.visibleTo(e, s) &&
             !(t.kind === "reaper" && e.chasmPullUntil > this.time) &&
+            !(t.kind === "corsair" && e.krakenHoldUntil > this.time) &&
             dist(t, e) < s.range &&
             (t.kind !== "mortar" || dist(t, e) > CELL * 1.5),
         )
@@ -2494,7 +2529,8 @@
       this.emit("blast", { x, y, r: radius });
     }
     enemyVelocity(e) {
-      if (e.underworldHoldUntil > this.time) return 0;
+      if (e.underworldHoldUntil > this.time || e.krakenHoldUntil > this.time)
+        return 0;
       if (e.timeRewindUntil > this.time) return -(e.rewindSpeed || 70);
       return e.stunUntil > this.time
         ? 0
@@ -2502,7 +2538,7 @@
     }
     launch(t, e, s, mult = 1) {
       if (this.shots.length >= 650) return;
-      const duration =
+      let duration =
         t.kind === "mortar"
           ? 0.75 + dist(t, e) / 900
           : t.kind === "cannon"
@@ -2516,12 +2552,17 @@
         target = t.kind === "mortar" || t.kind === "cannon" ? future : e;
       const offset =
         t.kind === "drone"
-          ? droneOffset(
-              this.time,
-              t.level,
-              (t.launched || 0) % (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1),
-            )
+          ? (() => {
+              const p = this.dronePosition(
+                t,
+                (t.launched || 0) % (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1),
+              );
+              return { x: p.x - t.x, y: p.y - t.y };
+            })()
           : { x: 0, y: 0 };
+      if (t.kind === "drone")
+        duration =
+          0.12 + Math.hypot(t.x + offset.x - e.x, t.y + offset.y - e.y) / 2000;
       t.launched = (t.launched || 0) + 1;
       this.shots.push({
         id: ++this.serial,
@@ -2749,7 +2790,7 @@
       t.recoilUntil = this.time + 0.07;
       if (t.kind === "reaper") {
         t.swingStartAt = this.time;
-        t.swingAt = this.time + 0.18;
+        t.swingAt = this.time + 0.24;
         t.swingDamage = s.damage;
         return;
       }
@@ -3246,14 +3287,15 @@
               lane: t.reapSite.lane,
               progress: t.reapSite.progress,
               start: this.time,
-              openAt: this.time + 0.65,
+              openAt: this.time + 0.3,
               until: this.time + 9,
               half: CELL * 2.3,
               damage: s.damage * 0.4,
               grabs: [],
             });
           t.reapCutAt = 0;
-          t.reapVisualUntil = this.time + 0.7;
+          t.reaperImpactAt = this.time;
+          t.reapVisualUntil = this.time + 0.9;
           t.swingStartAt = this.time;
           t.swingAt = 0;
         }
@@ -3267,6 +3309,7 @@
           const angle = Math.atan2(e.y - t.y, e.x - t.x) - t.angle;
           if (Math.cos(angle) > Math.cos(1.1))
             this.hit(e, t.swingDamage, t.owner, s.pierce, t);
+          t.reaperImpactAt = this.time;
         }
       }
     }
@@ -4062,6 +4105,11 @@
           d.trait === "oil")
       )
         return { ok: false, reason: "No target in this tower's range." };
+      if (
+        t.kind === "corsair" &&
+        this.towers.filter((q) => q.kraken?.until > this.time).length >= 6
+      )
+        return { ok: false, reason: "Kraken summon limit reached." };
       if (t.kind === "warden" && this.airstrikeFor(id))
         return {
           ok: false,
@@ -4097,12 +4145,24 @@
         t.activeUntil = 0;
         t.swingAt = 0;
         t.reapStartAt = this.time;
-        t.reapCutAt = this.time + 0.5;
-        t.reapVisualUntil = this.time + 1.2;
+        t.reapCutAt = this.time + 1.15;
+        t.reapVisualUntil = this.time + 2.1;
         t.reapRadius = CELL * 3.5;
         t.reapSite = { lane: e.lane, progress: e.progress };
         t.lifeThreads = [];
         t.fireAt = t.reapCutAt + 0.35;
+      } else if (t.kind === "corsair") {
+        t.activeUntil = 0;
+        t.kraken = {
+          lane: e.lane,
+          progress: e.progress,
+          start: this.time,
+          until: this.time + 9,
+          slamAt: this.time + 0.8,
+          slams: 0,
+          grabs: [],
+          bursts: [],
+        };
       } else if (t.kind === "warden") {
         t.activeUntil = 0;
         this.airstrikes.push({
@@ -4303,7 +4363,7 @@
         for (let i = 0; i < (d.family === "burst" ? 3 : 1); i++)
           this.fireSpecial(t, boosted, targets);
       }
-      if (!["warden", "magician", "reaper"].includes(t.kind))
+      if (!["warden", "magician", "reaper", "corsair"].includes(t.kind))
         this.emit("signature", {
           x: t.x,
           y: t.y,
@@ -4437,6 +4497,9 @@
       }
     }
     fire(t) {
+      if (t.kind === "boxer") return this.fireBoxer(t);
+      if (t.kind === "corsair") return this.fireCorsair(t);
+      if (t.kind === "echo-forge") return this.fireEcho(t);
       if (t.kind === "mirror") return this.fireMirror(t);
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
@@ -4505,6 +4568,7 @@
     ability(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (this.phase !== "playing")
         return { ok: false, reason: "Abilities are used during a wave." };
+      if (this.droneOrderFor(id)) return this.deployDrones(id);
       if (!this.canControl(id, t))
         return { ok: false, reason: "Select one of your towers." };
       if (t.drillJourney)
@@ -4532,6 +4596,13 @@
           reason:
             "Ability ready in " + Math.ceil(t.abilityReady - this.time) + "s.",
         };
+      if (t.kind === "drone" && t.droneMission)
+        return {
+          ok: false,
+          reason: "Aircraft must return before redeployment.",
+        };
+      if (t.kind === "drone") return this.beginDroneOrder(id, t);
+      if (t.kind === "corsair") return this.signatureAbility(id, t);
       if (t.kind === "farm" && t.lastHarvest === this.wave)
         return { ok: false, reason: "Already harvested this wave." };
       if (DEF[t.kind].trait) return this.signatureAbility(id, t);
@@ -4864,7 +4935,8 @@
       if (e.poisonUntil > this.time)
         this.hit(e, e.poison * dt, e.poisonOwner, true);
       if (e.dead) return;
-      if (e.underworldHoldUntil > this.time) return;
+      if (e.underworldHoldUntil > this.time || e.krakenHoldUntil > this.time)
+        return;
       if (e.timeRewindUntil > this.time) {
         e.progress = Math.max(0, e.progress - (e.rewindSpeed || 70) * dt);
         const p = position(this.arena, e.lane, e.progress);
@@ -4950,12 +5022,21 @@
     }
     finishWave() {
       this.airstrikes = [];
+      this.droneOrders = [];
       for (const t of this.towers) {
         t.streaming = false;
         t.swingAt = 0;
         t.reapCutAt = 0;
         t.snipeLock = null;
         t.mirrorBeam = null;
+        t.boxerStrike = null;
+        t.flurryLeft = 0;
+        t.waterStrike = null;
+        if (t.echoRecords) t.echoRecords = [];
+        if (t.kraken) {
+          t.kraken.until = Math.min(t.kraken.until, this.time + 0.8);
+          t.kraken.grabs = [];
+        }
       }
       const bonus =
         Math.round((85 + this.wave * 9) * MODES[this.mode].income) *
@@ -5010,6 +5091,8 @@
         (p) => p.until > this.time,
       );
       for (const t of this.towers) {
+        if (t.kraken && t.kraken.until <= this.time) t.kraken = null;
+        if (t.kind === "drone") this.updateDrone(t);
         if (t.kind === "driller") this.updateDriller(t);
         if (t.kind === "reaper" && this.phase === "playing")
           this.updateReaper(t);
@@ -5058,6 +5141,9 @@
         if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "mirror") this.updateMirror(t);
+        if (t.kind === "boxer") this.updateBoxer(t);
+        if (t.kind === "corsair") this.updateCorsair(t);
+        if (t.kind === "echo-forge") this.updateEcho(t);
         if (t.kind === "ranger" && t.stunUntil <= this.time)
           this.updateRanger(t);
         if (DEF[t.kind].trait === "clock" && t.stunUntil <= this.time)
@@ -5346,6 +5432,7 @@
             Number.isFinite(t.y) &&
             t.level >= 1 &&
             t.level <= (DEF[t.kind].maxLevel || 6) &&
+            SPECIALISTS.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 9 &&
@@ -5393,6 +5480,16 @@
                 Number.isInteger(p.r) &&
                 Number.isFinite(p.start) &&
                 Number.isFinite(p.until),
+            ))) ||
+        (d.droneOrders !== undefined &&
+          (!Array.isArray(d.droneOrders) ||
+            d.droneOrders.length > 2 ||
+            !d.droneOrders.every(
+              (o) =>
+                o &&
+                Number.isInteger(o.c) &&
+                Number.isInteger(o.r) &&
+                Number.isInteger(o.owner),
             ))) ||
         (d.airstrikes !== undefined &&
           (!Array.isArray(d.airstrikes) ||
@@ -5562,6 +5659,23 @@
           );
           d.hp = Math.min(d.hp, d.maxHp);
         }
+      g.droneOrders = g.droneOrders.filter(
+        (o, i, orders) =>
+          o.owner >= 0 &&
+          o.owner < g.count &&
+          o.c >= 0 &&
+          o.r >= 0 &&
+          o.c < g.arena.cols &&
+          o.r < g.arena.rows &&
+          orders.findIndex((q) => q.owner === o.owner) === i &&
+          g.towers.some(
+            (t) =>
+              t.id === o.sourceId &&
+              t.kind === "drone" &&
+              !t.droneMission &&
+              g.canControl(o.owner, t),
+          ),
+      );
       g.airstrikes.forEach((a) => {
         a.inputX = 0;
         a.inputY = 0;
@@ -5604,6 +5718,7 @@
     wavePlan,
     freshProfile,
   };
+  SPECIALISTS.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

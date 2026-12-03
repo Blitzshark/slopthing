@@ -238,6 +238,11 @@ test("all tower abilities require late upgrades and waves, have effects and resp
     };
     const result = g.ability(0, t);
     assert.equal(result.ok, true, def.id);
+    if (def.id === "drone") {
+      assert.ok(g.droneOrderFor(0));
+      assert.equal(g.ability(0, t).ok, true);
+      assert.ok(t.droneMission);
+    }
     assert.ok(t.abilityReady > g.time);
     assert.equal(g.ability(0, t).ok, false);
     assert.ok(g.events.some((e) => e.type === "ability"));
@@ -248,8 +253,7 @@ test("all tower abilities require late upgrades and waves, have effects and resp
     if (def.id === "cannon" || def.id === "mortar")
       assert.ok(g.shots.length > before.shots);
     if (def.id === "freezer") assert.ok(e.stunUntil > g.time);
-    if (["sniper", "drone", "prism"].includes(def.id))
-      assert.ok(e.hp < before.hp);
+    if (["sniper", "prism"].includes(def.id)) assert.ok(e.hp < before.hp);
   }
 });
 test("leaks damage the base and splitters create bounded child enemies", () => {

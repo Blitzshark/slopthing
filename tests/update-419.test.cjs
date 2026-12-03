@@ -80,14 +80,14 @@ test("Hydra has distinct finite idle motion for every head and distinct feeding 
     poses.every((p) => Number.isFinite(p.mouthX) && Number.isFinite(p.angle)),
   );
 });
-test("feeding swallows many enemies, heals exactly two HP per credited meal and prevents breathing during digestion", () => {
+test("feeding swallows many enemies without healing the base and prevents breathing during digestion", () => {
   const { g, t } = setup();
   for (let i = 0; i < 30; i++) enemy(g, "armored", (4 + i * 0.035) * C);
   assert.ok(g.ability(0, t).ok);
   assert.equal(t.abilityReady, 70);
   update(g, t, 8.1);
   assert.ok(t.hydraMealCount >= 15);
-  assert.equal(g.baseHp, 20 + t.hydraMealCount * 2);
+  assert.equal(g.baseHp, 20);
   assert.ok(t.hydraFeed.grabs.length <= 24);
   assert.ok(t.hydraDigestUntil > g.time);
   const hp = g.enemies.filter((e) => !e.dead).map((e) => e.hp);
@@ -103,7 +103,7 @@ test("feeding swallows many enemies, heals exactly two HP per credited meal and 
   g.fireHydra(t);
   assert.ok(t.hydraHeads.some((h) => h.until > g.time));
 });
-test("only actual swallowing heals the base; another tower killing a grabbed target grants no meal", () => {
+test("another tower killing a grabbed target grants no meal; swallowing no longer heals the base", () => {
   const { g, t } = setup(),
     e = enemy(g);
   g.baseHp = 99;
@@ -119,7 +119,7 @@ test("only actual swallowing heals the base; another tower killing a grabbed tar
   g.updateHydra(t, DT);
   update(g, t, 1.5);
   assert.equal(second.dead, true);
-  assert.equal(g.baseHp, 100);
+  assert.equal(g.baseHp, 99);
   assert.equal(t.hydraMealCount, 1);
 });
 test("elites resist swallowing and range remains bounded; no boss is dragged or turned into free base health", () => {
@@ -188,7 +188,7 @@ test("Hydra feed state, mouth-carried enemies and digestion restore exactly, inc
   corrupt.data.towers[0].hydraFeed.grabs[0].head = 4;
   assert.equal(Game.restore(corrupt), null);
 });
-test("Mirror holds a live beam through kills and empty gaps, reacquires without warmup, and overheats on schedule", () => {
+test("Mirror pauses its beam in empty gaps, reacquires without warmup, and overheats only while firing", () => {
   const { g, t } = setup("mirror", 3),
     e = enemy(g, "armored", 12 * C);
   t.fireAt = 0;
@@ -208,7 +208,8 @@ test("Mirror holds a live beam through kills and empty gaps, reacquires without 
   assert.equal(b.start, start);
   assert.equal(b.target, null);
   assert.ok(Number.isFinite(b.aimX));
-  assert.ok(t.mirrorHeat > 1);
+  assert.equal(b.idle, true);
+  assert.equal(t.mirrorHeat, 0);
   const next = enemy(g, "armored", 12.1 * C),
     hp = next.hp;
   g.updateMirror(t);
@@ -250,7 +251,7 @@ test("Military Base keeps its persistent tower ID and a late E boost preserves s
     a.altitude = (a.launchAltitude * 0.7) / 9;
     const altitude = a.altitude;
     assert.ok(g.boostAirstrike(0));
-    assert.ok(a.flightLeft >= 4.5);
+    assert.ok(a.flightLeft >= 6.5);
     for (let i = 0; i < 60 * speed * 2; i++) {
       g.time += DT;
       g.updateAirstrikes(DT);
@@ -261,6 +262,11 @@ test("Military Base keeps its persistent tower ID and a late E boost preserves s
     const left = a.flightLeft;
     g.boostAirstrike(0);
     assert.equal(a.flightLeft, left);
+    for (let i = 0; i < 60 * speed * 2; i++) {
+      g.time += DT;
+      g.updateAirstrikes(DT);
+    }
+    assert.equal(g.airstrikes.length, 1);
     for (let i = 0; i < 60 * speed * 2; i++) {
       g.time += DT;
       g.updateAirstrikes(DT);

@@ -547,6 +547,8 @@
           box(g, -3, 12, 6, 5, "#e7bf76", 1);
         }
       }
+    } else if (root.GridCurios.ids.includes(d.id)) {
+      root.GridCurioArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "hydra") {
       root.GridHydraArt.tower(g, d, level, angle, time, state);
     } else if (["mimic", "boxer"].includes(d.id)) {

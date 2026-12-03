@@ -3017,10 +3017,10 @@ h1 {
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>20 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
+        <footer>25 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.19 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.20 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3324,7 +3324,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.19</span>
+        <span class="version">GRID DEFENSE · 4.20</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -4705,8 +4705,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     abilityWave: 12,
     cooldown: 70,
     abilityText:
-      "All three heads snatch and swallow enemies for eight seconds. Every enemy swallowed restores 2 base HP. Elites resist swallowing. Digestion disables Hydra for six seconds.",
-    desc: "Three independently moving heads breathe fire and poison in sustained bursts, then recover. At mastery, the heads feed on enemies to repair the base.",
+      "All three heads snatch and swallow enemies for eight seconds. Elites resist swallowing. Digestion disables Hydra for six seconds.",
+    desc: "Three independently moving heads breathe fire and poison in sustained bursts, then recover. At mastery, the heads swallow groups of enemies.",
     upgrades: [
       {
         name: "Broodling",
@@ -4730,7 +4730,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       },
       {
         name: "World Eater",
-        note: "Unlocks Feeding Frenzy at wave 12. Swallowing an enemy restores 2 base HP, followed by six seconds of digestion.",
+        note: "Unlocks Feeding Frenzy at wave 12. Three heads swallow nearby enemies, followed by six seconds of digestion.",
       },
     ],
   };
@@ -4925,7 +4925,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                 feed.swallowed++;
                 t.hydraMealCount = (t.hydraMealCount || 0) + 1;
                 t.lastHydraMealAt = this.time;
-                this.baseHp = Math.min(this.baseMax, this.baseHp + 2);
               }
               if (!grab.heavy) e.hydraHeldUntil = this.time;
             } else if (!grab.heavy) {
@@ -5057,6 +5056,802 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   const result = { definition, install, headPose, enemyPose, validState };
   if (typeof module !== "undefined" && module.exports) module.exports = result;
   root.GridHydra = result;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const C = 48,
+    TAU = Math.PI * 2;
+  const tier = (names, notes) =>
+    names.map((name, i) => ({ name, note: notes[i] }));
+  const definitions = [
+    {
+      id: "pinball",
+      name: "Pinball",
+      tag: "ACCELERATING RICOCHETS",
+      family: "pinball",
+      rarity: "rare",
+      price: 360,
+      unlock: 140,
+      damage: 23,
+      rate: 2.2,
+      range: 3.3,
+      air: true,
+      color: "#edba7e",
+      activeAbility: false,
+      passiveText: "PASSIVE · MULTIBALL FROM LEVEL 3",
+      desc: "Steel balls bounce between enemies, gaining speed and 25% damage per contact. From level 3, every fourth launch releases three balls. No active ability.",
+      upgrades: tier(
+        [
+          "Coin Slot",
+          "Spring Loader",
+          "Multiball",
+          "Steel Bumpers",
+          "Fast Table",
+          "Jackpot",
+        ],
+        [
+          "Launches a physical ball that can strike three different enemies.",
+          "Harder shots with an additional ricochet.",
+          "Every fourth launch releases three balls. Reveals hidden enemies.",
+          "Armor-piercing steel and five contacts per ball.",
+          "Stronger springs and six accelerating contacts.",
+          "Seven contacts per ball; every third launch is Multiball.",
+        ],
+      ),
+    },
+    {
+      id: "stitchwitch",
+      name: "Stitchwitch",
+      tag: "SEWN TRIPWIRES",
+      family: "stitchwitch",
+      rarity: "epic",
+      price: 440,
+      unlock: 190,
+      damage: 33,
+      rate: 2.6,
+      range: 3.4,
+      air: false,
+      color: "#d3a6bb",
+      activeAbility: true,
+      ability: "Seam Ripper",
+      abilityLevel: 5,
+      abilityWave: 8,
+      cooldown: 38,
+      abilityText:
+        "Unzips every laid stitch into a heavy cutting wave. Each enemy can be struck at most twice. Requires a laid stitch.",
+      desc: "A sewing machine lays cutting thread across the road. Each stitch damages and briefly slows enemies crossing it. Seam Ripper tears the laid network apart.",
+      upgrades: tier(
+        [
+          "Treadle",
+          "Silver Thread",
+          "Double Hem",
+          "Steel Needle",
+          "Seam Ripper",
+          "Grand Tapestry",
+        ],
+        [
+          "Four road stitches, each lasting seven seconds. Enemies can cross each only once.",
+          "Sharper thread and hidden detection.",
+          "Six simultaneous stitches and longer thread life.",
+          "Armor-piercing thread and greater reach.",
+          "Unlocks Seam Ripper at wave 8: snaps the network into damaging cuts.",
+          "Eight stitches, stronger cuts and longer slowing effects.",
+        ],
+      ),
+    },
+    {
+      id: "puppeteer",
+      name: "Puppeteer",
+      tag: "TURN THE WAVE",
+      family: "puppeteer",
+      rarity: "mythic",
+      price: 780,
+      unlock: 310,
+      damage: 27,
+      rate: 3.1,
+      range: 3.5,
+      air: true,
+      color: "#bfa1c9",
+      activeAbility: true,
+      ability: "Curtain Call",
+      abilityLevel: 6,
+      abilityWave: 12,
+      cooldown: 55,
+      abilityText:
+        "Controls up to three normal enemies for six seconds. They fire at nearby enemies. Bosses and minibosses resist control and receive direct damage instead.",
+      desc: "Suspends an enemy on strings and makes it shoot its own wave. Bosses resist control. A controlled enemy cannot escape or be targeted by friendly towers.",
+      upgrades: tier(
+        [
+          "Travelling Stage",
+          "Painted Faces",
+          "Silver Strings",
+          "Double Act",
+          "Needle Volley",
+          "Curtain Call",
+        ],
+        [
+          "One puppet fires at nearby enemies for 3.5 seconds, then returns to the wave.",
+          "Stronger puppet needles and longer reach.",
+          "Hidden detection and four-second performances.",
+          "Two simultaneous puppets and armor-piercing needles.",
+          "Puppets fire faster and stay for 4.5 seconds.",
+          "Unlocks Curtain Call at wave 12: three puppets perform together for six seconds.",
+        ],
+      ),
+    },
+    {
+      id: "bubbleworks",
+      name: "Bubbleworks",
+      tag: "LIFT / DRIFT / POP",
+      family: "bubbleworks",
+      rarity: "epic",
+      price: 510,
+      unlock: 210,
+      damage: 38,
+      rate: 2.8,
+      range: 3.2,
+      air: true,
+      color: "#97d1cc",
+      activeAbility: true,
+      ability: "Foam Party",
+      abilityLevel: 5,
+      abilityWave: 8,
+      cooldown: 42,
+      abilityText:
+        "Encloses up to six nearby enemies in oversized bubbles. They drift backward, then burst in a staggered chain. Bosses resist lifting.",
+      desc: "Encloses an enemy in a floating bubble, drifts it back along the road and pops it against nearby enemies. Recently popped targets resist being lifted again.",
+      upgrades: tier(
+        [
+          "Soap Pump",
+          "Thick Film",
+          "Prismatic Soap",
+          "Double Wand",
+          "Foam Party",
+          "Burst Chamber",
+        ],
+        [
+          "One floating bubble; its burst damages nearby enemies.",
+          "Larger bursts and stronger soap pressure.",
+          "Hidden detection and increased backward drift.",
+          "Two simultaneous bubbles and armor-piercing bursts.",
+          "Unlocks Foam Party at wave 8: six staggered, oversized bubbles.",
+          "Three regular bubbles, wider bursts and longer drift.",
+        ],
+      ),
+    },
+    {
+      id: "wrecking-ball",
+      name: "Wrecking Ball",
+      tag: "PENDULUM IMPACT",
+      family: "wrecking-ball",
+      rarity: "legendary",
+      price: 680,
+      unlock: 270,
+      damage: 80,
+      rate: 2.9,
+      range: 2.9,
+      air: false,
+      color: "#dfb36b",
+      activeAbility: true,
+      ability: "Demolition Sweep",
+      abilityLevel: 6,
+      abilityWave: 12,
+      cooldown: 48,
+      abilityText:
+        "Swings a reinforced ball through a complete circle, striking each enemy once. Ordinary enemies are knocked back; bosses resist displacement.",
+      desc: "A crane sweeps a chained steel ball through enemies. It builds momentum while idle for a heavier opening hit. Its collision follows the actual moving ball.",
+      upgrades: tier(
+        [
+          "Yard Crane",
+          "Long Chain",
+          "Counterweight",
+          "Reinforced Boom",
+          "Heavy Pendulum",
+          "Demolition Sweep",
+        ],
+        [
+          "A physical sweep hits every enemy touched by the ball once.",
+          "Longer chain and stronger impacts.",
+          "Idle momentum adds up to 70% extra opening damage.",
+          "Hidden detection and armor-piercing impacts.",
+          "Quicker swings, a larger ball and heavier impacts.",
+          "Unlocks Demolition Sweep at wave 12: a full circle with ordinary-enemy knockback.",
+        ],
+      ),
+    },
+  ].map((d) => ({
+    variant: 0,
+    base: "tdPlate",
+    gun: "tdScout",
+    passive: false,
+    ability: "Multiball",
+    abilityLevel: 5,
+    abilityWave: 8,
+    cooldown: 30,
+    ...d,
+  }));
+  const ids = definitions.map((d) => d.id);
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  function swingPose(t, time) {
+    const s = t.swing;
+    if (!s) return { x: t.x + 24, y: t.y + 5, angle: 0, f: 0 };
+    const f = clamp((time - s.start) / (s.end - s.start), 0, 1),
+      ease = f * f * (3 - 2 * f),
+      angle = s.angle + (ease - 0.5) * s.arc;
+    return {
+      x: t.x + Math.cos(angle) * s.reach,
+      y: t.y + Math.sin(angle) * s.reach,
+      angle,
+      f,
+    };
+  }
+  function bubbleLift(e, time) {
+    const f = clamp(
+      (time - e.bubbleStart) / (e.bubbleUntil - e.bubbleStart),
+      0,
+      1,
+    );
+    return Math.sin(f * Math.PI) * 34 + Math.sin(f * Math.PI * 5) * 2;
+  }
+  function segmentDistance(p, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      f = clamp(
+        ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1),
+        0,
+        1,
+      );
+    return Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f);
+  }
+  function install(Game, api) {
+    const { dist, position } = api;
+    Object.assign(Game.prototype, {
+      clearCurio(t) {
+        t.balls = [];
+        t.stitches = [];
+        t.dolls = [];
+        t.bubbles = [];
+        t.swing = null;
+      },
+      fireCurio(t) {
+        if (t.stunUntil > this.time || t.disabledUntil > this.time) return;
+        const s = this.stats(t),
+          targets = this.targets(t, s),
+          e = targets[0];
+        t.fireAt = this.time + Math.max(0.35, s.rate);
+        if (!e) return;
+        t.target = e.id;
+        t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+        t.curioShotAt = this.time;
+        if (t.kind === "pinball") {
+          t.balls ??= [];
+          t.launches = (t.launches || 0) + 1;
+          const multi =
+            t.level >= 3 && t.launches % (t.level >= 6 ? 3 : 4) === 0;
+          for (let i = 0; i < (multi ? 3 : 1) && t.balls.length < 9; i++)
+            t.balls.push({
+              x: t.x,
+              y: t.y - 7,
+              px: t.x,
+              py: t.y - 7,
+              target: targets[i % targets.length].id,
+              born: this.time + i * 0.1,
+              until: this.time + 7,
+              speed: 280,
+              damage: s.damage,
+              maxHits: [0, 3, 4, 4, 5, 6, 7][t.level],
+              hitIds: [],
+              trail: [],
+              returning: false,
+            });
+          t.multiballAt = multi ? this.time : t.multiballAt;
+        } else if (t.kind === "stitchwitch") {
+          t.stitches ??= [];
+          const cap = t.level >= 6 ? 8 : t.level >= 3 ? 6 : 4;
+          const path = this.arena.paths[e.lane];
+          let progress = Math.min(path.total - C * 0.3, e.progress + C * 0.45);
+          for (
+            let i = 0;
+            i < cap &&
+            t.stitches.some(
+              (q) =>
+                q.lane === e.lane && Math.abs(q.progress - progress) < C * 0.55,
+            );
+            i++
+          )
+            progress = clamp(
+              progress + (i % 2 ? -1 : 1) * C * (0.7 + i * 0.25),
+              0,
+              path.total,
+            );
+          const at = position(this.arena, e.lane, progress);
+          if (dist(t, at) > s.range + C * 0.4) return;
+          if (t.stitches.length >= cap) t.stitches.shift();
+          t.stitches.push({
+            lane: e.lane,
+            progress,
+            x: at.x,
+            y: at.y,
+            angle: at.angle,
+            born: this.time,
+            ready: this.time + 0.35,
+            until: this.time + (t.level >= 3 ? 10 : 7),
+            hitIds: [],
+            damage: s.damage,
+          });
+        } else if (t.kind === "puppeteer") {
+          t.dolls ??= [];
+          const cap = t.level >= 4 ? 2 : 1;
+          const target = targets.find(
+            (q) =>
+              !q.miniboss &&
+              q.kind !== "boss" &&
+              !(q.controlImmuneUntil > this.time) &&
+              !(q.bubbleUntil > this.time),
+          );
+          if (target && t.dolls.filter((q) => q.until > this.time).length < cap)
+            this.makePuppet(
+              t,
+              target,
+              t.level >= 5 ? 4.5 : t.level >= 3 ? 4 : 3.5,
+            );
+          else {
+            this.hit(e, s.damage * 1.4, t.owner, s.pierce, t);
+            this.curioTrace(t, e, "needle");
+          }
+        } else if (t.kind === "bubbleworks") {
+          t.bubbles ??= [];
+          const cap = t.level >= 6 ? 3 : t.level >= 4 ? 2 : 1;
+          const target = targets.find(
+            (q) =>
+              !(q.bubbleUntil > this.time) &&
+              !(q.bubbleImmuneUntil > this.time) &&
+              !(q.hydraHeldUntil > this.time),
+          );
+          if (target && t.bubbles.length < cap)
+            this.makeBubble(t, target, false, 0);
+        } else if (t.kind === "wrecking-ball" && !t.swing)
+          this.beginWreck(t, e, false);
+      },
+      curioTrace(t, e, type, origin = t) {
+        t.curioTraces ??= [];
+        t.curioTraces.push({
+          x: e.x,
+          y: e.y,
+          fromX: origin.x,
+          fromY: origin.y,
+          start: this.time,
+          until: this.time + 0.25,
+          type,
+        });
+        t.curioTraces = t.curioTraces.slice(-12);
+      },
+      makePuppet(t, e, duration) {
+        if (
+          e.dead ||
+          e.kind === "boss" ||
+          e.miniboss ||
+          e.puppetUntil > this.time
+        )
+          return false;
+        t.dolls ??= [];
+        if (t.dolls.filter((q) => q.until > this.time).length >= 3)
+          return false;
+        e.puppetStart = this.time;
+        e.puppetUntil = this.time + duration;
+        e.puppetSource = t.id;
+        e.controlImmuneUntil = e.puppetUntil + 5;
+        e.silencedUntil = Math.max(e.silencedUntil || 0, e.puppetUntil);
+        e.warnUntil = e.attackWarnUntil = e.skillWarnUntil = 0;
+        t.dolls.push({
+          id: e.id,
+          start: this.time,
+          until: e.puppetUntil,
+          fireAt: this.time + 0.3,
+        });
+        this.curioTrace(t, e, "string");
+        return true;
+      },
+      makeBubble(t, e, party, index = 0) {
+        if (e.dead || e.bubbleUntil > this.time) return false;
+        const s = this.stats(t);
+        if (e.kind === "boss" || e.miniboss) {
+          this.hit(e, s.damage * (party ? 2 : 1), t.owner, s.pierce, t);
+          this.slowEnemy(e, 0.7, 1.4);
+          this.curioTrace(t, e, "suds");
+          e.bubbleImmuneUntil = this.time + 1;
+          return true;
+        }
+        t.bubbles ??= [];
+        if (t.bubbles.length >= 9) return false;
+        const duration = 2 + (party ? index * 0.16 : 0);
+        e.bubbleStart = this.time;
+        e.bubbleUntil = this.time + duration;
+        e.bubbleSource = t.id;
+        e.bubbleFrom = e.progress;
+        e.bubbleTo = Math.max(0, e.progress - C * (t.level >= 3 ? 1.3 : 0.8));
+        e.bubbleImmuneUntil = e.bubbleUntil + 3;
+        e.silencedUntil = Math.max(e.silencedUntil || 0, e.bubbleUntil);
+        e.warnUntil = e.attackWarnUntil = e.skillWarnUntil = 0;
+        t.bubbles.push({
+          id: e.id,
+          start: this.time,
+          until: e.bubbleUntil,
+          damage: s.damage * (party ? 1.8 : 1),
+          party,
+        });
+        return true;
+      },
+      beginWreck(t, e, full) {
+        const s = this.stats(t),
+          angle = Math.atan2(e.y - t.y, e.x - t.x),
+          momentum =
+            t.level >= 3
+              ? clamp((this.time - (t.lastSwingAt ?? this.time - 3)) / 3, 0, 1)
+              : 0;
+        t.swing = {
+          start: this.time,
+          end: this.time + (full ? 2 : t.level >= 5 ? 0.9 : 1.15),
+          angle,
+          arc: full ? TAU : 2.6,
+          reach: clamp(dist(t, e), C, s.range),
+          damage: s.damage * (full ? 3 : 1 + momentum * 0.7),
+          full,
+          hitIds: [],
+        };
+        const p = swingPose(t, this.time);
+        t.swing.px = p.x;
+        t.swing.py = p.y;
+        t.lastSwingAt = this.time;
+        t.fireAt = Math.max(t.fireAt, t.swing.end + 0.1);
+      },
+      curioAbility(t) {
+        const s = this.stats(t),
+          d = definitions.find((d) => d.id === t.kind),
+          targets = this.targets(t, s);
+        if (t.kind === "stitchwitch") {
+          const stitches = (t.stitches || []).filter(
+            (q) => q.ready <= this.time && q.until > this.time,
+          );
+          if (!stitches.length)
+            return { ok: false, reason: "No stitches laid yet." };
+          const counts = new Map();
+          for (const q of stitches)
+            for (const e of this.enemies)
+              if (
+                this.visibleTo(e, s) &&
+                e.lane === q.lane &&
+                Math.abs(e.progress - q.progress) < C * 1.1 &&
+                (counts.get(e.id) || 0) < 2
+              ) {
+                counts.set(e.id, (counts.get(e.id) || 0) + 1);
+                this.hit(e, s.damage * 3.5, t.owner, true, t);
+              }
+          t.ripped = stitches.map((q) => ({
+            ...q,
+            start: this.time,
+            until: this.time + 0.8,
+          }));
+          t.stitches = [];
+        } else if (t.kind === "puppeteer") {
+          const normals = targets.filter(
+            (e) =>
+              !e.miniboss &&
+              e.kind !== "boss" &&
+              !(e.controlImmuneUntil > this.time) &&
+              !(e.bubbleUntil > this.time),
+          );
+          if (!normals.length && !targets.length)
+            return { ok: false, reason: "No enemy within stage reach." };
+          for (const doll of t.dolls || []) {
+            doll.until = this.time;
+            const e = this.enemies.find((e) => e.id === doll.id);
+            if (e) e.puppetUntil = this.time;
+          }
+          t.dolls = [];
+          for (const e of normals.slice(0, 3)) this.makePuppet(t, e, 6);
+          for (const e of targets
+            .filter((e) => e.kind === "boss" || e.miniboss)
+            .slice(0, 3)) {
+            this.hit(e, s.damage * 4, t.owner, true, t);
+            this.curioTrace(t, e, "needle");
+          }
+          t.curtainAt = this.time;
+        } else if (t.kind === "bubbleworks") {
+          const pool = targets.filter(
+            (e) =>
+              !(e.bubbleUntil > this.time) &&
+              !(e.bubbleImmuneUntil > this.time) &&
+              !(e.hydraHeldUntil > this.time),
+          );
+          if (!pool.length)
+            return { ok: false, reason: "No enemy ready to be enclosed." };
+          pool
+            .slice(0, Math.max(0, 9 - (t.bubbles?.length || 0)))
+            .slice(0, 6)
+            .forEach((e, i) => this.makeBubble(t, e, true, i));
+          t.partyAt = this.time;
+        } else if (t.kind === "wrecking-ball") {
+          if (!targets.length)
+            return { ok: false, reason: "No enemy within chain reach." };
+          this.beginWreck(t, targets[0], true);
+        } else
+          return { ok: false, reason: "This tower has no active ability." };
+        t.abilityReady = this.time + d.cooldown;
+        this.emit("ability", { x: t.x, y: t.y, kind: t.kind });
+        return { ok: true };
+      },
+      updateCurioEnemy(e, dt) {
+        if (e.puppetUntil > this.time) {
+          const t = this.towers.find((t) => t.id === e.puppetSource);
+          if (t && t.stunUntil <= this.time) return true;
+          e.puppetUntil = this.time;
+        }
+        if (e.bubbleUntil > this.time) {
+          if (!this.towers.some((t) => t.id === e.bubbleSource)) {
+            e.bubbleUntil = this.time;
+            return false;
+          }
+          const f = clamp(
+            (this.time - e.bubbleStart) / (e.bubbleUntil - e.bubbleStart),
+            0,
+            1,
+          );
+          e.progress =
+            e.bubbleFrom + (e.bubbleTo - e.bubbleFrom) * (f * f * (3 - 2 * f));
+          const at = position(this.arena, e.lane, e.progress);
+          Object.assign(e, at);
+          return true;
+        }
+        return false;
+      },
+      updateCurio(t, dt) {
+        const s = this.stats(t),
+          stopped = t.stunUntil > this.time || t.disabledUntil > this.time;
+        t.curioTraces = (t.curioTraces || []).filter(
+          (q) => q.until > this.time,
+        );
+        t.ripped = (t.ripped || []).filter((q) => q.until > this.time);
+        t.popEffects = (t.popEffects || []).filter((q) => q.until > this.time);
+        if (t.kind === "pinball") {
+          for (const b of t.balls || []) {
+            if (this.time < b.born || b.until <= this.time) continue;
+            let e = this.enemies.find(
+              (e) =>
+                e.id === b.target &&
+                this.visibleTo(e, s) &&
+                dist(t, e) < s.range * 1.4,
+            );
+            if (!e && !b.returning) {
+              e = this.targets(t, { ...s, range: s.range * 1.4 })
+                .filter((e) => !b.hitIds.includes(e.id))
+                .sort((a, c) => dist(a, b) - dist(c, b))[0];
+              b.target = e?.id || null;
+              if (!e) b.returning = true;
+            }
+            const aim = e || t,
+              distance = dist(b, aim),
+              travel = b.speed * dt;
+            b.px = b.x;
+            b.py = b.y;
+            b.x += (aim.x - b.x) * Math.min(1, travel / (distance || 1));
+            b.y += (aim.y - b.y) * Math.min(1, travel / (distance || 1));
+            b.trail.push({ x: b.x, y: b.y });
+            if (b.trail.length > 8) b.trail.shift();
+            if (dist(b, aim) < (b.returning ? 8 : 15)) {
+              if (b.returning) {
+                b.until = this.time;
+                continue;
+              }
+              this.hit(e, b.damage, t.owner, s.pierce, t);
+              b.hitIds.push(e.id);
+              b.bounceAt = this.time;
+              b.damage *= 1.25;
+              b.speed = Math.min(700, b.speed + 65);
+              const next = this.targets(t, { ...s, range: s.range * 1.4 })
+                .filter((q) => !b.hitIds.includes(q.id) && dist(q, e) < C * 2.7)
+                .sort((a, c) => dist(a, b) - dist(c, b))[0];
+              b.returning = b.hitIds.length >= b.maxHits || !next;
+              b.target = b.returning ? null : next.id;
+            }
+          }
+          t.balls = (t.balls || []).filter((b) => b.until > this.time);
+        } else if (t.kind === "stitchwitch") {
+          t.stitches = (t.stitches || []).filter((q) => q.until > this.time);
+          if (!stopped)
+            for (const q of t.stitches) {
+              if (q.ready > this.time) continue;
+              for (const e of this.enemies)
+                if (
+                  this.visibleTo(e, s) &&
+                  e.lane === q.lane &&
+                  Math.abs(e.progress - q.progress) < C * 0.35 &&
+                  !q.hitIds.includes(e.id) &&
+                  q.hitIds.length < 125
+                ) {
+                  q.hitIds.push(e.id);
+                  q.hitAt = this.time;
+                  this.hit(e, q.damage, t.owner, s.pierce, t);
+                  if (!e.dead)
+                    this.slowEnemy(e, 0.65, t.level >= 6 ? 1.5 : 0.8);
+                }
+            }
+        } else if (t.kind === "puppeteer") {
+          t.dolls = (t.dolls || []).filter(
+            (q) =>
+              q.until > this.time &&
+              this.enemies.some(
+                (e) => e.id === q.id && !e.dead && e.puppetUntil > this.time,
+              ),
+          );
+          if (!stopped)
+            for (const q of t.dolls) {
+              const puppet = this.enemies.find((e) => e.id === q.id);
+              if (q.fireAt > this.time) continue;
+              const e = this.targets(
+                { ...t, x: puppet.x, y: puppet.y },
+                { ...s, range: C * 2.8 },
+              )[0];
+              if (e) {
+                this.hit(e, s.damage, t.owner, s.pierce, t);
+                this.curioTrace(t, e, "needle", puppet);
+              }
+              q.fireAt = this.time + (t.level >= 5 ? 0.38 : 0.6);
+            }
+        } else if (t.kind === "bubbleworks") {
+          const keep = [];
+          for (const q of t.bubbles || []) {
+            const e = this.enemies.find((e) => e.id === q.id && !e.dead);
+            if (!e) continue;
+            if (q.until > this.time) {
+              keep.push(q);
+              continue;
+            }
+            e.bubbleUntil = this.time;
+            t.popEffects.push({
+              x: e.x,
+              y: e.y,
+              start: this.time,
+              until: this.time + 0.55,
+              party: q.party,
+            });
+            for (const target of this.enemies)
+              if (
+                this.visibleTo(target, s) &&
+                dist(target, e) < C * (t.level >= 6 ? 1.25 : 0.85)
+              )
+                this.hit(
+                  target,
+                  q.damage * (target === e ? 1 : 0.55),
+                  t.owner,
+                  s.pierce,
+                  t,
+                );
+          }
+          t.bubbles = keep;
+        } else if (t.kind === "wrecking-ball" && t.swing) {
+          const swing = t.swing,
+            at = swingPose(t, this.time);
+          if (!stopped)
+            for (const e of this.enemies)
+              if (
+                this.visibleTo(e, s) &&
+                !swing.hitIds.includes(e.id) &&
+                segmentDistance(e, { x: swing.px, y: swing.py }, at) <
+                  (t.level >= 5 ? 31 : 25)
+              ) {
+                swing.hitIds.push(e.id);
+                swing.hitAt = this.time;
+                this.hit(e, swing.damage, t.owner, s.pierce, t);
+                if (!e.dead && swing.full && !e.miniboss && e.kind !== "boss") {
+                  e.progress = Math.max(0, e.progress - C * 1.2);
+                  Object.assign(e, position(this.arena, e.lane, e.progress));
+                  e.px = e.x;
+                  e.py = e.y;
+                  this.slowEnemy(e, 0.65, 0.7);
+                }
+              }
+          swing.px = at.x;
+          swing.py = at.y;
+          if (this.time >= swing.end) t.swing = null;
+        }
+      },
+    });
+  }
+  function validState(t) {
+    const finite = (v, keys) => v && keys.every((k) => Number.isFinite(v[k]));
+    const bounded = (key, n, check) =>
+      t[key] === undefined ||
+      (Array.isArray(t[key]) && t[key].length <= n && t[key].every(check));
+    const idList = (list) =>
+      Array.isArray(list) &&
+      list.length <= 125 &&
+      list.every((id) => typeof id === "string" && id.length < 64);
+    return (
+      bounded(
+        "balls",
+        9,
+        (b) =>
+          finite(b, [
+            "x",
+            "y",
+            "px",
+            "py",
+            "born",
+            "until",
+            "speed",
+            "damage",
+            "maxHits",
+          ]) &&
+          idList(b.hitIds) &&
+          Array.isArray(b.trail) &&
+          b.trail.length <= 8 &&
+          b.trail.every((p) => finite(p, ["x", "y"])),
+      ) &&
+      bounded(
+        "stitches",
+        8,
+        (q) =>
+          finite(q, [
+            "lane",
+            "progress",
+            "x",
+            "y",
+            "angle",
+            "born",
+            "ready",
+            "until",
+            "damage",
+          ]) && idList(q.hitIds),
+      ) &&
+      bounded(
+        "dolls",
+        3,
+        (q) =>
+          typeof q.id === "string" && finite(q, ["start", "until", "fireAt"]),
+      ) &&
+      bounded(
+        "bubbles",
+        9,
+        (q) =>
+          typeof q.id === "string" && finite(q, ["start", "until", "damage"]),
+      ) &&
+      bounded("ripped", 8, (q) =>
+        finite(q, ["x", "y", "angle", "start", "until"]),
+      ) &&
+      bounded("popEffects", 9, (q) =>
+        finite(q, ["x", "y", "start", "until"]),
+      ) &&
+      bounded("curioTraces", 12, (q) =>
+        finite(q, ["x", "y", "fromX", "fromY", "start", "until"]),
+      ) &&
+      (!t.swing ||
+        (finite(t.swing, [
+          "start",
+          "end",
+          "angle",
+          "arc",
+          "reach",
+          "damage",
+          "px",
+          "py",
+        ]) &&
+          t.swing.end > t.swing.start &&
+          idList(t.swing.hitIds)))
+    );
+  }
+  const api = {
+    definitions,
+    ids,
+    install,
+    validState,
+    swingPose,
+    bubbleLift,
+    segmentDistance,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.GridCurios = api;
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -5462,9 +6257,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     typeof module !== "undefined" && module.exports
       ? require("./hydra.js")
       : root.GridHydra;
+  const CURIO =
+    typeof module !== "undefined" && module.exports
+      ? require("./curios.js")
+      : root.GridCurios;
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push(HYDRA.definition);
+  TOWERS.push(...CURIO.definitions);
   TOWERS.push({
     id: "mirror",
     name: "Mirror",
@@ -6198,6 +6998,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     mimic: 1,
     boxer: 2,
     hydra: 3,
+    pinball: 3,
+    stitchwitch: 2,
+    puppeteer: 3,
+    bubbleworks: 3,
+    "wrecking-ball": 4,
     mirror: 2,
     scout: 3,
     cannon: 4,
@@ -7054,6 +7859,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       const d = DEF[t.kind],
         next = t.level + 1;
       if (next > this.maxLevel(t)) return "Mastery complete.";
+      if (CURIO.ids.includes(t.kind)) return d.upgrades[next - 1].note;
       if (
         d.activeAbility === false &&
         !["sniper", "freezer"].includes(t.kind) &&
@@ -7400,6 +8206,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         s.slow = 0.65;
         s.pierce = level >= 3;
       }
+      if (CURIO.ids.includes(t.kind)) s.damage *= 0.72;
       if (t.kind === "boxer")
         s.damage = d.damage * (1 + (LEVELS[t.level].damage - 1) * 0.48);
       if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
@@ -7648,6 +8455,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     visibleTo(e, s) {
       return (
         !e.dead &&
+        !(e.puppetUntil > this.time) &&
         !(e.burrowUntil > this.time) &&
         (!e.air || s.air) &&
         (!e.hidden || s.hidden || e.revealedUntil > this.time)
@@ -7688,7 +8496,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (
         e.underworldHoldUntil > this.time ||
         e.krakenHoldUntil > this.time ||
-        e.hydraHeldUntil > this.time
+        e.hydraHeldUntil > this.time ||
+        e.puppetUntil > this.time ||
+        e.bubbleUntil > this.time
       )
         return 0;
       if (e.timeRewindUntil > this.time) return -(e.rewindSpeed || 70);
@@ -8890,8 +9700,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (!a) return false;
       if (!a.boosted) {
         a.boostAt = this.time;
-        const old = a.flightLeft || 0;
-        a.flightLeft = Math.max(old, 4.5);
+        a.boostElapsed = 0;
+        a.dive = false;
+        const old =
+          a.flightLeft ?? Math.max(0, (a.impactAt - this.time) / this.speed);
+        a.flightLeft = Math.max(old, 6.5);
         if (old > 0 && a.flightLeft > old)
           a.launchAltitude =
             ((a.launchAltitude || CELL * 16) * old) / a.flightLeft;
@@ -8910,14 +9723,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       dt = clamp(dt, 0, 0.05);
       for (const a of this.airstrikes) {
         const realDt = dt / this.speed;
+        if (a.boosted) a.boostElapsed = (a.boostElapsed || 0) + realDt;
         const boost = a.boosted
-          ? 1 +
-            0.8 *
-              clamp(
-                (this.time - (a.boostAt ?? a.start)) / (0.7 * this.speed),
-                0,
-                1,
-              )
+          ? 1 + 0.35 * clamp(a.boostElapsed / 1.4, 0, 1)
           : 1;
         a.boostFactor = boost;
         a.flightLeft ??= Math.max(0, (a.impactAt - this.time) / this.speed);
@@ -9704,7 +10512,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         beam.aimX = last.x + Math.cos(t.angle || 0) * CELL * 2;
         beam.aimY = last.y + Math.sin(t.angle || 0) * CELL * 2;
       }
-      const tip = e || { x: beam.aimX, y: beam.aimY };
+      beam.idle = !e;
+      if (!e) {
+        beam.until = Math.max(beam.hitAt + 0.2, this.time + 8);
+        t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
+        for (const m of nodes) m.mirrorLitUntil = this.time;
+        return;
+      }
+      const tip = e;
       beam.until = this.time + Math.max(0.2, 8 - (t.mirrorHeat || 0));
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
@@ -9744,6 +10559,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     fire(t) {
       if (t.disabledUntil > this.time) return;
+      if (CURIO.ids.includes(t.kind)) return this.fireCurio(t);
       if (t.kind === "hydra") return this.fireHydra(t);
       if (t.kind === "boxer") return this.fireBoxer(t);
 
@@ -9850,6 +10666,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         };
       if (t.disabledUntil > this.time)
         return { ok: false, reason: "Tower is cooling down." };
+      if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
       if (t.kind === "tesla") {
@@ -10200,6 +11017,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (e.poisonUntil > this.time)
         this.hit(e, e.poison * dt, e.poisonOwner, true);
       if (e.dead) return;
+      if (this.updateCurioEnemy(e, dt)) return;
       if (
         e.underworldHoldUntil > this.time ||
         e.krakenHoldUntil > this.time ||
@@ -10298,6 +11116,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.reapCutAt = 0;
         t.snipeLock = null;
         t.mirrorBeam = null;
+        if (CURIO.ids.includes(t.kind)) this.clearCurio(t);
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -10436,6 +11255,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "mirror") this.updateMirror(t, dt);
         if (t.kind === "hydra") this.updateHydra(t, dt);
+        if (CURIO.ids.includes(t.kind)) this.updateCurio(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -10732,6 +11552,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.level <= (DEF[t.kind].maxLevel || 6) &&
             SPECIALISTS.validState(t) &&
             HYDRA.validState(t) &&
+            CURIO.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -11064,6 +11885,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   };
   SPECIALISTS.install(Game, api);
   HYDRA.install(Game, api);
+  CURIO.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
@@ -11734,6 +12556,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           box(g, -3, 12, 6, 5, "#e7bf76", 1);
         }
       }
+    } else if (root.GridCurios.ids.includes(d.id)) {
+      root.GridCurioArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "hydra") {
       root.GridHydraArt.tower(g, d, level, angle, time, state);
     } else if (["mimic", "boxer"].includes(d.id)) {
@@ -14734,19 +15558,739 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         );
         g.restore();
       }
-      const meal = game.time - (t.lastHydraMealAt ?? -10);
-      if (meal >= 0 && meal < 1) {
-        g.save();
-        g.globalAlpha = 1 - meal;
-        g.fillStyle = "#b6d69c";
-        g.font = "bold 12px monospace";
-        g.textAlign = "center";
-        g.fillText("+2 HP", t.x, t.y - 50 - meal * 18);
-        g.restore();
-      }
     }
   }
   root.GridHydraArt = { tower, draw };
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const TAU = Math.PI * 2,
+    C = 48,
+    clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function line(g, points, color, width = 2) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    points.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
+    g.stroke();
+  }
+  function box(g, x, y, w, h, color, r = 3) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fill();
+  }
+  function disk(g, x, y, r, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, Math.max(0, r), 0, TAU);
+    g.fill();
+  }
+  function oval(g, x, y, rx, ry, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, 0, 0, TAU);
+    g.fill();
+  }
+  function steelBall(g, x, y, r, time = 0) {
+    const metal = g.createRadialGradient(x - r * 0.4, y - r * 0.5, 1, x, y, r);
+    metal.addColorStop(0, "#edf1db");
+    metal.addColorStop(0.3, "#a3b8b6");
+    metal.addColorStop(0.65, "#536d73");
+    metal.addColorStop(1, "#283b45");
+    disk(g, x, y, r, metal);
+    line(
+      g,
+      [
+        [x - r * 0.5, y - r * 0.25],
+        [x - r * 0.25, y - r * 0.5],
+      ],
+      "#f1edcb",
+      1.5,
+    );
+    if (r > 10)
+      for (let i = 0; i < 3; i++) {
+        const a = (i * TAU) / 3 + time * 0.4;
+        disk(
+          g,
+          x + Math.cos(a) * r * 0.6,
+          y + Math.sin(a) * r * 0.6,
+          1.5,
+          "#263e43",
+        );
+      }
+  }
+  function tower(g, d, level, angle, time, state = {}) {
+    state ||= {};
+    g.save();
+    oval(g, 0, 23, 28, 7, "#102b3355");
+    if (d.id === "pinball") {
+      box(g, -21, 11, 7, 16, "#313d46");
+      box(g, 15, 11, 7, 16, "#313d46");
+      box(g, -27, -28, 54, 47, "#76444e", 5);
+      box(g, -25, -25, 50, 12, "#233d45");
+      box(g, -20, -22, 40, 6, "#e9b56e", 1);
+      g.fillStyle = "#533d4c";
+      g.beginPath();
+      g.moveTo(-25, -10);
+      g.lineTo(25, -10);
+      g.lineTo(29, 23);
+      g.lineTo(-29, 23);
+      g.fill();
+      g.fillStyle = "#274952";
+      g.beginPath();
+      g.moveTo(-20, -9);
+      g.lineTo(20, -9);
+      g.lineTo(23, 17);
+      g.lineTo(-23, 17);
+      g.fill();
+      for (let i = 0; i < Math.min(5, 2 + level); i++) {
+        const x = Math.sin(i * 2.3) * 12,
+          y = -4 + (i % 3) * 7;
+        disk(g, x, y, 4, "#dab478");
+        disk(g, x, y, 2.2, i % 2 ? "#a65d64" : "#72b3ad");
+      }
+      const flick = Math.sin(time * 8) > 0;
+      for (const s of [-1, 1]) {
+        line(
+          g,
+          [
+            [s * 4, 13],
+            [s * 15, 17],
+          ],
+          "#e6caa0",
+          3,
+        );
+        disk(g, s * 25, 12, 2.5, flick ? "#dba56f" : "#ae7377");
+      }
+      steelBall(
+        g,
+        Math.sin(time * 1.4) * 14,
+        3 + Math.cos(time * 2.1) * 8,
+        2.5,
+      );
+      box(g, -10, 23, 20, 5, "#b08075", 1);
+      box(g, 8, -20, 6, 2, "#fcf1ba", 0);
+      if (level >= 3)
+        for (const x of [-17, 0, 17]) disk(g, x, -28, 2, "#e5c276");
+      if (level >= 5)
+        line(
+          g,
+          [
+            [-27, -25],
+            [-31, -3],
+            [-28, 18],
+          ],
+          "#84c1ba",
+          1.4,
+        );
+    } else if (d.id === "stitchwitch") {
+      box(g, -29, 12, 58, 13, "#69494e");
+      box(g, -25, 13, 50, 3, "#c69b84", 1);
+      line(
+        g,
+        [
+          [-23, 25],
+          [-26, 30],
+        ],
+        "#394952",
+        3,
+      );
+      line(
+        g,
+        [
+          [23, 25],
+          [26, 30],
+        ],
+        "#394952",
+        3,
+      );
+      const body = g.createLinearGradient(-20, -22, 22, 12);
+      body.addColorStop(0, "#536e70");
+      body.addColorStop(0.55, "#304a53");
+      body.addColorStop(1, "#233c47");
+      g.fillStyle = body;
+      g.beginPath();
+      g.moveTo(-23, 10);
+      g.lineTo(-23, -20);
+      g.quadraticCurveTo(-23, -26, -12, -25);
+      g.lineTo(16, -25);
+      g.quadraticCurveTo(25, -24, 24, -11);
+      g.lineTo(17, -11);
+      g.lineTo(17, -15);
+      g.lineTo(-5, -15);
+      g.lineTo(-5, 10);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [-19, -20],
+          [-16, -22],
+          [16, -22],
+        ],
+        "#89a69c",
+        1.2,
+      );
+      disk(g, -15, -12, 7, "#20343f");
+      disk(g, -15, -12, 4, "#c49e7d");
+      line(
+        g,
+        [
+          [-15, -12],
+          [-15 + Math.cos(time * 7) * 5, -12 + Math.sin(time * 7) * 5],
+        ],
+        "#394c50",
+        1.5,
+      );
+      const sewing = Math.sin(time * 20) * 2;
+      line(
+        g,
+        [
+          [20, -11],
+          [20, 7 + sewing],
+        ],
+        "#d3dfcd",
+        1.2,
+      );
+      box(g, 14, 9, 14, 2, "#b1b8a7", 1);
+      box(g, -2, -34, 13, 9, "#bf9a83", 1);
+      for (let i = 0; i < 4; i++)
+        line(
+          g,
+          [
+            [-2, -32 + i * 2],
+            [11, -32 + i * 2],
+          ],
+          "#d8b2c0",
+          1,
+        );
+      line(
+        g,
+        [
+          [5, -30],
+          [20, -26],
+          [20, -11],
+        ],
+        "#dfb2c8",
+        0.8,
+      );
+      if (level >= 3) {
+        box(g, -24, 3, 18, 5, "#8c627b", 1);
+        line(
+          g,
+          [
+            [-22, 5],
+            [-8, 5],
+          ],
+          "#dfbcc4",
+          1,
+        );
+      }
+      if (level >= 5) {
+        line(
+          g,
+          [
+            [-25, 12],
+            [-31, -6],
+            [-26, -2],
+            [-24, -12],
+          ],
+          "#cdb893",
+          2,
+        );
+        disk(g, -28, -6, 4, "#314d55");
+      }
+    } else if (d.id === "puppeteer") {
+      box(g, -28, 15, 56, 12, "#54464f");
+      box(g, -24, 14, 48, 4, "#ccae85", 1);
+      box(g, -27, -32, 54, 49, "#342e42", 4);
+      box(g, -23, -29, 46, 44, "#1a2a36", 2);
+      for (const side of [-1, 1]) {
+        g.fillStyle = "#9c5965";
+        g.beginPath();
+        g.moveTo(side * 24, -29);
+        g.lineTo(side * 24, 15);
+        g.quadraticCurveTo(side * 15, 7, side * 13, -23);
+        g.closePath();
+        g.fill();
+        line(
+          g,
+          [
+            [side * 22, -27],
+            [side * 19, 7],
+          ],
+          "#c37c7e",
+          1.5,
+        );
+        disk(g, side * 19, -3, 2, "#deb98a");
+      }
+      box(g, -29, -34, 58, 8, "#74545d", 2);
+      for (let i = 0; i < 5; i++) disk(g, -20 + i * 10, -31, 1.5, "#dec395");
+      const bob = Math.sin(time * 3) * 2;
+      line(
+        g,
+        [
+          [-10, -22],
+          [-4, -2 + bob],
+        ],
+        "#acb6b4",
+        0.7,
+      );
+      line(
+        g,
+        [
+          [10, -22],
+          [4, -2 - bob],
+        ],
+        "#acb6b4",
+        0.7,
+      );
+      oval(g, 0, -6 + bob, 6, 7, "#cdbfa1");
+      disk(g, -2, -7 + bob, 1, "#3d3947");
+      disk(g, 2, -7 + bob, 1, "#3d3947");
+      box(g, -5, 1 + bob, 10, 10, "#9a647d", 2);
+      line(
+        g,
+        [
+          [-4, 3 + bob],
+          [-11, 7 - bob],
+        ],
+        "#ba9a8e",
+        2,
+      );
+      line(
+        g,
+        [
+          [4, 3 + bob],
+          [11, 7 + bob],
+        ],
+        "#ba9a8e",
+        2,
+      );
+      if (level >= 4) {
+        disk(g, -24, 22, 2, "#d8b287");
+        disk(g, 24, 22, 2, "#d8b287");
+      }
+      if (level >= 6) {
+        g.fillStyle = "#d8b287";
+        g.beginPath();
+        g.moveTo(-8, -35);
+        g.lineTo(-5, -42);
+        g.lineTo(0, -36);
+        g.lineTo(5, -42);
+        g.lineTo(8, -35);
+        g.fill();
+      }
+    } else if (d.id === "bubbleworks") {
+      box(g, -25, 8, 50, 19, "#405966", 5);
+      box(g, -21, 10, 42, 3, "#91c1bb", 1);
+      box(g, -19, -22, 20, 31, "#476a72", 5);
+      box(g, -16, -19, 14, 26, "#2b444d", 4);
+      const liquid = g.createLinearGradient(-15, -2, -2, 8);
+      liquid.addColorStop(0, "#b4e2c9");
+      liquid.addColorStop(1, "#6caeaa");
+      box(g, -15, -3 + Math.sin(time) * 2, 12, 10, liquid, 2);
+      for (let i = 0; i < 3; i++) {
+        const f = (time * 0.5 + i * 0.33) % 1;
+        disk(g, -12 + i * 3, 7 - f * 22, 1.2, "#bddfd1");
+      }
+      box(g, -20, -25, 22, 6, "#a6aaa2", 2);
+      line(
+        g,
+        [
+          [-1, -7],
+          [10, -7],
+          [12, -20],
+        ],
+        "#9caaa6",
+        5,
+      );
+      g.strokeStyle = "#d1c49f";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(14, -24, 8, 11, 0.35, 0, TAU);
+      g.stroke();
+      disk(g, 13, -25, 5, "#a9d8c934");
+      line(
+        g,
+        [
+          [10, -29],
+          [12, -31],
+        ],
+        "#d9f1db",
+        1,
+      );
+      box(g, 9, 10, 11, 9, "#31505c", 2);
+      disk(g, 14, 14, 3, "#dbc28b");
+      if (level >= 4) {
+        line(
+          g,
+          [
+            [-21, 0],
+            [-28, -5],
+            [-28, -20],
+          ],
+          "#abb6a6",
+          3,
+        );
+        disk(g, -28, -23, 5, "#9dc9c5");
+      }
+      if (level >= 5) {
+        box(g, -20, 21, 40, 3, "#e1c28c", 1);
+        disk(g, 21, 6, 3, "#b3cbb8");
+      }
+    } else if (d.id === "wrecking-ball") {
+      for (const side of [-1, 1]) {
+        box(g, side * 17 - 8, 6, 16, 23, "#263b44", 5);
+        for (let i = 0; i < 4; i++)
+          line(
+            g,
+            [
+              [side * 17 - 6, 9 + i * 5],
+              [side * 17 + 6, 9 + i * 5],
+            ],
+            "#52696a",
+            1,
+          );
+      }
+      box(g, -21, -4, 42, 24, "#b59257", 4);
+      box(g, -16, -8, 22, 23, "#e0bc72", 3);
+      box(g, -13, -5, 16, 12, "#354f59", 2);
+      line(
+        g,
+        [
+          [-12, -4],
+          [0, -4],
+        ],
+        "#9cafaa",
+        1,
+      );
+      line(
+        g,
+        [
+          [10, 0],
+          [18, -30],
+          [30, -39],
+        ],
+        "#2d424b",
+        8,
+      );
+      line(
+        g,
+        [
+          [10, -1],
+          [18, -30],
+          [30, -39],
+        ],
+        "#d9b575",
+        4,
+      );
+      line(
+        g,
+        [
+          [-4, -5],
+          [30, -39],
+        ],
+        "#788581",
+        1,
+      );
+      disk(g, 18, -30, 3, "#e7c78d");
+      disk(g, 30, -39, 3, "#596c6d");
+      if (!state.swing) {
+        const x = 29 + Math.sin(time * 1.8) * 3;
+        line(
+          g,
+          [
+            [30, -39],
+            [x, -9],
+          ],
+          "#a3b4b0",
+          1.5,
+        );
+        steelBall(g, x, 0, level >= 5 ? 12 : 10);
+      }
+      for (let i = 0; i < 3; i++)
+        line(
+          g,
+          [
+            [8 + i * 5, 13],
+            [10 + i * 5, 7],
+          ],
+          "#394746",
+          2,
+        );
+      if (level >= 3) box(g, -24, -3, 5, 15, "#6f7c70", 1);
+      if (level >= 6) {
+        box(g, 8, -10, 7, 5, "#bb7770", 1);
+        disk(g, 11, -9, 2, Math.sin(time * 6) > 0 ? "#f6c17d" : "#976157");
+      }
+    }
+    g.restore();
+  }
+  function bubble(g, x, y, r, time, party) {
+    const fill = g.createRadialGradient(x - r * 0.4, y - r * 0.5, 1, x, y, r);
+    fill.addColorStop(0, "#cbe6d50a");
+    fill.addColorStop(0.72, "#87c8c51a");
+    fill.addColorStop(1, "#a4d1df77");
+    disk(g, x, y, r, fill);
+    for (const [i, col] of ["#e7c6db", "#c7ecd0", "#a6d5ef"].entries()) {
+      g.strokeStyle = col;
+      g.lineWidth = i ? 0.8 : 1.3;
+      g.beginPath();
+      g.arc(
+        x,
+        y,
+        r - i * 0.5,
+        i * 2.1 + time * 0.3,
+        i * 2.1 + 1.8 + time * 0.3,
+      );
+      g.stroke();
+    }
+    oval(g, x - r * 0.35, y - r * 0.5, r * 0.28, r * 0.1, "#f0f3dfbb");
+    if (party)
+      oval(g, x + r * 0.45, y + r * 0.4, r * 0.16, r * 0.07, "#ecc1d8aa");
+  }
+  function draw(g, game, low) {
+    const time = game.time;
+    for (const t of game.towers) {
+      if (!root.GridCurios.ids.includes(t.kind)) continue;
+      g.save();
+      if (t.mimic) g.filter = "grayscale(1) brightness(1.25)";
+      for (const b of t.balls || []) {
+        if (time < b.born) continue;
+        const trail = b.trail || [];
+        for (let i = 1; i < trail.length; i++)
+          line(
+            g,
+            [
+              [trail[i - 1].x, trail[i - 1].y],
+              [trail[i].x, trail[i].y],
+            ],
+            "#ebc58b" +
+              Math.round(20 + i * 11)
+                .toString(16)
+                .padStart(2, "0"),
+            1 + i * 0.4,
+          );
+        steelBall(g, b.x, b.y, 5 + Math.min(3, b.hitIds.length * 0.5));
+        if (time - (b.bounceAt || -10) < 0.16) {
+          const f = (time - b.bounceAt) / 0.16;
+          for (let i = 0; i < (low ? 3 : 6); i++) {
+            const a = (i * TAU) / 6;
+            line(
+              g,
+              [
+                [b.x + Math.cos(a) * 9, b.y + Math.sin(a) * 9],
+                [
+                  b.x + Math.cos(a) * (9 + 12 * f),
+                  b.y + Math.sin(a) * (9 + 12 * f),
+                ],
+              ],
+              "#f5ddb1",
+              1,
+            );
+          }
+        }
+      }
+      for (const q of [...(t.stitches || []), ...(t.ripped || [])]) {
+        const ripped = q.start !== undefined,
+          f = ripped
+            ? clamp((time - q.start) / 0.8, 0, 1)
+            : clamp((time - q.born) / 0.35, 0, 1),
+          nx = -Math.sin(q.angle),
+          ny = Math.cos(q.angle),
+          length = C * 0.75;
+        const a = { x: q.x + nx * length, y: q.y + ny * length },
+          b = { x: q.x - nx * length, y: q.y - ny * length };
+        if (!ripped) {
+          disk(g, a.x, a.y, 3, "#bdb89f");
+          disk(g, b.x, b.y, 3, "#bdb89f");
+          const points = Array.from({ length: 9 }, (_, i) => {
+            const v = (i / 8) * f,
+              shake =
+                time - (q.hitAt || -10) < 0.2
+                  ? Math.sin(time * 60 + i) * 3
+                  : Math.sin(i * 2 + time) * 0.5;
+            return [
+              a.x + (b.x - a.x) * v + Math.cos(q.angle) * shake,
+              a.y + (b.y - a.y) * v + Math.sin(q.angle) * shake,
+            ];
+          });
+          line(g, points, "#343142", 3.2);
+          line(
+            g,
+            points,
+            time - (q.hitAt || -10) < 0.2 ? "#f5d4d2" : "#d7a6c4",
+            1.5,
+          );
+          if (f < 1)
+            line(g, [[t.x + 20, t.y - 5], points.at(-1)], "#d4bdab99", 0.8);
+        } else {
+          g.globalAlpha = 1 - f;
+          const tangent = {
+            x: Math.cos(q.angle) * f * 34,
+            y: Math.sin(q.angle) * f * 34,
+          };
+          for (const side of [-1, 1])
+            line(
+              g,
+              [
+                [a.x + tangent.x * side, a.y + tangent.y * side],
+                [q.x - tangent.x * side, q.y - tangent.y * side],
+                [b.x + tangent.x * side, b.y + tangent.y * side],
+              ],
+              "#f2bec9",
+              4 * (1 - f) + 1,
+            );
+          g.globalAlpha = 1;
+        }
+      }
+      for (const q of t.dolls || []) {
+        const e = game.enemies.find((e) => e.id === q.id && !e.dead);
+        if (!e) continue;
+        const y = e.y - 25 + Math.sin(time * 7 + e.id) * 3;
+        for (const side of [-1, 1]) {
+          g.strokeStyle = "#dfc7dc99";
+          g.lineWidth = 0.9;
+          g.beginPath();
+          g.moveTo(t.x + side * 12, t.y - 30);
+          g.quadraticCurveTo(
+            (t.x + e.x) / 2,
+            Math.min(t.y, e.y) - 40,
+            e.x + side * 11,
+            y,
+          );
+          g.stroke();
+          line(
+            g,
+            [
+              [e.x + side * 11, y],
+              [e.x + side * 7, e.y - 4],
+            ],
+            "#c9b4c7",
+            0.8,
+          );
+        }
+        line(
+          g,
+          [
+            [e.x - 13, y],
+            [e.x + 13, y],
+          ],
+          "#cdb993",
+          2.5,
+        );
+        disk(g, e.x, y, 2.5, "#a5728d");
+      }
+      for (const q of t.bubbles || []) {
+        const e = game.enemies.find((e) => e.id === q.id && !e.dead);
+        if (!e) continue;
+        const f = clamp((time - q.start) / 0.25, 0, 1),
+          lift = root.GridCurios.bubbleLift(e, time);
+        bubble(
+          g,
+          e.x,
+          e.y - lift - 3,
+          (q.party ? 26 : 22) * (0.4 + f * 0.6),
+          time,
+          q.party,
+        );
+        if (f < 1)
+          line(
+            g,
+            [
+              [t.x + 14, t.y - 24],
+              [e.x, e.y - lift],
+            ],
+            "#bfded899",
+            1,
+          );
+      }
+      for (const q of t.popEffects || []) {
+        const f = clamp((time - q.start) / 0.55, 0, 1);
+        g.globalAlpha = 1 - f;
+        for (let i = 0; i < (low ? 5 : 9); i++) {
+          const a = (i * TAU) / 9 + 0.3,
+            r = 15 + f * 38;
+          disk(
+            g,
+            q.x + Math.cos(a) * r,
+            q.y + Math.sin(a) * r,
+            1.5 + (1 - f) * 3,
+            i % 2 ? "#cbe3d5" : "#ddb5d0",
+          );
+        }
+        g.globalAlpha = 1;
+      }
+      if (t.swing) {
+        const s = t.swing,
+          p = root.GridCurios.swingPose(t, time);
+        g.strokeStyle = "#1c303b";
+        g.lineWidth = 5;
+        g.beginPath();
+        g.moveTo(t.x + 10, t.y - 18);
+        g.lineTo(p.x, p.y);
+        g.stroke();
+        g.strokeStyle = "#b9beb1";
+        g.lineWidth = 1.5;
+        g.setLineDash([3, 3]);
+        g.beginPath();
+        g.moveTo(t.x + 10, t.y - 18);
+        g.lineTo(p.x, p.y);
+        g.stroke();
+        g.setLineDash([]);
+        const start = s.angle + (s.f || 0) - s.arc * 0.5;
+        g.globalAlpha = 0.2;
+        g.strokeStyle = "#d4bd8f";
+        g.lineWidth = s.full ? 18 : 11;
+        g.beginPath();
+        g.arc(t.x, t.y, s.reach, Math.max(start, p.angle - 0.45), p.angle);
+        g.stroke();
+        g.globalAlpha = 1;
+        oval(g, p.x + 3, p.y + 10, 16, 6, "#112c3555");
+        steelBall(g, p.x, p.y, s.full ? 19 : t.level >= 5 ? 16 : 13, time);
+        if (time - (s.hitAt || -10) < 0.16)
+          for (let i = 0; i < 5; i++) {
+            const a = (i * TAU) / 5;
+            line(
+              g,
+              [
+                [p.x + Math.cos(a) * 18, p.y + Math.sin(a) * 18],
+                [p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30],
+              ],
+              "#f5d29d",
+              2,
+            );
+          }
+      }
+      for (const q of t.curioTraces || []) {
+        const f = (time - q.start) / (q.until - q.start);
+        g.globalAlpha = 1 - f;
+        if (q.type === "suds") bubble(g, q.x, q.y, 10 + f * 14, time, false);
+        else if (q.type === "needle") {
+          const x = q.fromX + (q.x - q.fromX) * f,
+            y = q.fromY + (q.y - q.fromY) * f;
+          const a = Math.atan2(q.y - q.fromY, q.x - q.fromX);
+          line(
+            g,
+            [
+              [x - Math.cos(a) * 12, y - Math.sin(a) * 12],
+              [x, y],
+            ],
+            "#f3d8bd",
+            2,
+          );
+        }
+        g.globalAlpha = 1;
+      }
+      g.restore();
+    }
+  }
+  root.GridCurioArt = { tower, draw };
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -16359,6 +17903,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            root.GridCurios.ids.includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -16380,7 +17925,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = ["reaper", "boxer", "hydra"].includes(t.kind)
+          const extent = [
+            "reaper",
+            "boxer",
+            "hydra",
+            ...root.GridCurios.ids,
+          ].includes(t.kind)
             ? 128
             : 80;
           canvas.width = extent;
@@ -16557,6 +18107,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           }
           g.restore();
         }
+        if (e.bubbleUntil > t)
+          g.translate(0, -root.GridCurios.bubbleLift(e, t));
+        if (e.puppetUntil > t) g.translate(0, Math.sin(t * 7 + e.id) * 3 - 4);
         if (e.hydraHeldUntil > t) {
           const hydra = game.towers.find((h) => h.id === e.hydraSourceId),
             grab = hydra?.hydraFeed?.grabs.find(
@@ -17497,7 +19050,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (game.phase !== "playing") return;
         for (const t of game.towers) {
           const b = t.kind === "mirror" && t.mirrorBeam;
-          if (!b || b.until <= game.time || t.stunUntil > game.time) continue;
+          if (!b || b.idle || b.until <= game.time || t.stunUntil > game.time)
+            continue;
           const e =
               game.enemies.find((e) => e.id === b.target && !e.dead) ||
               (Number.isFinite(b.aimX) ? { x: b.aimX, y: b.aimY } : null),
@@ -18346,6 +19900,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         specialists: (game, low) => {
           root.GridSpecialArt.draw(g, game, low);
           root.GridHydraArt.draw(g, game, low);
+          root.GridCurioArt.draw(g, game, low);
         },
         droneOrders,
         baseSaws,
@@ -18464,7 +20019,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       g.setCursor(
         0,
         5,
-        ["reaper", "driller", "boxer", "hydra"].includes(this.kind) ? 2 : 1,
+        ["reaper", "driller", "boxer", "hydra", "wrecking-ball"].includes(
+          this.kind,
+        )
+          ? 2
+          : 1,
       );
       if (this.kind === "mimic") {
         g.select(0, 1);
@@ -19629,13 +21188,35 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           ? "COOLING · " +
             Math.ceil(t.mirrorCoolUntil - g.time) +
             "s · laser resumes automatically."
-          : t.mirrorBeam
+          : t.mirrorBeam && !t.mirrorBeam.idle
             ? "LASER HELD · " +
               Math.max(0, 8 - (t.mirrorHeat || 0)).toFixed(1) +
               "s until overheat."
             : t.level >= 2
-              ? "Laser holds between targets, then recharges after eight seconds of firing."
+              ? "Laser pauses without targets. Eight seconds of firing, then four seconds of cooling."
               : "Upgrade for a sustained laser; Reflect links the spaced mirrors.";
+    }
+    if (root.GridCurios.ids.includes(t.kind)) {
+      const notes = {
+        pinball:
+          "PHYSICAL RICOCHETS · +25% damage per contact · Multiball from level 3.",
+        stitchwitch:
+          "THREADS LAID · " +
+          (t.stitches?.length || 0) +
+          " · F unzips the network from level 5.",
+        puppeteer:
+          "PUPPETS · " +
+          (t.dolls?.length || 0) +
+          " · Elites resist control; normal enemies attack the wave.",
+        bubbleworks:
+          "BUBBLES · " +
+          (t.bubbles?.length || 0) +
+          " · Drift backward, then burst into nearby enemies.",
+        "wrecking-ball": t.swing
+          ? "SWINGING · Damage follows the steel ball's actual contact."
+          : "IDLE MOMENTUM · Builds a heavier opening swing from level 3.",
+      };
+      $("preview-note").textContent = notes[t.kind];
     }
     if (t.kind === "hydra") {
       $("preview-note").textContent =
@@ -19644,13 +21225,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             Math.ceil(t.hydraDigestUntil - g.time) +
             "s · heads resume after recovery."
           : t.hydraFeed?.until > g.time
-            ? "FEEDING · " + t.hydraMealCount + " swallowed · +2 base HP each."
+            ? "FEEDING · " + t.hydraMealCount + " swallowed."
             : "Three independent breath bursts. Max level: F feeds, then six seconds of digestion.";
     }
     if (t.kind === "warden")
       $("preview-note").textContent = g.airstrikeFor(0)
         ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
-        : "Max level: first-person missile. WASD / arrows steer; E / Enter boosts.";
+        : "Max level: first-person missile. WASD / arrows steer; E / Enter boosts gradually; F strikes.";
     $("preview-ability").hidden = !unlocked;
     if (t.kind === "drone") {
       const o = g.droneOrderFor(0),
@@ -20742,6 +22323,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     e.preventDefault();
     held.add(e.code);
     if (e.repeat) return;
+    // Missile commands consume their own keys before builder/ability actions.
+    // In solo, both keyboard layouts operate the same missile.
+    const missileOwner =
+      game.count === 1 ? 0 : ["Enter", "Slash"].includes(e.code) ? 1 : 0;
+    if (
+      game.airstrikeFor(missileOwner) &&
+      ["KeyE", "Enter", "KeyF", "Slash"].includes(e.code)
+    ) {
+      if (["KeyE", "Enter"].includes(e.code)) game.boostAirstrike(missileOwner);
+      else resultAction(game.diveAirstrike(missileOwner));
+      return;
+    }
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
       setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
       return;

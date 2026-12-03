@@ -93,7 +93,11 @@
       g.setCursor(
         0,
         5,
-        ["reaper", "driller", "boxer", "hydra"].includes(this.kind) ? 2 : 1,
+        ["reaper", "driller", "boxer", "hydra", "wrecking-ball"].includes(
+          this.kind,
+        )
+          ? 2
+          : 1,
       );
       if (this.kind === "mimic") {
         g.select(0, 1);

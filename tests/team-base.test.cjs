@@ -177,7 +177,7 @@ test("boost accelerates the missile descent, controls are independent, and time 
       g.updateAirstrikes(DT);
     }
     assert.ok(a.x > before);
-    assert.ok(a.flightLeft > 7.4 && a.flightLeft < 7.6);
+    assert.ok(a.flightLeft > 7.8 && a.flightLeft < 8.0);
     assert.ok(a.altitude < CELL * 16);
     assert.equal(a.boosted, true);
   }

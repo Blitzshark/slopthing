@@ -38,6 +38,11 @@ test("the roster contains only the originals without Beacon, the retained rework
       "boxer",
       "mimic",
       "hydra",
+      "pinball",
+      "stitchwitch",
+      "puppeteer",
+      "bubbleworks",
+      "wrecking-ball",
       "mirror",
     ],
   );

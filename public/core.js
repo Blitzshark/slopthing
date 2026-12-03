@@ -401,9 +401,14 @@
     typeof module !== "undefined" && module.exports
       ? require("./hydra.js")
       : root.GridHydra;
+  const CURIO =
+    typeof module !== "undefined" && module.exports
+      ? require("./curios.js")
+      : root.GridCurios;
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push(HYDRA.definition);
+  TOWERS.push(...CURIO.definitions);
   TOWERS.push({
     id: "mirror",
     name: "Mirror",
@@ -1137,6 +1142,11 @@
     mimic: 1,
     boxer: 2,
     hydra: 3,
+    pinball: 3,
+    stitchwitch: 2,
+    puppeteer: 3,
+    bubbleworks: 3,
+    "wrecking-ball": 4,
     mirror: 2,
     scout: 3,
     cannon: 4,
@@ -1993,6 +2003,7 @@
       const d = DEF[t.kind],
         next = t.level + 1;
       if (next > this.maxLevel(t)) return "Mastery complete.";
+      if (CURIO.ids.includes(t.kind)) return d.upgrades[next - 1].note;
       if (
         d.activeAbility === false &&
         !["sniper", "freezer"].includes(t.kind) &&
@@ -2339,6 +2350,7 @@
         s.slow = 0.65;
         s.pierce = level >= 3;
       }
+      if (CURIO.ids.includes(t.kind)) s.damage *= 0.72;
       if (t.kind === "boxer")
         s.damage = d.damage * (1 + (LEVELS[t.level].damage - 1) * 0.48);
       if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
@@ -2587,6 +2599,7 @@
     visibleTo(e, s) {
       return (
         !e.dead &&
+        !(e.puppetUntil > this.time) &&
         !(e.burrowUntil > this.time) &&
         (!e.air || s.air) &&
         (!e.hidden || s.hidden || e.revealedUntil > this.time)
@@ -2627,7 +2640,9 @@
       if (
         e.underworldHoldUntil > this.time ||
         e.krakenHoldUntil > this.time ||
-        e.hydraHeldUntil > this.time
+        e.hydraHeldUntil > this.time ||
+        e.puppetUntil > this.time ||
+        e.bubbleUntil > this.time
       )
         return 0;
       if (e.timeRewindUntil > this.time) return -(e.rewindSpeed || 70);
@@ -3829,8 +3844,11 @@
       if (!a) return false;
       if (!a.boosted) {
         a.boostAt = this.time;
-        const old = a.flightLeft || 0;
-        a.flightLeft = Math.max(old, 4.5);
+        a.boostElapsed = 0;
+        a.dive = false;
+        const old =
+          a.flightLeft ?? Math.max(0, (a.impactAt - this.time) / this.speed);
+        a.flightLeft = Math.max(old, 6.5);
         if (old > 0 && a.flightLeft > old)
           a.launchAltitude =
             ((a.launchAltitude || CELL * 16) * old) / a.flightLeft;
@@ -3849,14 +3867,9 @@
       dt = clamp(dt, 0, 0.05);
       for (const a of this.airstrikes) {
         const realDt = dt / this.speed;
+        if (a.boosted) a.boostElapsed = (a.boostElapsed || 0) + realDt;
         const boost = a.boosted
-          ? 1 +
-            0.8 *
-              clamp(
-                (this.time - (a.boostAt ?? a.start)) / (0.7 * this.speed),
-                0,
-                1,
-              )
+          ? 1 + 0.35 * clamp(a.boostElapsed / 1.4, 0, 1)
           : 1;
         a.boostFactor = boost;
         a.flightLeft ??= Math.max(0, (a.impactAt - this.time) / this.speed);
@@ -4643,7 +4656,14 @@
         beam.aimX = last.x + Math.cos(t.angle || 0) * CELL * 2;
         beam.aimY = last.y + Math.sin(t.angle || 0) * CELL * 2;
       }
-      const tip = e || { x: beam.aimX, y: beam.aimY };
+      beam.idle = !e;
+      if (!e) {
+        beam.until = Math.max(beam.hitAt + 0.2, this.time + 8);
+        t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
+        for (const m of nodes) m.mirrorLitUntil = this.time;
+        return;
+      }
+      const tip = e;
       beam.until = this.time + Math.max(0.2, 8 - (t.mirrorHeat || 0));
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
@@ -4683,6 +4703,7 @@
     }
     fire(t) {
       if (t.disabledUntil > this.time) return;
+      if (CURIO.ids.includes(t.kind)) return this.fireCurio(t);
       if (t.kind === "hydra") return this.fireHydra(t);
       if (t.kind === "boxer") return this.fireBoxer(t);
 
@@ -4789,6 +4810,7 @@
         };
       if (t.disabledUntil > this.time)
         return { ok: false, reason: "Tower is cooling down." };
+      if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
       if (t.kind === "tesla") {
@@ -5139,6 +5161,7 @@
       if (e.poisonUntil > this.time)
         this.hit(e, e.poison * dt, e.poisonOwner, true);
       if (e.dead) return;
+      if (this.updateCurioEnemy(e, dt)) return;
       if (
         e.underworldHoldUntil > this.time ||
         e.krakenHoldUntil > this.time ||
@@ -5237,6 +5260,7 @@
         t.reapCutAt = 0;
         t.snipeLock = null;
         t.mirrorBeam = null;
+        if (CURIO.ids.includes(t.kind)) this.clearCurio(t);
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -5375,6 +5399,7 @@
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "mirror") this.updateMirror(t, dt);
         if (t.kind === "hydra") this.updateHydra(t, dt);
+        if (CURIO.ids.includes(t.kind)) this.updateCurio(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5671,6 +5696,7 @@
             t.level <= (DEF[t.kind].maxLevel || 6) &&
             SPECIALISTS.validState(t) &&
             HYDRA.validState(t) &&
+            CURIO.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6003,6 +6029,7 @@
   };
   SPECIALISTS.install(Game, api);
   HYDRA.install(Game, api);
+  CURIO.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

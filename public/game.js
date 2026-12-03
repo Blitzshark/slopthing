@@ -630,13 +630,35 @@
           ? "COOLING · " +
             Math.ceil(t.mirrorCoolUntil - g.time) +
             "s · laser resumes automatically."
-          : t.mirrorBeam
+          : t.mirrorBeam && !t.mirrorBeam.idle
             ? "LASER HELD · " +
               Math.max(0, 8 - (t.mirrorHeat || 0)).toFixed(1) +
               "s until overheat."
             : t.level >= 2
-              ? "Laser holds between targets, then recharges after eight seconds of firing."
+              ? "Laser pauses without targets. Eight seconds of firing, then four seconds of cooling."
               : "Upgrade for a sustained laser; Reflect links the spaced mirrors.";
+    }
+    if (root.GridCurios.ids.includes(t.kind)) {
+      const notes = {
+        pinball:
+          "PHYSICAL RICOCHETS · +25% damage per contact · Multiball from level 3.",
+        stitchwitch:
+          "THREADS LAID · " +
+          (t.stitches?.length || 0) +
+          " · F unzips the network from level 5.",
+        puppeteer:
+          "PUPPETS · " +
+          (t.dolls?.length || 0) +
+          " · Elites resist control; normal enemies attack the wave.",
+        bubbleworks:
+          "BUBBLES · " +
+          (t.bubbles?.length || 0) +
+          " · Drift backward, then burst into nearby enemies.",
+        "wrecking-ball": t.swing
+          ? "SWINGING · Damage follows the steel ball's actual contact."
+          : "IDLE MOMENTUM · Builds a heavier opening swing from level 3.",
+      };
+      $("preview-note").textContent = notes[t.kind];
     }
     if (t.kind === "hydra") {
       $("preview-note").textContent =
@@ -645,13 +667,13 @@
             Math.ceil(t.hydraDigestUntil - g.time) +
             "s · heads resume after recovery."
           : t.hydraFeed?.until > g.time
-            ? "FEEDING · " + t.hydraMealCount + " swallowed · +2 base HP each."
+            ? "FEEDING · " + t.hydraMealCount + " swallowed."
             : "Three independent breath bursts. Max level: F feeds, then six seconds of digestion.";
     }
     if (t.kind === "warden")
       $("preview-note").textContent = g.airstrikeFor(0)
         ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
-        : "Max level: first-person missile. WASD / arrows steer; E / Enter boosts.";
+        : "Max level: first-person missile. WASD / arrows steer; E / Enter boosts gradually; F strikes.";
     $("preview-ability").hidden = !unlocked;
     if (t.kind === "drone") {
       const o = g.droneOrderFor(0),
@@ -1743,6 +1765,18 @@
     e.preventDefault();
     held.add(e.code);
     if (e.repeat) return;
+    // Missile commands consume their own keys before builder/ability actions.
+    // In solo, both keyboard layouts operate the same missile.
+    const missileOwner =
+      game.count === 1 ? 0 : ["Enter", "Slash"].includes(e.code) ? 1 : 0;
+    if (
+      game.airstrikeFor(missileOwner) &&
+      ["KeyE", "Enter", "KeyF", "Slash"].includes(e.code)
+    ) {
+      if (["KeyE", "Enter"].includes(e.code)) game.boostAirstrike(missileOwner);
+      else resultAction(game.diveAirstrike(missileOwner));
+      return;
+    }
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
       setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
       return;

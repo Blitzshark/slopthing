@@ -29,8 +29,8 @@
     abilityWave: 12,
     cooldown: 70,
     abilityText:
-      "All three heads snatch and swallow enemies for eight seconds. Every enemy swallowed restores 2 base HP. Elites resist swallowing. Digestion disables Hydra for six seconds.",
-    desc: "Three independently moving heads breathe fire and poison in sustained bursts, then recover. At mastery, the heads feed on enemies to repair the base.",
+      "All three heads snatch and swallow enemies for eight seconds. Elites resist swallowing. Digestion disables Hydra for six seconds.",
+    desc: "Three independently moving heads breathe fire and poison in sustained bursts, then recover. At mastery, the heads swallow groups of enemies.",
     upgrades: [
       {
         name: "Broodling",
@@ -54,7 +54,7 @@
       },
       {
         name: "World Eater",
-        note: "Unlocks Feeding Frenzy at wave 12. Swallowing an enemy restores 2 base HP, followed by six seconds of digestion.",
+        note: "Unlocks Feeding Frenzy at wave 12. Three heads swallow nearby enemies, followed by six seconds of digestion.",
       },
     ],
   };
@@ -249,7 +249,6 @@
                 feed.swallowed++;
                 t.hydraMealCount = (t.hydraMealCount || 0) + 1;
                 t.lastHydraMealAt = this.time;
-                this.baseHp = Math.min(this.baseMax, this.baseHp + 2);
               }
               if (!grab.heavy) e.hydraHeldUntil = this.time;
             } else if (!grab.heavy) {

@@ -39,6 +39,10 @@ test("active towers expose usable preview abilities; Sniper retains its automati
   for (const d of TOWERS) {
     const p = new TowerPreview(d.id);
     p.setLevel(d.abilityLevel);
+    if (d.id === "stitchwitch") {
+      p.game.fire(p.tower);
+      p.game.time += 0.4;
+    }
     const result = p.useAbility();
     assert.equal(result.ok, d.activeAbility !== false, d.id);
     assert.equal(p.tower.abilityReady, p.game.time, d.id);

@@ -507,16 +507,6 @@
         );
         g.restore();
       }
-      const meal = game.time - (t.lastHydraMealAt ?? -10);
-      if (meal >= 0 && meal < 1) {
-        g.save();
-        g.globalAlpha = 1 - meal;
-        g.fillStyle = "#b6d69c";
-        g.font = "bold 12px monospace";
-        g.textAlign = "center";
-        g.fillText("+2 HP", t.x, t.y - 50 - meal * 18);
-        g.restore();
-      }
     }
   }
   root.GridHydraArt = { tower, draw };

@@ -230,6 +230,10 @@ test("all tower abilities require late upgrades and waves, have effects and resp
     t.level = def.abilityLevel;
     assert.equal(g.ability(0, t).ok, false, def.id + " wave gate");
     g.wave = def.abilityWave;
+    if (def.id === "stitchwitch") {
+      g.fire(t);
+      g.time += 0.4;
+    }
     const before = {
       cash: g.cash,
       hp: e.hp,

@@ -1608,6 +1608,7 @@
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            root.GridCurios.ids.includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1629,7 +1630,12 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = ["reaper", "boxer", "hydra"].includes(t.kind)
+          const extent = [
+            "reaper",
+            "boxer",
+            "hydra",
+            ...root.GridCurios.ids,
+          ].includes(t.kind)
             ? 128
             : 80;
           canvas.width = extent;
@@ -1806,6 +1812,9 @@
           }
           g.restore();
         }
+        if (e.bubbleUntil > t)
+          g.translate(0, -root.GridCurios.bubbleLift(e, t));
+        if (e.puppetUntil > t) g.translate(0, Math.sin(t * 7 + e.id) * 3 - 4);
         if (e.hydraHeldUntil > t) {
           const hydra = game.towers.find((h) => h.id === e.hydraSourceId),
             grab = hydra?.hydraFeed?.grabs.find(
@@ -2746,7 +2755,8 @@
         if (game.phase !== "playing") return;
         for (const t of game.towers) {
           const b = t.kind === "mirror" && t.mirrorBeam;
-          if (!b || b.until <= game.time || t.stunUntil > game.time) continue;
+          if (!b || b.idle || b.until <= game.time || t.stunUntil > game.time)
+            continue;
           const e =
               game.enemies.find((e) => e.id === b.target && !e.dead) ||
               (Number.isFinite(b.aimX) ? { x: b.aimX, y: b.aimY } : null),
@@ -3595,6 +3605,7 @@
         specialists: (game, low) => {
           root.GridSpecialArt.draw(g, game, low);
           root.GridHydraArt.draw(g, game, low);
+          root.GridCurioArt.draw(g, game, low);
         },
         droneOrders,
         baseSaws,

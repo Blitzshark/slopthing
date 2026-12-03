@@ -166,7 +166,7 @@ test("Driller prioritizes ground threats closest to the base, reserves its desti
   g.fire(t);
   assert.ok(near.hp < hp);
 });
-test("two Drillers cannot reserve the same tile and recovering craters block both players until their simulation timer expires", () => {
+test("two Drillers cannot reserve the same tile and recovering craters block both players until their combat timer expires", () => {
   const { g, t } = fixture("driller", 3);
   enemy(g, "crawler", 14 * CELL);
   t.drillMoveAt = 0;
@@ -190,6 +190,9 @@ test("two Drillers cannot reserve the same tile and recovering craters block bot
   g.phase = "build";
   g.time = oldTile.until - 0.1;
   assert.equal(g.placement(0).ok, false);
+  for (let i = 0; i < 12; i++) g.advance(DT);
+  assert.equal(g.placement(0).ok, false);
+  g.phase = "playing";
   for (let i = 0; i < 12; i++) g.advance(DT);
   assert.equal(g.placement(0).ok, true);
 });

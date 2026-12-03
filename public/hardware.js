@@ -451,7 +451,11 @@
     )
       return false;
     g.save();
-    if (d.id === "mirror") {
+    if (root.GridOddities.ids.includes(d.id)) {
+      root.GridOddityArt.tower(g, d, level, angle, time, state);
+    } else if (d.id === "cannon") {
+      root.GridOddityArt.cannon(g, level, angle, recoil);
+    } else if (d.id === "mirror") {
       const panel = !!state?.mirrorPanel,
         lit = (state?.mirrorLitUntil || 0) > time;
       platform(g, panel ? 46 : 44, 38);

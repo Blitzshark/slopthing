@@ -29,23 +29,23 @@
       cooldown: 5,
       abilityText:
         "Every five seconds, throws a two-second storm of weaker punches. Higher levels add extra punches. No active ability.",
-      desc: "Rapid left-right punches with variable damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
+      desc: "A rotating glove machine punches with extending pistons and variable damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
       upgrades: tier(
         [
-          "Rookie",
-          "Hand Wraps",
-          "Footwork",
+          "Piston Frame",
+          "Twin Cylinders",
+          "Targeting Servo",
           "Heavy Gloves",
-          "Counterpuncher",
-          "Titleholder",
+          "Pressure Drive",
+          "Impact Engine",
         ],
         [
           "Fast punches deal 9–23 damage.",
-          "Reinforced wraps and hidden detection.",
-          "Better reach and quicker combinations.",
+          "Reinforced cylinders and hidden detection.",
+          "Longer piston reach and quicker combinations.",
           "Heavy gloves pierce armor.",
           "Flurries gain two more punches.",
-          "A complete close-range boxing kit. No active ability.",
+          "A reinforced close-range glove machine. No active ability.",
         ],
       ),
     },
@@ -335,6 +335,7 @@
         t.boxerHand = (t.boxerHand || 0) + 1;
         t.punchAt = this.time;
         t.punchTarget = e.id;
+        t.punchReach = Math.min(s.range * 1.08, dist(e, t));
         t.punchFlurry = flurry;
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
         t.boxerStrike = {

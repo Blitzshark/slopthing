@@ -103,42 +103,6 @@ test("Seam Ripper needs laid threads and respects a two-hit cap across overlappi
   assert.equal(t.ripped.length, 6);
   assert.equal(g.ability(0, t).ok, false);
 });
-test("Puppeteer changes an enemy's allegiance, pauses its advance and makes it damage its wave", () => {
-  const { g, t } = fixture("puppeteer", 1),
-    e = foe(g, 5 * C),
-    other = foe(g, 5.5 * C);
-  g.fireCurio(t);
-  const puppet = g.enemies.find((e) => e.puppetUntil > g.time),
-    victim = puppet === e ? other : e;
-  assert.ok(puppet);
-  assert.equal(g.visibleTo(puppet, g.stats(t)), false);
-  assert.equal(g.enemyVelocity(puppet), 0);
-  const progress = puppet.progress;
-  puppet.speed = 70;
-  tick(g, t, 1.5, true);
-  assert.equal(puppet.progress, progress);
-  assert.ok(victim.hp < victim.maxHp);
-  assert.ok(g.players[0].damage > 0);
-  tick(g, t, 2.2, true);
-  assert.ok(puppet.progress > progress);
-  assert.ok(puppet.controlImmuneUntil > g.time);
-  assert.ok((t.curioTraces || []).length <= 12);
-});
-test("Puppeteer cannot control elites and selling its stage releases controlled enemies", () => {
-  const a = fixture("puppeteer"),
-    boss = foe(a.g, 5 * C, "boss");
-  a.g.fireCurio(a.t);
-  assert.ok(!(boss.puppetUntil > a.g.time));
-  assert.ok(boss.hp < boss.maxHp);
-  const { g, t } = fixture("puppeteer"),
-    e = foe(g);
-  g.fireCurio(t);
-  assert.ok(e.puppetUntil > g.time);
-  g.towers = [];
-  g.time += DT;
-  g.updateEnemy(e, DT);
-  assert.equal(e.puppetUntil, g.time);
-});
 test("Bubbleworks lifts an enemy, drifts it backward, pops with splash and cannot chain-lift it forever", () => {
   const { g, t } = fixture("bubbleworks", 3),
     e = foe(g, 5 * C),
@@ -161,20 +125,6 @@ test("Bubbleworks lifts an enemy, drifts it backward, pops with splash and canno
   assert.equal(t.bubbles.length, count);
   assert.ok(t.popEffects.length > 0);
 });
-test("Foam Party has bounded capacity, staggered bursts and no lifting of bosses", () => {
-  const { g, t } = fixture("bubbleworks", 5);
-  const es = Array.from({ length: 8 }, (_, i) => foe(g, (4 + i * 0.1) * C));
-  assert.ok(g.ability(0, t).ok);
-  assert.equal(t.bubbles.length, 6);
-  assert.equal(new Set(t.bubbles.map((q) => q.until)).size, 6);
-  assert.equal(es.filter((e) => e.bubbleUntil > g.time).length, 6);
-  const boss = foe(g, 5 * C, "boss");
-  const progress = boss.progress;
-  g.makeBubble(t, boss, true);
-  assert.ok(!(boss.bubbleUntil > g.time));
-  assert.equal(boss.progress, progress);
-  assert.ok(boss.hp < boss.maxHp);
-});
 test("Wrecking Ball hits on actual swept contact, only once per swing, and leaves distant targets untouched", () => {
   const { g, t } = fixture("wrecking-ball", 3),
     e = foe(g),
@@ -184,27 +134,13 @@ test("Wrecking Ball hits on actual swept contact, only once per swing, and leave
   assert.equal(e.hp, e.maxHp);
   tick(g, t, 0.1);
   assert.equal(e.hp, e.maxHp);
-  tick(g, t, 1.2);
+  tick(g, t, 1.3);
   assert.ok(Math.abs(e.maxHp - e.hp - damage) < 1e-6);
   assert.equal(t.swing, null);
   assert.equal(far.hp, far.maxHp);
   assert.equal(g.shots.length, 0);
 });
-test("Demolition Sweep is a full physical circle; only ordinary enemies can be knocked backward", () => {
-  const { g, t } = fixture("wrecking-ball"),
-    e = foe(g),
-    boss = foe(g, 5.3 * C, "boss");
-  const p = e.progress,
-    bp = boss.progress;
-  assert.ok(g.ability(0, t).ok);
-  assert.equal(t.swing.arc, Math.PI * 2);
-  tick(g, t, 2.2);
-  assert.ok(e.progress < p);
-  assert.equal(boss.progress, bp);
-  assert.ok(e.hp < e.maxHp);
-  assert.ok(boss.hp < boss.maxHp);
-});
-test("all five new towers and their Mimics preserve exact active combat across save/reload", () => {
+test("all retained curiosity towers and their Mimics preserve exact active combat across save/reload", () => {
   for (const kind of Curios.ids) {
     const g = new Game({
       count: 1,
@@ -251,37 +187,33 @@ test("corrupt saved effect arrays are rejected and live state is bounded in sust
   assert.equal(Curios.validState(t), false);
   assert.equal(Game.restore(JSON.parse(JSON.stringify(g.serialize()))), null);
 });
-test("E boost never detonates a missile, ramps on real time and preserves late steering even across speed changes", () => {
+test("E boost immediately triples descent on real time without refuelling or disturbing steering", () => {
   for (const speed of [1, 2, 3]) {
     const { g, t } = fixture("warden");
     foe(g);
     g.speed = speed;
     g.ability(0, t);
-    const a = g.airstrikeFor(0);
-    a.flightLeft = 0.25;
-    a.altitude = (a.launchAltitude * 0.25) / 9;
-    a.dive = true;
-    const height = a.altitude;
+    const a = g.airstrikeFor(0),
+      left = a.flightLeft;
     g.boostAirstrike(0);
-    assert.equal(a.dive, false);
-    assert.equal(a.altitude, height);
-    for (let i = 0; i < 60 * speed * 4; i++) {
+    assert.equal(a.flightLeft, left);
+    assert.equal(a.boostFactor, 3);
+    for (let i = 0; i < 60 * speed * 0.5; i++) {
       g.time += DT;
       g.updateAirstrikes(DT);
     }
+    assert.ok(Math.abs(a.flightLeft - 7.5) < 1e-6);
     assert.ok(g.airstrikeFor(0));
-    assert.ok(a.flightLeft > 0);
-    assert.ok(a.boostFactor <= 1.35);
     const remaining = a.flightLeft;
     g.boostAirstrike(0);
     assert.equal(a.flightLeft, remaining);
-    g.setSpeed(speed === 1 ? 3 : 1);
-    const factor = a.boostFactor;
+    g.guideAirstrike(0, 1, 0);
+    const x = a.x;
     g.time += DT;
     g.updateAirstrikes(DT);
-    assert.equal(a.boostFactor, factor);
+    assert.ok(a.x > x);
     g.diveAirstrike(0);
-    g.time += DT;
+    g.time = Math.max(g.time, a.start + 0.5);
     g.updateAirstrikes(DT);
     assert.equal(g.airstrikeFor(0), undefined);
   }

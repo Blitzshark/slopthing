@@ -81,46 +81,6 @@
       ),
     },
     {
-      id: "puppeteer",
-      name: "Puppeteer",
-      tag: "TURN THE WAVE",
-      family: "puppeteer",
-      rarity: "mythic",
-      price: 780,
-      unlock: 310,
-      damage: 27,
-      rate: 3.1,
-      range: 3.5,
-      air: true,
-      color: "#bfa1c9",
-      activeAbility: true,
-      ability: "Curtain Call",
-      abilityLevel: 6,
-      abilityWave: 12,
-      cooldown: 55,
-      abilityText:
-        "Controls up to three normal enemies for six seconds. They fire at nearby enemies. Bosses and minibosses resist control and receive direct damage instead.",
-      desc: "Suspends an enemy on strings and makes it shoot its own wave. Bosses resist control. A controlled enemy cannot escape or be targeted by friendly towers.",
-      upgrades: tier(
-        [
-          "Travelling Stage",
-          "Painted Faces",
-          "Silver Strings",
-          "Double Act",
-          "Needle Volley",
-          "Curtain Call",
-        ],
-        [
-          "One puppet fires at nearby enemies for 3.5 seconds, then returns to the wave.",
-          "Stronger puppet needles and longer reach.",
-          "Hidden detection and four-second performances.",
-          "Two simultaneous puppets and armor-piercing needles.",
-          "Puppets fire faster and stay for 4.5 seconds.",
-          "Unlocks Curtain Call at wave 12: three puppets perform together for six seconds.",
-        ],
-      ),
-    },
-    {
       id: "bubbleworks",
       name: "Bubbleworks",
       tag: "LIFT / DRIFT / POP",
@@ -133,13 +93,14 @@
       range: 3.2,
       air: true,
       color: "#97d1cc",
-      activeAbility: true,
-      ability: "Foam Party",
+      activeAbility: false,
+      passiveText: "PASSIVE · LIFT / DRIFT / POP",
+      ability: "Bubble Burst",
       abilityLevel: 5,
       abilityWave: 8,
       cooldown: 42,
       abilityText:
-        "Encloses up to six nearby enemies in oversized bubbles. They drift backward, then burst in a staggered chain. Bosses resist lifting.",
+        "Bubbles drift backward and burst automatically. No active ability.",
       desc: "Encloses an enemy in a floating bubble, drifts it back along the road and pops it against nearby enemies. Recently popped targets resist being lifted again.",
       upgrades: tier(
         [
@@ -147,7 +108,7 @@
           "Thick Film",
           "Prismatic Soap",
           "Double Wand",
-          "Foam Party",
+          "Pressure Pump",
           "Burst Chamber",
         ],
         [
@@ -155,7 +116,7 @@
           "Larger bursts and stronger soap pressure.",
           "Hidden detection and increased backward drift.",
           "Two simultaneous bubbles and armor-piercing bursts.",
-          "Unlocks Foam Party at wave 8: six staggered, oversized bubbles.",
+          "Greater burst damage and faster soap production. No active ability.",
           "Three regular bubbles, wider bursts and longer drift.",
         ],
       ),
@@ -173,14 +134,15 @@
       range: 2.9,
       air: false,
       color: "#dfb36b",
-      activeAbility: true,
-      ability: "Demolition Sweep",
+      activeAbility: false,
+      passiveText: "PASSIVE · MOMENTUM AND IMPACT",
+      ability: "Pendulum Impact",
       abilityLevel: 6,
       abilityWave: 12,
       cooldown: 48,
       abilityText:
-        "Swings a reinforced ball through a complete circle, striking each enemy once. Ordinary enemies are knocked back; bosses resist displacement.",
-      desc: "A crane sweeps a chained steel ball through enemies. It builds momentum while idle for a heavier opening hit. Its collision follows the actual moving ball.",
+        "Physical sweeps deal damage and a small push. No active ability.",
+      desc: "A crane sweeps a chained steel ball through enemies. It builds momentum while idle for a heavier opening hit. Its collision follows the actual moving ball. Impacts give a small push, with a shared six-second knockback cooldown per enemy.",
       upgrades: tier(
         [
           "Yard Crane",
@@ -188,7 +150,7 @@
           "Counterweight",
           "Reinforced Boom",
           "Heavy Pendulum",
-          "Demolition Sweep",
+          "Wrecking Crew",
         ],
         [
           "A physical sweep hits every enemy touched by the ball once.",
@@ -196,7 +158,7 @@
           "Idle momentum adds up to 70% extra opening damage.",
           "Hidden detection and armor-piercing impacts.",
           "Quicker swings, a larger ball and heavier impacts.",
-          "Unlocks Demolition Sweep at wave 12: a full circle with ordinary-enemy knockback.",
+          "A heavier smooth steel ball with stronger impacts. No active ability.",
         ],
       ),
     },
@@ -214,16 +176,39 @@
   const ids = definitions.map((d) => d.id);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   function swingPose(t, time) {
-    const s = t.swing;
-    if (!s) return { x: t.x + 24, y: t.y + 5, angle: 0, f: 0 };
-    const f = clamp((time - s.start) / (s.end - s.start), 0, 1),
-      ease = f * f * (3 - 2 * f),
+    const s = t.swing,
+      restAngle = (t.angle || 0) + 0.8;
+    const targetRest = {
+      x: t.x + Math.cos(restAngle) * 41,
+      y: t.y + Math.sin(restAngle) * 41,
+    };
+    const rest =
+      t.swing?.restX !== undefined
+        ? { x: t.swing.restX, y: t.swing.restY }
+        : t.wreckRest || targetRest;
+    if (!s) return { ...rest, angle: restAngle, f: 0, striking: false };
+    const f = clamp((time - s.start) / (s.end - s.start), 0, 1);
+    const v = s.settle ? clamp((f - 0.18) / 0.6, 0, 1) : f;
+    const ease = v * v * (3 - 2 * v),
       angle = s.angle + (ease - 0.5) * s.arc;
-    return {
+    const arc = {
       x: t.x + Math.cos(angle) * s.reach,
       y: t.y + Math.sin(angle) * s.reach,
+    };
+    const mix = s.settle
+      ? f < 0.18
+        ? f / 0.18
+        : f > 0.78
+          ? (1 - f) / 0.22
+          : 1
+      : 1;
+    const weight = mix * mix * (3 - 2 * mix);
+    return {
+      x: rest.x + (arc.x - rest.x) * weight,
+      y: rest.y + (arc.y - rest.y) * weight,
       angle,
       f,
+      striking: !s.settle || (f >= 0.18 && f <= 0.78),
     };
   }
   function bubbleLift(e, time) {
@@ -320,26 +305,6 @@
             hitIds: [],
             damage: s.damage,
           });
-        } else if (t.kind === "puppeteer") {
-          t.dolls ??= [];
-          const cap = t.level >= 4 ? 2 : 1;
-          const target = targets.find(
-            (q) =>
-              !q.miniboss &&
-              q.kind !== "boss" &&
-              !(q.controlImmuneUntil > this.time) &&
-              !(q.bubbleUntil > this.time),
-          );
-          if (target && t.dolls.filter((q) => q.until > this.time).length < cap)
-            this.makePuppet(
-              t,
-              target,
-              t.level >= 5 ? 4.5 : t.level >= 3 ? 4 : 3.5,
-            );
-          else {
-            this.hit(e, s.damage * 1.4, t.owner, s.pierce, t);
-            this.curioTrace(t, e, "needle");
-          }
         } else if (t.kind === "bubbleworks") {
           t.bubbles ??= [];
           const cap = t.level >= 6 ? 3 : t.level >= 4 ? 2 : 1;
@@ -352,7 +317,7 @@
           if (target && t.bubbles.length < cap)
             this.makeBubble(t, target, false, 0);
         } else if (t.kind === "wrecking-ball" && !t.swing)
-          this.beginWreck(t, e, false);
+          this.beginWreck(t, e);
       },
       curioTrace(t, e, type, origin = t) {
         t.curioTraces ??= [];
@@ -366,32 +331,6 @@
           type,
         });
         t.curioTraces = t.curioTraces.slice(-12);
-      },
-      makePuppet(t, e, duration) {
-        if (
-          e.dead ||
-          e.kind === "boss" ||
-          e.miniboss ||
-          e.puppetUntil > this.time
-        )
-          return false;
-        t.dolls ??= [];
-        if (t.dolls.filter((q) => q.until > this.time).length >= 3)
-          return false;
-        e.puppetStart = this.time;
-        e.puppetUntil = this.time + duration;
-        e.puppetSource = t.id;
-        e.controlImmuneUntil = e.puppetUntil + 5;
-        e.silencedUntil = Math.max(e.silencedUntil || 0, e.puppetUntil);
-        e.warnUntil = e.attackWarnUntil = e.skillWarnUntil = 0;
-        t.dolls.push({
-          id: e.id,
-          start: this.time,
-          until: e.puppetUntil,
-          fireAt: this.time + 0.3,
-        });
-        this.curioTrace(t, e, "string");
-        return true;
       },
       makeBubble(t, e, party, index = 0) {
         if (e.dead || e.bubbleUntil > this.time) return false;
@@ -423,7 +362,7 @@
         });
         return true;
       },
-      beginWreck(t, e, full) {
+      beginWreck(t, e) {
         const s = this.stats(t),
           angle = Math.atan2(e.y - t.y, e.x - t.x),
           momentum =
@@ -432,12 +371,15 @@
               : 0;
         t.swing = {
           start: this.time,
-          end: this.time + (full ? 2 : t.level >= 5 ? 0.9 : 1.15),
+          end: this.time + (t.level >= 5 ? 1.05 : 1.3),
           angle,
-          arc: full ? TAU : 2.6,
+          arc: 2.6,
           reach: clamp(dist(t, e), C, s.range),
-          damage: s.damage * (full ? 3 : 1 + momentum * 0.7),
-          full,
+          damage: s.damage * (1 + momentum * 0.7),
+          full: false,
+          settle: true,
+          restX: t.wreckRest?.x ?? t.x + Math.cos(angle + 0.8) * 41,
+          restY: t.wreckRest?.y ?? t.y + Math.sin(angle + 0.8) * 41,
           hitIds: [],
         };
         const p = swingPose(t, this.time);
@@ -474,48 +416,6 @@
             until: this.time + 0.8,
           }));
           t.stitches = [];
-        } else if (t.kind === "puppeteer") {
-          const normals = targets.filter(
-            (e) =>
-              !e.miniboss &&
-              e.kind !== "boss" &&
-              !(e.controlImmuneUntil > this.time) &&
-              !(e.bubbleUntil > this.time),
-          );
-          if (!normals.length && !targets.length)
-            return { ok: false, reason: "No enemy within stage reach." };
-          for (const doll of t.dolls || []) {
-            doll.until = this.time;
-            const e = this.enemies.find((e) => e.id === doll.id);
-            if (e) e.puppetUntil = this.time;
-          }
-          t.dolls = [];
-          for (const e of normals.slice(0, 3)) this.makePuppet(t, e, 6);
-          for (const e of targets
-            .filter((e) => e.kind === "boss" || e.miniboss)
-            .slice(0, 3)) {
-            this.hit(e, s.damage * 4, t.owner, true, t);
-            this.curioTrace(t, e, "needle");
-          }
-          t.curtainAt = this.time;
-        } else if (t.kind === "bubbleworks") {
-          const pool = targets.filter(
-            (e) =>
-              !(e.bubbleUntil > this.time) &&
-              !(e.bubbleImmuneUntil > this.time) &&
-              !(e.hydraHeldUntil > this.time),
-          );
-          if (!pool.length)
-            return { ok: false, reason: "No enemy ready to be enclosed." };
-          pool
-            .slice(0, Math.max(0, 9 - (t.bubbles?.length || 0)))
-            .slice(0, 6)
-            .forEach((e, i) => this.makeBubble(t, e, true, i));
-          t.partyAt = this.time;
-        } else if (t.kind === "wrecking-ball") {
-          if (!targets.length)
-            return { ok: false, reason: "No enemy within chain reach." };
-          this.beginWreck(t, targets[0], true);
         } else
           return { ok: false, reason: "This tower has no active ability." };
         t.abilityReady = this.time + d.cooldown;
@@ -523,11 +423,6 @@
         return { ok: true };
       },
       updateCurioEnemy(e, dt) {
-        if (e.puppetUntil > this.time) {
-          const t = this.towers.find((t) => t.id === e.puppetSource);
-          if (t && t.stunUntil <= this.time) return true;
-          e.puppetUntil = this.time;
-        }
         if (e.bubbleUntil > this.time) {
           if (!this.towers.some((t) => t.id === e.bubbleSource)) {
             e.bubbleUntil = this.time;
@@ -549,6 +444,14 @@
       updateCurio(t, dt) {
         const s = this.stats(t),
           stopped = t.stunUntil > this.time || t.disabledUntil > this.time;
+        if (t.kind === "wrecking-ball" && !t.swing) {
+          const a = (t.angle || 0) + 0.8,
+            target = { x: t.x + Math.cos(a) * 41, y: t.y + Math.sin(a) * 41 };
+          t.wreckRest ??= target;
+          const f = 1 - Math.exp(-10 * dt);
+          t.wreckRest.x += (target.x - t.wreckRest.x) * f;
+          t.wreckRest.y += (target.y - t.wreckRest.y) * f;
+        }
         t.curioTraces = (t.curioTraces || []).filter(
           (q) => q.until > this.time,
         );
@@ -617,28 +520,6 @@
                     this.slowEnemy(e, 0.65, t.level >= 6 ? 1.5 : 0.8);
                 }
             }
-        } else if (t.kind === "puppeteer") {
-          t.dolls = (t.dolls || []).filter(
-            (q) =>
-              q.until > this.time &&
-              this.enemies.some(
-                (e) => e.id === q.id && !e.dead && e.puppetUntil > this.time,
-              ),
-          );
-          if (!stopped)
-            for (const q of t.dolls) {
-              const puppet = this.enemies.find((e) => e.id === q.id);
-              if (q.fireAt > this.time) continue;
-              const e = this.targets(
-                { ...t, x: puppet.x, y: puppet.y },
-                { ...s, range: C * 2.8 },
-              )[0];
-              if (e) {
-                this.hit(e, s.damage, t.owner, s.pierce, t);
-                this.curioTrace(t, e, "needle", puppet);
-              }
-              q.fireAt = this.time + (t.level >= 5 ? 0.38 : 0.6);
-            }
         } else if (t.kind === "bubbleworks") {
           const keep = [];
           for (const q of t.bubbles || []) {
@@ -673,7 +554,7 @@
         } else if (t.kind === "wrecking-ball" && t.swing) {
           const swing = t.swing,
             at = swingPose(t, this.time);
-          if (!stopped)
+          if (!stopped && at.striking)
             for (const e of this.enemies)
               if (
                 this.visibleTo(e, s) &&
@@ -684,17 +565,20 @@
                 swing.hitIds.push(e.id);
                 swing.hitAt = this.time;
                 this.hit(e, swing.damage, t.owner, s.pierce, t);
-                if (!e.dead && swing.full && !e.miniboss && e.kind !== "boss") {
-                  e.progress = Math.max(0, e.progress - C * 1.2);
-                  Object.assign(e, position(this.arena, e.lane, e.progress));
-                  e.px = e.x;
-                  e.py = e.y;
-                  this.slowEnemy(e, 0.65, 0.7);
+                if (!e.dead && !(e.wreckPushReady > this.time)) {
+                  e.wreckPushLeft = Math.min(
+                    e.progress,
+                    e.kind === "boss" ? 2 : e.miniboss ? 5 : 11,
+                  );
+                  e.wreckPushReady = this.time + 6;
                 }
               }
           swing.px = at.x;
           swing.py = at.y;
-          if (this.time >= swing.end) t.swing = null;
+          if (this.time >= swing.end) {
+            t.wreckRest = { x: at.x, y: at.y };
+            t.swing = null;
+          }
         }
       },
     });

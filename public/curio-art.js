@@ -46,17 +46,6 @@
       "#f1edcb",
       1.5,
     );
-    if (r > 10)
-      for (let i = 0; i < 3; i++) {
-        const a = (i * TAU) / 3 + time * 0.4;
-        disk(
-          g,
-          x + Math.cos(a) * r * 0.6,
-          y + Math.sin(a) * r * 0.6,
-          1.5,
-          "#263e43",
-        );
-      }
   }
   function tower(g, d, level, angle, time, state = {}) {
     state ||= {};
@@ -239,87 +228,6 @@
         );
         disk(g, -28, -6, 4, "#314d55");
       }
-    } else if (d.id === "puppeteer") {
-      box(g, -28, 15, 56, 12, "#54464f");
-      box(g, -24, 14, 48, 4, "#ccae85", 1);
-      box(g, -27, -32, 54, 49, "#342e42", 4);
-      box(g, -23, -29, 46, 44, "#1a2a36", 2);
-      for (const side of [-1, 1]) {
-        g.fillStyle = "#9c5965";
-        g.beginPath();
-        g.moveTo(side * 24, -29);
-        g.lineTo(side * 24, 15);
-        g.quadraticCurveTo(side * 15, 7, side * 13, -23);
-        g.closePath();
-        g.fill();
-        line(
-          g,
-          [
-            [side * 22, -27],
-            [side * 19, 7],
-          ],
-          "#c37c7e",
-          1.5,
-        );
-        disk(g, side * 19, -3, 2, "#deb98a");
-      }
-      box(g, -29, -34, 58, 8, "#74545d", 2);
-      for (let i = 0; i < 5; i++) disk(g, -20 + i * 10, -31, 1.5, "#dec395");
-      const bob = Math.sin(time * 3) * 2;
-      line(
-        g,
-        [
-          [-10, -22],
-          [-4, -2 + bob],
-        ],
-        "#acb6b4",
-        0.7,
-      );
-      line(
-        g,
-        [
-          [10, -22],
-          [4, -2 - bob],
-        ],
-        "#acb6b4",
-        0.7,
-      );
-      oval(g, 0, -6 + bob, 6, 7, "#cdbfa1");
-      disk(g, -2, -7 + bob, 1, "#3d3947");
-      disk(g, 2, -7 + bob, 1, "#3d3947");
-      box(g, -5, 1 + bob, 10, 10, "#9a647d", 2);
-      line(
-        g,
-        [
-          [-4, 3 + bob],
-          [-11, 7 - bob],
-        ],
-        "#ba9a8e",
-        2,
-      );
-      line(
-        g,
-        [
-          [4, 3 + bob],
-          [11, 7 + bob],
-        ],
-        "#ba9a8e",
-        2,
-      );
-      if (level >= 4) {
-        disk(g, -24, 22, 2, "#d8b287");
-        disk(g, 24, 22, 2, "#d8b287");
-      }
-      if (level >= 6) {
-        g.fillStyle = "#d8b287";
-        g.beginPath();
-        g.moveTo(-8, -35);
-        g.lineTo(-5, -42);
-        g.lineTo(0, -36);
-        g.lineTo(5, -42);
-        g.lineTo(8, -35);
-        g.fill();
-      }
     } else if (d.id === "bubbleworks") {
       box(g, -25, 8, 50, 19, "#405966", 5);
       box(g, -21, 10, 42, 3, "#91c1bb", 1);
@@ -380,89 +288,81 @@
       }
     } else if (d.id === "wrecking-ball") {
       for (const side of [-1, 1]) {
-        box(g, side * 17 - 8, 6, 16, 23, "#263b44", 5);
-        for (let i = 0; i < 4; i++)
+        box(g, -25, side * 17 - 6, 50, 12, "#263b44", 5);
+        for (let i = 0; i < 6; i++)
           line(
             g,
             [
-              [side * 17 - 6, 9 + i * 5],
-              [side * 17 + 6, 9 + i * 5],
+              [-21 + i * 8, side * 17 - 4],
+              [-21 + i * 8, side * 17 + 4],
             ],
-            "#52696a",
-            1,
+            "#61726e",
+            1.5,
           );
       }
-      box(g, -21, -4, 42, 24, "#b59257", 4);
-      box(g, -16, -8, 22, 23, "#e0bc72", 3);
-      box(g, -13, -5, 16, 12, "#354f59", 2);
+      disk(g, 0, 0, 19, "#68786a");
+      disk(g, 0, 0, 15, "#c3a264");
+      box(g, -21, -12, 19, 24, "#e0bc72", 4);
+      box(g, -18, -9, 13, 12, "#354f59", 2);
       line(
         g,
         [
-          [-12, -4],
-          [0, -4],
+          [-17, -8],
+          [-7, -8],
         ],
-        "#9cafaa",
-        1,
+        "#afc4b8",
+        1.3,
+      );
+      g.save();
+      g.rotate(angle);
+      box(g, -16, -10, 12, 20, "#8d9075", 2);
+      line(
+        g,
+        [
+          [-2, -6],
+          [22, -6],
+        ],
+        "#2c424b",
+        9,
       );
       line(
         g,
         [
-          [10, 0],
-          [18, -30],
-          [30, -39],
+          [-2, -6],
+          [22, -6],
         ],
-        "#2d424b",
-        8,
+        "#d6af6c",
+        5,
       );
       line(
         g,
         [
-          [10, -1],
-          [18, -30],
-          [30, -39],
+          [0, 7],
+          [20, -6],
         ],
-        "#d9b575",
-        4,
+        "#a6b1a1",
+        1.2,
       );
-      line(
-        g,
-        [
-          [-4, -5],
-          [30, -39],
-        ],
-        "#788581",
-        1,
-      );
-      disk(g, 18, -30, 3, "#e7c78d");
-      disk(g, 30, -39, 3, "#596c6d");
-      if (!state.swing) {
-        const x = 29 + Math.sin(time * 1.8) * 3;
+      disk(g, 21, -6, 4, "#4b6161");
+      if (level >= 4) {
         line(
           g,
           [
-            [30, -39],
-            [x, -9],
+            [-2, 7],
+            [15, 7],
+            [22, -6],
           ],
-          "#a3b4b0",
-          1.5,
+          "#c6a46b",
+          3,
         );
-        steelBall(g, x, 0, level >= 5 ? 12 : 10);
       }
-      for (let i = 0; i < 3; i++)
-        line(
-          g,
-          [
-            [8 + i * 5, 13],
-            [10 + i * 5, 7],
-          ],
-          "#394746",
-          2,
-        );
-      if (level >= 3) box(g, -24, -3, 5, 15, "#6f7c70", 1);
-      if (level >= 6) {
-        box(g, 8, -10, 7, 5, "#bb7770", 1);
-        disk(g, 11, -9, 2, Math.sin(time * 6) > 0 ? "#f6c17d" : "#976157");
+      g.restore();
+      if (level >= 5) {
+        box(g, -20, 8, 11, 3, "#786954", 1);
+        disk(g, -13, -13, 2, Math.sin(time * 5) > 0 ? "#f3cc82" : "#9f6855");
       }
+      if (!state.curioWorld)
+        drawWreck(g, { ...state, x: 0, y: 0, angle, level }, time, true);
     }
     g.restore();
   }
@@ -488,6 +388,76 @@
     oval(g, x - r * 0.35, y - r * 0.5, r * 0.28, r * 0.1, "#f0f3dfbb");
     if (party)
       oval(g, x + r * 0.45, y + r * 0.4, r * 0.16, r * 0.07, "#ecc1d8aa");
+  }
+  function drawWreck(g, t, time, low) {
+    const p = root.GridCurios.swingPose(t, time),
+      a = t.angle || 0;
+    const anchor = {
+      x: t.x + Math.cos(a) * 22 + Math.sin(a) * 6,
+      y: t.y + Math.sin(a) * 22 - Math.cos(a) * 6,
+    };
+    line(
+      g,
+      [
+        [anchor.x, anchor.y],
+        [p.x, p.y],
+      ],
+      "#152d37",
+      4,
+    );
+    const length = Math.hypot(p.x - anchor.x, p.y - anchor.y),
+      n = Math.max(1, Math.ceil(length / 7));
+    for (let i = 0; i <= n; i++) {
+      const f = i / n,
+        x = anchor.x + (p.x - anchor.x) * f,
+        y = anchor.y + (p.y - anchor.y) * f;
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.atan2(p.y - anchor.y, p.x - anchor.x));
+      g.strokeStyle = i % 2 ? "#c4c6b3" : "#7b9390";
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.ellipse(0, 0, 3, i % 2 ? 1 : 2, 0, 0, TAU);
+      g.stroke();
+      g.restore();
+    }
+    if (t.swing?.settle && p.striking && !low) {
+      const s = t.swing;
+      g.save();
+      g.globalAlpha = 0.13;
+      g.strokeStyle = "#ead4a7";
+      g.lineWidth = 11;
+      g.beginPath();
+      g.arc(
+        t.x,
+        t.y,
+        s.reach,
+        Math.max(s.angle - s.arc / 2, p.angle - 0.22),
+        p.angle,
+      );
+      g.stroke();
+      g.restore();
+    }
+    oval(g, p.x + 3, p.y + 11, 15, 5, "#112c3555");
+    steelBall(g, p.x, p.y, t.level >= 5 ? 16 : 13);
+    const impact = time - (t.swing?.hitAt ?? -10);
+    if (impact >= 0 && impact < 0.3) {
+      const f = impact / 0.3;
+      g.save();
+      g.globalAlpha = 1 - f;
+      for (let i = 0; i < (low ? 3 : 7); i++) {
+        const a = (i * TAU) / 7;
+        oval(
+          g,
+          p.x + Math.cos(a) * (12 + f * 18),
+          p.y + 10 + Math.sin(a) * f * 7,
+          2 + f * 4,
+          1.5 + f * 2,
+          "#b0ad8f99",
+        );
+      }
+      g.restore();
+    }
   }
   function draw(g, game, low) {
     const time = game.time;
@@ -535,91 +505,131 @@
         const ripped = q.start !== undefined,
           f = ripped
             ? clamp((time - q.start) / 0.8, 0, 1)
-            : clamp((time - q.born) / 0.35, 0, 1),
-          nx = -Math.sin(q.angle),
+            : clamp((time - q.born) / 0.35, 0, 1);
+        const nx = -Math.sin(q.angle),
           ny = Math.cos(q.angle),
-          length = C * 0.75;
-        const a = { x: q.x + nx * length, y: q.y + ny * length },
-          b = { x: q.x - nx * length, y: q.y - ny * length };
+          tx = Math.cos(q.angle),
+          ty = Math.sin(q.angle),
+          len = C * 0.65;
+        g.save();
+        const hit = clamp(1 - (time - (q.hitAt ?? -10)) / 0.22, 0, 1);
         if (!ripped) {
-          disk(g, a.x, a.y, 3, "#bdb89f");
-          disk(g, b.x, b.y, 3, "#bdb89f");
-          const points = Array.from({ length: 9 }, (_, i) => {
-            const v = (i / 8) * f,
-              shake =
-                time - (q.hitAt || -10) < 0.2
-                  ? Math.sin(time * 60 + i) * 3
-                  : Math.sin(i * 2 + time) * 0.5;
-            return [
-              a.x + (b.x - a.x) * v + Math.cos(q.angle) * shake,
-              a.y + (b.y - a.y) * v + Math.sin(q.angle) * shake,
-            ];
-          });
-          line(g, points, "#343142", 3.2);
-          line(
-            g,
-            points,
-            time - (q.hitAt || -10) < 0.2 ? "#f5d4d2" : "#d7a6c4",
-            1.5,
-          );
-          if (f < 1)
-            line(g, [[t.x + 20, t.y - 5], points.at(-1)], "#d4bdab99", 0.8);
-        } else {
-          g.globalAlpha = 1 - f;
-          const tangent = {
-            x: Math.cos(q.angle) * f * 34,
-            y: Math.sin(q.angle) * f * 34,
-          };
-          for (const side of [-1, 1])
+          for (const side of [-1, 1]) {
+            const x = q.x + nx * len * side,
+              y = q.y + ny * len * side;
+            oval(g, x + 1, y + 2, 4, 2, "#172e3c88");
             line(
               g,
               [
-                [a.x + tangent.x * side, a.y + tangent.y * side],
-                [q.x - tangent.x * side, q.y - tangent.y * side],
-                [b.x + tangent.x * side, b.y + tangent.y * side],
+                [x - tx * 4, y - ty * 4],
+                [x + tx * 5, y + ty * 5],
               ],
-              "#f2bec9",
-              4 * (1 - f) + 1,
+              "#c9bc8e",
+              2.3,
             );
-          g.globalAlpha = 1;
+            disk(g, x, y, 1.5, "#ebe1bf");
+          }
+          for (let strand = 0; strand < (low ? 1 : 3); strand++) {
+            const points = Array.from({ length: 17 }, (_, i) => {
+              const v = (i / 16) * f,
+                across = (v * 2 - 1) * len,
+                twist =
+                  Math.sin(v * Math.PI * 8 + time * 2 + strand * 2.1) *
+                  (1 + hit * 3);
+              return [
+                q.x + nx * across + tx * twist,
+                q.y + ny * across + ty * twist - 2,
+              ];
+            });
+            line(
+              g,
+              points,
+              strand === 0
+                ? "#2b3343"
+                : hit > 0
+                  ? "#f5dce7"
+                  : strand === 1
+                    ? "#d4a0bc"
+                    : "#f1d7d2",
+              strand === 0 ? 3 : 0.8,
+            );
+          }
+          if (f < 1) {
+            const end = {
+              x: q.x + nx * (f * 2 - 1) * len,
+              y: q.y + ny * (f * 2 - 1) * len,
+            };
+            g.strokeStyle = "#e0bacd77";
+            g.lineWidth = 1;
+            g.beginPath();
+            g.moveTo(t.x + 19, t.y - 12);
+            g.quadraticCurveTo(
+              (t.x + end.x) / 2,
+              Math.min(t.y, end.y) - 24,
+              end.x,
+              end.y,
+            );
+            g.stroke();
+            line(
+              g,
+              [
+                [end.x - nx * 7, end.y - ny * 7],
+                [end.x + nx * 7, end.y + ny * 7],
+              ],
+              "#edf1df",
+              1.7,
+            );
+          }
+          if (hit > 0)
+            for (let i = 0; i < (low ? 2 : 5); i++) {
+              const v = (i / 5 + time * 2) % 1,
+                x = q.x + nx * (v * 2 - 1) * len,
+                y = q.y + ny * (v * 2 - 1) * len;
+              g.globalAlpha = hit;
+              line(
+                g,
+                [
+                  [x - 2, y],
+                  [x + 2, y],
+                ],
+                "#fff4db",
+                1,
+              );
+              line(
+                g,
+                [
+                  [x, y - 2],
+                  [x, y + 2],
+                ],
+                "#fff4db",
+                1,
+              );
+            }
+        } else {
+          g.globalAlpha = (1 - f) ** 1.5;
+          for (const side of [-1, 1]) {
+            const spread = f * 34 * side;
+            for (let i = 0; i < (low ? 1 : 3); i++) {
+              g.strokeStyle = i ? "#f5e5dc" : "#c37a9b";
+              g.lineWidth = i ? 0.8 : 4 * (1 - f) + 1;
+              g.beginPath();
+              g.moveTo(
+                q.x - nx * len + tx * spread,
+                q.y - ny * len + ty * spread,
+              );
+              g.bezierCurveTo(
+                q.x - nx * len * 0.4 - tx * spread * 0.6,
+                q.y - ny * len * 0.4 - ty * spread * 0.6 - i * 2,
+                q.x + nx * len * 0.4 - tx * spread * 0.6,
+                q.y + ny * len * 0.4 - ty * spread * 0.6 - i * 2,
+                q.x + nx * len + tx * spread,
+                q.y + ny * len + ty * spread,
+              );
+              g.stroke();
+            }
+          }
         }
-      }
-      for (const q of t.dolls || []) {
-        const e = game.enemies.find((e) => e.id === q.id && !e.dead);
-        if (!e) continue;
-        const y = e.y - 25 + Math.sin(time * 7 + e.id) * 3;
-        for (const side of [-1, 1]) {
-          g.strokeStyle = "#dfc7dc99";
-          g.lineWidth = 0.9;
-          g.beginPath();
-          g.moveTo(t.x + side * 12, t.y - 30);
-          g.quadraticCurveTo(
-            (t.x + e.x) / 2,
-            Math.min(t.y, e.y) - 40,
-            e.x + side * 11,
-            y,
-          );
-          g.stroke();
-          line(
-            g,
-            [
-              [e.x + side * 11, y],
-              [e.x + side * 7, e.y - 4],
-            ],
-            "#c9b4c7",
-            0.8,
-          );
-        }
-        line(
-          g,
-          [
-            [e.x - 13, y],
-            [e.x + 13, y],
-          ],
-          "#cdb993",
-          2.5,
-        );
-        disk(g, e.x, y, 2.5, "#a5728d");
+        g.restore();
       }
       for (const q of t.bubbles || []) {
         const e = game.enemies.find((e) => e.id === q.id && !e.dead);
@@ -661,47 +671,7 @@
         }
         g.globalAlpha = 1;
       }
-      if (t.swing) {
-        const s = t.swing,
-          p = root.GridCurios.swingPose(t, time);
-        g.strokeStyle = "#1c303b";
-        g.lineWidth = 5;
-        g.beginPath();
-        g.moveTo(t.x + 10, t.y - 18);
-        g.lineTo(p.x, p.y);
-        g.stroke();
-        g.strokeStyle = "#b9beb1";
-        g.lineWidth = 1.5;
-        g.setLineDash([3, 3]);
-        g.beginPath();
-        g.moveTo(t.x + 10, t.y - 18);
-        g.lineTo(p.x, p.y);
-        g.stroke();
-        g.setLineDash([]);
-        const start = s.angle + (s.f || 0) - s.arc * 0.5;
-        g.globalAlpha = 0.2;
-        g.strokeStyle = "#d4bd8f";
-        g.lineWidth = s.full ? 18 : 11;
-        g.beginPath();
-        g.arc(t.x, t.y, s.reach, Math.max(start, p.angle - 0.45), p.angle);
-        g.stroke();
-        g.globalAlpha = 1;
-        oval(g, p.x + 3, p.y + 10, 16, 6, "#112c3555");
-        steelBall(g, p.x, p.y, s.full ? 19 : t.level >= 5 ? 16 : 13, time);
-        if (time - (s.hitAt || -10) < 0.16)
-          for (let i = 0; i < 5; i++) {
-            const a = (i * TAU) / 5;
-            line(
-              g,
-              [
-                [p.x + Math.cos(a) * 18, p.y + Math.sin(a) * 18],
-                [p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30],
-              ],
-              "#f5d29d",
-              2,
-            );
-          }
-      }
+      if (t.kind === "wrecking-ball") drawWreck(g, t, time, low);
       for (const q of t.curioTraces || []) {
         const f = (time - q.start) / (q.until - q.start);
         g.globalAlpha = 1 - f;

@@ -405,10 +405,15 @@
     typeof module !== "undefined" && module.exports
       ? require("./curios.js")
       : root.GridCurios;
+  const ODD =
+    typeof module !== "undefined" && module.exports
+      ? require("./oddities.js")
+      : root.GridOddities;
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push(HYDRA.definition);
   TOWERS.push(...CURIO.definitions);
+  TOWERS.push(...ODD.definitions);
   TOWERS.push({
     id: "mirror",
     name: "Mirror",
@@ -480,6 +485,7 @@
         ...(EXTRA.retired || root.GridRetired || {}),
         "echo-forge": "tesla",
         corsair: "flame",
+        puppeteer: "magician",
         beacon: "chronologist",
         railgun: "sniper",
         "storm-relay": "tesla",
@@ -1142,9 +1148,11 @@
     mimic: 1,
     boxer: 2,
     hydra: 3,
+    paperwright: 2,
+    mycelium: 3,
+    "scrap-magnet": 3,
     pinball: 3,
     stitchwitch: 2,
-    puppeteer: 3,
     bubbleworks: 3,
     "wrecking-ball": 4,
     mirror: 2,
@@ -2003,7 +2011,7 @@
       const d = DEF[t.kind],
         next = t.level + 1;
       if (next > this.maxLevel(t)) return "Mastery complete.";
-      if (CURIO.ids.includes(t.kind)) return d.upgrades[next - 1].note;
+      if (d.upgrades) return d.upgrades[next - 1].note;
       if (
         d.activeAbility === false &&
         !["sniper", "freezer"].includes(t.kind) &&
@@ -2548,6 +2556,7 @@
       if (this.players[owner]) this.players[owner].damage += actual + absorbed;
       if (e.hp <= 0) {
         e.dead = true;
+        this.onSporeDeath(e);
         this.kills++;
         this.waveResolved++;
         if (source?.kind === "reaper" && source.level >= 6) {
@@ -2599,7 +2608,6 @@
     visibleTo(e, s) {
       return (
         !e.dead &&
-        !(e.puppetUntil > this.time) &&
         !(e.burrowUntil > this.time) &&
         (!e.air || s.air) &&
         (!e.hidden || s.hidden || e.revealedUntil > this.time)
@@ -2641,7 +2649,6 @@
         e.underworldHoldUntil > this.time ||
         e.krakenHoldUntil > this.time ||
         e.hydraHeldUntil > this.time ||
-        e.puppetUntil > this.time ||
         e.bubbleUntil > this.time
       )
         return 0;
@@ -3480,6 +3487,7 @@
               r >= m.rows ||
               m.roads.has(c + "," + r) ||
               water(m, c, r) ||
+              highGround(m, c, r) ||
               this.towerAt(c, r) ||
               this.drilledAt(c, r) ||
               dist(p, e) > s.range * 0.95
@@ -3500,6 +3508,16 @@
     updateDriller(t) {
       if (t.drillJourney) {
         const j = t.drillJourney;
+        // Cancel an older saved burrow whose destination is now a raised shelf.
+        if (highGround(this.arena, t.c, t.r)) {
+          t.c = Math.floor(j.fromX / CELL);
+          t.r = Math.floor(j.fromY / CELL);
+          t.x = j.fromX;
+          t.y = j.fromY;
+          t.drillJourney = null;
+          t.drillMoveAt = this.time + 1;
+          return;
+        }
         if (this.time < j.arriveAt) {
           const f = clamp(
               (this.time - j.start - 0.3) / (j.arriveAt - j.start - 0.6),
@@ -3845,15 +3863,8 @@
       if (!a.boosted) {
         a.boostAt = this.time;
         a.boostElapsed = 0;
-        a.dive = false;
-        const old =
-          a.flightLeft ?? Math.max(0, (a.impactAt - this.time) / this.speed);
-        a.flightLeft = Math.max(old, 6.5);
-        if (old > 0 && a.flightLeft > old)
-          a.launchAltitude =
-            ((a.launchAltitude || CELL * 16) * old) / a.flightLeft;
-        a.impactAt = this.time + a.flightLeft * this.speed;
       }
+      a.boostFactor = 3;
       a.boosted = true;
       return true;
     }
@@ -3868,9 +3879,7 @@
       for (const a of this.airstrikes) {
         const realDt = dt / this.speed;
         if (a.boosted) a.boostElapsed = (a.boostElapsed || 0) + realDt;
-        const boost = a.boosted
-          ? 1 + 0.35 * clamp(a.boostElapsed / 1.4, 0, 1)
-          : 1;
+        const boost = a.boosted ? 3 : 1;
         a.boostFactor = boost;
         a.flightLeft ??= Math.max(0, (a.impactAt - this.time) / this.speed);
         a.flightLeft = Math.max(0, a.flightLeft - realDt * boost);
@@ -4492,6 +4501,21 @@
       this.emit("ability", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       return { ok: true };
     }
+    mirrorNetwork(t) {
+      return this.towers
+        .filter((m) => m.kind === "mirror" && m.owner === t.owner)
+        .map(
+          (m) =>
+            m.id +
+            ":" +
+            m.c +
+            "," +
+            m.r +
+            ":" +
+            Number(m.stunUntil > this.time),
+        )
+        .join(";");
+    }
     mirrorRoute(t, s = this.stats(t), allowIdle = false) {
       this._mirrorPlans ??= new Map();
       const mirrors =
@@ -4580,10 +4604,11 @@
         damage:
           s.damage *
           (1 + new Set(route.nodes.filter((id) => id !== t.id)).size),
-        network: this.towers
-          .filter((m) => m.kind === "mirror" && m.owner === t.owner)
-          .map((m) => m.id + ":" + Number(m.stunUntil > this.time))
-          .join(","),
+        segmentAt: Array.from(
+          { length: route.nodes.length + 1 },
+          (_, i) => this.time + i * 0.34,
+        ),
+        network: this.mirrorNetwork(t),
       };
       t.fireAt = this.time;
     }
@@ -4602,21 +4627,33 @@
         t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
         return;
       }
-      const network = this.towers
-        .filter((m) => m.kind === "mirror" && m.owner === t.owner)
-        .map((m) => m.id + ":" + Number(m.stunUntil > this.time))
-        .join(",");
+      const network = this.mirrorNetwork(t);
       if (beam.network !== network) {
         const route = this.mirrorRoute(t, this.stats(t), true);
-        if (route) {
+        if (route && route.nodes.join(",") !== beam.nodes.join(",")) {
+          const old = beam.nodes,
+            previousAt =
+              beam.segmentAt || old.map((_, i) => beam.start + i * 0.34);
+          let common = 0;
+          while (
+            common < old.length &&
+            common < route.nodes.length &&
+            old[common] === route.nodes[common]
+          )
+            common++;
           beam.nodes = route.nodes;
           beam.target = route.target?.id || null;
-          beam.start = this.time;
-          beam.hitAt = this.time + 0.12 + route.nodes.length * 0.34;
+          beam.segmentAt = Array.from(
+            { length: route.nodes.length + 1 },
+            (_, i) =>
+              i < common ? previousAt[i] : this.time + (i - common) * 0.34,
+          );
+          if (!common) beam.start = this.time;
+          beam.hitAt = beam.segmentAt.at(-1) + 0.12;
           beam.pulseAt = beam.hitAt;
           beam.until = beam.hitAt + 8;
-          beam.network = network;
         }
+        beam.network = network;
       }
       const s = this.stats(t),
         nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
@@ -4660,11 +4697,14 @@
       if (!e) {
         beam.until = Math.max(beam.hitAt + 0.2, this.time + 8);
         t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
-        for (const m of nodes) m.mirrorLitUntil = this.time;
         return;
       }
       const tip = e;
-      beam.until = this.time + Math.max(0.2, 8 - (t.mirrorHeat || 0));
+      beam.until = Math.max(
+        beam.hitAt + 0.2,
+        this.time + Math.max(0.2, 8 - (t.mirrorHeat || 0)),
+      );
+      const oriented = new Set();
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
           previous = path[i],
@@ -4673,14 +4713,34 @@
           outgoing = Math.max(1e-8, dist(m, next));
         const nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
           ny = (m.y - previous.y) / incoming - (next.y - m.y) / outgoing;
-        m.angle =
-          Math.hypot(nx, ny) > 1e-6
-            ? Math.atan2(ny, nx)
-            : Math.atan2(next.y - m.y, next.x - m.x) + Math.PI / 2;
-        if (this.time >= beam.start + (i + 1) * 0.34)
+        if (m.mirrorPanel && !oriented.has(m.id)) {
+          oriented.add(m.id);
+          const driver = this.towers.find(
+            (q) =>
+              q.id === m.mirrorDriver &&
+              q.mirrorBeam &&
+              !q.mirrorBeam.idle &&
+              q.stunUntil <= this.time,
+          );
+          if (!driver || String(t.id).localeCompare(String(driver.id)) <= 0) {
+            m.mirrorDriver = t.id;
+            const wanted =
+              Math.hypot(nx, ny) > 1e-6
+                ? Math.atan2(ny, nx)
+                : Math.atan2(next.y - m.y, next.x - m.x) + Math.PI / 2;
+            const delta =
+              Math.atan2(
+                Math.sin(2 * (wanted - m.angle)),
+                Math.cos(2 * (wanted - m.angle)),
+              ) / 2;
+            m.angle += delta * Math.min(1, dt * 22);
+          }
+        }
+        if (this.time >= (beam.segmentAt?.[i] ?? beam.start + i * 0.34) + 0.34)
           m.mirrorLitUntil = this.time + 0.1;
       }
-      if (!nodes.length) t.angle = Math.atan2(tip.y - t.y, tip.x - t.x);
+      const first = nodes[0] || tip;
+      t.angle = Math.atan2(first.y - t.y, first.x - t.x);
       beam.damage =
         s.damage * (1 + new Set(beam.nodes.filter((id) => id !== t.id)).size);
       if (this.time >= beam.hitAt) {
@@ -4703,6 +4763,7 @@
     }
     fire(t) {
       if (t.disabledUntil > this.time) return;
+      if (ODD.ids.includes(t.kind)) return this.fireOddity(t);
       if (CURIO.ids.includes(t.kind)) return this.fireCurio(t);
       if (t.kind === "hydra") return this.fireHydra(t);
       if (t.kind === "boxer") return this.fireBoxer(t);
@@ -5212,7 +5273,9 @@
       const slow =
         (e.slowUntil > this.time ? e.slow : 1) *
         (e.burrowUntil > this.time ? 1.55 : 1);
-      e.progress += e.speed * slow * dt;
+      const push = Math.min(e.wreckPushLeft || 0, 80 * dt);
+      if (push > 0) e.wreckPushLeft -= push;
+      e.progress = Math.max(0, e.progress + e.speed * slow * dt - push);
       const path = this.arena.paths[e.lane];
       if (e.progress >= path.total) {
         e.dead = true;
@@ -5261,6 +5324,7 @@
         t.snipeLock = null;
         t.mirrorBeam = null;
         if (CURIO.ids.includes(t.kind)) this.clearCurio(t);
+        if (ODD.ids.includes(t.kind)) this.clearOddity(t);
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -5323,6 +5387,11 @@
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase)) return;
       this.time += dt;
+      if (this.phase === "build")
+        for (const hole of this.drilledGround) {
+          hole.start += dt;
+          hole.until += dt;
+        }
       this.electrocutions = this.electrocutions.filter(
         (e) => e.until > this.time,
       );
@@ -5400,6 +5469,7 @@
         if (t.kind === "mirror") this.updateMirror(t, dt);
         if (t.kind === "hydra") this.updateHydra(t, dt);
         if (CURIO.ids.includes(t.kind)) this.updateCurio(t, dt);
+        if (ODD.ids.includes(t.kind)) this.updateOddity(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5697,6 +5767,7 @@
             SPECIALISTS.validState(t) &&
             HYDRA.validState(t) &&
             CURIO.validState(t) &&
+            ODD.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -5856,7 +5927,16 @@
         delete t.echoRecords;
         delete t.echoScanAt;
         delete t.echoBurst;
-        if (t.kind === "scout") t.activeUntil = 0;
+        if (
+          ["scout", "driller", "bubbleworks", "wrecking-ball"].includes(t.kind)
+        )
+          t.activeUntil = 0;
+        if (t.kind === "wrecking-ball" && t.swing) {
+          t.swing.full = false;
+          t.swing.arc = 2.6;
+          t.swing.settle = true;
+        }
+        delete t.dolls;
         if (t.kind === "tesla" && !t.dischargeAt) t.activeUntil = 0;
         delete t.manualTarget;
         delete t.manualFiringUntil;
@@ -5982,6 +6062,11 @@
         if (!o.indices.length) o.indices = [free[0]];
         o.offset = o.offset || 0;
       }
+      for (const e of g.enemies) {
+        delete e.puppetUntil;
+        delete e.puppetSource;
+        delete e.puppetStart;
+      }
       g.airstrikes.forEach((a) => {
         a.inputX = 0;
         a.inputY = 0;
@@ -6030,6 +6115,7 @@
   SPECIALISTS.install(Game, api);
   HYDRA.install(Game, api);
   CURIO.install(Game, api);
+  ODD.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

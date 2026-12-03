@@ -238,7 +238,7 @@ test("Mirror demonstration uses spaced panels and keeps the running fight while 
   );
   for (let i = 1; i < all.length; i++) assert.ok(all[i].c - all[i - 1].c >= 3);
 });
-test("Military Base keeps its persistent tower ID and a late E boost preserves steering time and altitude", () => {
+test("Military Base keeps its persistent ID and a late boost accelerates without extending the flight", () => {
   assert.equal(DEF.warden.name, "Military Base");
   for (const speed of [1, 3]) {
     const { g, t } = setup("warden");
@@ -246,28 +246,23 @@ test("Military Base keeps its persistent tower ID and a late E boost preserves s
     g.speed = speed;
     g.ability(0, t);
     const a = g.airstrikeFor(0);
-    g.time = 8 * speed;
     a.flightLeft = 0.7;
     a.altitude = (a.launchAltitude * 0.7) / 9;
-    const altitude = a.altitude;
+    const height = a.altitude;
     assert.ok(g.boostAirstrike(0));
-    assert.ok(a.flightLeft >= 6.5);
-    for (let i = 0; i < 60 * speed * 2; i++) {
+    assert.equal(a.flightLeft, 0.7);
+    assert.equal(a.altitude, height);
+    assert.equal(a.boostFactor, 3);
+    for (let i = 0; i < 60 * speed * 0.1; i++) {
       g.time += DT;
       g.updateAirstrikes(DT);
     }
     assert.equal(g.airstrikes.length, 1);
-    assert.ok(a.altitude < altitude);
-    assert.ok(a.flightLeft > 0);
+    assert.ok(a.altitude < height);
     const left = a.flightLeft;
     g.boostAirstrike(0);
     assert.equal(a.flightLeft, left);
-    for (let i = 0; i < 60 * speed * 2; i++) {
-      g.time += DT;
-      g.updateAirstrikes(DT);
-    }
-    assert.equal(g.airstrikes.length, 1);
-    for (let i = 0; i < 60 * speed * 2; i++) {
+    for (let i = 0; i < 60 * speed * 0.2; i++) {
       g.time += DT;
       g.updateAirstrikes(DT);
     }

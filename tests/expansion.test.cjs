@@ -43,9 +43,9 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("25 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 25);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 25);
+test("27 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 27);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 27);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);

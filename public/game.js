@@ -646,19 +646,27 @@
           "THREADS LAID · " +
           (t.stitches?.length || 0) +
           " · F unzips the network from level 5.",
-        puppeteer:
-          "PUPPETS · " +
-          (t.dolls?.length || 0) +
-          " · Elites resist control; normal enemies attack the wave.",
         bubbleworks:
           "BUBBLES · " +
           (t.bubbles?.length || 0) +
           " · Drift backward, then burst into nearby enemies.",
         "wrecking-ball": t.swing
           ? "SWINGING · Damage follows the steel ball's actual contact."
-          : "IDLE MOMENTUM · Builds a heavier opening swing from level 3.",
+          : "IDLE MOMENTUM · Builds a heavier opening swing from level 3. No active ability.",
       };
       $("preview-note").textContent = notes[t.kind];
+    }
+    if (root.GridOddities.ids.includes(t.kind)) {
+      $("preview-note").textContent =
+        t.kind === "paperwright"
+          ? "FLYING FOLDS · Cranes, piercing darts and paper dragons. No active ability."
+          : t.kind === "mycelium"
+            ? "COLONIES · " +
+              (t.colonies?.length || 0) +
+              " · Infected enemy deaths grow temporary mushrooms."
+            : "SCRAP · " +
+              (t.scrapCharge || 0) +
+              " / 3 · Armor chips become a metal volley.";
     }
     if (t.kind === "hydra") {
       $("preview-note").textContent =
@@ -673,7 +681,7 @@
     if (t.kind === "warden")
       $("preview-note").textContent = g.airstrikeFor(0)
         ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
-        : "Max level: first-person missile. WASD / arrows steer; E / Enter boosts gradually; F strikes.";
+        : "Max level: first-person missile. WASD / arrows steer; E / Enter instantly triples descent speed; F strikes.";
     $("preview-ability").hidden = !unlocked;
     if (t.kind === "drone") {
       const o = g.droneOrderFor(0),

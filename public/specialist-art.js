@@ -137,6 +137,59 @@
     );
     g.restore();
   }
+  function boxerGloves(g, t, time) {
+    const age = time - (t.punchAt ?? -10),
+      flurry = t.flurryUntil > time;
+    const v =
+      age >= 0 && age < 0.29
+        ? age < 0.085
+          ? Math.sin(((age / 0.085) * Math.PI) / 2)
+          : Math.max(0, 1 - (age - 0.085) / 0.205) ** 2
+        : 0;
+    g.save();
+    g.translate(t.x, t.y);
+    g.rotate(t.angle || 0);
+    for (const side of [-1, 1]) {
+      const active = side === ((t.boxerHand || 0) % 2 ? 1 : -1),
+        reach =
+          active && !flurry ? v * Math.max(0, (t.punchReach || 50) - 24) : 0;
+      const end = 23 + reach,
+        yy = side * 11;
+      line(
+        g,
+        [
+          [7, yy],
+          [end - 3, yy],
+        ],
+        "#263f4a",
+        7,
+      );
+      line(
+        g,
+        [
+          [9, yy - 1.5],
+          [end - 3, yy - 1.5],
+        ],
+        "#becbc1",
+        2.4,
+      );
+      if (reach > 3)
+        for (let i = 0; i < 4; i++) {
+          const x = 10 + (i * (end - 18)) / 4;
+          line(
+            g,
+            [
+              [x, yy - 3],
+              [x + 3, yy + 3],
+            ],
+            "#6f8483",
+            1,
+          );
+        }
+      fist(g, end, yy, 0, 0.8, false);
+    }
+    g.restore();
+  }
   function tower(g, d, l, a, time, t) {
     g.save();
     box(g, -23, -18, 46, 38, "#344d55", 5);
@@ -150,98 +203,42 @@
       2,
     );
     if (d.id === "boxer") {
-      // Upright portrait pose in every firing direction; fists aim in world space.
-      const age = time - (t?.punchAt ?? -10),
-        p =
-          !(t?.flurryUntil > time) && age >= 0 && age < 0.23
-            ? Math.sin((age / 0.23) * Math.PI)
-            : 0,
-        hand = (t?.boxerHand || 0) % 2 ? 1 : -1;
+      disk(g, 0, 0, 18, "#223c48");
+      disk(g, 0, 0, 14, l >= 4 ? "#b5b8a3" : "#7e9994");
+      g.save();
+      g.rotate(a);
+      const body = g.createLinearGradient(-17, -17, 10, 15);
+      body.addColorStop(0, "#729194");
+      body.addColorStop(0.5, "#3c5864");
+      body.addColorStop(1, "#263e4b");
+      box(g, -22, -17, 34, 34, body, 5);
+      box(g, -25, -11, 8, 22, "#8b9c91", 2);
       for (const side of [-1, 1]) {
-        box(g, side * 9 - 4, 7, 8, 15, "#253d4b", 2);
-        box(g, side * 10 - 6, 18, 12, 5, "#c5c2ac", 2);
-      }
-      const shirt = g.createLinearGradient(-13, -12, 12, 15);
-      shirt.addColorStop(0, l >= 4 ? "#752f37" : "#a64e4d");
-      shirt.addColorStop(1, "#542c38");
-      box(g, -13, -11, 26, 27, shirt, 5);
-      for (const side of [-1, 1]) {
-        const ext = side === hand ? p * 18 : 0;
-        if (!(t?.flurryUntil > time))
+        box(g, -10, side * 11 - 5, 25, 10, "#82958f", 3);
+        box(g, -5, side * 11 - 3, 20, 6, "#2c454f", 1);
+        for (let i = 0; i < 4; i++)
           line(
             g,
             [
-              [side * 12, 0],
-              [side * 19, -7 - ext * 0.35],
-              [side * 14, -14 - ext],
+              [-16 + i * 4, -9],
+              [-16 + i * 4, 9],
             ],
-            "#c5a187",
-            7,
+            "#213642",
+            1.2,
           );
-        if (!(t?.flurryUntil > time))
-          line(
-            g,
-            [
-              [side * 18, -8 - ext * 0.35],
-              [side * 14, -13 - ext],
-            ],
-            "#f1d1b0",
-            3,
-          );
-        box(
-          g,
-          side * 14 - 7,
-          -23 - ext,
-          14,
-          14,
-          l >= 4 ? "#bd7370" : "#d2746b",
-          5,
-        );
-        line(
-          g,
-          [
-            [side * 14 - 4, -21 - ext],
-            [side * 14 + 4, -21 - ext],
-          ],
-          "#efd2b8",
-          2,
-        );
       }
-      disk(g, 0, -13, 9, "#caab8f");
-      box(g, -10, -20, 20, 8, l >= 3 ? "#303f50" : "#793943", 3);
-      box(g, -10, -17, 4, 12, "#a45a58", 2);
-      box(g, 6, -17, 4, 12, "#a45a58", 2);
-      line(
-        g,
-        [
-          [-5, -13],
-          [-1, -13],
-        ],
-        "#273d43",
-        1.4,
-      );
-      line(
-        g,
-        [
-          [2, -13],
-          [5, -13],
-        ],
-        "#273d43",
-        1.4,
-      );
-      line(
-        g,
-        [
-          [-4, -7],
-          [4, -7],
-        ],
-        "#ece4cd",
-        2,
-      );
-      if (l >= 5) {
-        box(g, -10, 5, 20, 5, "#d6ba7a", 1);
-        disk(g, 0, 8, 4, "#f2dfae");
+      disk(g, -5, 0, 5, "#d4b67a");
+      disk(g, -4, -1, 2, "#f3dfab");
+      if (l >= 3) {
+        box(g, -15, -20, 22, 4, "#c3aa79", 1);
+        box(g, -15, 16, 22, 4, "#c3aa79", 1);
       }
+      if (l >= 5)
+        for (const side of [-1, 1])
+          box(g, -20, side * 15 - 2, 8, 4, "#d27f75", 1);
+      g.restore();
+      if (!t?.boxerWorld)
+        boxerGloves(g, { ...t, x: 0, y: 0, angle: a, level: l }, time);
     } else if (d.id === "mimic") {
       const mist = g.createRadialGradient(0, 0, 3, 0, 0, 25);
       mist.addColorStop(0, "#f3f6f5");
@@ -606,6 +603,10 @@
     for (const t of game.towers) {
       const time = game.time;
       if (t.kind === "boxer") {
+        g.save();
+        if (t.mimic) g.filter = "grayscale(1) brightness(1.4)";
+        boxerGloves(g, t, time);
+        g.restore();
         const flurry = time < (t.flurryUntil ?? -10);
         const e = game.enemies.find((e) => e.id === t.punchTarget && !e.dead);
         if (e && flurry) {

@@ -726,16 +726,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       cooldown: 35,
       abilityLevel: 5,
       abilityWave: 8,
-      ability: "Deep Bore",
+      activeAbility: false,
+      passiveText: "PASSIVE · TUNNEL DRIVE FROM LEVEL 3",
+      ability: "Tunnel Drive",
       abilityText:
-        "Overdrives the drill for eight seconds, doubling damage and cutting faster.",
-      desc: "Rapid close-range drilling. From level 3, burrows every ten seconds toward ground enemies closest to the base. Drilled tiles need 18 seconds to recover before building.",
+        "Automatically relocates every ten seconds from level 3. No active ability.",
+      desc: "Rapid close-range drilling. From level 3, burrows every ten seconds to low ground near enemies closest to the base. Drilled tiles need 18 combat seconds to recover; preparation does not heal them.",
       upgrades: [
         "Excavator",
         "Carbide Teeth",
         "Tunnel Drive",
         "Diamond Bore",
-        "Deep Bore",
+        "Industrial Drive",
         "Earthbreaker",
       ].map((name, i) => ({
         name,
@@ -744,7 +746,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           "Reinforced carbide teeth and stronger cutting.",
           "Hidden detection. Burrows to another firing position every ten seconds, prioritizing threats near the base.",
           "Diamond teeth pierce armor.",
-          "Unlocks Deep Bore at wave 8.",
+          "Stronger drilling and more efficient cutting. No active ability.",
           "A larger industrial auger and maximum drilling power.",
         ][i],
       })),
@@ -789,7 +791,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     {
       cooldown: 110,
       abilityText:
-        "Pilot a first-person missile with WASD or arrow keys. E / Enter gradually boosts descent; F / Slash strikes. Nine-second flight with a controlled boost and steering window; 110-second cooldown.",
+        "Pilot a first-person missile with WASD or arrow keys. E / Enter instantly triples descent speed; F / Slash strikes. Nine-second unboosted flight; 110-second cooldown.",
     },
   );
   roster.retired = retired;

@@ -358,7 +358,7 @@
     g.fillStyle = a.boosted ? "#ffbf85" : "#c3ddd2";
     g.font = `${small ? 10 : 13}px ui-monospace,monospace`;
     g.fillText(
-      a.boosted ? "BOOST ENGAGED" : `ALT ${(altitude / C).toFixed(1)} m`,
+      a.boosted ? "BOOST ×3" : `ALT ${(altitude / C).toFixed(1)} m`,
       small ? w - margin - 10 : margin + 10,
       headerY + (small ? 17 : 46),
     );

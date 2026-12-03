@@ -1609,6 +1609,7 @@
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
             root.GridCurios.ids.includes(t.kind) ||
+            root.GridOddities.ids.includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1631,6 +1632,7 @@
         if (!cached) {
           const canvas = document.createElement("canvas");
           const extent = [
+            "cannon",
             "reaper",
             "boxer",
             "hydra",
@@ -1657,7 +1659,9 @@
             t.angle,
             game.time,
             clamp(((t.recoilUntil || 0) - game.time) / 0.2, 0, 1),
-            t.kind === "hydra" ? { ...t, hydraWorld: true } : t,
+            t.kind === "hydra"
+              ? { ...t, hydraWorld: true }
+              : { ...t, curioWorld: true, boxerWorld: true },
           );
           cached.key = key;
         }
@@ -2770,7 +2774,12 @@
             const a = points[i],
               end = points[i + 1],
               duration = i < nodes.length ? 0.34 : 0.12,
-              progress = clamp((age - i * 0.34) / duration, 0, 1);
+              progress = clamp(
+                (game.time - (b.segmentAt?.[i] ?? b.start + i * 0.34)) /
+                  duration,
+                0,
+                1,
+              );
             if (progress <= 0) break;
             const x = a.x + (end.x - a.x) * progress,
               y = a.y + (end.y - a.y) * progress,
@@ -2954,7 +2963,9 @@
             g.textAlign = "center";
             g.textBaseline = "middle";
             g.fillText(
-              { hearts: "♥", clubs: "♣", diamonds: "♦", spades: "♠" }[s.suit],
+              { hearts: "♥", clubs: "♣", diamonds: "♦", spades: "♠" }[
+                s.suit
+              ],
               0,
               0,
             );
@@ -3606,6 +3617,7 @@
           root.GridSpecialArt.draw(g, game, low);
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
+          root.GridOddityArt.draw(g, game, low);
         },
         droneOrders,
         baseSaws,

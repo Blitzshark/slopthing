@@ -142,8 +142,8 @@ test("Tesla Discharge causes massive radial damage but is completely disabled fo
 });
 test("Mirror keeps the same live beam across kills, deals heavy damage and must cool after sustained firing", () => {
   const { g, t } = fixture("mirror", 3),
-    e = foe(g),
-    next = foe(g, 5.1 * C);
+    e = foe(g, 12 * C),
+    next = foe(g, 12.1 * C);
   g.fire(t);
   const b = t.mirrorBeam;
   g.time = b.hitAt;

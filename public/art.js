@@ -1607,7 +1607,7 @@
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer"].includes(t.kind) ||
+            ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1629,7 +1629,9 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = ["reaper", "boxer"].includes(t.kind) ? 128 : 80;
+          const extent = ["reaper", "boxer", "hydra"].includes(t.kind)
+            ? 128
+            : 80;
           canvas.width = extent;
           canvas.height = extent;
           cached = { canvas, key: null };
@@ -1649,7 +1651,7 @@
             t.angle,
             game.time,
             clamp(((t.recoilUntil || 0) - game.time) / 0.2, 0, 1),
-            t,
+            t.kind === "hydra" ? { ...t, hydraWorld: true } : t,
           );
           cached.key = key;
         }
@@ -1803,6 +1805,18 @@
             g.fill();
           }
           g.restore();
+        }
+        if (e.hydraHeldUntil > t) {
+          const hydra = game.towers.find((h) => h.id === e.hydraSourceId),
+            grab = hydra?.hydraFeed?.grabs.find(
+              (g) => g.id === e.id && !g.done,
+            );
+          if (grab && !grab.heavy) {
+            const pose = root.GridHydra.enemyPose(hydra, grab, t);
+            g.translate(pose.x - x, pose.y - y);
+            g.rotate(pose.angle);
+            g.scale(pose.scale, pose.scale);
+          }
         }
         if (e.flattenUntil > t) g.scale(1.2, 0.28);
         if (e.krakenGrabUntil > t) {
@@ -2733,7 +2747,9 @@
         for (const t of game.towers) {
           const b = t.kind === "mirror" && t.mirrorBeam;
           if (!b || b.until <= game.time || t.stunUntil > game.time) continue;
-          const e = game.enemies.find((e) => e.id === b.target && !e.dead),
+          const e =
+              game.enemies.find((e) => e.id === b.target && !e.dead) ||
+              (Number.isFinite(b.aimX) ? { x: b.aimX, y: b.aimY } : null),
             nodes = b.nodes.map((id) => game.towers.find((m) => m.id === id));
           if (!e || nodes.some((m) => !m)) continue;
           const points = [t, ...nodes, e],
@@ -3576,7 +3592,10 @@
         shots,
         streams,
         mirrorBeams,
-        specialists: (game, low) => root.GridSpecialArt.draw(g, game, low),
+        specialists: (game, low) => {
+          root.GridSpecialArt.draw(g, game, low);
+          root.GridHydraArt.draw(g, game, low);
+        },
         droneOrders,
         baseSaws,
         sniperScopes,

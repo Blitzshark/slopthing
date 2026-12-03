@@ -384,7 +384,7 @@
       g.textAlign = "left";
       g.font = "12px ui-monospace,monospace";
       g.fillText(
-        `IMPACT ${Math.max(0, (a.flightLeft || 0) / (a.boosted ? 3 : 1)).toFixed(1)}s`,
+        `IMPACT ${Math.max(0, (a.flightLeft || 0) / (a.boostFactor || 1)).toFixed(1)}s`,
         margin + 10,
         h - margin - 55,
       );

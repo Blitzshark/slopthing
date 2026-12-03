@@ -442,7 +442,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     ],
     [
       "warden",
-      "Warden",
+      "Military Base",
       800,
       10,
       6,
@@ -789,7 +789,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     {
       cooldown: 110,
       abilityText:
-        "Pilot a first-person missile with WASD or arrow keys. Double-tap W / Up to boost; interact or ability detonates it. Nine-second flight; 110-second cooldown.",
+        "Pilot a first-person missile with WASD or arrow keys. E / Enter gradually boosts descent; F / Slash strikes. Nine-second flight with a controlled boost and steering window; 110-second cooldown.",
     },
   );
   roster.retired = retired;

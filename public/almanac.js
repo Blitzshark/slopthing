@@ -93,7 +93,7 @@
       g.setCursor(
         0,
         5,
-        ["reaper", "driller", "boxer"].includes(this.kind) ? 2 : 1,
+        ["reaper", "driller", "boxer", "hydra"].includes(this.kind) ? 2 : 1,
       );
       if (this.kind === "mimic") {
         g.select(0, 1);
@@ -103,6 +103,7 @@
         g.select(0, 0);
         g.setCursor(0, 5, 1);
       }
+      if (this.kind === "mirror") g.setCursor(0, 3, 1);
       this.tower = g.place(0).tower;
       while (this.tower.level < this.level) g.upgrade(0, this.tower);
       this.support = this.kind !== "mimic" && DEF[this.kind].passive;
@@ -144,15 +145,18 @@
       const p = g.players[0],
         cursor = { c: p.c, r: p.r, slot: p.slot };
       p.slot = 0;
-      for (const c of [6, 7, 8]) {
+      for (const c of [6, 10, 14]) {
         g.setCursor(0, c, 1);
         g.place(0);
       }
       Object.assign(p, cursor);
+      this.spawn(C * 11);
     }
     spawn(progress = 0) {
       const g = this.game;
       if (g.enemies.length >= 9) return;
+      if (this.kind === "mirror" && this.level >= 3 && progress === 0)
+        progress = C * 10.5;
       const e = g.spawn("crawler", 0, progress, false);
       if (!e) return;
       e.hp = e.maxHp = this.kind === "reaper" ? 3000 : 500;

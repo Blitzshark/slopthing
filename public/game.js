@@ -199,7 +199,12 @@
       canvas.width / 2,
       canvas.height / 2,
       kind,
-      canvas.width * (["reaper", "boxer"].includes(kind) ? 0.48 : 0.78),
+      canvas.width *
+        (["reaper", "boxer"].includes(kind)
+          ? 0.48
+          : kind === "hydra"
+            ? 0.36
+            : 0.78),
       level,
       -Math.PI / 2,
       0,
@@ -504,23 +509,32 @@
             ["BEAM", "SUSTAINED"],
             ["RANGE", (s.range / C).toFixed(1)],
           ]
-        : d.id === "boxer"
+        : d.id === "hydra"
           ? [
-              ["DAMAGE", (s.minDamage ?? 9) + "–" + (s.maxDamage ?? 23)],
-              ["FLURRY", "5 SECONDS"],
+              [
+                "BREATH DPS",
+                Math.round((s.damage / Math.max(0.12, s.rate)) * 1.65),
+              ],
+              ["RECOVERY", s.level >= 5 ? "2.6s" : "3.2s"],
               ["RANGE", (s.range / C).toFixed(1)],
             ]
-          : d.id === "flame"
+          : d.id === "boxer"
             ? [
-                ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
-                ["FIRING", "CONTINUOUS"],
+                ["DAMAGE", (s.minDamage ?? 9) + "–" + (s.maxDamage ?? 23)],
+                ["FLURRY", "5 SECONDS"],
                 ["RANGE", (s.range / C).toFixed(1)],
               ]
-            : [
-                ["DAMAGE", Math.round(s.damage * 10) / 10],
-                ["INTERVAL", s.rate.toFixed(2) + "s"],
-                ["RANGE", (s.range / C).toFixed(1)],
-              ];
+            : d.id === "flame"
+              ? [
+                  ["DPS", Math.round(s.damage / Math.max(0.08, s.rate))],
+                  ["FIRING", "CONTINUOUS"],
+                  ["RANGE", (s.range / C).toFixed(1)],
+                ]
+              : [
+                  ["DAMAGE", Math.round(s.damage * 10) / 10],
+                  ["INTERVAL", s.rate.toFixed(2) + "s"],
+                  ["RANGE", (s.range / C).toFixed(1)],
+                ];
     values.push(
       ["HIDDEN", s.hidden ? "YES" : "LEVEL " + d.hiddenLevel],
       [
@@ -610,6 +624,30 @@
       t = towerPreview.tower,
       d = DEF[t.kind],
       unlocked = g.abilityUnlocked(t);
+    if (t.kind === "mirror") {
+      $("preview-note").textContent =
+        t.mirrorCoolUntil > g.time
+          ? "COOLING · " +
+            Math.ceil(t.mirrorCoolUntil - g.time) +
+            "s · laser resumes automatically."
+          : t.mirrorBeam
+            ? "LASER HELD · " +
+              Math.max(0, 8 - (t.mirrorHeat || 0)).toFixed(1) +
+              "s until overheat."
+            : t.level >= 2
+              ? "Laser holds between targets, then recharges after eight seconds of firing."
+              : "Upgrade for a sustained laser; Reflect links the spaced mirrors.";
+    }
+    if (t.kind === "hydra") {
+      $("preview-note").textContent =
+        t.hydraDigestUntil > g.time
+          ? "DIGESTING · " +
+            Math.ceil(t.hydraDigestUntil - g.time) +
+            "s · heads resume after recovery."
+          : t.hydraFeed?.until > g.time
+            ? "FEEDING · " + t.hydraMealCount + " swallowed · +2 base HP each."
+            : "Three independent breath bursts. Max level: F feeds, then six seconds of digestion.";
+    }
     if (t.kind === "warden")
       $("preview-note").textContent = g.airstrikeFor(0)
         ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
@@ -630,10 +668,26 @@
           : "DRONES ON MISSION / REARMING";
       return;
     }
-    const cooling = t.disabledUntil > g.time;
+    const cooling =
+      t.disabledUntil > g.time ||
+      t.hydraDigestUntil > g.time ||
+      t.hydraFeed?.until > g.time;
     $("preview-ability").disabled = previewPaused || cooling;
     $("preview-ability").textContent = cooling
-      ? "COOLING · " + Math.ceil(t.disabledUntil - g.time) + "s"
+      ? (t.kind === "hydra"
+          ? t.hydraFeed?.until > g.time
+            ? "FEEDING"
+            : "DIGESTING"
+          : "COOLING") +
+        " · " +
+        Math.ceil(
+          Math.max(
+            t.disabledUntil || 0,
+            t.hydraDigestUntil || 0,
+            t.hydraFeed?.until || 0,
+          ) - g.time,
+        ) +
+        "s"
       : g.airstrikeFor(0)
         ? "F · STRIKE · E BOOST"
         : "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
@@ -1141,6 +1195,9 @@
             t.lastHarvest === game.wave,
             t.kind === "drone" ? game.droneAvailable(t).join(",") : "",
             Math.ceil((t.disabledUntil || 0) - game.time),
+            t.hydraFeed?.until > game.time,
+            t.hydraMealCount,
+            Math.ceil((t.hydraDigestUntil || 0) - game.time),
           ].join(":"),
         )
         .join("|") +
@@ -1204,19 +1261,30 @@
                   " READY · " +
                   (game.droneCount(t) - game.droneAvailable(t).length) +
                   " AWAY"
-                : t.disabledUntil > game.time
-                  ? "COOLING " + Math.ceil(t.disabledUntil - game.time) + "s"
-                  : ready.length
-                    ? ready.length + " READY / " + towers.length
-                    : t.stunUntil > game.time
-                      ? "DISRUPTED"
-                      : t.kind === "farm" && t.lastHarvest === game.wave
-                        ? "HARVESTED"
-                        : Math.max(1, Math.ceil(t.abilityReady - game.time)) +
-                          "s · " +
-                          towers.length +
-                          " TOWER" +
-                          (towers.length > 1 ? "S" : "");
+                : t.hydraFeed?.until > game.time
+                  ? "FEEDING · " + (t.hydraMealCount || 0) + " SWALLOWED"
+                  : t.hydraDigestUntil > game.time
+                    ? "DIGESTING · " +
+                      Math.ceil(t.hydraDigestUntil - game.time) +
+                      "s"
+                    : t.disabledUntil > game.time
+                      ? "COOLING " +
+                        Math.ceil(t.disabledUntil - game.time) +
+                        "s"
+                      : ready.length
+                        ? ready.length + " READY / " + towers.length
+                        : t.stunUntil > game.time
+                          ? "DISRUPTED"
+                          : t.kind === "farm" && t.lastHarvest === game.wave
+                            ? "HARVESTED"
+                            : Math.max(
+                                1,
+                                Math.ceil(t.abilityReady - game.time),
+                              ) +
+                              "s · " +
+                              towers.length +
+                              " TOWER" +
+                              (towers.length > 1 ? "S" : "");
           copy.append(name, state);
           fill.style.width =
             clamp(1 - (t.abilityReady - game.time) / d.cooldown, 0, 1) * 100 +

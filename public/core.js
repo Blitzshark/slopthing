@@ -397,8 +397,13 @@
     typeof module !== "undefined" && module.exports
       ? require("./specialists.js")
       : root.GridSpecialists;
+  const HYDRA =
+    typeof module !== "undefined" && module.exports
+      ? require("./hydra.js")
+      : root.GridHydra;
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
+  TOWERS.push(HYDRA.definition);
   TOWERS.push({
     id: "mirror",
     name: "Mirror",
@@ -464,37 +469,41 @@
       cooldown: 55,
     },
   );
-  const RETIRED_TOWERS = Object.freeze({
-    ...(EXTRA.retired || root.GridRetired || {}),
-    "echo-forge": "tesla",
-    corsair: "flame",
-    beacon: "chronologist",
-    railgun: "sniper",
-    "storm-relay": "tesla",
-    ballista: "sniper",
-    fortress: "cannon",
-    "titan-forge": "mortar",
-    "plasma-howitzer": "cannon",
-    "tremor-mortar": "mortar",
-    "rocket-rack": "harrier",
-    catapult: "mortar",
-    "meteor-ring": "comet",
-    astrolabe: "orrery",
-    moonwell: "freezer",
-    satellite: "sniper",
-    deathwatch: "reaper",
-    oathkeeper: "harpoon",
-    duelist: "sniper",
-    "bounty-hunter": "ranger",
-    silencer: "disruptor",
-    leech: "soul-lantern",
-    "hex-doll": "eclipse-oracle",
-    mint: "bank",
-    "oil-derrick": "bank",
-    salvager: "bank",
-    orchard: "farm",
-    seraph: "beacon",
-  });
+  const RETIRED_TOWERS = Object.freeze(
+    Object.fromEntries(
+      Object.entries({
+        ...(EXTRA.retired || root.GridRetired || {}),
+        "echo-forge": "tesla",
+        corsair: "flame",
+        beacon: "chronologist",
+        railgun: "sniper",
+        "storm-relay": "tesla",
+        ballista: "sniper",
+        fortress: "cannon",
+        "titan-forge": "mortar",
+        "plasma-howitzer": "cannon",
+        "tremor-mortar": "mortar",
+        "rocket-rack": "harrier",
+        catapult: "mortar",
+        "meteor-ring": "comet",
+        astrolabe: "orrery",
+        moonwell: "freezer",
+        satellite: "sniper",
+        deathwatch: "reaper",
+        oathkeeper: "harpoon",
+        duelist: "sniper",
+        "bounty-hunter": "ranger",
+        silencer: "disruptor",
+        leech: "soul-lantern",
+        "hex-doll": "eclipse-oracle",
+        mint: "bank",
+        "oil-derrick": "bank",
+        salvager: "bank",
+        orchard: "farm",
+        seraph: "beacon",
+      }).filter(([kind]) => !TOWERS.some((d) => d.id === kind)),
+    ),
+  );
   function resolveTower(kind) {
     if (typeof kind !== "string") return kind;
     for (let i = 0; i < 8 && Object.hasOwn(RETIRED_TOWERS, kind); i++)
@@ -1127,6 +1136,7 @@
   const HIDDEN_LEVELS = {
     mimic: 1,
     boxer: 2,
+    hydra: 3,
     mirror: 2,
     scout: 3,
     cannon: 4,
@@ -2614,7 +2624,11 @@
       this.emit("blast", { x, y, r: radius });
     }
     enemyVelocity(e) {
-      if (e.underworldHoldUntil > this.time || e.krakenHoldUntil > this.time)
+      if (
+        e.underworldHoldUntil > this.time ||
+        e.krakenHoldUntil > this.time ||
+        e.hydraHeldUntil > this.time
+      )
         return 0;
       if (e.timeRewindUntil > this.time) return -(e.rewindSpeed || 70);
       return e.stunUntil > this.time
@@ -3813,6 +3827,15 @@
     boostAirstrike(id) {
       const a = this.airstrikeFor(id);
       if (!a) return false;
+      if (!a.boosted) {
+        a.boostAt = this.time;
+        const old = a.flightLeft || 0;
+        a.flightLeft = Math.max(old, 4.5);
+        if (old > 0 && a.flightLeft > old)
+          a.launchAltitude =
+            ((a.launchAltitude || CELL * 16) * old) / a.flightLeft;
+        a.impactAt = this.time + a.flightLeft * this.speed;
+      }
       a.boosted = true;
       return true;
     }
@@ -3825,11 +3848,20 @@
     updateAirstrikes(dt) {
       dt = clamp(dt, 0, 0.05);
       for (const a of this.airstrikes) {
-        const expired = this.time >= a.impactAt,
-          realDt = dt / this.speed;
+        const realDt = dt / this.speed;
+        const boost = a.boosted
+          ? 1 +
+            0.8 *
+              clamp(
+                (this.time - (a.boostAt ?? a.start)) / (0.7 * this.speed),
+                0,
+                1,
+              )
+          : 1;
+        a.boostFactor = boost;
         a.flightLeft ??= Math.max(0, (a.impactAt - this.time) / this.speed);
-        a.flightLeft = Math.max(0, a.flightLeft - realDt * (a.boosted ? 3 : 1));
-        const steer = a.boosted ? 540 : 360;
+        a.flightLeft = Math.max(0, a.flightLeft - realDt * boost);
+        const steer = 360 + (boost - 1) * 100;
         a.x = clamp(
           a.x + (a.inputX || 0) * steer * realDt,
           CELL * 0.5,
@@ -3841,13 +3873,8 @@
           this.arena.h - CELL * 0.5,
         );
         a.altitude = (a.launchAltitude || CELL * 16) * (a.flightLeft / 9);
-        a.impactAt =
-          this.time + (a.flightLeft * this.speed) / (a.boosted ? 3 : 1);
-        if (
-          (a.dive && this.time > a.start + 0.4) ||
-          expired ||
-          a.flightLeft <= 0
-        ) {
+        a.impactAt = this.time + (a.flightLeft * this.speed) / boost;
+        if ((a.dive && this.time > a.start + 0.4) || a.flightLeft <= 0) {
           for (const e of [...this.enemies])
             if (
               !e.dead &&
@@ -4452,7 +4479,7 @@
       this.emit("ability", { x: t.x, y: t.y, kind: t.kind, color: d.color });
       return { ok: true };
     }
-    mirrorRoute(t, s = this.stats(t)) {
+    mirrorRoute(t, s = this.stats(t), allowIdle = false) {
       this._mirrorPlans ??= new Map();
       const mirrors =
           t.level >= 3
@@ -4504,7 +4531,7 @@
       }
       const end = this.towers.find((m) => m.id === ids.at(-1)) || t,
         e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
-      return e ? { nodes: ids, target: e } : null;
+      return e || allowIdle ? { nodes: ids, target: e } : null;
     }
     fireMirror(t) {
       if (
@@ -4530,6 +4557,8 @@
       const warmup = 0.12 + route.nodes.length * 0.34;
       t.mirrorBeam = {
         target: e.id,
+        aimX: e.x,
+        aimY: e.y,
         nodes: route.nodes,
         start: this.time,
         hitAt: this.time + warmup,
@@ -4565,10 +4594,10 @@
         .map((m) => m.id + ":" + Number(m.stunUntil > this.time))
         .join(",");
       if (beam.network !== network) {
-        const route = this.mirrorRoute(t);
+        const route = this.mirrorRoute(t, this.stats(t), true);
         if (route) {
           beam.nodes = route.nodes;
-          beam.target = route.target.id;
+          beam.target = route.target?.id || null;
           beam.start = this.time;
           beam.hitAt = this.time + 0.12 + route.nodes.length * 0.34;
           beam.pulseAt = beam.hitAt;
@@ -4603,19 +4632,23 @@
       );
       if (!e) {
         e = this.targets({ ...t, x: path.at(-1).x, y: path.at(-1).y }, s)[0];
-        if (!e) {
-          t.mirrorBeam = null;
-          t.fireAt = this.time;
-          return;
-        }
-        beam.target = e.id;
-        t.target = e.id; // Same live beam immediately tracks its next victim.
+        beam.target = e?.id || null;
+        t.target = beam.target;
       }
+      if (e) {
+        beam.aimX = e.x;
+        beam.aimY = e.y;
+      } else if (!Number.isFinite(beam.aimX)) {
+        const last = path.at(-1);
+        beam.aimX = last.x + Math.cos(t.angle || 0) * CELL * 2;
+        beam.aimY = last.y + Math.sin(t.angle || 0) * CELL * 2;
+      }
+      const tip = e || { x: beam.aimX, y: beam.aimY };
       beam.until = this.time + Math.max(0.2, 8 - (t.mirrorHeat || 0));
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
           previous = path[i],
-          next = nodes[i + 1] || e,
+          next = nodes[i + 1] || tip,
           incoming = Math.max(1e-8, dist(previous, m)),
           outgoing = Math.max(1e-8, dist(m, next));
         const nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
@@ -4627,12 +4660,12 @@
         if (this.time >= beam.start + (i + 1) * 0.34)
           m.mirrorLitUntil = this.time + 0.1;
       }
-      if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      if (!nodes.length) t.angle = Math.atan2(tip.y - t.y, tip.x - t.x);
       beam.damage =
         s.damage * (1 + new Set(beam.nodes.filter((id) => id !== t.id)).size);
       if (this.time >= beam.hitAt) {
         t.mirrorHeat = (t.mirrorHeat || 0) + dt;
-        if (this.time + 1e-9 >= beam.pulseAt) {
+        if (e && this.time + 1e-9 >= beam.pulseAt) {
           this.hit(e, beam.damage, t.owner, s.pierce, t);
           if (!e.dead) {
             this.slowEnemy(e, s.slow, 0.4);
@@ -4650,6 +4683,7 @@
     }
     fire(t) {
       if (t.disabledUntil > this.time) return;
+      if (t.kind === "hydra") return this.fireHydra(t);
       if (t.kind === "boxer") return this.fireBoxer(t);
 
       if (t.kind === "drone") return this.fireDrone(t);
@@ -4755,6 +4789,7 @@
         };
       if (t.disabledUntil > this.time)
         return { ok: false, reason: "Tower is cooling down." };
+      if (t.kind === "hydra") return this.beginHydraFeed(t);
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
       if (t.kind === "tesla") {
         const s = this.stats(t);
@@ -5104,7 +5139,11 @@
       if (e.poisonUntil > this.time)
         this.hit(e, e.poison * dt, e.poisonOwner, true);
       if (e.dead) return;
-      if (e.underworldHoldUntil > this.time || e.krakenHoldUntil > this.time)
+      if (
+        e.underworldHoldUntil > this.time ||
+        e.krakenHoldUntil > this.time ||
+        e.hydraHeldUntil > this.time
+      )
         return;
       if (e.timeRewindUntil > this.time) {
         e.progress = Math.max(0, e.progress - (e.rewindSpeed || 70) * dt);
@@ -5198,6 +5237,10 @@
         t.reapCutAt = 0;
         t.snipeLock = null;
         t.mirrorBeam = null;
+        if (t.hydraFeed?.until > this.time) {
+          t.hydraFeed.ended = true;
+          this.endHydraFeed(t);
+        }
         t.boxerStrike = null;
         t.flurryLeft = 0;
         t.waterStrike = null;
@@ -5331,6 +5374,7 @@
         if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "mirror") this.updateMirror(t, dt);
+        if (t.kind === "hydra") this.updateHydra(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5626,6 +5670,7 @@
             t.level >= 1 &&
             t.level <= (DEF[t.kind].maxLevel || 6) &&
             SPECIALISTS.validState(t) &&
+            HYDRA.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -5957,6 +6002,7 @@
     freshProfile,
   };
   SPECIALISTS.install(Game, api);
+  HYDRA.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

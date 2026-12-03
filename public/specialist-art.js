@@ -150,7 +150,7 @@
       2,
     );
     if (d.id === "boxer") {
-      if (Math.cos(a) < -0.3) g.scale(-1, 1);
+      // Upright portrait pose in every firing direction; fists aim in world space.
       const age = time - (t?.punchAt ?? -10),
         p =
           !(t?.flurryUntil > time) && age >= 0 && age < 0.23
@@ -762,54 +762,6 @@
         g.globalAlpha = 1 - ash * 4;
         g.drawImage(ghostImage(e.actor, game), -112, -112);
         g.scale(scale, scale);
-        g.strokeStyle = "#f2fbf6";
-        g.lineWidth = 2;
-        g.lineCap = "round";
-        disk(g, 0, -13, 5, "#e6f8f8");
-        disk(g, -2, -14, 1.5, "#102230");
-        disk(g, 2, -14, 1.5, "#102230");
-        line(
-          g,
-          [
-            [0, -8],
-            [0, 9],
-          ],
-          "#e8f7f5",
-          2,
-        );
-        for (let i = 0; i < 4; i++)
-          line(
-            g,
-            [
-              [-6, -6 + i * 3],
-              [0, -3 + i * 3],
-              [6, -6 + i * 3],
-            ],
-            "#e9f7fa",
-            1.4,
-          );
-        for (const side of [-1, 1]) {
-          line(
-            g,
-            [
-              [side * 4, -5],
-              [side * 11, 2],
-              [side * 14, 7],
-            ],
-            "#f2ffff",
-            2,
-          );
-          line(
-            g,
-            [
-              [0, 8],
-              [side * 7, 14],
-              [side * 9, 22],
-            ],
-            "#e9f9fc",
-            2,
-          );
-        }
         for (let i = 0; i < (low ? 4 : 8); i++) {
           const a = (i * TAU) / (low ? 4 : 8) + game.time * 0.2,
             pts = [];

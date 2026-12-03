@@ -76,7 +76,7 @@ test("airstrike steering is clamped to the map, preserves the missile on save, a
   const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.equal(r.airstrikeFor(0).x, a.x);
   assert.equal(r.airstrikeFor(0).inputX, 0);
-  r.time = r.airstrikeFor(0).impactAt + 0.01;
+  r.airstrikeFor(0).flightLeft = 0;
   r.updateAirstrikes(DT);
   assert.equal(r.airstrikes.length, 0);
 });

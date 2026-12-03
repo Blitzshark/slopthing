@@ -14,7 +14,7 @@ function tick(p, seconds) {
   for (let i = 0; i < seconds / DT; i++) p.advance(DT);
 }
 test("preview abilities obey real unlocks without cooldowns without resetting enemies or the clock", () => {
-  const p = new TowerPreview("scout");
+  const p = new TowerPreview("driller");
   tick(p, 1);
   assert.equal(p.useAbility().ok, false);
   p.setLevel(5);

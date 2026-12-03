@@ -146,7 +146,7 @@ test("Ranger cycles five distinct pets with different reinforcement stats", () =
   assert.ok(new Set(g.devices.map((d) => d.speed)).size >= 4);
 });
 test("almanac contains real bosses, replenishes them, and allows repeated abilities without cooldowns after the hat lands", () => {
-  for (const kind of ["scout", "magician"]) {
+  for (const kind of ["driller", "magician"]) {
     const p = new TowerPreview(kind);
     p.setLevel(DEF[kind].abilityLevel);
     assert.ok(p.game.enemies.some((e) => e.kind === "boss"));

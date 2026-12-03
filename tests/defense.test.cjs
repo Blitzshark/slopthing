@@ -240,15 +240,15 @@ test("all tower abilities require late upgrades and waves, have effects and resp
     assert.equal(result.ok, true, def.id);
     if (def.id === "drone") {
       assert.ok(g.droneOrderFor(0));
+      g.selectDrones(0, 3);
       assert.equal(g.ability(0, t).ok, true);
-      assert.ok(t.droneMission);
+      assert.ok(t.droneMissions.some(Boolean));
     }
     assert.ok(t.abilityReady > g.time);
     assert.equal(g.ability(0, t).ok, false);
     assert.ok(g.events.some((e) => e.type === "ability"));
     if (def.id === "farm") assert.ok(g.cash > before.cash);
-    if (def.id === "scout" || def.id === "tesla")
-      assert.ok(t.activeUntil > g.time);
+    if (def.id === "scout") assert.ok(t.activeUntil > g.time);
     if (def.id === "flame") assert.ok(g.fields.length > before.fields);
     if (def.id === "cannon" || def.id === "mortar")
       assert.ok(g.shots.length > before.shots);

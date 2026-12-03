@@ -363,12 +363,12 @@
       headerY + (small ? 17 : 46),
     );
     const controls = small
-      ? "WASD / ARROWS · DOUBLE W / ↑ BOOST · E STRIKE"
+      ? "WASD / ARROWS · E BOOST · F STRIKE"
       : a.owner
-        ? "ARROWS STEER · DOUBLE ↑ BOOST · ENTER STRIKE"
+        ? "ARROWS STEER · ENTER BOOST · / STRIKE"
         : game.count === 1
-          ? "WASD / ARROWS STEER · DOUBLE W / ↑ BOOST · E STRIKE"
-          : "WASD STEER · DOUBLE W BOOST · E STRIKE";
+          ? "WASD / ARROWS STEER · E BOOST · F STRIKE"
+          : "WASD STEER · E BOOST · F STRIKE";
     g.fillStyle = "#102426dd";
     g.fillRect(
       margin,

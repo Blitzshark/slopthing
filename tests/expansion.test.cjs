@@ -43,9 +43,9 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("20 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 20);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 20);
+test("19 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 19);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 19);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);
@@ -203,7 +203,7 @@ test("income tower cap still limits Farm placements per player", () => {
   assert.ok(g.cash > before);
 });
 test("late abilities are listed by owner and activate remotely without moving a builder", () => {
-  const [g, t] = fixture("scout", 5);
+  const [g, t] = fixture("cannon", 5);
   g.wave = 7;
   t.abilityReady = 0;
   g.setCursor(0, 26, 17);
@@ -211,6 +211,7 @@ test("late abilities are listed by owner and activate remotely without moving a 
   g.wave = 8;
   assert.deepEqual(g.abilities(0), [t]);
   assert.deepEqual(g.abilities(1), []);
+  victim(g);
   assert.ok(g.ability(0, t).ok);
   assert.equal(g.players[0].c, 26);
   const [m, mythic] = fixture("warden", 5);

@@ -27,7 +27,7 @@
       cooldown: 70,
       abilityText:
         "Tentacles hammer the road, lift enemies and squeeze them. Bosses resist the grab and take limited health damage.",
-      desc: "Alternates water-gun shots with close-range cutlass strikes. From level 4, the cutlass becomes a piercing trident. Mastery summons a Kraken.",
+      desc: "A pressurized water spray alternates with close-range cutlass strikes. From level 4, the cutlass becomes a piercing trident. Mastery summons a Kraken.",
       upgrades: tier(
         [
           "Corsair",
@@ -38,10 +38,10 @@
           "Kraken Pact",
         ],
         [
-          "Water shots and close cutlass slashes.",
+          "Continuous water spray and close cutlass slashes.",
           "Stronger water pressure and longer reach.",
           "Faster volleys and hidden detection.",
-          "A long trident replaces the cutlass and pierces close groups.",
+          "A piercing trident sometimes flies at enemies and recovers in 5–10s.",
           "Heavy pressure tank, improved range and damage.",
           "Unlocks Kraken Wake at wave 12: tentacles slam, grab, lift and squeeze.",
         ],
@@ -73,7 +73,7 @@
       cooldown: 5,
       abilityText:
         "Every five seconds, throws six rapid punches. Higher levels add two extra punches. No active ability.",
-      desc: "Rapid left-right punches with variable damage. Every five seconds, throws a flurry. Ground-only, short range; no active ability.",
+      desc: "A boxing machine with variable punch damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
       upgrades: tier(
         [
           "Rookie",
@@ -93,75 +93,55 @@
         ],
       ),
     },
-    {
-      id: "echo-forge",
-      name: "Echo Forge",
-      tag: "DAMAGE REPLAY",
-      family: "echo-forge",
-      rarity: "epic",
-      variant: 0,
-      price: 450,
-      unlock: 240,
-      damage: 16,
-      rate: 1.6,
-      range: 4.4,
-      air: true,
-      color: "#c7b3e1",
-      base: "tdPlate",
-      gun: "tdTesla",
-      passive: false,
-      activeAbility: false,
-      passiveLevel: 1,
-      passiveText: "PASSIVE · PAIRED-GATE DAMAGE REPLAY",
-      ability: "Damage Echo",
-      abilityLevel: 5,
-      abilityWave: 8,
-      cooldown: 1,
-      abilityText:
-        "Records enemy health at the first gate. At the second, replays 45% of health lost between the gates as a capped shockwave.",
-      desc: "Two road gates record damage dealt between them. Enemies exiting the second gate receive a delayed damage echo. Scans enemies while they cross; pairs well with allied towers.",
-      upgrades: tier(
-        [
-          "Echo Forge",
-          "Sensitive Plates",
-          "Wide Capture",
-          "Harmonic Lens",
-          "Deep Imprint",
-          "Perfect Recall",
-        ],
-        [
-          "Scans a short section of road; echoes damage at the exit.",
-          "Improved sensors and hidden detection.",
-          "Wider gate spacing and multi-target scans.",
-          "Armor-piercing scans and larger echo pulses.",
-          "Stores a stronger damage echo.",
-          "Replays up to ten times its scan damage. No active ability.",
-        ],
-      ),
-    },
   ];
   function install(Game, api) {
     const { CELL: C, DEF, clamp, dist, position, droneOffset } = api,
       lerp = (a, b, t) => a + (b - a) * t;
     Object.assign(Game.prototype, {
+      droneCount(t) {
+        return t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1;
+      },
+      droneAvailable(t) {
+        return Array.from({ length: this.droneCount(t) }, (_, i) => i).filter(
+          (i) => !t.droneMissions?.[i] && !(t.droneReady?.[i] > this.time),
+        );
+      },
       droneOrderFor(id) {
         return this.droneOrders.find((o) => o.owner === id);
       },
       beginDroneOrder(id, t) {
-        if (t.droneMission)
-          return {
-            ok: false,
-            reason: "Aircraft must return before redeployment.",
-          };
-        const e = this.targets(t)[0] || this.enemies.find((e) => !e.dead),
+        const free = this.droneAvailable(t);
+        if (!free.length)
+          return { ok: false, reason: "All drones are deployed or rearming." };
+        const e = this.enemies.find((e) => !e.dead),
           p = this.players[id];
+        this.cancelDroneOrder(id);
         this.droneOrders.push({
           owner: id,
           sourceId: t.id,
           c: Math.floor(e ? e.x / C : p.c),
           r: Math.floor(e ? e.y / C : p.r),
+          indices: [free[0]],
+          offset: 0,
         });
         return { ok: true };
+      },
+      selectDrones(id, count, cycle = false) {
+        const o = this.droneOrderFor(id),
+          t = o && this.towers.find((t) => t.id === o.sourceId);
+        if (!t) return false;
+        const free = this.droneAvailable(t);
+        if (!free.length) {
+          this.cancelDroneOrder(id);
+          return false;
+        }
+        o.offset = ((o.offset || 0) + (cycle ? 1 : 0)) % free.length;
+        const n = clamp(count || o.indices.length, 1, free.length);
+        o.indices = Array.from(
+          { length: n },
+          (_, i) => free[(o.offset + i) % free.length],
+        );
+        return true;
       },
       aimDrones(id, x, y) {
         const o = this.droneOrderFor(id);
@@ -180,43 +160,59 @@
         if (
           !t ||
           !this.canControl(id, t) ||
-          t.droneMission ||
           !this.abilityUnlocked(t) ||
-          t.abilityReady > this.time
+          this.phase !== "playing" ||
+          t.stunUntil > this.time
         ) {
           this.cancelDroneOrder(id);
           return { ok: false, reason: "Drone Bay is unavailable." };
         }
-        if (this.phase !== "playing" || t.stunUntil > this.time) {
+        const free = this.droneAvailable(t),
+          indices = (o.indices || [free[0]]).filter((i) => free.includes(i));
+        if (!indices.length) {
           this.cancelDroneOrder(id);
-          return { ok: false, reason: "Drone Bay is disrupted." };
+          return { ok: false, reason: "Selected drones are unavailable." };
         }
         const x = (o.c + 0.5) * C,
           y = (o.r + 0.5) * C,
           flight = Math.max(0.8, Math.hypot(t.x - x, t.y - y) / 240);
-        t.droneMission = {
-          x,
-          y,
-          start: this.time,
-          arriveAt: this.time + flight,
-          returnAt: this.time + flight + 14,
-          homeAt: this.time + flight * 2 + 14,
-        };
-        t.abilityReady = t.droneMission.homeAt + 3;
+        t.droneMissions ??= [];
+        t.droneReady ??= [];
+        for (const i of indices) {
+          t.droneMissions[i] = {
+            x,
+            y,
+            start: this.time,
+            arriveAt: this.time + flight,
+            returnAt: this.time + flight + 14,
+            homeAt: this.time + flight * 2 + 14,
+          };
+          t.droneReady[i] = t.droneMissions[i].homeAt + 3;
+        }
+        t.abilityReady = this.droneAvailable(t).length
+          ? this.time
+          : Math.min(...t.droneReady.slice(0, this.droneCount(t)));
         this.cancelDroneOrder(id);
         this.emit("ability", { x, y, kind: t.kind, owner: id });
         return { ok: true };
       },
-      droneOnStation(t) {
-        const m = t.droneMission;
+      droneMissionFor(t, index = 0) {
+        return t.droneMissions?.[index] || null;
+      },
+      droneOnStation(t, index = 0) {
+        const m = this.droneMissionFor(t, index);
         return !!m && this.time >= m.arriveAt && this.time < m.returnAt;
       },
       dronePosition(t, index = 0) {
         const home = droneOffset(this.time, t.level, index),
-          m = t.droneMission;
-        if (!m) return { x: t.x + home.x, y: t.y + home.y, phase: "home" };
-        const n = t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1,
-          a = this.time * 0.65 + (index * Math.PI * 2) / n,
+          m = this.droneMissionFor(t, index);
+        if (!m)
+          return {
+            x: t.x + home.x,
+            y: t.y + home.y,
+            phase: t.droneReady?.[index] > this.time ? "rearm" : "home",
+          };
+        const a = this.time * 0.65 + (index * Math.PI * 2) / this.droneCount(t),
           r = C * (t.level >= 6 ? 3.3 : 2.7),
           wide = { x: Math.cos(a) * r, y: Math.sin(a) * r };
         let f, phase;
@@ -239,10 +235,70 @@
         };
       },
       updateDrone(t) {
-        if (t.droneMission && this.time >= t.droneMission.homeAt) {
-          t.droneMission = null;
-          t.abilityReady =
-            this.time + (this._previewUnlimitedAbilities ? 0 : 3);
+        t.droneMissions ??= [];
+        t.droneReady ??= [];
+        for (let i = 0; i < this.droneCount(t); i++) {
+          const m = t.droneMissions[i];
+          if (m && this.time >= m.homeAt) {
+            t.droneMissions[i] = null;
+            t.droneReady[i] =
+              m.homeAt + (this._previewUnlimitedAbilities ? 0 : 3);
+          }
+        }
+        t.abilityReady = this.droneAvailable(t).length
+          ? Math.min(t.abilityReady || 0, this.time)
+          : Math.min(...t.droneReady.slice(0, this.droneCount(t)));
+      },
+      droneTargets(t, s, index = null) {
+        const indices =
+          index === null
+            ? Array.from({ length: this.droneCount(t) }, (_, i) => i)
+            : [index];
+        const points = indices.flatMap((i) => {
+          const m = this.droneMissionFor(t, i);
+          if (m && !this.droneOnStation(t, i)) return [];
+          if (!m && t.droneReady?.[i] > this.time) return [];
+          return [
+            {
+              x: m ? m.x : t.x,
+              y: m ? m.y : t.y,
+              range: m ? C * (t.level >= 6 ? 4.4 : 3.6) : s.range,
+            },
+          ];
+        });
+        return this.enemies
+          .filter(
+            (e) =>
+              this.visibleTo(e, s) && points.some((p) => dist(e, p) < p.range),
+          )
+          .sort((a, b) =>
+            t.priority === "strong"
+              ? b.hp - a.hp
+              : t.priority === "last"
+                ? a.progress - b.progress
+                : t.priority === "fast"
+                  ? b.speed - a.speed
+                  : b.progress - a.progress,
+          );
+      },
+      fireDrone(t) {
+        if (t.stunUntil > this.time) return;
+        const s = this.stats(t);
+        let fired = false;
+        for (let i = 0; i < this.droneCount(t); i++) {
+          const e = this.droneTargets(t, s, i)[0];
+          if (!e) continue;
+          const active = this.droneOnStation(t, i),
+            shotTower = { ...t, droneIndex: i };
+          this.launch(shotTower, e, {
+            ...s,
+            damage: s.damage * (active ? 1.5 : 1) * (i ? 0.7 : 1),
+          });
+          fired = true;
+        }
+        if (fired) {
+          t.fireAt = this.time + s.rate;
+          this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
         }
       },
       fireBoxer(t) {
@@ -257,6 +313,7 @@
         t.boxerHand = (t.boxerHand || 0) + 1;
         t.punchAt = this.time;
         t.punchTarget = e.id;
+        t.punchFlurry = flurry;
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
         t.boxerStrike = {
           target: e.id,
@@ -297,42 +354,99 @@
         }
       },
       fireCorsair(t) {
+        if (t.stunUntil > this.time) return;
         const s = this.stats(t),
           targets = this.targets(t, s);
-        if (!targets.length) return;
+        if (!targets.length) {
+          t.waterSpraying = false;
+          return;
+        }
+        const trident = t.level >= 4 && !(t.tridentRecoverAt > this.time),
+          reach = C * (trident ? 2.3 : 1.65),
+          close = targets.find((e) => !e.air && dist(t, e) < reach);
         t.waterVolley = (t.waterVolley || 0) + 1;
-        const reach = C * (t.level >= 4 ? 2.3 : 1.65),
-          close = targets.find((e) => !e.air && dist(t, e) < reach),
-          melee = t.waterVolley % 2 === 0 && close,
-          e = melee ? close : targets[0];
+        const e = close && t.waterVolley % 2 === 0 ? close : targets[0];
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-        t.weaponAt = this.time;
-        t.waterWeapon = melee
-          ? t.level >= 4
-            ? "trident"
-            : "cutlass"
-          : "water";
-        t.fireAt = this.time + s.rate;
-        if (melee)
+        if (trident && this.towerRandom(t) < 0.24) {
+          t.waterWeapon = "throw";
+          t.weaponAt = this.time;
+          t.waterSpraying = false;
+          t.tridentRecoverAt = this.time + 5 + this.towerRandom(t) * 5;
+          t.tridentFlight = {
+            fromX: t.x,
+            fromY: t.y,
+            x: e.x,
+            y: e.y,
+            target: e.id,
+            start: this.time,
+            hitAt: this.time + 0.38,
+            returnAt: t.tridentRecoverAt - 0.6,
+            until: t.tridentRecoverAt,
+            hit: false,
+            angle: t.angle,
+          };
+          t.fireAt = this.time + 0.5;
+          return;
+        }
+        if (close && t.waterVolley % 2 === 0) {
+          t.waterWeapon = trident ? "trident" : "cutlass";
+          t.weaponAt = this.time;
+          t.waterSpraying = false;
           t.waterStrike = {
             at: this.time + 0.17,
             angle: t.angle,
             range: reach,
-            damage: s.damage * (t.level >= 4 ? 1.9 : 1.6),
+            damage: s.damage * (trident ? 1.9 : 1.6),
           };
-        else {
-          const shot = this.specialShot(t, e, s, 1, 0.14 + dist(t, e) / 1600);
-          if (shot) {
-            shot.family = "water";
-            shot.color = "#8ae6ee";
+          t.fireAt = this.time + Math.max(0.3, s.rate * 0.8);
+        } else {
+          t.waterWeapon = "water";
+          t.waterTarget = e.id;
+          t.waterSpraying = true;
+          t.waterSprayUntil = this.time + 0.72;
+          t.fireAt = this.time + 0.65;
+        }
+      },
+      updateCorsair(t, dt = 1 / 60) {
+        const s = this.stats(t);
+        if (t.waterSpraying) {
+          const e =
+            this.targets(t, s).find((e) => e.id === t.waterTarget) ||
+            this.targets(t, s)[0];
+          if (!e || t.stunUntil > this.time || this.time > t.waterSprayUntil)
+            t.waterSpraying = false;
+          else {
+            t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+            t.waterReach = dist(t, e);
+            this.hit(
+              e,
+              (s.damage / Math.max(0.25, s.rate)) * dt * 1.3,
+              t.owner,
+              s.pierce,
+              t,
+            );
           }
         }
-        this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
-      },
-      updateCorsair(t) {
+        const flight = t.tridentFlight;
+        if (flight) {
+          if (!flight.hit && this.time >= flight.hitAt) {
+            const e = this.enemies.find(
+              (e) => e.id === flight.target && !e.dead,
+            );
+            if (e) {
+              flight.x = e.x;
+              flight.y = e.y;
+              this.hit(e, s.damage * 3, t.owner, true, t);
+            }
+            flight.hit = true;
+          }
+          if (this.time >= flight.until) {
+            t.tridentFlight = null;
+            t.tridentRecoverAt = 0;
+          }
+        }
         if (t.waterStrike && this.time >= t.waterStrike.at) {
-          const b = t.waterStrike,
-            s = this.stats(t);
+          const b = t.waterStrike;
           if (t.stunUntil <= this.time)
             for (const e of this.targets(t, {
               ...s,
@@ -341,7 +455,7 @@
             }))
               if (
                 Math.cos(Math.atan2(e.y - t.y, e.x - t.x) - b.angle) >
-                Math.cos(t.level >= 4 ? 0.52 : 1.15)
+                Math.cos(t.waterWeapon === "trident" ? 0.4 : 1.05)
               )
                 this.hit(e, b.damage, t.owner, s.pierce, t);
           t.waterStrike = null;
@@ -389,11 +503,13 @@
               this.visibleTo(e, { ...s, air: false }) &&
               !(e.krakenHoldUntil > this.time) &&
               dist(e, p) < C * 1.25
-            )
-              this.hit(e, s.damage * 2.2, t.owner, true, t);
+            ) {
+              e.flattenUntil = this.time + 0.65;
+              this.hit(e, s.damage * 4, t.owner, true, t);
+            }
           k.slamPoint = { x: p.x, y: p.y, time: this.time };
           k.slams = (k.slams || 0) + 1;
-          k.slamAt = this.time + 1.25;
+          k.slamAt = this.time + 2;
         }
         if (k.grabs.length < 8)
           for (const e of this.enemies) {
@@ -423,115 +539,43 @@
             });
           }
       },
-      echoGate(t) {
-        const m = this.arena,
-          key = (m.key || m.name) + ":" + t.level + ":" + t.c + "," + t.r;
-        if (t.echoGate?.key === key) return t.echoGate;
-        let best = null;
-        for (let lane = 0; lane < m.paths.length; lane++)
-          for (let i = 0; i < m.paths[lane].cells.length; i++) {
-            const p = m.paths[lane].cells[i],
-              d = Math.hypot((p.c + 0.5) * C - t.x, (p.r + 0.5) * C - t.y);
-            if (!best || d < best.distance)
-              best = { lane, center: i * C, distance: d };
-          }
-        if (!best || best.distance > this.stats(t, false).range) return null;
-        const half = C * (1.5 + (t.level - 1) * 0.2);
-        return (t.echoGate = {
-          key,
-          lane: best.lane,
-          start: Math.max(0, best.center - half),
-          end: Math.min(m.paths[best.lane].total, best.center + half),
-        });
-      },
-      updateEcho(t) {
-        const gate = this.echoGate(t),
-          s = this.stats(t);
-        t.echoRecords ??= [];
-        if (!gate || t.stunUntil > this.time) {
-          t.echoRecords = [];
-          return;
-        }
-        const cap = s.damage * (t.level >= 6 ? 10 : 6),
-          records = [];
-        for (const r of t.echoRecords) {
-          const e = this.enemies.find((e) => e.id === r.id && !e.dead);
-          if (!e || !this.visibleTo(e, s) || e.progress < gate.start) continue;
-          if (e.progress > gate.end) {
-            const at = position(this.arena, gate.lane, gate.end);
-            if (dist(e, at) < C * 2.5) {
-              const damage =
-                s.damage + Math.min(cap, Math.max(0, r.hp - e.hp) * 0.45);
-              this.hit(e, damage, t.owner, true, t);
-              for (const q of this.enemies)
-                if (q !== e && this.visibleTo(q, s) && dist(e, q) < C * 0.85)
-                  this.hit(q, damage * 0.5, t.owner, s.pierce, t);
-              t.echoBurst = { x: e.x, y: e.y, time: this.time, damage };
-            }
-            continue;
-          }
-          records.push(r);
-        }
-        for (const e of this.enemies)
-          if (
-            records.length < 120 &&
-            this.visibleTo(e, s) &&
-            e.lane === gate.lane &&
-            e.progress >= gate.start &&
-            e.progress <= gate.end &&
-            !records.some((r) => r.id === e.id)
-          )
-            records.push({ id: e.id, hp: e.hp });
-        t.echoRecords = records;
-      },
-      fireEcho(t) {
-        const gate = this.echoGate(t),
-          s = this.stats(t);
-        if (!gate) return;
-        const targets = this.targets(t, s)
-          .filter(
-            (e) =>
-              e.lane === gate.lane &&
-              e.progress >= gate.start &&
-              e.progress <= gate.end,
-          )
-          .slice(0, t.level >= 3 ? 3 : 1);
-        if (!targets.length) return;
-        t.fireAt = this.time + s.rate;
-        t.echoScanAt = this.time;
-        for (const e of targets) this.hit(e, s.damage, t.owner, s.pierce, t);
-        this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
-      },
     });
   }
   // Bound new saved effect/record state before it enters the simulation or renderer.
   function validState(t) {
     const finite = (o, keys) => !!o && keys.every((k) => Number.isFinite(o[k]));
-    const m = t.droneMission,
-      k = t.kraken;
+    const k = t.kraken;
     if (
-      m &&
-      (!finite(m, ["x", "y", "start", "arriveAt", "returnAt", "homeAt"]) ||
-        !(
-          m.start < m.arriveAt &&
-          m.arriveAt < m.returnAt &&
-          m.returnAt < m.homeAt
+      t.droneMission &&
+      !finite(t.droneMission, [
+        "x",
+        "y",
+        "start",
+        "arriveAt",
+        "returnAt",
+        "homeAt",
+      ])
+    )
+      return false;
+    if (
+      t.droneMissions &&
+      (!Array.isArray(t.droneMissions) ||
+        t.droneMissions.length > 3 ||
+        !t.droneMissions.every(
+          (m) =>
+            !m ||
+            (finite(m, ["x", "y", "start", "arriveAt", "returnAt", "homeAt"]) &&
+              m.start < m.arriveAt &&
+              m.arriveAt < m.returnAt &&
+              m.returnAt < m.homeAt),
         ))
     )
       return false;
     if (
-      t.echoRecords &&
-      (!Array.isArray(t.echoRecords) ||
-        t.echoRecords.length > 120 ||
-        !t.echoRecords.every((r) => finite(r, ["hp"]) && r.hp >= 0))
-    )
-      return false;
-    if (
-      t.echoGate &&
-      (!finite(t.echoGate, ["lane", "start", "end"]) ||
-        t.echoGate.lane !== 0 ||
-        t.echoGate.start < 0 ||
-        t.echoGate.end < t.echoGate.start)
+      t.droneReady &&
+      (!Array.isArray(t.droneReady) ||
+        t.droneReady.length > 3 ||
+        !t.droneReady.every((n) => Number.isFinite(n) || n === null))
     )
       return false;
     if (

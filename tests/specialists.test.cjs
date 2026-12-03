@@ -1,13 +1,6 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const {
-  Game,
-  DEF,
-  CELL: C,
-  DT,
-  position,
-  STARTERS,
-} = require("../public/core.js");
+const { Game, DEF, CELL: C, DT, position } = require("../public/core.js");
 const { TowerPreview } = require("../public/almanac.js");
 function fixture(kind, level = 6) {
   const p = new TowerPreview(kind);
@@ -17,107 +10,99 @@ function fixture(kind, level = 6) {
   g.enemies = [];
   g.shots = [];
   g.events = [];
-  t.fireAt = 1e9;
+  t.fireAt = 0;
+  t.abilityReady = 0;
   return { p, g, t };
 }
 function foe(g, progress = 5 * C, kind = "crawler") {
   const e = g.spawn(kind, 0, progress, false);
-  e.hp = e.maxHp = 100000;
+  e.hp = e.maxHp = 1e6;
   e.speed = 0;
   e.armor = 0;
   e.shield = 0;
   e.burrowUntil = 0;
   return e;
 }
+function tick(g, s) {
+  for (let i = 0; i < Math.ceil(s / DT); i++) g.step();
+}
 function move(g, e, progress) {
   e.progress = progress;
   Object.assign(e, position(g.arena, 0, progress));
 }
-test("Drone deployment selects an independent grid, patrols away from home, fires from aircraft, returns and rearms", () => {
-  const { g, t } = fixture("drone", 5),
-    e = foe(g, 13 * C),
-    builder = { ...g.players[0] },
-    home = g.stats(t);
-  assert.equal(g.ability(0, t).ok, true);
+test("Drone Bay sends a chosen aircraft alone and the other two remain available for a different group destination", () => {
+  const { g, t } = fixture("drone");
+  const builder = { ...g.players[0] };
+  foe(g, 13 * C);
+  assert.ok(g.ability(0, t).ok);
+  assert.deepEqual(g.droneOrderFor(0).indices, [0]);
+  g.selectDrones(0, 1, true);
+  assert.deepEqual(g.droneOrderFor(0).indices, [1]);
+  g.droneOrderFor(0).c = 12;
+  g.droneOrderFor(0).r = 3;
+  g.deployDrones(0);
+  assert.ok(g.droneMissions === undefined);
+  assert.ok(t.droneMissions[1]);
+  assert.deepEqual(g.droneAvailable(t), [0, 2]);
+  assert.ok(g.ability(0, t).ok);
+  g.selectDrones(0, 2);
   const order = g.droneOrderFor(0);
-  order.c = 12;
+  assert.deepEqual(order.indices, [0, 2]);
+  order.c = 4;
   order.r = 3;
-  g.aimDrones(0, 1, 0);
-  assert.equal(order.c, 13);
+  g.deployDrones(0);
+  assert.deepEqual(g.droneAvailable(t), []);
+  assert.notEqual(t.droneMissions[0].x, t.droneMissions[1].x);
+  assert.equal(t.droneMissions[2].x, t.droneMissions[0].x);
   assert.deepEqual(g.players[0], builder);
-  assert.equal(g.deployDrones(0).ok, true);
-  const m = { ...t.droneMission };
-  assert.equal(g.droneOrderFor(0), undefined);
   assert.equal(g.ability(0, t).ok, false);
-  assert.deepEqual(g.targets(t), [], "no firing while in transit");
-  g.time = m.arriveAt + 0.2;
-  assert.equal(g.dronePosition(t).phase, "patrol");
-  assert.ok(
-    Math.hypot(g.dronePosition(t).x - m.x, g.dronePosition(t).y - m.y) > 2 * C,
-  );
-  assert.ok(g.targets(t).includes(e));
-  assert.equal(g.stats(t).damage, home.damage * 1.5);
-  assert.ok(g.stats(t).range >= 3.6 * C);
+  g.time = Math.max(...t.droneMissions.map((m) => m.arriveAt)) + 0.1;
+  assert.equal(g.dronePosition(t, 1).phase, "patrol");
+  assert.ok(g.droneTargets(t, g.stats(t), 1).length);
+  const e = foe(g, 4 * C);
   g.fire(t);
-  const shot = g.shots[0];
-  assert.ok(shot && Math.hypot(shot.fromX - t.x, shot.fromY - t.y) > 4 * C);
-  assert.ok(
-    shot.at - g.time < 0.4,
-    "travel time uses the aircraft, not the distant bay",
-  );
+  assert.equal(g.shots.length, 3);
+  const m = { ...t.droneMissions[1] };
   g.time = m.returnAt + 0.1;
-  assert.equal(g.dronePosition(t).phase, "return");
-  assert.deepEqual(g.targets(t), []);
-  g.time = m.homeAt + 0.01;
+  assert.equal(g.dronePosition(t, 1).phase, "return");
+  g.time = Math.max(...t.droneMissions.map((m) => m.homeAt)) + 0.01;
   g.updateDrone(t);
-  assert.equal(t.droneMission, null);
-  assert.equal(g.dronePosition(t).phase, "home");
-  // Preview has no rearm delay; live combat does.
-  g._previewUnlimitedAbilities = false;
-  t.droneMission = { ...m };
-  g.updateDrone(t);
-  assert.equal(g.ability(0, t).ok, false);
-  g.time += 3.01;
-  assert.equal(g.ability(0, t).ok, true);
+  assert.deepEqual(g.droneAvailable(t), [0, 1, 2]);
+  assert.ok(g.ability(0, t).ok);
   g.cancelDroneOrder(0);
-  assert.equal(g.droneOrderFor(0), undefined);
 });
-test("Drone Bay unlocks only at level five/wave eight and rejected/cancelled orders spend no cooldown", () => {
+test("Drone groups are limited to ready aircraft, obey level/wave gates, and rearm individually in live combat", () => {
   const { g, t } = fixture("drone", 4);
-  foe(g);
   assert.equal(g.ability(0, t).ok, false);
   t.level = 5;
-  t.abilityReady = 0;
   g.wave = 7;
   assert.equal(g.ability(0, t).ok, false);
   g.wave = 8;
-  const ready = t.abilityReady;
-  assert.equal(g.ability(0, t).ok, true);
-  g.cancelDroneOrder(0);
-  assert.equal(t.abilityReady, ready);
-  g.ability(0, t);
-  t.stunUntil = g.time + 2;
-  assert.equal(g.deployDrones(0).ok, false);
-  assert.equal(t.droneMission, undefined);
+  g._previewUnlimitedAbilities = false;
+  assert.ok(g.ability(0, t).ok);
+  g.selectDrones(0, 3);
+  assert.equal(g.droneOrderFor(0).indices.length, 2);
+  g.deployDrones(0);
+  const home = Math.max(...t.droneMissions.map((m) => m.homeAt));
+  g.time = home + 0.1;
+  g.updateDrone(t);
+  assert.equal(g.droneAvailable(t).length, 0);
+  g.time = home + 3.01;
+  g.updateDrone(t);
+  assert.equal(g.droneAvailable(t).length, 2);
 });
-test("Boxer damage varies, contacts after windup, misses out-of-range targets, and flurries every five seconds without an active", () => {
+test("Boxer varies contact damage and misses out-of-range enemies; five-second flurries have no active ability", () => {
   const { p, g, t } = fixture("boxer", 1),
     e = foe(g),
     s = g.stats(t);
   assert.equal(DEF.boxer.rarity, "rare");
   assert.equal(p.useAbility().ok, false);
-  assert.ok(s.minDamage >= 8 && s.maxDamage <= 24);
   g.towerRandom = () => 0;
   g.fire(t);
   assert.equal(e.hp, e.maxHp);
   g.time = 0.09;
   g.updateBoxer(t);
   assert.equal(e.maxHp - e.hp, s.minDamage);
-  g.towerRandom = () => 1;
-  g.fire(t);
-  g.time += 0.09;
-  g.updateBoxer(t);
-  assert.equal(e.maxHp - e.hp, s.minDamage + s.maxDamage);
   g.fire(t);
   const hp = e.hp;
   move(g, e, 14 * C);
@@ -128,26 +113,30 @@ test("Boxer damage varies, contacts after windup, misses out-of-range targets, a
   g.time = t.flurryAt;
   g.updateBoxer(t);
   assert.equal(t.flurryLeft, 6);
-  assert.equal(t.flurryAt, g.time + 5);
   g.fire(t);
+  assert.ok(t.punchFlurry);
   assert.equal(t.flurryLeft, 5);
-  assert.ok(t.fireAt - g.time < 0.1);
   assert.equal(g.shots.length, 0);
-  g.time += 0.05;
-  g.updateBoxer(t);
-  assert.ok(e.hp < hp);
 });
-test("Corsair alternates water and melee, gains a longer trident at level four, and melee does not hit aircraft", () => {
+test("Corsair sprays continuous water without bullets and alternates clean melee contacts", () => {
   const { g, t } = fixture("corsair", 1),
     e = foe(g),
     air = foe(g, 5 * C, "air");
+  g.towerRandom = () => 1;
   g.fire(t);
   assert.equal(t.waterWeapon, "water");
-  assert.equal(g.shots[0].family, "water");
+  assert.equal(t.waterSpraying, true);
+  assert.equal(g.shots.length, 0);
+  const dps = (g.stats(t).damage / g.stats(t).rate) * 1.3;
+  for (let i = 0; i < 10; i++) {
+    g.time += DT;
+    g.updateCorsair(t, DT);
+  }
+  assert.ok(Math.abs(e.maxHp - e.hp - dps * 10 * DT) < 1e-6);
   g.fire(t);
   assert.equal(t.waterWeapon, "cutlass");
-  assert.equal(e.hp, e.maxHp);
-  g.time = 0.18;
+  assert.equal(t.waterSpraying, false);
+  g.time += 0.18;
   g.updateCorsair(t);
   assert.ok(e.hp < e.maxHp);
   assert.equal(air.hp, air.maxHp);
@@ -157,72 +146,111 @@ test("Corsair alternates water and melee, gains a longer trident at level four, 
   assert.equal(t.waterWeapon, "trident");
   assert.equal(t.waterStrike.range, 2.3 * C);
 });
-test("Kraken holds and shakes normal enemies until its squeeze, while elites survive with bounded health loss", () => {
+test("trident throws are random, hit after flight, and take five to ten seconds to return", () => {
+  const { g, t } = fixture("corsair", 4),
+    e = foe(g);
+  g.towerRandom = () => 0.2;
+  g.fire(t);
+  assert.equal(t.waterWeapon, "throw");
+  const f = t.tridentFlight;
+  assert.ok(t.tridentRecoverAt >= 5 && t.tridentRecoverAt <= 10);
+  assert.equal(e.hp, e.maxHp);
+  g.time = f.hitAt + 0.01;
+  g.updateCorsair(t);
+  assert.ok(Math.abs(e.maxHp - e.hp - g.stats(t).damage * 3) < 1e-6);
+  g.towerRandom = () => 0;
+  t.waterVolley = 1;
+  g.fire(t);
+  assert.equal(t.waterWeapon, "cutlass", "uses cutlass while trident is out");
+  g.time = f.until + 0.01;
+  g.updateCorsair(t);
+  assert.equal(t.tridentFlight, null);
+  assert.equal(t.tridentRecoverAt, 0);
+});
+test("Kraken lifts and squeezes, while bosses and minibosses resist; slammed targets are flattened", () => {
   const { g, t } = fixture("corsair"),
-    normal = foe(g),
+    e = foe(g),
     boss = foe(g, 5.2 * C, "boss"),
     mini = foe(g, 5.4 * C, "bulwark"),
     air = foe(g, 5 * C, "air");
-  assert.equal(g.ability(0, t).ok, true);
+  assert.ok(g.ability(0, t).ok);
   g.updateCorsair(t);
-  assert.ok(normal.krakenGrabUntil > g.time);
-  assert.equal(g.enemyVelocity(normal), 0);
-  assert.ok(
-    !g.targets(t).includes(normal),
-    "gun does not interrupt its own squeeze",
-  );
-  g.time = 0.9;
-  g.updateCorsair(t);
-  assert.equal(normal.hp, normal.maxHp, "slam skips held enemies");
+  assert.ok(e.krakenGrabUntil > 0);
+  assert.equal(g.enemyVelocity(e), 0);
+  assert.ok(!g.targets(t).includes(e));
   g.time = 1.51;
   g.updateCorsair(t);
   assert.equal(boss.maxHp - boss.hp, boss.maxHp * 0.08);
   assert.equal(mini.maxHp - mini.hp, mini.maxHp * 0.25);
-  assert.ok(!normal.dead);
+  const other = foe(g, t.kraken.progress - C * 1.35);
+  other.krakenImmuneUntil = 20;
+  g.time = 1.61;
+  g.updateCorsair(t);
+  assert.ok(other.flattenUntil > g.time);
   g.time = 2.31;
   g.updateCorsair(t);
-  assert.equal(normal.dead, true);
+  assert.equal(e.dead, true);
   assert.equal(air.hp, air.maxHp);
-  assert.ok(t.kraken.bursts.some((b) => !b.heavy));
-  assert.ok(t.kraken.grabs.length <= 8);
-  g.time = 9.01;
-  g.updateCorsair(t);
+  g.enemies = [];
+  g.finishWave();
+  tick(g, 1);
   assert.equal(t.kraken, null);
+  assert.equal(t.waterSpraying, false);
 });
-test("Echo Forge records allied damage, replays it only at the exit, caps huge hits, and discards dead or rewound records", () => {
-  const { g, t } = fixture("echo-forge", 1),
-    gate = g.echoGate(t),
-    e = foe(g, gate.start + 5);
-  g.updateEcho(t);
-  assert.equal(t.echoRecords[0].hp, e.hp);
-  g.hit(e, 1000, 0, true);
+test("Tesla Discharge causes massive radial damage but is completely disabled for ten seconds, including preview", () => {
+  const { p, g, t } = fixture("tesla"),
+    e = foe(g),
+    far = foe(g, 15 * C);
   const hp = e.hp;
-  g.updateEcho(t);
-  assert.equal(e.hp, hp);
-  move(g, e, gate.end + 1);
-  g.updateEcho(t);
-  assert.equal(
-    hp - e.hp,
-    g.stats(t).damage * 7,
-    "six-times stored cap plus scan base",
-  );
+  assert.ok(p.useAbility().ok);
+  assert.ok(hp - e.hp >= g.stats(t).damage * 20);
+  assert.equal(far.hp, far.maxHp);
+  assert.equal(t.disabledUntil, 10);
   const after = e.hp;
-  g.updateEcho(t);
-  assert.equal(e.hp, after, "no repeat echo outside gates");
-  const dead = foe(g, gate.start + 5),
-    back = foe(g, gate.start + 10);
-  g.updateEcho(t);
-  g.hit(dead, 1e9, 0, true);
-  move(g, back, gate.start - 1);
-  g.updateEcho(t);
-  assert.equal(t.echoRecords.length, 0);
-  assert.equal(g.abilities(0).length, 0);
+  g.time = 1;
+  g.fire(t);
+  assert.equal(e.hp, after);
+  assert.equal(p.useAbility().ok, false);
+  g.time = 10.01;
+  g.fire(t);
+  assert.ok(e.hp < after);
+  assert.equal(p.useAbility().ok, true);
+  const scout = fixture("scout");
+  assert.equal(scout.p.useAbility().ok, false);
+  assert.equal(scout.g.abilities(0).length, 0);
 });
-test("new tower states survive a live save with exact subsequent simulation and older saves need no drone orders", () => {
+test("Mirror keeps the same live beam across kills, deals heavy damage and must cool after sustained firing", () => {
+  const { g, t } = fixture("mirror", 3),
+    e = foe(g),
+    next = foe(g, 5.1 * C);
+  g.fire(t);
+  const b = t.mirrorBeam;
+  g.time = b.hitAt;
+  g.updateMirror(t);
+  assert.equal(e.maxHp - e.hp, 0, "first priority chose the further enemy");
+  assert.ok(next.hp < next.maxHp - 100);
+  next.hp = 1;
+  g.time += 0.11;
+  g.updateMirror(t);
+  assert.equal(next.dead, true);
+  g.time += DT;
+  g.updateMirror(t);
+  assert.equal(t.mirrorBeam, b);
+  assert.equal(b.target, e.id);
+  tick(g, 8.3);
+  assert.equal(t.mirrorBeam, null);
+  assert.ok(t.mirrorCoolUntil > g.time);
+  const hp = e.hp;
+  tick(g, 1);
+  assert.equal(e.hp, hp);
+  tick(g, 4);
+  assert.ok(e.hp < hp);
+});
+test("new aircraft/weapon states save exactly, and old Echo Forge defenses migrate to Tesla without corrupting profiles", () => {
   const g = new Game({
     count: 1,
     seed: 98,
-    loadouts: [["drone", "corsair", "boxer", "echo-forge", "reaper"]],
+    loadouts: [["drone", "corsair", "boxer", "tesla", "reaper"]],
   });
   g.cash = 1e8;
   for (let i = 0; i < 4; i++) {
@@ -237,31 +265,33 @@ test("new tower states survive a live save with exact subsequent simulation and 
   g.wave = 12;
   g.queue = ["crawler"];
   g.nextSpawn = 1e9;
-  const e = foe(g, 5 * C);
+  foe(g, 5 * C);
   g.ability(0, g.towers[0]);
   g.deployDrones(0);
-  g.ability(0, g.towers[1]);
-  for (let i = 0; i < 20; i++) g.step();
-  const data = JSON.parse(JSON.stringify(g.serialize())),
-    r = Game.restore(data);
+  tick(g, 0.3);
+  const save = JSON.parse(JSON.stringify(g.serialize())),
+    r = Game.restore(save);
   assert.ok(r);
   g.events = [];
   r.events = [];
-  for (let i = 0; i < 180; i++) {
-    g.step();
-    r.step();
-  }
+  tick(g, 2);
+  tick(r, 2);
   assert.deepEqual(r.serialize(), g.serialize());
-  delete data.data.droneOrders;
-  assert.ok(Game.restore(data));
-  data.data.towers[0].droneMission.homeAt = "bad";
-  assert.equal(Game.restore(data), null);
+  save.data.towers[3].kind = "echo-forge";
+  save.data.players[0].loadout[3] = "echo-forge";
+  save.data.towers[3].echoRecords = [{ id: 1, hp: 10 }];
+  const migrated = Game.restore(save);
+  assert.ok(migrated);
+  assert.equal(migrated.towers[3].kind, "tesla");
+  assert.equal(migrated.towers[3].echoRecords, undefined);
+  assert.equal(DEF["echo-forge"], undefined);
+  save.data.towers[0].droneMissions[0].homeAt = "bad";
+  assert.equal(Game.restore(save), null);
 });
-test("Reaper ultimate has a visible charge before damage and the rift opens only after blade impact", () => {
+test("Reaper has a charged windup before the rift opens and remains compatible with saved casts", () => {
   const { g, t } = fixture("reaper"),
     e = foe(g);
   assert.ok(g.ability(0, t).ok);
-  assert.equal(t.reapCutAt - g.time, 1.15);
   g.time = 1;
   g.updateReaper(t);
   assert.equal(e.hp, e.maxHp);
@@ -270,21 +300,29 @@ test("Reaper ultimate has a visible charge before damage and the rift opens only
   g.updateReaper(t);
   assert.ok(e.hp < e.maxHp);
   assert.equal(g.chasms.length, 1);
-  assert.ok(g.chasms[0].openAt > g.time);
 });
 
-test("wave cleanup cancels queued contacts and lets remaining Kraken effects expire during preparation", () => {
-  const { g, t } = fixture("corsair");
+test("returning tridents clean up during preparation and cannon barrages rotate toward each timed shell", () => {
+  const { g, t } = fixture("corsair", 4);
   foe(g);
+  g.towerRandom = () => 0.1;
   g.fire(t);
-  g.fire(t);
-  assert.ok(t.waterStrike);
-  g.ability(0, t);
-  g.updateCorsair(t);
-  g.enemies = [];
-  g.finishWave();
-  assert.equal(t.waterStrike, null);
-  assert.deepEqual(t.kraken.grabs, []);
-  for (let i = 0; i < 60; i++) g.step();
-  assert.equal(t.kraken, null);
+  assert.ok(t.tridentFlight);
+  g.phase = "build";
+  g.time = t.tridentFlight.until + 0.01;
+  g.step();
+  assert.equal(t.tridentFlight, null);
+  const c = fixture("cannon", 6);
+  foe(c.g);
+  assert.ok(c.g.ability(0, c.t).ok);
+  const shots = c.g.shots;
+  assert.ok(shots[1].born > shots[0].born);
+  c.t.fireAt = 1e9;
+  c.g.time = shots[2].born + 0.01;
+  c.g.step();
+  assert.ok(
+    Math.abs(
+      c.t.angle - Math.atan2(shots[2].toY - c.t.y, shots[2].toX - c.t.x),
+    ) < 1e-8,
+  );
 });

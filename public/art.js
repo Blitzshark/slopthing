@@ -1569,12 +1569,11 @@
           animated =
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
+            (t.kind === "scout" && t.barrelAngles?.length > 1) ||
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer", "corsair", "echo-forge"].includes(
-              t.kind,
-            ) ||
+            ["reaper", "driller", "boxer", "corsair"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1769,6 +1768,7 @@
           }
           g.restore();
         }
+        if (e.flattenUntil > t) g.scale(1.2, 0.28);
         if (e.krakenGrabUntil > t) {
           const f = clamp(
               (t - e.krakenGrabAt) / (e.krakenGrabUntil - e.krakenGrabAt),
@@ -2272,7 +2272,7 @@
               g.translate(t.x, t.y);
               g.rotate(t.angle - 1.2 + f * 2.2);
               g.globalAlpha = Math.sin(f * Math.PI) * 0.65;
-              g.strokeStyle = "#bbdbcc";
+              g.strokeStyle = "#d2737f";
               g.lineWidth = 5;
               g.beginPath();
               g.arc(0, 0, r, -0.7, 0.55);
@@ -2283,7 +2283,7 @@
               g.arc(0, 0, r + 3, -0.6, 0.5);
               g.stroke();
               if (!low) {
-                g.strokeStyle = "#6f9e9255";
+                g.strokeStyle = "#a1334d33";
                 g.lineWidth = 9;
                 g.beginPath();
                 g.arc(0, 0, r - 8, -0.9, 0.25);
@@ -2383,7 +2383,7 @@
             }
             g.stroke();
           }
-          g.strokeStyle = "#7aafa3";
+          g.strokeStyle = "#953c54";
           g.lineWidth = 1;
           for (let d = from; d < to; d += 23) {
             const p = root.GridDefense.position(game.arena, c.lane, d);
@@ -2477,16 +2477,22 @@
           g.restore();
         }
         for (const t of game.towers)
-          if (t.droneMission && game.droneOnStation(t)) {
-            const m = t.droneMission;
-            g.save();
-            g.strokeStyle = "#d0d69a44";
-            g.setLineDash([5, 12]);
-            g.beginPath();
-            g.arc(m.x, m.y, C * (t.level >= 6 ? 4.4 : 3.6), 0, TAU);
-            g.stroke();
-            g.restore();
-          }
+          if (t.kind === "drone")
+            for (let i = 0; i < game.droneCount(t); i++) {
+              const m = game.droneMissionFor(t, i);
+              if (!m || !game.droneOnStation(t, i)) continue;
+              g.save();
+              g.strokeStyle = "#d0d69a44";
+              g.setLineDash([5, 12]);
+              g.beginPath();
+              g.arc(m.x, m.y, C * (t.level >= 6 ? 4.4 : 3.6), 0, TAU);
+              g.stroke();
+              g.setLineDash([]);
+              g.fillStyle = "#e4dcc2";
+              g.font = "10px monospace";
+              g.fillText("DRONE " + (i + 1), m.x - 22, m.y - 15);
+              g.restore();
+            }
       }
       function lineOrder(ctx, x, y) {
         ctx.beginPath();

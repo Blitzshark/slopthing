@@ -68,7 +68,7 @@ test("Mirror pulses match Scout level 2-3 damage and reflected beams are much st
   g.fire(p.tower);
   const b = p.tower.mirrorBeam;
   assert.ok(b && b.nodes.length > 0);
-  assert.equal(b.damage, 24 * (1 + b.nodes.length));
+  assert.equal(b.damage, 160 * (1 + b.nodes.length));
   const m = g.towers.find((t) => t.id === b.nodes.at(-1)),
     e = g.enemies.find((e) => e.id === b.target);
   g.updateMirror(p.tower);
@@ -160,7 +160,7 @@ test("base upgrades, rolling saws and reduced boss damage survive saves without 
   assert.equal(old.baseUpgrades.saw, false);
   assert.deepEqual(old.baseSaws, []);
 });
-test("double-tap boost accelerates the missile descent, controls are independent, and time is stable at all game speeds", () => {
+test("boost accelerates the missile descent, controls are independent, and time is stable at all game speeds", () => {
   for (const speed of [1, 3]) {
     const p = new TowerPreview("warden");
     p.setLevel(6);

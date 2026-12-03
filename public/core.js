@@ -342,7 +342,7 @@
       passive: d.damage === 0,
     }),
   );
-  for (const kind of ["farm", "flame", "freezer", "tesla", "prism"]) {
+  for (const kind of ["scout", "farm", "flame", "freezer", "prism"]) {
     const d = TOWERS.find((d) => d.id === kind);
     d.activeAbility = false;
     d.ability = "";
@@ -382,7 +382,7 @@
     cooldown: 1,
     abilityText:
       "Relay mirrors add 100% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
-    desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a slowing beam. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
+    desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a powerful slowing beam, switching targets until it overheats. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
     upgrades: [
       {
         name: "Light Cannon",
@@ -390,7 +390,7 @@
       },
       {
         name: "Long Exposure",
-        note: "A sustained beam slows its target without stopping it. Adds hidden detection.",
+        note: "An 800 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
       },
       {
         name: "Reflect",
@@ -406,11 +406,22 @@
       cooldown: 30,
       abilityText:
         "Choose a grid. Drones patrol a wide area for 14 seconds, return to the bay, and rearm for redeployment.",
-      desc: "Home patrol drones provide covering fire. At level 5, deploy the squadron to a chosen grid for a wide-area patrol.",
+      desc: "Home patrol drones provide covering fire. At level 5, deploy individual drones or groups to separate grids, then redeploy after they return.",
+    },
+  );
+  Object.assign(
+    TOWERS.find((d) => d.id === "tesla"),
+    {
+      activeAbility: true,
+      ability: "Discharge",
+      abilityText:
+        "Explodes with electricity for massive area damage, then shuts down and smokes for 10 seconds.",
+      cooldown: 55,
     },
   );
   const RETIRED_TOWERS = Object.freeze({
     ...(EXTRA.retired || root.GridRetired || {}),
+    "echo-forge": "tesla",
     beacon: "chronologist",
     railgun: "sniper",
     "storm-relay": "tesla",
@@ -1070,7 +1081,6 @@
   const HIDDEN_LEVELS = {
     corsair: 3,
     boxer: 2,
-    "echo-forge": 2,
     mirror: 2,
     scout: 3,
     cannon: 4,
@@ -2231,18 +2241,14 @@
         };
       if (t.kind === "mirror") {
         const level = clamp(t.level, 1, 3);
-        s.damage = t.mirrorPanel ? 0 : [0, 18, 11, 24][level];
-        s.rate = [0, 1, 0.25, 0.25][level];
+        s.damage = t.mirrorPanel ? 0 : [0, 18, 80, 160][level];
+        s.rate = [0, 1, 0.1, 0.1][level];
         s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
         s.slow = 0.65;
         s.pierce = level >= 3;
       }
       if (t.kind === "boxer")
         s.damage = d.damage * (1 + (LEVELS[t.level].damage - 1) * 0.48);
-      if (t.kind === "drone" && this.droneOnStation(t)) {
-        s.damage *= 1.5;
-        s.range = CELL * (t.level >= 6 ? 4.4 : 3.6);
-      }
       if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
       if (t.level >= 3) {
         if (t.kind === "cannon") s.splash *= 1.4;
@@ -2495,10 +2501,8 @@
       );
     }
     targets(t, s = this.stats(t)) {
-      if (t.kind === "drone" && t.droneMission) {
-        if (!this.droneOnStation(t)) return [];
-        t = { ...t, x: t.droneMission.x, y: t.droneMission.y };
-      }
+      if (t.kind === "drone")
+        return this.droneTargets(t, s, t.droneIndex ?? null);
       return this.enemies
         .filter(
           (e) =>
@@ -2555,11 +2559,17 @@
           ? (() => {
               const p = this.dronePosition(
                 t,
-                (t.launched || 0) % (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1),
+                t.droneIndex ??
+                  (t.launched || 0) % (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1),
               );
               return { x: p.x - t.x, y: p.y - t.y };
             })()
-          : { x: 0, y: 0 };
+          : ["scout", "cannon"].includes(t.kind)
+            ? {
+                x: Math.cos(Math.atan2(e.y - t.y, e.x - t.x)) * 26,
+                y: Math.sin(Math.atan2(e.y - t.y, e.x - t.x)) * 26,
+              }
+            : { x: 0, y: 0 };
       if (t.kind === "drone")
         duration =
           0.12 + Math.hypot(t.x + offset.x - e.x, t.y + offset.y - e.y) / 2000;
@@ -4158,7 +4168,7 @@
           progress: e.progress,
           start: this.time,
           until: this.time + 9,
-          slamAt: this.time + 0.8,
+          slamAt: this.time + 1.6,
           slams: 0,
           grabs: [],
           bursts: [],
@@ -4413,21 +4423,20 @@
         t.mirrorPanel ||
         t.stunUntil > this.time ||
         t.fireAt > this.time ||
+        t.mirrorCoolUntil > this.time ||
         t.mirrorBeam
       )
         return;
       const s = this.stats(t),
         route = this.mirrorRoute(t, s);
       if (!route) return;
-      const e = route.target;
+      const e = route.target,
+        first = this.towers.find((m) => m.id === route.nodes[0]) || e;
       t.target = e.id;
-      const first = this.towers.find((m) => m.id === route.nodes[0]) || e;
       t.angle = Math.atan2(first.y - t.y, first.x - t.x);
-      this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       if (t.level === 1) {
         this.specialShot(t, e, s, 1, 0.18);
         t.fireAt = this.time + s.rate;
-        t.recoilUntil = this.time + 0.1;
         return;
       }
       const warmup = 0.12 + route.nodes.length * 0.34;
@@ -4437,45 +4446,69 @@
         start: this.time,
         hitAt: this.time + warmup,
         pulseAt: this.time + warmup,
-        until: this.time + warmup + 2.2,
+        until: this.time + warmup + 8,
         damage: s.damage * (1 + route.nodes.length),
       };
-      t.fireAt = t.mirrorBeam.until + 0.4;
+      t.fireAt = this.time;
     }
-    updateMirror(t) {
-      const beam = t.mirrorBeam;
-      if (!beam) return;
-      const s = this.stats(t),
-        e = this.enemies.find((e) => e.id === beam.target),
-        nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
-        path = [t, ...nodes];
-      const valid =
-        t.stunUntil <= this.time &&
-        !t.mirrorPanel &&
-        this.time < beam.until &&
-        e &&
-        this.visibleTo(e, s) &&
-        nodes.every(
-          (m, i) =>
-            m &&
-            m.mirrorPanel &&
-            m.owner === t.owner &&
-            m.stunUntil <= this.time &&
-            dist(path[i], m) <= CELL * 6,
-        ) &&
-        dist(path.at(-1), e) < s.range;
-      if (!valid) {
+    updateMirror(t, dt = DT) {
+      if (t.mirrorCoolUntil > this.time) {
         t.mirrorBeam = null;
-        t.fireAt = Math.min(t.fireAt, this.time + 0.25);
+        t.mirrorHeat = Math.max(0, (8 * (t.mirrorCoolUntil - this.time)) / 4);
         return;
       }
+      if (t.mirrorCoolUntil && this.time >= t.mirrorCoolUntil) {
+        t.mirrorCoolUntil = 0;
+        t.mirrorHeat = 0;
+      }
+      const beam = t.mirrorBeam;
+      if (!beam) {
+        t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
+        return;
+      }
+      const s = this.stats(t),
+        nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
+        path = [t, ...nodes];
+      if (
+        t.stunUntil > this.time ||
+        t.mirrorPanel ||
+        nodes.some(
+          (m, i) =>
+            !m ||
+            !m.mirrorPanel ||
+            m.owner !== t.owner ||
+            m.stunUntil > this.time ||
+            dist(path[i], m) > CELL * 6,
+        )
+      ) {
+        t.mirrorBeam = null;
+        t.fireAt = this.time + 0.25;
+        return;
+      }
+      let e = this.enemies.find(
+        (e) =>
+          e.id === beam.target &&
+          this.visibleTo(e, s) &&
+          dist(path.at(-1), e) < s.range,
+      );
+      if (!e) {
+        e = this.targets({ ...t, x: path.at(-1).x, y: path.at(-1).y }, s)[0];
+        if (!e) {
+          t.mirrorBeam = null;
+          t.fireAt = this.time;
+          return;
+        }
+        beam.target = e.id;
+        t.target = e.id; // Same live beam immediately tracks its next victim.
+      }
+      beam.until = this.time + Math.max(0.2, 8 - (t.mirrorHeat || 0));
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
           previous = path[i],
           next = nodes[i + 1] || e,
           incoming = Math.max(1e-8, dist(previous, m)),
-          outgoing = Math.max(1e-8, dist(m, next)),
-          nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
+          outgoing = Math.max(1e-8, dist(m, next));
+        const nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
           ny = (m.y - previous.y) / incoming - (next.y - m.y) / outgoing;
         m.angle =
           Math.hypot(nx, ny) > 1e-6
@@ -4486,20 +4519,29 @@
       }
       if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       beam.damage = s.damage * (1 + nodes.length);
-      if (this.time + 1e-9 >= beam.pulseAt && this.time + 1e-9 >= beam.hitAt) {
-        this.hit(e, beam.damage, t.owner, s.pierce, t);
-        if (!e.dead) {
-          this.slowEnemy(e, s.slow, 0.4);
-          e.mirrorSlowUntil = this.time + 0.4;
+      if (this.time >= beam.hitAt) {
+        t.mirrorHeat = (t.mirrorHeat || 0) + dt;
+        if (this.time + 1e-9 >= beam.pulseAt) {
+          this.hit(e, beam.damage, t.owner, s.pierce, t);
+          if (!e.dead) {
+            this.slowEnemy(e, s.slow, 0.4);
+            e.mirrorSlowUntil = this.time + 0.4;
+          }
+          beam.pulseAt = this.time + s.rate;
+          beam.lastHitAt = this.time;
         }
-        beam.pulseAt = this.time + s.rate;
-        beam.lastHitAt = this.time;
+      }
+      if (t.mirrorHeat >= 8) {
+        t.mirrorCoolUntil = this.time + 4;
+        t.mirrorBeam = null;
+        t.fireAt = t.mirrorCoolUntil;
       }
     }
     fire(t) {
+      if (t.disabledUntil > this.time) return;
       if (t.kind === "boxer") return this.fireBoxer(t);
       if (t.kind === "corsair") return this.fireCorsair(t);
-      if (t.kind === "echo-forge") return this.fireEcho(t);
+      if (t.kind === "drone") return this.fireDrone(t);
       if (t.kind === "mirror") return this.fireMirror(t);
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
@@ -4517,6 +4559,10 @@
         t.lockAt = this.time;
       }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      if (t.kind === "scout")
+        t.barrelAngles = targets
+          .slice(0, t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1)
+          .map((q) => Math.atan2(q.y - t.y, q.x - t.x));
       t.fireAt = this.time + s.rate;
       t.recoilUntil = this.time + (t.kind === "mortar" ? 0.2 : 0.07);
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
@@ -4596,12 +4642,21 @@
           reason:
             "Ability ready in " + Math.ceil(t.abilityReady - this.time) + "s.",
         };
-      if (t.kind === "drone" && t.droneMission)
-        return {
-          ok: false,
-          reason: "Aircraft must return before redeployment.",
-        };
+      if (t.disabledUntil > this.time)
+        return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
+      if (t.kind === "tesla") {
+        const s = this.stats(t);
+        t.abilityReady = this.time + DEF.tesla.cooldown;
+        t.dischargeAt = this.time;
+        t.disabledUntil = this.time + 10;
+        t.activeUntil = 0;
+        t.fireAt = t.disabledUntil;
+        for (const e of this.targets(t, { ...s, range: s.range * 1.25 }))
+          this.hit(e, s.damage * 22, t.owner, true, t);
+        this.emit("ability", { x: t.x, y: t.y, kind: t.kind });
+        return { ok: true };
+      }
       if (t.kind === "corsair") return this.signatureAbility(id, t);
       if (t.kind === "farm" && t.lastHarvest === this.wave)
         return { ok: false, reason: "Already harvested this wave." };
@@ -4652,15 +4707,16 @@
           this.shots.push({
             id: ++this.serial,
             kind: "mortar",
+            sourceId: t.id,
             owner: t.owner,
-            fromX: t.x,
-            fromY: t.y,
+            fromX: t.x + Math.cos(Math.atan2(p.y - t.y, p.x - t.x)) * 26,
+            fromY: t.y + Math.sin(Math.atan2(p.y - t.y, p.x - t.x)) * 26,
             x: t.x,
             y: t.y,
             toX: p.x,
             toY: p.y,
-            born: this.time,
-            at: this.time + 0.35 + i * 0.15,
+            born: this.time + i * 0.18,
+            at: this.time + 0.35 + i * 0.18,
             damage: s.damage * 2,
             splash: s.splash * 1.35,
             air: false,
@@ -5032,7 +5088,7 @@
         t.boxerStrike = null;
         t.flurryLeft = 0;
         t.waterStrike = null;
-        if (t.echoRecords) t.echoRecords = [];
+        t.waterSpraying = false;
         if (t.kraken) {
           t.kraken.until = Math.min(t.kraken.until, this.time + 0.8);
           t.kraken.grabs = [];
@@ -5092,6 +5148,20 @@
       );
       for (const t of this.towers) {
         if (t.kraken && t.kraken.until <= this.time) t.kraken = null;
+        if (t.tridentFlight && t.tridentFlight.until <= this.time) {
+          t.tridentFlight = null;
+          t.tridentRecoverAt = 0;
+        }
+        if (t.kind === "cannon") {
+          const shot = this.shots.findLast(
+            (s) =>
+              s.owner === t.owner &&
+              (s.sourceId === t.id || (s.fromX === t.x && s.fromY === t.y)) &&
+              s.born <= this.time &&
+              s.at > this.time,
+          );
+          if (shot) t.angle = Math.atan2(shot.toY - t.y, shot.toX - t.x);
+        }
         if (t.kind === "drone") this.updateDrone(t);
         if (t.kind === "driller") this.updateDriller(t);
         if (t.kind === "reaper" && this.phase === "playing")
@@ -5104,6 +5174,9 @@
         p.y += ((p.r + 0.5) * CELL - p.y) * (1 - Math.exp(-22 * dt));
       }
       if (this.phase === "build") {
+        for (const t of this.towers)
+          if (t.kind === "mirror")
+            t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt);
         this.updateBaseSaws(dt);
         this.updateDevices(dt);
         this.chasms = this.chasms.filter((c) => c.until > this.time);
@@ -5140,10 +5213,10 @@
         if (t.kind === "magician") this.updateMagician(t);
         if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
-        if (t.kind === "mirror") this.updateMirror(t);
+        if (t.kind === "mirror") this.updateMirror(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
-        if (t.kind === "corsair") this.updateCorsair(t);
-        if (t.kind === "echo-forge") this.updateEcho(t);
+        if (t.kind === "corsair") this.updateCorsair(t, dt);
+
         if (t.kind === "ranger" && t.stunUntil <= this.time)
           this.updateRanger(t);
         if (DEF[t.kind].trait === "clock" && t.stunUntil <= this.time)
@@ -5563,6 +5636,19 @@
           delete p[field];
       }
       for (const t of g.towers) {
+        if (t.droneMission) {
+          t.droneMissions = Array.from({ length: g.droneCount(t) }, () => ({
+            ...t.droneMission,
+          }));
+          t.droneReady = Array(g.droneCount(t)).fill(t.droneMission.homeAt + 3);
+          delete t.droneMission;
+        }
+        delete t.echoGate;
+        delete t.echoRecords;
+        delete t.echoScanAt;
+        delete t.echoBurst;
+        if (t.kind === "scout") t.activeUntil = 0;
+        if (t.kind === "tesla" && !t.dischargeAt) t.activeUntil = 0;
         delete t.manualTarget;
         delete t.manualFiringUntil;
       }
@@ -5672,10 +5758,21 @@
             (t) =>
               t.id === o.sourceId &&
               t.kind === "drone" &&
-              !t.droneMission &&
+              g.droneAvailable(t).length > 0 &&
               g.canControl(o.owner, t),
           ),
       );
+      for (const o of g.droneOrders) {
+        const t = g.towers.find((t) => t.id === o.sourceId),
+          free = g.droneAvailable(t);
+        o.indices = Array.isArray(o.indices)
+          ? [...new Set(o.indices)].filter(
+              (i) => Number.isInteger(i) && free.includes(i),
+            )
+          : [free[0]];
+        if (!o.indices.length) o.indices = [free[0]];
+        o.offset = o.offset || 0;
+      }
       g.airstrikes.forEach((a) => {
         a.inputX = 0;
         a.inputY = 0;

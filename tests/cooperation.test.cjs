@@ -47,6 +47,7 @@ test("speed accelerates cooldowns and preserves the underlying fixed-step attack
   const [fast, t] = fixture(),
     [manual, u] = fixture();
   fast.setSpeed(3);
+  t.kind = u.kind = "tesla";
   t.level = u.level = 5;
   t.abilityReady = u.abilityReady = 1.5;
   const a = fast.spawn("armored", 0, 4 * CELL),

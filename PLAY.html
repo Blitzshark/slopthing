@@ -3005,10 +3005,10 @@ h1 {
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>20 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
+        <footer>19 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.16 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.17 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3312,7 +3312,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.16</span>
+        <span class="version">GRID DEFENSE · 4.17</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -4146,7 +4146,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       cooldown: 70,
       abilityText:
         "Tentacles hammer the road, lift enemies and squeeze them. Bosses resist the grab and take limited health damage.",
-      desc: "Alternates water-gun shots with close-range cutlass strikes. From level 4, the cutlass becomes a piercing trident. Mastery summons a Kraken.",
+      desc: "A pressurized water spray alternates with close-range cutlass strikes. From level 4, the cutlass becomes a piercing trident. Mastery summons a Kraken.",
       upgrades: tier(
         [
           "Corsair",
@@ -4157,10 +4157,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           "Kraken Pact",
         ],
         [
-          "Water shots and close cutlass slashes.",
+          "Continuous water spray and close cutlass slashes.",
           "Stronger water pressure and longer reach.",
           "Faster volleys and hidden detection.",
-          "A long trident replaces the cutlass and pierces close groups.",
+          "A piercing trident sometimes flies at enemies and recovers in 5–10s.",
           "Heavy pressure tank, improved range and damage.",
           "Unlocks Kraken Wake at wave 12: tentacles slam, grab, lift and squeeze.",
         ],
@@ -4192,7 +4192,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       cooldown: 5,
       abilityText:
         "Every five seconds, throws six rapid punches. Higher levels add two extra punches. No active ability.",
-      desc: "Rapid left-right punches with variable damage. Every five seconds, throws a flurry. Ground-only, short range; no active ability.",
+      desc: "A boxing machine with variable punch damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
       upgrades: tier(
         [
           "Rookie",
@@ -4212,75 +4212,55 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         ],
       ),
     },
-    {
-      id: "echo-forge",
-      name: "Echo Forge",
-      tag: "DAMAGE REPLAY",
-      family: "echo-forge",
-      rarity: "epic",
-      variant: 0,
-      price: 450,
-      unlock: 240,
-      damage: 16,
-      rate: 1.6,
-      range: 4.4,
-      air: true,
-      color: "#c7b3e1",
-      base: "tdPlate",
-      gun: "tdTesla",
-      passive: false,
-      activeAbility: false,
-      passiveLevel: 1,
-      passiveText: "PASSIVE · PAIRED-GATE DAMAGE REPLAY",
-      ability: "Damage Echo",
-      abilityLevel: 5,
-      abilityWave: 8,
-      cooldown: 1,
-      abilityText:
-        "Records enemy health at the first gate. At the second, replays 45% of health lost between the gates as a capped shockwave.",
-      desc: "Two road gates record damage dealt between them. Enemies exiting the second gate receive a delayed damage echo. Scans enemies while they cross; pairs well with allied towers.",
-      upgrades: tier(
-        [
-          "Echo Forge",
-          "Sensitive Plates",
-          "Wide Capture",
-          "Harmonic Lens",
-          "Deep Imprint",
-          "Perfect Recall",
-        ],
-        [
-          "Scans a short section of road; echoes damage at the exit.",
-          "Improved sensors and hidden detection.",
-          "Wider gate spacing and multi-target scans.",
-          "Armor-piercing scans and larger echo pulses.",
-          "Stores a stronger damage echo.",
-          "Replays up to ten times its scan damage. No active ability.",
-        ],
-      ),
-    },
   ];
   function install(Game, api) {
     const { CELL: C, DEF, clamp, dist, position, droneOffset } = api,
       lerp = (a, b, t) => a + (b - a) * t;
     Object.assign(Game.prototype, {
+      droneCount(t) {
+        return t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1;
+      },
+      droneAvailable(t) {
+        return Array.from({ length: this.droneCount(t) }, (_, i) => i).filter(
+          (i) => !t.droneMissions?.[i] && !(t.droneReady?.[i] > this.time),
+        );
+      },
       droneOrderFor(id) {
         return this.droneOrders.find((o) => o.owner === id);
       },
       beginDroneOrder(id, t) {
-        if (t.droneMission)
-          return {
-            ok: false,
-            reason: "Aircraft must return before redeployment.",
-          };
-        const e = this.targets(t)[0] || this.enemies.find((e) => !e.dead),
+        const free = this.droneAvailable(t);
+        if (!free.length)
+          return { ok: false, reason: "All drones are deployed or rearming." };
+        const e = this.enemies.find((e) => !e.dead),
           p = this.players[id];
+        this.cancelDroneOrder(id);
         this.droneOrders.push({
           owner: id,
           sourceId: t.id,
           c: Math.floor(e ? e.x / C : p.c),
           r: Math.floor(e ? e.y / C : p.r),
+          indices: [free[0]],
+          offset: 0,
         });
         return { ok: true };
+      },
+      selectDrones(id, count, cycle = false) {
+        const o = this.droneOrderFor(id),
+          t = o && this.towers.find((t) => t.id === o.sourceId);
+        if (!t) return false;
+        const free = this.droneAvailable(t);
+        if (!free.length) {
+          this.cancelDroneOrder(id);
+          return false;
+        }
+        o.offset = ((o.offset || 0) + (cycle ? 1 : 0)) % free.length;
+        const n = clamp(count || o.indices.length, 1, free.length);
+        o.indices = Array.from(
+          { length: n },
+          (_, i) => free[(o.offset + i) % free.length],
+        );
+        return true;
       },
       aimDrones(id, x, y) {
         const o = this.droneOrderFor(id);
@@ -4299,43 +4279,59 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (
           !t ||
           !this.canControl(id, t) ||
-          t.droneMission ||
           !this.abilityUnlocked(t) ||
-          t.abilityReady > this.time
+          this.phase !== "playing" ||
+          t.stunUntil > this.time
         ) {
           this.cancelDroneOrder(id);
           return { ok: false, reason: "Drone Bay is unavailable." };
         }
-        if (this.phase !== "playing" || t.stunUntil > this.time) {
+        const free = this.droneAvailable(t),
+          indices = (o.indices || [free[0]]).filter((i) => free.includes(i));
+        if (!indices.length) {
           this.cancelDroneOrder(id);
-          return { ok: false, reason: "Drone Bay is disrupted." };
+          return { ok: false, reason: "Selected drones are unavailable." };
         }
         const x = (o.c + 0.5) * C,
           y = (o.r + 0.5) * C,
           flight = Math.max(0.8, Math.hypot(t.x - x, t.y - y) / 240);
-        t.droneMission = {
-          x,
-          y,
-          start: this.time,
-          arriveAt: this.time + flight,
-          returnAt: this.time + flight + 14,
-          homeAt: this.time + flight * 2 + 14,
-        };
-        t.abilityReady = t.droneMission.homeAt + 3;
+        t.droneMissions ??= [];
+        t.droneReady ??= [];
+        for (const i of indices) {
+          t.droneMissions[i] = {
+            x,
+            y,
+            start: this.time,
+            arriveAt: this.time + flight,
+            returnAt: this.time + flight + 14,
+            homeAt: this.time + flight * 2 + 14,
+          };
+          t.droneReady[i] = t.droneMissions[i].homeAt + 3;
+        }
+        t.abilityReady = this.droneAvailable(t).length
+          ? this.time
+          : Math.min(...t.droneReady.slice(0, this.droneCount(t)));
         this.cancelDroneOrder(id);
         this.emit("ability", { x, y, kind: t.kind, owner: id });
         return { ok: true };
       },
-      droneOnStation(t) {
-        const m = t.droneMission;
+      droneMissionFor(t, index = 0) {
+        return t.droneMissions?.[index] || null;
+      },
+      droneOnStation(t, index = 0) {
+        const m = this.droneMissionFor(t, index);
         return !!m && this.time >= m.arriveAt && this.time < m.returnAt;
       },
       dronePosition(t, index = 0) {
         const home = droneOffset(this.time, t.level, index),
-          m = t.droneMission;
-        if (!m) return { x: t.x + home.x, y: t.y + home.y, phase: "home" };
-        const n = t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1,
-          a = this.time * 0.65 + (index * Math.PI * 2) / n,
+          m = this.droneMissionFor(t, index);
+        if (!m)
+          return {
+            x: t.x + home.x,
+            y: t.y + home.y,
+            phase: t.droneReady?.[index] > this.time ? "rearm" : "home",
+          };
+        const a = this.time * 0.65 + (index * Math.PI * 2) / this.droneCount(t),
           r = C * (t.level >= 6 ? 3.3 : 2.7),
           wide = { x: Math.cos(a) * r, y: Math.sin(a) * r };
         let f, phase;
@@ -4358,10 +4354,70 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         };
       },
       updateDrone(t) {
-        if (t.droneMission && this.time >= t.droneMission.homeAt) {
-          t.droneMission = null;
-          t.abilityReady =
-            this.time + (this._previewUnlimitedAbilities ? 0 : 3);
+        t.droneMissions ??= [];
+        t.droneReady ??= [];
+        for (let i = 0; i < this.droneCount(t); i++) {
+          const m = t.droneMissions[i];
+          if (m && this.time >= m.homeAt) {
+            t.droneMissions[i] = null;
+            t.droneReady[i] =
+              m.homeAt + (this._previewUnlimitedAbilities ? 0 : 3);
+          }
+        }
+        t.abilityReady = this.droneAvailable(t).length
+          ? Math.min(t.abilityReady || 0, this.time)
+          : Math.min(...t.droneReady.slice(0, this.droneCount(t)));
+      },
+      droneTargets(t, s, index = null) {
+        const indices =
+          index === null
+            ? Array.from({ length: this.droneCount(t) }, (_, i) => i)
+            : [index];
+        const points = indices.flatMap((i) => {
+          const m = this.droneMissionFor(t, i);
+          if (m && !this.droneOnStation(t, i)) return [];
+          if (!m && t.droneReady?.[i] > this.time) return [];
+          return [
+            {
+              x: m ? m.x : t.x,
+              y: m ? m.y : t.y,
+              range: m ? C * (t.level >= 6 ? 4.4 : 3.6) : s.range,
+            },
+          ];
+        });
+        return this.enemies
+          .filter(
+            (e) =>
+              this.visibleTo(e, s) && points.some((p) => dist(e, p) < p.range),
+          )
+          .sort((a, b) =>
+            t.priority === "strong"
+              ? b.hp - a.hp
+              : t.priority === "last"
+                ? a.progress - b.progress
+                : t.priority === "fast"
+                  ? b.speed - a.speed
+                  : b.progress - a.progress,
+          );
+      },
+      fireDrone(t) {
+        if (t.stunUntil > this.time) return;
+        const s = this.stats(t);
+        let fired = false;
+        for (let i = 0; i < this.droneCount(t); i++) {
+          const e = this.droneTargets(t, s, i)[0];
+          if (!e) continue;
+          const active = this.droneOnStation(t, i),
+            shotTower = { ...t, droneIndex: i };
+          this.launch(shotTower, e, {
+            ...s,
+            damage: s.damage * (active ? 1.5 : 1) * (i ? 0.7 : 1),
+          });
+          fired = true;
+        }
+        if (fired) {
+          t.fireAt = this.time + s.rate;
+          this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
         }
       },
       fireBoxer(t) {
@@ -4376,6 +4432,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.boxerHand = (t.boxerHand || 0) + 1;
         t.punchAt = this.time;
         t.punchTarget = e.id;
+        t.punchFlurry = flurry;
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
         t.boxerStrike = {
           target: e.id,
@@ -4416,42 +4473,99 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
       },
       fireCorsair(t) {
+        if (t.stunUntil > this.time) return;
         const s = this.stats(t),
           targets = this.targets(t, s);
-        if (!targets.length) return;
+        if (!targets.length) {
+          t.waterSpraying = false;
+          return;
+        }
+        const trident = t.level >= 4 && !(t.tridentRecoverAt > this.time),
+          reach = C * (trident ? 2.3 : 1.65),
+          close = targets.find((e) => !e.air && dist(t, e) < reach);
         t.waterVolley = (t.waterVolley || 0) + 1;
-        const reach = C * (t.level >= 4 ? 2.3 : 1.65),
-          close = targets.find((e) => !e.air && dist(t, e) < reach),
-          melee = t.waterVolley % 2 === 0 && close,
-          e = melee ? close : targets[0];
+        const e = close && t.waterVolley % 2 === 0 ? close : targets[0];
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-        t.weaponAt = this.time;
-        t.waterWeapon = melee
-          ? t.level >= 4
-            ? "trident"
-            : "cutlass"
-          : "water";
-        t.fireAt = this.time + s.rate;
-        if (melee)
+        if (trident && this.towerRandom(t) < 0.24) {
+          t.waterWeapon = "throw";
+          t.weaponAt = this.time;
+          t.waterSpraying = false;
+          t.tridentRecoverAt = this.time + 5 + this.towerRandom(t) * 5;
+          t.tridentFlight = {
+            fromX: t.x,
+            fromY: t.y,
+            x: e.x,
+            y: e.y,
+            target: e.id,
+            start: this.time,
+            hitAt: this.time + 0.38,
+            returnAt: t.tridentRecoverAt - 0.6,
+            until: t.tridentRecoverAt,
+            hit: false,
+            angle: t.angle,
+          };
+          t.fireAt = this.time + 0.5;
+          return;
+        }
+        if (close && t.waterVolley % 2 === 0) {
+          t.waterWeapon = trident ? "trident" : "cutlass";
+          t.weaponAt = this.time;
+          t.waterSpraying = false;
           t.waterStrike = {
             at: this.time + 0.17,
             angle: t.angle,
             range: reach,
-            damage: s.damage * (t.level >= 4 ? 1.9 : 1.6),
+            damage: s.damage * (trident ? 1.9 : 1.6),
           };
-        else {
-          const shot = this.specialShot(t, e, s, 1, 0.14 + dist(t, e) / 1600);
-          if (shot) {
-            shot.family = "water";
-            shot.color = "#8ae6ee";
+          t.fireAt = this.time + Math.max(0.3, s.rate * 0.8);
+        } else {
+          t.waterWeapon = "water";
+          t.waterTarget = e.id;
+          t.waterSpraying = true;
+          t.waterSprayUntil = this.time + 0.72;
+          t.fireAt = this.time + 0.65;
+        }
+      },
+      updateCorsair(t, dt = 1 / 60) {
+        const s = this.stats(t);
+        if (t.waterSpraying) {
+          const e =
+            this.targets(t, s).find((e) => e.id === t.waterTarget) ||
+            this.targets(t, s)[0];
+          if (!e || t.stunUntil > this.time || this.time > t.waterSprayUntil)
+            t.waterSpraying = false;
+          else {
+            t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+            t.waterReach = dist(t, e);
+            this.hit(
+              e,
+              (s.damage / Math.max(0.25, s.rate)) * dt * 1.3,
+              t.owner,
+              s.pierce,
+              t,
+            );
           }
         }
-        this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
-      },
-      updateCorsair(t) {
+        const flight = t.tridentFlight;
+        if (flight) {
+          if (!flight.hit && this.time >= flight.hitAt) {
+            const e = this.enemies.find(
+              (e) => e.id === flight.target && !e.dead,
+            );
+            if (e) {
+              flight.x = e.x;
+              flight.y = e.y;
+              this.hit(e, s.damage * 3, t.owner, true, t);
+            }
+            flight.hit = true;
+          }
+          if (this.time >= flight.until) {
+            t.tridentFlight = null;
+            t.tridentRecoverAt = 0;
+          }
+        }
         if (t.waterStrike && this.time >= t.waterStrike.at) {
-          const b = t.waterStrike,
-            s = this.stats(t);
+          const b = t.waterStrike;
           if (t.stunUntil <= this.time)
             for (const e of this.targets(t, {
               ...s,
@@ -4460,7 +4574,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             }))
               if (
                 Math.cos(Math.atan2(e.y - t.y, e.x - t.x) - b.angle) >
-                Math.cos(t.level >= 4 ? 0.52 : 1.15)
+                Math.cos(t.waterWeapon === "trident" ? 0.4 : 1.05)
               )
                 this.hit(e, b.damage, t.owner, s.pierce, t);
           t.waterStrike = null;
@@ -4508,11 +4622,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               this.visibleTo(e, { ...s, air: false }) &&
               !(e.krakenHoldUntil > this.time) &&
               dist(e, p) < C * 1.25
-            )
-              this.hit(e, s.damage * 2.2, t.owner, true, t);
+            ) {
+              e.flattenUntil = this.time + 0.65;
+              this.hit(e, s.damage * 4, t.owner, true, t);
+            }
           k.slamPoint = { x: p.x, y: p.y, time: this.time };
           k.slams = (k.slams || 0) + 1;
-          k.slamAt = this.time + 1.25;
+          k.slamAt = this.time + 2;
         }
         if (k.grabs.length < 8)
           for (const e of this.enemies) {
@@ -4542,115 +4658,43 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             });
           }
       },
-      echoGate(t) {
-        const m = this.arena,
-          key = (m.key || m.name) + ":" + t.level + ":" + t.c + "," + t.r;
-        if (t.echoGate?.key === key) return t.echoGate;
-        let best = null;
-        for (let lane = 0; lane < m.paths.length; lane++)
-          for (let i = 0; i < m.paths[lane].cells.length; i++) {
-            const p = m.paths[lane].cells[i],
-              d = Math.hypot((p.c + 0.5) * C - t.x, (p.r + 0.5) * C - t.y);
-            if (!best || d < best.distance)
-              best = { lane, center: i * C, distance: d };
-          }
-        if (!best || best.distance > this.stats(t, false).range) return null;
-        const half = C * (1.5 + (t.level - 1) * 0.2);
-        return (t.echoGate = {
-          key,
-          lane: best.lane,
-          start: Math.max(0, best.center - half),
-          end: Math.min(m.paths[best.lane].total, best.center + half),
-        });
-      },
-      updateEcho(t) {
-        const gate = this.echoGate(t),
-          s = this.stats(t);
-        t.echoRecords ??= [];
-        if (!gate || t.stunUntil > this.time) {
-          t.echoRecords = [];
-          return;
-        }
-        const cap = s.damage * (t.level >= 6 ? 10 : 6),
-          records = [];
-        for (const r of t.echoRecords) {
-          const e = this.enemies.find((e) => e.id === r.id && !e.dead);
-          if (!e || !this.visibleTo(e, s) || e.progress < gate.start) continue;
-          if (e.progress > gate.end) {
-            const at = position(this.arena, gate.lane, gate.end);
-            if (dist(e, at) < C * 2.5) {
-              const damage =
-                s.damage + Math.min(cap, Math.max(0, r.hp - e.hp) * 0.45);
-              this.hit(e, damage, t.owner, true, t);
-              for (const q of this.enemies)
-                if (q !== e && this.visibleTo(q, s) && dist(e, q) < C * 0.85)
-                  this.hit(q, damage * 0.5, t.owner, s.pierce, t);
-              t.echoBurst = { x: e.x, y: e.y, time: this.time, damage };
-            }
-            continue;
-          }
-          records.push(r);
-        }
-        for (const e of this.enemies)
-          if (
-            records.length < 120 &&
-            this.visibleTo(e, s) &&
-            e.lane === gate.lane &&
-            e.progress >= gate.start &&
-            e.progress <= gate.end &&
-            !records.some((r) => r.id === e.id)
-          )
-            records.push({ id: e.id, hp: e.hp });
-        t.echoRecords = records;
-      },
-      fireEcho(t) {
-        const gate = this.echoGate(t),
-          s = this.stats(t);
-        if (!gate) return;
-        const targets = this.targets(t, s)
-          .filter(
-            (e) =>
-              e.lane === gate.lane &&
-              e.progress >= gate.start &&
-              e.progress <= gate.end,
-          )
-          .slice(0, t.level >= 3 ? 3 : 1);
-        if (!targets.length) return;
-        t.fireAt = this.time + s.rate;
-        t.echoScanAt = this.time;
-        for (const e of targets) this.hit(e, s.damage, t.owner, s.pierce, t);
-        this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
-      },
     });
   }
   // Bound new saved effect/record state before it enters the simulation or renderer.
   function validState(t) {
     const finite = (o, keys) => !!o && keys.every((k) => Number.isFinite(o[k]));
-    const m = t.droneMission,
-      k = t.kraken;
+    const k = t.kraken;
     if (
-      m &&
-      (!finite(m, ["x", "y", "start", "arriveAt", "returnAt", "homeAt"]) ||
-        !(
-          m.start < m.arriveAt &&
-          m.arriveAt < m.returnAt &&
-          m.returnAt < m.homeAt
+      t.droneMission &&
+      !finite(t.droneMission, [
+        "x",
+        "y",
+        "start",
+        "arriveAt",
+        "returnAt",
+        "homeAt",
+      ])
+    )
+      return false;
+    if (
+      t.droneMissions &&
+      (!Array.isArray(t.droneMissions) ||
+        t.droneMissions.length > 3 ||
+        !t.droneMissions.every(
+          (m) =>
+            !m ||
+            (finite(m, ["x", "y", "start", "arriveAt", "returnAt", "homeAt"]) &&
+              m.start < m.arriveAt &&
+              m.arriveAt < m.returnAt &&
+              m.returnAt < m.homeAt),
         ))
     )
       return false;
     if (
-      t.echoRecords &&
-      (!Array.isArray(t.echoRecords) ||
-        t.echoRecords.length > 120 ||
-        !t.echoRecords.every((r) => finite(r, ["hp"]) && r.hp >= 0))
-    )
-      return false;
-    if (
-      t.echoGate &&
-      (!finite(t.echoGate, ["lane", "start", "end"]) ||
-        t.echoGate.lane !== 0 ||
-        t.echoGate.start < 0 ||
-        t.echoGate.end < t.echoGate.start)
+      t.droneReady &&
+      (!Array.isArray(t.droneReady) ||
+        t.droneReady.length > 3 ||
+        !t.droneReady.every((n) => Number.isFinite(n) || n === null))
     )
       return false;
     if (
@@ -5017,7 +5061,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       passive: d.damage === 0,
     }),
   );
-  for (const kind of ["farm", "flame", "freezer", "tesla", "prism"]) {
+  for (const kind of ["scout", "farm", "flame", "freezer", "prism"]) {
     const d = TOWERS.find((d) => d.id === kind);
     d.activeAbility = false;
     d.ability = "";
@@ -5057,7 +5101,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     cooldown: 1,
     abilityText:
       "Relay mirrors add 100% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
-    desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a slowing beam. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
+    desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a powerful slowing beam, switching targets until it overheats. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
     upgrades: [
       {
         name: "Light Cannon",
@@ -5065,7 +5109,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       },
       {
         name: "Long Exposure",
-        note: "A sustained beam slows its target without stopping it. Adds hidden detection.",
+        note: "An 800 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
       },
       {
         name: "Reflect",
@@ -5081,11 +5125,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       cooldown: 30,
       abilityText:
         "Choose a grid. Drones patrol a wide area for 14 seconds, return to the bay, and rearm for redeployment.",
-      desc: "Home patrol drones provide covering fire. At level 5, deploy the squadron to a chosen grid for a wide-area patrol.",
+      desc: "Home patrol drones provide covering fire. At level 5, deploy individual drones or groups to separate grids, then redeploy after they return.",
+    },
+  );
+  Object.assign(
+    TOWERS.find((d) => d.id === "tesla"),
+    {
+      activeAbility: true,
+      ability: "Discharge",
+      abilityText:
+        "Explodes with electricity for massive area damage, then shuts down and smokes for 10 seconds.",
+      cooldown: 55,
     },
   );
   const RETIRED_TOWERS = Object.freeze({
     ...(EXTRA.retired || root.GridRetired || {}),
+    "echo-forge": "tesla",
     beacon: "chronologist",
     railgun: "sniper",
     "storm-relay": "tesla",
@@ -5745,7 +5800,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   const HIDDEN_LEVELS = {
     corsair: 3,
     boxer: 2,
-    "echo-forge": 2,
     mirror: 2,
     scout: 3,
     cannon: 4,
@@ -6906,18 +6960,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         };
       if (t.kind === "mirror") {
         const level = clamp(t.level, 1, 3);
-        s.damage = t.mirrorPanel ? 0 : [0, 18, 11, 24][level];
-        s.rate = [0, 1, 0.25, 0.25][level];
+        s.damage = t.mirrorPanel ? 0 : [0, 18, 80, 160][level];
+        s.rate = [0, 1, 0.1, 0.1][level];
         s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
         s.slow = 0.65;
         s.pierce = level >= 3;
       }
       if (t.kind === "boxer")
         s.damage = d.damage * (1 + (LEVELS[t.level].damage - 1) * 0.48);
-      if (t.kind === "drone" && this.droneOnStation(t)) {
-        s.damage *= 1.5;
-        s.range = CELL * (t.level >= 6 ? 4.4 : 3.6);
-      }
       if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
       if (t.level >= 3) {
         if (t.kind === "cannon") s.splash *= 1.4;
@@ -7170,10 +7220,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       );
     }
     targets(t, s = this.stats(t)) {
-      if (t.kind === "drone" && t.droneMission) {
-        if (!this.droneOnStation(t)) return [];
-        t = { ...t, x: t.droneMission.x, y: t.droneMission.y };
-      }
+      if (t.kind === "drone")
+        return this.droneTargets(t, s, t.droneIndex ?? null);
       return this.enemies
         .filter(
           (e) =>
@@ -7230,11 +7278,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           ? (() => {
               const p = this.dronePosition(
                 t,
-                (t.launched || 0) % (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1),
+                t.droneIndex ??
+                  (t.launched || 0) % (t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1),
               );
               return { x: p.x - t.x, y: p.y - t.y };
             })()
-          : { x: 0, y: 0 };
+          : ["scout", "cannon"].includes(t.kind)
+            ? {
+                x: Math.cos(Math.atan2(e.y - t.y, e.x - t.x)) * 26,
+                y: Math.sin(Math.atan2(e.y - t.y, e.x - t.x)) * 26,
+              }
+            : { x: 0, y: 0 };
       if (t.kind === "drone")
         duration =
           0.12 + Math.hypot(t.x + offset.x - e.x, t.y + offset.y - e.y) / 2000;
@@ -8833,7 +8887,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           progress: e.progress,
           start: this.time,
           until: this.time + 9,
-          slamAt: this.time + 0.8,
+          slamAt: this.time + 1.6,
           slams: 0,
           grabs: [],
           bursts: [],
@@ -9088,21 +9142,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.mirrorPanel ||
         t.stunUntil > this.time ||
         t.fireAt > this.time ||
+        t.mirrorCoolUntil > this.time ||
         t.mirrorBeam
       )
         return;
       const s = this.stats(t),
         route = this.mirrorRoute(t, s);
       if (!route) return;
-      const e = route.target;
+      const e = route.target,
+        first = this.towers.find((m) => m.id === route.nodes[0]) || e;
       t.target = e.id;
-      const first = this.towers.find((m) => m.id === route.nodes[0]) || e;
       t.angle = Math.atan2(first.y - t.y, first.x - t.x);
-      this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       if (t.level === 1) {
         this.specialShot(t, e, s, 1, 0.18);
         t.fireAt = this.time + s.rate;
-        t.recoilUntil = this.time + 0.1;
         return;
       }
       const warmup = 0.12 + route.nodes.length * 0.34;
@@ -9112,45 +9165,69 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         start: this.time,
         hitAt: this.time + warmup,
         pulseAt: this.time + warmup,
-        until: this.time + warmup + 2.2,
+        until: this.time + warmup + 8,
         damage: s.damage * (1 + route.nodes.length),
       };
-      t.fireAt = t.mirrorBeam.until + 0.4;
+      t.fireAt = this.time;
     }
-    updateMirror(t) {
-      const beam = t.mirrorBeam;
-      if (!beam) return;
-      const s = this.stats(t),
-        e = this.enemies.find((e) => e.id === beam.target),
-        nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
-        path = [t, ...nodes];
-      const valid =
-        t.stunUntil <= this.time &&
-        !t.mirrorPanel &&
-        this.time < beam.until &&
-        e &&
-        this.visibleTo(e, s) &&
-        nodes.every(
-          (m, i) =>
-            m &&
-            m.mirrorPanel &&
-            m.owner === t.owner &&
-            m.stunUntil <= this.time &&
-            dist(path[i], m) <= CELL * 6,
-        ) &&
-        dist(path.at(-1), e) < s.range;
-      if (!valid) {
+    updateMirror(t, dt = DT) {
+      if (t.mirrorCoolUntil > this.time) {
         t.mirrorBeam = null;
-        t.fireAt = Math.min(t.fireAt, this.time + 0.25);
+        t.mirrorHeat = Math.max(0, (8 * (t.mirrorCoolUntil - this.time)) / 4);
         return;
       }
+      if (t.mirrorCoolUntil && this.time >= t.mirrorCoolUntil) {
+        t.mirrorCoolUntil = 0;
+        t.mirrorHeat = 0;
+      }
+      const beam = t.mirrorBeam;
+      if (!beam) {
+        t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
+        return;
+      }
+      const s = this.stats(t),
+        nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
+        path = [t, ...nodes];
+      if (
+        t.stunUntil > this.time ||
+        t.mirrorPanel ||
+        nodes.some(
+          (m, i) =>
+            !m ||
+            !m.mirrorPanel ||
+            m.owner !== t.owner ||
+            m.stunUntil > this.time ||
+            dist(path[i], m) > CELL * 6,
+        )
+      ) {
+        t.mirrorBeam = null;
+        t.fireAt = this.time + 0.25;
+        return;
+      }
+      let e = this.enemies.find(
+        (e) =>
+          e.id === beam.target &&
+          this.visibleTo(e, s) &&
+          dist(path.at(-1), e) < s.range,
+      );
+      if (!e) {
+        e = this.targets({ ...t, x: path.at(-1).x, y: path.at(-1).y }, s)[0];
+        if (!e) {
+          t.mirrorBeam = null;
+          t.fireAt = this.time;
+          return;
+        }
+        beam.target = e.id;
+        t.target = e.id; // Same live beam immediately tracks its next victim.
+      }
+      beam.until = this.time + Math.max(0.2, 8 - (t.mirrorHeat || 0));
       for (let i = 0; i < nodes.length; i++) {
         const m = nodes[i],
           previous = path[i],
           next = nodes[i + 1] || e,
           incoming = Math.max(1e-8, dist(previous, m)),
-          outgoing = Math.max(1e-8, dist(m, next)),
-          nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
+          outgoing = Math.max(1e-8, dist(m, next));
+        const nx = (m.x - previous.x) / incoming - (next.x - m.x) / outgoing,
           ny = (m.y - previous.y) / incoming - (next.y - m.y) / outgoing;
         m.angle =
           Math.hypot(nx, ny) > 1e-6
@@ -9161,20 +9238,29 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       beam.damage = s.damage * (1 + nodes.length);
-      if (this.time + 1e-9 >= beam.pulseAt && this.time + 1e-9 >= beam.hitAt) {
-        this.hit(e, beam.damage, t.owner, s.pierce, t);
-        if (!e.dead) {
-          this.slowEnemy(e, s.slow, 0.4);
-          e.mirrorSlowUntil = this.time + 0.4;
+      if (this.time >= beam.hitAt) {
+        t.mirrorHeat = (t.mirrorHeat || 0) + dt;
+        if (this.time + 1e-9 >= beam.pulseAt) {
+          this.hit(e, beam.damage, t.owner, s.pierce, t);
+          if (!e.dead) {
+            this.slowEnemy(e, s.slow, 0.4);
+            e.mirrorSlowUntil = this.time + 0.4;
+          }
+          beam.pulseAt = this.time + s.rate;
+          beam.lastHitAt = this.time;
         }
-        beam.pulseAt = this.time + s.rate;
-        beam.lastHitAt = this.time;
+      }
+      if (t.mirrorHeat >= 8) {
+        t.mirrorCoolUntil = this.time + 4;
+        t.mirrorBeam = null;
+        t.fireAt = t.mirrorCoolUntil;
       }
     }
     fire(t) {
+      if (t.disabledUntil > this.time) return;
       if (t.kind === "boxer") return this.fireBoxer(t);
       if (t.kind === "corsair") return this.fireCorsair(t);
-      if (t.kind === "echo-forge") return this.fireEcho(t);
+      if (t.kind === "drone") return this.fireDrone(t);
       if (t.kind === "mirror") return this.fireMirror(t);
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
       if (t.kind === "flame") return this.updateFlamethrower(t, DT);
@@ -9192,6 +9278,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.lockAt = this.time;
       }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      if (t.kind === "scout")
+        t.barrelAngles = targets
+          .slice(0, t.level >= 6 ? 3 : t.level >= 3 ? 2 : 1)
+          .map((q) => Math.atan2(q.y - t.y, q.x - t.x));
       t.fireAt = this.time + s.rate;
       t.recoilUntil = this.time + (t.kind === "mortar" ? 0.2 : 0.07);
       this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
@@ -9271,12 +9361,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           reason:
             "Ability ready in " + Math.ceil(t.abilityReady - this.time) + "s.",
         };
-      if (t.kind === "drone" && t.droneMission)
-        return {
-          ok: false,
-          reason: "Aircraft must return before redeployment.",
-        };
+      if (t.disabledUntil > this.time)
+        return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
+      if (t.kind === "tesla") {
+        const s = this.stats(t);
+        t.abilityReady = this.time + DEF.tesla.cooldown;
+        t.dischargeAt = this.time;
+        t.disabledUntil = this.time + 10;
+        t.activeUntil = 0;
+        t.fireAt = t.disabledUntil;
+        for (const e of this.targets(t, { ...s, range: s.range * 1.25 }))
+          this.hit(e, s.damage * 22, t.owner, true, t);
+        this.emit("ability", { x: t.x, y: t.y, kind: t.kind });
+        return { ok: true };
+      }
       if (t.kind === "corsair") return this.signatureAbility(id, t);
       if (t.kind === "farm" && t.lastHarvest === this.wave)
         return { ok: false, reason: "Already harvested this wave." };
@@ -9327,15 +9426,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           this.shots.push({
             id: ++this.serial,
             kind: "mortar",
+            sourceId: t.id,
             owner: t.owner,
-            fromX: t.x,
-            fromY: t.y,
+            fromX: t.x + Math.cos(Math.atan2(p.y - t.y, p.x - t.x)) * 26,
+            fromY: t.y + Math.sin(Math.atan2(p.y - t.y, p.x - t.x)) * 26,
             x: t.x,
             y: t.y,
             toX: p.x,
             toY: p.y,
-            born: this.time,
-            at: this.time + 0.35 + i * 0.15,
+            born: this.time + i * 0.18,
+            at: this.time + 0.35 + i * 0.18,
             damage: s.damage * 2,
             splash: s.splash * 1.35,
             air: false,
@@ -9707,7 +9807,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.boxerStrike = null;
         t.flurryLeft = 0;
         t.waterStrike = null;
-        if (t.echoRecords) t.echoRecords = [];
+        t.waterSpraying = false;
         if (t.kraken) {
           t.kraken.until = Math.min(t.kraken.until, this.time + 0.8);
           t.kraken.grabs = [];
@@ -9767,6 +9867,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       );
       for (const t of this.towers) {
         if (t.kraken && t.kraken.until <= this.time) t.kraken = null;
+        if (t.tridentFlight && t.tridentFlight.until <= this.time) {
+          t.tridentFlight = null;
+          t.tridentRecoverAt = 0;
+        }
+        if (t.kind === "cannon") {
+          const shot = this.shots.findLast(
+            (s) =>
+              s.owner === t.owner &&
+              (s.sourceId === t.id || (s.fromX === t.x && s.fromY === t.y)) &&
+              s.born <= this.time &&
+              s.at > this.time,
+          );
+          if (shot) t.angle = Math.atan2(shot.toY - t.y, shot.toX - t.x);
+        }
         if (t.kind === "drone") this.updateDrone(t);
         if (t.kind === "driller") this.updateDriller(t);
         if (t.kind === "reaper" && this.phase === "playing")
@@ -9779,6 +9893,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         p.y += ((p.r + 0.5) * CELL - p.y) * (1 - Math.exp(-22 * dt));
       }
       if (this.phase === "build") {
+        for (const t of this.towers)
+          if (t.kind === "mirror")
+            t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt);
         this.updateBaseSaws(dt);
         this.updateDevices(dt);
         this.chasms = this.chasms.filter((c) => c.until > this.time);
@@ -9815,10 +9932,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (t.kind === "magician") this.updateMagician(t);
         if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
-        if (t.kind === "mirror") this.updateMirror(t);
+        if (t.kind === "mirror") this.updateMirror(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
-        if (t.kind === "corsair") this.updateCorsair(t);
-        if (t.kind === "echo-forge") this.updateEcho(t);
+        if (t.kind === "corsair") this.updateCorsair(t, dt);
+
         if (t.kind === "ranger" && t.stunUntil <= this.time)
           this.updateRanger(t);
         if (DEF[t.kind].trait === "clock" && t.stunUntil <= this.time)
@@ -10238,6 +10355,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           delete p[field];
       }
       for (const t of g.towers) {
+        if (t.droneMission) {
+          t.droneMissions = Array.from({ length: g.droneCount(t) }, () => ({
+            ...t.droneMission,
+          }));
+          t.droneReady = Array(g.droneCount(t)).fill(t.droneMission.homeAt + 3);
+          delete t.droneMission;
+        }
+        delete t.echoGate;
+        delete t.echoRecords;
+        delete t.echoScanAt;
+        delete t.echoBurst;
+        if (t.kind === "scout") t.activeUntil = 0;
+        if (t.kind === "tesla" && !t.dischargeAt) t.activeUntil = 0;
         delete t.manualTarget;
         delete t.manualFiringUntil;
       }
@@ -10347,10 +10477,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             (t) =>
               t.id === o.sourceId &&
               t.kind === "drone" &&
-              !t.droneMission &&
+              g.droneAvailable(t).length > 0 &&
               g.canControl(o.owner, t),
           ),
       );
+      for (const o of g.droneOrders) {
+        const t = g.towers.find((t) => t.id === o.sourceId),
+          free = g.droneAvailable(t);
+        o.indices = Array.isArray(o.indices)
+          ? [...new Set(o.indices)].filter(
+              (i) => Number.isInteger(i) && free.includes(i),
+            )
+          : [free[0]];
+        if (!o.indices.length) o.indices = [free[0]];
+        o.offset = o.offset || 0;
+      }
       g.airstrikes.forEach((a) => {
         a.inputX = 0;
         a.inputY = 0;
@@ -11064,7 +11205,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           box(g, -3, 12, 6, 5, "#e7bf76", 1);
         }
       }
-    } else if (["corsair", "boxer", "echo-forge"].includes(d.id)) {
+    } else if (["corsair", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "reaper") {
       root.GridSpecialArt.reaper(g, d, level, angle, time, state);
@@ -11800,6 +11941,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             : 1;
       for (let i = 0; i < n; i++) {
         const x = (i - (n - 1) / 2) * (scatter ? 8 : 9);
+        g.save();
+        if (d.id === "scout" && state?.barrelAngles?.[i] !== undefined)
+          g.rotate(state.barrelAngles[i] - angle);
         barrel(
           g,
           x,
@@ -11809,6 +11953,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           m,
           c,
         );
+        g.restore();
       }
       box(g, -11, -7, 22, 19, "#718d8e", 3);
       box(g, -7, -4, 14, 12, m, 2);
@@ -12599,43 +12744,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.restore();
   }
   function undeadHands(g, x, y, f, heavy = false, low = false) {
-    g.save();
-    g.translate(x, y);
-    const reach = Math.min(1, f * 4),
-      sink = heavy ? 0 : Math.max(0, (f - 0.7) / 0.3);
-    for (const side of [-1, 1]) {
-      const wristX = side * (24 - 14 * reach),
-        wristY = 14 - Math.min(1, f / 0.25) * (heavy ? 7 : 23) + sink * 38;
-      g.strokeStyle = "#263228";
-      g.lineWidth = 8;
-      g.beginPath();
-      g.moveTo(side * 36, 23);
-      g.quadraticCurveTo(side * 29, 2, wristX, wristY);
-      g.stroke();
-      g.strokeStyle = "#87977b";
-      g.lineWidth = 3;
-      g.stroke();
-      g.fillStyle = "#a9b59a";
-      g.beginPath();
-      g.ellipse(wristX, wristY - 4, 7, 9, -side * 0.5, 0, TAU);
-      g.fill();
-      for (let i = 0; i < (low ? 3 : 4); i++) {
-        const fx = wristX + side * (i - 1) * 3,
-          fy = wristY - 8;
-        g.strokeStyle = "#c0c9ad";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(fx, fy);
-        g.quadraticCurveTo(
-          fx - side * 5,
-          fy - 13 * reach,
-          fx - side * (3 + reach * 5),
-          fy - 5 - 5 * reach + sink * 5,
-        );
-        g.stroke();
-      }
-    }
-    g.restore();
+    root.GridSpecialArt.undeadHands(g, x, y, f, heavy, low);
   }
   function arrowImpact(g, e, f, low = false) {
     g.save();
@@ -12679,280 +12788,360 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   "use strict";
   const TAU = Math.PI * 2,
     C = 48,
-    clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-  const disk = (g, x, y, r, c) => {
+    clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function disk(g, x, y, r, c) {
+    if (r <= 0) return;
     g.fillStyle = c;
     g.beginPath();
     g.arc(x, y, r, 0, TAU);
     g.fill();
-  };
-  const line = (g, pts, c, w = 2) => {
+  }
+  function line(g, p, c, w = 2) {
     g.strokeStyle = c;
     g.lineWidth = w;
     g.lineCap = "round";
     g.lineJoin = "round";
     g.beginPath();
-    pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
+    p.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
     g.stroke();
-  };
-  const box = (g, x, y, w, h, c, r = 2) => {
+  }
+  function box(g, x, y, w, h, c, r = 2) {
     g.fillStyle = c;
     g.beginPath();
     g.roundRect(x, y, w, h, r);
     g.fill();
-  };
-  function tower(g, d, level, angle, time, state) {
+  }
+  function fist(g, x, y, angle, size = 1, glow = false) {
     g.save();
-    box(g, -22, -18, 44, 37, "#344d55", 5);
+    g.translate(x, y);
+    g.rotate(angle + Math.PI / 2);
+    g.scale(size, size);
+    const m = g.createLinearGradient(-8, -10, 8, 8);
+    m.addColorStop(0, "#f1bbb1");
+    m.addColorStop(0.4, "#b94e58");
+    m.addColorStop(1, "#702c3e");
+    box(g, -8, -11, 16, 18, m, 5);
+    box(g, -5, 5, 10, 6, "#acb6b4", 1);
+    box(g, -10, -3, 5, 10, "#d1767a", 3);
+    for (let i = 0; i < 4; i++)
+      box(g, -6 + i * 3, -10, 2, 5, glow ? "#fff0d8" : "#edb2a4", 1);
     line(
       g,
       [
-        [-19, 15],
-        [19, 15],
+        [-5, 1],
+        [5, 1],
       ],
-      "#a6b5ad",
+      "#6e3544",
+      1,
+    );
+    g.restore();
+  }
+  function trident(g, x, y, a, size = 1) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a + Math.PI / 2);
+    g.scale(size, size);
+    line(
+      g,
+      [
+        [0, 19],
+        [0, -22],
+      ],
+      "#aa9258",
+      3,
+    );
+    line(
+      g,
+      [
+        [1, 15],
+        [1, -21],
+      ],
+      "#f1dba5",
+      1,
+    );
+    for (const s of [-1, 0, 1]) {
+      line(
+        g,
+        [
+          [0, -16],
+          [s * 6, -22],
+          [s * 6, -35 - (s === 0 ? 5 : 0)],
+        ],
+        "#f3d9a0",
+        2.5,
+      );
+      g.fillStyle = "#e2e8d3";
+      g.beginPath();
+      g.moveTo(s * 6, -39 - (s === 0 ? 5 : 0));
+      g.lineTo(s * 6 - 3, -32 - (s === 0 ? 5 : 0));
+      g.lineTo(s * 6 + 3, -32 - (s === 0 ? 5 : 0));
+      g.fill();
+    }
+    g.restore();
+  }
+  function cutlass(g, x, y, a, size = 1) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a + Math.PI / 2);
+    g.scale(size, size);
+    line(
+      g,
+      [
+        [0, 8],
+        [0, -9],
+      ],
+      "#7e5c44",
+      3,
+    );
+    g.fillStyle = "#c9d9d8";
+    g.beginPath();
+    g.moveTo(-2, -9);
+    g.bezierCurveTo(-3, -24, 6, -35, 13, -37);
+    g.bezierCurveTo(5, -26, 5, -17, 2, -9);
+    g.closePath();
+    g.fill();
+    line(
+      g,
+      [
+        [2, -12],
+        [6, -25],
+        [11, -34],
+      ],
+      "#f6eee0",
+      1,
+    );
+    line(
+      g,
+      [
+        [-6, -8],
+        [5, -8],
+        [8, -3],
+        [4, 3],
+      ],
+      "#e0bf76",
+      2,
+    );
+    g.restore();
+  }
+  function tower(g, d, l, a, time, t) {
+    g.save();
+    box(g, -23, -18, 46, 38, "#344d55", 5);
+    line(
+      g,
+      [
+        [-18, 16],
+        [18, 16],
+      ],
+      "#a9b7ad",
       2,
     );
     if (d.id === "boxer") {
-      g.rotate(angle + Math.PI / 2);
-      const age = time - (state?.punchAt ?? -10),
-        p = age >= 0 && age < 0.23 ? Math.sin((age / 0.23) * Math.PI) : 0,
-        hand = (state?.boxerHand || 0) % 2 ? 1 : -1;
+      // Pneumatic boxing machine: a steel receiver, optical visor and detached gauntlets.
+      const metal = g.createLinearGradient(-18, -22, 20, 20);
+      metal.addColorStop(0, "#adb9b7");
+      metal.addColorStop(0.4, "#526a75");
+      metal.addColorStop(1, "#243c4b");
       for (const side of [-1, 1]) {
-        box(g, side * 9 - 4, 7, 8, 15, "#253d4b", 2);
-        box(g, side * 10 - 6, 18, 12, 5, "#c5c2ac", 2);
-      }
-      const shirt = g.createLinearGradient(-13, -12, 12, 15);
-      shirt.addColorStop(0, level >= 4 ? "#752f37" : "#a64e4d");
-      shirt.addColorStop(1, "#542c38");
-      box(g, -13, -11, 26, 27, shirt, 5);
-      for (const side of [-1, 1]) {
-        const ext = side === hand ? p * 18 : 0;
+        box(g, side * 16 - 5, -9, 10, 25, "#273d48", 3);
         line(
           g,
           [
-            [side * 12, 0],
-            [side * 19, -7 - ext * 0.35],
-            [side * 14, -14 - ext],
-          ],
-          "#c5a187",
-          7,
-        );
-        line(
-          g,
-          [
-            [side * 18, -8 - ext * 0.35],
-            [side * 14, -13 - ext],
-          ],
-          "#f1d1b0",
-          3,
-        );
-        box(
-          g,
-          side * 14 - 7,
-          -23 - ext,
-          14,
-          14,
-          level >= 4 ? "#bd7370" : "#d2746b",
-          5,
-        );
-        line(
-          g,
-          [
-            [side * 14 - 4, -21 - ext],
-            [side * 14 + 4, -21 - ext],
-          ],
-          "#efd2b8",
-          2,
-        );
-      }
-      disk(g, 0, -13, 9, "#caab8f");
-      box(g, -10, -20, 20, 8, level >= 3 ? "#303f50" : "#793943", 3);
-      box(g, -10, -17, 4, 12, "#a45a58", 2);
-      box(g, 6, -17, 4, 12, "#a45a58", 2);
-      line(
-        g,
-        [
-          [-5, -13],
-          [-1, -13],
-        ],
-        "#273d43",
-        1.4,
-      );
-      line(
-        g,
-        [
-          [2, -13],
-          [5, -13],
-        ],
-        "#273d43",
-        1.4,
-      );
-      line(
-        g,
-        [
-          [-4, -7],
-          [4, -7],
-        ],
-        "#ece4cd",
-        2,
-      );
-      if (level >= 5) {
-        box(g, -10, 5, 20, 5, "#d6ba7a", 1);
-        disk(g, 0, 8, 4, "#f2dfae");
-      }
-    } else if (d.id === "corsair") {
-      g.rotate(angle + Math.PI / 2);
-      const age = time - (state?.weaponAt ?? -10),
-        swing = age >= 0 && age < 0.38 ? Math.sin((age / 0.38) * Math.PI) : 0;
-      box(g, -12, -12, 24, 29, "#284c65", 4);
-      line(
-        g,
-        [
-          [-8, -7],
-          [-7, 11],
-          [7, 11],
-          [8, -7],
-        ],
-        "#c7c49c",
-        2,
-      );
-      box(g, -11, 6, 22, 5, "#4d3f39", 1);
-      disk(g, 0, 8, 3, "#ddc184");
-      for (const side of [-1, 1]) {
-        box(g, side * 9 - 4, 14, 8, 9, "#263a49", 2);
-        disk(g, side * 7, -14, 5, "#d2b494");
-      }
-      disk(g, 0, -13, 8, "#c8b196");
-      box(g, -11, -22, 22, 8, "#37576d", 3);
-      line(
-        g,
-        [
-          [-16, -17],
-          [15, -17],
-        ],
-        "#d5d2b7",
-        2,
-      );
-      disk(g, 0, -18, 2, "#b9e6e4");
-      box(g, -23, -4, 9, 22, "#3d5c68", 3);
-      box(g, -22, -2, 7, 13, "#8fd5da", 2);
-      line(
-        g,
-        [
-          [-20, 17],
-          [-14, 12],
-        ],
-        "#91dce1",
-        3,
-      );
-      g.save();
-      g.translate(13, 0);
-      g.rotate((state?.waterWeapon === "water" ? 0 : swing * 0.85) - 0.2);
-      line(
-        g,
-        [
-          [0, 10],
-          [0, -19],
-        ],
-        "#a9b9a9",
-        3,
-      );
-      if (level >= 4) {
-        for (const x of [-5, 0, 5]) {
-          line(
-            g,
-            [
-              [x, -19],
-              [x, -29 - (x === 0 ? 4 : 0)],
-            ],
-            "#dfd6ab",
-            2,
-          );
-          line(
-            g,
-            [
-              [0, -14],
-              [x, -19],
-            ],
-            "#c6d7d2",
-            2,
-          );
-        }
-      } else {
-        g.fillStyle = "#cbdcd6";
-        g.beginPath();
-        g.moveTo(-2, -21);
-        g.quadraticCurveTo(12, -24, 8, -33);
-        g.quadraticCurveTo(5, -27, 0, -26);
-        g.closePath();
-        g.fill();
-        line(
-          g,
-          [
-            [-5, -15],
-            [5, -15],
-          ],
-          "#d6bf82",
-          2,
-        );
-      }
-      g.restore();
-      box(g, -19, -14, 10, 16, "#536f79", 2);
-      box(g, -16, -28, 5, 20, "#c9e6e5", 1);
-      box(g, -19, -27, 11, 5, "#74d9e3", 2);
-      if (level >= 6) {
-        line(
-          g,
-          [
-            [-14, -24],
-            [-4, -29],
-            [0, -25],
-            [4, -29],
-            [14, -24],
-          ],
-          "#d6bb7f",
-          2,
-        );
-      }
-    } else if (d.id === "echo-forge") {
-      box(g, -18, -13, 36, 28, "#243b4c", 4);
-      for (const side of [-1, 1]) {
-        box(g, side * 16 - 4, -21, 8, 38, "#a1a1aa", 2);
-        line(
-          g,
-          [
-            [side * 16, -17],
+            [side * 16, -7],
             [side * 16, 13],
           ],
-          "#d7c8ee",
+          "#8ca4a6",
           2,
         );
+        disk(g, side * 16, 14, 3, "#bdba9c");
       }
-      box(g, -10, -17, 20, 27, "#625a7b", 3);
-      for (let i = 0; i < 4; i++) box(g, -7, -13 + i * 6, 14, 3, "#c4b8db", 1);
-      disk(g, 0, -1, 8, "#293d52");
-      disk(g, 0, -1, 5, "#d6c2e8");
-      disk(g, -2, -3, 2, "#f3e8ff");
-      for (let i = 0; i < 3; i++) {
-        box(g, -13 + i * 10, 15, 6, 5, "#89819e", 1);
+      box(g, -15, -20, 30, 32, metal, 5);
+      box(g, -11, -16, 22, 9, "#152d3a", 3);
+      box(g, -8, -13, 16, 3, l >= 5 ? "#ffcfa0" : "#a3e8df", 1);
+      box(g, -9, -3, 18, 13, "#803f4b", 3);
+      for (let i = 0; i < 3; i++) box(g, -6, -1 + i * 3, 12, 1, "#d29886", 0);
+      disk(g, 0, 6, 3, "#eadba8");
+      for (const side of [-1, 1]) {
+        const flurry =
+          t?.flurryLeft > 0 || time - (t?.flurryStarted ?? -10) < 0.8;
+        const age = time - (t?.punchAt ?? -10),
+          ext =
+            !flurry && age >= 0 && age < 0.23
+              ? Math.sin((age / 0.23) * Math.PI) * 14
+              : 0;
+        const x = side * 23 + Math.cos(a) * ext,
+          y = -5 + Math.sin(a) * ext;
+        if (!flurry)
+          line(
+            g,
+            [
+              [side * 16, -2],
+              [side * 22, -5],
+              [x, y],
+            ],
+            "#8b9fa3",
+            4,
+          );
+        fist(g, x, y, a, 0.75);
       }
-      if (level >= 4) {
+      if (l >= 4) {
+        box(g, -17, 10, 34, 6, "#c6b480", 2);
+        box(g, -5, 10, 10, 7, "#e8d7a0", 1);
+      }
+    } else {
+      // Upright captain, pressure cylinders, braided hose, brass nozzle and worn coat.
+      for (const side of [-1, 1]) {
+        box(g, side * 11 - 5, 10, 10, 13, "#263a43", 3);
+        box(g, side * 12 - 6, 19, 12, 5, "#7b7054", 2);
+      }
+      box(g, -24, -17, 12, 31, "#2b4f60", 5);
+      box(g, -22, -15, 8, 24, "#62b9c8", 3);
+      line(
+        g,
+        [
+          [-20, -12],
+          [-20, 5],
+        ],
+        "#c9f0e6",
+        1,
+      );
+      box(g, -25, -10, 14, 3, "#a8ab91", 1);
+      box(g, -25, 5, 14, 3, "#a8ab91", 1);
+      const coat = g.createLinearGradient(-15, -17, 14, 18);
+      coat.addColorStop(0, "#567783");
+      coat.addColorStop(0.45, "#27475a");
+      coat.addColorStop(1, "#182f42");
+      g.fillStyle = coat;
+      g.beginPath();
+      g.moveTo(-13, -15);
+      g.lineTo(12, -15);
+      g.quadraticCurveTo(14, 6, 19, 19);
+      g.lineTo(3, 16);
+      g.lineTo(0, 8);
+      g.lineTo(-3, 18);
+      g.lineTo(-18, 19);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [-10, -11],
+          [-6, 5],
+          [0, 8],
+          [7, -10],
+        ],
+        "#d5be88",
+        2,
+      );
+      box(g, -12, 6, 24, 5, "#6d513f", 1);
+      box(g, -3, 5, 6, 7, "#dab86c", 1);
+      for (const side of [-1, 1]) {
+        disk(g, side * 13, -11, 4, "#c2af85");
+        for (let i = 0; i < 3; i++)
+          box(g, side * 12 - 2, -14 + i * 3, 4, 1, "#e1ce96", 0);
+      }
+      disk(g, 0, -19, 8, "#c9ad8c");
+      g.fillStyle = "#5c4b3d";
+      g.beginPath();
+      g.moveTo(-6, -17);
+      g.lineTo(0, -7);
+      g.lineTo(6, -17);
+      g.fill();
+      line(
+        g,
+        [
+          [-5, -19],
+          [-2, -19],
+        ],
+        "#27343c",
+        1,
+      );
+      line(
+        g,
+        [
+          [2, -19],
+          [5, -19],
+        ],
+        "#27343c",
+        1,
+      );
+      g.fillStyle = "#263e50";
+      g.beginPath();
+      g.moveTo(-17, -25);
+      g.quadraticCurveTo(-8, -33, 0, -28);
+      g.quadraticCurveTo(10, -34, 18, -25);
+      g.lineTo(0, -21);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [-16, -25],
+          [0, -22],
+          [17, -25],
+        ],
+        "#d6bc80",
+        2,
+      );
+      disk(g, 0, -26, 2, "#b9ded0");
+      line(
+        g,
+        [
+          [-19, 14],
+          [-10, 18],
+          [10, 7],
+          [15, -5],
+        ],
+        "#243847",
+        5,
+      );
+      line(
+        g,
+        [
+          [-19, 14],
+          [-10, 18],
+          [10, 7],
+          [15, -5],
+        ],
+        "#8daca8",
+        2,
+      );
+      const attacking =
+        t?.waterWeapon !== "water" && time - (t?.weaponAt ?? -10) < 0.35;
+      const swing = attacking
+        ? Math.sin(((time - t.weaponAt) / 0.35) * Math.PI) * 0.7
+        : 0;
+      if (l >= 4 && !(t?.tridentRecoverAt > time))
+        trident(g, 15, -3, a + swing, 0.65);
+      else cutlass(g, 15, 0, a + swing, 0.65);
+      g.save();
+      g.translate(-6, -5);
+      g.rotate(a + Math.PI / 2);
+      line(
+        g,
+        [
+          [0, 8],
+          [0, -21],
+        ],
+        "#aebebb",
+        7,
+      );
+      box(g, -6, -22, 12, 6, "#d7c58b", 2);
+      box(g, -3, -25, 6, 4, "#86d8e1", 1);
+      box(g, -8, -7, 16, 4, "#345368", 1);
+      g.restore();
+      if (l >= 5) {
         line(
           g,
           [
-            [-20, -23],
-            [-10, -28],
-            [10, -28],
-            [20, -23],
+            [-11, -10],
+            [-6, -5],
+            [0, -8],
+            [6, -5],
+            [11, -10],
           ],
-          "#e0d6b3",
+          "#e2c989",
           2,
         );
-      }
-      if (level >= 6) {
-        disk(g, -16, -22, 4, "#d4e1c5");
-        disk(g, 16, -22, 4, "#d4e1c5");
       }
     }
     g.restore();
@@ -12966,7 +13155,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       slash = age >= 0 && age < 0.5 ? Math.sin((age / 0.5) * Math.PI) : 0;
     g.save();
     box(g, -20, -15, 40, 34, "#263e42", 4);
-    g.rotate(angle + Math.PI / 2);
+    // The hood stays upright; only the scythe winds up.
+    if (Math.cos(angle) < -0.3) g.scale(-1, 1);
     for (const side of [-1, 1]) {
       box(g, side * 9 - 4, 13, 8, 10, "#1a2a34", 2);
       line(
@@ -13042,7 +13232,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.fill();
     for (const side of [-1, 1]) {
       disk(g, side * 4, -14, 2.8, "#27383c");
-      disk(g, side * 4, -14, winding ? 2 : 1.1, "#b8f3dd");
+      disk(g, side * 4, -14, winding ? 2 : 1.1, "#f24d58");
       line(
         g,
         [
@@ -13071,7 +13261,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       "#aab19a",
       1.5,
     );
-    disk(g, 0, 7, 3, "#85c6b5");
+    disk(g, 0, 7, 3, "#bd293c");
     if (level >= 3)
       for (const side of [-1, 1]) {
         g.fillStyle = "#8f9e91";
@@ -13119,13 +13309,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.bezierCurveTo(-17, -23, -4, -27, 13, -23);
     g.closePath();
     g.fill();
-    g.strokeStyle = winding ? "#ecfff1" : "#acdcca";
+    g.strokeStyle = winding ? "#ff7782" : "#d99193";
     g.lineWidth = winding ? 2.4 : 1.2;
     g.beginPath();
     g.moveTo(10, -29);
     g.bezierCurveTo(-4, -40, -23, -28, -29, -12);
     g.stroke();
-    disk(g, 13, -25, 3, "#bce8d3");
+    disk(g, 13, -25, 3, "#f6636b");
     g.restore();
     if (level >= 6) {
       line(
@@ -13147,290 +13337,507 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     g.restore();
   }
-  function tentacle(g, x, y, tx, ty, width, time, low) {
-    const dx = tx - x,
-      dy = ty - y,
-      curve = Math.sin(time * 0.8 + x * 0.01) * 20;
-    g.lineCap = "round";
-    g.strokeStyle = "#223c55";
-    g.lineWidth = width + 5;
+
+  // Shaded, articulated hand silhouettes with modeled palms, fingers, nails and tendons.
+  function hand(g, x, y, f, side = 1, heavy = false) {
+    const lift =
+        Math.sin((Math.min(1, f / 0.25) * Math.PI) / 2) * (heavy ? 12 : 44),
+      sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 65;
+    g.save();
+    g.translate(x + side * 14, y - lift + sink);
+    g.scale(side, 1);
+    const skin = g.createLinearGradient(-12, 0, 14, 12);
+    skin.addColorStop(0, "#2e2029");
+    skin.addColorStop(0.35, "#94786d");
+    skin.addColorStop(0.6, "#ba9c83");
+    skin.addColorStop(1, "#46333a");
+    g.fillStyle = skin;
     g.beginPath();
-    g.moveTo(x, y);
-    g.bezierCurveTo(
-      x + dx * 0.05 - curve,
-      y + dy * 0.6 - 40,
-      tx - dx * 0.35 + curve,
-      ty - 45,
-      tx,
-      ty,
+    g.moveTo(-8, 27);
+    g.bezierCurveTo(-10, 15, -11, 1, -8, -7);
+    g.bezierCurveTo(-7, -16, 4, -17, 10, -7);
+    g.bezierCurveTo(14, 3, 9, 11, 7, 27);
+    g.closePath();
+    g.fill();
+    const curl = clamp((f - 0.22) * 3, 0, 1);
+    const lengths = [21, 27, 25, 19];
+    function bone(a, b, w) {
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        len = Math.hypot(dx, dy);
+      g.save();
+      g.translate(a.x, a.y);
+      g.rotate(Math.atan2(dy, dx));
+      const shade = g.createLinearGradient(0, -w, 0, w);
+      shade.addColorStop(0, "#3c3035");
+      shade.addColorStop(0.3, "#d6bda0");
+      shade.addColorStop(0.65, "#a18b75");
+      shade.addColorStop(1, "#5c4547");
+      box(g, -w * 0.4, -w / 2, len + w * 0.8, w, shade, w * 0.45);
+      disk(g, len, 0, w * 0.47, "#bca58b");
+      line(
+        g,
+        [
+          [len - 1, -w * 0.33],
+          [len + 1, w * 0.2],
+        ],
+        "#6d5050",
+        0.65,
+      );
+      g.restore();
+    }
+    for (let i = 0; i < 4; i++) {
+      const fx = -8 + i * 5,
+        fy = -6,
+        len = lengths[i];
+      const a = { x: fx, y: fy + 2 },
+        b = { x: fx - 2 + i * 0.4, y: fy - len * 0.5 },
+        c = { x: fx + curl * (7 - i), y: fy - len },
+        d = { x: fx + curl * (13 - i * 1.7), y: fy - len + 8 + curl * 5 };
+      bone(a, b, 4.4);
+      bone(b, c, 3.7);
+      bone(c, d, 2.8);
+      g.save();
+      g.translate(d.x, d.y);
+      g.rotate(Math.atan2(d.y - c.y, d.x - c.x));
+      box(g, -3, -1, 3.8, 2, "#e1d4b2", 1);
+      g.restore();
+      line(
+        g,
+        [
+          [fx, fy + 4],
+          [fx + 1, 17],
+        ],
+        "#c3a98e",
+        0.7,
+      );
+    }
+    g.fillStyle = skin;
+    g.beginPath();
+    g.moveTo(6, 9);
+    g.bezierCurveTo(22, 8, 24, -5, 19, -8);
+    g.bezierCurveTo(14, -13, 13, 0, 7, 0);
+    g.closePath();
+    g.fill();
+    line(
+      g,
+      [
+        [13, 3],
+        [18, -3],
+      ],
+      "#dcc4a1",
+      1.2,
     );
-    g.stroke();
-    g.strokeStyle = "#4b8c9c";
-    g.lineWidth = width;
+    line(
+      g,
+      [
+        [-5, 9],
+        [1, 12],
+        [5, 7],
+      ],
+      "#66504e",
+      1,
+    );
+    g.restore();
+  }
+  function undeadHands(g, x, y, f, heavy = false, low = false) {
+    for (const side of [-1, 1]) {
+      g.save();
+      const reach = Math.min(1, f * 5),
+        sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 65;
+      line(
+        g,
+        [
+          [x + side * 36, y + 22],
+          [x + side * 25, y + 7],
+          [x + side * 14, y - 22 * reach + sink],
+        ],
+        "#352831",
+        11,
+      );
+      line(
+        g,
+        [
+          [x + side * 35, y + 20],
+          [x + side * 24, y + 4],
+          [x + side * 14, y - 22 * reach + sink],
+        ],
+        "#a18a76",
+        5,
+      );
+      hand(g, x, y, f, side, heavy);
+      g.restore();
+    }
+  }
+  // Curved tapered tentacle mesh; suckers follow the actual curved underside.
+  function tentacle(g, x, y, height, lean, time, low = false, width = 18) {
+    const pts = [],
+      n = 44;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      let px = x + lean * u + Math.sin(u * Math.PI) * 30,
+        py = y - height * u;
+      if (u > 0.72) {
+        const v = (u - 0.72) / 0.28,
+          theta = v * Math.PI * 1.65,
+          baseX = x + lean * 0.72 + Math.sin(0.72 * Math.PI) * 30,
+          baseY = y - height * 0.72,
+          r = height * 0.18;
+        px = baseX + (1 - Math.cos(theta)) * r;
+        py = baseY - Math.sin(theta) * r - v * height * 0.12;
+      }
+      pts.push({ x: px, y: py, w: width * Math.pow(1 - u, 0.7) + 0.8 });
+    }
+    const normals = pts.map((p, i) => {
+      const prev = pts[Math.max(0, i - 1)],
+        next = pts[Math.min(n, i + 1)],
+        len = Math.hypot(next.x - prev.x, next.y - prev.y) || 1;
+      return { x: -(next.y - prev.y) / len, y: (next.x - prev.x) / len };
+    });
+    const skin = g.createLinearGradient(
+      x - width,
+      y,
+      x + width + lean,
+      y - height,
+    );
+    skin.addColorStop(0, "#3b1123");
+    skin.addColorStop(0.3, "#8c203e");
+    skin.addColorStop(0.55, "#d24d62");
+    skin.addColorStop(0.75, "#992a43");
+    skin.addColorStop(1, "#56172d");
+    g.fillStyle = skin;
+    g.strokeStyle = "#4e1b2e";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const p = pts[i],
+        v = normals[i];
+      i
+        ? g.lineTo(p.x + v.x * p.w, p.y + v.y * p.w)
+        : g.moveTo(p.x + v.x * p.w, p.y + v.y * p.w);
+    }
+    for (let i = n; i >= 0; i--) {
+      const p = pts[i],
+        v = normals[i];
+      g.lineTo(p.x - v.x * p.w, p.y - v.y * p.w);
+    }
+    g.closePath();
+    g.fill();
     g.stroke();
     if (!low) {
-      g.strokeStyle = "#83b8b4";
-      g.lineWidth = Math.max(1, width * 0.2);
-      g.stroke();
+      line(
+        g,
+        pts
+          .slice(1, -2)
+          .map((p, i) => [
+            p.x + normals[i + 1].x * p.w * 0.7,
+            p.y + normals[i + 1].y * p.w * 0.7,
+          ]),
+        "#ed7a813d",
+        2,
+      );
     }
-    for (let i = 1; i < (low ? 4 : 7); i++) {
-      const f = i / (low ? 4 : 7),
-        px = x + dx * f + Math.sin(f * Math.PI) * curve,
-        py = y + dy * f - Math.sin(f * Math.PI) * 34;
-      disk(g, px, py, Math.max(1, width * 0.18) * (1 - f * 0.5), "#c9c4ab");
+    for (let i = 2; i < n - 2; i += low ? 4 : 2) {
+      const p = pts[i],
+        v = normals[i];
+      for (const side of [-1, 1]) {
+        const xx = p.x + v.x * p.w * 0.42 * side,
+          yy = p.y + v.y * p.w * 0.42 * side,
+          r = Math.max(1.1, p.w * 0.24);
+        disk(g, xx, yy, r + 1, "#681d37");
+        disk(g, xx, yy, r, "#ec979d");
+        disk(g, xx + 0.3, yy + 0.4, r * 0.53, "#7a2d43");
+      }
     }
-    disk(g, tx, ty, width * 0.36, "#84b5b8");
   }
-  function draw(g, game, low) {
+  function spray(g, t, game, low) {
+    if (!t.waterSpraying || t.stunUntil > game.time) return;
+    const r = t.waterReach || game.stats(t).range;
+    g.save();
+    g.translate(t.x, t.y);
+    g.rotate(t.angle);
+    g.lineCap = "round";
+    for (let j = 0; j < (low ? 3 : 5); j++) {
+      const points = [];
+      for (let i = 0; i < 10; i++) {
+        const x = 20 + ((r - 20) * i) / 9;
+        points.push([
+          x,
+          Math.sin(i * 1.8 - game.time * 25 + j) * (0.8 + i * 0.25) +
+            (j - 2) * i * 0.6,
+        ]);
+      }
+      line(g, points, j === 2 ? "#e0fbf1cc" : "#72cddd88", j === 2 ? 3 : 1.5);
+    }
+    for (let i = 0; i < (low ? 7 : 18); i++) {
+      const f = (game.time * 2 + i * 0.117) % 1,
+        x = 22 + f * (r - 22);
+      disk(g, x, Math.sin(i * 8) * f * 10, (1 - f) * 1.7 + 0.5, "#b6f0edbb");
+    }
+    g.restore();
+  }
+  function draw(g, game, low = false) {
     for (const t of game.towers) {
-      if (t.kind === "boxer" && game.time - (t.punchAt ?? -10) < 0.23) {
-        const e = game.enemies.find((e) => e.id === t.punchTarget),
-          f = clamp((game.time - t.punchAt) / 0.23, 0, 1);
-        if (e) {
+      const time = game.time;
+      if (t.kind === "boxer") {
+        const flurry = time - (t.flurryStarted ?? -10) < 0.8;
+        const e = game.enemies.find((e) => e.id === t.punchTarget && !e.dead);
+        if (e && flurry) {
           g.save();
-          g.globalAlpha = Math.sin(f * Math.PI) * 0.8;
-          const x = t.x + (e.x - t.x) * Math.min(1, f * 2),
-            y = t.y + (e.y - t.y) * Math.min(1, f * 2);
-          line(
-            g,
-            [
-              [t.x, t.y],
-              [x, y],
-            ],
-            "#e6b39c66",
-            5,
-          );
-          disk(g, x, y, 7, "#d98d7e");
-          line(
-            g,
-            [
-              [x - 4, y - 3],
-              [x + 4, y - 3],
-            ],
-            "#f9e3bf",
-            2,
-          );
+          const a = Math.atan2(e.y - t.y, e.x - t.x),
+            dx = e.x - t.x,
+            dy = e.y - t.y;
+          for (let i = 0; i < (low ? 5 : 10); i++) {
+            const f = (time * 6 + i * 0.131) % 1,
+              off = Math.sin(i * 7.1) * 24,
+              x = t.x + dx * (0.3 + f * 0.7) - Math.sin(a) * off,
+              y = t.y + dy * (0.3 + f * 0.7) + Math.cos(a) * off;
+            g.globalAlpha = Math.sin(f * Math.PI) * 0.85;
+            line(
+              g,
+              [
+                [x - Math.cos(a) * 22, y - Math.sin(a) * 22],
+                [x - Math.cos(a) * 7, y - Math.sin(a) * 7],
+              ],
+              "#f5eee1",
+              1,
+            );
+            fist(g, x, y, a, 0.65 + (i % 3) * 0.1, true);
+          }
+          g.restore();
+        }
+        const age = time - (t.punchImpact?.time ?? -10);
+        if (age >= 0 && age < 0.16) {
+          const p = t.punchImpact,
+            f = age / 0.16;
+          g.save();
+          g.globalAlpha = 1 - f;
+          for (let i = 0; i < 5; i++) {
+            const a = (i * TAU) / 5;
+            line(
+              g,
+              [
+                [p.x + Math.cos(a) * 5, p.y + Math.sin(a) * 5],
+                [
+                  p.x + Math.cos(a) * (12 + f * 12),
+                  p.y + Math.sin(a) * (12 + f * 12),
+                ],
+              ],
+              "#fff0d1",
+              1.5,
+            );
+          }
           g.restore();
         }
       }
-      if (
-        t.kind === "boxer" &&
-        game.time - (t.punchImpact?.time ?? -10) < 0.18
-      ) {
-        const p = t.punchImpact,
-          f = (game.time - p.time) / 0.18;
+      if (t.kind === "tesla") {
+        const age = time - (t.dischargeAt ?? -10);
+        if (age >= 0 && age < 0.8) {
+          const r = game.stats(t).range * 1.25,
+            f = age / 0.8;
+          g.save();
+          g.globalAlpha = 1 - f;
+          for (let i = 0; i < (low ? 12 : 24); i++) {
+            const a = (i * TAU) / (low ? 12 : 24),
+              pts = [[t.x, t.y]];
+            for (let k = 1; k <= 5; k++) {
+              const rr = (r * f * k) / 5,
+                aa = a + Math.sin(k * 8 + i) * 0.07;
+              pts.push([t.x + Math.cos(aa) * rr, t.y + Math.sin(aa) * rr]);
+            }
+            line(g, pts, "#64bff44f", 7);
+            line(g, pts, "#e0f8ff", 1.6);
+          }
+          g.strokeStyle = "#b6eaff";
+          g.lineWidth = 3;
+          g.beginPath();
+          g.arc(t.x, t.y, Math.max(1, r * f), 0, TAU);
+          g.stroke();
+          g.restore();
+        }
+      }
+      if (t.disabledUntil > time || t.mirrorCoolUntil > time) {
         g.save();
-        g.globalAlpha = 1 - f;
-        for (let i = 0; i < 5; i++) {
-          const a = (i * TAU) / 5;
-          line(
+        for (let i = 0; i < (low ? 3 : 7); i++) {
+          const f = (time * 0.6 + i * 0.16) % 1;
+          g.globalAlpha = (1 - f) * 0.24;
+          disk(
             g,
-            [
-              [p.x + Math.cos(a) * 5, p.y + Math.sin(a) * 5],
-              [
-                p.x + Math.cos(a) * (10 + f * 13),
-                p.y + Math.sin(a) * (10 + f * 13),
-              ],
-            ],
-            "#fff0ce",
-            1.5,
+            t.x + Math.sin(i * 3 + f * 3) * 10,
+            t.y - 14 - f * 55,
+            4 + f * 10,
+            "#a8b0a7",
           );
         }
         g.restore();
       }
+      if (t.kind === "mirror" && !t.mirrorPanel && t.level >= 2) {
+        g.save();
+        box(g, t.x - 18, t.y + 28, 36, 3, "#203843", 1);
+        box(
+          g,
+          t.x - 18,
+          t.y + 28,
+          36 * clamp((t.mirrorHeat || 0) / 8, 0, 1),
+          3,
+          t.mirrorCoolUntil > time ? "#84b4c4" : "#ee8763",
+          1,
+        );
+        g.restore();
+      }
+      if (t.kind !== "corsair") continue;
+      spray(g, t, game, low);
+      const age = time - (t.weaponAt ?? -10);
       if (
-        t.kind === "corsair" &&
-        t.waterWeapon !== "water" &&
-        game.time - (t.weaponAt ?? -10) < 0.4
+        (t.waterWeapon === "cutlass" || t.waterWeapon === "trident") &&
+        age >= 0 &&
+        age < 0.34
       ) {
-        const f = (game.time - t.weaponAt) / 0.4,
-          r = C * (t.level >= 4 ? 2.2 : 1.6);
+        const f = age / 0.34,
+          r = t.waterWeapon === "trident" ? C * 2.1 : C * 1.35;
         g.save();
         g.translate(t.x, t.y);
         g.rotate(t.angle);
-        g.globalAlpha = Math.sin(f * Math.PI) * 0.8;
-        if (t.level >= 4) {
-          for (const side of [-1, 0, 1])
-            line(
-              g,
-              [
-                [18, side * 4],
-                [r * Math.sin(f * Math.PI), side * 10],
-              ],
-              "#d6ebd7",
-              2,
-            );
-        } else {
-          g.strokeStyle = "#d0ebe4";
-          g.lineWidth = 4;
+        g.globalAlpha = Math.sin(f * Math.PI) * 0.9;
+        if (t.waterWeapon === "trident")
+          line(
+            g,
+            [
+              [20, -3],
+              [20 + r * Math.sin(f * Math.PI), 0],
+            ],
+            "#d7e8d1",
+            2,
+          );
+        else {
+          g.strokeStyle = "#dde8d6";
+          g.lineWidth = 3;
           g.beginPath();
-          g.arc(0, 0, r * 0.8, -1 + f * 1.5, -0.5 + f * 1.5);
+          g.arc(0, 0, r, -0.9 + f * 0.6, 0.6 + f * 0.6);
+          g.stroke();
+          g.lineWidth = 1;
+          g.strokeStyle = "#fff9e6";
           g.stroke();
         }
         g.restore();
       }
-      if (t.kind === "echo-forge") {
-        const gate = t.echoGate;
-        if (gate) {
-          for (const [index, progress] of [gate.start, gate.end].entries()) {
-            const p = root.GridDefense.position(
-              game.arena,
-              gate.lane,
-              progress,
-            );
-            g.save();
-            g.translate(p.x, p.y);
-            g.rotate(p.angle);
-            for (const side of [-1, 1]) {
-              box(g, -6, side * 23 - 4, 12, 8, "#6c637e", 2);
-              disk(g, 0, side * 23, 3, index ? "#e6cf9c" : "#c7b5e8");
-            }
-            line(
-              g,
-              [
-                [0, -22],
-                [0, 22],
-              ],
-              index ? "#dfc7a45c" : "#b8a5de66",
-              2,
-            );
-            g.restore();
-          }
-          const f = (game.time - (t.echoScanAt ?? -10)) / 0.65;
-          if (f >= 0 && f < 1) {
-            const p = root.GridDefense.position(
-              game.arena,
-              gate.lane,
-              gate.start + (gate.end - gate.start) * f,
-            );
-            g.save();
-            g.translate(p.x, p.y);
-            g.rotate(p.angle);
-            g.globalAlpha = Math.sin(f * Math.PI);
-            line(
-              g,
-              [
-                [0, -24],
-                [0, 24],
-              ],
-              "#e3cef2",
-              3,
-            );
-            g.restore();
-          }
+      const flight = t.tridentFlight;
+      if (flight) {
+        let x = flight.x,
+          y = flight.y,
+          angle = flight.angle;
+        const f = clamp(
+          (time - flight.start) / (flight.hitAt - flight.start),
+          0,
+          1,
+        );
+        if (time < flight.hitAt) {
+          x = flight.fromX + (flight.x - flight.fromX) * f;
+          y =
+            flight.fromY +
+            (flight.y - flight.fromY) * f -
+            Math.sin(f * Math.PI) * 20;
+        } else if (time > flight.returnAt) {
+          const back = clamp(
+            (time - flight.returnAt) / (flight.until - flight.returnAt),
+            0,
+            1,
+          );
+          x = flight.x + (t.x - flight.x) * back;
+          y =
+            flight.y + (t.y - flight.y) * back - Math.sin(back * Math.PI) * 22;
+          angle = Math.atan2(t.y - flight.y, t.x - flight.x);
         }
-        if (game.time - (t.echoBurst?.time ?? -10) < 0.7) {
-          const b = t.echoBurst,
-            f = (game.time - b.time) / 0.7;
+        trident(g, x, y, angle, 0.8);
+      }
+      const k = t.kraken;
+      if (!k || k.until <= time) continue;
+      const p = root.GridDefense.position(game.arena, k.lane, k.progress),
+        rise = clamp((time - k.start) / 0.85, 0, 1);
+      g.save();
+      g.fillStyle = "#341e2c44";
+      g.beginPath();
+      g.ellipse(p.x, p.y, C * 3.1, C * 0.8, 0, 0, TAU);
+      g.fill();
+      g.restore();
+      const before = clamp((k.slamAt - time) / 1.3, 0, 1),
+        impactAge = k.slamPoint ? time - k.slamPoint.time : 10;
+      for (const side of [-1, 1]) {
+        const slam = impactAge >= 0 && impactAge < 0.55,
+          height = slam
+            ? 22 + Math.pow(impactAge / 0.55, 2) * 20
+            : (k.slamAt - time < 0.22
+                ? 24 +
+                  130 * Math.pow(Math.max(0, (k.slamAt - time) / 0.22), 0.45)
+                : 95 + Math.sin(before * Math.PI) * 65) * rise;
+        tentacle(
+          g,
+          p.x + side * 95,
+          p.y + 25,
+          height,
+          side * (slam ? -70 : -25),
+          time,
+          low,
+          slam ? 24 : 21,
+        );
+      }
+      if (k.slamPoint) {
+        const q = k.slamPoint,
+          age = time - q.time;
+        if (age < 1.4) {
+          const f = age / 1.4;
           g.save();
           g.globalAlpha = 1 - f;
-          g.strokeStyle = "#d4bee8";
-          g.lineWidth = 3;
-          g.beginPath();
-          g.arc(b.x, b.y, 5 + f * 50, 0, TAU);
-          g.stroke();
-          g.lineWidth = 1;
-          g.strokeRect(
-            b.x - 12 - f * 10,
-            b.y - 17 - f * 10,
-            24 + f * 20,
-            34 + f * 20,
-          );
+          for (let i = 0; i < 8; i++) {
+            const a = (i * TAU) / 8;
+            line(
+              g,
+              [
+                [q.x, q.y],
+                [q.x + Math.cos(a) * 25, q.y + Math.sin(a) * 15],
+                [q.x + Math.cos(a + 0.16) * 65, q.y + Math.sin(a + 0.16) * 35],
+              ],
+              "#352c2d",
+              3,
+            );
+            if (!low)
+              disk(
+                g,
+                q.x + Math.cos(a) * (20 + f * 70),
+                q.y + Math.sin(a) * (10 + f * 40) - Math.sin(f * Math.PI) * 25,
+                3 * (1 - f),
+                "#a5967a",
+              );
+          }
           g.restore();
         }
       }
-      const k = t.kraken;
-      if (!k || k.until <= game.time) continue;
-      const p = root.GridDefense.position(game.arena, k.lane, k.progress),
-        rise = clamp((game.time - k.start) / 0.8, 0, 1);
-      g.save();
-      g.globalAlpha = 0.18 * rise;
-      g.fillStyle = "#203858";
-      g.beginPath();
-      g.ellipse(p.x, p.y, C * 2.8, C * 1.15, 0, 0, TAU);
-      g.fill();
-      g.restore();
-      for (const side of [-1, 1]) {
-        const reach = Math.sin(game.time * 2 + side) * 18;
-        tentacle(
-          g,
-          p.x + side * 90,
-          p.y + 25,
-          p.x + side * 55 + reach,
-          p.y - 35 * rise,
-          13 * rise,
-          game.time + side,
-          low,
-        );
-      }
-      const next = root.GridDefense.position(
-        game.arena,
-        k.lane,
-        clamp(
-          k.progress + (((k.slams || 0) % 3) - 1) * C * 1.35,
-          0,
-          game.arena.paths[k.lane].total,
-        ),
-      );
-      if (k.slamAt - game.time < 0.45) {
-        g.strokeStyle = "#9adce3";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.ellipse(next.x, next.y, C * 1.15, C * 0.55, 0, 0, TAU);
-        g.stroke();
-      }
-      if (k.slamPoint && game.time - k.slamPoint.time < 0.7) {
-        const s = k.slamPoint,
-          f = (game.time - s.time) / 0.7;
-        for (const side of [-1, 1])
-          tentacle(
-            g,
-            s.x + side * 65,
-            s.y + 30,
-            s.x + side * 8,
-            s.y - Math.sin(f * Math.PI) * 12,
-            18 * (1 - f * 0.55),
-            game.time,
-            low,
-          );
-        g.save();
-        g.globalAlpha = 1 - f;
-        g.strokeStyle = "#ceeff0";
-        g.lineWidth = 4;
-        g.beginPath();
-        g.ellipse(s.x, s.y, 10 + f * 65, 5 + f * 25, 0, 0, TAU);
-        g.stroke();
-        g.restore();
-      }
       for (const grab of k.grabs) {
         if (grab.done) continue;
-        const f = clamp(
-            (game.time - grab.start) / (grab.end - grab.start),
-            0,
-            1,
-          ),
-          lift = grab.heavy ? 12 : 44,
-          up = Math.sin((Math.min(1, f / 0.3) * Math.PI) / 2) * lift,
-          shake = f > 0.3 ? Math.sin(game.time * 38) * 3 : 0;
+        const f = clamp((time - grab.start) / (grab.end - grab.start), 0, 1),
+          up =
+            Math.sin((Math.min(1, f / 0.3) * Math.PI) / 2) *
+            (grab.heavy ? 12 : 44),
+          shake = f > 0.3 ? Math.sin(time * 38) * 3 : 0;
         for (const side of [-1, 1])
           tentacle(
             g,
-            grab.x + side * 30,
+            grab.x + side * 28,
             grab.y + 16,
-            grab.x + side * (5 - 3 * clamp((f - 0.75) * 4, 0, 1)) + shake,
-            grab.y - up,
-            grab.heavy ? 10 : 8,
-            game.time + side,
+            up + 14,
+            side * -22 + shake,
+            time,
             low,
+            grab.heavy ? 10 : 8,
           );
       }
       for (const b of k.bursts) {
-        const age = game.time - b.time;
-        if (age > 0.7) continue;
+        const age = time - b.time;
+        if (age < 0 || age > 0.7) continue;
         const f = age / 0.7;
         g.save();
         g.globalAlpha = 1 - f;
-        for (let i = 0; i < (low ? 6 : 14); i++) {
+        for (let i = 0; i < (low ? 5 : 13); i++) {
           const a = i * 2.4,
             r = 8 + f * (20 + (i % 4) * 8);
           disk(
@@ -13438,102 +13845,75 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             b.x + Math.cos(a) * r,
             b.y - 20 + Math.sin(a) * r + f * f * 20,
             (1 - f) * (2 + (i % 3)),
-            b.heavy ? "#8ed1d2" : "#b85060",
+            b.heavy ? "#dc8d9c" : "#a82f4c",
           );
         }
         g.restore();
       }
     }
   }
-  function reaping(g, game, low) {
+  function reaping(g, game, low = false) {
     for (const t of game.towers) {
       if (t.kind !== "reaper" || !(t.reapVisualUntil > game.time)) continue;
       const winding = t.reapCutAt > game.time,
+        age = game.time - (t.reaperImpactAt ?? game.time),
         r = t.reapRadius || C * 3.5;
       g.save();
       g.translate(t.x, t.y);
       if (winding) {
         const f = clamp(
-          (game.time - t.reapStartAt) / (t.reapCutAt - t.reapStartAt),
-          0,
-          1,
-        );
-        g.fillStyle = "#0a182d33";
-        g.beginPath();
-        g.arc(0, 0, r * 0.8, 0, TAU);
-        g.fill();
-        g.strokeStyle = "#97c7b8";
-        g.lineWidth = 1 + f;
-        g.beginPath();
-        g.ellipse(0, 8, 28 + f * 12, 13 + f * 8, 0, 0, TAU);
-        g.stroke();
-        for (let i = 0; i < (low ? 4 : 10); i++) {
-          const a = (i * TAU) / 10 + game.time * 0.8,
-            rr = (1 - f) * r * 0.65 + 28;
-          disk(
+            (game.time - t.reapStartAt) / (t.reapCutAt - t.reapStartAt),
+            0,
+            1,
+          ),
+          fog = g.createRadialGradient(0, 0, 4, 0, 0, r * 0.9);
+        fog.addColorStop(0, "#1e0b19c9");
+        fog.addColorStop(0.5, "#6a142744");
+        fog.addColorStop(1, "#340c1c00");
+        g.fillStyle = fog;
+        g.fillRect(-r, -r, r * 2, r * 2);
+        for (let i = 0; i < (low ? 9 : 22); i++) {
+          const q = (game.time * 0.6 + i * 0.117) % 1,
+            a = i * 2.4,
+            rr = (1 - q) * (r * 0.7),
+            x = Math.cos(a) * rr,
+            y = Math.sin(a) * rr * 0.4 - q * 26;
+          g.globalAlpha = Math.sin(q * Math.PI) * (0.3 + f * 0.6);
+          line(
             g,
-            Math.cos(a) * rr,
-            Math.sin(a) * rr * 0.7 - f * 18,
-            1 + f * 2,
-            "#b8ead5",
+            [
+              [x + Math.cos(a) * 14, y + Math.sin(a) * 5],
+              [x, y],
+            ],
+            "#b72d4e",
+            1.2,
           );
+          disk(g, x, y, 1.2 + f, "#ff6d79");
         }
+        g.globalAlpha = 1;
+        disk(g, 0, -13, 2 + f * 2, "#ff7a84");
+      } else if (age >= 0 && age < 0.9) {
+        const f = age / 0.9;
         g.rotate(t.angle);
-        g.setLineDash([5, 9]);
-        g.strokeStyle = "#95c5b97d";
-        g.lineWidth = 1.4;
+        g.globalAlpha = (1 - f) * 0.9;
+        // A single filled blade-shaped sweep with a narrow bright cutting edge.
+        g.fillStyle = "#661c31bb";
         g.beginPath();
-        g.arc(0, 0, r, -1.25, 1.25);
+        g.moveTo(18, -12);
+        g.bezierCurveTo(r * 0.8, -r * 0.7, r * 1.1, -r * 0.2, r * 0.8, r * 0.5);
+        g.bezierCurveTo(r * 0.83, 0, r * 0.5, -r * 0.2, 18, -12);
+        g.fill();
+        g.strokeStyle = "#f7b3ad";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(22, -14);
+        g.bezierCurveTo(r * 0.8, -r * 0.7, r * 1.1, -r * 0.2, r * 0.8, r * 0.5);
         g.stroke();
-        g.setLineDash([]);
-        line(
-          g,
-          [
-            [18, -10],
-            [r * 0.7, -5],
-            [r * 0.9, 0],
-          ],
-          "#e1f3d4",
-          1.2 + f * 3,
-        );
-      } else {
-        const f = clamp(
-          (game.time - (t.reaperImpactAt ?? game.time)) / 0.9,
-          0,
-          1,
-        );
-        g.rotate(t.angle);
-        g.globalAlpha = 1 - f;
-        for (const [w, c, scale] of [
-          [20, "#30475470", 0.82],
-          [8, "#93c9bd", 0.88],
-          [2, "#f0ffe8", 0.93],
-        ]) {
-          g.strokeStyle = c;
-          g.lineWidth = w * (1 - f * 0.75);
-          g.beginPath();
-          g.arc(0, 0, r * scale, -1.5 + f * 2.8, -0.55 + f * 2.8);
-          g.stroke();
-        }
-        if (!low)
-          for (let i = 0; i < 14; i++) {
-            const a = -1.3 + i * 0.19,
-              rr = r * (0.4 + f * 0.7);
-            line(
-              g,
-              [
-                [Math.cos(a) * rr, Math.sin(a) * rr],
-                [Math.cos(a) * (rr + 12), Math.sin(a) * (rr + 12)],
-              ],
-              "#cce7d8",
-              1,
-            );
-          }
       }
       g.restore();
     }
   }
-  root.GridSpecialArt = { tower, reaper, draw, reaping };
+  root.GridSpecialArt = { tower, reaper, draw, reaping, undeadHands };
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -15107,12 +15487,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           animated =
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
+            (t.kind === "scout" && t.barrelAngles?.length > 1) ||
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer", "corsair", "echo-forge"].includes(
-              t.kind,
-            ) ||
+            ["reaper", "driller", "boxer", "corsair"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -15307,6 +15686,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           }
           g.restore();
         }
+        if (e.flattenUntil > t) g.scale(1.2, 0.28);
         if (e.krakenGrabUntil > t) {
           const f = clamp(
               (t - e.krakenGrabAt) / (e.krakenGrabUntil - e.krakenGrabAt),
@@ -15810,7 +16190,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               g.translate(t.x, t.y);
               g.rotate(t.angle - 1.2 + f * 2.2);
               g.globalAlpha = Math.sin(f * Math.PI) * 0.65;
-              g.strokeStyle = "#bbdbcc";
+              g.strokeStyle = "#d2737f";
               g.lineWidth = 5;
               g.beginPath();
               g.arc(0, 0, r, -0.7, 0.55);
@@ -15821,7 +16201,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               g.arc(0, 0, r + 3, -0.6, 0.5);
               g.stroke();
               if (!low) {
-                g.strokeStyle = "#6f9e9255";
+                g.strokeStyle = "#a1334d33";
                 g.lineWidth = 9;
                 g.beginPath();
                 g.arc(0, 0, r - 8, -0.9, 0.25);
@@ -15921,7 +16301,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             }
             g.stroke();
           }
-          g.strokeStyle = "#7aafa3";
+          g.strokeStyle = "#953c54";
           g.lineWidth = 1;
           for (let d = from; d < to; d += 23) {
             const p = root.GridDefense.position(game.arena, c.lane, d);
@@ -16015,16 +16395,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           g.restore();
         }
         for (const t of game.towers)
-          if (t.droneMission && game.droneOnStation(t)) {
-            const m = t.droneMission;
-            g.save();
-            g.strokeStyle = "#d0d69a44";
-            g.setLineDash([5, 12]);
-            g.beginPath();
-            g.arc(m.x, m.y, C * (t.level >= 6 ? 4.4 : 3.6), 0, TAU);
-            g.stroke();
-            g.restore();
-          }
+          if (t.kind === "drone")
+            for (let i = 0; i < game.droneCount(t); i++) {
+              const m = game.droneMissionFor(t, i);
+              if (!m || !game.droneOnStation(t, i)) continue;
+              g.save();
+              g.strokeStyle = "#d0d69a44";
+              g.setLineDash([5, 12]);
+              g.beginPath();
+              g.arc(m.x, m.y, C * (t.level >= 6 ? 4.4 : 3.6), 0, TAU);
+              g.stroke();
+              g.setLineDash([]);
+              g.fillStyle = "#e4dcc2";
+              g.font = "10px monospace";
+              g.fillText("DRONE " + (i + 1), m.x - 22, m.y - 15);
+              g.restore();
+            }
       }
       function lineOrder(ctx, x, y) {
         ctx.beginPath();
@@ -17673,12 +18059,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       headerY + (small ? 17 : 46),
     );
     const controls = small
-      ? "WASD / ARROWS · DOUBLE W / ↑ BOOST · E STRIKE"
+      ? "WASD / ARROWS · E BOOST · F STRIKE"
       : a.owner
-        ? "ARROWS STEER · DOUBLE ↑ BOOST · ENTER STRIKE"
+        ? "ARROWS STEER · ENTER BOOST · / STRIKE"
         : game.count === 1
-          ? "WASD / ARROWS STEER · DOUBLE W / ↑ BOOST · E STRIKE"
-          : "WASD STEER · DOUBLE W BOOST · E STRIKE";
+          ? "WASD / ARROWS STEER · E BOOST · F STRIKE"
+          : "WASD STEER · E BOOST · F STRIKE";
     g.fillStyle = "#102426dd";
     g.fillRect(
       margin,
@@ -17798,8 +18184,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     nextMove = [0, 0],
     sellHold = [null, null],
     baseMenus = [false, false],
-    missileTaps = [-Infinity, -Infinity],
-    previewMissileTap = -Infinity,
     armoryPlayer = 0,
     armorySlot = 4,
     armoryFocus = 0,
@@ -17894,8 +18278,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   function clearInput() {
     held.clear();
-    missileTaps = [-Infinity, -Infinity];
-    previewMissileTap = -Infinity;
     sellHold = [null, null];
     nextMove = [0, 0];
   }
@@ -18290,7 +18672,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           ? "Three preview relays: +100% damage and +0.34s travel per reflection."
           : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
         : p.kind === "warden" && p.game.airstrikeFor(0)
-          ? "MISSILE CAMERA · WASD / arrows · double W / ↑ boost · E / Enter strike."
+          ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
           : p.kind === "magician"
             ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
             : p.kind === "sniper"
@@ -18318,26 +18700,31 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       unlocked = g.abilityUnlocked(t);
     if (t.kind === "warden")
       $("preview-note").textContent = g.airstrikeFor(0)
-        ? "MISSILE CAMERA · WASD / arrows · double W / ↑ boost · E / Enter strike."
-        : "Max level: first-person missile. WASD / arrows steer; double W / ↑ boosts.";
+        ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
+        : "Max level: first-person missile. WASD / arrows steer; E / Enter boosts.";
     $("preview-ability").hidden = !unlocked;
-    if (t.kind === "drone")
-      $("preview-note").textContent = g.droneOrderFor(0)
-        ? "WASD / arrows choose a grid · E / Enter / F deploy · Escape cancel."
-        : t.droneMission
-          ? "Squadron " +
-            g.dronePosition(t).phase +
-            " · returns before redeployment."
-          : "F selects a patrol grid. Drones patrol for 14s, return and can redeploy.";
-    $("preview-ability").disabled =
-      previewPaused || (t.kind === "drone" && !!t.droneMission);
-    $("preview-ability").textContent = g.droneOrderFor(0)
-      ? "F / E · DEPLOY"
-      : t.kind === "drone" && t.droneMission
-        ? "SQUADRON " + g.dronePosition(t).phase.toUpperCase()
-        : g.airstrikeFor(0)
-          ? "F / E · STRIKE"
-          : "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
+    if (t.kind === "drone") {
+      const o = g.droneOrderFor(0),
+        free = g.droneAvailable(t);
+      $("preview-note").textContent = o
+        ? "1 / 2 / 3 group size · Q select drone · arrows/WASD aim · E deploy · Esc cancel."
+        : free.length +
+          " drones ready · F choose patrol · arrow keys stay in flight preview.";
+      $("preview-ability").disabled = previewPaused || (!o && !free.length);
+      $("preview-ability").textContent = o
+        ? "E / F · DEPLOY DRONES " + o.indices.map((i) => i + 1).join(" + ")
+        : free.length
+          ? "F · DEPLOY · " + free.length + " READY"
+          : "DRONES ON MISSION / REARMING";
+      return;
+    }
+    const cooling = t.disabledUntil > g.time;
+    $("preview-ability").disabled = previewPaused || cooling;
+    $("preview-ability").textContent = cooling
+      ? "COOLING · " + Math.ceil(t.disabledUntil - g.time) + "s"
+      : g.airstrikeFor(0)
+        ? "F · STRIKE · E BOOST"
+        : "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
     if (previewPaused || DEF[towerPreview.kind].activeAbility === false) return;
@@ -18430,8 +18817,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       scale = reinforcement ? w / g.arena.w : w / (C * 13),
       focusX = g.droneOrderFor(0)
         ? (g.droneOrderFor(0).c + 0.5) * C
-        : p.kind === "drone" && p.tower.droneMission
-          ? p.tower.droneMission.x
+        : p.kind === "drone" && p.tower.droneMissions?.find(Boolean)
+          ? p.tower.droneMissions?.find(Boolean).x
           : p.kind === "mirror" && p.level >= 3
             ? (p.tower.x +
                 Math.max(
@@ -18459,7 +18846,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         ? h / 2 -
             (g.droneOrderFor(0)
               ? (g.droneOrderFor(0).r + 0.5) * C
-              : (p.tower.droneMission?.y ?? p.tower.y)) *
+              : (p.tower.droneMissions?.find(Boolean)?.y ?? p.tower.y)) *
               scale
         : 5,
     );
@@ -18819,6 +19206,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.activeUntil > game.time,
             game.phase,
             t.lastHarvest === game.wave,
+            t.kind === "drone" ? game.droneAvailable(t).join(",") : "",
+            Math.ceil((t.disabledUntil || 0) - game.time),
           ].join(":"),
         )
         .join("|") +
@@ -18855,6 +19244,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               (t) =>
                 t.abilityReady <= game.time &&
                 t.stunUntil <= game.time &&
+                !(t.disabledUntil > game.time) &&
+                (t.kind !== "drone" || game.droneAvailable(t).length > 0) &&
                 !(t.kind === "farm" && t.lastHarvest === game.wave),
             ),
             t = ready[0] || towers[0],
@@ -18875,19 +19266,24 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           state.textContent =
             game.phase !== "playing"
               ? "NEXT WAVE"
-              : t.kind === "drone" && t.droneMission
-                ? "SQUADRON " + game.dronePosition(t).phase.toUpperCase()
-                : ready.length
-                  ? ready.length + " READY / " + towers.length
-                  : t.stunUntil > game.time
-                    ? "DISRUPTED"
-                    : t.kind === "farm" && t.lastHarvest === game.wave
-                      ? "HARVESTED"
-                      : Math.max(1, Math.ceil(t.abilityReady - game.time)) +
-                        "s · " +
-                        towers.length +
-                        " TOWER" +
-                        (towers.length > 1 ? "S" : "");
+              : t.kind === "drone"
+                ? game.droneAvailable(t).length +
+                  " READY · " +
+                  (game.droneCount(t) - game.droneAvailable(t).length) +
+                  " AWAY"
+                : t.disabledUntil > game.time
+                  ? "COOLING " + Math.ceil(t.disabledUntil - game.time) + "s"
+                  : ready.length
+                    ? ready.length + " READY / " + towers.length
+                    : t.stunUntil > game.time
+                      ? "DISRUPTED"
+                      : t.kind === "farm" && t.lastHarvest === game.wave
+                        ? "HARVESTED"
+                        : Math.max(1, Math.ceil(t.abilityReady - game.time)) +
+                          "s · " +
+                          towers.length +
+                          " TOWER" +
+                          (towers.length > 1 ? "S" : "");
           copy.append(name, state);
           fill.style.width =
             clamp(1 - (t.abilityReady - game.time) / d.cooldown, 0, 1) * 100 +
@@ -18930,8 +19326,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return;
     }
     if (game.airstrikeFor(id)) {
-      if (name === "place" || name === "ability")
-        resultAction(game.diveAirstrike(id));
+      if (name === "place") game.boostAirstrike(id);
+      if (name === "ability") resultAction(game.diveAirstrike(id));
       return;
     }
     if (baseMenus[id]) {
@@ -19044,19 +19440,54 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       },
     ];
   function armoryKeyboard(e) {
-    if (towerPreview?.game.droneOrderFor(0)) {
-      if (e.code === "Escape") {
-        e.preventDefault();
-        towerPreview.game.cancelDroneOrder(0);
-        previewUi();
-        return;
+    if (towerPreview?.kind === "drone") {
+      const g = towerPreview.game,
+        t = towerPreview.tower,
+        o = g.droneOrderFor(0),
+        flying = t.droneMissions?.some(Boolean);
+      if (o || flying) {
+        if (e.code === "Escape" && o) {
+          e.preventDefault();
+          g.cancelDroneOrder(0);
+          previewUi();
+          return;
+        }
+        const n = ["Digit1", "Digit2", "Digit3"].indexOf(e.code) + 1;
+        if (o && (n || e.code === "KeyQ")) {
+          e.preventDefault();
+          g.selectDrones(0, n || o.indices.length, !n);
+          previewUi();
+          return;
+        }
+        if (
+          [
+            "KeyW",
+            "KeyA",
+            "KeyS",
+            "KeyD",
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+          ].includes(e.code)
+        ) {
+          e.preventDefault();
+          held.add(e.code);
+          return;
+        }
+        if (["KeyE", "Enter", "KeyF"].includes(e.code)) {
+          e.preventDefault();
+          if (!e.repeat) {
+            if (o) g.deployDrones(0);
+            else towerPreview.useAbility();
+            previewUi();
+          }
+          return;
+        }
       }
-      if (["KeyE", "Enter", "KeyF"].includes(e.code)) {
-        e.preventDefault();
-        towerPreview.game.deployDrones(0);
-        previewUi();
-        return;
-      }
+    }
+    if (towerPreview?.game.airstrikeFor(0)) {
+      const g = towerPreview.game;
       if (
         [
           "KeyW",
@@ -19073,32 +19504,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         held.add(e.code);
         return;
       }
-    }
-    if (towerPreview?.game.airstrikeFor(0)) {
-      const movement = [
-        "KeyW",
-        "KeyA",
-        "KeyS",
-        "KeyD",
-        "ArrowUp",
-        "ArrowDown",
-        "ArrowLeft",
-        "ArrowRight",
-      ];
-      if (movement.includes(e.code)) {
-        if (!e.repeat && ["KeyW", "ArrowUp"].includes(e.code)) {
-          const now = performance.now() / 1000;
-          if (now - previewMissileTap < 0.32)
-            towerPreview.game.boostAirstrike(0);
-          previewMissileTap = now;
-        }
-        e.preventDefault();
-        held.add(e.code);
-        return;
-      }
       if (["KeyE", "Enter", "KeyF"].includes(e.code)) {
         e.preventDefault();
-        towerPreview.game.diveAirstrike(0);
+        if (e.code === "KeyF") g.diveAirstrike(0);
+        else g.boostAirstrike(0);
         return;
       }
     }
@@ -19291,16 +19700,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (!e.repeat) toggleBase(e.code === "KeyB" ? 0 : 1);
       return;
     }
-    if (!e.repeat)
-      for (let id = 0; id < game.count; id++)
-        if (
-          game.airstrikeFor(id) &&
-          (e.code === MOVE[id].up || (game.count === 1 && e.code === "ArrowUp"))
-        ) {
-          const now = performance.now() / 1000;
-          if (now - missileTaps[id] < 0.32) game.boostAirstrike(id);
-          missileTaps[id] = now;
-        }
+    for (let id = 0; id < game.count; id++) {
+      const o = game.droneOrderFor(id);
+      if (!o) continue;
+      const number =
+        (id
+          ? ["Digit6", "Digit7", "Digit8"]
+          : ["Digit1", "Digit2", "Digit3"]
+        ).indexOf(e.code) + 1;
+      if (number || e.code === (id ? "ShiftRight" : "KeyQ")) {
+        e.preventDefault();
+        if (!e.repeat)
+          game.selectDrones(id, number || o.indices.length, !number);
+        return;
+      }
+    }
     const known =
       e.code === "Tab" ||
       e.code === "Space" ||
@@ -20527,20 +20941,30 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if (order && inGame) {
       ctx.save();
       ctx.fillStyle = "#17343deb";
-      ctx.fillRect(v.x + v.w * 0.1, v.y + 155, v.w * 0.8, 48);
+      ctx.fillRect(v.x + v.w * 0.1, v.y + 155, v.w * 0.8, 62);
       ctx.fillStyle = "#e2dec1";
       ctx.textAlign = "center";
       ctx.font = "bold 11px monospace";
       ctx.fillText(
-        "P" + (order.owner + 1) + " · DEPLOY SQUADRON",
+        "P" +
+          (order.owner + 1) +
+          " · DRONES " +
+          (order.indices || []).map((i) => i + 1).join(" + "),
         v.x + v.w / 2,
         v.y + 174,
       );
       ctx.font = "10px monospace";
       ctx.fillText(
-        (order.owner ? "ARROWS · ENTER" : "WASD · E") + " DEPLOY · ESC CANCEL",
+        order.owner ? "6/7/8 GROUP · SHIFT DRONE" : "1/2/3 GROUP · Q DRONE",
         v.x + v.w / 2,
-        v.y + 193,
+        v.y + 190,
+      );
+      ctx.font = "9px monospace";
+      ctx.fillText(
+        (order.owner ? "ARROWS MOVE · ENTER DEPLOY" : "WASD MOVE · E DEPLOY") +
+          " · ESC CANCEL",
+        v.x + v.w / 2,
+        v.y + 205,
       );
       ctx.restore();
     }

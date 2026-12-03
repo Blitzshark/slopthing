@@ -547,7 +547,7 @@
           box(g, -3, 12, 6, 5, "#e7bf76", 1);
         }
       }
-    } else if (["corsair", "boxer", "echo-forge"].includes(d.id)) {
+    } else if (["corsair", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "reaper") {
       root.GridSpecialArt.reaper(g, d, level, angle, time, state);
@@ -1283,6 +1283,9 @@
             : 1;
       for (let i = 0; i < n; i++) {
         const x = (i - (n - 1) / 2) * (scatter ? 8 : 9);
+        g.save();
+        if (d.id === "scout" && state?.barrelAngles?.[i] !== undefined)
+          g.rotate(state.barrelAngles[i] - angle);
         barrel(
           g,
           x,
@@ -1292,6 +1295,7 @@
           m,
           c,
         );
+        g.restore();
       }
       box(g, -11, -7, 22, 19, "#718d8e", 3);
       box(g, -7, -4, 14, 12, m, 2);
@@ -2082,43 +2086,7 @@
     g.restore();
   }
   function undeadHands(g, x, y, f, heavy = false, low = false) {
-    g.save();
-    g.translate(x, y);
-    const reach = Math.min(1, f * 4),
-      sink = heavy ? 0 : Math.max(0, (f - 0.7) / 0.3);
-    for (const side of [-1, 1]) {
-      const wristX = side * (24 - 14 * reach),
-        wristY = 14 - Math.min(1, f / 0.25) * (heavy ? 7 : 23) + sink * 38;
-      g.strokeStyle = "#263228";
-      g.lineWidth = 8;
-      g.beginPath();
-      g.moveTo(side * 36, 23);
-      g.quadraticCurveTo(side * 29, 2, wristX, wristY);
-      g.stroke();
-      g.strokeStyle = "#87977b";
-      g.lineWidth = 3;
-      g.stroke();
-      g.fillStyle = "#a9b59a";
-      g.beginPath();
-      g.ellipse(wristX, wristY - 4, 7, 9, -side * 0.5, 0, TAU);
-      g.fill();
-      for (let i = 0; i < (low ? 3 : 4); i++) {
-        const fx = wristX + side * (i - 1) * 3,
-          fy = wristY - 8;
-        g.strokeStyle = "#c0c9ad";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(fx, fy);
-        g.quadraticCurveTo(
-          fx - side * 5,
-          fy - 13 * reach,
-          fx - side * (3 + reach * 5),
-          fy - 5 - 5 * reach + sink * 5,
-        );
-        g.stroke();
-      }
-    }
-    g.restore();
+    root.GridSpecialArt.undeadHands(g, x, y, f, heavy, low);
   }
   function arrowImpact(g, e, f, low = false) {
     g.save();

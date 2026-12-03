@@ -59,7 +59,7 @@ test("base light pulses travel before causing small damage; stage two sustains a
   assert.equal(g.shots.length, 1);
   assert.equal(g.shots[0].family, "mirror");
   tick(g, 0.2);
-  assert.equal(e.hp, e.maxHp - 18);
+  assert.equal(e.hp, e.maxHp - 22);
   g.shots = [];
   g.upgrade(0, t);
   t.fireAt = 0;
@@ -159,7 +159,10 @@ test("selling or disabling a relay during warmup breaks the beam without free da
     else m.stunUntil = 10;
     g.time = 1;
     g.updateMirror(t);
-    assert.equal(t.mirrorBeam, null);
+    assert.ok(
+      !t.mirrorBeam ||
+        (t.mirrorBeam.hitAt > g.time && !t.mirrorBeam.nodes.includes(m.id)),
+    );
     assert.equal(e.hp, e.maxHp);
   }
 });

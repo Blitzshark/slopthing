@@ -13,6 +13,7 @@
     } = root.GridDefense,
     A = root.GridAssets,
     TAU = Math.PI * 2;
+  const cliffLayers = new WeakMap();
   function round(g, x, y, w, h, r = 5) {
     g.beginPath();
     g.roundRect(x, y, w, h, r);
@@ -1308,6 +1309,39 @@
       }
       function decor(game, visible = () => true) {
         const m = game.arena;
+        let cliffs = cliffLayers.get(m);
+        if (!cliffs) {
+          cliffs = document.createElement("canvas");
+          cliffs.width = m.w;
+          cliffs.height = m.h;
+          const c = cliffs.getContext("2d"),
+            plan = root.GridDefense.highGroundPlan(m);
+          for (const key of plan) {
+            const [x, y] = key.split(",").map(Number),
+              px = x * C,
+              py = y * C;
+            c.fillStyle = m.theme === "snow" ? "#718b8b" : "#555e57";
+            c.fillRect(px, py + 8, C, C - 8);
+            c.fillStyle =
+              m.theme === "quarry"
+                ? "#999b87"
+                : m.theme === "snow"
+                  ? "#abc3bb"
+                  : "#7e947c";
+            c.fillRect(px, py, C, C - 9);
+            c.fillStyle = "#d2d7b968";
+            if (!plan.has(x - 1 + "," + y)) c.fillRect(px + 1, py, 2, C - 9);
+            if (!plan.has(x + "," + (y - 1))) c.fillRect(px, py, C, 2);
+            if (!plan.has(x + "," + (y + 1))) {
+              c.fillStyle = "#364d47";
+              c.fillRect(px, py + C - 9, C, 9);
+              c.fillStyle = "#a0aa8b";
+              c.fillRect(px, py + C - 10, C, 2);
+            }
+          }
+          cliffLayers.set(m, cliffs);
+        }
+        g.drawImage(cliffs, 0, 0);
         let items = decorations.get(m);
         if (!items) {
           items = sceneryPlan(m);
@@ -1573,7 +1607,7 @@
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer", "corsair"].includes(t.kind) ||
+            ["reaper", "driller", "boxer"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1595,9 +1629,7 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = ["reaper", "boxer", "corsair"].includes(t.kind)
-            ? 128
-            : 80;
+          const extent = ["reaper", "boxer"].includes(t.kind) ? 128 : 80;
           canvas.width = extent;
           canvas.height = extent;
           cached = { canvas, key: null };
@@ -1621,11 +1653,14 @@
           );
           cached.key = key;
         }
+        g.save();
+        if (t.mimic) g.filter = "grayscale(1) brightness(1.6)";
         g.drawImage(
           cached.canvas,
           t.x - cached.canvas.width / 2,
           t.y - cached.canvas.height / 2,
         );
+        g.restore();
         const assembly = game.time - (t.upgradeAt ?? -10);
         if (assembly >= 0 && assembly < 0.65) {
           g.save();
@@ -1713,6 +1748,7 @@
         }
       }
       function enemy(e, game, alpha, low = false) {
+        if (e.electroUntil > game.time) return;
         const d = ENEMIES[e.kind],
           x = e.px + (e.x - e.px) * alpha,
           y = e.py + (e.y - e.py) * alpha,
@@ -2410,7 +2446,7 @@
             const f = clamp(
               (game.time - grab.start) / (grab.end - grab.start),
               0,
-              1,
+              1.5,
             );
             root.GridHardware.undeadHands(
               g,

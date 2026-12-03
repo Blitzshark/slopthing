@@ -4,50 +4,6 @@
     names.map((name, i) => ({ name, note: notes[i] }));
   const definitions = [
     {
-      id: "corsair",
-      name: "Corsair",
-      tag: "WATER / BOARDING",
-      family: "corsair",
-      rarity: "epic",
-      variant: 0,
-      price: 340,
-      unlock: 180,
-      damage: 22,
-      rate: 0.85,
-      range: 3.4,
-      air: true,
-      color: "#80cfda",
-      base: "tdPlate",
-      gun: "tdCannon",
-      passive: false,
-      activeAbility: true,
-      ability: "Kraken Wake",
-      abilityLevel: 6,
-      abilityWave: 12,
-      cooldown: 70,
-      abilityText:
-        "Tentacles hammer the road, lift enemies and squeeze them. Bosses resist the grab and take limited health damage.",
-      desc: "A pressurized water spray alternates with close-range cutlass strikes. From level 4, the cutlass becomes a piercing trident. Mastery summons a Kraken.",
-      upgrades: tier(
-        [
-          "Corsair",
-          "Pressure Tank",
-          "Boarding Crew",
-          "Trident",
-          "Deepwater Gear",
-          "Kraken Pact",
-        ],
-        [
-          "Continuous water spray and close cutlass slashes.",
-          "Stronger water pressure and longer reach.",
-          "Faster volleys and hidden detection.",
-          "A piercing trident sometimes flies at enemies and recovers in 5–10s.",
-          "Heavy pressure tank, improved range and damage.",
-          "Unlocks Kraken Wake at wave 12: tentacles slam, grab, lift and squeeze.",
-        ],
-      ),
-    },
-    {
       id: "boxer",
       name: "Boxer",
       tag: "FAST MELEE",
@@ -72,8 +28,8 @@
       abilityWave: 8,
       cooldown: 5,
       abilityText:
-        "Every five seconds, throws six rapid punches. Higher levels add two extra punches. No active ability.",
-      desc: "A boxing machine with variable punch damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
+        "Every five seconds, throws a two-second storm of weaker punches. Higher levels add extra punches. No active ability.",
+      desc: "Rapid left-right punches with variable damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
       upgrades: tier(
         [
           "Rookie",
@@ -92,6 +48,38 @@
           "A complete close-range boxing kit. No active ability.",
         ],
       ),
+    },
+    {
+      id: "mimic",
+      name: "Mimic",
+      tag: "TEMPORARY COPY",
+      family: "mimic",
+      rarity: "uncommon",
+      variant: 0,
+      price: 45,
+      unlock: 80,
+      damage: 0,
+      rate: 1,
+      range: 1.5,
+      air: true,
+      color: "#d9dddd",
+      base: "tdPlate",
+      gun: "tdScout",
+      passive: true,
+      activeAbility: false,
+      maxLevel: 1,
+      limit: 2,
+      ability: "Borrowed Arsenal",
+      abilityLevel: 1,
+      abilityWave: 0,
+      cooldown: 1,
+      desc: "Copies a random adjacent tower at its current level for 30 combat seconds. Uses unlocked passives and abilities automatically. Cannot be upgraded. Limit: two per player.",
+      upgrades: [
+        {
+          name: "Borrowed Arsenal",
+          note: "A temporary grey-white copy. Place beside a tower; expires after 30 combat seconds.",
+        },
+      ],
     },
   ];
   function install(Game, api) {
@@ -174,27 +162,46 @@
           return { ok: false, reason: "Selected drones are unavailable." };
         }
         const x = (o.c + 0.5) * C,
-          y = (o.r + 0.5) * C,
-          flight = Math.max(0.8, Math.hypot(t.x - x, t.y - y) / 240);
+          y = (o.r + 0.5) * C;
+        this.dispatchDrones(t, indices, x, y);
+        this.cancelDroneOrder(id);
+        this.emit("ability", { x, y, kind: t.kind, owner: id });
+        return { ok: true };
+      },
+      dispatchDrones(t, indices, x, y) {
         t.droneMissions ??= [];
         t.droneReady ??= [];
+        t.droneDocked ??= [];
         for (const i of indices) {
+          const from = this.dronePosition(t, i),
+            flight = Math.max(1.2, Math.hypot(from.x - x, from.y - y) / 200),
+            arriveAt = this.time + flight,
+            returnAt = arriveAt + 14;
+          const a = returnAt * 0.65 + (i * Math.PI * 2) / this.droneCount(t),
+            r = C * (t.level >= 6 ? 3.3 : 2.7),
+            returnX = x + Math.cos(a) * r,
+            returnY = y + Math.sin(a) * r;
           t.droneMissions[i] = {
             x,
             y,
+            fromX: from.x,
+            fromY: from.y,
             start: this.time,
-            arriveAt: this.time + flight,
-            returnAt: this.time + flight + 14,
-            homeAt: this.time + flight * 2 + 14,
+            arriveAt,
+            returnAt,
+            returnX,
+            returnY,
+            homeAt:
+              returnAt +
+              Math.max(1.2, Math.hypot(returnX - t.x, returnY - t.y) / 200),
           };
-          t.droneReady[i] = t.droneMissions[i].homeAt + 3;
+          t.droneReady[i] =
+            t.droneMissions[i].homeAt +
+            (this._previewUnlimitedAbilities ? 0 : 3);
         }
         t.abilityReady = this.droneAvailable(t).length
           ? this.time
           : Math.min(...t.droneReady.slice(0, this.droneCount(t)));
-        this.cancelDroneOrder(id);
-        this.emit("ability", { x, y, kind: t.kind, owner: id });
-        return { ok: true };
       },
       droneMissionFor(t, index = 0) {
         return t.droneMissions?.[index] || null;
@@ -205,42 +212,57 @@
       },
       dronePosition(t, index = 0) {
         const home = droneOffset(this.time, t.level, index),
-          m = this.droneMissionFor(t, index);
-        if (!m)
-          return {
-            x: t.x + home.x,
-            y: t.y + home.y,
-            phase: t.droneReady?.[index] > this.time ? "rearm" : "home",
+          m = this.droneMissionFor(t, index),
+          smooth = (f) => {
+            f = clamp(f, 0, 1);
+            return f * f * (3 - 2 * f);
           };
-        const a = this.time * 0.65 + (index * Math.PI * 2) / this.droneCount(t),
-          r = C * (t.level >= 6 ? 3.3 : 2.7),
-          wide = { x: Math.cos(a) * r, y: Math.sin(a) * r };
-        let f, phase;
-        if (this.time < m.arriveAt) {
-          f = clamp((this.time - m.start) / (m.arriveAt - m.start), 0, 1);
-          phase = "outbound";
-        } else if (this.time < m.returnAt) {
-          f = 1;
-          phase = "patrol";
-        } else {
-          f =
-            1 - clamp((this.time - m.returnAt) / (m.homeAt - m.returnAt), 0, 1);
-          phase = "return";
+        if (!m) {
+          const docked = t.droneDocked?.[index],
+            ready = t.droneReady?.[index] || 0,
+            blend = Number.isFinite(docked)
+              ? smooth((this.time - ready) / 1.2)
+              : 1;
+          return {
+            x: t.x + home.x * blend,
+            y: t.y + home.y * blend,
+            phase: ready > this.time ? "rearm" : "home",
+          };
         }
-        f = f * f * (3 - 2 * f);
+        const n = this.droneCount(t),
+          r = C * (t.level >= 6 ? 3.3 : 2.7),
+          at = (time) => {
+            const a = time * 0.65 + (index * Math.PI * 2) / n;
+            return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r };
+          };
+        if (this.time < m.arriveAt) {
+          const f = smooth((this.time - m.start) / (m.arriveAt - m.start)),
+            end = at(m.arriveAt);
+          return {
+            x: lerp(m.fromX ?? t.x, end.x, f),
+            y: lerp(m.fromY ?? t.y, end.y, f),
+            phase: "outbound",
+          };
+        }
+        if (this.time < m.returnAt)
+          return { ...at(this.time), phase: "patrol" };
+        const from = at(m.returnAt),
+          f = smooth((this.time - m.returnAt) / (m.homeAt - m.returnAt));
         return {
-          x: lerp(t.x, m.x, f) + lerp(home.x, wide.x, f),
-          y: lerp(t.y, m.y, f) + lerp(home.y, wide.y, f),
-          phase,
+          x: lerp(m.returnX ?? from.x, t.x, f),
+          y: lerp(m.returnY ?? from.y, t.y, f),
+          phase: "return",
         };
       },
       updateDrone(t) {
         t.droneMissions ??= [];
         t.droneReady ??= [];
+        t.droneDocked ??= [];
         for (let i = 0; i < this.droneCount(t); i++) {
           const m = t.droneMissions[i];
           if (m && this.time >= m.homeAt) {
             t.droneMissions[i] = null;
+            t.droneDocked[i] = m.homeAt;
             t.droneReady[i] =
               m.homeAt + (this._previewUnlimitedAbilities ? 0 : 3);
           }
@@ -318,10 +340,10 @@
         t.boxerStrike = {
           target: e.id,
           at: this.time + (flurry ? 0.045 : 0.085),
-          damage: damage * (flurry ? 0.65 : 1),
+          damage: damage * (flurry ? 0.18 : 1),
         };
         if (flurry) t.flurryLeft--;
-        t.fireAt = this.time + (flurry ? 0.085 : s.rate);
+        t.fireAt = this.time + (flurry ? 0.11 : s.rate);
         this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       },
       updateBoxer(t) {
@@ -348,203 +370,127 @@
         t.flurryAt ??= this.time + 5;
         if (this.time >= t.flurryAt && this.targets(t, s).length) {
           t.flurryAt = this.time + 5;
-          t.flurryLeft = t.level >= 5 ? 8 : 6;
+          t.flurryLeft = t.level >= 5 ? 22 : 18;
+          t.flurryUntil = this.time + (t.level >= 5 ? 2.42 : 1.98);
           t.flurryStarted = this.time;
           t.fireAt = Math.min(t.fireAt, this.time);
         }
       },
-      fireCorsair(t) {
-        if (t.stunUntil > this.time) return;
-        const s = this.stats(t),
-          targets = this.targets(t, s);
-        if (!targets.length) {
-          t.waterSpraying = false;
-          return;
-        }
-        const trident = t.level >= 4 && !(t.tridentRecoverAt > this.time),
-          reach = C * (trident ? 2.3 : 1.65),
-          close = targets.find((e) => !e.air && dist(t, e) < reach);
-        t.waterVolley = (t.waterVolley || 0) + 1;
-        const e = close && t.waterVolley % 2 === 0 ? close : targets[0];
-        t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-        if (trident && this.towerRandom(t) < 0.24) {
-          t.waterWeapon = "throw";
-          t.weaponAt = this.time;
-          t.waterSpraying = false;
-          t.tridentRecoverAt = this.time + 5 + this.towerRandom(t) * 5;
-          t.tridentFlight = {
-            fromX: t.x,
-            fromY: t.y,
-            x: e.x,
-            y: e.y,
-            target: e.id,
-            start: this.time,
-            hitAt: this.time + 0.38,
-            returnAt: t.tridentRecoverAt - 0.6,
-            until: t.tridentRecoverAt,
-            hit: false,
-            angle: t.angle,
-          };
-          t.fireAt = this.time + 0.5;
-          return;
-        }
-        if (close && t.waterVolley % 2 === 0) {
-          t.waterWeapon = trident ? "trident" : "cutlass";
-          t.weaponAt = this.time;
-          t.waterSpraying = false;
-          t.waterStrike = {
-            at: this.time + 0.17,
-            angle: t.angle,
-            range: reach,
-            damage: s.damage * (trident ? 1.9 : 1.6),
-          };
-          t.fireAt = this.time + Math.max(0.3, s.rate * 0.8);
-        } else {
-          t.waterWeapon = "water";
-          t.waterTarget = e.id;
-          t.waterSpraying = true;
-          t.waterSprayUntil = this.time + 0.72;
-          t.fireAt = this.time + 0.65;
-        }
+      mimicCandidates(c, r) {
+        return this.towers.filter(
+          (t) =>
+            !t.mimic &&
+            !t.mirrorPanel &&
+            !t.drillJourney &&
+            Math.max(Math.abs(t.c - c), Math.abs(t.r - r)) <= 1 &&
+            (!api.HIGH_TOWERS.has(t.kind) || api.highGround(this.arena, c, r)),
+        );
       },
-      updateCorsair(t, dt = 1 / 60) {
-        const s = this.stats(t);
-        if (t.waterSpraying) {
-          const e =
-            this.targets(t, s).find((e) => e.id === t.waterTarget) ||
-            this.targets(t, s)[0];
-          if (!e || t.stunUntil > this.time || this.time > t.waterSprayUntil)
-            t.waterSpraying = false;
-          else {
-            t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-            t.waterReach = dist(t, e);
-            this.hit(
-              e,
-              (s.damage / Math.max(0.25, s.rate)) * dt * 1.3,
-              t.owner,
-              s.pierce,
-              t,
-            );
-          }
-        }
-        const flight = t.tridentFlight;
-        if (flight) {
-          if (!flight.hit && this.time >= flight.hitAt) {
-            const e = this.enemies.find(
-              (e) => e.id === flight.target && !e.dead,
-            );
-            if (e) {
-              flight.x = e.x;
-              flight.y = e.y;
-              this.hit(e, s.damage * 3, t.owner, true, t);
-            }
-            flight.hit = true;
-          }
-          if (this.time >= flight.until) {
-            t.tridentFlight = null;
-            t.tridentRecoverAt = 0;
-          }
-        }
-        if (t.waterStrike && this.time >= t.waterStrike.at) {
-          const b = t.waterStrike;
-          if (t.stunUntil <= this.time)
-            for (const e of this.targets(t, {
-              ...s,
-              air: false,
-              range: b.range,
-            }))
-              if (
-                Math.cos(Math.atan2(e.y - t.y, e.x - t.x) - b.angle) >
-                Math.cos(t.waterWeapon === "trident" ? 0.4 : 1.05)
-              )
-                this.hit(e, b.damage, t.owner, s.pierce, t);
-          t.waterStrike = null;
-        }
-        const k = t.kraken;
-        if (!k) return;
-        if (this.time >= k.until) {
-          t.kraken = null;
+      expireMimic(t) {
+        this.mimicFades.push({
+          id: t.id,
+          kind: t.kind,
+          level: t.level,
+          x: t.x,
+          y: t.y,
+          angle: t.angle,
+          start: this.time,
+          until: this.time + 1.4,
+        });
+        this.mimicFades = this.mimicFades.slice(-16);
+        this.towers = this.towers.filter((q) => q !== t);
+        this.devices = this.devices.filter((d) => d.sourceId !== t.id);
+        this.droneOrders = this.droneOrders.filter((o) => o.sourceId !== t.id);
+      },
+      updateMimic(t) {
+        if (this.elapsed >= t.mimicUntil) {
+          this.expireMimic(t);
           return;
         }
-        for (const grab of k.grabs) {
-          const e = this.enemies.find((e) => e.id === grab.id && !e.dead);
-          if (grab.done || !e) {
-            grab.done = true;
-            continue;
-          }
-          grab.x = e.x;
-          grab.y = e.y;
-          if (this.time >= grab.end) {
-            const heavy = e.kind === "boss" || e.miniboss;
-            this.hit(
-              e,
-              heavy
-                ? e.maxHp * (e.kind === "boss" ? 0.08 : 0.25)
-                : e.hp + e.shield + 1,
-              t.owner,
-              true,
-              t,
-              true,
-            );
-            grab.done = true;
-            k.bursts.push({ x: e.x, y: e.y, time: this.time, heavy });
-          } else e.krakenHoldUntil = this.time + 0.1;
-        }
-        if (this.time >= k.slamAt) {
-          const progress = clamp(
-              k.progress + (((k.slams || 0) % 3) - 1) * C * 1.35,
-              0,
-              this.arena.paths[k.lane].total,
-            ),
-            p = position(this.arena, k.lane, progress),
-            s = this.stats(t);
+        if (t.mimicMissile && this.time >= t.mimicMissile.at) {
+          const m = t.mimicMissile;
           for (const e of this.enemies)
             if (
-              this.visibleTo(e, { ...s, air: false }) &&
-              !(e.krakenHoldUntil > this.time) &&
-              dist(e, p) < C * 1.25
-            ) {
-              e.flattenUntil = this.time + 0.65;
-              this.hit(e, s.damage * 4, t.owner, true, t);
-            }
-          k.slamPoint = { x: p.x, y: p.y, time: this.time };
-          k.slams = (k.slams || 0) + 1;
-          k.slamAt = this.time + 2;
-        }
-        if (k.grabs.length < 8)
-          for (const e of this.enemies) {
-            if (k.grabs.length >= 8) break;
-            if (
-              e.dead ||
-              e.air ||
-              e.burrowUntil > this.time ||
-              e.chasmPullUntil > this.time ||
-              e.krakenImmuneUntil > this.time ||
-              e.lane !== k.lane ||
-              Math.abs(e.progress - k.progress) > C * 3
+              !e.dead &&
+              !(e.burrowUntil > this.time) &&
+              dist(m, e) < C * 3.25
             )
-              continue;
-            const duration = e.kind === "boss" ? 0.95 : e.miniboss ? 1.5 : 2.3;
-            e.krakenGrabAt = this.time;
-            e.krakenGrabUntil = this.time + duration;
-            e.krakenHoldUntil = this.time + 0.1;
-            e.krakenImmuneUntil = this.time + 12;
-            k.grabs.push({
-              id: e.id,
+              this.hit(
+                e,
+                m.damage * (dist(m, e) < C * 1.2 ? 2 : 1),
+                t.owner,
+                true,
+                t,
+              );
+          this.emit("airstrike", {
+            x: m.x,
+            y: m.y,
+            r: C * 3.25,
+            owner: t.owner,
+          });
+          t.mimicMissile = null;
+        }
+        if (
+          !this.abilityUnlocked(t) ||
+          t.abilityReady > this.time ||
+          t.stunUntil > this.time ||
+          t.disabledUntil > this.time
+        )
+          return;
+        const e = this.enemies.find((e) => !e.dead);
+        if (!e) return;
+        if (t.kind === "drone") {
+          const indices = this.droneAvailable(t);
+          if (indices.length) this.dispatchDrones(t, indices, e.x, e.y);
+          return;
+        }
+        if (t.kind === "warden") {
+          if (!t.mimicMissile) {
+            t.mimicMissile = {
               x: e.x,
               y: e.y,
               start: this.time,
-              end: this.time + duration,
-              heavy: e.kind === "boss" || e.miniboss,
-            });
+              at: this.time + 1.5,
+              damage: this.stats(t).damage * 120,
+            };
+            t.abilityReady = this.time + DEF.warden.cooldown;
           }
+          return;
+        }
+        const result = this.ability(t.owner, t);
+        if (!result.ok) t.abilityReady = this.time + 0.3;
+      },
+      recordDischarge(e, lethal) {
+        if (this.electrocutions.length >= 125) this.electrocutions.shift();
+        const actor = {
+          ...e,
+          dead: false,
+          electroUntil: 0,
+          reward: 0,
+          px: e.x,
+          py: e.y,
+          hitAt: -10,
+        };
+        this.electrocutions.push({
+          id: ++this.serial,
+          actor,
+          x: e.x,
+          y: e.y,
+          lethal,
+          start: this.time,
+          until: this.time + (lethal ? 2.6 : 1.5),
+        });
+        if (!lethal) {
+          e.electroUntil = this.time + 1.5;
+          e.stunUntil = Math.max(e.stunUntil, this.time + 1.5);
+        }
       },
     });
   }
   // Bound new saved effect/record state before it enters the simulation or renderer.
   function validState(t) {
     const finite = (o, keys) => !!o && keys.every((k) => Number.isFinite(o[k]));
-    const k = t.kraken;
+
     if (
       t.droneMission &&
       !finite(t.droneMission, [
@@ -579,16 +525,15 @@
     )
       return false;
     if (
-      k &&
-      (!finite(k, ["lane", "progress", "start", "until", "slamAt"]) ||
-        !Number.isInteger(k.lane) ||
-        k.lane !== 0 ||
-        !Array.isArray(k.grabs) ||
-        k.grabs.length > 8 ||
-        !k.grabs.every((g) => finite(g, ["x", "y", "start", "end"])) ||
-        !Array.isArray(k.bursts) ||
-        k.bursts.length > 8 ||
-        !k.bursts.every((b) => finite(b, ["x", "y", "time"])))
+      t.droneDocked &&
+      (!Array.isArray(t.droneDocked) ||
+        t.droneDocked.length > 3 ||
+        !t.droneDocked.every((n) => n === null || Number.isFinite(n)))
+    )
+      return false;
+    if (
+      t.mimic &&
+      (!Number.isFinite(t.mimicUntil) || !Number.isFinite(t.mimicStart))
     )
       return false;
     return true;

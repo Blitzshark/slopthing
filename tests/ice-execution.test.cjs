@@ -127,11 +127,11 @@ test("Execution waits ten seconds, holds normal firing while the reticle charges
   g.updateSniper(t);
   assert.equal(g.events.filter((e) => e.type === "deadshot").length, 1);
 });
-test("Execution kills normal enemies, removes 50% of miniboss maximum health and 25% of boss maximum health, independent of armor, shields and marks", () => {
+test("Execution kills normal enemies, removes 100% of miniboss maximum health and 60% of boss maximum health, independent of armor, shields and marks", () => {
   for (const [kind, fraction] of [
     ["crawler", 1],
-    ["bulwark", 0.5],
-    ["boss", 0.25],
+    ["bulwark", 1],
+    ["boss", 0.6],
   ]) {
     const { g, t } = fixture("sniper"),
       e = victim(g, kind);
@@ -177,7 +177,7 @@ test("Execution target, charge progress and ten-second cadence survive saving; d
   assert.equal(r.towers[0].deadshotReadyAt, t.deadshotReadyAt);
   r.time = 2.41;
   r.updateSniper(r.towers[0]);
-  assert.equal(r.enemies[0].hp, 5e5);
+  assert.equal(r.enemies[0].hp, 0);
   p.setLevel(5);
   assert.equal(t.snipeLock, null);
   assert.equal(t.deadshotReadyAt, null);

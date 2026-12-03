@@ -2913,3 +2913,15 @@ h1 {
   grid-column: 2;
   grid-row: 1;
 }
+
+/* Long tower names and terrain badges must not push keyboard actions out. */
+#hud .tower-inspector .inspect-title > div {
+  min-width: 0;
+}
+#hud .tower-inspector .inspect-title h2,
+#hud .tower-inspector :is(#inspect-kind, #inspect-kind-p2) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

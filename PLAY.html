@@ -2920,6 +2920,18 @@ h1 {
   grid-column: 2;
   grid-row: 1;
 }
+
+/* Long tower names and terrain badges must not push keyboard actions out. */
+#hud .tower-inspector .inspect-title > div {
+  min-width: 0;
+}
+#hud .tower-inspector .inspect-title h2,
+#hud .tower-inspector :is(#inspect-kind, #inspect-kind-p2) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 </style>
   </head>
   <body>
@@ -3008,7 +3020,7 @@ h1 {
         <footer>19 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.17 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.18 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3312,7 +3324,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.17</span>
+        <span class="version">GRID DEFENSE · 4.18</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -4123,50 +4135,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     names.map((name, i) => ({ name, note: notes[i] }));
   const definitions = [
     {
-      id: "corsair",
-      name: "Corsair",
-      tag: "WATER / BOARDING",
-      family: "corsair",
-      rarity: "epic",
-      variant: 0,
-      price: 340,
-      unlock: 180,
-      damage: 22,
-      rate: 0.85,
-      range: 3.4,
-      air: true,
-      color: "#80cfda",
-      base: "tdPlate",
-      gun: "tdCannon",
-      passive: false,
-      activeAbility: true,
-      ability: "Kraken Wake",
-      abilityLevel: 6,
-      abilityWave: 12,
-      cooldown: 70,
-      abilityText:
-        "Tentacles hammer the road, lift enemies and squeeze them. Bosses resist the grab and take limited health damage.",
-      desc: "A pressurized water spray alternates with close-range cutlass strikes. From level 4, the cutlass becomes a piercing trident. Mastery summons a Kraken.",
-      upgrades: tier(
-        [
-          "Corsair",
-          "Pressure Tank",
-          "Boarding Crew",
-          "Trident",
-          "Deepwater Gear",
-          "Kraken Pact",
-        ],
-        [
-          "Continuous water spray and close cutlass slashes.",
-          "Stronger water pressure and longer reach.",
-          "Faster volleys and hidden detection.",
-          "A piercing trident sometimes flies at enemies and recovers in 5–10s.",
-          "Heavy pressure tank, improved range and damage.",
-          "Unlocks Kraken Wake at wave 12: tentacles slam, grab, lift and squeeze.",
-        ],
-      ),
-    },
-    {
       id: "boxer",
       name: "Boxer",
       tag: "FAST MELEE",
@@ -4191,8 +4159,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       abilityWave: 8,
       cooldown: 5,
       abilityText:
-        "Every five seconds, throws six rapid punches. Higher levels add two extra punches. No active ability.",
-      desc: "A boxing machine with variable punch damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
+        "Every five seconds, throws a two-second storm of weaker punches. Higher levels add extra punches. No active ability.",
+      desc: "Rapid left-right punches with variable damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
       upgrades: tier(
         [
           "Rookie",
@@ -4211,6 +4179,38 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           "A complete close-range boxing kit. No active ability.",
         ],
       ),
+    },
+    {
+      id: "mimic",
+      name: "Mimic",
+      tag: "TEMPORARY COPY",
+      family: "mimic",
+      rarity: "uncommon",
+      variant: 0,
+      price: 45,
+      unlock: 80,
+      damage: 0,
+      rate: 1,
+      range: 1.5,
+      air: true,
+      color: "#d9dddd",
+      base: "tdPlate",
+      gun: "tdScout",
+      passive: true,
+      activeAbility: false,
+      maxLevel: 1,
+      limit: 2,
+      ability: "Borrowed Arsenal",
+      abilityLevel: 1,
+      abilityWave: 0,
+      cooldown: 1,
+      desc: "Copies a random adjacent tower at its current level for 30 combat seconds. Uses unlocked passives and abilities automatically. Cannot be upgraded. Limit: two per player.",
+      upgrades: [
+        {
+          name: "Borrowed Arsenal",
+          note: "A temporary grey-white copy. Place beside a tower; expires after 30 combat seconds.",
+        },
+      ],
     },
   ];
   function install(Game, api) {
@@ -4293,27 +4293,46 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           return { ok: false, reason: "Selected drones are unavailable." };
         }
         const x = (o.c + 0.5) * C,
-          y = (o.r + 0.5) * C,
-          flight = Math.max(0.8, Math.hypot(t.x - x, t.y - y) / 240);
+          y = (o.r + 0.5) * C;
+        this.dispatchDrones(t, indices, x, y);
+        this.cancelDroneOrder(id);
+        this.emit("ability", { x, y, kind: t.kind, owner: id });
+        return { ok: true };
+      },
+      dispatchDrones(t, indices, x, y) {
         t.droneMissions ??= [];
         t.droneReady ??= [];
+        t.droneDocked ??= [];
         for (const i of indices) {
+          const from = this.dronePosition(t, i),
+            flight = Math.max(1.2, Math.hypot(from.x - x, from.y - y) / 200),
+            arriveAt = this.time + flight,
+            returnAt = arriveAt + 14;
+          const a = returnAt * 0.65 + (i * Math.PI * 2) / this.droneCount(t),
+            r = C * (t.level >= 6 ? 3.3 : 2.7),
+            returnX = x + Math.cos(a) * r,
+            returnY = y + Math.sin(a) * r;
           t.droneMissions[i] = {
             x,
             y,
+            fromX: from.x,
+            fromY: from.y,
             start: this.time,
-            arriveAt: this.time + flight,
-            returnAt: this.time + flight + 14,
-            homeAt: this.time + flight * 2 + 14,
+            arriveAt,
+            returnAt,
+            returnX,
+            returnY,
+            homeAt:
+              returnAt +
+              Math.max(1.2, Math.hypot(returnX - t.x, returnY - t.y) / 200),
           };
-          t.droneReady[i] = t.droneMissions[i].homeAt + 3;
+          t.droneReady[i] =
+            t.droneMissions[i].homeAt +
+            (this._previewUnlimitedAbilities ? 0 : 3);
         }
         t.abilityReady = this.droneAvailable(t).length
           ? this.time
           : Math.min(...t.droneReady.slice(0, this.droneCount(t)));
-        this.cancelDroneOrder(id);
-        this.emit("ability", { x, y, kind: t.kind, owner: id });
-        return { ok: true };
       },
       droneMissionFor(t, index = 0) {
         return t.droneMissions?.[index] || null;
@@ -4324,42 +4343,57 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       },
       dronePosition(t, index = 0) {
         const home = droneOffset(this.time, t.level, index),
-          m = this.droneMissionFor(t, index);
-        if (!m)
-          return {
-            x: t.x + home.x,
-            y: t.y + home.y,
-            phase: t.droneReady?.[index] > this.time ? "rearm" : "home",
+          m = this.droneMissionFor(t, index),
+          smooth = (f) => {
+            f = clamp(f, 0, 1);
+            return f * f * (3 - 2 * f);
           };
-        const a = this.time * 0.65 + (index * Math.PI * 2) / this.droneCount(t),
-          r = C * (t.level >= 6 ? 3.3 : 2.7),
-          wide = { x: Math.cos(a) * r, y: Math.sin(a) * r };
-        let f, phase;
-        if (this.time < m.arriveAt) {
-          f = clamp((this.time - m.start) / (m.arriveAt - m.start), 0, 1);
-          phase = "outbound";
-        } else if (this.time < m.returnAt) {
-          f = 1;
-          phase = "patrol";
-        } else {
-          f =
-            1 - clamp((this.time - m.returnAt) / (m.homeAt - m.returnAt), 0, 1);
-          phase = "return";
+        if (!m) {
+          const docked = t.droneDocked?.[index],
+            ready = t.droneReady?.[index] || 0,
+            blend = Number.isFinite(docked)
+              ? smooth((this.time - ready) / 1.2)
+              : 1;
+          return {
+            x: t.x + home.x * blend,
+            y: t.y + home.y * blend,
+            phase: ready > this.time ? "rearm" : "home",
+          };
         }
-        f = f * f * (3 - 2 * f);
+        const n = this.droneCount(t),
+          r = C * (t.level >= 6 ? 3.3 : 2.7),
+          at = (time) => {
+            const a = time * 0.65 + (index * Math.PI * 2) / n;
+            return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r };
+          };
+        if (this.time < m.arriveAt) {
+          const f = smooth((this.time - m.start) / (m.arriveAt - m.start)),
+            end = at(m.arriveAt);
+          return {
+            x: lerp(m.fromX ?? t.x, end.x, f),
+            y: lerp(m.fromY ?? t.y, end.y, f),
+            phase: "outbound",
+          };
+        }
+        if (this.time < m.returnAt)
+          return { ...at(this.time), phase: "patrol" };
+        const from = at(m.returnAt),
+          f = smooth((this.time - m.returnAt) / (m.homeAt - m.returnAt));
         return {
-          x: lerp(t.x, m.x, f) + lerp(home.x, wide.x, f),
-          y: lerp(t.y, m.y, f) + lerp(home.y, wide.y, f),
-          phase,
+          x: lerp(m.returnX ?? from.x, t.x, f),
+          y: lerp(m.returnY ?? from.y, t.y, f),
+          phase: "return",
         };
       },
       updateDrone(t) {
         t.droneMissions ??= [];
         t.droneReady ??= [];
+        t.droneDocked ??= [];
         for (let i = 0; i < this.droneCount(t); i++) {
           const m = t.droneMissions[i];
           if (m && this.time >= m.homeAt) {
             t.droneMissions[i] = null;
+            t.droneDocked[i] = m.homeAt;
             t.droneReady[i] =
               m.homeAt + (this._previewUnlimitedAbilities ? 0 : 3);
           }
@@ -4437,10 +4471,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.boxerStrike = {
           target: e.id,
           at: this.time + (flurry ? 0.045 : 0.085),
-          damage: damage * (flurry ? 0.65 : 1),
+          damage: damage * (flurry ? 0.18 : 1),
         };
         if (flurry) t.flurryLeft--;
-        t.fireAt = this.time + (flurry ? 0.085 : s.rate);
+        t.fireAt = this.time + (flurry ? 0.11 : s.rate);
         this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       },
       updateBoxer(t) {
@@ -4467,203 +4501,127 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.flurryAt ??= this.time + 5;
         if (this.time >= t.flurryAt && this.targets(t, s).length) {
           t.flurryAt = this.time + 5;
-          t.flurryLeft = t.level >= 5 ? 8 : 6;
+          t.flurryLeft = t.level >= 5 ? 22 : 18;
+          t.flurryUntil = this.time + (t.level >= 5 ? 2.42 : 1.98);
           t.flurryStarted = this.time;
           t.fireAt = Math.min(t.fireAt, this.time);
         }
       },
-      fireCorsair(t) {
-        if (t.stunUntil > this.time) return;
-        const s = this.stats(t),
-          targets = this.targets(t, s);
-        if (!targets.length) {
-          t.waterSpraying = false;
-          return;
-        }
-        const trident = t.level >= 4 && !(t.tridentRecoverAt > this.time),
-          reach = C * (trident ? 2.3 : 1.65),
-          close = targets.find((e) => !e.air && dist(t, e) < reach);
-        t.waterVolley = (t.waterVolley || 0) + 1;
-        const e = close && t.waterVolley % 2 === 0 ? close : targets[0];
-        t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-        if (trident && this.towerRandom(t) < 0.24) {
-          t.waterWeapon = "throw";
-          t.weaponAt = this.time;
-          t.waterSpraying = false;
-          t.tridentRecoverAt = this.time + 5 + this.towerRandom(t) * 5;
-          t.tridentFlight = {
-            fromX: t.x,
-            fromY: t.y,
-            x: e.x,
-            y: e.y,
-            target: e.id,
-            start: this.time,
-            hitAt: this.time + 0.38,
-            returnAt: t.tridentRecoverAt - 0.6,
-            until: t.tridentRecoverAt,
-            hit: false,
-            angle: t.angle,
-          };
-          t.fireAt = this.time + 0.5;
-          return;
-        }
-        if (close && t.waterVolley % 2 === 0) {
-          t.waterWeapon = trident ? "trident" : "cutlass";
-          t.weaponAt = this.time;
-          t.waterSpraying = false;
-          t.waterStrike = {
-            at: this.time + 0.17,
-            angle: t.angle,
-            range: reach,
-            damage: s.damage * (trident ? 1.9 : 1.6),
-          };
-          t.fireAt = this.time + Math.max(0.3, s.rate * 0.8);
-        } else {
-          t.waterWeapon = "water";
-          t.waterTarget = e.id;
-          t.waterSpraying = true;
-          t.waterSprayUntil = this.time + 0.72;
-          t.fireAt = this.time + 0.65;
-        }
+      mimicCandidates(c, r) {
+        return this.towers.filter(
+          (t) =>
+            !t.mimic &&
+            !t.mirrorPanel &&
+            !t.drillJourney &&
+            Math.max(Math.abs(t.c - c), Math.abs(t.r - r)) <= 1 &&
+            (!api.HIGH_TOWERS.has(t.kind) || api.highGround(this.arena, c, r)),
+        );
       },
-      updateCorsair(t, dt = 1 / 60) {
-        const s = this.stats(t);
-        if (t.waterSpraying) {
-          const e =
-            this.targets(t, s).find((e) => e.id === t.waterTarget) ||
-            this.targets(t, s)[0];
-          if (!e || t.stunUntil > this.time || this.time > t.waterSprayUntil)
-            t.waterSpraying = false;
-          else {
-            t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-            t.waterReach = dist(t, e);
-            this.hit(
-              e,
-              (s.damage / Math.max(0.25, s.rate)) * dt * 1.3,
-              t.owner,
-              s.pierce,
-              t,
-            );
-          }
-        }
-        const flight = t.tridentFlight;
-        if (flight) {
-          if (!flight.hit && this.time >= flight.hitAt) {
-            const e = this.enemies.find(
-              (e) => e.id === flight.target && !e.dead,
-            );
-            if (e) {
-              flight.x = e.x;
-              flight.y = e.y;
-              this.hit(e, s.damage * 3, t.owner, true, t);
-            }
-            flight.hit = true;
-          }
-          if (this.time >= flight.until) {
-            t.tridentFlight = null;
-            t.tridentRecoverAt = 0;
-          }
-        }
-        if (t.waterStrike && this.time >= t.waterStrike.at) {
-          const b = t.waterStrike;
-          if (t.stunUntil <= this.time)
-            for (const e of this.targets(t, {
-              ...s,
-              air: false,
-              range: b.range,
-            }))
-              if (
-                Math.cos(Math.atan2(e.y - t.y, e.x - t.x) - b.angle) >
-                Math.cos(t.waterWeapon === "trident" ? 0.4 : 1.05)
-              )
-                this.hit(e, b.damage, t.owner, s.pierce, t);
-          t.waterStrike = null;
-        }
-        const k = t.kraken;
-        if (!k) return;
-        if (this.time >= k.until) {
-          t.kraken = null;
+      expireMimic(t) {
+        this.mimicFades.push({
+          id: t.id,
+          kind: t.kind,
+          level: t.level,
+          x: t.x,
+          y: t.y,
+          angle: t.angle,
+          start: this.time,
+          until: this.time + 1.4,
+        });
+        this.mimicFades = this.mimicFades.slice(-16);
+        this.towers = this.towers.filter((q) => q !== t);
+        this.devices = this.devices.filter((d) => d.sourceId !== t.id);
+        this.droneOrders = this.droneOrders.filter((o) => o.sourceId !== t.id);
+      },
+      updateMimic(t) {
+        if (this.elapsed >= t.mimicUntil) {
+          this.expireMimic(t);
           return;
         }
-        for (const grab of k.grabs) {
-          const e = this.enemies.find((e) => e.id === grab.id && !e.dead);
-          if (grab.done || !e) {
-            grab.done = true;
-            continue;
-          }
-          grab.x = e.x;
-          grab.y = e.y;
-          if (this.time >= grab.end) {
-            const heavy = e.kind === "boss" || e.miniboss;
-            this.hit(
-              e,
-              heavy
-                ? e.maxHp * (e.kind === "boss" ? 0.08 : 0.25)
-                : e.hp + e.shield + 1,
-              t.owner,
-              true,
-              t,
-              true,
-            );
-            grab.done = true;
-            k.bursts.push({ x: e.x, y: e.y, time: this.time, heavy });
-          } else e.krakenHoldUntil = this.time + 0.1;
-        }
-        if (this.time >= k.slamAt) {
-          const progress = clamp(
-              k.progress + (((k.slams || 0) % 3) - 1) * C * 1.35,
-              0,
-              this.arena.paths[k.lane].total,
-            ),
-            p = position(this.arena, k.lane, progress),
-            s = this.stats(t);
+        if (t.mimicMissile && this.time >= t.mimicMissile.at) {
+          const m = t.mimicMissile;
           for (const e of this.enemies)
             if (
-              this.visibleTo(e, { ...s, air: false }) &&
-              !(e.krakenHoldUntil > this.time) &&
-              dist(e, p) < C * 1.25
-            ) {
-              e.flattenUntil = this.time + 0.65;
-              this.hit(e, s.damage * 4, t.owner, true, t);
-            }
-          k.slamPoint = { x: p.x, y: p.y, time: this.time };
-          k.slams = (k.slams || 0) + 1;
-          k.slamAt = this.time + 2;
-        }
-        if (k.grabs.length < 8)
-          for (const e of this.enemies) {
-            if (k.grabs.length >= 8) break;
-            if (
-              e.dead ||
-              e.air ||
-              e.burrowUntil > this.time ||
-              e.chasmPullUntil > this.time ||
-              e.krakenImmuneUntil > this.time ||
-              e.lane !== k.lane ||
-              Math.abs(e.progress - k.progress) > C * 3
+              !e.dead &&
+              !(e.burrowUntil > this.time) &&
+              dist(m, e) < C * 3.25
             )
-              continue;
-            const duration = e.kind === "boss" ? 0.95 : e.miniboss ? 1.5 : 2.3;
-            e.krakenGrabAt = this.time;
-            e.krakenGrabUntil = this.time + duration;
-            e.krakenHoldUntil = this.time + 0.1;
-            e.krakenImmuneUntil = this.time + 12;
-            k.grabs.push({
-              id: e.id,
+              this.hit(
+                e,
+                m.damage * (dist(m, e) < C * 1.2 ? 2 : 1),
+                t.owner,
+                true,
+                t,
+              );
+          this.emit("airstrike", {
+            x: m.x,
+            y: m.y,
+            r: C * 3.25,
+            owner: t.owner,
+          });
+          t.mimicMissile = null;
+        }
+        if (
+          !this.abilityUnlocked(t) ||
+          t.abilityReady > this.time ||
+          t.stunUntil > this.time ||
+          t.disabledUntil > this.time
+        )
+          return;
+        const e = this.enemies.find((e) => !e.dead);
+        if (!e) return;
+        if (t.kind === "drone") {
+          const indices = this.droneAvailable(t);
+          if (indices.length) this.dispatchDrones(t, indices, e.x, e.y);
+          return;
+        }
+        if (t.kind === "warden") {
+          if (!t.mimicMissile) {
+            t.mimicMissile = {
               x: e.x,
               y: e.y,
               start: this.time,
-              end: this.time + duration,
-              heavy: e.kind === "boss" || e.miniboss,
-            });
+              at: this.time + 1.5,
+              damage: this.stats(t).damage * 120,
+            };
+            t.abilityReady = this.time + DEF.warden.cooldown;
           }
+          return;
+        }
+        const result = this.ability(t.owner, t);
+        if (!result.ok) t.abilityReady = this.time + 0.3;
+      },
+      recordDischarge(e, lethal) {
+        if (this.electrocutions.length >= 125) this.electrocutions.shift();
+        const actor = {
+          ...e,
+          dead: false,
+          electroUntil: 0,
+          reward: 0,
+          px: e.x,
+          py: e.y,
+          hitAt: -10,
+        };
+        this.electrocutions.push({
+          id: ++this.serial,
+          actor,
+          x: e.x,
+          y: e.y,
+          lethal,
+          start: this.time,
+          until: this.time + (lethal ? 2.6 : 1.5),
+        });
+        if (!lethal) {
+          e.electroUntil = this.time + 1.5;
+          e.stunUntil = Math.max(e.stunUntil, this.time + 1.5);
+        }
       },
     });
   }
   // Bound new saved effect/record state before it enters the simulation or renderer.
   function validState(t) {
     const finite = (o, keys) => !!o && keys.every((k) => Number.isFinite(o[k]));
-    const k = t.kraken;
+
     if (
       t.droneMission &&
       !finite(t.droneMission, [
@@ -4698,16 +4656,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     )
       return false;
     if (
-      k &&
-      (!finite(k, ["lane", "progress", "start", "until", "slamAt"]) ||
-        !Number.isInteger(k.lane) ||
-        k.lane !== 0 ||
-        !Array.isArray(k.grabs) ||
-        k.grabs.length > 8 ||
-        !k.grabs.every((g) => finite(g, ["x", "y", "start", "end"])) ||
-        !Array.isArray(k.bursts) ||
-        k.bursts.length > 8 ||
-        !k.bursts.every((b) => finite(b, ["x", "y", "time"])))
+      t.droneDocked &&
+      (!Array.isArray(t.droneDocked) ||
+        t.droneDocked.length > 3 ||
+        !t.droneDocked.every((n) => n === null || Number.isFinite(n)))
+    )
+      return false;
+    if (
+      t.mimic &&
+      (!Number.isFinite(t.mimicUntil) || !Number.isFinite(t.mimicStart))
     )
       return false;
     return true;
@@ -4860,6 +4817,51 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       roads: new Set(cells.map((q) => q.c + "," + q.r)),
     };
   }
+  const HIGH_TOWERS = new Set(["sniper", "mortar", "ranger"]),
+    heightPlans = new WeakMap();
+  function highGroundPlan(m) {
+    if (m.highGround) return m.highGround;
+    let plan = heightPlans.get(m);
+    if (plan) return plan;
+    plan = new Set();
+    const legal = (c, r) =>
+      c >= 0 &&
+      r >= 0 &&
+      c < m.cols &&
+      r < m.rows &&
+      !m.roads.has(c + "," + r) &&
+      !water(m, c, r);
+    for (const path of m.paths)
+      for (let i = 1; i < path.cells.length - 1; i += 5) {
+        const p = path.cells[i],
+          h =
+            (Math.imul(i + 3, 73856093) ^ Math.imul(m.seed || 7, 19349663)) >>>
+            0,
+          side = h % 2 ? 1 : -1;
+        const next = path.cells[i + 1],
+          horizontal = next.c !== p.c,
+          bc = p.c + (horizontal ? 0 : side * 2),
+          br = p.r + (horizontal ? side * 2 : 0);
+        for (let dy = 0; dy < 2; dy++)
+          for (let dx = 0; dx < 3; dx++) {
+            const c = bc + dx - 1,
+              r = br + dy;
+            if (legal(c, r)) plan.add(c + "," + r);
+          }
+      }
+    for (const offset of [0, 4])
+      for (let dy = -1; dy <= 0; dy++)
+        for (let dx = 0; dx < 2; dx++) {
+          const c = (m.start?.c || 4) + offset + dx,
+            r = (m.start?.r || 7) + dy;
+          if (legal(c, r)) plan.add(c + "," + r);
+        }
+    heightPlans.set(m, plan);
+    return plan;
+  }
+  function highGround(m, c, r) {
+    return highGroundPlan(m).has(c + "," + r);
+  }
   const CASH_MULTIPLIER = 1.5;
   const TOWERS = [
     {
@@ -4969,7 +4971,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       activeAbility: false,
       passiveLevel: 6,
       abilityText:
-        "At maximum level, automatically locks a target every ten seconds. A 2.4-second charge ends in a lethal shot: normal enemies die, minibosses lose 50% maximum HP and bosses lose 25%.",
+        "At maximum level, automatically locks a target every ten seconds. A 2.4-second charge ends in a lethal shot: normal enemies die, minibosses are killed and bosses lose 60% maximum HP.",
       cooldown: 32,
       desc: "Huge range and strong armor penetration. No active ability. At maximum level, automatically charges Execution every ten seconds.",
     },
@@ -5082,7 +5084,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     variant: 0,
     price: 35,
     unlock: 50,
-    damage: 18,
+    damage: 22,
     rate: 1,
     range: 3,
     air: true,
@@ -5109,7 +5111,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       },
       {
         name: "Long Exposure",
-        note: "An 800 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
+        note: "A 300 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
       },
       {
         name: "Reflect",
@@ -5141,6 +5143,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   const RETIRED_TOWERS = Object.freeze({
     ...(EXTRA.retired || root.GridRetired || {}),
     "echo-forge": "tesla",
+    corsair: "flame",
     beacon: "chronologist",
     railgun: "sniper",
     "storm-relay": "tesla",
@@ -5798,7 +5801,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
-    corsair: 3,
+    mimic: 1,
     boxer: 2,
     mirror: 2,
     scout: 3,
@@ -6274,6 +6277,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.airstrikes = [];
       this.droneOrders = [];
       this.chasms = [];
+      this.electrocutions = [];
+      this.mimicFades = [];
       this.bearTraps = [];
       this.drilledGround = [];
       this.seed = seed >>> 0;
@@ -6404,6 +6409,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return clamp((this._accumulator || 0) / DT, 0, 1);
     }
     maxLevel(kind) {
+      if (typeof kind !== "string" && kind.mimic) return 1;
       return DEF[typeof kind === "string" ? kind : kind.kind].maxLevel || 6;
     }
     mirrorReflectUnlocked(owner) {
@@ -6412,6 +6418,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           t.kind === "mirror" &&
           t.owner === owner &&
           !t.mirrorPanel &&
+          !t.mimic &&
           t.level >= 3,
       );
     }
@@ -6425,7 +6432,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     abilities(id) {
       return this.towers.filter(
-        (t) => t.owner === id && this.abilityUnlocked(t),
+        (t) => !t.mimic && t.owner === id && this.abilityUnlocked(t),
       );
     }
     upgradeName(kind, level) {
@@ -6663,7 +6670,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (t.kind === "sniper" && next === 5)
         return "Stabilized Optics · Stronger precision fire. Execution unlocks at maximum level; no active ability.";
       if (t.kind === "sniper" && next === 6)
-        return "Execution · Automatically charges a lethal shot every 10s: kills normal enemies, 50% maximum HP against minibosses, 25% against bosses.";
+        return "Execution · Automatically charges a lethal shot every 10s: kills normal enemies, 100% maximum HP against minibosses, 60% against bosses.";
       if (t.kind === "freezer" && next >= 4)
         return [
           "Cryo Chamber · Direct hits have a 15% chance to encase enemies in ice.",
@@ -6812,6 +6819,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         ).length >= 3
       )
         return { ok: false, reason: "Economy limit: 3 per player." };
+      if (HIGH_TOWERS.has(def.id) && !highGround(m, c, r))
+        return {
+          ok: false,
+          reason: "High ground only. Choose a raised stone shelf.",
+        };
+      if (def.id === "mimic") {
+        if (this.towers.filter((t) => t.mimic && t.owner === id).length >= 2)
+          return { ok: false, reason: "Mimic limit: two per player." };
+        if (!this.mimicCandidates(c, r).length)
+          return {
+            ok: false,
+            reason:
+              "Place beside a tower. High-ground copies also need a stone shelf.",
+          };
+      }
       if (this.balance(id) < def.price)
         return {
           ok: false,
@@ -6854,6 +6876,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         priority: "first",
         lastHarvest: -1,
       };
+      if (check.kind === "mimic") {
+        const candidates = this.mimicCandidates(p.c, p.r),
+          source =
+            candidates[Math.floor(this.towerRandom(t) * candidates.length)];
+        t.kind = source.kind;
+        t.level = source.level;
+        t.mimic = true;
+        t.mimicSource = source.id;
+        t.mimicStart = this.elapsed;
+        t.mimicUntil = this.elapsed + 30;
+        t.mimicFormAt = this.time;
+        t.abilityReady = this.time + 0.6;
+        if (t.kind === "sniper" && t.level >= 6)
+          t.deadshotReadyAt = this.time + 1;
+      }
       this.towers.push(t);
       this.emit("build", { x: t.x, y: t.y, owner: id });
       return { ok: true, tower: t };
@@ -6862,7 +6899,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return !!t && (t.owner === id || this.shared);
     }
     canUpgrade(id, t) {
-      return !!this.players[id] && !!t;
+      return !!this.players[id] && !!t && !t.mimic;
     }
     upgradeCost(t) {
       if (DEF[t.kind].upgradeCosts)
@@ -6888,6 +6925,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     upgrade(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (!["build", "playing"].includes(this.phase))
         return { ok: false, reason: "The match has ended." };
+      if (t?.mimic)
+        return { ok: false, reason: "Temporary Mimics cannot be upgraded." };
       if (!this.canUpgrade(id, t))
         return { ok: false, reason: "Select a tower to upgrade." };
       if (t.level >= this.maxLevel(t))
@@ -6960,7 +6999,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         };
       if (t.kind === "mirror") {
         const level = clamp(t.level, 1, 3);
-        s.damage = t.mirrorPanel ? 0 : [0, 18, 80, 160][level];
+        s.damage = t.mirrorPanel ? 0 : [0, 22, 30, 160][level];
         s.rate = [0, 1, 0.1, 0.1][level];
         s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
         s.slow = 0.65;
@@ -7227,7 +7266,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           (e) =>
             this.visibleTo(e, s) &&
             !(t.kind === "reaper" && e.chasmPullUntil > this.time) &&
-            !(t.kind === "corsair" && e.krakenHoldUntil > this.time) &&
             dist(t, e) < s.range &&
             (t.kind !== "mortar" || dist(t, e) > CELL * 1.5),
         )
@@ -7970,9 +8008,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (this.time >= lock.fireAt) {
           const damage =
             e.kind === "boss"
-              ? e.maxHp * 0.25
+              ? e.maxHp * 0.6
               : e.miniboss || ENEMIES[e.kind].miniboss
-                ? e.maxHp * 0.5
+                ? e.maxHp
                 : e.hp + 1;
           this.hit(e, damage, t.owner, true, t, true);
           this.emit("deadshot", {
@@ -8631,7 +8669,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               e.kind === "boss" || e.miniboss || !!ENEMIES[e.kind].miniboss,
           });
         }
-        c.grabs = c.grabs.filter((g) => this.time < g.end + 0.4).slice(-12);
+        c.grabs = c.grabs.filter((g) => this.time < g.end + 1.1).slice(-12);
       }
       this.chasms = this.chasms.filter((c) => c.until > this.time);
     }
@@ -8834,11 +8872,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           d.trait === "oil")
       )
         return { ok: false, reason: "No target in this tower's range." };
-      if (
-        t.kind === "corsair" &&
-        this.towers.filter((q) => q.kraken?.until > this.time).length >= 6
-      )
-        return { ok: false, reason: "Kraken summon limit reached." };
       if (t.kind === "warden" && this.airstrikeFor(id))
         return {
           ok: false,
@@ -8880,18 +8913,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.reapSite = { lane: e.lane, progress: e.progress };
         t.lifeThreads = [];
         t.fireAt = t.reapCutAt + 0.35;
-      } else if (t.kind === "corsair") {
-        t.activeUntil = 0;
-        t.kraken = {
-          lane: e.lane,
-          progress: e.progress,
-          start: this.time,
-          until: this.time + 9,
-          slamAt: this.time + 1.6,
-          slams: 0,
-          grabs: [],
-          bursts: [],
-        };
       } else if (t.kind === "warden") {
         t.activeUntil = 0;
         this.airstrikes.push({
@@ -9092,7 +9113,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         for (let i = 0; i < (d.family === "burst" ? 3 : 1); i++)
           this.fireSpecial(t, boosted, targets);
       }
-      if (!["warden", "magician", "reaper", "corsair"].includes(t.kind))
+      if (!["warden", "magician", "reaper"].includes(t.kind))
         this.emit("signature", {
           x: t.x,
           y: t.y,
@@ -9108,34 +9129,58 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return { ok: true };
     }
     mirrorRoute(t, s = this.stats(t)) {
-      const chain = [t],
-        remaining = this.towers.filter(
-          (m) =>
-            m.kind === "mirror" &&
-            m.mirrorPanel &&
-            m.owner === t.owner &&
-            m.stunUntil <= this.time,
-        );
-      if (t.level >= 3) {
-        while (remaining.length && chain.length < 10) {
-          const from = chain.at(-1);
-          remaining.sort(
-            (a, b) =>
-              dist(a, from) - dist(b, from) ||
-              String(a.id).localeCompare(String(b.id)),
-          );
-          if (dist(from, remaining[0]) > CELL * 6) break;
-          chain.push(remaining.shift());
-        }
+      this._mirrorPlans ??= new Map();
+      const mirrors =
+          t.level >= 3
+            ? this.towers.filter(
+                (m) =>
+                  m !== t &&
+                  m.kind === "mirror" &&
+                  m.owner === t.owner &&
+                  m.stunUntil <= this.time,
+              )
+            : [],
+        key =
+          t.id +
+          ":" +
+          mirrors.map((m) => m.id + ":" + m.c + "," + m.r).join(";");
+      let ids = this._mirrorPlans.get(key);
+      if (!ids) {
+        const points = [t, ...mirrors],
+          visited = new Set([t.id]),
+          walk = [t];
+        const visit = (from) => {
+          const next = points
+            .filter((m) => !visited.has(m.id) && dist(from, m) <= CELL * 6)
+            .sort(
+              (a, b) =>
+                dist(a, from) - dist(b, from) ||
+                String(a.id).localeCompare(String(b.id)),
+            );
+          for (const m of next) {
+            if (visited.has(m.id)) continue;
+            visited.add(m.id);
+            walk.push(m);
+            visit(m);
+            walk.push(from);
+          }
+        };
+        visit(t);
+        const first = new Set();
+        let last = 0;
+        walk.forEach((m, i) => {
+          if (!first.has(m.id)) {
+            first.add(m.id);
+            last = i;
+          }
+        });
+        ids = walk.slice(1, last + 1).map((m) => m.id);
+        if (this._mirrorPlans.size > 64) this._mirrorPlans.clear();
+        this._mirrorPlans.set(key, ids);
       }
-      // Use the longest reachable prefix that can see a target. Distant or
-      // disconnected mirrors never grant damage or unlimited enemy range.
-      for (let i = chain.length - 1; i >= 0; i--) {
-        const e = this.targets({ ...t, x: chain[i].x, y: chain[i].y }, s)[0];
-        if (e)
-          return { nodes: chain.slice(1, i + 1).map((m) => m.id), target: e };
-      }
-      return null;
+      const end = this.towers.find((m) => m.id === ids.at(-1)) || t,
+        e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
+      return e ? { nodes: ids, target: e } : null;
     }
     fireMirror(t) {
       if (
@@ -9166,7 +9211,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         hitAt: this.time + warmup,
         pulseAt: this.time + warmup,
         until: this.time + warmup + 8,
-        damage: s.damage * (1 + route.nodes.length),
+        damage:
+          s.damage *
+          (1 + new Set(route.nodes.filter((id) => id !== t.id)).size),
+        network: this.towers
+          .filter((m) => m.kind === "mirror" && m.owner === t.owner)
+          .map((m) => m.id + ":" + Number(m.stunUntil > this.time))
+          .join(","),
       };
       t.fireAt = this.time;
     }
@@ -9185,6 +9236,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
         return;
       }
+      const network = this.towers
+        .filter((m) => m.kind === "mirror" && m.owner === t.owner)
+        .map((m) => m.id + ":" + Number(m.stunUntil > this.time))
+        .join(",");
+      if (beam.network !== network) {
+        const route = this.mirrorRoute(t);
+        if (route) {
+          beam.nodes = route.nodes;
+          beam.target = route.target.id;
+          beam.start = this.time;
+          beam.hitAt = this.time + 0.12 + route.nodes.length * 0.34;
+          beam.pulseAt = beam.hitAt;
+          beam.until = beam.hitAt + 8;
+          beam.network = network;
+        }
+      }
       const s = this.stats(t),
         nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
         path = [t, ...nodes];
@@ -9194,7 +9261,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         nodes.some(
           (m, i) =>
             !m ||
-            !m.mirrorPanel ||
+            m.kind !== "mirror" ||
             m.owner !== t.owner ||
             m.stunUntil > this.time ||
             dist(path[i], m) > CELL * 6,
@@ -9237,7 +9304,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           m.mirrorLitUntil = this.time + 0.1;
       }
       if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-      beam.damage = s.damage * (1 + nodes.length);
+      beam.damage =
+        s.damage * (1 + new Set(beam.nodes.filter((id) => id !== t.id)).size);
       if (this.time >= beam.hitAt) {
         t.mirrorHeat = (t.mirrorHeat || 0) + dt;
         if (this.time + 1e-9 >= beam.pulseAt) {
@@ -9259,7 +9327,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     fire(t) {
       if (t.disabledUntil > this.time) return;
       if (t.kind === "boxer") return this.fireBoxer(t);
-      if (t.kind === "corsair") return this.fireCorsair(t);
+
       if (t.kind === "drone") return this.fireDrone(t);
       if (t.kind === "mirror") return this.fireMirror(t);
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
@@ -9333,7 +9401,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     ability(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (this.phase !== "playing")
         return { ok: false, reason: "Abilities are used during a wave." };
-      if (this.droneOrderFor(id)) return this.deployDrones(id);
+      if (this.droneOrderFor(id) && !t?.mimic) return this.deployDrones(id);
       if (!this.canControl(id, t))
         return { ok: false, reason: "Select one of your towers." };
       if (t.drillJourney)
@@ -9371,12 +9439,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.disabledUntil = this.time + 10;
         t.activeUntil = 0;
         t.fireAt = t.disabledUntil;
-        for (const e of this.targets(t, { ...s, range: s.range * 1.25 }))
+        for (const e of this.targets(t, { ...s, range: s.range * 1.25 })) {
           this.hit(e, s.damage * 22, t.owner, true, t);
+          this.recordDischarge(e, e.dead);
+        }
         this.emit("ability", { x: t.x, y: t.y, kind: t.kind });
         return { ok: true };
       }
-      if (t.kind === "corsair") return this.signatureAbility(id, t);
+
       if (t.kind === "farm" && t.lastHarvest === this.wave)
         return { ok: false, reason: "Already harvested this wave." };
       if (DEF[t.kind].trait) return this.signatureAbility(id, t);
@@ -9862,6 +9932,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase)) return;
       this.time += dt;
+      this.electrocutions = this.electrocutions.filter(
+        (e) => e.until > this.time,
+      );
+      this.mimicFades = this.mimicFades.filter((e) => e.until > this.time);
       this.drilledGround = this.drilledGround.filter(
         (p) => p.until > this.time,
       );
@@ -9934,7 +10008,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "mirror") this.updateMirror(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
-        if (t.kind === "corsair") this.updateCorsair(t, dt);
+        if (t.mimic) {
+          this.updateMimic(t);
+          if (!this.towers.includes(t)) continue;
+        }
 
         if (t.kind === "ranger" && t.stunUntil <= this.time)
           this.updateRanger(t);
@@ -10227,12 +10304,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             SPECIALISTS.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
-                t.mirrorBeam.nodes.length <= 9 &&
-                new Set(t.mirrorBeam.nodes).size ===
-                  t.mirrorBeam.nodes.length &&
-                t.mirrorBeam.nodes.every(
-                  (id) => typeof id === "string" && id !== t.id,
-                ) &&
+                t.mirrorBeam.nodes.length <= 23 &&
+                t.mirrorBeam.nodes.every((id) => typeof id === "string") &&
                 ["start", "hitAt", "until", "pulseAt", "damage"].every((key) =>
                   Number.isFinite(t.mirrorBeam[key]),
                 ) &&
@@ -10310,6 +10383,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               (t) =>
                 t && Number.isFinite(t.until) && Number.isFinite(t.progress),
             ))) ||
+        (d.electrocutions !== undefined &&
+          (!Array.isArray(d.electrocutions) ||
+            d.electrocutions.length > 125 ||
+            !d.electrocutions.every(
+              (e) =>
+                e &&
+                Number.isFinite(e.until) &&
+                Number.isFinite(e.start) &&
+                e.actor &&
+                ENEMIES[e.actor.kind],
+            ))) ||
+        (d.mimicFades !== undefined &&
+          (!Array.isArray(d.mimicFades) ||
+            d.mimicFades.length > 16 ||
+            !d.mimicFades.every(
+              (e) => e && DEF[e.kind] && Number.isFinite(e.until),
+            ))) ||
         !Array.isArray(d.queue) ||
         !Number.isFinite(d.time) ||
         !Number.isFinite(d.cash) ||
@@ -10362,6 +10452,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           t.droneReady = Array(g.droneCount(t)).fill(t.droneMission.homeAt + 3);
           delete t.droneMission;
         }
+        delete t.kraken;
+        delete t.tridentFlight;
+        delete t.tridentRecoverAt;
+        delete t.waterStrike;
+        delete t.waterSpraying;
         delete t.echoGate;
         delete t.echoRecords;
         delete t.echoScanAt;
@@ -10501,6 +10596,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
   }
   const api = {
+    HIGH_TOWERS,
+    highGround,
+    highGroundPlan,
     CASH_MULTIPLIER,
     CELL,
     DT,
@@ -11205,7 +11303,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           box(g, -3, 12, 6, 5, "#e7bf76", 1);
         }
       }
-    } else if (["corsair", "boxer"].includes(d.id)) {
+    } else if (["mimic", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "reaper") {
       root.GridSpecialArt.reaper(g, d, level, angle, time, state);
@@ -12936,213 +13034,120 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       2,
     );
     if (d.id === "boxer") {
-      // Pneumatic boxing machine: a steel receiver, optical visor and detached gauntlets.
-      const metal = g.createLinearGradient(-18, -22, 20, 20);
-      metal.addColorStop(0, "#adb9b7");
-      metal.addColorStop(0.4, "#526a75");
-      metal.addColorStop(1, "#243c4b");
+      if (Math.cos(a) < -0.3) g.scale(-1, 1);
+      const age = time - (t?.punchAt ?? -10),
+        p =
+          !(t?.flurryUntil > time) && age >= 0 && age < 0.23
+            ? Math.sin((age / 0.23) * Math.PI)
+            : 0,
+        hand = (t?.boxerHand || 0) % 2 ? 1 : -1;
       for (const side of [-1, 1]) {
-        box(g, side * 16 - 5, -9, 10, 25, "#273d48", 3);
-        line(
-          g,
-          [
-            [side * 16, -7],
-            [side * 16, 13],
-          ],
-          "#8ca4a6",
-          2,
-        );
-        disk(g, side * 16, 14, 3, "#bdba9c");
+        box(g, side * 9 - 4, 7, 8, 15, "#253d4b", 2);
+        box(g, side * 10 - 6, 18, 12, 5, "#c5c2ac", 2);
       }
-      box(g, -15, -20, 30, 32, metal, 5);
-      box(g, -11, -16, 22, 9, "#152d3a", 3);
-      box(g, -8, -13, 16, 3, l >= 5 ? "#ffcfa0" : "#a3e8df", 1);
-      box(g, -9, -3, 18, 13, "#803f4b", 3);
-      for (let i = 0; i < 3; i++) box(g, -6, -1 + i * 3, 12, 1, "#d29886", 0);
-      disk(g, 0, 6, 3, "#eadba8");
+      const shirt = g.createLinearGradient(-13, -12, 12, 15);
+      shirt.addColorStop(0, l >= 4 ? "#752f37" : "#a64e4d");
+      shirt.addColorStop(1, "#542c38");
+      box(g, -13, -11, 26, 27, shirt, 5);
       for (const side of [-1, 1]) {
-        const flurry =
-          t?.flurryLeft > 0 || time - (t?.flurryStarted ?? -10) < 0.8;
-        const age = time - (t?.punchAt ?? -10),
-          ext =
-            !flurry && age >= 0 && age < 0.23
-              ? Math.sin((age / 0.23) * Math.PI) * 14
-              : 0;
-        const x = side * 23 + Math.cos(a) * ext,
-          y = -5 + Math.sin(a) * ext;
-        if (!flurry)
+        const ext = side === hand ? p * 18 : 0;
+        if (!(t?.flurryUntil > time))
           line(
             g,
             [
-              [side * 16, -2],
-              [side * 22, -5],
-              [x, y],
+              [side * 12, 0],
+              [side * 19, -7 - ext * 0.35],
+              [side * 14, -14 - ext],
             ],
-            "#8b9fa3",
-            4,
+            "#c5a187",
+            7,
           );
-        fist(g, x, y, a, 0.75);
-      }
-      if (l >= 4) {
-        box(g, -17, 10, 34, 6, "#c6b480", 2);
-        box(g, -5, 10, 10, 7, "#e8d7a0", 1);
-      }
-    } else {
-      // Upright captain, pressure cylinders, braided hose, brass nozzle and worn coat.
-      for (const side of [-1, 1]) {
-        box(g, side * 11 - 5, 10, 10, 13, "#263a43", 3);
-        box(g, side * 12 - 6, 19, 12, 5, "#7b7054", 2);
-      }
-      box(g, -24, -17, 12, 31, "#2b4f60", 5);
-      box(g, -22, -15, 8, 24, "#62b9c8", 3);
-      line(
-        g,
-        [
-          [-20, -12],
-          [-20, 5],
-        ],
-        "#c9f0e6",
-        1,
-      );
-      box(g, -25, -10, 14, 3, "#a8ab91", 1);
-      box(g, -25, 5, 14, 3, "#a8ab91", 1);
-      const coat = g.createLinearGradient(-15, -17, 14, 18);
-      coat.addColorStop(0, "#567783");
-      coat.addColorStop(0.45, "#27475a");
-      coat.addColorStop(1, "#182f42");
-      g.fillStyle = coat;
-      g.beginPath();
-      g.moveTo(-13, -15);
-      g.lineTo(12, -15);
-      g.quadraticCurveTo(14, 6, 19, 19);
-      g.lineTo(3, 16);
-      g.lineTo(0, 8);
-      g.lineTo(-3, 18);
-      g.lineTo(-18, 19);
-      g.closePath();
-      g.fill();
-      line(
-        g,
-        [
-          [-10, -11],
-          [-6, 5],
-          [0, 8],
-          [7, -10],
-        ],
-        "#d5be88",
-        2,
-      );
-      box(g, -12, 6, 24, 5, "#6d513f", 1);
-      box(g, -3, 5, 6, 7, "#dab86c", 1);
-      for (const side of [-1, 1]) {
-        disk(g, side * 13, -11, 4, "#c2af85");
-        for (let i = 0; i < 3; i++)
-          box(g, side * 12 - 2, -14 + i * 3, 4, 1, "#e1ce96", 0);
-      }
-      disk(g, 0, -19, 8, "#c9ad8c");
-      g.fillStyle = "#5c4b3d";
-      g.beginPath();
-      g.moveTo(-6, -17);
-      g.lineTo(0, -7);
-      g.lineTo(6, -17);
-      g.fill();
-      line(
-        g,
-        [
-          [-5, -19],
-          [-2, -19],
-        ],
-        "#27343c",
-        1,
-      );
-      line(
-        g,
-        [
-          [2, -19],
-          [5, -19],
-        ],
-        "#27343c",
-        1,
-      );
-      g.fillStyle = "#263e50";
-      g.beginPath();
-      g.moveTo(-17, -25);
-      g.quadraticCurveTo(-8, -33, 0, -28);
-      g.quadraticCurveTo(10, -34, 18, -25);
-      g.lineTo(0, -21);
-      g.closePath();
-      g.fill();
-      line(
-        g,
-        [
-          [-16, -25],
-          [0, -22],
-          [17, -25],
-        ],
-        "#d6bc80",
-        2,
-      );
-      disk(g, 0, -26, 2, "#b9ded0");
-      line(
-        g,
-        [
-          [-19, 14],
-          [-10, 18],
-          [10, 7],
-          [15, -5],
-        ],
-        "#243847",
-        5,
-      );
-      line(
-        g,
-        [
-          [-19, 14],
-          [-10, 18],
-          [10, 7],
-          [15, -5],
-        ],
-        "#8daca8",
-        2,
-      );
-      const attacking =
-        t?.waterWeapon !== "water" && time - (t?.weaponAt ?? -10) < 0.35;
-      const swing = attacking
-        ? Math.sin(((time - t.weaponAt) / 0.35) * Math.PI) * 0.7
-        : 0;
-      if (l >= 4 && !(t?.tridentRecoverAt > time))
-        trident(g, 15, -3, a + swing, 0.65);
-      else cutlass(g, 15, 0, a + swing, 0.65);
-      g.save();
-      g.translate(-6, -5);
-      g.rotate(a + Math.PI / 2);
-      line(
-        g,
-        [
-          [0, 8],
-          [0, -21],
-        ],
-        "#aebebb",
-        7,
-      );
-      box(g, -6, -22, 12, 6, "#d7c58b", 2);
-      box(g, -3, -25, 6, 4, "#86d8e1", 1);
-      box(g, -8, -7, 16, 4, "#345368", 1);
-      g.restore();
-      if (l >= 5) {
+        if (!(t?.flurryUntil > time))
+          line(
+            g,
+            [
+              [side * 18, -8 - ext * 0.35],
+              [side * 14, -13 - ext],
+            ],
+            "#f1d1b0",
+            3,
+          );
+        box(
+          g,
+          side * 14 - 7,
+          -23 - ext,
+          14,
+          14,
+          l >= 4 ? "#bd7370" : "#d2746b",
+          5,
+        );
         line(
           g,
           [
-            [-11, -10],
-            [-6, -5],
-            [0, -8],
-            [6, -5],
-            [11, -10],
+            [side * 14 - 4, -21 - ext],
+            [side * 14 + 4, -21 - ext],
           ],
-          "#e2c989",
+          "#efd2b8",
           2,
         );
       }
+      disk(g, 0, -13, 9, "#caab8f");
+      box(g, -10, -20, 20, 8, l >= 3 ? "#303f50" : "#793943", 3);
+      box(g, -10, -17, 4, 12, "#a45a58", 2);
+      box(g, 6, -17, 4, 12, "#a45a58", 2);
+      line(
+        g,
+        [
+          [-5, -13],
+          [-1, -13],
+        ],
+        "#273d43",
+        1.4,
+      );
+      line(
+        g,
+        [
+          [2, -13],
+          [5, -13],
+        ],
+        "#273d43",
+        1.4,
+      );
+      line(
+        g,
+        [
+          [-4, -7],
+          [4, -7],
+        ],
+        "#ece4cd",
+        2,
+      );
+      if (l >= 5) {
+        box(g, -10, 5, 20, 5, "#d6ba7a", 1);
+        disk(g, 0, 8, 4, "#f2dfae");
+      }
+    } else if (d.id === "mimic") {
+      const mist = g.createRadialGradient(0, 0, 3, 0, 0, 25);
+      mist.addColorStop(0, "#f3f6f5");
+      mist.addColorStop(1, "#829597");
+      g.fillStyle = mist;
+      g.beginPath();
+      g.moveTo(-19, 15);
+      g.bezierCurveTo(-27, -4, -13, -24, 2, -20);
+      g.bezierCurveTo(22, -27, 29, 1, 18, 17);
+      g.quadraticCurveTo(1, 10, -19, 15);
+      g.fill();
+      disk(g, -7, -5, 3, "#3c535b");
+      disk(g, 7, -5, 3, "#3c535b");
+      line(
+        g,
+        [
+          [-6, 5],
+          [6, 5],
+        ],
+        "#536970",
+        2,
+      );
     }
     g.restore();
   }
@@ -13342,7 +13347,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   function hand(g, x, y, f, side = 1, heavy = false) {
     const lift =
         Math.sin((Math.min(1, f / 0.25) * Math.PI) / 2) * (heavy ? 12 : 44),
-      sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 65;
+      sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 44;
     g.save();
     g.translate(x + side * 14, y - lift + sink);
     g.scale(side, 1);
@@ -13441,10 +13446,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.restore();
   }
   function undeadHands(g, x, y, f, heavy = false, low = false) {
+    const fade = 1 - clamp((f - 0.72) / 0.65, 0, 1);
+    if (fade <= 0) return;
     for (const side of [-1, 1]) {
       g.save();
+      g.globalAlpha *= fade;
       const reach = Math.min(1, f * 5),
-        sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 65;
+        sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 20;
       line(
         g,
         [
@@ -13466,121 +13474,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         5,
       );
       hand(g, x, y, f, side, heavy);
+      if (f > 0.72) {
+        const fog = g.createRadialGradient(x, y, 4, x, y, 48);
+        fog.addColorStop(0, "#071620aa");
+        fog.addColorStop(1, "#07162000");
+        g.globalAlpha *= clamp((f - 0.72) * 2, 0, 1);
+        g.fillStyle = fog;
+        g.fillRect(x - 50, y - 35, 100, 85);
+      }
       g.restore();
     }
   }
   // Curved tapered tentacle mesh; suckers follow the actual curved underside.
-  function tentacle(g, x, y, height, lean, time, low = false, width = 18) {
-    const pts = [],
-      n = 44;
-    for (let i = 0; i <= n; i++) {
-      const u = i / n;
-      let px = x + lean * u + Math.sin(u * Math.PI) * 30,
-        py = y - height * u;
-      if (u > 0.72) {
-        const v = (u - 0.72) / 0.28,
-          theta = v * Math.PI * 1.65,
-          baseX = x + lean * 0.72 + Math.sin(0.72 * Math.PI) * 30,
-          baseY = y - height * 0.72,
-          r = height * 0.18;
-        px = baseX + (1 - Math.cos(theta)) * r;
-        py = baseY - Math.sin(theta) * r - v * height * 0.12;
-      }
-      pts.push({ x: px, y: py, w: width * Math.pow(1 - u, 0.7) + 0.8 });
-    }
-    const normals = pts.map((p, i) => {
-      const prev = pts[Math.max(0, i - 1)],
-        next = pts[Math.min(n, i + 1)],
-        len = Math.hypot(next.x - prev.x, next.y - prev.y) || 1;
-      return { x: -(next.y - prev.y) / len, y: (next.x - prev.x) / len };
-    });
-    const skin = g.createLinearGradient(
-      x - width,
-      y,
-      x + width + lean,
-      y - height,
-    );
-    skin.addColorStop(0, "#3b1123");
-    skin.addColorStop(0.3, "#8c203e");
-    skin.addColorStop(0.55, "#d24d62");
-    skin.addColorStop(0.75, "#992a43");
-    skin.addColorStop(1, "#56172d");
-    g.fillStyle = skin;
-    g.strokeStyle = "#4e1b2e";
-    g.lineWidth = 1.5;
-    g.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const p = pts[i],
-        v = normals[i];
-      i
-        ? g.lineTo(p.x + v.x * p.w, p.y + v.y * p.w)
-        : g.moveTo(p.x + v.x * p.w, p.y + v.y * p.w);
-    }
-    for (let i = n; i >= 0; i--) {
-      const p = pts[i],
-        v = normals[i];
-      g.lineTo(p.x - v.x * p.w, p.y - v.y * p.w);
-    }
-    g.closePath();
-    g.fill();
-    g.stroke();
-    if (!low) {
-      line(
-        g,
-        pts
-          .slice(1, -2)
-          .map((p, i) => [
-            p.x + normals[i + 1].x * p.w * 0.7,
-            p.y + normals[i + 1].y * p.w * 0.7,
-          ]),
-        "#ed7a813d",
-        2,
-      );
-    }
-    for (let i = 2; i < n - 2; i += low ? 4 : 2) {
-      const p = pts[i],
-        v = normals[i];
-      for (const side of [-1, 1]) {
-        const xx = p.x + v.x * p.w * 0.42 * side,
-          yy = p.y + v.y * p.w * 0.42 * side,
-          r = Math.max(1.1, p.w * 0.24);
-        disk(g, xx, yy, r + 1, "#681d37");
-        disk(g, xx, yy, r, "#ec979d");
-        disk(g, xx + 0.3, yy + 0.4, r * 0.53, "#7a2d43");
-      }
-    }
-  }
-  function spray(g, t, game, low) {
-    if (!t.waterSpraying || t.stunUntil > game.time) return;
-    const r = t.waterReach || game.stats(t).range;
-    g.save();
-    g.translate(t.x, t.y);
-    g.rotate(t.angle);
-    g.lineCap = "round";
-    for (let j = 0; j < (low ? 3 : 5); j++) {
-      const points = [];
-      for (let i = 0; i < 10; i++) {
-        const x = 20 + ((r - 20) * i) / 9;
-        points.push([
-          x,
-          Math.sin(i * 1.8 - game.time * 25 + j) * (0.8 + i * 0.25) +
-            (j - 2) * i * 0.6,
-        ]);
-      }
-      line(g, points, j === 2 ? "#e0fbf1cc" : "#72cddd88", j === 2 ? 3 : 1.5);
-    }
-    for (let i = 0; i < (low ? 7 : 18); i++) {
-      const f = (game.time * 2 + i * 0.117) % 1,
-        x = 22 + f * (r - 22);
-      disk(g, x, Math.sin(i * 8) * f * 10, (1 - f) * 1.7 + 0.5, "#b6f0edbb");
-    }
-    g.restore();
-  }
   function draw(g, game, low = false) {
     for (const t of game.towers) {
       const time = game.time;
       if (t.kind === "boxer") {
-        const flurry = time - (t.flurryStarted ?? -10) < 0.8;
+        const flurry = time < (t.flurryUntil ?? -10);
         const e = game.enemies.find((e) => e.id === t.punchTarget && !e.dead);
         if (e && flurry) {
           g.save();
@@ -13685,171 +13595,185 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         );
         g.restore();
       }
-      if (t.kind !== "corsair") continue;
-      spray(g, t, game, low);
-      const age = time - (t.weaponAt ?? -10);
-      if (
-        (t.waterWeapon === "cutlass" || t.waterWeapon === "trident") &&
-        age >= 0 &&
-        age < 0.34
-      ) {
-        const f = age / 0.34,
-          r = t.waterWeapon === "trident" ? C * 2.1 : C * 1.35;
+    }
+    aftermath(g, game, low);
+  }
+  const ghosts = new WeakMap();
+  function ghostImage(actor, game) {
+    let image = ghosts.get(actor);
+    if (image) return image;
+    image = document.createElement("canvas");
+    image.width = image.height = 224;
+    const c = image.getContext("2d");
+    c.filter = "brightness(0)";
+    const art = root.GridArt.create(c);
+    art.enemy(
+      {
+        ...actor,
+        x: 112,
+        y: 112,
+        px: 112,
+        py: 112,
+        electroUntil: 0,
+        hitAt: -100,
+        warnUntil: 0,
+        attackWarnUntil: 0,
+        skillWarnUntil: 0,
+        chasmPullUntil: 0,
+        iceCubeUntil: 0,
+        rangerMarkUntil: 0,
+        burnUntil: 0,
+      },
+      game,
+      1,
+      true,
+    );
+    ghosts.set(actor, image);
+    return image;
+  }
+  function aftermath(g, game, low) {
+    for (const e of game.electrocutions || []) {
+      const age = game.time - e.start,
+        ash = e.lethal ? clamp((age - 1.4) / 1.2, 0, 1) : 0,
+        scale = e.actor.kind === "boss" ? 1.7 : e.actor.air ? 1.15 : 1;
+      g.save();
+      g.translate(
+        e.x + (ash ? 0 : Math.sin(game.time * 93 + e.id) * 4),
+        e.y + (ash ? 0 : Math.cos(game.time * 117 + e.id) * 3),
+      );
+      if (!ash || ash < 0.25) {
         g.save();
-        g.translate(t.x, t.y);
-        g.rotate(t.angle);
-        g.globalAlpha = Math.sin(f * Math.PI) * 0.9;
-        if (t.waterWeapon === "trident")
+        g.globalAlpha = 1 - ash * 4;
+        g.drawImage(ghostImage(e.actor, game), -112, -112);
+        g.scale(scale, scale);
+        g.strokeStyle = "#f2fbf6";
+        g.lineWidth = 2;
+        g.lineCap = "round";
+        disk(g, 0, -13, 5, "#e6f8f8");
+        disk(g, -2, -14, 1.5, "#102230");
+        disk(g, 2, -14, 1.5, "#102230");
+        line(
+          g,
+          [
+            [0, -8],
+            [0, 9],
+          ],
+          "#e8f7f5",
+          2,
+        );
+        for (let i = 0; i < 4; i++)
           line(
             g,
             [
-              [20, -3],
-              [20 + r * Math.sin(f * Math.PI), 0],
+              [-6, -6 + i * 3],
+              [0, -3 + i * 3],
+              [6, -6 + i * 3],
             ],
-            "#d7e8d1",
+            "#e9f7fa",
+            1.4,
+          );
+        for (const side of [-1, 1]) {
+          line(
+            g,
+            [
+              [side * 4, -5],
+              [side * 11, 2],
+              [side * 14, 7],
+            ],
+            "#f2ffff",
             2,
           );
-        else {
-          g.strokeStyle = "#dde8d6";
-          g.lineWidth = 3;
-          g.beginPath();
-          g.arc(0, 0, r, -0.9 + f * 0.6, 0.6 + f * 0.6);
-          g.stroke();
-          g.lineWidth = 1;
-          g.strokeStyle = "#fff9e6";
-          g.stroke();
+          line(
+            g,
+            [
+              [0, 8],
+              [side * 7, 14],
+              [side * 9, 22],
+            ],
+            "#e9f9fc",
+            2,
+          );
+        }
+        for (let i = 0; i < (low ? 4 : 8); i++) {
+          const a = (i * TAU) / (low ? 4 : 8) + game.time * 0.2,
+            pts = [];
+          for (let k = 0; k < 5; k++) {
+            const r = 13 + k * 6,
+              aa = a + Math.sin(k * 7 + e.id + game.time * 24) * 0.12;
+            pts.push([Math.cos(aa) * r, Math.sin(aa) * r]);
+          }
+          line(g, pts, "#9de6ff", 1.5);
         }
         g.restore();
       }
-      const flight = t.tridentFlight;
-      if (flight) {
-        let x = flight.x,
-          y = flight.y,
-          angle = flight.angle;
-        const f = clamp(
-          (time - flight.start) / (flight.hitAt - flight.start),
-          0,
-          1,
-        );
-        if (time < flight.hitAt) {
-          x = flight.fromX + (flight.x - flight.fromX) * f;
-          y =
-            flight.fromY +
-            (flight.y - flight.fromY) * f -
-            Math.sin(f * Math.PI) * 20;
-        } else if (time > flight.returnAt) {
-          const back = clamp(
-            (time - flight.returnAt) / (flight.until - flight.returnAt),
-            0,
-            1,
-          );
-          x = flight.x + (t.x - flight.x) * back;
-          y =
-            flight.y + (t.y - flight.y) * back - Math.sin(back * Math.PI) * 22;
-          angle = Math.atan2(t.y - flight.y, t.x - flight.x);
-        }
-        trident(g, x, y, angle, 0.8);
-      }
-      const k = t.kraken;
-      if (!k || k.until <= time) continue;
-      const p = root.GridDefense.position(game.arena, k.lane, k.progress),
-        rise = clamp((time - k.start) / 0.85, 0, 1);
-      g.save();
-      g.fillStyle = "#341e2c44";
-      g.beginPath();
-      g.ellipse(p.x, p.y, C * 3.1, C * 0.8, 0, 0, TAU);
-      g.fill();
-      g.restore();
-      const before = clamp((k.slamAt - time) / 1.3, 0, 1),
-        impactAge = k.slamPoint ? time - k.slamPoint.time : 10;
-      for (const side of [-1, 1]) {
-        const slam = impactAge >= 0 && impactAge < 0.55,
-          height = slam
-            ? 22 + Math.pow(impactAge / 0.55, 2) * 20
-            : (k.slamAt - time < 0.22
-                ? 24 +
-                  130 * Math.pow(Math.max(0, (k.slamAt - time) / 0.22), 0.45)
-                : 95 + Math.sin(before * Math.PI) * 65) * rise;
-        tentacle(
-          g,
-          p.x + side * 95,
-          p.y + 25,
-          height,
-          side * (slam ? -70 : -25),
-          time,
-          low,
-          slam ? 24 : 21,
-        );
-      }
-      if (k.slamPoint) {
-        const q = k.slamPoint,
-          age = time - q.time;
-        if (age < 1.4) {
-          const f = age / 1.4;
-          g.save();
-          g.globalAlpha = 1 - f;
-          for (let i = 0; i < 8; i++) {
-            const a = (i * TAU) / 8;
-            line(
-              g,
-              [
-                [q.x, q.y],
-                [q.x + Math.cos(a) * 25, q.y + Math.sin(a) * 15],
-                [q.x + Math.cos(a + 0.16) * 65, q.y + Math.sin(a + 0.16) * 35],
-              ],
-              "#352c2d",
-              3,
-            );
-            if (!low)
-              disk(
-                g,
-                q.x + Math.cos(a) * (20 + f * 70),
-                q.y + Math.sin(a) * (10 + f * 40) - Math.sin(f * Math.PI) * 25,
-                3 * (1 - f),
-                "#a5967a",
-              );
-          }
-          g.restore();
-        }
-      }
-      for (const grab of k.grabs) {
-        if (grab.done) continue;
-        const f = clamp((time - grab.start) / (grab.end - grab.start), 0, 1),
-          up =
-            Math.sin((Math.min(1, f / 0.3) * Math.PI) / 2) *
-            (grab.heavy ? 12 : 44),
-          shake = f > 0.3 ? Math.sin(time * 38) * 3 : 0;
-        for (const side of [-1, 1])
-          tentacle(
-            g,
-            grab.x + side * 28,
-            grab.y + 16,
-            up + 14,
-            side * -22 + shake,
-            time,
-            low,
-            grab.heavy ? 10 : 8,
-          );
-      }
-      for (const b of k.bursts) {
-        const age = time - b.time;
-        if (age < 0 || age > 0.7) continue;
-        const f = age / 0.7;
+      if (e.lethal && age > 1.25) {
         g.save();
-        g.globalAlpha = 1 - f;
-        for (let i = 0; i < (low ? 5 : 13); i++) {
-          const a = i * 2.4,
-            r = 8 + f * (20 + (i % 4) * 8);
+        g.globalAlpha = (1 - ash) * 0.85;
+        for (let i = 0; i < (low ? 16 : 34); i++) {
+          const a = i * 2.399,
+            drift = Math.sin(i * 6) * ash * 30,
+            x = Math.cos(a) * (12 + (i % 4) * 5) * (1 - ash * 0.4) + drift,
+            y = -12 + Math.sin(a) * 24 * (1 - ash) + ash * ash * 32;
           disk(
             g,
-            b.x + Math.cos(a) * r,
-            b.y - 20 + Math.sin(a) * r + f * f * 20,
-            (1 - f) * (2 + (i % 3)),
-            b.heavy ? "#dc8d9c" : "#a82f4c",
+            x,
+            y,
+            (1 - ash * 0.6) * (1 + (i % 3) * 0.35),
+            i % 3 ? "#5b6060" : "#b1b4aa",
           );
         }
         g.restore();
       }
+      g.restore();
+    }
+    for (const t of game.towers)
+      if (t.mimic) {
+        const left = Math.max(0, t.mimicUntil - game.elapsed);
+        g.save();
+        box(g, t.x - 17, t.y + 28, 34, 3, "#31474d", 1);
+        box(g, t.x - 17, t.y + 28, (34 * left) / 30, 3, "#dce4e3", 1);
+        g.fillStyle = "#dce5e3";
+        g.textAlign = "center";
+        g.font = "9px monospace";
+        g.fillText(Math.ceil(left) + "s", t.x, t.y + 42);
+        g.restore();
+        if (t.mimicMissile) {
+          const m = t.mimicMissile,
+            f = clamp((game.time - m.start) / (m.at - m.start), 0, 1);
+          line(
+            g,
+            [
+              [m.x, m.y - 180 * (1 - f)],
+              [m.x, m.y - 180 * (1 - f) - 18],
+            ],
+            "#e9eeec",
+            4,
+          );
+        }
+      }
+    for (const f of game.mimicFades || []) {
+      const age = clamp((game.time - f.start) / (f.until - f.start), 0, 1);
+      g.save();
+      g.translate(f.x, f.y);
+      g.globalAlpha = 1 - age;
+      for (let i = 0; i < (low ? 10 : 24); i++) {
+        const a = i * 2.4,
+          r = 5 + age * (18 + (i % 5) * 7);
+        g.save();
+        g.translate(Math.cos(a) * r, Math.sin(a) * r - age * 25);
+        g.rotate(age * 3 + i);
+        box(
+          g,
+          -2,
+          -4,
+          4 * (1 - age * 0.6),
+          8 * (1 - age * 0.6),
+          i % 3 ? "#d8dfdc" : "#859b9c",
+          1,
+        );
+        g.restore();
+      }
+      g.restore();
     }
   }
   function reaping(g, game, low = false) {
@@ -13931,6 +13855,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     } = root.GridDefense,
     A = root.GridAssets,
     TAU = Math.PI * 2;
+  const cliffLayers = new WeakMap();
   function round(g, x, y, w, h, r = 5) {
     g.beginPath();
     g.roundRect(x, y, w, h, r);
@@ -15226,6 +15151,39 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       function decor(game, visible = () => true) {
         const m = game.arena;
+        let cliffs = cliffLayers.get(m);
+        if (!cliffs) {
+          cliffs = document.createElement("canvas");
+          cliffs.width = m.w;
+          cliffs.height = m.h;
+          const c = cliffs.getContext("2d"),
+            plan = root.GridDefense.highGroundPlan(m);
+          for (const key of plan) {
+            const [x, y] = key.split(",").map(Number),
+              px = x * C,
+              py = y * C;
+            c.fillStyle = m.theme === "snow" ? "#718b8b" : "#555e57";
+            c.fillRect(px, py + 8, C, C - 8);
+            c.fillStyle =
+              m.theme === "quarry"
+                ? "#999b87"
+                : m.theme === "snow"
+                  ? "#abc3bb"
+                  : "#7e947c";
+            c.fillRect(px, py, C, C - 9);
+            c.fillStyle = "#d2d7b968";
+            if (!plan.has(x - 1 + "," + y)) c.fillRect(px + 1, py, 2, C - 9);
+            if (!plan.has(x + "," + (y - 1))) c.fillRect(px, py, C, 2);
+            if (!plan.has(x + "," + (y + 1))) {
+              c.fillStyle = "#364d47";
+              c.fillRect(px, py + C - 9, C, 9);
+              c.fillStyle = "#a0aa8b";
+              c.fillRect(px, py + C - 10, C, 2);
+            }
+          }
+          cliffLayers.set(m, cliffs);
+        }
+        g.drawImage(cliffs, 0, 0);
         let items = decorations.get(m);
         if (!items) {
           items = sceneryPlan(m);
@@ -15491,7 +15449,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer", "corsair"].includes(t.kind) ||
+            ["reaper", "driller", "boxer"].includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -15513,9 +15471,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = ["reaper", "boxer", "corsair"].includes(t.kind)
-            ? 128
-            : 80;
+          const extent = ["reaper", "boxer"].includes(t.kind) ? 128 : 80;
           canvas.width = extent;
           canvas.height = extent;
           cached = { canvas, key: null };
@@ -15539,11 +15495,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           );
           cached.key = key;
         }
+        g.save();
+        if (t.mimic) g.filter = "grayscale(1) brightness(1.6)";
         g.drawImage(
           cached.canvas,
           t.x - cached.canvas.width / 2,
           t.y - cached.canvas.height / 2,
         );
+        g.restore();
         const assembly = game.time - (t.upgradeAt ?? -10);
         if (assembly >= 0 && assembly < 0.65) {
           g.save();
@@ -15631,6 +15590,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
       }
       function enemy(e, game, alpha, low = false) {
+        if (e.electroUntil > game.time) return;
         const d = ENEMIES[e.kind],
           x = e.px + (e.x - e.px) * alpha,
           y = e.py + (e.y - e.py) * alpha,
@@ -16328,7 +16288,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             const f = clamp(
               (game.time - grab.start) / (grab.end - grab.start),
               0,
-              1,
+              1.5,
             );
             root.GridHardware.undeadHands(
               g,
@@ -17569,17 +17529,26 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         roads: new Set(cells.map((p) => p.c + "," + p.r)),
         paths: [{ cells, total: C * 16 }],
         start: { c: 5, r: 1 },
+        highGround: new Set(Array.from({ length: 17 }, (_, c) => c + ",1")),
       };
       g._previewUnlimitedAbilities = true;
       g.cash = 1e8;
       g.setCursor(
         0,
         5,
-        ["reaper", "driller", "boxer", "corsair"].includes(this.kind) ? 2 : 1,
+        ["reaper", "driller", "boxer"].includes(this.kind) ? 2 : 1,
       );
+      if (this.kind === "mimic") {
+        g.select(0, 1);
+        g.setCursor(0, 4, 1);
+        const source = g.place(0).tower;
+        source.level = 6;
+        g.select(0, 0);
+        g.setCursor(0, 5, 1);
+      }
       this.tower = g.place(0).tower;
       while (this.tower.level < this.level) g.upgrade(0, this.tower);
-      this.support = DEF[this.kind].passive;
+      this.support = this.kind !== "mimic" && DEF[this.kind].passive;
       if (
         this.support &&
         DEF[this.kind].family !== "industry" &&
@@ -17618,7 +17587,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       const p = g.players[0],
         cursor = { c: p.c, r: p.r, slot: p.slot };
       p.slot = 0;
-      for (const c of [7, 10, 12]) {
+      for (const c of [6, 7, 8]) {
         g.setCursor(0, c, 1);
         g.place(0);
       }
@@ -17657,6 +17626,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     advance(seconds) {
       const g = this.game;
       g.advance(clamp(seconds, 0, 0.08), () => {
+        if (this.kind === "mimic" && !g.towers.includes(this.tower)) {
+          g.setCursor(0, 5, 1);
+          g.select(0, 0);
+          const copy = g.place(0);
+          if (copy.ok) this.tower = copy.tower;
+        }
         if (g.time >= this.nextEnemy) {
           this.spawn();
           this.nextEnemy = g.time + 0.95;
@@ -18284,19 +18259,21 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   function towerIcon(canvas, kind, level = 1, state = null) {
     const c = canvas.getContext("2d");
     c.clearRect(0, 0, canvas.width, canvas.height);
+    c.save();
+    if (state?.mimic) c.filter = "grayscale(1) brightness(1.6)";
     root.GridArt.icon(
       c,
       canvas.width / 2,
       canvas.height / 2,
       kind,
-      canvas.width *
-        (["reaper", "boxer", "corsair"].includes(kind) ? 0.48 : 0.78),
+      canvas.width * (["reaper", "boxer"].includes(kind) ? 0.48 : 0.78),
       level,
       -Math.PI / 2,
       0,
       0,
       state,
     );
+    c.restore();
   }
   function menuState() {
     const allUnlocked = prefs.profiles.every((p) =>
@@ -18637,7 +18614,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             ["ROLE", "INCOME"],
             ["RANGE", (s.range / C).toFixed(1)],
           ]
-        : d.passive
+        : d.passive && p.kind !== "mimic"
           ? [
               ["ALLY DMG", helper ? Math.round(g.stats(helper).damage) : "—"],
               [
@@ -18667,26 +18644,28 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
     previewAbilityUi();
     $("preview-note").textContent =
-      p.kind === "mirror"
-        ? p.level >= 3
-          ? "Three preview relays: +100% damage and +0.34s travel per reflection."
-          : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
-        : p.kind === "warden" && p.game.airstrikeFor(0)
-          ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
-          : p.kind === "magician"
-            ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
-            : p.kind === "sniper"
-              ? "Max level: automatic Execution every 10s. No active ability."
-              : p.kind === "driller" && p.level >= 3
-                ? "Burrows every 10s. Drilled tiles recover after 18s."
-                : p.kind === "warden" ||
-                    (["ranger", "magician"].includes(p.kind) && p.level >= 6)
-                  ? "Allies enter at the base on the right and advance toward enemies."
-                  : income
-                    ? "A test payout every 6s represents wave income. Free preview upgrades."
-                    : d.passive
-                      ? "Support shown beside a Scout. Free preview upgrades."
-                      : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+      p.kind === "mimic"
+        ? "Copies the adjacent Scout at its current tier. Dissolves after 30 combat seconds; preview repeats."
+        : p.kind === "mirror"
+          ? p.level >= 3
+            ? "Three preview relays: +100% damage and +0.34s travel per reflection."
+            : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
+          : p.kind === "warden" && p.game.airstrikeFor(0)
+            ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
+            : p.kind === "magician"
+              ? "52-card deck every 15s. Rabbit emerges at the thrown hat."
+              : p.kind === "sniper"
+                ? "Max level: automatic Execution every 10s. No active ability."
+                : p.kind === "driller" && p.level >= 3
+                  ? "Burrows every 10s. Drilled tiles recover after 18s."
+                  : p.kind === "warden" ||
+                      (["ranger", "magician"].includes(p.kind) && p.level >= 6)
+                    ? "Allies enter at the base on the right and advance toward enemies."
+                    : income
+                      ? "A test payout every 6s represents wave income. Free preview upgrades."
+                      : d.passive
+                        ? "Support shown beside a Scout. Free preview upgrades."
+                        : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -18709,7 +18688,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $("preview-note").textContent = o
         ? "1 / 2 / 3 group size · Q select drone · arrows/WASD aim · E deploy · Esc cancel."
         : free.length +
-          " drones ready · F choose patrol · arrow keys stay in flight preview.";
+          " drones ready · F choose patrol · Left / Right view aircraft.";
       $("preview-ability").disabled = previewPaused || (!o && !free.length);
       $("preview-ability").textContent = o
         ? "E / F · DEPLOY DRONES " + o.indices.map((i) => i + 1).join(" + ")
@@ -18811,14 +18790,30 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     c.clearRect(0, 0, w, h);
     c.fillStyle = "#19343e";
     c.fillRect(0, 0, w, h);
+    let droneFocus = null;
+    if (p.kind === "drone") {
+      const order = g.droneOrderFor(0),
+        missions = p.tower.droneMissions || [],
+        i = Number.isInteger(g._previewDroneFocus)
+          ? g._previewDroneFocus
+          : Math.max(0, missions.findIndex(Boolean));
+      const point = order
+          ? { x: (order.c + 0.5) * C, y: (order.r + 0.5) * C }
+          : g.dronePosition(p.tower, i),
+        old = g._previewCamera || point,
+        f = 1 - Math.exp(-7 * dt);
+      droneFocus = g._previewCamera = {
+        x: old.x + (point.x - old.x) * f,
+        y: old.y + (point.y - old.y) * f,
+      };
+    }
     const reinforcement =
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13),
-      focusX = g.droneOrderFor(0)
-        ? (g.droneOrderFor(0).c + 0.5) * C
-        : p.kind === "drone" && p.tower.droneMissions?.find(Boolean)
-          ? p.tower.droneMissions?.find(Boolean).x
+      focusX =
+        p.kind === "drone"
+          ? droneFocus.x
           : p.kind === "mirror" && p.level >= 3
             ? (p.tower.x +
                 Math.max(
@@ -18842,13 +18837,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     c.translate(
       reinforcement ? 0 : w / 2 - focusX * scale,
-      p.kind === "drone"
-        ? h / 2 -
-            (g.droneOrderFor(0)
-              ? (g.droneOrderFor(0).r + 0.5) * C
-              : (p.tower.droneMissions?.find(Boolean)?.y ?? p.tower.y)) *
-              scale
-        : 5,
+      p.kind === "drone" ? h / 2 - droneFocus.y * scale : 5,
     );
     c.scale(scale, scale);
     c.strokeStyle = "#39535b55";
@@ -18884,6 +18873,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       c.font = "10px system-ui";
       c.textAlign = "right";
       c.fillText("BASE", g.arena.w - 9, C * 3 - 13);
+    }
+    if (root.GridDefense.HIGH_TOWERS.has(p.kind)) {
+      c.fillStyle = "#516964";
+      c.fillRect(4 * C, C + 7, 3 * C, C - 7);
+      c.fillStyle = "#9ba98c";
+      c.fillRect(4 * C, C, 3 * C, C - 9);
+      c.fillStyle = "#e0d8b7";
+      c.font = "10px monospace";
+      c.fillText("HIGH GROUND", 4 * C + 5, C - 5);
     }
     c.globalAlpha = 0.25;
     previewArt.range(p.tower, g);
@@ -19127,7 +19125,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         d.rarity.toUpperCase() + " · BASE LV 1 · " + money(d.price);
       copy.append(name, tag);
       head.append(icon, copy);
-      desc.textContent = d.desc;
+      desc.textContent =
+        d.desc +
+        (root.GridDefense.HIGH_TOWERS.has(d.id) ? " HIGH GROUND ONLY." : "");
       ability.textContent = d.passiveText
         ? d.passiveText
         : d.id === "mirror"
@@ -19350,7 +19350,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       const choices = game
         .abilities(id)
         .sort((a, b) => a.abilityReady - b.abilityReady);
-      const remote = t && t.owner === id && game.abilityUnlocked(t) ? t : null;
+      const remote =
+        t && !t.mimic && t.owner === id && game.abilityUnlocked(t) ? t : null;
       resultAction(
         game.ability(
           id,
@@ -19457,6 +19458,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           e.preventDefault();
           g.selectDrones(0, n || o.indices.length, !n);
           previewUi();
+          return;
+        }
+        if (
+          !o &&
+          ["ArrowLeft", "ArrowRight", "KeyA", "KeyD", "KeyQ"].includes(e.code)
+        ) {
+          e.preventDefault();
+          const n = g.droneCount(t),
+            direction = ["ArrowLeft", "KeyA"].includes(e.code) ? -1 : 1;
+          g._previewDroneFocus =
+            ((g._previewDroneFocus || 0) + direction + n) % n;
           return;
         }
         if (
@@ -20044,7 +20056,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       relay =
         !!t?.mirrorPanel ||
         (!t && d.id === "mirror" && game.mirrorReflectUnlocked(id)),
-      maxLevel = game.maxLevel(d.id),
+      maxLevel = game.maxLevel(t || d.id),
       key = [
         relay,
         game.towers.length,
@@ -20055,6 +20067,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t?.id,
         t?.level,
         t?.priority,
+        t?.mimic ? Math.ceil(t.mimicUntil - game.elapsed) : 0,
         t?.chilledUntil > game.time,
         t?.scorchedUntil > game.time,
         t?.activeUntil > game.time,
@@ -20081,8 +20094,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         " · " +
         (p.r + 1);
       $("inspector").classList.toggle("empty", !t);
-      $("inspect-name").textContent = relay ? "Relay Mirror" : d.name;
-      $("inspect-kind").textContent = d.tag;
+      $("inspect-name").textContent = t?.mimic
+        ? "Mimic · " + d.name
+        : relay
+          ? "Relay Mirror"
+          : d.name;
+      $("inspect-kind").textContent =
+        (root.GridDefense.HIGH_TOWERS.has(d.id) ? "HIGH GROUND · " : "") +
+        d.tag;
+      $("inspect-kind").title = $("inspect-kind").textContent;
+      $("inspect-name").title = $("inspect-name").textContent;
       towerIcon(
         $("inspect-icon"),
         d.id,
@@ -20091,7 +20112,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       );
       $("inspect-desc").textContent = relay
         ? "Reflects your cannons' light. Each relay adds 100% base damage and 0.34 seconds of travel. Link range: 6 tiles. Does not fire independently."
-        : d.desc;
+        : t?.mimic
+          ? "Temporary " +
+            d.name +
+            " copy · " +
+            Math.ceil(t.mimicUntil - game.elapsed) +
+            " combat seconds left. Uses unlocked abilities automatically; no upgrades."
+          : d.desc;
       const stats = t
           ? game.stats(t)
           : { damage: d.damage, rate: d.rate, range: d.range * C },
@@ -20142,7 +20169,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }),
       );
       const preview = $("upgrade-preview");
-      preview.hidden = !t || relay;
+      preview.hidden = !t || relay || t.mimic;
       if (t) {
         const next = { ...t, level: Math.min(maxLevel, t.level + 1) },
           n = game.stats(next);
@@ -20234,8 +20261,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $("ability-desc").textContent = d.abilityText;
       $("build-button").disabled = !game.placement(id).ok;
       if (t) {
-        $("upgrade-label").textContent =
-          t.level >= maxLevel
+        $("upgrade-label").textContent = t.mimic
+          ? "TEMPORARY COPY"
+          : t.level >= maxLevel
             ? relay
               ? "RELAY MIRROR"
               : "MAXIMUM LEVEL"
@@ -20281,7 +20309,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         !stunned &&
         cooldown <= 0 &&
         !(t.kind === "farm" && t.lastHarvest === game.wave);
-    $("ability-wrap").hidden = !t || !game.abilityUnlocked(t);
+    $("ability-wrap").hidden = !t || !!t.mimic || !game.abilityUnlocked(t);
     $("ability-button").disabled = !allowed;
     $("ability-state").textContent =
       !t || !game.abilityUnlocked(t)

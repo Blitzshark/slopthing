@@ -141,6 +141,51 @@
       roads: new Set(cells.map((q) => q.c + "," + q.r)),
     };
   }
+  const HIGH_TOWERS = new Set(["sniper", "mortar", "ranger"]),
+    heightPlans = new WeakMap();
+  function highGroundPlan(m) {
+    if (m.highGround) return m.highGround;
+    let plan = heightPlans.get(m);
+    if (plan) return plan;
+    plan = new Set();
+    const legal = (c, r) =>
+      c >= 0 &&
+      r >= 0 &&
+      c < m.cols &&
+      r < m.rows &&
+      !m.roads.has(c + "," + r) &&
+      !water(m, c, r);
+    for (const path of m.paths)
+      for (let i = 1; i < path.cells.length - 1; i += 5) {
+        const p = path.cells[i],
+          h =
+            (Math.imul(i + 3, 73856093) ^ Math.imul(m.seed || 7, 19349663)) >>>
+            0,
+          side = h % 2 ? 1 : -1;
+        const next = path.cells[i + 1],
+          horizontal = next.c !== p.c,
+          bc = p.c + (horizontal ? 0 : side * 2),
+          br = p.r + (horizontal ? side * 2 : 0);
+        for (let dy = 0; dy < 2; dy++)
+          for (let dx = 0; dx < 3; dx++) {
+            const c = bc + dx - 1,
+              r = br + dy;
+            if (legal(c, r)) plan.add(c + "," + r);
+          }
+      }
+    for (const offset of [0, 4])
+      for (let dy = -1; dy <= 0; dy++)
+        for (let dx = 0; dx < 2; dx++) {
+          const c = (m.start?.c || 4) + offset + dx,
+            r = (m.start?.r || 7) + dy;
+          if (legal(c, r)) plan.add(c + "," + r);
+        }
+    heightPlans.set(m, plan);
+    return plan;
+  }
+  function highGround(m, c, r) {
+    return highGroundPlan(m).has(c + "," + r);
+  }
   const CASH_MULTIPLIER = 1.5;
   const TOWERS = [
     {
@@ -250,7 +295,7 @@
       activeAbility: false,
       passiveLevel: 6,
       abilityText:
-        "At maximum level, automatically locks a target every ten seconds. A 2.4-second charge ends in a lethal shot: normal enemies die, minibosses lose 50% maximum HP and bosses lose 25%.",
+        "At maximum level, automatically locks a target every ten seconds. A 2.4-second charge ends in a lethal shot: normal enemies die, minibosses are killed and bosses lose 60% maximum HP.",
       cooldown: 32,
       desc: "Huge range and strong armor penetration. No active ability. At maximum level, automatically charges Execution every ten seconds.",
     },
@@ -363,7 +408,7 @@
     variant: 0,
     price: 35,
     unlock: 50,
-    damage: 18,
+    damage: 22,
     rate: 1,
     range: 3,
     air: true,
@@ -390,7 +435,7 @@
       },
       {
         name: "Long Exposure",
-        note: "An 800 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
+        note: "A 300 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
       },
       {
         name: "Reflect",
@@ -422,6 +467,7 @@
   const RETIRED_TOWERS = Object.freeze({
     ...(EXTRA.retired || root.GridRetired || {}),
     "echo-forge": "tesla",
+    corsair: "flame",
     beacon: "chronologist",
     railgun: "sniper",
     "storm-relay": "tesla",
@@ -1079,7 +1125,7 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
-    corsair: 3,
+    mimic: 1,
     boxer: 2,
     mirror: 2,
     scout: 3,
@@ -1555,6 +1601,8 @@
       this.airstrikes = [];
       this.droneOrders = [];
       this.chasms = [];
+      this.electrocutions = [];
+      this.mimicFades = [];
       this.bearTraps = [];
       this.drilledGround = [];
       this.seed = seed >>> 0;
@@ -1685,6 +1733,7 @@
       return clamp((this._accumulator || 0) / DT, 0, 1);
     }
     maxLevel(kind) {
+      if (typeof kind !== "string" && kind.mimic) return 1;
       return DEF[typeof kind === "string" ? kind : kind.kind].maxLevel || 6;
     }
     mirrorReflectUnlocked(owner) {
@@ -1693,6 +1742,7 @@
           t.kind === "mirror" &&
           t.owner === owner &&
           !t.mirrorPanel &&
+          !t.mimic &&
           t.level >= 3,
       );
     }
@@ -1706,7 +1756,7 @@
     }
     abilities(id) {
       return this.towers.filter(
-        (t) => t.owner === id && this.abilityUnlocked(t),
+        (t) => !t.mimic && t.owner === id && this.abilityUnlocked(t),
       );
     }
     upgradeName(kind, level) {
@@ -1944,7 +1994,7 @@
       if (t.kind === "sniper" && next === 5)
         return "Stabilized Optics · Stronger precision fire. Execution unlocks at maximum level; no active ability.";
       if (t.kind === "sniper" && next === 6)
-        return "Execution · Automatically charges a lethal shot every 10s: kills normal enemies, 50% maximum HP against minibosses, 25% against bosses.";
+        return "Execution · Automatically charges a lethal shot every 10s: kills normal enemies, 100% maximum HP against minibosses, 60% against bosses.";
       if (t.kind === "freezer" && next >= 4)
         return [
           "Cryo Chamber · Direct hits have a 15% chance to encase enemies in ice.",
@@ -2093,6 +2143,21 @@
         ).length >= 3
       )
         return { ok: false, reason: "Economy limit: 3 per player." };
+      if (HIGH_TOWERS.has(def.id) && !highGround(m, c, r))
+        return {
+          ok: false,
+          reason: "High ground only. Choose a raised stone shelf.",
+        };
+      if (def.id === "mimic") {
+        if (this.towers.filter((t) => t.mimic && t.owner === id).length >= 2)
+          return { ok: false, reason: "Mimic limit: two per player." };
+        if (!this.mimicCandidates(c, r).length)
+          return {
+            ok: false,
+            reason:
+              "Place beside a tower. High-ground copies also need a stone shelf.",
+          };
+      }
       if (this.balance(id) < def.price)
         return {
           ok: false,
@@ -2135,6 +2200,21 @@
         priority: "first",
         lastHarvest: -1,
       };
+      if (check.kind === "mimic") {
+        const candidates = this.mimicCandidates(p.c, p.r),
+          source =
+            candidates[Math.floor(this.towerRandom(t) * candidates.length)];
+        t.kind = source.kind;
+        t.level = source.level;
+        t.mimic = true;
+        t.mimicSource = source.id;
+        t.mimicStart = this.elapsed;
+        t.mimicUntil = this.elapsed + 30;
+        t.mimicFormAt = this.time;
+        t.abilityReady = this.time + 0.6;
+        if (t.kind === "sniper" && t.level >= 6)
+          t.deadshotReadyAt = this.time + 1;
+      }
       this.towers.push(t);
       this.emit("build", { x: t.x, y: t.y, owner: id });
       return { ok: true, tower: t };
@@ -2143,7 +2223,7 @@
       return !!t && (t.owner === id || this.shared);
     }
     canUpgrade(id, t) {
-      return !!this.players[id] && !!t;
+      return !!this.players[id] && !!t && !t.mimic;
     }
     upgradeCost(t) {
       if (DEF[t.kind].upgradeCosts)
@@ -2169,6 +2249,8 @@
     upgrade(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (!["build", "playing"].includes(this.phase))
         return { ok: false, reason: "The match has ended." };
+      if (t?.mimic)
+        return { ok: false, reason: "Temporary Mimics cannot be upgraded." };
       if (!this.canUpgrade(id, t))
         return { ok: false, reason: "Select a tower to upgrade." };
       if (t.level >= this.maxLevel(t))
@@ -2241,7 +2323,7 @@
         };
       if (t.kind === "mirror") {
         const level = clamp(t.level, 1, 3);
-        s.damage = t.mirrorPanel ? 0 : [0, 18, 80, 160][level];
+        s.damage = t.mirrorPanel ? 0 : [0, 22, 30, 160][level];
         s.rate = [0, 1, 0.1, 0.1][level];
         s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
         s.slow = 0.65;
@@ -2508,7 +2590,6 @@
           (e) =>
             this.visibleTo(e, s) &&
             !(t.kind === "reaper" && e.chasmPullUntil > this.time) &&
-            !(t.kind === "corsair" && e.krakenHoldUntil > this.time) &&
             dist(t, e) < s.range &&
             (t.kind !== "mortar" || dist(t, e) > CELL * 1.5),
         )
@@ -3251,9 +3332,9 @@
         if (this.time >= lock.fireAt) {
           const damage =
             e.kind === "boss"
-              ? e.maxHp * 0.25
+              ? e.maxHp * 0.6
               : e.miniboss || ENEMIES[e.kind].miniboss
-                ? e.maxHp * 0.5
+                ? e.maxHp
                 : e.hp + 1;
           this.hit(e, damage, t.owner, true, t, true);
           this.emit("deadshot", {
@@ -3912,7 +3993,7 @@
               e.kind === "boss" || e.miniboss || !!ENEMIES[e.kind].miniboss,
           });
         }
-        c.grabs = c.grabs.filter((g) => this.time < g.end + 0.4).slice(-12);
+        c.grabs = c.grabs.filter((g) => this.time < g.end + 1.1).slice(-12);
       }
       this.chasms = this.chasms.filter((c) => c.until > this.time);
     }
@@ -4115,11 +4196,6 @@
           d.trait === "oil")
       )
         return { ok: false, reason: "No target in this tower's range." };
-      if (
-        t.kind === "corsair" &&
-        this.towers.filter((q) => q.kraken?.until > this.time).length >= 6
-      )
-        return { ok: false, reason: "Kraken summon limit reached." };
       if (t.kind === "warden" && this.airstrikeFor(id))
         return {
           ok: false,
@@ -4161,18 +4237,6 @@
         t.reapSite = { lane: e.lane, progress: e.progress };
         t.lifeThreads = [];
         t.fireAt = t.reapCutAt + 0.35;
-      } else if (t.kind === "corsair") {
-        t.activeUntil = 0;
-        t.kraken = {
-          lane: e.lane,
-          progress: e.progress,
-          start: this.time,
-          until: this.time + 9,
-          slamAt: this.time + 1.6,
-          slams: 0,
-          grabs: [],
-          bursts: [],
-        };
       } else if (t.kind === "warden") {
         t.activeUntil = 0;
         this.airstrikes.push({
@@ -4373,7 +4437,7 @@
         for (let i = 0; i < (d.family === "burst" ? 3 : 1); i++)
           this.fireSpecial(t, boosted, targets);
       }
-      if (!["warden", "magician", "reaper", "corsair"].includes(t.kind))
+      if (!["warden", "magician", "reaper"].includes(t.kind))
         this.emit("signature", {
           x: t.x,
           y: t.y,
@@ -4389,34 +4453,58 @@
       return { ok: true };
     }
     mirrorRoute(t, s = this.stats(t)) {
-      const chain = [t],
-        remaining = this.towers.filter(
-          (m) =>
-            m.kind === "mirror" &&
-            m.mirrorPanel &&
-            m.owner === t.owner &&
-            m.stunUntil <= this.time,
-        );
-      if (t.level >= 3) {
-        while (remaining.length && chain.length < 10) {
-          const from = chain.at(-1);
-          remaining.sort(
-            (a, b) =>
-              dist(a, from) - dist(b, from) ||
-              String(a.id).localeCompare(String(b.id)),
-          );
-          if (dist(from, remaining[0]) > CELL * 6) break;
-          chain.push(remaining.shift());
-        }
+      this._mirrorPlans ??= new Map();
+      const mirrors =
+          t.level >= 3
+            ? this.towers.filter(
+                (m) =>
+                  m !== t &&
+                  m.kind === "mirror" &&
+                  m.owner === t.owner &&
+                  m.stunUntil <= this.time,
+              )
+            : [],
+        key =
+          t.id +
+          ":" +
+          mirrors.map((m) => m.id + ":" + m.c + "," + m.r).join(";");
+      let ids = this._mirrorPlans.get(key);
+      if (!ids) {
+        const points = [t, ...mirrors],
+          visited = new Set([t.id]),
+          walk = [t];
+        const visit = (from) => {
+          const next = points
+            .filter((m) => !visited.has(m.id) && dist(from, m) <= CELL * 6)
+            .sort(
+              (a, b) =>
+                dist(a, from) - dist(b, from) ||
+                String(a.id).localeCompare(String(b.id)),
+            );
+          for (const m of next) {
+            if (visited.has(m.id)) continue;
+            visited.add(m.id);
+            walk.push(m);
+            visit(m);
+            walk.push(from);
+          }
+        };
+        visit(t);
+        const first = new Set();
+        let last = 0;
+        walk.forEach((m, i) => {
+          if (!first.has(m.id)) {
+            first.add(m.id);
+            last = i;
+          }
+        });
+        ids = walk.slice(1, last + 1).map((m) => m.id);
+        if (this._mirrorPlans.size > 64) this._mirrorPlans.clear();
+        this._mirrorPlans.set(key, ids);
       }
-      // Use the longest reachable prefix that can see a target. Distant or
-      // disconnected mirrors never grant damage or unlimited enemy range.
-      for (let i = chain.length - 1; i >= 0; i--) {
-        const e = this.targets({ ...t, x: chain[i].x, y: chain[i].y }, s)[0];
-        if (e)
-          return { nodes: chain.slice(1, i + 1).map((m) => m.id), target: e };
-      }
-      return null;
+      const end = this.towers.find((m) => m.id === ids.at(-1)) || t,
+        e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
+      return e ? { nodes: ids, target: e } : null;
     }
     fireMirror(t) {
       if (
@@ -4447,7 +4535,13 @@
         hitAt: this.time + warmup,
         pulseAt: this.time + warmup,
         until: this.time + warmup + 8,
-        damage: s.damage * (1 + route.nodes.length),
+        damage:
+          s.damage *
+          (1 + new Set(route.nodes.filter((id) => id !== t.id)).size),
+        network: this.towers
+          .filter((m) => m.kind === "mirror" && m.owner === t.owner)
+          .map((m) => m.id + ":" + Number(m.stunUntil > this.time))
+          .join(","),
       };
       t.fireAt = this.time;
     }
@@ -4466,6 +4560,22 @@
         t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt * 0.7);
         return;
       }
+      const network = this.towers
+        .filter((m) => m.kind === "mirror" && m.owner === t.owner)
+        .map((m) => m.id + ":" + Number(m.stunUntil > this.time))
+        .join(",");
+      if (beam.network !== network) {
+        const route = this.mirrorRoute(t);
+        if (route) {
+          beam.nodes = route.nodes;
+          beam.target = route.target.id;
+          beam.start = this.time;
+          beam.hitAt = this.time + 0.12 + route.nodes.length * 0.34;
+          beam.pulseAt = beam.hitAt;
+          beam.until = beam.hitAt + 8;
+          beam.network = network;
+        }
+      }
       const s = this.stats(t),
         nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
         path = [t, ...nodes];
@@ -4475,7 +4585,7 @@
         nodes.some(
           (m, i) =>
             !m ||
-            !m.mirrorPanel ||
+            m.kind !== "mirror" ||
             m.owner !== t.owner ||
             m.stunUntil > this.time ||
             dist(path[i], m) > CELL * 6,
@@ -4518,7 +4628,8 @@
           m.mirrorLitUntil = this.time + 0.1;
       }
       if (!nodes.length) t.angle = Math.atan2(e.y - t.y, e.x - t.x);
-      beam.damage = s.damage * (1 + nodes.length);
+      beam.damage =
+        s.damage * (1 + new Set(beam.nodes.filter((id) => id !== t.id)).size);
       if (this.time >= beam.hitAt) {
         t.mirrorHeat = (t.mirrorHeat || 0) + dt;
         if (this.time + 1e-9 >= beam.pulseAt) {
@@ -4540,7 +4651,7 @@
     fire(t) {
       if (t.disabledUntil > this.time) return;
       if (t.kind === "boxer") return this.fireBoxer(t);
-      if (t.kind === "corsair") return this.fireCorsair(t);
+
       if (t.kind === "drone") return this.fireDrone(t);
       if (t.kind === "mirror") return this.fireMirror(t);
       if (t.drillJourney || t.reapCutAt > this.time || t.snipeLock) return;
@@ -4614,7 +4725,7 @@
     ability(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (this.phase !== "playing")
         return { ok: false, reason: "Abilities are used during a wave." };
-      if (this.droneOrderFor(id)) return this.deployDrones(id);
+      if (this.droneOrderFor(id) && !t?.mimic) return this.deployDrones(id);
       if (!this.canControl(id, t))
         return { ok: false, reason: "Select one of your towers." };
       if (t.drillJourney)
@@ -4652,12 +4763,14 @@
         t.disabledUntil = this.time + 10;
         t.activeUntil = 0;
         t.fireAt = t.disabledUntil;
-        for (const e of this.targets(t, { ...s, range: s.range * 1.25 }))
+        for (const e of this.targets(t, { ...s, range: s.range * 1.25 })) {
           this.hit(e, s.damage * 22, t.owner, true, t);
+          this.recordDischarge(e, e.dead);
+        }
         this.emit("ability", { x: t.x, y: t.y, kind: t.kind });
         return { ok: true };
       }
-      if (t.kind === "corsair") return this.signatureAbility(id, t);
+
       if (t.kind === "farm" && t.lastHarvest === this.wave)
         return { ok: false, reason: "Already harvested this wave." };
       if (DEF[t.kind].trait) return this.signatureAbility(id, t);
@@ -5143,6 +5256,10 @@
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase)) return;
       this.time += dt;
+      this.electrocutions = this.electrocutions.filter(
+        (e) => e.until > this.time,
+      );
+      this.mimicFades = this.mimicFades.filter((e) => e.until > this.time);
       this.drilledGround = this.drilledGround.filter(
         (p) => p.until > this.time,
       );
@@ -5215,7 +5332,10 @@
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
         if (t.kind === "mirror") this.updateMirror(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
-        if (t.kind === "corsair") this.updateCorsair(t, dt);
+        if (t.mimic) {
+          this.updateMimic(t);
+          if (!this.towers.includes(t)) continue;
+        }
 
         if (t.kind === "ranger" && t.stunUntil <= this.time)
           this.updateRanger(t);
@@ -5508,12 +5628,8 @@
             SPECIALISTS.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
-                t.mirrorBeam.nodes.length <= 9 &&
-                new Set(t.mirrorBeam.nodes).size ===
-                  t.mirrorBeam.nodes.length &&
-                t.mirrorBeam.nodes.every(
-                  (id) => typeof id === "string" && id !== t.id,
-                ) &&
+                t.mirrorBeam.nodes.length <= 23 &&
+                t.mirrorBeam.nodes.every((id) => typeof id === "string") &&
                 ["start", "hitAt", "until", "pulseAt", "damage"].every((key) =>
                   Number.isFinite(t.mirrorBeam[key]),
                 ) &&
@@ -5591,6 +5707,23 @@
               (t) =>
                 t && Number.isFinite(t.until) && Number.isFinite(t.progress),
             ))) ||
+        (d.electrocutions !== undefined &&
+          (!Array.isArray(d.electrocutions) ||
+            d.electrocutions.length > 125 ||
+            !d.electrocutions.every(
+              (e) =>
+                e &&
+                Number.isFinite(e.until) &&
+                Number.isFinite(e.start) &&
+                e.actor &&
+                ENEMIES[e.actor.kind],
+            ))) ||
+        (d.mimicFades !== undefined &&
+          (!Array.isArray(d.mimicFades) ||
+            d.mimicFades.length > 16 ||
+            !d.mimicFades.every(
+              (e) => e && DEF[e.kind] && Number.isFinite(e.until),
+            ))) ||
         !Array.isArray(d.queue) ||
         !Number.isFinite(d.time) ||
         !Number.isFinite(d.cash) ||
@@ -5643,6 +5776,11 @@
           t.droneReady = Array(g.droneCount(t)).fill(t.droneMission.homeAt + 3);
           delete t.droneMission;
         }
+        delete t.kraken;
+        delete t.tridentFlight;
+        delete t.tridentRecoverAt;
+        delete t.waterStrike;
+        delete t.waterSpraying;
         delete t.echoGate;
         delete t.echoRecords;
         delete t.echoScanAt;
@@ -5782,6 +5920,9 @@
     }
   }
   const api = {
+    HIGH_TOWERS,
+    highGround,
+    highGroundPlan,
     CASH_MULTIPLIER,
     CELL,
     DT,

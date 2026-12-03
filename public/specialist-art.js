@@ -150,213 +150,120 @@
       2,
     );
     if (d.id === "boxer") {
-      // Pneumatic boxing machine: a steel receiver, optical visor and detached gauntlets.
-      const metal = g.createLinearGradient(-18, -22, 20, 20);
-      metal.addColorStop(0, "#adb9b7");
-      metal.addColorStop(0.4, "#526a75");
-      metal.addColorStop(1, "#243c4b");
+      if (Math.cos(a) < -0.3) g.scale(-1, 1);
+      const age = time - (t?.punchAt ?? -10),
+        p =
+          !(t?.flurryUntil > time) && age >= 0 && age < 0.23
+            ? Math.sin((age / 0.23) * Math.PI)
+            : 0,
+        hand = (t?.boxerHand || 0) % 2 ? 1 : -1;
       for (const side of [-1, 1]) {
-        box(g, side * 16 - 5, -9, 10, 25, "#273d48", 3);
-        line(
-          g,
-          [
-            [side * 16, -7],
-            [side * 16, 13],
-          ],
-          "#8ca4a6",
-          2,
-        );
-        disk(g, side * 16, 14, 3, "#bdba9c");
+        box(g, side * 9 - 4, 7, 8, 15, "#253d4b", 2);
+        box(g, side * 10 - 6, 18, 12, 5, "#c5c2ac", 2);
       }
-      box(g, -15, -20, 30, 32, metal, 5);
-      box(g, -11, -16, 22, 9, "#152d3a", 3);
-      box(g, -8, -13, 16, 3, l >= 5 ? "#ffcfa0" : "#a3e8df", 1);
-      box(g, -9, -3, 18, 13, "#803f4b", 3);
-      for (let i = 0; i < 3; i++) box(g, -6, -1 + i * 3, 12, 1, "#d29886", 0);
-      disk(g, 0, 6, 3, "#eadba8");
+      const shirt = g.createLinearGradient(-13, -12, 12, 15);
+      shirt.addColorStop(0, l >= 4 ? "#752f37" : "#a64e4d");
+      shirt.addColorStop(1, "#542c38");
+      box(g, -13, -11, 26, 27, shirt, 5);
       for (const side of [-1, 1]) {
-        const flurry =
-          t?.flurryLeft > 0 || time - (t?.flurryStarted ?? -10) < 0.8;
-        const age = time - (t?.punchAt ?? -10),
-          ext =
-            !flurry && age >= 0 && age < 0.23
-              ? Math.sin((age / 0.23) * Math.PI) * 14
-              : 0;
-        const x = side * 23 + Math.cos(a) * ext,
-          y = -5 + Math.sin(a) * ext;
-        if (!flurry)
+        const ext = side === hand ? p * 18 : 0;
+        if (!(t?.flurryUntil > time))
           line(
             g,
             [
-              [side * 16, -2],
-              [side * 22, -5],
-              [x, y],
+              [side * 12, 0],
+              [side * 19, -7 - ext * 0.35],
+              [side * 14, -14 - ext],
             ],
-            "#8b9fa3",
-            4,
+            "#c5a187",
+            7,
           );
-        fist(g, x, y, a, 0.75);
-      }
-      if (l >= 4) {
-        box(g, -17, 10, 34, 6, "#c6b480", 2);
-        box(g, -5, 10, 10, 7, "#e8d7a0", 1);
-      }
-    } else {
-      // Upright captain, pressure cylinders, braided hose, brass nozzle and worn coat.
-      for (const side of [-1, 1]) {
-        box(g, side * 11 - 5, 10, 10, 13, "#263a43", 3);
-        box(g, side * 12 - 6, 19, 12, 5, "#7b7054", 2);
-      }
-      box(g, -24, -17, 12, 31, "#2b4f60", 5);
-      box(g, -22, -15, 8, 24, "#62b9c8", 3);
-      line(
-        g,
-        [
-          [-20, -12],
-          [-20, 5],
-        ],
-        "#c9f0e6",
-        1,
-      );
-      box(g, -25, -10, 14, 3, "#a8ab91", 1);
-      box(g, -25, 5, 14, 3, "#a8ab91", 1);
-      const coat = g.createLinearGradient(-15, -17, 14, 18);
-      coat.addColorStop(0, "#567783");
-      coat.addColorStop(0.45, "#27475a");
-      coat.addColorStop(1, "#182f42");
-      g.fillStyle = coat;
-      g.beginPath();
-      g.moveTo(-13, -15);
-      g.lineTo(12, -15);
-      g.quadraticCurveTo(14, 6, 19, 19);
-      g.lineTo(3, 16);
-      g.lineTo(0, 8);
-      g.lineTo(-3, 18);
-      g.lineTo(-18, 19);
-      g.closePath();
-      g.fill();
-      line(
-        g,
-        [
-          [-10, -11],
-          [-6, 5],
-          [0, 8],
-          [7, -10],
-        ],
-        "#d5be88",
-        2,
-      );
-      box(g, -12, 6, 24, 5, "#6d513f", 1);
-      box(g, -3, 5, 6, 7, "#dab86c", 1);
-      for (const side of [-1, 1]) {
-        disk(g, side * 13, -11, 4, "#c2af85");
-        for (let i = 0; i < 3; i++)
-          box(g, side * 12 - 2, -14 + i * 3, 4, 1, "#e1ce96", 0);
-      }
-      disk(g, 0, -19, 8, "#c9ad8c");
-      g.fillStyle = "#5c4b3d";
-      g.beginPath();
-      g.moveTo(-6, -17);
-      g.lineTo(0, -7);
-      g.lineTo(6, -17);
-      g.fill();
-      line(
-        g,
-        [
-          [-5, -19],
-          [-2, -19],
-        ],
-        "#27343c",
-        1,
-      );
-      line(
-        g,
-        [
-          [2, -19],
-          [5, -19],
-        ],
-        "#27343c",
-        1,
-      );
-      g.fillStyle = "#263e50";
-      g.beginPath();
-      g.moveTo(-17, -25);
-      g.quadraticCurveTo(-8, -33, 0, -28);
-      g.quadraticCurveTo(10, -34, 18, -25);
-      g.lineTo(0, -21);
-      g.closePath();
-      g.fill();
-      line(
-        g,
-        [
-          [-16, -25],
-          [0, -22],
-          [17, -25],
-        ],
-        "#d6bc80",
-        2,
-      );
-      disk(g, 0, -26, 2, "#b9ded0");
-      line(
-        g,
-        [
-          [-19, 14],
-          [-10, 18],
-          [10, 7],
-          [15, -5],
-        ],
-        "#243847",
-        5,
-      );
-      line(
-        g,
-        [
-          [-19, 14],
-          [-10, 18],
-          [10, 7],
-          [15, -5],
-        ],
-        "#8daca8",
-        2,
-      );
-      const attacking =
-        t?.waterWeapon !== "water" && time - (t?.weaponAt ?? -10) < 0.35;
-      const swing = attacking
-        ? Math.sin(((time - t.weaponAt) / 0.35) * Math.PI) * 0.7
-        : 0;
-      if (l >= 4 && !(t?.tridentRecoverAt > time))
-        trident(g, 15, -3, a + swing, 0.65);
-      else cutlass(g, 15, 0, a + swing, 0.65);
-      g.save();
-      g.translate(-6, -5);
-      g.rotate(a + Math.PI / 2);
-      line(
-        g,
-        [
-          [0, 8],
-          [0, -21],
-        ],
-        "#aebebb",
-        7,
-      );
-      box(g, -6, -22, 12, 6, "#d7c58b", 2);
-      box(g, -3, -25, 6, 4, "#86d8e1", 1);
-      box(g, -8, -7, 16, 4, "#345368", 1);
-      g.restore();
-      if (l >= 5) {
+        if (!(t?.flurryUntil > time))
+          line(
+            g,
+            [
+              [side * 18, -8 - ext * 0.35],
+              [side * 14, -13 - ext],
+            ],
+            "#f1d1b0",
+            3,
+          );
+        box(
+          g,
+          side * 14 - 7,
+          -23 - ext,
+          14,
+          14,
+          l >= 4 ? "#bd7370" : "#d2746b",
+          5,
+        );
         line(
           g,
           [
-            [-11, -10],
-            [-6, -5],
-            [0, -8],
-            [6, -5],
-            [11, -10],
+            [side * 14 - 4, -21 - ext],
+            [side * 14 + 4, -21 - ext],
           ],
-          "#e2c989",
+          "#efd2b8",
           2,
         );
       }
+      disk(g, 0, -13, 9, "#caab8f");
+      box(g, -10, -20, 20, 8, l >= 3 ? "#303f50" : "#793943", 3);
+      box(g, -10, -17, 4, 12, "#a45a58", 2);
+      box(g, 6, -17, 4, 12, "#a45a58", 2);
+      line(
+        g,
+        [
+          [-5, -13],
+          [-1, -13],
+        ],
+        "#273d43",
+        1.4,
+      );
+      line(
+        g,
+        [
+          [2, -13],
+          [5, -13],
+        ],
+        "#273d43",
+        1.4,
+      );
+      line(
+        g,
+        [
+          [-4, -7],
+          [4, -7],
+        ],
+        "#ece4cd",
+        2,
+      );
+      if (l >= 5) {
+        box(g, -10, 5, 20, 5, "#d6ba7a", 1);
+        disk(g, 0, 8, 4, "#f2dfae");
+      }
+    } else if (d.id === "mimic") {
+      const mist = g.createRadialGradient(0, 0, 3, 0, 0, 25);
+      mist.addColorStop(0, "#f3f6f5");
+      mist.addColorStop(1, "#829597");
+      g.fillStyle = mist;
+      g.beginPath();
+      g.moveTo(-19, 15);
+      g.bezierCurveTo(-27, -4, -13, -24, 2, -20);
+      g.bezierCurveTo(22, -27, 29, 1, 18, 17);
+      g.quadraticCurveTo(1, 10, -19, 15);
+      g.fill();
+      disk(g, -7, -5, 3, "#3c535b");
+      disk(g, 7, -5, 3, "#3c535b");
+      line(
+        g,
+        [
+          [-6, 5],
+          [6, 5],
+        ],
+        "#536970",
+        2,
+      );
     }
     g.restore();
   }
@@ -556,7 +463,7 @@
   function hand(g, x, y, f, side = 1, heavy = false) {
     const lift =
         Math.sin((Math.min(1, f / 0.25) * Math.PI) / 2) * (heavy ? 12 : 44),
-      sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 65;
+      sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 44;
     g.save();
     g.translate(x + side * 14, y - lift + sink);
     g.scale(side, 1);
@@ -655,10 +562,13 @@
     g.restore();
   }
   function undeadHands(g, x, y, f, heavy = false, low = false) {
+    const fade = 1 - clamp((f - 0.72) / 0.65, 0, 1);
+    if (fade <= 0) return;
     for (const side of [-1, 1]) {
       g.save();
+      g.globalAlpha *= fade;
       const reach = Math.min(1, f * 5),
-        sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 65;
+        sink = heavy ? 0 : clamp((f - 0.73) / 0.27, 0, 1) * 20;
       line(
         g,
         [
@@ -680,121 +590,23 @@
         5,
       );
       hand(g, x, y, f, side, heavy);
+      if (f > 0.72) {
+        const fog = g.createRadialGradient(x, y, 4, x, y, 48);
+        fog.addColorStop(0, "#071620aa");
+        fog.addColorStop(1, "#07162000");
+        g.globalAlpha *= clamp((f - 0.72) * 2, 0, 1);
+        g.fillStyle = fog;
+        g.fillRect(x - 50, y - 35, 100, 85);
+      }
       g.restore();
     }
   }
   // Curved tapered tentacle mesh; suckers follow the actual curved underside.
-  function tentacle(g, x, y, height, lean, time, low = false, width = 18) {
-    const pts = [],
-      n = 44;
-    for (let i = 0; i <= n; i++) {
-      const u = i / n;
-      let px = x + lean * u + Math.sin(u * Math.PI) * 30,
-        py = y - height * u;
-      if (u > 0.72) {
-        const v = (u - 0.72) / 0.28,
-          theta = v * Math.PI * 1.65,
-          baseX = x + lean * 0.72 + Math.sin(0.72 * Math.PI) * 30,
-          baseY = y - height * 0.72,
-          r = height * 0.18;
-        px = baseX + (1 - Math.cos(theta)) * r;
-        py = baseY - Math.sin(theta) * r - v * height * 0.12;
-      }
-      pts.push({ x: px, y: py, w: width * Math.pow(1 - u, 0.7) + 0.8 });
-    }
-    const normals = pts.map((p, i) => {
-      const prev = pts[Math.max(0, i - 1)],
-        next = pts[Math.min(n, i + 1)],
-        len = Math.hypot(next.x - prev.x, next.y - prev.y) || 1;
-      return { x: -(next.y - prev.y) / len, y: (next.x - prev.x) / len };
-    });
-    const skin = g.createLinearGradient(
-      x - width,
-      y,
-      x + width + lean,
-      y - height,
-    );
-    skin.addColorStop(0, "#3b1123");
-    skin.addColorStop(0.3, "#8c203e");
-    skin.addColorStop(0.55, "#d24d62");
-    skin.addColorStop(0.75, "#992a43");
-    skin.addColorStop(1, "#56172d");
-    g.fillStyle = skin;
-    g.strokeStyle = "#4e1b2e";
-    g.lineWidth = 1.5;
-    g.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const p = pts[i],
-        v = normals[i];
-      i
-        ? g.lineTo(p.x + v.x * p.w, p.y + v.y * p.w)
-        : g.moveTo(p.x + v.x * p.w, p.y + v.y * p.w);
-    }
-    for (let i = n; i >= 0; i--) {
-      const p = pts[i],
-        v = normals[i];
-      g.lineTo(p.x - v.x * p.w, p.y - v.y * p.w);
-    }
-    g.closePath();
-    g.fill();
-    g.stroke();
-    if (!low) {
-      line(
-        g,
-        pts
-          .slice(1, -2)
-          .map((p, i) => [
-            p.x + normals[i + 1].x * p.w * 0.7,
-            p.y + normals[i + 1].y * p.w * 0.7,
-          ]),
-        "#ed7a813d",
-        2,
-      );
-    }
-    for (let i = 2; i < n - 2; i += low ? 4 : 2) {
-      const p = pts[i],
-        v = normals[i];
-      for (const side of [-1, 1]) {
-        const xx = p.x + v.x * p.w * 0.42 * side,
-          yy = p.y + v.y * p.w * 0.42 * side,
-          r = Math.max(1.1, p.w * 0.24);
-        disk(g, xx, yy, r + 1, "#681d37");
-        disk(g, xx, yy, r, "#ec979d");
-        disk(g, xx + 0.3, yy + 0.4, r * 0.53, "#7a2d43");
-      }
-    }
-  }
-  function spray(g, t, game, low) {
-    if (!t.waterSpraying || t.stunUntil > game.time) return;
-    const r = t.waterReach || game.stats(t).range;
-    g.save();
-    g.translate(t.x, t.y);
-    g.rotate(t.angle);
-    g.lineCap = "round";
-    for (let j = 0; j < (low ? 3 : 5); j++) {
-      const points = [];
-      for (let i = 0; i < 10; i++) {
-        const x = 20 + ((r - 20) * i) / 9;
-        points.push([
-          x,
-          Math.sin(i * 1.8 - game.time * 25 + j) * (0.8 + i * 0.25) +
-            (j - 2) * i * 0.6,
-        ]);
-      }
-      line(g, points, j === 2 ? "#e0fbf1cc" : "#72cddd88", j === 2 ? 3 : 1.5);
-    }
-    for (let i = 0; i < (low ? 7 : 18); i++) {
-      const f = (game.time * 2 + i * 0.117) % 1,
-        x = 22 + f * (r - 22);
-      disk(g, x, Math.sin(i * 8) * f * 10, (1 - f) * 1.7 + 0.5, "#b6f0edbb");
-    }
-    g.restore();
-  }
   function draw(g, game, low = false) {
     for (const t of game.towers) {
       const time = game.time;
       if (t.kind === "boxer") {
-        const flurry = time - (t.flurryStarted ?? -10) < 0.8;
+        const flurry = time < (t.flurryUntil ?? -10);
         const e = game.enemies.find((e) => e.id === t.punchTarget && !e.dead);
         if (e && flurry) {
           g.save();
@@ -899,171 +711,185 @@
         );
         g.restore();
       }
-      if (t.kind !== "corsair") continue;
-      spray(g, t, game, low);
-      const age = time - (t.weaponAt ?? -10);
-      if (
-        (t.waterWeapon === "cutlass" || t.waterWeapon === "trident") &&
-        age >= 0 &&
-        age < 0.34
-      ) {
-        const f = age / 0.34,
-          r = t.waterWeapon === "trident" ? C * 2.1 : C * 1.35;
+    }
+    aftermath(g, game, low);
+  }
+  const ghosts = new WeakMap();
+  function ghostImage(actor, game) {
+    let image = ghosts.get(actor);
+    if (image) return image;
+    image = document.createElement("canvas");
+    image.width = image.height = 224;
+    const c = image.getContext("2d");
+    c.filter = "brightness(0)";
+    const art = root.GridArt.create(c);
+    art.enemy(
+      {
+        ...actor,
+        x: 112,
+        y: 112,
+        px: 112,
+        py: 112,
+        electroUntil: 0,
+        hitAt: -100,
+        warnUntil: 0,
+        attackWarnUntil: 0,
+        skillWarnUntil: 0,
+        chasmPullUntil: 0,
+        iceCubeUntil: 0,
+        rangerMarkUntil: 0,
+        burnUntil: 0,
+      },
+      game,
+      1,
+      true,
+    );
+    ghosts.set(actor, image);
+    return image;
+  }
+  function aftermath(g, game, low) {
+    for (const e of game.electrocutions || []) {
+      const age = game.time - e.start,
+        ash = e.lethal ? clamp((age - 1.4) / 1.2, 0, 1) : 0,
+        scale = e.actor.kind === "boss" ? 1.7 : e.actor.air ? 1.15 : 1;
+      g.save();
+      g.translate(
+        e.x + (ash ? 0 : Math.sin(game.time * 93 + e.id) * 4),
+        e.y + (ash ? 0 : Math.cos(game.time * 117 + e.id) * 3),
+      );
+      if (!ash || ash < 0.25) {
         g.save();
-        g.translate(t.x, t.y);
-        g.rotate(t.angle);
-        g.globalAlpha = Math.sin(f * Math.PI) * 0.9;
-        if (t.waterWeapon === "trident")
+        g.globalAlpha = 1 - ash * 4;
+        g.drawImage(ghostImage(e.actor, game), -112, -112);
+        g.scale(scale, scale);
+        g.strokeStyle = "#f2fbf6";
+        g.lineWidth = 2;
+        g.lineCap = "round";
+        disk(g, 0, -13, 5, "#e6f8f8");
+        disk(g, -2, -14, 1.5, "#102230");
+        disk(g, 2, -14, 1.5, "#102230");
+        line(
+          g,
+          [
+            [0, -8],
+            [0, 9],
+          ],
+          "#e8f7f5",
+          2,
+        );
+        for (let i = 0; i < 4; i++)
           line(
             g,
             [
-              [20, -3],
-              [20 + r * Math.sin(f * Math.PI), 0],
+              [-6, -6 + i * 3],
+              [0, -3 + i * 3],
+              [6, -6 + i * 3],
             ],
-            "#d7e8d1",
+            "#e9f7fa",
+            1.4,
+          );
+        for (const side of [-1, 1]) {
+          line(
+            g,
+            [
+              [side * 4, -5],
+              [side * 11, 2],
+              [side * 14, 7],
+            ],
+            "#f2ffff",
             2,
           );
-        else {
-          g.strokeStyle = "#dde8d6";
-          g.lineWidth = 3;
-          g.beginPath();
-          g.arc(0, 0, r, -0.9 + f * 0.6, 0.6 + f * 0.6);
-          g.stroke();
-          g.lineWidth = 1;
-          g.strokeStyle = "#fff9e6";
-          g.stroke();
+          line(
+            g,
+            [
+              [0, 8],
+              [side * 7, 14],
+              [side * 9, 22],
+            ],
+            "#e9f9fc",
+            2,
+          );
+        }
+        for (let i = 0; i < (low ? 4 : 8); i++) {
+          const a = (i * TAU) / (low ? 4 : 8) + game.time * 0.2,
+            pts = [];
+          for (let k = 0; k < 5; k++) {
+            const r = 13 + k * 6,
+              aa = a + Math.sin(k * 7 + e.id + game.time * 24) * 0.12;
+            pts.push([Math.cos(aa) * r, Math.sin(aa) * r]);
+          }
+          line(g, pts, "#9de6ff", 1.5);
         }
         g.restore();
       }
-      const flight = t.tridentFlight;
-      if (flight) {
-        let x = flight.x,
-          y = flight.y,
-          angle = flight.angle;
-        const f = clamp(
-          (time - flight.start) / (flight.hitAt - flight.start),
-          0,
-          1,
-        );
-        if (time < flight.hitAt) {
-          x = flight.fromX + (flight.x - flight.fromX) * f;
-          y =
-            flight.fromY +
-            (flight.y - flight.fromY) * f -
-            Math.sin(f * Math.PI) * 20;
-        } else if (time > flight.returnAt) {
-          const back = clamp(
-            (time - flight.returnAt) / (flight.until - flight.returnAt),
-            0,
-            1,
-          );
-          x = flight.x + (t.x - flight.x) * back;
-          y =
-            flight.y + (t.y - flight.y) * back - Math.sin(back * Math.PI) * 22;
-          angle = Math.atan2(t.y - flight.y, t.x - flight.x);
-        }
-        trident(g, x, y, angle, 0.8);
-      }
-      const k = t.kraken;
-      if (!k || k.until <= time) continue;
-      const p = root.GridDefense.position(game.arena, k.lane, k.progress),
-        rise = clamp((time - k.start) / 0.85, 0, 1);
-      g.save();
-      g.fillStyle = "#341e2c44";
-      g.beginPath();
-      g.ellipse(p.x, p.y, C * 3.1, C * 0.8, 0, 0, TAU);
-      g.fill();
-      g.restore();
-      const before = clamp((k.slamAt - time) / 1.3, 0, 1),
-        impactAge = k.slamPoint ? time - k.slamPoint.time : 10;
-      for (const side of [-1, 1]) {
-        const slam = impactAge >= 0 && impactAge < 0.55,
-          height = slam
-            ? 22 + Math.pow(impactAge / 0.55, 2) * 20
-            : (k.slamAt - time < 0.22
-                ? 24 +
-                  130 * Math.pow(Math.max(0, (k.slamAt - time) / 0.22), 0.45)
-                : 95 + Math.sin(before * Math.PI) * 65) * rise;
-        tentacle(
-          g,
-          p.x + side * 95,
-          p.y + 25,
-          height,
-          side * (slam ? -70 : -25),
-          time,
-          low,
-          slam ? 24 : 21,
-        );
-      }
-      if (k.slamPoint) {
-        const q = k.slamPoint,
-          age = time - q.time;
-        if (age < 1.4) {
-          const f = age / 1.4;
-          g.save();
-          g.globalAlpha = 1 - f;
-          for (let i = 0; i < 8; i++) {
-            const a = (i * TAU) / 8;
-            line(
-              g,
-              [
-                [q.x, q.y],
-                [q.x + Math.cos(a) * 25, q.y + Math.sin(a) * 15],
-                [q.x + Math.cos(a + 0.16) * 65, q.y + Math.sin(a + 0.16) * 35],
-              ],
-              "#352c2d",
-              3,
-            );
-            if (!low)
-              disk(
-                g,
-                q.x + Math.cos(a) * (20 + f * 70),
-                q.y + Math.sin(a) * (10 + f * 40) - Math.sin(f * Math.PI) * 25,
-                3 * (1 - f),
-                "#a5967a",
-              );
-          }
-          g.restore();
-        }
-      }
-      for (const grab of k.grabs) {
-        if (grab.done) continue;
-        const f = clamp((time - grab.start) / (grab.end - grab.start), 0, 1),
-          up =
-            Math.sin((Math.min(1, f / 0.3) * Math.PI) / 2) *
-            (grab.heavy ? 12 : 44),
-          shake = f > 0.3 ? Math.sin(time * 38) * 3 : 0;
-        for (const side of [-1, 1])
-          tentacle(
-            g,
-            grab.x + side * 28,
-            grab.y + 16,
-            up + 14,
-            side * -22 + shake,
-            time,
-            low,
-            grab.heavy ? 10 : 8,
-          );
-      }
-      for (const b of k.bursts) {
-        const age = time - b.time;
-        if (age < 0 || age > 0.7) continue;
-        const f = age / 0.7;
+      if (e.lethal && age > 1.25) {
         g.save();
-        g.globalAlpha = 1 - f;
-        for (let i = 0; i < (low ? 5 : 13); i++) {
-          const a = i * 2.4,
-            r = 8 + f * (20 + (i % 4) * 8);
+        g.globalAlpha = (1 - ash) * 0.85;
+        for (let i = 0; i < (low ? 16 : 34); i++) {
+          const a = i * 2.399,
+            drift = Math.sin(i * 6) * ash * 30,
+            x = Math.cos(a) * (12 + (i % 4) * 5) * (1 - ash * 0.4) + drift,
+            y = -12 + Math.sin(a) * 24 * (1 - ash) + ash * ash * 32;
           disk(
             g,
-            b.x + Math.cos(a) * r,
-            b.y - 20 + Math.sin(a) * r + f * f * 20,
-            (1 - f) * (2 + (i % 3)),
-            b.heavy ? "#dc8d9c" : "#a82f4c",
+            x,
+            y,
+            (1 - ash * 0.6) * (1 + (i % 3) * 0.35),
+            i % 3 ? "#5b6060" : "#b1b4aa",
           );
         }
         g.restore();
       }
+      g.restore();
+    }
+    for (const t of game.towers)
+      if (t.mimic) {
+        const left = Math.max(0, t.mimicUntil - game.elapsed);
+        g.save();
+        box(g, t.x - 17, t.y + 28, 34, 3, "#31474d", 1);
+        box(g, t.x - 17, t.y + 28, (34 * left) / 30, 3, "#dce4e3", 1);
+        g.fillStyle = "#dce5e3";
+        g.textAlign = "center";
+        g.font = "9px monospace";
+        g.fillText(Math.ceil(left) + "s", t.x, t.y + 42);
+        g.restore();
+        if (t.mimicMissile) {
+          const m = t.mimicMissile,
+            f = clamp((game.time - m.start) / (m.at - m.start), 0, 1);
+          line(
+            g,
+            [
+              [m.x, m.y - 180 * (1 - f)],
+              [m.x, m.y - 180 * (1 - f) - 18],
+            ],
+            "#e9eeec",
+            4,
+          );
+        }
+      }
+    for (const f of game.mimicFades || []) {
+      const age = clamp((game.time - f.start) / (f.until - f.start), 0, 1);
+      g.save();
+      g.translate(f.x, f.y);
+      g.globalAlpha = 1 - age;
+      for (let i = 0; i < (low ? 10 : 24); i++) {
+        const a = i * 2.4,
+          r = 5 + age * (18 + (i % 5) * 7);
+        g.save();
+        g.translate(Math.cos(a) * r, Math.sin(a) * r - age * 25);
+        g.rotate(age * 3 + i);
+        box(
+          g,
+          -2,
+          -4,
+          4 * (1 - age * 0.6),
+          8 * (1 - age * 0.6),
+          i % 3 ? "#d8dfdc" : "#859b9c",
+          1,
+        );
+        g.restore();
+      }
+      g.restore();
     }
   }
   function reaping(g, game, low = false) {

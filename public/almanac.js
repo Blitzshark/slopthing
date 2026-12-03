@@ -86,17 +86,26 @@
         roads: new Set(cells.map((p) => p.c + "," + p.r)),
         paths: [{ cells, total: C * 16 }],
         start: { c: 5, r: 1 },
+        highGround: new Set(Array.from({ length: 17 }, (_, c) => c + ",1")),
       };
       g._previewUnlimitedAbilities = true;
       g.cash = 1e8;
       g.setCursor(
         0,
         5,
-        ["reaper", "driller", "boxer", "corsair"].includes(this.kind) ? 2 : 1,
+        ["reaper", "driller", "boxer"].includes(this.kind) ? 2 : 1,
       );
+      if (this.kind === "mimic") {
+        g.select(0, 1);
+        g.setCursor(0, 4, 1);
+        const source = g.place(0).tower;
+        source.level = 6;
+        g.select(0, 0);
+        g.setCursor(0, 5, 1);
+      }
       this.tower = g.place(0).tower;
       while (this.tower.level < this.level) g.upgrade(0, this.tower);
-      this.support = DEF[this.kind].passive;
+      this.support = this.kind !== "mimic" && DEF[this.kind].passive;
       if (
         this.support &&
         DEF[this.kind].family !== "industry" &&
@@ -135,7 +144,7 @@
       const p = g.players[0],
         cursor = { c: p.c, r: p.r, slot: p.slot };
       p.slot = 0;
-      for (const c of [7, 10, 12]) {
+      for (const c of [6, 7, 8]) {
         g.setCursor(0, c, 1);
         g.place(0);
       }
@@ -174,6 +183,12 @@
     advance(seconds) {
       const g = this.game;
       g.advance(clamp(seconds, 0, 0.08), () => {
+        if (this.kind === "mimic" && !g.towers.includes(this.tower)) {
+          g.setCursor(0, 5, 1);
+          g.select(0, 0);
+          const copy = g.place(0);
+          if (copy.ok) this.tower = copy.tower;
+        }
         if (g.time >= this.nextEnemy) {
           this.spawn();
           this.nextEnemy = g.time + 0.95;

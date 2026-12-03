@@ -547,7 +547,7 @@
           box(g, -3, 12, 6, 5, "#e7bf76", 1);
         }
       }
-    } else if (["corsair", "boxer"].includes(d.id)) {
+    } else if (["mimic", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "reaper") {
       root.GridSpecialArt.reaper(g, d, level, angle, time, state);

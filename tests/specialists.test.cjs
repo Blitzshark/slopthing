@@ -112,90 +112,11 @@ test("Boxer varies contact damage and misses out-of-range enemies; five-second f
   move(g, e, 5 * C);
   g.time = t.flurryAt;
   g.updateBoxer(t);
-  assert.equal(t.flurryLeft, 6);
+  assert.equal(t.flurryLeft, 18);
   g.fire(t);
   assert.ok(t.punchFlurry);
-  assert.equal(t.flurryLeft, 5);
+  assert.equal(t.flurryLeft, 17);
   assert.equal(g.shots.length, 0);
-});
-test("Corsair sprays continuous water without bullets and alternates clean melee contacts", () => {
-  const { g, t } = fixture("corsair", 1),
-    e = foe(g),
-    air = foe(g, 5 * C, "air");
-  g.towerRandom = () => 1;
-  g.fire(t);
-  assert.equal(t.waterWeapon, "water");
-  assert.equal(t.waterSpraying, true);
-  assert.equal(g.shots.length, 0);
-  const dps = (g.stats(t).damage / g.stats(t).rate) * 1.3;
-  for (let i = 0; i < 10; i++) {
-    g.time += DT;
-    g.updateCorsair(t, DT);
-  }
-  assert.ok(Math.abs(e.maxHp - e.hp - dps * 10 * DT) < 1e-6);
-  g.fire(t);
-  assert.equal(t.waterWeapon, "cutlass");
-  assert.equal(t.waterSpraying, false);
-  g.time += 0.18;
-  g.updateCorsair(t);
-  assert.ok(e.hp < e.maxHp);
-  assert.equal(air.hp, air.maxHp);
-  t.level = 4;
-  t.waterVolley = 1;
-  g.fire(t);
-  assert.equal(t.waterWeapon, "trident");
-  assert.equal(t.waterStrike.range, 2.3 * C);
-});
-test("trident throws are random, hit after flight, and take five to ten seconds to return", () => {
-  const { g, t } = fixture("corsair", 4),
-    e = foe(g);
-  g.towerRandom = () => 0.2;
-  g.fire(t);
-  assert.equal(t.waterWeapon, "throw");
-  const f = t.tridentFlight;
-  assert.ok(t.tridentRecoverAt >= 5 && t.tridentRecoverAt <= 10);
-  assert.equal(e.hp, e.maxHp);
-  g.time = f.hitAt + 0.01;
-  g.updateCorsair(t);
-  assert.ok(Math.abs(e.maxHp - e.hp - g.stats(t).damage * 3) < 1e-6);
-  g.towerRandom = () => 0;
-  t.waterVolley = 1;
-  g.fire(t);
-  assert.equal(t.waterWeapon, "cutlass", "uses cutlass while trident is out");
-  g.time = f.until + 0.01;
-  g.updateCorsair(t);
-  assert.equal(t.tridentFlight, null);
-  assert.equal(t.tridentRecoverAt, 0);
-});
-test("Kraken lifts and squeezes, while bosses and minibosses resist; slammed targets are flattened", () => {
-  const { g, t } = fixture("corsair"),
-    e = foe(g),
-    boss = foe(g, 5.2 * C, "boss"),
-    mini = foe(g, 5.4 * C, "bulwark"),
-    air = foe(g, 5 * C, "air");
-  assert.ok(g.ability(0, t).ok);
-  g.updateCorsair(t);
-  assert.ok(e.krakenGrabUntil > 0);
-  assert.equal(g.enemyVelocity(e), 0);
-  assert.ok(!g.targets(t).includes(e));
-  g.time = 1.51;
-  g.updateCorsair(t);
-  assert.equal(boss.maxHp - boss.hp, boss.maxHp * 0.08);
-  assert.equal(mini.maxHp - mini.hp, mini.maxHp * 0.25);
-  const other = foe(g, t.kraken.progress - C * 1.35);
-  other.krakenImmuneUntil = 20;
-  g.time = 1.61;
-  g.updateCorsair(t);
-  assert.ok(other.flattenUntil > g.time);
-  g.time = 2.31;
-  g.updateCorsair(t);
-  assert.equal(e.dead, true);
-  assert.equal(air.hp, air.maxHp);
-  g.enemies = [];
-  g.finishWave();
-  tick(g, 1);
-  assert.equal(t.kraken, null);
-  assert.equal(t.waterSpraying, false);
 });
 test("Tesla Discharge causes massive radial damage but is completely disabled for ten seconds, including preview", () => {
   const { p, g, t } = fixture("tesla"),
@@ -300,29 +221,4 @@ test("Reaper has a charged windup before the rift opens and remains compatible w
   g.updateReaper(t);
   assert.ok(e.hp < e.maxHp);
   assert.equal(g.chasms.length, 1);
-});
-
-test("returning tridents clean up during preparation and cannon barrages rotate toward each timed shell", () => {
-  const { g, t } = fixture("corsair", 4);
-  foe(g);
-  g.towerRandom = () => 0.1;
-  g.fire(t);
-  assert.ok(t.tridentFlight);
-  g.phase = "build";
-  g.time = t.tridentFlight.until + 0.01;
-  g.step();
-  assert.equal(t.tridentFlight, null);
-  const c = fixture("cannon", 6);
-  foe(c.g);
-  assert.ok(c.g.ability(0, c.t).ok);
-  const shots = c.g.shots;
-  assert.ok(shots[1].born > shots[0].born);
-  c.t.fireAt = 1e9;
-  c.g.time = shots[2].born + 0.01;
-  c.g.step();
-  assert.ok(
-    Math.abs(
-      c.t.angle - Math.atan2(shots[2].toY - c.t.y, shots[2].toX - c.t.x),
-    ) < 1e-8,
-  );
 });

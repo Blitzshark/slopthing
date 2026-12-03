@@ -413,6 +413,10 @@
     typeof module !== "undefined" && module.exports
       ? require("./relics.js")
       : root.GridRelics;
+  const CAMPAIGN =
+    typeof module !== "undefined" && module.exports
+      ? require("./campaign.js")
+      : root.GridCampaign;
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push(HYDRA.definition);
@@ -705,6 +709,15 @@
     { name: "MASTERY", damage: 16, rate: 0.64, range: 1.4, cost: 7.5 },
   ];
   const MODES = {
+    campaign: {
+      name: "Campaign",
+      waves: 9,
+      hp: 1,
+      speed: 1,
+      income: 1.1,
+      spawn: 1,
+      desc: "The Last Signal · eight story missions.",
+    },
     defense: {
       name: "Defense",
       waves: 30,
@@ -1152,6 +1165,9 @@
     m.key = index + "-" + seed + "-single-" + id;
     return m;
   }
+  for (const d of TOWERS)
+    if (["driller", "hydra", "grandmaster"].includes(d.id)) d.damage *= 0.92;
+  const ENEMY_HEALTH_MULTIPLIER = 1.2;
   const BOSSES = [
     { name: "Overlord", skill: "Command Relay", color: "#d9b77d" },
     { name: "Rust Colossus", skill: "Siege Stomp", color: "#d4a080" },
@@ -1684,6 +1700,7 @@
       mode = "defense",
       layoutId = null,
       speed = 1,
+      campaignMission = null,
     } = {}) {
       this.count = count === 1 ? 1 : 2;
       this.map = clamp(Math.floor(map) || 0, 0, 2);
@@ -1701,6 +1718,8 @@
       this.balanceRevision = 2;
       this.towerBalanceRevision = 1;
       this.courtRevision = 1;
+      this.enemyHealthRevision = 1;
+      this.campaign = null;
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
@@ -1802,6 +1821,7 @@
       this.endless = false;
       this.nextSpawn = 0;
       this.waveSpawns = 0;
+      if (campaignMission) this.initCampaign(campaignMission);
     }
     get arena() {
       if (!this.procedural) return MAPS[this.map];
@@ -1858,7 +1878,7 @@
       return (
         d.activeAbility !== false &&
         t.level >= d.abilityLevel &&
-        this.wave >= d.abilityWave
+        this.wave + (this.campaignDefinition()?.offset || 0) >= d.abilityWave
       );
     }
     abilities(id) {
@@ -2548,7 +2568,8 @@
           (kind === "boss" ? bossHp * 0.264 : base * def.hp) *
           factor *
           (this.count === 2 ? 1.3 : 1) *
-          MODES[this.mode].hp,
+          MODES[this.mode].hp *
+          ENEMY_HEALTH_MULTIPLIER,
         point = position(this.arena, lane, progress),
         bossType = bossFor(this.wave, this.seed);
       const e = {
@@ -3589,6 +3610,7 @@
               highGround(m, c, r) ||
               this.towerAt(c, r) ||
               this.drilledAt(c, r) ||
+              this.campaign?.relays.some((q) => q.c === c && q.r === r) ||
               dist(p, e) > s.range * 0.95
             )
               continue;
@@ -4658,56 +4680,174 @@
     mirrorRoute(t, s = this.stats(t), allowIdle = false) {
       this._mirrorPlans ??= new Map();
       const mirrors =
-          t.level >= 3
-            ? this.towers.filter(
-                (m) =>
-                  m !== t &&
-                  m.kind === "mirror" &&
-                  m.owner === t.owner &&
-                  m.stunUntil <= this.time,
-              )
-            : [],
-        key =
-          t.id +
-          ":" +
-          mirrors.map((m) => m.id + ":" + m.c + "," + m.r).join(";");
-      let ids = this._mirrorPlans.get(key);
-      if (!ids) {
-        const points = [t, ...mirrors],
-          visited = new Set([t.id]),
-          walk = [t];
-        const visit = (from) => {
-          const next = points
-            .filter((m) => !visited.has(m.id) && dist(from, m) <= CELL * 6)
+        t.level >= 3
+          ? this.towers.filter(
+              (m) =>
+                m !== t &&
+                m.kind === "mirror" &&
+                m.owner === t.owner &&
+                m.stunUntil <= this.time,
+            )
+          : [];
+      const points = [t, ...mirrors],
+        parents = new Map(),
+        children = new Map(),
+        visited = new Set([t.id]),
+        walk = [t];
+      const visit = (from) => {
+        const next = points
+          .filter((m) => !visited.has(m.id) && dist(from, m) <= CELL * 6)
+          .sort(
+            (a, b) =>
+              dist(a, from) - dist(b, from) ||
+              String(a.id).localeCompare(String(b.id)),
+          );
+        children.set(from.id, []);
+        for (const m of next) {
+          if (visited.has(m.id)) continue;
+          visited.add(m.id);
+          parents.set(m.id, from.id);
+          children.get(from.id).push(m);
+          walk.push(m);
+          visit(m);
+          walk.push(from);
+        }
+      };
+      visit(t);
+      // Prefer the stable current endpoint; a disconnected tail must never suppress
+      // enemies that another energized mirror (or the cannon) can actually reach.
+      const first = new Set();
+      let last = 0;
+      walk.forEach((m, i) => {
+        if (!first.has(m.id)) {
+          first.add(m.id);
+          last = i;
+        }
+      });
+      const defaultEnd = walk[last],
+        oldEnd = points.find(
+          (m) => m.id === t.mirrorBeam?.nodes.at(-1) && visited.has(m.id),
+        );
+      let end = oldEnd || defaultEnd,
+        e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
+      if (!e) {
+        const candidates = this.targets(t, { ...s, range: 1e9 });
+        const reachable = points.filter((m) => visited.has(m.id));
+        for (const q of candidates) {
+          const near = reachable
+            .filter((m) => dist(m, q) < s.range)
             .sort(
               (a, b) =>
-                dist(a, from) - dist(b, from) ||
+                dist(a, q) - dist(b, q) ||
                 String(a.id).localeCompare(String(b.id)),
             );
+          if (near.length) {
+            end = near[0];
+            e = q;
+            break;
+          }
+        }
+      }
+      if (!e && !allowIdle) return null;
+      const key =
+        t.id +
+        ":" +
+        mirrors.map((m) => m.id + ":" + m.c + "," + m.r).join(";") +
+        ":" +
+        end.id;
+      let ids = this._mirrorPlans.get(key);
+      if (!ids) {
+        // Visit all branches, visiting the chosen endpoint's branch last so the
+        // complete reflection chain ends in range of a real enemy. <= 18 hops.
+        const ancestors = new Set([end.id]);
+        let at = end.id;
+        while (parents.has(at)) {
+          at = parents.get(at);
+          ancestors.add(at);
+        }
+        const route = [t];
+        const traverse = (from) => {
+          const next = (children.get(from.id) || [])
+            .slice()
+            .sort(
+              (a, b) =>
+                Number(ancestors.has(a.id)) - Number(ancestors.has(b.id)),
+            );
           for (const m of next) {
-            if (visited.has(m.id)) continue;
-            visited.add(m.id);
-            walk.push(m);
-            visit(m);
-            walk.push(from);
+            route.push(m);
+            traverse(m);
+            if (!ancestors.has(m.id)) route.push(from);
           }
         };
-        visit(t);
-        const first = new Set();
-        let last = 0;
-        walk.forEach((m, i) => {
-          if (!first.has(m.id)) {
-            first.add(m.id);
-            last = i;
-          }
-        });
-        ids = walk.slice(1, last + 1).map((m) => m.id);
+        traverse(t);
+        ids = route.slice(1).map((m) => m.id);
         if (this._mirrorPlans.size > 64) this._mirrorPlans.clear();
         this._mirrorPlans.set(key, ids);
       }
-      const end = this.towers.find((m) => m.id === ids.at(-1)) || t,
-        e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
-      return e || allowIdle ? { nodes: ids, target: e } : null;
+      return { nodes: ids, target: e };
+    }
+    rerouteMirror(t, beam, route) {
+      if (!route || route.nodes.join(",") === beam.nodes.join(",")) return;
+      const old = beam.nodes,
+        previous = beam.segmentAt || old.map((_, i) => beam.start + i * 0.34),
+        charged = beam.hitAt <= this.time,
+        known = new Set([t.id, ...old]);
+      let common = 0;
+      while (
+        common < old.length &&
+        common < route.nodes.length &&
+        old[common] === route.nodes[common]
+      )
+        common++;
+      beam.nodes = route.nodes;
+      let nextAt = this.time;
+      beam.segmentAt = Array.from(
+        { length: route.nodes.length + 1 },
+        (_, i) => {
+          if (i < common) {
+            nextAt = previous[i] + 0.34;
+            return previous[i];
+          }
+          if (charged && i < route.nodes.length && known.has(route.nodes[i]))
+            return this.time - 0.34;
+          const start = Math.max(this.time, nextAt);
+          nextAt = start + 0.34;
+          return start;
+        },
+      );
+      if (!common) beam.start = this.time;
+      beam.hitAt = Math.max(
+        ...beam.segmentAt.map(
+          (at, i) => at + (i < route.nodes.length ? 0.34 : 0.12),
+        ),
+      );
+      beam.pulseAt = Math.max(beam.pulseAt, beam.hitAt);
+      beam.until = beam.hitAt + 8;
+    }
+    acquireMirrorTarget(t, beam, s = this.stats(t)) {
+      const endpoint = () =>
+        this.towers.find((m) => m.id === beam.nodes.at(-1)) || t;
+      let end = endpoint(),
+        e = this.enemies.find(
+          (e) =>
+            e.id === beam.target &&
+            this.visibleTo(e, s) &&
+            dist(end, e) < s.range,
+        );
+      if (!e) e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
+      if (!e) {
+        const route = this.mirrorRoute(t, s, true);
+        this.rerouteMirror(t, beam, route);
+        e = route?.target;
+      }
+      beam.target = e?.id || null;
+      t.target = beam.target;
+      beam.idle = !e;
+      if (e) {
+        beam.aimX = e.x;
+        beam.aimY = e.y;
+      }
+      return e;
     }
     fireMirror(t) {
       if (
@@ -4769,32 +4909,11 @@
       const network = this.mirrorNetwork(t);
       if (beam.network !== network) {
         const route = this.mirrorRoute(t, this.stats(t), true);
-        if (route && route.nodes.join(",") !== beam.nodes.join(",")) {
-          const old = beam.nodes,
-            previousAt =
-              beam.segmentAt || old.map((_, i) => beam.start + i * 0.34);
-          let common = 0;
-          while (
-            common < old.length &&
-            common < route.nodes.length &&
-            old[common] === route.nodes[common]
-          )
-            common++;
-          beam.nodes = route.nodes;
-          beam.target = route.target?.id || null;
-          beam.segmentAt = Array.from(
-            { length: route.nodes.length + 1 },
-            (_, i) =>
-              i < common ? previousAt[i] : this.time + (i - common) * 0.34,
-          );
-          if (!common) beam.start = this.time;
-          beam.hitAt = beam.segmentAt.at(-1) + 0.12;
-          beam.pulseAt = beam.hitAt;
-          beam.until = beam.hitAt + 8;
-        }
+        this.rerouteMirror(t, beam, route);
         beam.network = network;
       }
       const s = this.stats(t),
+        e = this.acquireMirrorTarget(t, beam, s),
         nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
         path = [t, ...nodes];
       if (
@@ -4813,26 +4932,6 @@
         t.fireAt = this.time + 0.25;
         return;
       }
-      let e = this.enemies.find(
-        (e) =>
-          e.id === beam.target &&
-          this.visibleTo(e, s) &&
-          dist(path.at(-1), e) < s.range,
-      );
-      if (!e) {
-        e = this.targets({ ...t, x: path.at(-1).x, y: path.at(-1).y }, s)[0];
-        beam.target = e?.id || null;
-        t.target = beam.target;
-      }
-      if (e) {
-        beam.aimX = e.x;
-        beam.aimY = e.y;
-      } else if (!Number.isFinite(beam.aimX)) {
-        const last = path.at(-1);
-        beam.aimX = last.x + Math.cos(t.angle || 0) * CELL * 2;
-        beam.aimY = last.y + Math.sin(t.angle || 0) * CELL * 2;
-      }
-      beam.idle = !e;
       if (!e) {
         // Keep the route for seamless retargeting, but never render an idle beam.
         beam.until = Math.max(beam.hitAt + 0.2, this.time + 8);
@@ -4893,6 +4992,7 @@
           }
           beam.pulseAt = this.time + s.rate;
           beam.lastHitAt = this.time;
+          if (e.dead) this.acquireMirrorTarget(t, beam, s);
         }
       }
       if (t.mirrorHeat >= 8) {
@@ -5538,7 +5638,7 @@
       this.coinsEarned += coins;
       this.emit("clear", { wave: this.wave, coins, income, bonus });
       this.phase =
-        this.wave >= MODES[this.mode].waves && !this.endless ? "won" : "build";
+        this.wave >= this.waveLimit() && !this.endless ? "won" : "build";
       this.prepUntil = this.time + (this.mode === "rush" ? 10 : 18);
       this.shots = [];
       this.devices = this.devices.filter(
@@ -5932,6 +6032,7 @@
         : raw;
       if (
         !d ||
+        !CAMPAIGN.validState(d.campaign) ||
         !Number.isInteger(d.map) ||
         d.map < 0 ||
         d.map >= MAPS.length ||
@@ -6074,6 +6175,7 @@
         mode: d.mode,
         layoutId: d.layoutId,
         speed: d.speed,
+        campaignMission: d.campaign?.id,
       });
       for (const key of Object.keys(g))
         if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
@@ -6238,6 +6340,12 @@
         }
         g.courtRevision = 1;
       }
+      if (d.enemyHealthRevision !== 1) {
+        for (const e of g.enemies)
+          for (const key of ["hp", "maxHp", "shield", "maxShield"])
+            if (Number.isFinite(e[key])) e[key] *= ENEMY_HEALTH_MULTIPLIER;
+        g.enemyHealthRevision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6299,6 +6407,7 @@
     }
   }
   const api = {
+    ENEMY_HEALTH_MULTIPLIER,
     HIGH_TOWERS,
     highGround,
     highGroundPlan,
@@ -6341,6 +6450,7 @@
   CURIO.install(Game, api);
   ODD.install(Game, api);
   RELICS.install(Game, api);
+  CAMPAIGN.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

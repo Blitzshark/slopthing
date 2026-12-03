@@ -75,13 +75,18 @@
       if (p.loadout.length < 5 && !p.loadout.includes(key)) p.loadout.push(key);
     return p;
   }
+  const Campaign = root.GridCampaign;
+  prefs.campaign = Campaign.progress(prefs.campaign);
   prefs.profiles = [profile(prefs.profiles?.[0]), profile(prefs.profiles?.[1])];
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
   delete prefs.firstPerson;
   let count = prefs.count === 1 ? 1 : 2,
     splitScreen = !!prefs.splitScreen,
-    gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
+    gameMode =
+      MODES[prefs.gameMode] && prefs.gameMode !== "campaign"
+        ? prefs.gameMode
+        : "defense",
     abilityKey = "",
     game = null,
     inGame = false,
@@ -248,18 +253,23 @@
         " ";
     $("split-choice").hidden = count !== 2;
     $("mode-description").textContent = MODES[gameMode].desc;
+    const cleared = Object.keys(prefs.campaign.completed).length;
+    $("campaign-open").textContent =
+      "THE LAST SIGNAL · " + cleared + " / 8 MISSIONS · C";
     $("game-modes").replaceChildren(
-      ...Object.entries(MODES).map(([id, d]) => {
-        const b = document.createElement("button");
-        b.textContent = d.name;
-        b.className = id === gameMode ? "selected" : "";
-        b.onclick = () => {
-          gameMode = id;
-          savePrefs();
-          menuState();
-        };
-        return b;
-      }),
+      ...Object.entries(MODES)
+        .filter(([id]) => id !== "campaign")
+        .map(([id, d]) => {
+          const b = document.createElement("button");
+          b.textContent = d.name;
+          b.className = id === gameMode ? "selected" : "";
+          b.onclick = () => {
+            gameMode = id;
+            savePrefs();
+            menuState();
+          };
+          return b;
+        }),
     );
     $("lobby-loadouts").replaceChildren(
       ...prefs.profiles.slice(0, count).map((p, id) => {
@@ -315,6 +325,174 @@
   };
   $("difficulty").onchange = savePrefs;
   $("shared-cash").onchange = savePrefs;
+  let campaignFocus = Math.min(
+    7,
+    Campaign.missions.findIndex((m) => !prefs.campaign.completed[m.id]),
+  );
+  if (campaignFocus < 0) campaignFocus = 7;
+  let story = null;
+  function storyPage() {
+    if (!story) return;
+    const [speaker, line] = story.lines[story.index];
+    $("story-speaker").textContent = speaker;
+    $("story-line").textContent = line;
+    $("story-page").textContent =
+      String(story.index + 1).padStart(2, "0") +
+      " / " +
+      String(story.lines.length).padStart(2, "0");
+    $("story-next").textContent =
+      story.index === story.lines.length - 1
+        ? "ENTER · CONTINUE →"
+        : "ENTER · NEXT →";
+  }
+  function finishStory() {
+    const done = story?.done;
+    story = null;
+    $("campaign-story").hidden = true;
+    clearInput();
+    if (done) done();
+  }
+  function nextStory() {
+    if (!story) return;
+    if (++story.index >= story.lines.length) finishStory();
+    else storyPage();
+  }
+  function showStory(m, lines, done) {
+    story = { lines, index: 0, done };
+    clearInput();
+    $("story-chapter").textContent =
+      "THE LAST SIGNAL · CHAPTER " + (m.index + 1);
+    $("story-title").textContent = m.title;
+    $("campaign-story").dataset.theme = String(m.map);
+    $("campaign-story").hidden = false;
+    storyPage();
+  }
+  $("story-next").onclick = nextStory;
+  $("story-skip").onclick = finishStory;
+  function campaignMenu() {
+    const m = Campaign.byId[Campaign.missions[campaignFocus].id],
+      allowed = Campaign.unlocked(prefs.campaign, campaignFocus);
+    $("campaign-missions").replaceChildren(
+      ...Campaign.missions.map((item, i) => {
+        const button = document.createElement("button"),
+          num = document.createElement("span"),
+          body = document.createElement("span"),
+          title = document.createElement("b"),
+          state = document.createElement("small");
+        num.className = "chapter-number";
+        num.textContent = String(i + 1).padStart(2, "0");
+        title.textContent = item.title;
+        state.textContent = prefs.campaign.completed[item.id]
+          ? prefs.campaign.completed[item.id].toUpperCase() + " · COMPLETE"
+          : Campaign.unlocked(prefs.campaign, i)
+            ? "READY"
+            : "LOCKED";
+        body.append(title, state);
+        button.append(num, body);
+        button.className =
+          (i === campaignFocus ? "selected " : "") +
+          (Campaign.unlocked(prefs.campaign, i) ? "" : "locked");
+        button.setAttribute(
+          "aria-current",
+          i === campaignFocus ? "true" : "false",
+        );
+        button.onclick = () => {
+          campaignFocus = i;
+          campaignMenu();
+        };
+        return button;
+      }),
+    );
+    const detail = $("campaign-details");
+    detail.dataset.theme = String(m.map);
+    detail.replaceChildren();
+    const scene = document.createElement("div");
+    scene.className = "chapter-scene";
+    scene.setAttribute("aria-hidden", "true");
+    const horizon = document.createElement("i"),
+      mast = document.createElement("i"),
+      flare = document.createElement("i");
+    scene.append(horizon, mast, flare);
+    const kicker = document.createElement("span"),
+      title = document.createElement("h3"),
+      place = document.createElement("p"),
+      goal = document.createElement("p"),
+      stats = document.createElement("div"),
+      launch = document.createElement("button");
+    kicker.className = "eyebrow";
+    kicker.textContent = "CHAPTER " + String(m.index + 1).padStart(2, "0");
+    title.textContent = m.title;
+    place.className = "chapter-place";
+    place.textContent = m.place;
+    goal.className = "chapter-goal";
+    goal.textContent = m.goal;
+    stats.className = "chapter-stats";
+    for (const [name, value] of [
+      ["WAVES", m.waves],
+      ["STARTING CASH", "$" + m.cash + " EACH"],
+      ["FIRST CLEAR", m.reward + " COINS EACH"],
+    ]) {
+      const el = document.createElement("span"),
+        b = document.createElement("b"),
+        small = document.createElement("small");
+      b.textContent = value;
+      small.textContent = name;
+      el.append(b, small);
+      stats.append(el);
+    }
+    launch.id = "campaign-deploy";
+    launch.className = "primary";
+    launch.disabled = !allowed;
+    launch.textContent = allowed
+      ? "ENTER · DEPLOY →"
+      : "COMPLETE THE PREVIOUS CHAPTER";
+    launch.onclick = () => beginCampaign(m.id);
+    detail.append(scene, kicker, title, place, goal, stats, launch);
+    $("campaign-progress").textContent =
+      Object.keys(prefs.campaign.completed).length +
+      " / 8 COMPLETED · SAVED LOCALLY";
+  }
+  function openCampaign() {
+    if (inGame) menu();
+    clearInput();
+    $("campaign-browser").hidden = false;
+    campaignMenu();
+  }
+  function closeCampaign() {
+    $("campaign-browser").hidden = true;
+    clearInput();
+  }
+  function beginCampaign(id, brief = true) {
+    const m = Campaign.byId[id];
+    if (!m || !Campaign.unlocked(prefs.campaign, m.index)) {
+      toast("Complete the previous chapter first.");
+      return;
+    }
+    closeCampaign();
+    const deploy = () =>
+      start(
+        new Game({
+          count,
+          ...Campaign.options(
+            id,
+            (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0,
+          ),
+          speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
+          shared: $("shared-cash").checked,
+          difficulty: $("difficulty").value,
+          auto: $("auto-waves").checked,
+          loadouts: prefs.profiles.map((p) => p.loadout),
+        }),
+      );
+    if (brief) showStory(m, m.intro, deploy);
+    else deploy();
+  }
+  $("campaign-open").onclick = openCampaign;
+  $("campaign-close").onclick = closeCampaign;
+  $("campaign-next").onclick = () => {
+    const m = game?.campaignDefinition();
+    if (m && m.index < 7) beginCampaign(Campaign.missions[m.index + 1].id);
+  };
   function start(existing = null) {
     game =
       existing ||
@@ -384,7 +562,8 @@
       menuState();
     }
   };
-  $("again").onclick = () => start();
+  $("again").onclick = () =>
+    game?.campaign ? beginCampaign(game.campaign.id, false) : start();
   function menu() {
     saveRun();
     inGame = false;
@@ -596,7 +775,6 @@
     $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
-    previewAbilityUi();
     $("preview-note").textContent =
       p.kind === "mimic"
         ? "Copies the adjacent Scout at its current tier. Dissolves after 30 combat seconds; preview repeats."
@@ -619,7 +797,10 @@
                       ? "A test payout every 6s represents wave income. Free preview upgrades."
                       : d.passive
                         ? "Support shown beside a Scout. Free preview upgrades."
-                        : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+                        : p.kind === "mirror" && p.level >= 2
+                          ? "Reinforced test targets show sustained beams and the overheat cycle."
+                          : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+    previewAbilityUi();
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -648,7 +829,9 @@
     if (root.GridCurios.ids.includes(t.kind)) {
       const notes = {
         pinball:
-          "PHYSICAL RICOCHETS · +25% damage per contact · Multiball from level 3.",
+          t.level >= 6
+            ? "JACKPOT · 1 in 8 launches: one giant 8-ball, 40× direct damage and match cash on impact."
+            : "PHYSICAL RICOCHETS · +25% damage per contact · Multiball from level 3.",
         stitchwitch:
           "THREADS LAID · " +
           (t.stitches?.length || 0) +
@@ -1735,6 +1918,44 @@
   }
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$("campaign-story").hidden) {
+      if (["Enter", "Space", "KeyE", "Escape"].includes(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) (e.code === "Escape" ? finishStory : nextStory)();
+      }
+      return;
+    }
+    if (!$("campaign-browser").hidden) {
+      if (
+        [
+          "KeyW",
+          "KeyS",
+          "ArrowUp",
+          "ArrowDown",
+          "Enter",
+          "Space",
+          "Escape",
+        ].includes(e.code)
+      ) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (e.code === "Escape") closeCampaign();
+        else if (["Enter", "Space"].includes(e.code))
+          beginCampaign(Campaign.missions[campaignFocus].id);
+        else {
+          campaignFocus = clamp(
+            campaignFocus + (["KeyW", "ArrowUp"].includes(e.code) ? -1 : 1),
+            0,
+            7,
+          );
+          campaignMenu();
+          document
+            .querySelector("#campaign-missions .selected")
+            ?.scrollIntoView({ block: "nearest" });
+        }
+      }
+      return;
+    }
     if (!$("armory").hidden) {
       armoryKeyboard(e);
       return;
@@ -1744,6 +1965,11 @@
       $("menu").hidden === false &&
       !document.activeElement?.matches("input,select")
     ) {
+      if (e.code === "KeyC") {
+        e.preventDefault();
+        if (!e.repeat) openCampaign();
+        return;
+      }
       if (e.code === "KeyU") {
         e.preventDefault();
         if (!e.repeat) unlockAllTowers();
@@ -2200,6 +2426,70 @@
       !!game.airstrikeFor(id) || !!game.droneOrderFor(id) || baseMenus[id];
     if (game.airstrikeFor(id) || game.droneOrderFor(id) || baseMenus[id])
       return;
+    const task = game.campaign?.relays.find((q) => q.c === p.c && q.r === p.r);
+    if (task) {
+      const mission = game.campaignDefinition(),
+        activeTask = game.wave >= (mission.reveal || 2),
+        index = game.campaign.relays.indexOf(task) + 1;
+      inspectKeys[id] = "";
+      $("inspector").classList.remove("empty");
+      $("inspect-owner").textContent = "CAMPAIGN · OBJECTIVE " + index;
+      $("inspect-owner").style.color = p.color;
+      $("inspect-cell").textContent = "PLAYER " + (id + 1);
+      $("inspect-name").textContent = mission.shielded
+        ? "Shield feed"
+        : mission.id === "quarry-ledger"
+          ? "Record locker"
+          : "Signal relay";
+      $("inspect-kind").textContent = task.done
+        ? "SECURED"
+        : activeTask
+          ? "HOLD POSITION TO WORK"
+          : "AVAILABLE ON WAVE " + (mission.reveal || 2);
+      const icon = $("inspect-icon").getContext("2d");
+      icon.clearRect(0, 0, 70, 70);
+      icon.fillStyle = "#dab87d";
+      icon.fillRect(20, 23, 30, 35);
+      icon.fillStyle = "#294957";
+      icon.fillRect(24, 28, 22, 24);
+      icon.fillStyle = task.done ? "#8fd6a7" : "#f6d78d";
+      icon.fillRect(30, 34, 10, 4);
+      icon.fillRect(34, 12, 2, 12);
+      $("inspect-stats").classList.add("objective-stats");
+      $("inspect-stats").replaceChildren(
+        ...[
+          ["WORK", task.progress.toFixed(1) + " / " + mission.repair + "s"],
+          [
+            "STATE",
+            task.done ? "COMPLETE" : activeTask ? "REPAIRING" : "LOCKED",
+          ],
+        ].map(([label, value]) => {
+          const el = document.createElement("div"),
+            caption = document.createElement("span"),
+            valueLabel = document.createElement("b");
+          caption.textContent = label;
+          valueLabel.textContent = value;
+          el.append(valueLabel, caption);
+          return el;
+        }),
+      );
+      $("inspect-desc").textContent = task.done
+        ? "This objective is secured. Finish the remaining mission goals."
+        : "Stay on this grid tile to complete the work. Progress is kept if you move away. Both builders can work together.";
+      $("upgrade-preview").hidden = true;
+      $("upgrade-button").hidden = true;
+      $("ability-wrap").hidden = true;
+      $("tower-tools").hidden = true;
+      $("build-button").hidden = false;
+      $("build-button").disabled = true;
+      $("build-label").textContent = task.done
+        ? "OBJECTIVE SECURED"
+        : "STAND HERE TO WORK";
+      $("build-key").textContent = "AUTO";
+      $("placement-reason").textContent = "";
+      return;
+    }
+    $("inspect-stats").classList.remove("objective-stats");
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       relay =
@@ -2489,6 +2779,7 @@
     if ($("hud").classList.contains("split-screen") !== effectiveSplit)
       syncSplit();
     $("hud").classList.toggle("preparing", game.phase === "build");
+    $("hud").classList.toggle("campaign-active", !!game.campaign);
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
       phaseKey = phase;
@@ -2504,14 +2795,44 @@
         savePrefs();
         $("result-kicker").textContent =
           game.phase === "won" ? "BASE SECURED" : "DEFENSE ENDED";
-        $("result-title").textContent =
-          game.phase === "won"
-            ? "All " + MODES[game.mode].waves + " waves held."
+        const chapter = game.campaignDefinition();
+        if (chapter && game.phase === "won") {
+          const reward = Campaign.complete(
+            prefs.campaign,
+            chapter.id,
+            game.baseHp / game.baseMax,
+          );
+          prefs.campaign = reward.state;
+          if (reward.first) {
+            for (let id = 0; id < game.count; id++)
+              prefs.profiles[id].coins += reward.reward;
+            game.coinsEarned += reward.reward;
+          }
+          savePrefs();
+        }
+        $("result-title").textContent = chapter
+          ? game.phase === "won"
+            ? chapter.title + " · Complete"
+            : game.campaign.failure || "Mission failed."
+          : game.phase === "won"
+            ? "All " + game.waveLimit() + " waves held."
             : "Base overrun.";
+        $("campaign-next").hidden = !(
+          chapter &&
+          game.phase === "won" &&
+          chapter.index < 7
+        );
+        $("again").firstChild.textContent = chapter
+          ? "REPLAY MISSION "
+          : "NEW DEFENSE ";
+        if (chapter && game.phase === "won" && !game.campaign.debriefSeen) {
+          game.campaign.debriefSeen = true;
+          showStory(chapter, chapter.outro, () => {});
+        }
         $("result-wave").textContent = String(game.wave).padStart(2, "0");
         $("result-kills").textContent = game.kills;
         $("result-coins").textContent = game.coinsEarned;
-        $("endless").hidden = game.phase !== "won";
+        $("endless").hidden = game.phase !== "won" || !!game.campaign;
         if (game.phase === "over")
           try {
             localStorage.removeItem(SAVE);
@@ -2533,10 +2854,25 @@
       $(pre + "-built").textContent =
         game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
     }
+    const chapter = game.campaignDefinition();
+    $("campaign-objective").hidden = !chapter;
+    $("campaign-objective").textContent = chapter
+      ? "CH " +
+        (chapter.index + 1) +
+        " · " +
+        chapter.title +
+        " — " +
+        game.campaignStatus()
+      : "";
     $("map-label").textContent =
-      game.arena.name + " · " + MODES[game.mode].name.toUpperCase();
-    $("wave-label").textContent =
-      game.phase === "build"
+      (chapter ? chapter.place : game.arena.name) +
+      " · " +
+      MODES[game.mode].name.toUpperCase();
+    const awaitingObjectives =
+      !!chapter && game.phase === "build" && game.wave >= game.waveLimit();
+    $("wave-label").textContent = awaitingObjectives
+      ? "SECURE OBJECTIVES"
+      : game.phase === "build"
         ? game.wave
           ? "WAVE " + (game.wave + 1) + " PREP"
           : "PREPARATION"
@@ -2549,12 +2885,22 @@
       game.phase === "build"
         ? "PLACE, UPGRADE, THEN START"
         : game.enemies.length + game.queue.length + " ENEMIES REMAIN";
+    if (awaitingObjectives)
+      $("wave-remaining").textContent = "FINISH THE MARKED OBJECTIVES";
     $("clock").textContent = clock(game.elapsed);
-    $("wave-action").hidden = game.phase !== "build";
+    $("wave-action").hidden = game.phase !== "build" || awaitingObjectives;
     $("start-wave").firstChild.textContent =
       "START WAVE " + (game.wave + 1) + " ";
     $("start-wave").disabled = !game.canStart();
-    const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
+    const preview = chapter
+        ? Campaign.plan(
+            chapter.id,
+            game.wave + 1,
+            game.count,
+            game.seed,
+            wavePlan,
+          )
+        : wavePlan(game.wave + 1, game.count, game.seed, game.mode),
       air = preview.includes("air"),
       boss = preview.includes("boss");
     $("wave-preview").textContent =
@@ -2571,8 +2917,9 @@
     $("boss-panel").hidden = !b;
     if (b) {
       $("boss-name").textContent = b.name.toUpperCase();
-      $("boss-phase").textContent =
-        b.skillWarnUntil > game.time
+      $("boss-phase").textContent = b.campaignShield
+        ? "SHIELDED · CUT THE FEEDS"
+        : b.skillWarnUntil > game.time
           ? "CHARGING · " +
             (BOSSES[b.bossType]?.skill || "ATTACK").toUpperCase()
           : b.attackWarnUntil > game.time
@@ -2653,7 +3000,9 @@
             text: "WAVE CLEAR · +" + e.coins + " COINS EACH",
             until: performance.now() + 3400,
           });
-        } else if (e.type === "bossphase")
+        } else if (e.type === "campaign-radio")
+          notices.push({ text: e.text, until: performance.now() + 6500 });
+        else if (e.type === "bossphase")
           notices.push({
             text: e.name.toUpperCase() + " · PHASE 2",
             until: performance.now() + 2200,
@@ -3051,12 +3400,13 @@
     art.decor(g, visible);
     art.pathIndicators(g);
     art.base(g, g.time);
+    Campaign.draw(ctx, g);
     if (inGame)
       for (const p of tracked) {
         if (g.airstrikeFor(p.id)) continue;
         const t = g.towerAt(p.c, p.r);
         if (t) art.range(t, g);
-        else {
+        else if (!g.campaign?.relays.some((q) => q.c === p.c && q.r === p.r)) {
           const d = DEF[p.loadout[p.slot]],
             ghost = {
               x: (p.c + 0.5) * C,
@@ -3161,6 +3511,7 @@
       !paused &&
       !suspended &&
       $("settings").hidden &&
+      $("campaign-story").hidden &&
       !["won", "over"].includes(game.phase);
     if (canTick) {
       game.advance(dt, () => {

@@ -63,6 +63,7 @@ test("Pinball Multiball is an automatic tier unlock and can be copied by Mimic",
   assert.equal(t.balls.length, 3);
   assert.equal(g.abilityUnlocked(t), false);
   t.level = 6;
+  g.towerRandom = () => 0.9; // Exercise regular multiball separately from Jackpot.
   t.launches = 2;
   t.balls = [];
   g.fireCurio(t);

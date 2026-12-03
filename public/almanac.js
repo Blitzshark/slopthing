@@ -163,7 +163,14 @@
         progress = C * 10.5;
       const e = g.spawn("crawler", 0, progress, false);
       if (!e) return;
-      e.hp = e.maxHp = this.kind === "reaper" ? 3000 : 500;
+      e.hp = e.maxHp =
+        this.kind === "mirror" && this.level >= 2
+          ? this.level >= 3
+            ? 6000
+            : 1800
+          : this.kind === "reaper"
+            ? 3000
+            : 500;
       e.armor = 0;
       e.shield = e.maxShield = 0;
       e.speed = 38;
@@ -182,7 +189,8 @@
       const e = g.spawn("boss", 0, progress, false);
       g.wave = wave;
       if (e) {
-        e.hp = e.maxHp = 2500;
+        e.hp = e.maxHp =
+          this.kind === "mirror" && this.level >= 3 ? 15000 : 2500;
         e.speed = 29;
         e.reward = 0;
         e.jamAt = e.attackAt = e.skillAt = 1e9;

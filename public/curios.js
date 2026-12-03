@@ -20,7 +20,7 @@
       color: "#edba7e",
       activeAbility: false,
       passiveText: "PASSIVE · MULTIBALL FROM LEVEL 3",
-      desc: "Steel balls bounce between enemies, gaining speed and 25% damage per contact. From level 3, every fourth launch releases three balls. No active ability.",
+      desc: "Steel balls bounce between enemies, gaining speed and 25% damage per contact. From level 3, every fourth launch releases three balls. At max level, each launch has a 1 in 8 Jackpot chance: one giant 8-ball deals massive damage and bursts into coins on impact. No active ability.",
       upgrades: tier(
         [
           "Coin Slot",
@@ -36,7 +36,7 @@
           "Every fourth launch releases three balls. Reveals hidden enemies.",
           "Armor-piercing steel and five contacts per ball.",
           "Stronger springs and six accelerating contacts.",
-          "Seven contacts per ball; every third launch is Multiball.",
+          "Seven contacts per normal ball; every third normal launch is Multiball. Every launch has a 1 in 8 chance for one giant Jackpot 8-ball: 40× direct damage, a shockwave and match cash on impact.",
         ],
       ),
     },
@@ -230,7 +230,7 @@
     return Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f);
   }
   function install(Game, api) {
-    const { dist, position } = api;
+    const { dist, position, CASH_MULTIPLIER } = api;
     Object.assign(Game.prototype, {
       clearCurio(t) {
         t.balls = [];
@@ -238,6 +238,7 @@
         t.dolls = [];
         t.bubbles = [];
         t.swing = null;
+        t.jackpotEffects = [];
       },
       fireCurio(t) {
         if (t.stunUntil > this.time || t.disabledUntil > this.time) return;
@@ -251,9 +252,14 @@
         t.curioShotAt = this.time;
         if (t.kind === "pinball") {
           t.balls ??= [];
+          if (t.balls.length >= 9) return;
           t.launches = (t.launches || 0) + 1;
-          const multi =
-            t.level >= 3 && t.launches % (t.level >= 6 ? 3 : 4) === 0;
+          const jackpot = t.level >= 6 && this.towerRandom(t) < 1 / 8,
+            multi =
+              !jackpot &&
+              t.level >= 3 &&
+              t.launches % (t.level >= 6 ? 3 : 4) === 0;
+          if (jackpot) t.jackpotAt = this.time;
           for (let i = 0; i < (multi ? 3 : 1) && t.balls.length < 9; i++)
             t.balls.push({
               x: t.x,
@@ -263,14 +269,16 @@
               target: targets[i % targets.length].id,
               born: this.time + i * 0.1,
               until: this.time + 7,
-              speed: 280,
-              damage: s.damage,
-              maxHits: [0, 3, 4, 4, 5, 6, 7][t.level],
+              speed: jackpot ? 430 : 280,
+              damage: s.damage * (jackpot ? 40 : 1),
+              jackpot,
+              jackpotPaid: false,
+              maxHits: jackpot ? 1 : [0, 3, 4, 4, 5, 6, 7][t.level],
               hitIds: [],
               trail: [],
               returning: false,
             });
-          t.multiballAt = multi ? this.time : t.multiballAt;
+          if (multi) t.multiballAt = this.time;
         } else if (t.kind === "stitchwitch") {
           t.stitches ??= [];
           const cap = t.level >= 6 ? 8 : t.level >= 3 ? 6 : 4;
@@ -460,6 +468,9 @@
         t.ripped = (t.ripped || []).filter((q) => q.until > this.time);
         t.popEffects = (t.popEffects || []).filter((q) => q.until > this.time);
         if (t.kind === "pinball") {
+          t.jackpotEffects = (t.jackpotEffects || []).filter(
+            (q) => q.until > this.time,
+          );
           for (const b of t.balls || []) {
             if (this.time < b.born || b.until <= this.time) continue;
             let e = this.enemies.find(
@@ -484,12 +495,37 @@
             b.y += (aim.y - b.y) * Math.min(1, travel / (distance || 1));
             b.trail.push({ x: b.x, y: b.y });
             if (b.trail.length > 8) b.trail.shift();
-            if (dist(b, aim) < (b.returning ? 8 : 15)) {
+            if (dist(b, aim) < (b.returning ? 8 : b.jackpot ? 30 : 15)) {
               if (b.returning) {
                 b.until = this.time;
                 continue;
               }
-              this.hit(e, b.damage, t.owner, s.pierce, t);
+              this.hit(e, b.damage, t.owner, s.pierce || b.jackpot, t);
+              if (b.jackpot && !b.jackpotPaid) {
+                b.jackpotPaid = true;
+                for (const q of this.enemies)
+                  if (q !== e && this.visibleTo(q, s) && dist(q, e) < C * 1.6)
+                    this.hit(q, b.damage * 0.35, t.owner, true, t);
+                const payout = this.addCash(
+                  Math.round(250 + this.wave * 15) * CASH_MULTIPLIER,
+                  t.owner,
+                );
+                t.jackpotEffects ??= [];
+                t.jackpotEffects.push({
+                  x: e.x,
+                  y: e.y,
+                  start: this.time,
+                  until: this.time + 1.5,
+                  payout,
+                });
+                if (t.jackpotEffects.length > 6) t.jackpotEffects.shift();
+                t.lastJackpotCash = payout;
+                t.jackpots = (t.jackpots || 0) + 1;
+                this.emit("cash", { x: e.x, y: e.y, value: payout });
+                b.until = this.time;
+                b.hitIds.push(e.id);
+                continue;
+              }
               b.hitIds.push(e.id);
               b.bounceAt = this.time;
               b.damage *= 1.25;
@@ -596,6 +632,12 @@
       list.every((id) => typeof id === "string" && id.length < 64);
     return (
       bounded(
+        "jackpotEffects",
+        6,
+        (q) =>
+          finite(q, ["x", "y", "start", "until", "payout"]) && q.payout >= 0,
+      ) &&
+      bounded(
         "balls",
         9,
         (b) =>
@@ -611,6 +653,8 @@
             "maxHits",
           ]) &&
           idList(b.hitIds) &&
+          (b.jackpot === undefined || typeof b.jackpot === "boolean") &&
+          (b.jackpotPaid === undefined || typeof b.jackpotPaid === "boolean") &&
           Array.isArray(b.trail) &&
           b.trail.length <= 8 &&
           b.trail.every((p) => finite(p, ["x", "y"])),

@@ -55,6 +55,9 @@
         ><button id="armory-open" class="armory-button">
           EQUIP TOWERS <span id="menu-coins">250 COINS EACH</span>
         </button>
+        <button id="campaign-open" class="armory-button">
+          THE LAST SIGNAL · CAMPAIGN <kbd>C</kbd>
+        </button>
         <button id="unlock-all" class="armory-button">
           UNLOCK ALL TOWERS <kbd>U</kbd>
         </button>
@@ -90,10 +93,10 @@
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>30 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
+        <footer>30 TOWERS · 120 NEW LAYOUTS · 8 STORY MISSIONS</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.23 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.24 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -138,6 +141,7 @@
         <span id="boss-name">RUST COLOSSUS</span
         ><small id="boss-phase">PHASE 1</small><i><b id="boss-fill"></b></i>
       </div>
+      <div id="campaign-objective" hidden></div>
       <div id="ability-rails" aria-label="Remote tower abilities"></div>
       <aside id="inspector">
         <div class="inspect-top">
@@ -218,6 +222,57 @@
       </div>
       <div id="away" hidden>PAUSED WHILE WINDOW IS INACTIVE</div>
     </div>
+    <section
+      id="campaign-browser"
+      class="screen overlay"
+      hidden
+      aria-label="Campaign missions"
+    >
+      <div class="campaign-wrap">
+        <header class="campaign-header">
+          <div>
+            <span class="eyebrow">STORY CAMPAIGN · SOLO / LOCAL CO-OP</span>
+            <h2>The Last Signal</h2>
+            <p>A dead station answers. Someone is still on the line.</p>
+          </div>
+          <button id="campaign-close" class="close" aria-label="Close campaign">
+            ×
+          </button>
+        </header>
+        <div class="campaign-body">
+          <nav id="campaign-missions" aria-label="Mission selection"></nav>
+          <article id="campaign-details"></article>
+        </div>
+        <footer class="campaign-footer">
+          <span>W/S or ↑/↓ select · Enter deploy · Esc back</span
+          ><span id="campaign-progress"></span>
+        </footer>
+      </div>
+    </section>
+    <section
+      id="campaign-story"
+      class="screen overlay"
+      hidden
+      aria-label="Campaign transmission"
+    >
+      <article class="transmission">
+        <div class="transmission-art" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <div class="radio-mast"></div>
+        </div>
+        <div class="transmission-copy">
+          <span id="story-chapter" class="eyebrow"></span>
+          <h2 id="story-title"></h2>
+          <b id="story-speaker"></b>
+          <p id="story-line" aria-live="polite"></p>
+          <div class="story-actions">
+            <small id="story-page"></small
+            ><button id="story-skip" class="quiet">ESC · SKIP</button
+            ><button id="story-next" class="primary">ENTER · NEXT →</button>
+          </div>
+        </div>
+      </article>
+    </section>
     <section id="armory" class="screen overlay" hidden>
       <div class="armory-wrap">
         <div class="armory-header">
@@ -329,6 +384,8 @@
         </div>
         <button id="endless" class="primary" hidden>
           CONTINUE IN ENDLESS <span>→</span></button
+        ><button id="campaign-next" class="primary" hidden>
+          NEXT MISSION →</button
         ><button id="again" class="primary">NEW DEFENSE <span>→</span></button
         ><button id="result-menu" class="quiet">RETURN TO MENU</button>
       </div>
@@ -397,7 +454,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.23</span>
+        <span class="version">GRID DEFENSE · 4.24</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -408,6 +465,7 @@
     <script defer src="curios.js"></script>
     <script defer src="oddities.js"></script>
     <script defer src="relics.js"></script>
+    <script defer src="campaign.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="hardware.js"></script>

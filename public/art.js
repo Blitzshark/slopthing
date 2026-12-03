@@ -2651,11 +2651,22 @@
           const b = t.kind === "mirror" && t.mirrorBeam;
           if (!b || b.idle || b.until <= game.time || t.stunUntil > game.time)
             continue;
-          const e = game.enemies.find(
-              (e) => e.id === b.target && game.visibleTo(e, game.stats(t)),
-            ),
-            nodes = b.nodes.map((id) => game.towers.find((m) => m.id === id));
-          if (!e || nodes.some((m) => !m)) continue;
+          const nodes = b.nodes.map((id) =>
+            game.towers.find((m) => m.id === id),
+          );
+          if (nodes.some((m) => !m)) continue;
+          const endpoint = nodes.at(-1) || t,
+            s = game.stats(t),
+            e =
+              game.enemies.find(
+                (e) =>
+                  e.id === b.target &&
+                  game.visibleTo(e, s) &&
+                  Math.hypot(e.x - endpoint.x, e.y - endpoint.y) < s.range,
+              ) || game.targets({ ...t, x: endpoint.x, y: endpoint.y }, s)[0];
+          // Another tower can kill the selected enemy later in the same tick.
+          // Draw toward the next live target without a black frame or a ghost aim point.
+          if (!e) continue;
           const points = [t, ...nodes, e],
             age = game.time - b.start;
           g.save();
@@ -3413,7 +3424,10 @@
         const x = (p.c + 0.5) * C,
           y = (p.r + 0.5) * C,
           t = game.towerAt(p.c, p.r),
-          check = game.placement(p.id);
+          check = game.placement(p.id),
+          objective = game.campaign?.relays.some(
+            (q) => q.c === p.c && q.r === p.r,
+          );
         g.save();
         g.strokeStyle = p.color;
         g.fillStyle = p.color + "16";
@@ -3425,18 +3439,19 @@
           g.globalAlpha = check.ok ? 0.38 : 0.17;
           const relay =
             p.loadout[p.slot] === "mirror" && game.mirrorReflectUnlocked(p.id);
-          icon(
-            g,
-            x,
-            y,
-            p.loadout[p.slot],
-            38,
-            relay ? 3 : 1,
-            -Math.PI / 2,
-            game.time,
-            0,
-            relay ? { mirrorPanel: true } : null,
-          );
+          if (!objective)
+            icon(
+              g,
+              x,
+              y,
+              p.loadout[p.slot],
+              38,
+              relay ? 3 : 1,
+              -Math.PI / 2,
+              game.time,
+              0,
+              relay ? { mirrorPanel: true } : null,
+            );
           g.globalAlpha = 1;
           const bx = p.px + (p.x - p.px) * alpha,
             by = p.py + (p.y - p.py) * alpha;
@@ -3449,7 +3464,7 @@
             30,
             Math.PI / 2,
           );
-          if (!check.ok) {
+          if (!check.ok && !objective) {
             g.strokeStyle = "#d9706f99";
             g.lineWidth = 2;
             g.beginPath();

@@ -42,7 +42,7 @@ test("boss HP is reduced 70 percent from version 4.12 across milestones and Snip
   ]) {
     const g = new Game({ count: 1 });
     g.wave = wave;
-    assert.equal(g.spawn("boss").maxHp, oldHp * 0.264);
+    assert.equal(g.spawn("boss").maxHp, oldHp * 0.264 * 1.2);
   }
   assert.equal(DEF.sniper.rate, 3.2);
   const p = new TowerPreview("sniper");

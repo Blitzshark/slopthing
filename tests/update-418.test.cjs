@@ -251,7 +251,7 @@ test("drones return to the bay continuously, land for rearming, then ease back i
   const b = g.dronePosition(t, 0);
   assert.ok(Math.hypot(b.x - t.x, b.y - t.y) > 10);
 });
-test("Mirror uses every connected mirror, including other cannons, and never skips tail relays to reach an earlier enemy", () => {
+test("Mirror visits every connected mirror and returns from a distant tail to reach an earlier enemy", () => {
   const { g, t } = setup("mirror", 3);
   const e = foe(g);
   g.players[0].loadout[2] = "mirror";
@@ -265,10 +265,18 @@ test("Mirror uses every connected mirror, including other cannons, and never ski
   t.fireAt = 0;
   g.fire(t);
   assert.equal(t.mirrorBeam.nodes.length, 3);
-  // A distant tail is connected through the middle but cannot aim backward through unlimited range.
+  // A distant tail is still visited, then the chain returns to an in-range endpoint.
   g.setCursor(0, 12, 7);
   assert.ok(g.place(0).ok);
-  assert.equal(g.mirrorRoute(t), null);
+  const rerouted = g.mirrorRoute(t);
+  assert.ok(rerouted);
+  assert.equal(rerouted.target, e);
+  const relayIds = g.towers
+    .filter((q) => q !== t && q.kind === "mirror")
+    .map((q) => q.id);
+  assert.ok(relayIds.every((id) => rerouted.nodes.includes(id)));
+  const end = g.towers.find((q) => q.id === rerouted.nodes.at(-1)) || t;
+  assert.ok(Math.hypot(end.x - e.x, end.y - e.y) < g.stats(t).range);
   assert.equal(g.stats({ kind: "mirror", level: 1 }).damage, 22);
   assert.equal(g.stats({ kind: "mirror", level: 2 }).damage, 30);
 });

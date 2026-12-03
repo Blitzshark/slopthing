@@ -2950,3 +2950,437 @@ h1 {
   content: "› ";
   color: #f1d799;
 }
+
+/* Campaign and radio transmissions share the lobby's restrained field-station palette. */
+#campaign-browser,
+#campaign-story {
+  z-index: 90;
+  background: #081820d9;
+  backdrop-filter: blur(8px);
+}
+.campaign-wrap {
+  width: min(1000px, 94vw);
+  height: min(680px, 90vh);
+  display: flex;
+  flex-direction: column;
+  background: #142e38;
+  border: 1px solid #506d72;
+  border-radius: 15px;
+  box-shadow: 0 25px 80px #0008;
+  overflow: hidden;
+}
+.campaign-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 25px 29px 20px;
+  border-bottom: 1px solid #46606866;
+}
+.campaign-header h2 {
+  margin: 7px 0;
+  font-size: 34px;
+  letter-spacing: -1px;
+  color: #ece5ce;
+}
+.campaign-header p {
+  margin: 0;
+  color: #a6bbc0;
+  font-size: 12px;
+}
+.campaign-body {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  min-height: 0;
+  flex: 1;
+}
+#campaign-missions {
+  overflow: auto;
+  padding: 12px;
+  border-right: 1px solid #46606866;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#campaign-missions button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 7px;
+}
+#campaign-missions button.selected {
+  background: #2b4650;
+  border-color: #d3b67d;
+}
+#campaign-missions button.locked {
+  opacity: 0.48;
+}
+.chapter-number {
+  font-size: 20px;
+  font-weight: 700;
+  color: #d8c18b;
+}
+#campaign-missions b {
+  display: block;
+  font-size: 12px;
+  color: #e3e5d1;
+}
+#campaign-missions small {
+  display: block;
+  font-size: 8px;
+  color: #9eb7b9;
+  margin-top: 5px;
+  letter-spacing: 1px;
+}
+#campaign-details {
+  overflow: auto;
+  padding: 24px 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+}
+#campaign-details h3 {
+  font-size: 28px;
+  margin: 0;
+  color: #ede4ca;
+  letter-spacing: -0.8px;
+}
+.chapter-place {
+  font-size: 11px;
+  color: #c9b682;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+}
+.chapter-goal {
+  font-size: 13px;
+  color: #bfd0cc;
+  line-height: 1.7;
+  margin: 8px 0;
+}
+.chapter-stats {
+  display: flex;
+  gap: 25px;
+  flex-wrap: wrap;
+  margin: 10px 0 18px;
+}
+.chapter-stats span {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chapter-stats b {
+  font-size: 14px;
+  color: #ebd8b4;
+}
+.chapter-stats small {
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #8da7ae;
+}
+#campaign-deploy {
+  width: 100%;
+  margin-top: auto;
+}
+.campaign-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 17px 25px;
+  border-top: 1px solid #46606866;
+  color: #94afb2;
+  font-size: 9px;
+}
+.chapter-scene {
+  height: 115px;
+  min-height: 85px;
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+  background: linear-gradient(#2f5a60, #c4b088);
+  border-radius: 7px;
+  margin-bottom: 8px;
+}
+.chapter-scene i:nth-child(1) {
+  position: absolute;
+  width: 110%;
+  height: 80%;
+  left: -5%;
+  bottom: -35%;
+  background: #17373e;
+  transform: rotate(-10deg);
+  box-shadow: 100px -9px 0 #29464b;
+}
+.chapter-scene i:nth-child(2) {
+  position: absolute;
+  bottom: 0;
+  right: 22%;
+  width: 8px;
+  height: 85px;
+  background: #152d36;
+  box-shadow: 0 -5px 0 2px #d8b67a;
+}
+.chapter-scene i:nth-child(2):after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: -25px;
+  width: 58px;
+  height: 1px;
+  background: #2a4248;
+  transform: rotate(-16deg);
+}
+.chapter-scene i:nth-child(3) {
+  position: absolute;
+  right: 15%;
+  top: 7px;
+  width: 60px;
+  height: 60px;
+  border: 1px solid #f1d69855;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 12px #ead18c11,
+    0 0 0 25px #ead18c0b;
+}
+#campaign-details[data-theme="1"] .chapter-scene {
+  background: linear-gradient(#4b5663, #cead87);
+}
+#campaign-details[data-theme="2"] .chapter-scene {
+  background: linear-gradient(#31546c, #c4d7d6);
+}
+#campaign-objective {
+  position: absolute;
+  left: 50%;
+  top: 168px;
+  transform: translateX(-50%);
+  width: min(350px, 40vw);
+  padding: 9px 12px;
+  background: #102b36e8;
+  border: 1px solid #bbac7866;
+  border-radius: 6px;
+  color: #e3d7b4;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+}
+.transmission {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  width: min(930px, 94vw);
+  min-height: 430px;
+  overflow: hidden;
+  background: #142c36;
+  border: 1px solid #5c7777;
+  border-radius: 12px;
+  box-shadow: 0 30px 100px #000a;
+}
+.transmission-art {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 45% 85%, #bca46f44, transparent 60%),
+    linear-gradient(#193443, #0e222d);
+}
+.transmission-art:before {
+  content: "";
+  position: absolute;
+  width: 150%;
+  height: 50%;
+  left: -20%;
+  bottom: -10%;
+  background: #10242c;
+  transform: rotate(-12deg);
+}
+.radio-mast {
+  position: absolute;
+  width: 7px;
+  height: 230px;
+  background: #789398;
+  left: 51%;
+  bottom: 40px;
+  transform: perspective(250px) rotateX(10deg);
+}
+.radio-mast:before {
+  content: "";
+  position: absolute;
+  inset: 20px -28px -25px;
+  background: repeating-linear-gradient(
+    55deg,
+    transparent 0 27px,
+    #6a858b 28px 31px,
+    transparent 32px 51px
+  );
+  clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%);
+}
+.radio-mast:after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -2px;
+  width: 11px;
+  height: 11px;
+  background: #e4c17e;
+  border-radius: 50%;
+  box-shadow: 0 0 22px #e3b967;
+}
+.transmission-art > i {
+  position: absolute;
+  left: calc(51% - 70px);
+  bottom: 195px;
+  width: 145px;
+  height: 145px;
+  border: 1px solid #d0b57444;
+  border-radius: 50%;
+  animation: radio-wave 5s ease-out infinite;
+}
+.transmission-art > i:nth-child(2) {
+  animation-delay: 1.5s;
+}
+.transmission-art > i:nth-child(3) {
+  animation-delay: 3s;
+}
+@keyframes radio-wave {
+  0% {
+    transform: scale(0.25);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+.transmission-copy {
+  padding: 42px 35px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.transmission h2 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  color: #e9dfc4;
+  letter-spacing: -1px;
+}
+#story-speaker {
+  font-size: 10px;
+  letter-spacing: 1.3px;
+  color: #d9b87e;
+}
+#story-line {
+  font-size: 18px;
+  line-height: 1.7;
+  color: #dce2d8;
+  min-height: 125px;
+  margin: 0;
+}
+.story-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: auto;
+}
+.story-actions small {
+  margin-right: auto;
+  color: #76949d;
+  font-size: 10px;
+}
+.story-actions button {
+  font-size: 9px;
+  white-space: nowrap;
+  padding: 12px;
+}
+.story-actions .quiet {
+  background: transparent;
+  border: 0;
+  color: #9ab0b5;
+}
+@media (max-width: 760px) {
+  .campaign-body {
+    grid-template-columns: 180px 1fr;
+  }
+  .campaign-header {
+    padding: 17px;
+  }
+  .campaign-header h2 {
+    font-size: 26px;
+  }
+  #campaign-missions {
+    padding: 7px;
+  }
+  #campaign-missions button {
+    padding: 9px 5px;
+    gap: 7px;
+  }
+  #campaign-missions b {
+    font-size: 10px;
+  }
+  #campaign-details {
+    padding: 16px;
+  }
+  .chapter-stats {
+    gap: 14px;
+  }
+  .campaign-footer {
+    font-size: 8px;
+    padding: 12px;
+  }
+  .transmission {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .transmission-art {
+    display: none;
+  }
+  .transmission-copy {
+    padding: 26px;
+  }
+  #story-line {
+    font-size: 17px;
+    min-height: 130px;
+  }
+  #campaign-objective {
+    width: 30vw;
+    font-size: 8px;
+    top: 155px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transmission-art > i {
+    animation: none;
+    opacity: 0.35;
+  }
+}
+#hud.campaign-active #notices {
+  top: 245px;
+  max-width: min(500px, 50vw);
+  pointer-events: none;
+}
+#hud.campaign-active .notice {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.5;
+}
+#story-page {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#story-next {
+  width: auto;
+  flex: 1;
+}
+#hud .inspect-stats.objective-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#hud .inspect-stats.objective-stats b {
+  font-size: 12px;
+  white-space: nowrap;
+}

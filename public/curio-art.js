@@ -47,6 +47,30 @@
       1.5,
     );
   }
+  function eightBall(g, x, y, r, time) {
+    g.save();
+    g.translate(x, y);
+    const shade = g.createRadialGradient(-r * 0.35, -r * 0.45, 1, 0, 0, r);
+    shade.addColorStop(0, "#686d7c");
+    shade.addColorStop(0.32, "#292b3e");
+    shade.addColorStop(0.8, "#101322");
+    shade.addColorStop(1, "#050912");
+    disk(g, 0, 0, r + 2, "#e5b860");
+    disk(g, 0, 0, r, shade);
+    g.rotate(Math.sin(time * 5) * 0.18);
+    disk(g, 2, -1, r * 0.49, "#f5edd7");
+    g.fillStyle = "#161d29";
+    g.font = "bold " + Math.round(r * 0.85) + "px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("8", 2, 0);
+    g.strokeStyle = "#cdd7e688";
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.arc(0, 0, r * 0.78, Math.PI * 1.07, Math.PI * 1.42);
+    g.stroke();
+    g.restore();
+  }
   function tower(g, d, level, angle, time, state = {}) {
     state ||= {};
     g.save();
@@ -98,6 +122,17 @@
       );
       box(g, -10, 23, 20, 5, "#b08075", 1);
       box(g, 8, -20, 6, 2, "#fcf1ba", 0);
+      if (level >= 6) {
+        const flash = time - (state.jackpotAt ?? -10) < 1.3;
+        box(g, -20, -24, 40, 10, flash ? "#f5cb6d" : "#171d28", 2);
+        g.fillStyle = flash ? "#251c21" : "#e2ba6c";
+        g.font = "bold 6px monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(flash ? "JACKPOT" : "8 8 8", 0, -19);
+        for (const x of [-22, 22])
+          disk(g, x, -21, 2, flash ? "#fff6c5" : "#c4a167");
+      }
       if (level >= 3)
         for (const x of [-17, 0, 17]) disk(g, x, -28, 2, "#e5c276");
       if (level >= 5)
@@ -479,9 +514,12 @@
               Math.round(20 + i * 11)
                 .toString(16)
                 .padStart(2, "0"),
-            1 + i * 0.4,
+            b.jackpot ? 4 + i * 1.5 : 1 + i * 0.4,
           );
-        steelBall(g, b.x, b.y, 5 + Math.min(3, b.hitIds.length * 0.5));
+        if (b.jackpot) {
+          disk(g, b.x, b.y, 32, "#e5b85a18");
+          eightBall(g, b.x, b.y, 24, time);
+        } else steelBall(g, b.x, b.y, 5 + Math.min(3, b.hitIds.length * 0.5));
         if (time - (b.bounceAt || -10) < 0.16) {
           const f = (time - b.bounceAt) / 0.16;
           for (let i = 0; i < (low ? 3 : 6); i++) {
@@ -500,6 +538,46 @@
             );
           }
         }
+      }
+      for (const q of t.jackpotEffects || []) {
+        const age = time - q.start,
+          f = clamp(age / 1.5, 0, 1),
+          burst = clamp(age / 0.5, 0, 1);
+        g.save();
+        g.globalAlpha = 1 - f;
+        g.strokeStyle = "#f4d68d";
+        g.lineWidth = 5 * (1 - burst) + 1;
+        g.beginPath();
+        g.arc(q.x, q.y, 8 + burst * C * 1.6, 0, TAU);
+        g.stroke();
+        if (age < 0.25) disk(g, q.x, q.y, 30 * (1 - age / 0.25), "#fff2bf");
+        for (let i = 0; i < (low ? 8 : 18); i++) {
+          const a = i * 2.39996,
+            spread = (35 + (i % 5) * 13) * Math.min(1, age / 0.7),
+            x = q.x + Math.cos(a) * spread,
+            y = q.y + Math.sin(a) * spread * 0.6 - age * 85 + age * age * 65,
+            width = 2 + Math.abs(Math.cos(age * 12 + i)) * 3;
+          oval(g, x, y, width + 1, 6, "#9d6c2a");
+          oval(g, x, y - 1, width, 5, "#f4cc6d");
+          line(
+            g,
+            [
+              [x, y - 4],
+              [x, y + 2],
+            ],
+            "#fff2b4",
+            1,
+          );
+        }
+        g.fillStyle = "#fff0b8";
+        g.strokeStyle = "#473329";
+        g.lineWidth = 3;
+        g.font = "bold 16px monospace";
+        g.textAlign = "center";
+        const label = "+$" + Math.round(q.payout).toLocaleString();
+        g.strokeText(label, q.x, q.y - 36 - age * 16);
+        g.fillText(label, q.x, q.y - 36 - age * 16);
+        g.restore();
       }
       for (const q of [...(t.stitches || []), ...(t.ripped || [])]) {
         const ripped = q.start !== undefined,

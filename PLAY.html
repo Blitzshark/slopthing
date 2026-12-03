@@ -2957,6 +2957,440 @@ h1 {
   content: "› ";
   color: #f1d799;
 }
+
+/* Campaign and radio transmissions share the lobby's restrained field-station palette. */
+#campaign-browser,
+#campaign-story {
+  z-index: 90;
+  background: #081820d9;
+  backdrop-filter: blur(8px);
+}
+.campaign-wrap {
+  width: min(1000px, 94vw);
+  height: min(680px, 90vh);
+  display: flex;
+  flex-direction: column;
+  background: #142e38;
+  border: 1px solid #506d72;
+  border-radius: 15px;
+  box-shadow: 0 25px 80px #0008;
+  overflow: hidden;
+}
+.campaign-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 25px 29px 20px;
+  border-bottom: 1px solid #46606866;
+}
+.campaign-header h2 {
+  margin: 7px 0;
+  font-size: 34px;
+  letter-spacing: -1px;
+  color: #ece5ce;
+}
+.campaign-header p {
+  margin: 0;
+  color: #a6bbc0;
+  font-size: 12px;
+}
+.campaign-body {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  min-height: 0;
+  flex: 1;
+}
+#campaign-missions {
+  overflow: auto;
+  padding: 12px;
+  border-right: 1px solid #46606866;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#campaign-missions button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 7px;
+}
+#campaign-missions button.selected {
+  background: #2b4650;
+  border-color: #d3b67d;
+}
+#campaign-missions button.locked {
+  opacity: 0.48;
+}
+.chapter-number {
+  font-size: 20px;
+  font-weight: 700;
+  color: #d8c18b;
+}
+#campaign-missions b {
+  display: block;
+  font-size: 12px;
+  color: #e3e5d1;
+}
+#campaign-missions small {
+  display: block;
+  font-size: 8px;
+  color: #9eb7b9;
+  margin-top: 5px;
+  letter-spacing: 1px;
+}
+#campaign-details {
+  overflow: auto;
+  padding: 24px 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+}
+#campaign-details h3 {
+  font-size: 28px;
+  margin: 0;
+  color: #ede4ca;
+  letter-spacing: -0.8px;
+}
+.chapter-place {
+  font-size: 11px;
+  color: #c9b682;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+}
+.chapter-goal {
+  font-size: 13px;
+  color: #bfd0cc;
+  line-height: 1.7;
+  margin: 8px 0;
+}
+.chapter-stats {
+  display: flex;
+  gap: 25px;
+  flex-wrap: wrap;
+  margin: 10px 0 18px;
+}
+.chapter-stats span {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chapter-stats b {
+  font-size: 14px;
+  color: #ebd8b4;
+}
+.chapter-stats small {
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #8da7ae;
+}
+#campaign-deploy {
+  width: 100%;
+  margin-top: auto;
+}
+.campaign-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 17px 25px;
+  border-top: 1px solid #46606866;
+  color: #94afb2;
+  font-size: 9px;
+}
+.chapter-scene {
+  height: 115px;
+  min-height: 85px;
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+  background: linear-gradient(#2f5a60, #c4b088);
+  border-radius: 7px;
+  margin-bottom: 8px;
+}
+.chapter-scene i:nth-child(1) {
+  position: absolute;
+  width: 110%;
+  height: 80%;
+  left: -5%;
+  bottom: -35%;
+  background: #17373e;
+  transform: rotate(-10deg);
+  box-shadow: 100px -9px 0 #29464b;
+}
+.chapter-scene i:nth-child(2) {
+  position: absolute;
+  bottom: 0;
+  right: 22%;
+  width: 8px;
+  height: 85px;
+  background: #152d36;
+  box-shadow: 0 -5px 0 2px #d8b67a;
+}
+.chapter-scene i:nth-child(2):after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: -25px;
+  width: 58px;
+  height: 1px;
+  background: #2a4248;
+  transform: rotate(-16deg);
+}
+.chapter-scene i:nth-child(3) {
+  position: absolute;
+  right: 15%;
+  top: 7px;
+  width: 60px;
+  height: 60px;
+  border: 1px solid #f1d69855;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 12px #ead18c11,
+    0 0 0 25px #ead18c0b;
+}
+#campaign-details[data-theme="1"] .chapter-scene {
+  background: linear-gradient(#4b5663, #cead87);
+}
+#campaign-details[data-theme="2"] .chapter-scene {
+  background: linear-gradient(#31546c, #c4d7d6);
+}
+#campaign-objective {
+  position: absolute;
+  left: 50%;
+  top: 168px;
+  transform: translateX(-50%);
+  width: min(350px, 40vw);
+  padding: 9px 12px;
+  background: #102b36e8;
+  border: 1px solid #bbac7866;
+  border-radius: 6px;
+  color: #e3d7b4;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+}
+.transmission {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  width: min(930px, 94vw);
+  min-height: 430px;
+  overflow: hidden;
+  background: #142c36;
+  border: 1px solid #5c7777;
+  border-radius: 12px;
+  box-shadow: 0 30px 100px #000a;
+}
+.transmission-art {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 45% 85%, #bca46f44, transparent 60%),
+    linear-gradient(#193443, #0e222d);
+}
+.transmission-art:before {
+  content: "";
+  position: absolute;
+  width: 150%;
+  height: 50%;
+  left: -20%;
+  bottom: -10%;
+  background: #10242c;
+  transform: rotate(-12deg);
+}
+.radio-mast {
+  position: absolute;
+  width: 7px;
+  height: 230px;
+  background: #789398;
+  left: 51%;
+  bottom: 40px;
+  transform: perspective(250px) rotateX(10deg);
+}
+.radio-mast:before {
+  content: "";
+  position: absolute;
+  inset: 20px -28px -25px;
+  background: repeating-linear-gradient(
+    55deg,
+    transparent 0 27px,
+    #6a858b 28px 31px,
+    transparent 32px 51px
+  );
+  clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%);
+}
+.radio-mast:after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -2px;
+  width: 11px;
+  height: 11px;
+  background: #e4c17e;
+  border-radius: 50%;
+  box-shadow: 0 0 22px #e3b967;
+}
+.transmission-art > i {
+  position: absolute;
+  left: calc(51% - 70px);
+  bottom: 195px;
+  width: 145px;
+  height: 145px;
+  border: 1px solid #d0b57444;
+  border-radius: 50%;
+  animation: radio-wave 5s ease-out infinite;
+}
+.transmission-art > i:nth-child(2) {
+  animation-delay: 1.5s;
+}
+.transmission-art > i:nth-child(3) {
+  animation-delay: 3s;
+}
+@keyframes radio-wave {
+  0% {
+    transform: scale(0.25);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+.transmission-copy {
+  padding: 42px 35px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.transmission h2 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  color: #e9dfc4;
+  letter-spacing: -1px;
+}
+#story-speaker {
+  font-size: 10px;
+  letter-spacing: 1.3px;
+  color: #d9b87e;
+}
+#story-line {
+  font-size: 18px;
+  line-height: 1.7;
+  color: #dce2d8;
+  min-height: 125px;
+  margin: 0;
+}
+.story-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: auto;
+}
+.story-actions small {
+  margin-right: auto;
+  color: #76949d;
+  font-size: 10px;
+}
+.story-actions button {
+  font-size: 9px;
+  white-space: nowrap;
+  padding: 12px;
+}
+.story-actions .quiet {
+  background: transparent;
+  border: 0;
+  color: #9ab0b5;
+}
+@media (max-width: 760px) {
+  .campaign-body {
+    grid-template-columns: 180px 1fr;
+  }
+  .campaign-header {
+    padding: 17px;
+  }
+  .campaign-header h2 {
+    font-size: 26px;
+  }
+  #campaign-missions {
+    padding: 7px;
+  }
+  #campaign-missions button {
+    padding: 9px 5px;
+    gap: 7px;
+  }
+  #campaign-missions b {
+    font-size: 10px;
+  }
+  #campaign-details {
+    padding: 16px;
+  }
+  .chapter-stats {
+    gap: 14px;
+  }
+  .campaign-footer {
+    font-size: 8px;
+    padding: 12px;
+  }
+  .transmission {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .transmission-art {
+    display: none;
+  }
+  .transmission-copy {
+    padding: 26px;
+  }
+  #story-line {
+    font-size: 17px;
+    min-height: 130px;
+  }
+  #campaign-objective {
+    width: 30vw;
+    font-size: 8px;
+    top: 155px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transmission-art > i {
+    animation: none;
+    opacity: 0.35;
+  }
+}
+#hud.campaign-active #notices {
+  top: 245px;
+  max-width: min(500px, 50vw);
+  pointer-events: none;
+}
+#hud.campaign-active .notice {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.5;
+}
+#story-page {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#story-next {
+  width: auto;
+  flex: 1;
+}
+#hud .inspect-stats.objective-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#hud .inspect-stats.objective-stats b {
+  font-size: 12px;
+  white-space: nowrap;
+}
 </style>
   </head>
   <body>
@@ -3007,6 +3441,9 @@ h1 {
         ><button id="armory-open" class="armory-button">
           EQUIP TOWERS <span id="menu-coins">250 COINS EACH</span>
         </button>
+        <button id="campaign-open" class="armory-button">
+          THE LAST SIGNAL · CAMPAIGN <kbd>C</kbd>
+        </button>
         <button id="unlock-all" class="armory-button">
           UNLOCK ALL TOWERS <kbd>U</kbd>
         </button>
@@ -3042,10 +3479,10 @@ h1 {
           Coins unlock tower types in the armory.<br />Match cash pays for
           building and upgrades.
         </p>
-        <footer>30 TOWERS · 120 NEW LAYOUTS · 4 MODES</footer>
+        <footer>30 TOWERS · 120 NEW LAYOUTS · 8 STORY MISSIONS</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.23 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.24 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3090,6 +3527,7 @@ h1 {
         <span id="boss-name">RUST COLOSSUS</span
         ><small id="boss-phase">PHASE 1</small><i><b id="boss-fill"></b></i>
       </div>
+      <div id="campaign-objective" hidden></div>
       <div id="ability-rails" aria-label="Remote tower abilities"></div>
       <aside id="inspector">
         <div class="inspect-top">
@@ -3170,6 +3608,57 @@ h1 {
       </div>
       <div id="away" hidden>PAUSED WHILE WINDOW IS INACTIVE</div>
     </div>
+    <section
+      id="campaign-browser"
+      class="screen overlay"
+      hidden
+      aria-label="Campaign missions"
+    >
+      <div class="campaign-wrap">
+        <header class="campaign-header">
+          <div>
+            <span class="eyebrow">STORY CAMPAIGN · SOLO / LOCAL CO-OP</span>
+            <h2>The Last Signal</h2>
+            <p>A dead station answers. Someone is still on the line.</p>
+          </div>
+          <button id="campaign-close" class="close" aria-label="Close campaign">
+            ×
+          </button>
+        </header>
+        <div class="campaign-body">
+          <nav id="campaign-missions" aria-label="Mission selection"></nav>
+          <article id="campaign-details"></article>
+        </div>
+        <footer class="campaign-footer">
+          <span>W/S or ↑/↓ select · Enter deploy · Esc back</span
+          ><span id="campaign-progress"></span>
+        </footer>
+      </div>
+    </section>
+    <section
+      id="campaign-story"
+      class="screen overlay"
+      hidden
+      aria-label="Campaign transmission"
+    >
+      <article class="transmission">
+        <div class="transmission-art" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <div class="radio-mast"></div>
+        </div>
+        <div class="transmission-copy">
+          <span id="story-chapter" class="eyebrow"></span>
+          <h2 id="story-title"></h2>
+          <b id="story-speaker"></b>
+          <p id="story-line" aria-live="polite"></p>
+          <div class="story-actions">
+            <small id="story-page"></small
+            ><button id="story-skip" class="quiet">ESC · SKIP</button
+            ><button id="story-next" class="primary">ENTER · NEXT →</button>
+          </div>
+        </div>
+      </article>
+    </section>
     <section id="armory" class="screen overlay" hidden>
       <div class="armory-wrap">
         <div class="armory-header">
@@ -3281,6 +3770,8 @@ h1 {
         </div>
         <button id="endless" class="primary" hidden>
           CONTINUE IN ENDLESS <span>→</span></button
+        ><button id="campaign-next" class="primary" hidden>
+          NEXT MISSION →</button
         ><button id="again" class="primary">NEW DEFENSE <span>→</span></button
         ><button id="result-menu" class="quiet">RETURN TO MENU</button>
       </div>
@@ -3349,7 +3840,7 @@ h1 {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.23</span>
+        <span class="version">GRID DEFENSE · 4.24</span>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -5108,7 +5599,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       color: "#edba7e",
       activeAbility: false,
       passiveText: "PASSIVE · MULTIBALL FROM LEVEL 3",
-      desc: "Steel balls bounce between enemies, gaining speed and 25% damage per contact. From level 3, every fourth launch releases three balls. No active ability.",
+      desc: "Steel balls bounce between enemies, gaining speed and 25% damage per contact. From level 3, every fourth launch releases three balls. At max level, each launch has a 1 in 8 Jackpot chance: one giant 8-ball deals massive damage and bursts into coins on impact. No active ability.",
       upgrades: tier(
         [
           "Coin Slot",
@@ -5124,7 +5615,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           "Every fourth launch releases three balls. Reveals hidden enemies.",
           "Armor-piercing steel and five contacts per ball.",
           "Stronger springs and six accelerating contacts.",
-          "Seven contacts per ball; every third launch is Multiball.",
+          "Seven contacts per normal ball; every third normal launch is Multiball. Every launch has a 1 in 8 chance for one giant Jackpot 8-ball: 40× direct damage, a shockwave and match cash on impact.",
         ],
       ),
     },
@@ -5318,7 +5809,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     return Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f);
   }
   function install(Game, api) {
-    const { dist, position } = api;
+    const { dist, position, CASH_MULTIPLIER } = api;
     Object.assign(Game.prototype, {
       clearCurio(t) {
         t.balls = [];
@@ -5326,6 +5817,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.dolls = [];
         t.bubbles = [];
         t.swing = null;
+        t.jackpotEffects = [];
       },
       fireCurio(t) {
         if (t.stunUntil > this.time || t.disabledUntil > this.time) return;
@@ -5339,9 +5831,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.curioShotAt = this.time;
         if (t.kind === "pinball") {
           t.balls ??= [];
+          if (t.balls.length >= 9) return;
           t.launches = (t.launches || 0) + 1;
-          const multi =
-            t.level >= 3 && t.launches % (t.level >= 6 ? 3 : 4) === 0;
+          const jackpot = t.level >= 6 && this.towerRandom(t) < 1 / 8,
+            multi =
+              !jackpot &&
+              t.level >= 3 &&
+              t.launches % (t.level >= 6 ? 3 : 4) === 0;
+          if (jackpot) t.jackpotAt = this.time;
           for (let i = 0; i < (multi ? 3 : 1) && t.balls.length < 9; i++)
             t.balls.push({
               x: t.x,
@@ -5351,14 +5848,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               target: targets[i % targets.length].id,
               born: this.time + i * 0.1,
               until: this.time + 7,
-              speed: 280,
-              damage: s.damage,
-              maxHits: [0, 3, 4, 4, 5, 6, 7][t.level],
+              speed: jackpot ? 430 : 280,
+              damage: s.damage * (jackpot ? 40 : 1),
+              jackpot,
+              jackpotPaid: false,
+              maxHits: jackpot ? 1 : [0, 3, 4, 4, 5, 6, 7][t.level],
               hitIds: [],
               trail: [],
               returning: false,
             });
-          t.multiballAt = multi ? this.time : t.multiballAt;
+          if (multi) t.multiballAt = this.time;
         } else if (t.kind === "stitchwitch") {
           t.stitches ??= [];
           const cap = t.level >= 6 ? 8 : t.level >= 3 ? 6 : 4;
@@ -5548,6 +6047,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.ripped = (t.ripped || []).filter((q) => q.until > this.time);
         t.popEffects = (t.popEffects || []).filter((q) => q.until > this.time);
         if (t.kind === "pinball") {
+          t.jackpotEffects = (t.jackpotEffects || []).filter(
+            (q) => q.until > this.time,
+          );
           for (const b of t.balls || []) {
             if (this.time < b.born || b.until <= this.time) continue;
             let e = this.enemies.find(
@@ -5572,12 +6074,37 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             b.y += (aim.y - b.y) * Math.min(1, travel / (distance || 1));
             b.trail.push({ x: b.x, y: b.y });
             if (b.trail.length > 8) b.trail.shift();
-            if (dist(b, aim) < (b.returning ? 8 : 15)) {
+            if (dist(b, aim) < (b.returning ? 8 : b.jackpot ? 30 : 15)) {
               if (b.returning) {
                 b.until = this.time;
                 continue;
               }
-              this.hit(e, b.damage, t.owner, s.pierce, t);
+              this.hit(e, b.damage, t.owner, s.pierce || b.jackpot, t);
+              if (b.jackpot && !b.jackpotPaid) {
+                b.jackpotPaid = true;
+                for (const q of this.enemies)
+                  if (q !== e && this.visibleTo(q, s) && dist(q, e) < C * 1.6)
+                    this.hit(q, b.damage * 0.35, t.owner, true, t);
+                const payout = this.addCash(
+                  Math.round(250 + this.wave * 15) * CASH_MULTIPLIER,
+                  t.owner,
+                );
+                t.jackpotEffects ??= [];
+                t.jackpotEffects.push({
+                  x: e.x,
+                  y: e.y,
+                  start: this.time,
+                  until: this.time + 1.5,
+                  payout,
+                });
+                if (t.jackpotEffects.length > 6) t.jackpotEffects.shift();
+                t.lastJackpotCash = payout;
+                t.jackpots = (t.jackpots || 0) + 1;
+                this.emit("cash", { x: e.x, y: e.y, value: payout });
+                b.until = this.time;
+                b.hitIds.push(e.id);
+                continue;
+              }
               b.hitIds.push(e.id);
               b.bounceAt = this.time;
               b.damage *= 1.25;
@@ -5684,6 +6211,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       list.every((id) => typeof id === "string" && id.length < 64);
     return (
       bounded(
+        "jackpotEffects",
+        6,
+        (q) =>
+          finite(q, ["x", "y", "start", "until", "payout"]) && q.payout >= 0,
+      ) &&
+      bounded(
         "balls",
         9,
         (b) =>
@@ -5699,6 +6232,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             "maxHits",
           ]) &&
           idList(b.hitIds) &&
+          (b.jackpot === undefined || typeof b.jackpot === "boolean") &&
+          (b.jackpotPaid === undefined || typeof b.jackpotPaid === "boolean") &&
           Array.isArray(b.trail) &&
           b.trail.length <= 8 &&
           b.trail.every((p) => finite(p, ["x", "y"])),
@@ -6887,6 +7422,794 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
 </script>
     <script>(function (root) {
   "use strict";
+  const missions = [
+    {
+      id: "dead-air",
+      title: "Dead Air",
+      place: "Station Seven",
+      map: 0,
+      waves: 5,
+      offset: 0,
+      cash: 650,
+      reward: 180,
+      relays: 0,
+      goal: "Hold Station Seven through five waves.",
+      focus: "runner",
+      intro: [
+        [
+          "MARA · DISPATCH",
+          "Station Seven just answered a distress call. It was demolished eight years ago.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "That call sign belonged to my father. Let me patch into the old line.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "First, keep the station standing. Something followed the signal home.",
+        ],
+      ],
+      radio: [
+        "The machines are following the buried telephone cable. They know exactly where we are.",
+      ],
+      outro: [
+        [
+          "IVO · ENGINEER",
+          "There is a voice under the carrier tone. Not a recording. He said my name.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "The transmission comes from the quarry. We leave at first light.",
+        ],
+      ],
+    },
+    {
+      id: "quarry-ledger",
+      title: "The Quarry Ledger",
+      place: "Gallows Quarry",
+      map: 1,
+      waves: 6,
+      offset: 2,
+      cash: 850,
+      reward: 250,
+      relays: 2,
+      reveal: 2,
+      repair: 5,
+      goal: "Recover both sealed records and survive six waves.",
+      focus: "armored",
+      intro: [
+        [
+          "MARA · DISPATCH",
+          "The company listed this quarry as empty. Those fresh tracks say otherwise.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "Two records lockers survived the closure. Stand on their markers to force the seals.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "Open them while the towers hold the road. We need names, not another company statement.",
+        ],
+      ],
+      radio: [
+        "Records lockers located. Leave one builder repairing while the other manages the defense.",
+      ],
+      outro: [
+        [
+          "IVO · ENGINEER",
+          "A hundred and twelve workers. Every one declared missing on the same day.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "And the power bill never stopped. Something below the quarry is still running.",
+        ],
+      ],
+    },
+    {
+      id: "night-convoy",
+      title: "The Night Convoy",
+      place: "Pine Service Road",
+      map: 0,
+      waves: 6,
+      offset: 4,
+      cash: 1100,
+      reward: 320,
+      relays: 0,
+      convoy: true,
+      convoyAt: 2,
+      goal: "Escort the evidence truck to the road entrance. Survive six waves.",
+      focus: "runner",
+      intro: [
+        [
+          "MARA · DISPATCH",
+          "Someone cut the valley road behind us. The ledger has to reach the outside.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "I loaded it onto a maintenance truck. It will drive out against the incoming machines.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "Clear its route. If that truck goes down, the evidence goes with it.",
+        ],
+      ],
+      radio: [
+        "Evidence truck departing the base. Its armor will not hold against a crowd.",
+      ],
+      outro: [
+        [
+          "MARA · DISPATCH",
+          "Truck is clear. A newspaper in the capital has the names.",
+        ],
+        [
+          "UNKNOWN · OPEN CHANNEL",
+          "Do not shut down the relay. We are still inside.",
+        ],
+      ],
+    },
+    {
+      id: "white-noise",
+      title: "White Noise",
+      place: "Frost Relay",
+      map: 2,
+      waves: 7,
+      offset: 6,
+      cash: 1450,
+      reward: 400,
+      relays: 3,
+      reveal: 2,
+      repair: 6,
+      goal: "Retune three signal relays and survive seven waves.",
+      focus: "stalker",
+      intro: [
+        [
+          "IVO · ENGINEER",
+          "The mountain relay is scrambling the voices. We have to retune all three dishes.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "The snow is covering their approach. Bring hidden detection.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "If we can separate the signals, we can find out who is speaking.",
+        ],
+      ],
+      radio: [
+        "The relays are exposed. Follow the numbered gold markers and stand on each one to retune it.",
+      ],
+      outro: [
+        [
+          "IVO · ENGINEER",
+          "These are not voices trapped in a machine. They are radio operators. Still alive.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "The company has been using them to guide its weapons. We need a way into the control works.",
+        ],
+      ],
+    },
+    {
+      id: "sealed-gate",
+      title: "The Sealed Gate",
+      place: "Quarry Control Works",
+      map: 1,
+      waves: 7,
+      offset: 8,
+      cash: 1900,
+      reward: 480,
+      relays: 2,
+      reveal: 3,
+      repair: 7,
+      shielded: true,
+      goal: "Cut both shield feeds, then defeat the Gatekeeper.",
+      focus: "shield",
+      boss: "The Gatekeeper",
+      intro: [
+        [
+          "MARA · DISPATCH",
+          "One siege engine is guarding the control entrance. Its shield draws from two feeder boxes.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "Keep it busy. I can cut a feeder if a builder can stay on the marker long enough.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "Do not waste the entire defense on that shield. Kill the feeds first.",
+        ],
+      ],
+      radio: [
+        "Shield feeds located. Repair markers are now active. The Gatekeeper cannot be damaged until both are cut.",
+      ],
+      outro: [
+        [
+          "IVO · ENGINEER",
+          "The Gatekeeper was taking orders from one room. My father is in there.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "Then we get him out before they burn the building.",
+        ],
+      ],
+    },
+    {
+      id: "last-ambulance",
+      title: "The Last Ambulance",
+      place: "North Pass",
+      map: 2,
+      waves: 8,
+      offset: 10,
+      cash: 2400,
+      reward: 560,
+      relays: 0,
+      convoy: true,
+      convoyAt: 3,
+      goal: "Protect the rescued operators in their transport. Survive eight waves.",
+      focus: "air",
+      intro: [
+        [
+          "IVO · ENGINEER",
+          "We found thirty survivors. The rest were transferred to the central exchange.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "Get the injured into the transport. Aircraft are coming over the pass.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "My father refused to leave. He says someone has to keep the exchange awake.",
+        ],
+      ],
+      radio: [
+        "Medical transport departing. Keep ground enemies away from it and watch the aircraft.",
+      ],
+      outro: [
+        [
+          "MARA · DISPATCH",
+          "The transport made it. The operators say the exchange has one final order queued.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "A strike on every settlement in the valley. That is why he stayed.",
+        ],
+      ],
+    },
+    {
+      id: "borrowed-voice",
+      title: "A Borrowed Voice",
+      place: "Exchange Perimeter",
+      map: 0,
+      waves: 8,
+      offset: 12,
+      cash: 2900,
+      reward: 650,
+      relays: 3,
+      reveal: 3,
+      repair: 7,
+      goal: "Sever three command links and survive eight waves.",
+      focus: "sapper",
+      intro: [
+        [
+          "FATHER · RADIO",
+          "Ivo, listen carefully. They can use my voice. Do not trust an order because it sounds like me.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "Three command links connect the exchange to its army. We can cut them from outside.",
+        ],
+        ["IVO · ENGINEER", "Then the only voice left will be his."],
+      ],
+      radio: [
+        "Command links exposed. Enemy sappers are moving in; spread out your defenses.",
+      ],
+      outro: [
+        [
+          "FATHER · RADIO",
+          "That was me. You did it. The launch order is isolated.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "One engine still has a physical connection. We finish this at the exchange.",
+        ],
+      ],
+    },
+    {
+      id: "last-signal",
+      title: "The Last Signal",
+      place: "Central Exchange",
+      map: 1,
+      waves: 9,
+      offset: 14,
+      cash: 3800,
+      reward: 900,
+      relays: 3,
+      reveal: 4,
+      repair: 8,
+      shielded: true,
+      goal: "Disconnect all three launch feeds and destroy the Exchange Engine.",
+      focus: "aegis",
+      boss: "The Exchange Engine",
+      intro: [
+        [
+          "MARA · DISPATCH",
+          "This is the last road into the exchange. Once we start, every machine left in the valley will come here.",
+        ],
+        [
+          "IVO · ENGINEER",
+          "Three launch feeds. One engine. When we cut the feeds, it loses its shield.",
+        ],
+        [
+          "FATHER · RADIO",
+          "Keep your receivers on. This time, I am coming home.",
+        ],
+      ],
+      radio: [
+        "Launch feeds identified. Cut all three to expose the Exchange Engine.",
+      ],
+      outro: [
+        [
+          "MARA · DISPATCH",
+          "All launch signals are dead. The valley is clear.",
+        ],
+        ["IVO · ENGINEER", "Dad?"],
+        [
+          "FATHER · RADIO",
+          "I can see the station lights. Leave one on for me.",
+        ],
+        [
+          "MARA · DISPATCH",
+          "Station Seven, open channel. Everyone accounted for.",
+        ],
+      ],
+    },
+  ];
+  const byId = Object.fromEntries(
+    missions.map((m, i) => [m.id, { ...m, index: i }]),
+  );
+  function progress(raw) {
+    const completed = {};
+    for (const m of missions) {
+      const value = raw?.completed?.[m.id];
+      if (["bronze", "silver", "gold"].includes(value)) completed[m.id] = value;
+    }
+    return { completed };
+  }
+  function unlocked(state, index) {
+    return index === 0 || !!state.completed[missions[index - 1]?.id];
+  }
+  function complete(raw, id, hpRatio) {
+    const state = progress(raw),
+      m = byId[id];
+    if (!m || !unlocked(state, m.index))
+      return { state, first: false, reward: 0 };
+    const medal =
+        hpRatio >= 0.85 ? "gold" : hpRatio >= 0.5 ? "silver" : "bronze",
+      rank = ["bronze", "silver", "gold"];
+    const first = !state.completed[id];
+    if (first || rank.indexOf(medal) > rank.indexOf(state.completed[id]))
+      state.completed[id] = medal;
+    return { state, first, reward: first ? m.reward : 0 };
+  }
+  function options(id, seed) {
+    const m = byId[id];
+    if (!m) return null;
+    return {
+      mode: "campaign",
+      campaignMission: id,
+      map: m.map,
+      procedural: true,
+      layoutId: (seed >>> 0) % 120,
+      seed: seed >>> 0,
+    };
+  }
+  function plan(id, wave, count, seed, make) {
+    const m = byId[id];
+    if (!m || wave > m.waves) return [];
+    const units = make(wave + m.offset, count, seed, "defense").filter(
+      (k) => k !== "boss",
+    );
+    for (let i = 0; i < Math.min(2 + Math.floor(wave / 2), 5); i++)
+      units.splice(Math.min(units.length, 2 + i * 4), 0, m.focus);
+    const result = units.slice(0, 47);
+    if (wave === m.waves) result.push("boss");
+    return result;
+  }
+  function install(Game, api) {
+    const { CELL: C, dist, position, wavePlan, water, highGround } = api,
+      original = {
+        canStart: Game.prototype.canStart,
+        startWave: Game.prototype.startWave,
+        spawn: Game.prototype.spawn,
+        finishWave: Game.prototype.finishWave,
+        step: Game.prototype.step,
+        placement: Game.prototype.placement,
+        hit: Game.prototype.hit,
+      };
+    Object.assign(Game.prototype, {
+      initCampaign(id) {
+        const m = byId[id];
+        if (!m) return;
+        this.campaign = {
+          id,
+          relays: [],
+          convoy: null,
+          announced: false,
+          failure: "",
+        };
+        this.cash = this.count * m.cash;
+        for (const p of this.players) p.cash = m.cash;
+        const path = this.arena.paths[0],
+          used = new Set();
+        for (let i = 0; i < m.relays; i++) {
+          const at = position(this.arena, 0, path.total * (0.28 + i * 0.22)),
+            sites = [];
+          for (let r = 1; r < this.arena.rows - 1; r++)
+            for (let c = 1; c < this.arena.cols - 1; c++) {
+              const key = c + "," + r,
+                p = { x: (c + 0.5) * C, y: (r + 0.5) * C };
+              if (
+                this.arena.roads.has(key) ||
+                used.has(key) ||
+                water(this.arena, c, r) ||
+                highGround(this.arena, c, r)
+              )
+                continue;
+              sites.push({
+                c,
+                r,
+                ...p,
+                score: dist(p, at) + dist(p, this.players[0]) * 0.03,
+              });
+            }
+          const site = sites.sort((a, b) => a.score - b.score)[0];
+          if (site) {
+            used.add(site.c + "," + site.r);
+            this.campaign.relays.push({ ...site, progress: 0, done: false });
+          }
+        }
+        if (m.convoy) {
+          const p = position(this.arena, 0, path.total);
+          this.campaign.convoy = {
+            progress: path.total,
+            x: p.x,
+            y: p.y,
+            angle: p.angle + Math.PI,
+            hp: 150,
+            maxHp: 150,
+            done: false,
+            contactAt: 0,
+          };
+        }
+      },
+      campaignDefinition() {
+        return byId[this.campaign?.id] || null;
+      },
+      waveLimit() {
+        return this.campaignDefinition()?.waves || api.MODES[this.mode].waves;
+      },
+      campaignReady() {
+        return (
+          !!this.campaign &&
+          this.campaign.relays.every((q) => q.done) &&
+          (!this.campaign.convoy || this.campaign.convoy.done)
+        );
+      },
+      campaignStatus() {
+        const m = this.campaignDefinition();
+        if (!m) return "";
+        const c = this.campaign,
+          done = c.relays.filter((q) => q.done).length;
+        if (c.failure) return c.failure;
+        if (c.relays.length && this.wave < (m.reveal || 2))
+          return (
+            "Hold until wave " +
+            (m.reveal || 2) +
+            " to locate the " +
+            (m.shielded ? "shield feeds" : "objectives") +
+            "."
+          );
+        const parts = [];
+        if (c.relays.length)
+          parts.push(
+            done +
+              "/" +
+              c.relays.length +
+              " " +
+              (m.shielded
+                ? "feeds disconnected"
+                : m.id === "quarry-ledger"
+                  ? "records secured"
+                  : "relays secured") +
+              (done < c.relays.length
+                ? " · Stand on gold markers to work."
+                : ""),
+          );
+        if (c.convoy)
+          parts.push(
+            c.convoy.done
+              ? "Transport clear."
+              : this.wave < (m.convoyAt || 2)
+                ? "Transport leaves on wave " + (m.convoyAt || 2) + "."
+                : "Transport armor " +
+                  Math.ceil(c.convoy.hp) +
+                  "/" +
+                  c.convoy.maxHp,
+          );
+        parts.push(
+          "Hold " + Math.min(this.wave, m.waves) + "/" + m.waves + " waves.",
+        );
+        return parts.join(" · ");
+      },
+      campaignStep(dt) {
+        const m = this.campaignDefinition(),
+          c = this.campaign;
+        if (!m || ["over", "won"].includes(this.phase)) return;
+        if (this.wave >= (m.reveal || 2) && c.relays.length) {
+          if (!c.announced) {
+            c.announced = true;
+            this.emit("campaign-radio", { text: m.radio[0] });
+          }
+          for (const q of c.relays) {
+            if (q.done) continue;
+            const workers = this.players.filter(
+              (p) => p.c === q.c && p.r === q.r,
+            ).length;
+            if (workers) {
+              q.progress = Math.min(
+                m.repair || 6,
+                q.progress + dt * Math.min(1.5, workers),
+              );
+              if (q.progress >= (m.repair || 6) - 1e-8) {
+                q.done = true;
+                this.emit("campaign-radio", {
+                  text:
+                    "Objective secured · " +
+                    c.relays.filter((q) => q.done).length +
+                    "/" +
+                    c.relays.length,
+                });
+              }
+            }
+          }
+        }
+        const v = c.convoy;
+        if (v && !v.done && this.wave >= (m.convoyAt || 2)) {
+          if (!c.announced) {
+            c.announced = true;
+            this.emit("campaign-radio", { text: m.radio[0] });
+          }
+          v.progress = Math.max(0, v.progress - dt * 38);
+          const p = position(this.arena, 0, v.progress);
+          v.x = p.x;
+          v.y = p.y;
+          v.angle = p.angle + Math.PI;
+          if (v.contactAt <= this.time) {
+            const near = this.enemies.filter(
+              (e) => !e.dead && !e.air && dist(e, v) < C * 0.9,
+            );
+            if (near.length) {
+              v.hp = Math.max(
+                0,
+                v.hp -
+                  near.reduce(
+                    (n, e) => n + (e.kind === "boss" ? 18 : e.miniboss ? 8 : 3),
+                    0,
+                  ),
+              );
+              v.contactAt = this.time + 1;
+            }
+          }
+          if (v.hp <= 0) {
+            c.failure = "The transport was destroyed.";
+            this.phase = "over";
+            this.emit("over");
+            return;
+          }
+          if (v.progress === 0) {
+            v.done = true;
+            this.emit("campaign-radio", {
+              text: "Transport clear. Finish the remaining waves.",
+            });
+          }
+        }
+        if (m.shielded && c.relays.every((q) => q.done))
+          for (const e of this.enemies)
+            if (e.campaignShield) {
+              e.campaignShield = false;
+              e.shield = e.maxShield = 0;
+              this.emit("campaign-radio", {
+                text: "Shield feeds cut. The engine is exposed.",
+              });
+            }
+        if (
+          this.wave >= m.waves &&
+          this.phase === "build" &&
+          !this.enemies.some((e) => !e.dead) &&
+          !this.queue.length &&
+          this.campaignReady()
+        )
+          this.phase = "won";
+      },
+    });
+    Game.prototype.canStart = function () {
+      return (
+        !(this.campaign && this.wave >= this.waveLimit()) &&
+        original.canStart.call(this)
+      );
+    };
+    Game.prototype.startWave = function () {
+      const m = this.campaignDefinition();
+      if (m && this.wave >= m.waves) return false;
+      const started = original.startWave.call(this);
+      if (!started || !m) return started;
+      this.queue = plan(m.id, this.wave, this.count, this.seed, wavePlan);
+      this.waveTotal = this.queue.length;
+      return true;
+    };
+    Game.prototype.spawn = function (...args) {
+      const m = this.campaignDefinition(),
+        wave = this.wave;
+      let e;
+      if (m) this.wave += m.offset;
+      try {
+        e = original.spawn.apply(this, args);
+      } finally {
+        this.wave = wave;
+      }
+      if (e && m && e.kind === "boss") {
+        e.name =
+          m.boss ||
+          [
+            "Signal Breaker",
+            "Quarry Foreman",
+            "Roadblock",
+            "Frost Warden",
+            "Gatekeeper",
+            "Pass Sentinel",
+            "Command Carrier",
+            "Exchange Engine",
+          ][m.index];
+        if (m.shielded && !this.campaign.relays.every((q) => q.done)) {
+          e.campaignShield = true;
+          e.shield = e.maxShield = e.maxHp * 0.4;
+        }
+      }
+      return e;
+    };
+    Game.prototype.hit = function (e, ...args) {
+      if (e?.campaignShield && !this.campaign?.relays.every((q) => q.done)) {
+        e.hitAt = this.time;
+        return;
+      }
+      return original.hit.call(this, e, ...args);
+    };
+    Game.prototype.finishWave = function () {
+      original.finishWave.call(this);
+      if (this.campaign && this.phase === "won" && !this.campaignReady())
+        this.phase = "build";
+    };
+    Game.prototype.step = function (dt = api.DT) {
+      original.step.call(this, dt);
+      if (this.campaign) this.campaignStep(Math.max(0, Math.min(0.05, dt)));
+    };
+    Game.prototype.placement = function (
+      id,
+      c = this.players[id]?.c,
+      r = this.players[id]?.r,
+    ) {
+      const p = this.players[id];
+      if (p && this.campaign?.relays.some((q) => q.c === c && q.r === r))
+        return {
+          ok: false,
+          reason:
+            "Signal relay · stand here to work once objectives are active.",
+        };
+      return original.placement.call(this, id, c, r);
+    };
+  }
+  function validState(c) {
+    return (
+      c === null ||
+      c === undefined ||
+      !!(
+        c &&
+        byId[c.id] &&
+        Array.isArray(c.relays) &&
+        c.relays.length === byId[c.id].relays &&
+        c.relays.every(
+          (q) =>
+            q &&
+            ["c", "r", "x", "y", "progress"].every((k) =>
+              Number.isFinite(q[k]),
+            ) &&
+            q.progress >= 0 &&
+            q.progress <= (byId[c.id].repair || 6) &&
+            typeof q.done === "boolean",
+        ) &&
+        Boolean(c.convoy) === Boolean(byId[c.id].convoy) &&
+        (!c.convoy ||
+          (["progress", "x", "y", "angle", "hp", "maxHp", "contactAt"].every(
+            (k) => Number.isFinite(c.convoy[k]),
+          ) &&
+            c.convoy.hp >= 0 &&
+            typeof c.convoy.done === "boolean"))
+      )
+    );
+  }
+  function draw(g, game) {
+    const m = byId[game.campaign?.id];
+    if (!m) return;
+    const C = 48,
+      time = game.time;
+    if (game.wave >= (m.reveal || 2))
+      for (const [i, q] of game.campaign.relays.entries()) {
+        g.save();
+        g.translate(q.x, q.y);
+        const pulse = 1 + Math.sin(time * 3) * 0.08;
+        g.strokeStyle = q.done ? "#8ed8ae" : "#f3ca7e";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(0, 0, 20 * pulse, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = "#163339";
+        g.fillRect(-13, -17, 26, 29);
+        g.fillStyle = q.done ? "#8bd4a4" : "#dbb36e";
+        g.fillRect(-10, -14, 20, 4);
+        g.fillStyle = "#cdd9c4";
+        g.fillRect(-6, -5, 12, 2);
+        g.fillRect(-6, 0, 8, 2);
+        g.strokeStyle = "#b2c4af";
+        g.beginPath();
+        g.moveTo(0, -17);
+        g.lineTo(0, -32);
+        g.stroke();
+        g.fillStyle = q.done ? "#9de0b2" : "#ffdf9b";
+        g.font = "bold 12px monospace";
+        g.textAlign = "center";
+        g.fillText(q.done ? "✓" : String(i + 1), 0, -38);
+        if (!q.done) {
+          g.fillStyle = "#2a4748";
+          g.fillRect(-21, 23, 42, 5);
+          g.fillStyle = "#efc77f";
+          g.fillRect(-21, 23, (42 * q.progress) / (m.repair || 6), 5);
+        }
+        g.restore();
+      }
+    const v = game.campaign.convoy;
+    if (v && !v.done) {
+      g.save();
+      g.translate(v.x, v.y);
+      root.GridHardware.vehicle(g, "apc", v.angle, v.angle, time, 0);
+      g.fillStyle = "#213e46";
+      g.fillRect(-26, 24, 52, 5);
+      g.fillStyle = v.hp > 50 ? "#cbdba5" : "#f69b84";
+      g.fillRect(-26, 24, (52 * v.hp) / v.maxHp, 5);
+      g.font = "bold 9px monospace";
+      g.textAlign = "center";
+      g.fillStyle = "#fff0c8";
+      g.fillText("TRANSPORT", 0, -28);
+      g.restore();
+    }
+  }
+  const api = {
+    missions,
+    byId,
+    progress,
+    unlocked,
+    complete,
+    options,
+    plan,
+    install,
+    validState,
+    draw,
+  };
+  root.GridCampaign = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
   const CELL = 48,
     DT = 1 / 60,
     clamp = (n, a, b) => Math.max(a, Math.min(b, n)),
@@ -7300,6 +8623,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     typeof module !== "undefined" && module.exports
       ? require("./relics.js")
       : root.GridRelics;
+  const CAMPAIGN =
+    typeof module !== "undefined" && module.exports
+      ? require("./campaign.js")
+      : root.GridCampaign;
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push(HYDRA.definition);
@@ -7592,6 +8919,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     { name: "MASTERY", damage: 16, rate: 0.64, range: 1.4, cost: 7.5 },
   ];
   const MODES = {
+    campaign: {
+      name: "Campaign",
+      waves: 9,
+      hp: 1,
+      speed: 1,
+      income: 1.1,
+      spawn: 1,
+      desc: "The Last Signal · eight story missions.",
+    },
     defense: {
       name: "Defense",
       waves: 30,
@@ -8039,6 +9375,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     m.key = index + "-" + seed + "-single-" + id;
     return m;
   }
+  for (const d of TOWERS)
+    if (["driller", "hydra", "grandmaster"].includes(d.id)) d.damage *= 0.92;
+  const ENEMY_HEALTH_MULTIPLIER = 1.2;
   const BOSSES = [
     { name: "Overlord", skill: "Command Relay", color: "#d9b77d" },
     { name: "Rust Colossus", skill: "Siege Stomp", color: "#d4a080" },
@@ -8571,6 +9910,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       mode = "defense",
       layoutId = null,
       speed = 1,
+      campaignMission = null,
     } = {}) {
       this.count = count === 1 ? 1 : 2;
       this.map = clamp(Math.floor(map) || 0, 0, 2);
@@ -8588,6 +9928,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.balanceRevision = 2;
       this.towerBalanceRevision = 1;
       this.courtRevision = 1;
+      this.enemyHealthRevision = 1;
+      this.campaign = null;
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
@@ -8689,6 +10031,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.endless = false;
       this.nextSpawn = 0;
       this.waveSpawns = 0;
+      if (campaignMission) this.initCampaign(campaignMission);
     }
     get arena() {
       if (!this.procedural) return MAPS[this.map];
@@ -8745,7 +10088,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return (
         d.activeAbility !== false &&
         t.level >= d.abilityLevel &&
-        this.wave >= d.abilityWave
+        this.wave + (this.campaignDefinition()?.offset || 0) >= d.abilityWave
       );
     }
     abilities(id) {
@@ -9435,7 +10778,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           (kind === "boss" ? bossHp * 0.264 : base * def.hp) *
           factor *
           (this.count === 2 ? 1.3 : 1) *
-          MODES[this.mode].hp,
+          MODES[this.mode].hp *
+          ENEMY_HEALTH_MULTIPLIER,
         point = position(this.arena, lane, progress),
         bossType = bossFor(this.wave, this.seed);
       const e = {
@@ -10476,6 +11820,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               highGround(m, c, r) ||
               this.towerAt(c, r) ||
               this.drilledAt(c, r) ||
+              this.campaign?.relays.some((q) => q.c === c && q.r === r) ||
               dist(p, e) > s.range * 0.95
             )
               continue;
@@ -11545,56 +12890,174 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     mirrorRoute(t, s = this.stats(t), allowIdle = false) {
       this._mirrorPlans ??= new Map();
       const mirrors =
-          t.level >= 3
-            ? this.towers.filter(
-                (m) =>
-                  m !== t &&
-                  m.kind === "mirror" &&
-                  m.owner === t.owner &&
-                  m.stunUntil <= this.time,
-              )
-            : [],
-        key =
-          t.id +
-          ":" +
-          mirrors.map((m) => m.id + ":" + m.c + "," + m.r).join(";");
-      let ids = this._mirrorPlans.get(key);
-      if (!ids) {
-        const points = [t, ...mirrors],
-          visited = new Set([t.id]),
-          walk = [t];
-        const visit = (from) => {
-          const next = points
-            .filter((m) => !visited.has(m.id) && dist(from, m) <= CELL * 6)
+        t.level >= 3
+          ? this.towers.filter(
+              (m) =>
+                m !== t &&
+                m.kind === "mirror" &&
+                m.owner === t.owner &&
+                m.stunUntil <= this.time,
+            )
+          : [];
+      const points = [t, ...mirrors],
+        parents = new Map(),
+        children = new Map(),
+        visited = new Set([t.id]),
+        walk = [t];
+      const visit = (from) => {
+        const next = points
+          .filter((m) => !visited.has(m.id) && dist(from, m) <= CELL * 6)
+          .sort(
+            (a, b) =>
+              dist(a, from) - dist(b, from) ||
+              String(a.id).localeCompare(String(b.id)),
+          );
+        children.set(from.id, []);
+        for (const m of next) {
+          if (visited.has(m.id)) continue;
+          visited.add(m.id);
+          parents.set(m.id, from.id);
+          children.get(from.id).push(m);
+          walk.push(m);
+          visit(m);
+          walk.push(from);
+        }
+      };
+      visit(t);
+      // Prefer the stable current endpoint; a disconnected tail must never suppress
+      // enemies that another energized mirror (or the cannon) can actually reach.
+      const first = new Set();
+      let last = 0;
+      walk.forEach((m, i) => {
+        if (!first.has(m.id)) {
+          first.add(m.id);
+          last = i;
+        }
+      });
+      const defaultEnd = walk[last],
+        oldEnd = points.find(
+          (m) => m.id === t.mirrorBeam?.nodes.at(-1) && visited.has(m.id),
+        );
+      let end = oldEnd || defaultEnd,
+        e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
+      if (!e) {
+        const candidates = this.targets(t, { ...s, range: 1e9 });
+        const reachable = points.filter((m) => visited.has(m.id));
+        for (const q of candidates) {
+          const near = reachable
+            .filter((m) => dist(m, q) < s.range)
             .sort(
               (a, b) =>
-                dist(a, from) - dist(b, from) ||
+                dist(a, q) - dist(b, q) ||
                 String(a.id).localeCompare(String(b.id)),
             );
+          if (near.length) {
+            end = near[0];
+            e = q;
+            break;
+          }
+        }
+      }
+      if (!e && !allowIdle) return null;
+      const key =
+        t.id +
+        ":" +
+        mirrors.map((m) => m.id + ":" + m.c + "," + m.r).join(";") +
+        ":" +
+        end.id;
+      let ids = this._mirrorPlans.get(key);
+      if (!ids) {
+        // Visit all branches, visiting the chosen endpoint's branch last so the
+        // complete reflection chain ends in range of a real enemy. <= 18 hops.
+        const ancestors = new Set([end.id]);
+        let at = end.id;
+        while (parents.has(at)) {
+          at = parents.get(at);
+          ancestors.add(at);
+        }
+        const route = [t];
+        const traverse = (from) => {
+          const next = (children.get(from.id) || [])
+            .slice()
+            .sort(
+              (a, b) =>
+                Number(ancestors.has(a.id)) - Number(ancestors.has(b.id)),
+            );
           for (const m of next) {
-            if (visited.has(m.id)) continue;
-            visited.add(m.id);
-            walk.push(m);
-            visit(m);
-            walk.push(from);
+            route.push(m);
+            traverse(m);
+            if (!ancestors.has(m.id)) route.push(from);
           }
         };
-        visit(t);
-        const first = new Set();
-        let last = 0;
-        walk.forEach((m, i) => {
-          if (!first.has(m.id)) {
-            first.add(m.id);
-            last = i;
-          }
-        });
-        ids = walk.slice(1, last + 1).map((m) => m.id);
+        traverse(t);
+        ids = route.slice(1).map((m) => m.id);
         if (this._mirrorPlans.size > 64) this._mirrorPlans.clear();
         this._mirrorPlans.set(key, ids);
       }
-      const end = this.towers.find((m) => m.id === ids.at(-1)) || t,
-        e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
-      return e || allowIdle ? { nodes: ids, target: e } : null;
+      return { nodes: ids, target: e };
+    }
+    rerouteMirror(t, beam, route) {
+      if (!route || route.nodes.join(",") === beam.nodes.join(",")) return;
+      const old = beam.nodes,
+        previous = beam.segmentAt || old.map((_, i) => beam.start + i * 0.34),
+        charged = beam.hitAt <= this.time,
+        known = new Set([t.id, ...old]);
+      let common = 0;
+      while (
+        common < old.length &&
+        common < route.nodes.length &&
+        old[common] === route.nodes[common]
+      )
+        common++;
+      beam.nodes = route.nodes;
+      let nextAt = this.time;
+      beam.segmentAt = Array.from(
+        { length: route.nodes.length + 1 },
+        (_, i) => {
+          if (i < common) {
+            nextAt = previous[i] + 0.34;
+            return previous[i];
+          }
+          if (charged && i < route.nodes.length && known.has(route.nodes[i]))
+            return this.time - 0.34;
+          const start = Math.max(this.time, nextAt);
+          nextAt = start + 0.34;
+          return start;
+        },
+      );
+      if (!common) beam.start = this.time;
+      beam.hitAt = Math.max(
+        ...beam.segmentAt.map(
+          (at, i) => at + (i < route.nodes.length ? 0.34 : 0.12),
+        ),
+      );
+      beam.pulseAt = Math.max(beam.pulseAt, beam.hitAt);
+      beam.until = beam.hitAt + 8;
+    }
+    acquireMirrorTarget(t, beam, s = this.stats(t)) {
+      const endpoint = () =>
+        this.towers.find((m) => m.id === beam.nodes.at(-1)) || t;
+      let end = endpoint(),
+        e = this.enemies.find(
+          (e) =>
+            e.id === beam.target &&
+            this.visibleTo(e, s) &&
+            dist(end, e) < s.range,
+        );
+      if (!e) e = this.targets({ ...t, x: end.x, y: end.y }, s)[0];
+      if (!e) {
+        const route = this.mirrorRoute(t, s, true);
+        this.rerouteMirror(t, beam, route);
+        e = route?.target;
+      }
+      beam.target = e?.id || null;
+      t.target = beam.target;
+      beam.idle = !e;
+      if (e) {
+        beam.aimX = e.x;
+        beam.aimY = e.y;
+      }
+      return e;
     }
     fireMirror(t) {
       if (
@@ -11656,32 +13119,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       const network = this.mirrorNetwork(t);
       if (beam.network !== network) {
         const route = this.mirrorRoute(t, this.stats(t), true);
-        if (route && route.nodes.join(",") !== beam.nodes.join(",")) {
-          const old = beam.nodes,
-            previousAt =
-              beam.segmentAt || old.map((_, i) => beam.start + i * 0.34);
-          let common = 0;
-          while (
-            common < old.length &&
-            common < route.nodes.length &&
-            old[common] === route.nodes[common]
-          )
-            common++;
-          beam.nodes = route.nodes;
-          beam.target = route.target?.id || null;
-          beam.segmentAt = Array.from(
-            { length: route.nodes.length + 1 },
-            (_, i) =>
-              i < common ? previousAt[i] : this.time + (i - common) * 0.34,
-          );
-          if (!common) beam.start = this.time;
-          beam.hitAt = beam.segmentAt.at(-1) + 0.12;
-          beam.pulseAt = beam.hitAt;
-          beam.until = beam.hitAt + 8;
-        }
+        this.rerouteMirror(t, beam, route);
         beam.network = network;
       }
       const s = this.stats(t),
+        e = this.acquireMirrorTarget(t, beam, s),
         nodes = beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
         path = [t, ...nodes];
       if (
@@ -11700,26 +13142,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         t.fireAt = this.time + 0.25;
         return;
       }
-      let e = this.enemies.find(
-        (e) =>
-          e.id === beam.target &&
-          this.visibleTo(e, s) &&
-          dist(path.at(-1), e) < s.range,
-      );
-      if (!e) {
-        e = this.targets({ ...t, x: path.at(-1).x, y: path.at(-1).y }, s)[0];
-        beam.target = e?.id || null;
-        t.target = beam.target;
-      }
-      if (e) {
-        beam.aimX = e.x;
-        beam.aimY = e.y;
-      } else if (!Number.isFinite(beam.aimX)) {
-        const last = path.at(-1);
-        beam.aimX = last.x + Math.cos(t.angle || 0) * CELL * 2;
-        beam.aimY = last.y + Math.sin(t.angle || 0) * CELL * 2;
-      }
-      beam.idle = !e;
       if (!e) {
         // Keep the route for seamless retargeting, but never render an idle beam.
         beam.until = Math.max(beam.hitAt + 0.2, this.time + 8);
@@ -11780,6 +13202,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           }
           beam.pulseAt = this.time + s.rate;
           beam.lastHitAt = this.time;
+          if (e.dead) this.acquireMirrorTarget(t, beam, s);
         }
       }
       if (t.mirrorHeat >= 8) {
@@ -12425,7 +13848,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.coinsEarned += coins;
       this.emit("clear", { wave: this.wave, coins, income, bonus });
       this.phase =
-        this.wave >= MODES[this.mode].waves && !this.endless ? "won" : "build";
+        this.wave >= this.waveLimit() && !this.endless ? "won" : "build";
       this.prepUntil = this.time + (this.mode === "rush" ? 10 : 18);
       this.shots = [];
       this.devices = this.devices.filter(
@@ -12819,6 +14242,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         : raw;
       if (
         !d ||
+        !CAMPAIGN.validState(d.campaign) ||
         !Number.isInteger(d.map) ||
         d.map < 0 ||
         d.map >= MAPS.length ||
@@ -12961,6 +14385,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         mode: d.mode,
         layoutId: d.layoutId,
         speed: d.speed,
+        campaignMission: d.campaign?.id,
       });
       for (const key of Object.keys(g))
         if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
@@ -13125,6 +14550,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
         g.courtRevision = 1;
       }
+      if (d.enemyHealthRevision !== 1) {
+        for (const e of g.enemies)
+          for (const key of ["hp", "maxHp", "shield", "maxShield"])
+            if (Number.isFinite(e[key])) e[key] *= ENEMY_HEALTH_MULTIPLIER;
+        g.enemyHealthRevision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -13186,6 +14617,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
   }
   const api = {
+    ENEMY_HEALTH_MULTIPLIER,
     HIGH_TOWERS,
     highGround,
     highGroundPlan,
@@ -13228,6 +14660,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   CURIO.install(Game, api);
   ODD.install(Game, api);
   RELICS.install(Game, api);
+  CAMPAIGN.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
@@ -16961,6 +18394,30 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       1.5,
     );
   }
+  function eightBall(g, x, y, r, time) {
+    g.save();
+    g.translate(x, y);
+    const shade = g.createRadialGradient(-r * 0.35, -r * 0.45, 1, 0, 0, r);
+    shade.addColorStop(0, "#686d7c");
+    shade.addColorStop(0.32, "#292b3e");
+    shade.addColorStop(0.8, "#101322");
+    shade.addColorStop(1, "#050912");
+    disk(g, 0, 0, r + 2, "#e5b860");
+    disk(g, 0, 0, r, shade);
+    g.rotate(Math.sin(time * 5) * 0.18);
+    disk(g, 2, -1, r * 0.49, "#f5edd7");
+    g.fillStyle = "#161d29";
+    g.font = "bold " + Math.round(r * 0.85) + "px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("8", 2, 0);
+    g.strokeStyle = "#cdd7e688";
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.arc(0, 0, r * 0.78, Math.PI * 1.07, Math.PI * 1.42);
+    g.stroke();
+    g.restore();
+  }
   function tower(g, d, level, angle, time, state = {}) {
     state ||= {};
     g.save();
@@ -17012,6 +18469,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       );
       box(g, -10, 23, 20, 5, "#b08075", 1);
       box(g, 8, -20, 6, 2, "#fcf1ba", 0);
+      if (level >= 6) {
+        const flash = time - (state.jackpotAt ?? -10) < 1.3;
+        box(g, -20, -24, 40, 10, flash ? "#f5cb6d" : "#171d28", 2);
+        g.fillStyle = flash ? "#251c21" : "#e2ba6c";
+        g.font = "bold 6px monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(flash ? "JACKPOT" : "8 8 8", 0, -19);
+        for (const x of [-22, 22])
+          disk(g, x, -21, 2, flash ? "#fff6c5" : "#c4a167");
+      }
       if (level >= 3)
         for (const x of [-17, 0, 17]) disk(g, x, -28, 2, "#e5c276");
       if (level >= 5)
@@ -17393,9 +18861,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               Math.round(20 + i * 11)
                 .toString(16)
                 .padStart(2, "0"),
-            1 + i * 0.4,
+            b.jackpot ? 4 + i * 1.5 : 1 + i * 0.4,
           );
-        steelBall(g, b.x, b.y, 5 + Math.min(3, b.hitIds.length * 0.5));
+        if (b.jackpot) {
+          disk(g, b.x, b.y, 32, "#e5b85a18");
+          eightBall(g, b.x, b.y, 24, time);
+        } else steelBall(g, b.x, b.y, 5 + Math.min(3, b.hitIds.length * 0.5));
         if (time - (b.bounceAt || -10) < 0.16) {
           const f = (time - b.bounceAt) / 0.16;
           for (let i = 0; i < (low ? 3 : 6); i++) {
@@ -17414,6 +18885,46 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             );
           }
         }
+      }
+      for (const q of t.jackpotEffects || []) {
+        const age = time - q.start,
+          f = clamp(age / 1.5, 0, 1),
+          burst = clamp(age / 0.5, 0, 1);
+        g.save();
+        g.globalAlpha = 1 - f;
+        g.strokeStyle = "#f4d68d";
+        g.lineWidth = 5 * (1 - burst) + 1;
+        g.beginPath();
+        g.arc(q.x, q.y, 8 + burst * C * 1.6, 0, TAU);
+        g.stroke();
+        if (age < 0.25) disk(g, q.x, q.y, 30 * (1 - age / 0.25), "#fff2bf");
+        for (let i = 0; i < (low ? 8 : 18); i++) {
+          const a = i * 2.39996,
+            spread = (35 + (i % 5) * 13) * Math.min(1, age / 0.7),
+            x = q.x + Math.cos(a) * spread,
+            y = q.y + Math.sin(a) * spread * 0.6 - age * 85 + age * age * 65,
+            width = 2 + Math.abs(Math.cos(age * 12 + i)) * 3;
+          oval(g, x, y, width + 1, 6, "#9d6c2a");
+          oval(g, x, y - 1, width, 5, "#f4cc6d");
+          line(
+            g,
+            [
+              [x, y - 4],
+              [x, y + 2],
+            ],
+            "#fff2b4",
+            1,
+          );
+        }
+        g.fillStyle = "#fff0b8";
+        g.strokeStyle = "#473329";
+        g.lineWidth = 3;
+        g.font = "bold 16px monospace";
+        g.textAlign = "center";
+        const label = "+$" + Math.round(q.payout).toLocaleString();
+        g.strokeText(label, q.x, q.y - 36 - age * 16);
+        g.fillText(label, q.x, q.y - 36 - age * 16);
+        g.restore();
       }
       for (const q of [...(t.stitches || []), ...(t.ripped || [])]) {
         const ripped = q.start !== undefined,
@@ -22271,11 +23782,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           const b = t.kind === "mirror" && t.mirrorBeam;
           if (!b || b.idle || b.until <= game.time || t.stunUntil > game.time)
             continue;
-          const e = game.enemies.find(
-              (e) => e.id === b.target && game.visibleTo(e, game.stats(t)),
-            ),
-            nodes = b.nodes.map((id) => game.towers.find((m) => m.id === id));
-          if (!e || nodes.some((m) => !m)) continue;
+          const nodes = b.nodes.map((id) =>
+            game.towers.find((m) => m.id === id),
+          );
+          if (nodes.some((m) => !m)) continue;
+          const endpoint = nodes.at(-1) || t,
+            s = game.stats(t),
+            e =
+              game.enemies.find(
+                (e) =>
+                  e.id === b.target &&
+                  game.visibleTo(e, s) &&
+                  Math.hypot(e.x - endpoint.x, e.y - endpoint.y) < s.range,
+              ) || game.targets({ ...t, x: endpoint.x, y: endpoint.y }, s)[0];
+          // Another tower can kill the selected enemy later in the same tick.
+          // Draw toward the next live target without a black frame or a ghost aim point.
+          if (!e) continue;
           const points = [t, ...nodes, e],
             age = game.time - b.start;
           g.save();
@@ -23033,7 +24555,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         const x = (p.c + 0.5) * C,
           y = (p.r + 0.5) * C,
           t = game.towerAt(p.c, p.r),
-          check = game.placement(p.id);
+          check = game.placement(p.id),
+          objective = game.campaign?.relays.some(
+            (q) => q.c === p.c && q.r === p.r,
+          );
         g.save();
         g.strokeStyle = p.color;
         g.fillStyle = p.color + "16";
@@ -23045,18 +24570,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           g.globalAlpha = check.ok ? 0.38 : 0.17;
           const relay =
             p.loadout[p.slot] === "mirror" && game.mirrorReflectUnlocked(p.id);
-          icon(
-            g,
-            x,
-            y,
-            p.loadout[p.slot],
-            38,
-            relay ? 3 : 1,
-            -Math.PI / 2,
-            game.time,
-            0,
-            relay ? { mirrorPanel: true } : null,
-          );
+          if (!objective)
+            icon(
+              g,
+              x,
+              y,
+              p.loadout[p.slot],
+              38,
+              relay ? 3 : 1,
+              -Math.PI / 2,
+              game.time,
+              0,
+              relay ? { mirrorPanel: true } : null,
+            );
           g.globalAlpha = 1;
           const bx = p.px + (p.x - p.px) * alpha,
             by = p.py + (p.y - p.py) * alpha;
@@ -23069,7 +24595,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             30,
             Math.PI / 2,
           );
-          if (!check.ok) {
+          if (!check.ok && !objective) {
             g.strokeStyle = "#d9706f99";
             g.lineWidth = 2;
             g.beginPath();
@@ -23324,7 +24850,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         progress = C * 10.5;
       const e = g.spawn("crawler", 0, progress, false);
       if (!e) return;
-      e.hp = e.maxHp = this.kind === "reaper" ? 3000 : 500;
+      e.hp = e.maxHp =
+        this.kind === "mirror" && this.level >= 2
+          ? this.level >= 3
+            ? 6000
+            : 1800
+          : this.kind === "reaper"
+            ? 3000
+            : 500;
       e.armor = 0;
       e.shield = e.maxShield = 0;
       e.speed = 38;
@@ -23343,7 +24876,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       const e = g.spawn("boss", 0, progress, false);
       g.wave = wave;
       if (e) {
-        e.hp = e.maxHp = 2500;
+        e.hp = e.maxHp =
+          this.kind === "mirror" && this.level >= 3 ? 15000 : 2500;
         e.speed = 29;
         e.reward = 0;
         e.jamAt = e.attackAt = e.skillAt = 1e9;
@@ -23868,13 +25402,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (p.loadout.length < 5 && !p.loadout.includes(key)) p.loadout.push(key);
     return p;
   }
+  const Campaign = root.GridCampaign;
+  prefs.campaign = Campaign.progress(prefs.campaign);
   prefs.profiles = [profile(prefs.profiles?.[0]), profile(prefs.profiles?.[1])];
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
   delete prefs.firstPerson;
   let count = prefs.count === 1 ? 1 : 2,
     splitScreen = !!prefs.splitScreen,
-    gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
+    gameMode =
+      MODES[prefs.gameMode] && prefs.gameMode !== "campaign"
+        ? prefs.gameMode
+        : "defense",
     abilityKey = "",
     game = null,
     inGame = false,
@@ -24041,18 +25580,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         " ";
     $("split-choice").hidden = count !== 2;
     $("mode-description").textContent = MODES[gameMode].desc;
+    const cleared = Object.keys(prefs.campaign.completed).length;
+    $("campaign-open").textContent =
+      "THE LAST SIGNAL · " + cleared + " / 8 MISSIONS · C";
     $("game-modes").replaceChildren(
-      ...Object.entries(MODES).map(([id, d]) => {
-        const b = document.createElement("button");
-        b.textContent = d.name;
-        b.className = id === gameMode ? "selected" : "";
-        b.onclick = () => {
-          gameMode = id;
-          savePrefs();
-          menuState();
-        };
-        return b;
-      }),
+      ...Object.entries(MODES)
+        .filter(([id]) => id !== "campaign")
+        .map(([id, d]) => {
+          const b = document.createElement("button");
+          b.textContent = d.name;
+          b.className = id === gameMode ? "selected" : "";
+          b.onclick = () => {
+            gameMode = id;
+            savePrefs();
+            menuState();
+          };
+          return b;
+        }),
     );
     $("lobby-loadouts").replaceChildren(
       ...prefs.profiles.slice(0, count).map((p, id) => {
@@ -24108,6 +25652,174 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   };
   $("difficulty").onchange = savePrefs;
   $("shared-cash").onchange = savePrefs;
+  let campaignFocus = Math.min(
+    7,
+    Campaign.missions.findIndex((m) => !prefs.campaign.completed[m.id]),
+  );
+  if (campaignFocus < 0) campaignFocus = 7;
+  let story = null;
+  function storyPage() {
+    if (!story) return;
+    const [speaker, line] = story.lines[story.index];
+    $("story-speaker").textContent = speaker;
+    $("story-line").textContent = line;
+    $("story-page").textContent =
+      String(story.index + 1).padStart(2, "0") +
+      " / " +
+      String(story.lines.length).padStart(2, "0");
+    $("story-next").textContent =
+      story.index === story.lines.length - 1
+        ? "ENTER · CONTINUE →"
+        : "ENTER · NEXT →";
+  }
+  function finishStory() {
+    const done = story?.done;
+    story = null;
+    $("campaign-story").hidden = true;
+    clearInput();
+    if (done) done();
+  }
+  function nextStory() {
+    if (!story) return;
+    if (++story.index >= story.lines.length) finishStory();
+    else storyPage();
+  }
+  function showStory(m, lines, done) {
+    story = { lines, index: 0, done };
+    clearInput();
+    $("story-chapter").textContent =
+      "THE LAST SIGNAL · CHAPTER " + (m.index + 1);
+    $("story-title").textContent = m.title;
+    $("campaign-story").dataset.theme = String(m.map);
+    $("campaign-story").hidden = false;
+    storyPage();
+  }
+  $("story-next").onclick = nextStory;
+  $("story-skip").onclick = finishStory;
+  function campaignMenu() {
+    const m = Campaign.byId[Campaign.missions[campaignFocus].id],
+      allowed = Campaign.unlocked(prefs.campaign, campaignFocus);
+    $("campaign-missions").replaceChildren(
+      ...Campaign.missions.map((item, i) => {
+        const button = document.createElement("button"),
+          num = document.createElement("span"),
+          body = document.createElement("span"),
+          title = document.createElement("b"),
+          state = document.createElement("small");
+        num.className = "chapter-number";
+        num.textContent = String(i + 1).padStart(2, "0");
+        title.textContent = item.title;
+        state.textContent = prefs.campaign.completed[item.id]
+          ? prefs.campaign.completed[item.id].toUpperCase() + " · COMPLETE"
+          : Campaign.unlocked(prefs.campaign, i)
+            ? "READY"
+            : "LOCKED";
+        body.append(title, state);
+        button.append(num, body);
+        button.className =
+          (i === campaignFocus ? "selected " : "") +
+          (Campaign.unlocked(prefs.campaign, i) ? "" : "locked");
+        button.setAttribute(
+          "aria-current",
+          i === campaignFocus ? "true" : "false",
+        );
+        button.onclick = () => {
+          campaignFocus = i;
+          campaignMenu();
+        };
+        return button;
+      }),
+    );
+    const detail = $("campaign-details");
+    detail.dataset.theme = String(m.map);
+    detail.replaceChildren();
+    const scene = document.createElement("div");
+    scene.className = "chapter-scene";
+    scene.setAttribute("aria-hidden", "true");
+    const horizon = document.createElement("i"),
+      mast = document.createElement("i"),
+      flare = document.createElement("i");
+    scene.append(horizon, mast, flare);
+    const kicker = document.createElement("span"),
+      title = document.createElement("h3"),
+      place = document.createElement("p"),
+      goal = document.createElement("p"),
+      stats = document.createElement("div"),
+      launch = document.createElement("button");
+    kicker.className = "eyebrow";
+    kicker.textContent = "CHAPTER " + String(m.index + 1).padStart(2, "0");
+    title.textContent = m.title;
+    place.className = "chapter-place";
+    place.textContent = m.place;
+    goal.className = "chapter-goal";
+    goal.textContent = m.goal;
+    stats.className = "chapter-stats";
+    for (const [name, value] of [
+      ["WAVES", m.waves],
+      ["STARTING CASH", "$" + m.cash + " EACH"],
+      ["FIRST CLEAR", m.reward + " COINS EACH"],
+    ]) {
+      const el = document.createElement("span"),
+        b = document.createElement("b"),
+        small = document.createElement("small");
+      b.textContent = value;
+      small.textContent = name;
+      el.append(b, small);
+      stats.append(el);
+    }
+    launch.id = "campaign-deploy";
+    launch.className = "primary";
+    launch.disabled = !allowed;
+    launch.textContent = allowed
+      ? "ENTER · DEPLOY →"
+      : "COMPLETE THE PREVIOUS CHAPTER";
+    launch.onclick = () => beginCampaign(m.id);
+    detail.append(scene, kicker, title, place, goal, stats, launch);
+    $("campaign-progress").textContent =
+      Object.keys(prefs.campaign.completed).length +
+      " / 8 COMPLETED · SAVED LOCALLY";
+  }
+  function openCampaign() {
+    if (inGame) menu();
+    clearInput();
+    $("campaign-browser").hidden = false;
+    campaignMenu();
+  }
+  function closeCampaign() {
+    $("campaign-browser").hidden = true;
+    clearInput();
+  }
+  function beginCampaign(id, brief = true) {
+    const m = Campaign.byId[id];
+    if (!m || !Campaign.unlocked(prefs.campaign, m.index)) {
+      toast("Complete the previous chapter first.");
+      return;
+    }
+    closeCampaign();
+    const deploy = () =>
+      start(
+        new Game({
+          count,
+          ...Campaign.options(
+            id,
+            (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0,
+          ),
+          speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
+          shared: $("shared-cash").checked,
+          difficulty: $("difficulty").value,
+          auto: $("auto-waves").checked,
+          loadouts: prefs.profiles.map((p) => p.loadout),
+        }),
+      );
+    if (brief) showStory(m, m.intro, deploy);
+    else deploy();
+  }
+  $("campaign-open").onclick = openCampaign;
+  $("campaign-close").onclick = closeCampaign;
+  $("campaign-next").onclick = () => {
+    const m = game?.campaignDefinition();
+    if (m && m.index < 7) beginCampaign(Campaign.missions[m.index + 1].id);
+  };
   function start(existing = null) {
     game =
       existing ||
@@ -24177,7 +25889,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       menuState();
     }
   };
-  $("again").onclick = () => start();
+  $("again").onclick = () =>
+    game?.campaign ? beginCampaign(game.campaign.id, false) : start();
   function menu() {
     saveRun();
     inGame = false;
@@ -24389,7 +26102,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
-    previewAbilityUi();
     $("preview-note").textContent =
       p.kind === "mimic"
         ? "Copies the adjacent Scout at its current tier. Dissolves after 30 combat seconds; preview repeats."
@@ -24412,7 +26124,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                       ? "A test payout every 6s represents wave income. Free preview upgrades."
                       : d.passive
                         ? "Support shown beside a Scout. Free preview upgrades."
-                        : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+                        : p.kind === "mirror" && p.level >= 2
+                          ? "Reinforced test targets show sustained beams and the overheat cycle."
+                          : "500 HP targets + bosses · Free abilities · Loadouts start at level 1.";
+    previewAbilityUi();
   }
   function previewTier(delta) {
     if (towerPreview.setLevel(towerPreview.level + delta)) {
@@ -24441,7 +26156,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if (root.GridCurios.ids.includes(t.kind)) {
       const notes = {
         pinball:
-          "PHYSICAL RICOCHETS · +25% damage per contact · Multiball from level 3.",
+          t.level >= 6
+            ? "JACKPOT · 1 in 8 launches: one giant 8-ball, 40× direct damage and match cash on impact."
+            : "PHYSICAL RICOCHETS · +25% damage per contact · Multiball from level 3.",
         stitchwitch:
           "THREADS LAID · " +
           (t.stitches?.length || 0) +
@@ -25528,6 +27245,44 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$("campaign-story").hidden) {
+      if (["Enter", "Space", "KeyE", "Escape"].includes(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) (e.code === "Escape" ? finishStory : nextStory)();
+      }
+      return;
+    }
+    if (!$("campaign-browser").hidden) {
+      if (
+        [
+          "KeyW",
+          "KeyS",
+          "ArrowUp",
+          "ArrowDown",
+          "Enter",
+          "Space",
+          "Escape",
+        ].includes(e.code)
+      ) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (e.code === "Escape") closeCampaign();
+        else if (["Enter", "Space"].includes(e.code))
+          beginCampaign(Campaign.missions[campaignFocus].id);
+        else {
+          campaignFocus = clamp(
+            campaignFocus + (["KeyW", "ArrowUp"].includes(e.code) ? -1 : 1),
+            0,
+            7,
+          );
+          campaignMenu();
+          document
+            .querySelector("#campaign-missions .selected")
+            ?.scrollIntoView({ block: "nearest" });
+        }
+      }
+      return;
+    }
     if (!$("armory").hidden) {
       armoryKeyboard(e);
       return;
@@ -25537,6 +27292,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $("menu").hidden === false &&
       !document.activeElement?.matches("input,select")
     ) {
+      if (e.code === "KeyC") {
+        e.preventDefault();
+        if (!e.repeat) openCampaign();
+        return;
+      }
       if (e.code === "KeyU") {
         e.preventDefault();
         if (!e.repeat) unlockAllTowers();
@@ -25993,6 +27753,70 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       !!game.airstrikeFor(id) || !!game.droneOrderFor(id) || baseMenus[id];
     if (game.airstrikeFor(id) || game.droneOrderFor(id) || baseMenus[id])
       return;
+    const task = game.campaign?.relays.find((q) => q.c === p.c && q.r === p.r);
+    if (task) {
+      const mission = game.campaignDefinition(),
+        activeTask = game.wave >= (mission.reveal || 2),
+        index = game.campaign.relays.indexOf(task) + 1;
+      inspectKeys[id] = "";
+      $("inspector").classList.remove("empty");
+      $("inspect-owner").textContent = "CAMPAIGN · OBJECTIVE " + index;
+      $("inspect-owner").style.color = p.color;
+      $("inspect-cell").textContent = "PLAYER " + (id + 1);
+      $("inspect-name").textContent = mission.shielded
+        ? "Shield feed"
+        : mission.id === "quarry-ledger"
+          ? "Record locker"
+          : "Signal relay";
+      $("inspect-kind").textContent = task.done
+        ? "SECURED"
+        : activeTask
+          ? "HOLD POSITION TO WORK"
+          : "AVAILABLE ON WAVE " + (mission.reveal || 2);
+      const icon = $("inspect-icon").getContext("2d");
+      icon.clearRect(0, 0, 70, 70);
+      icon.fillStyle = "#dab87d";
+      icon.fillRect(20, 23, 30, 35);
+      icon.fillStyle = "#294957";
+      icon.fillRect(24, 28, 22, 24);
+      icon.fillStyle = task.done ? "#8fd6a7" : "#f6d78d";
+      icon.fillRect(30, 34, 10, 4);
+      icon.fillRect(34, 12, 2, 12);
+      $("inspect-stats").classList.add("objective-stats");
+      $("inspect-stats").replaceChildren(
+        ...[
+          ["WORK", task.progress.toFixed(1) + " / " + mission.repair + "s"],
+          [
+            "STATE",
+            task.done ? "COMPLETE" : activeTask ? "REPAIRING" : "LOCKED",
+          ],
+        ].map(([label, value]) => {
+          const el = document.createElement("div"),
+            caption = document.createElement("span"),
+            valueLabel = document.createElement("b");
+          caption.textContent = label;
+          valueLabel.textContent = value;
+          el.append(valueLabel, caption);
+          return el;
+        }),
+      );
+      $("inspect-desc").textContent = task.done
+        ? "This objective is secured. Finish the remaining mission goals."
+        : "Stay on this grid tile to complete the work. Progress is kept if you move away. Both builders can work together.";
+      $("upgrade-preview").hidden = true;
+      $("upgrade-button").hidden = true;
+      $("ability-wrap").hidden = true;
+      $("tower-tools").hidden = true;
+      $("build-button").hidden = false;
+      $("build-button").disabled = true;
+      $("build-label").textContent = task.done
+        ? "OBJECTIVE SECURED"
+        : "STAND HERE TO WORK";
+      $("build-key").textContent = "AUTO";
+      $("placement-reason").textContent = "";
+      return;
+    }
+    $("inspect-stats").classList.remove("objective-stats");
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       relay =
@@ -26282,6 +28106,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if ($("hud").classList.contains("split-screen") !== effectiveSplit)
       syncSplit();
     $("hud").classList.toggle("preparing", game.phase === "build");
+    $("hud").classList.toggle("campaign-active", !!game.campaign);
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
       phaseKey = phase;
@@ -26297,14 +28122,44 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         savePrefs();
         $("result-kicker").textContent =
           game.phase === "won" ? "BASE SECURED" : "DEFENSE ENDED";
-        $("result-title").textContent =
-          game.phase === "won"
-            ? "All " + MODES[game.mode].waves + " waves held."
+        const chapter = game.campaignDefinition();
+        if (chapter && game.phase === "won") {
+          const reward = Campaign.complete(
+            prefs.campaign,
+            chapter.id,
+            game.baseHp / game.baseMax,
+          );
+          prefs.campaign = reward.state;
+          if (reward.first) {
+            for (let id = 0; id < game.count; id++)
+              prefs.profiles[id].coins += reward.reward;
+            game.coinsEarned += reward.reward;
+          }
+          savePrefs();
+        }
+        $("result-title").textContent = chapter
+          ? game.phase === "won"
+            ? chapter.title + " · Complete"
+            : game.campaign.failure || "Mission failed."
+          : game.phase === "won"
+            ? "All " + game.waveLimit() + " waves held."
             : "Base overrun.";
+        $("campaign-next").hidden = !(
+          chapter &&
+          game.phase === "won" &&
+          chapter.index < 7
+        );
+        $("again").firstChild.textContent = chapter
+          ? "REPLAY MISSION "
+          : "NEW DEFENSE ";
+        if (chapter && game.phase === "won" && !game.campaign.debriefSeen) {
+          game.campaign.debriefSeen = true;
+          showStory(chapter, chapter.outro, () => {});
+        }
         $("result-wave").textContent = String(game.wave).padStart(2, "0");
         $("result-kills").textContent = game.kills;
         $("result-coins").textContent = game.coinsEarned;
-        $("endless").hidden = game.phase !== "won";
+        $("endless").hidden = game.phase !== "won" || !!game.campaign;
         if (game.phase === "over")
           try {
             localStorage.removeItem(SAVE);
@@ -26326,10 +28181,25 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $(pre + "-built").textContent =
         game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
     }
+    const chapter = game.campaignDefinition();
+    $("campaign-objective").hidden = !chapter;
+    $("campaign-objective").textContent = chapter
+      ? "CH " +
+        (chapter.index + 1) +
+        " · " +
+        chapter.title +
+        " — " +
+        game.campaignStatus()
+      : "";
     $("map-label").textContent =
-      game.arena.name + " · " + MODES[game.mode].name.toUpperCase();
-    $("wave-label").textContent =
-      game.phase === "build"
+      (chapter ? chapter.place : game.arena.name) +
+      " · " +
+      MODES[game.mode].name.toUpperCase();
+    const awaitingObjectives =
+      !!chapter && game.phase === "build" && game.wave >= game.waveLimit();
+    $("wave-label").textContent = awaitingObjectives
+      ? "SECURE OBJECTIVES"
+      : game.phase === "build"
         ? game.wave
           ? "WAVE " + (game.wave + 1) + " PREP"
           : "PREPARATION"
@@ -26342,12 +28212,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       game.phase === "build"
         ? "PLACE, UPGRADE, THEN START"
         : game.enemies.length + game.queue.length + " ENEMIES REMAIN";
+    if (awaitingObjectives)
+      $("wave-remaining").textContent = "FINISH THE MARKED OBJECTIVES";
     $("clock").textContent = clock(game.elapsed);
-    $("wave-action").hidden = game.phase !== "build";
+    $("wave-action").hidden = game.phase !== "build" || awaitingObjectives;
     $("start-wave").firstChild.textContent =
       "START WAVE " + (game.wave + 1) + " ";
     $("start-wave").disabled = !game.canStart();
-    const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
+    const preview = chapter
+        ? Campaign.plan(
+            chapter.id,
+            game.wave + 1,
+            game.count,
+            game.seed,
+            wavePlan,
+          )
+        : wavePlan(game.wave + 1, game.count, game.seed, game.mode),
       air = preview.includes("air"),
       boss = preview.includes("boss");
     $("wave-preview").textContent =
@@ -26364,8 +28244,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     $("boss-panel").hidden = !b;
     if (b) {
       $("boss-name").textContent = b.name.toUpperCase();
-      $("boss-phase").textContent =
-        b.skillWarnUntil > game.time
+      $("boss-phase").textContent = b.campaignShield
+        ? "SHIELDED · CUT THE FEEDS"
+        : b.skillWarnUntil > game.time
           ? "CHARGING · " +
             (BOSSES[b.bossType]?.skill || "ATTACK").toUpperCase()
           : b.attackWarnUntil > game.time
@@ -26446,7 +28327,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             text: "WAVE CLEAR · +" + e.coins + " COINS EACH",
             until: performance.now() + 3400,
           });
-        } else if (e.type === "bossphase")
+        } else if (e.type === "campaign-radio")
+          notices.push({ text: e.text, until: performance.now() + 6500 });
+        else if (e.type === "bossphase")
           notices.push({
             text: e.name.toUpperCase() + " · PHASE 2",
             until: performance.now() + 2200,
@@ -26844,12 +28727,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     art.decor(g, visible);
     art.pathIndicators(g);
     art.base(g, g.time);
+    Campaign.draw(ctx, g);
     if (inGame)
       for (const p of tracked) {
         if (g.airstrikeFor(p.id)) continue;
         const t = g.towerAt(p.c, p.r);
         if (t) art.range(t, g);
-        else {
+        else if (!g.campaign?.relays.some((q) => q.c === p.c && q.r === p.r)) {
           const d = DEF[p.loadout[p.slot]],
             ghost = {
               x: (p.c + 0.5) * C,
@@ -26954,6 +28838,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       !paused &&
       !suspended &&
       $("settings").hidden &&
+      $("campaign-story").hidden &&
       !["won", "over"].includes(game.phase);
     if (canTick) {
       game.advance(dt, () => {

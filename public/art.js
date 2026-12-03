@@ -1610,6 +1610,7 @@
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
             root.GridCurios.ids.includes(t.kind) ||
             root.GridOddities.ids.includes(t.kind) ||
+            root.GridRelics.ids.includes(t.kind) ||
             d.trait === "clock" ||
             ["summon", "gravity", "hex", "orbit", "ricochet"].includes(
               d.family,
@@ -1631,15 +1632,17 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = [
-            "cannon",
-            "reaper",
-            "boxer",
-            "hydra",
-            ...root.GridCurios.ids,
-          ].includes(t.kind)
-            ? 128
-            : 80;
+          const extent = root.GridRelics.ids.includes(t.kind)
+            ? 160
+            : [
+                  "cannon",
+                  "reaper",
+                  "boxer",
+                  "hydra",
+                  ...root.GridCurios.ids,
+                ].includes(t.kind)
+              ? 128
+              : 80;
           canvas.width = extent;
           canvas.height = extent;
           cached = { canvas, key: null };
@@ -1787,9 +1790,9 @@
               ? (e.attackAngle ?? heading)
               : heading;
         g.save();
-        g.translate(x, y + (e.air ? -7 - Math.sin(t * 3 + e.progress) * 2 : 0));
+        g.translate(x, y + (e.air ? -7 : 0));
         if (e.hidden)
-          g.globalAlpha *= 0.55 + Math.sin(t * 3 + e.progress) * 0.08;
+          g.globalAlpha *= e.air ? 0.58 : 0.55 + Math.sin(t * 2) * 0.08;
         g.fillStyle = "#153b3459";
         g.beginPath();
         g.ellipse(2, e.air ? 13 : 5, r + 4, r * 0.62, 0, 0, TAU);
@@ -1818,7 +1821,6 @@
         }
         if (e.bubbleUntil > t)
           g.translate(0, -root.GridCurios.bubbleLift(e, t));
-        if (e.puppetUntil > t) g.translate(0, Math.sin(t * 7 + e.id) * 3 - 4);
         if (e.hydraHeldUntil > t) {
           const hydra = game.towers.find((h) => h.id === e.hydraSourceId),
             grab = hydra?.hydraFeed?.grabs.find(
@@ -1999,95 +2001,17 @@
             g.setLineDash([]);
           }
         } else {
-          const look = e.look || {
-            variant: 0,
-            accent: d.color || "#b4cad1",
-            scale: 1,
-          };
+          root.GridEnemyArt.body(g, e, d, heading, aim, t, low);
+        }
+        if (e.kind === "boss") root.GridEnemyArt.bossDetail(g, e, heading, t);
+        if (e.guardUntil > t) {
           g.save();
-          g.scale(look.scale, look.scale);
-          sprite(g, d.sprite, 0, 0, r * 2.3, r * 2.3, heading);
-          g.save();
-          g.rotate(heading);
-          const accent = look.accent;
-          g.fillStyle = accent;
-          g.strokeStyle = "#253e43";
-          g.lineWidth = 1;
-          if (look.variant === 0) {
-            round(g, -6, -9, 14, 18, 3);
-            g.fill();
-            g.stroke();
-            g.fillStyle = "#d9e4d2";
-            g.fillRect(5, -3, 9, 6);
-          } else if (look.variant === 1) {
-            for (const side of [-1, 1]) {
-              g.fillRect(-9, side * 11 - 2, 20, 4);
-              g.strokeRect(-9, side * 11 - 2, 20, 4);
-            }
-            g.fillStyle = "#273f45";
-            g.fillRect(-7, -5, 14, 10);
-          } else if (look.variant === 2) {
-            g.beginPath();
-            g.moveTo(14, 0);
-            g.lineTo(-5, -10);
-            g.lineTo(-10, 0);
-            g.lineTo(-5, 10);
-            g.closePath();
-            g.fill();
-            g.stroke();
-          } else {
-            g.fillRect(-9, -8, 11, 16);
-            g.fillRect(4, -6, 7, 12);
-            g.strokeRect(-9, -8, 11, 16);
-            g.strokeStyle = accent;
-            g.beginPath();
-            g.moveTo(-8, -5);
-            g.lineTo(-16, -15);
-            g.stroke();
-            g.fillStyle = "#d9dfc4";
-            g.fillRect(-18, -18, 4, 4);
-          }
-          if (look.stripe) {
-            g.fillStyle = "#f1dfba";
-            g.fillRect(-4, -4, 3, 8);
-          }
-          g.strokeStyle = "#1d373a66";
-          g.lineWidth = 1;
-          for (let i = 0; i < (look.wear || 0); i++) {
-            g.beginPath();
-            g.moveTo(-8 + i * 6, -5);
-            g.lineTo(-5 + i * 6, 0);
-            g.stroke();
-          }
-
+          g.strokeStyle = "#a1ccd988";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.arc(0, 0, r + 7, 0.2, Math.PI * 1.4);
+          g.stroke();
           g.restore();
-          g.restore();
-          if (e.kind === "armored") {
-            sprite(g, "tdHex", 0, 0, 28, 28, heading);
-            g.strokeStyle = "#e0e9da88";
-            g.lineWidth = 2;
-            g.beginPath();
-            g.arc(0, 0, 19, 0, TAU);
-            g.stroke();
-          }
-          if (e.kind === "healer") {
-            g.fillStyle = "#e3f1c1";
-            g.fillRect(-2, -9, 4, 18);
-            g.fillRect(-9, -2, 18, 4);
-          }
-          if (e.kind === "splitter") {
-            for (let i = 0; i < 3; i++) {
-              const a = (i * TAU) / 3 + t;
-              sprite(g, "gem", Math.cos(a) * 14, Math.sin(a) * 14, 11);
-            }
-          }
-          if (e.kind === "sapper") {
-            sprite(g, "tdTesla", 0, 0, 22, 22, t * 0.7);
-            g.strokeStyle = "#d39ba088";
-            g.beginPath();
-            g.arc(0, 0, 20, 0, TAU);
-            g.stroke();
-          }
         }
         g.save();
         g.rotate(heading);
@@ -2102,55 +2026,6 @@
           g.fillStyle = "#efe3ff";
           g.fillRect(7, -6, 5, 2);
           g.fillRect(7, 4, 5, 2);
-        }
-        if (e.kind === "brood") {
-          g.fillStyle = "#654b4c";
-          round(g, -21, -16, 36, 32, 6);
-          g.fill();
-          for (let i = 0; i < 3; i++) {
-            g.fillStyle = i % 2 ? "#d9b78c" : "#b38b9f";
-            g.beginPath();
-            g.ellipse(-13 + i * 10, 0, 6, 11, 0, 0, TAU);
-            g.fill();
-            g.strokeStyle = "#f4dbc3";
-            g.stroke();
-          }
-        }
-        if (e.kind === "bulwark") {
-          g.fillStyle = "#716e64";
-          round(g, -22, -17, 39, 34, 4);
-          g.fill();
-          g.strokeStyle = "#c6bfa2";
-          g.lineWidth = 3;
-          g.stroke();
-          g.fillStyle = "#c3aa7e";
-          g.fillRect(15, -23, 9, 46);
-          g.fillStyle = "#e3dbb7";
-          g.fillRect(23, -19, 3, 38);
-          for (const side of [-1, 1]) {
-            g.fillStyle = "#283b3d";
-            g.fillRect(-25, side * 21 - 4, 37, 8);
-          }
-        }
-        if (e.kind === "sprinter") {
-          g.strokeStyle = "#f5cf75";
-          g.lineWidth = 3;
-          for (const side of [-1, 1]) {
-            g.beginPath();
-            g.moveTo(-20, side * 16);
-            g.lineTo(-4, side * 10);
-            g.lineTo(13, side * 8);
-            g.stroke();
-          }
-        }
-        if (e.kind === "bomber") {
-          g.fillStyle = "#e5b18b";
-          for (const side of [-1, 1]) {
-            round(g, -10, side * 17 - 5, 21, 10, 4);
-            g.fill();
-          }
-          g.fillStyle = "#5e3f3c";
-          g.fillRect(-4, -20, 7, 40);
         }
         g.restore();
         if (e.timeRewindUntil > t) {
@@ -3618,6 +3493,7 @@
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
+          root.GridRelicArt.draw(g, game, low);
         },
         droneOrders,
         baseSaws,

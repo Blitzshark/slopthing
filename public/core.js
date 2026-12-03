@@ -409,11 +409,16 @@
     typeof module !== "undefined" && module.exports
       ? require("./oddities.js")
       : root.GridOddities;
+  const RELICS =
+    typeof module !== "undefined" && module.exports
+      ? require("./relics.js")
+      : root.GridRelics;
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push(HYDRA.definition);
   TOWERS.push(...CURIO.definitions);
   TOWERS.push(...ODD.definitions);
+  TOWERS.push(...RELICS.definitions);
   TOWERS.push({
     id: "mirror",
     name: "Mirror",
@@ -442,7 +447,7 @@
     cooldown: 1,
     abilityText:
       "Relay mirrors add 100% base damage and 0.34s travel time per reflection. New placements become relays while you own a Reflect cannon.",
-    desc: "A $35 light cannon flanked by two mirrors. Long Exposure sustains a powerful slowing beam, switching targets until it overheats. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
+    desc: "A $40 light cannon flanked by two mirrors. Long Exposure sustains a powerful slowing beam, switching targets until it overheats. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
     upgrades: [
       {
         name: "Light Cannon",
@@ -479,6 +484,12 @@
       cooldown: 55,
     },
   );
+  // Placement prices rise independently of the existing upgrade price ladder.
+  for (const d of TOWERS) {
+    d.upgradePrice = d.price;
+    d.price = Math.ceil((d.price * 110) / 500) * 5;
+  }
+  TOWERS.find((d) => d.id === "drone").damage *= 0.7;
   const RETIRED_TOWERS = Object.freeze(
     Object.fromEntries(
       Object.entries({
@@ -654,6 +665,10 @@
       splash: 0.65,
     },
   });
+  function reinforcementHp(sourceKind, vehicle) {
+    const hp = VEHICLES[vehicle].hp;
+    return sourceKind === "warden" ? Math.max(1, Math.round(hp * 0.4)) : hp;
+  }
   function patrolVehicle(level, index) {
     return level >= 6
       ? ["tank", "rocket", "apc"][index % 3]
@@ -683,12 +698,12 @@
   const MODES = {
     defense: {
       name: "Defense",
-      waves: 20,
+      waves: 30,
       hp: 1,
       speed: 1,
       income: 1,
       spawn: 1,
-      desc: "20 escalating waves. Bosses every five waves.",
+      desc: "30 escalating waves. Varied formations and bosses every five waves.",
     },
     rush: {
       name: "Rush",
@@ -1148,6 +1163,8 @@
     mimic: 1,
     boxer: 2,
     hydra: 3,
+    "cathedral-bell": 1,
+    grandmaster: 1,
     paperwright: 2,
     mycelium: 3,
     "scrap-magnet": 3,
@@ -1346,6 +1363,47 @@
       color: "#db9275",
       air: true,
     },
+    bastion: {
+      name: "Bastion",
+      hp: 4.1,
+      speed: 0.6,
+      armor: 0.35,
+      leak: 5,
+      reward: 78,
+      sprite: "tdArmor",
+      color: "#c2b391",
+    },
+    burrower: {
+      name: "Burrower",
+      hp: 2.4,
+      speed: 0.95,
+      armor: 0.12,
+      leak: 3,
+      reward: 64,
+      sprite: "tdTank",
+      color: "#b69a77",
+    },
+    courier: {
+      name: "Courier",
+      hp: 1.5,
+      speed: 1.3,
+      armor: 0.05,
+      leak: 3,
+      reward: 58,
+      sprite: "tdRunner",
+      color: "#d5ac6c",
+    },
+    aegis: {
+      name: "Aegis Drone",
+      hp: 2.7,
+      speed: 0.85,
+      armor: 0.1,
+      leak: 4,
+      reward: 82,
+      sprite: "tdPlane",
+      color: "#8eb6c4",
+      air: true,
+    },
     boss: {
       name: "Rust Colossus",
       hp: 1,
@@ -1395,7 +1453,7 @@
   }
   function wavePlan(wave, count, seed, mode = "defense") {
     const random = rng((seed + wave * 73519) >>> 0),
-      n = Math.min(55, 8 + wave * 2 + (count - 1) * 3),
+      n = Math.min(44, 8 + wave * 2 + (count - 1) * 3),
       units = [];
     for (let i = 0; i < n; i++) {
       const r = random();
@@ -1414,6 +1472,10 @@
       if (wave >= 12 && r > 0.15 && r < 0.23) kind = "bulwark";
       if (wave >= 13 && r > 0.56 && r < 0.63) kind = "bomber";
       if (wave >= 14 && r > 0.93) kind = "specter";
+      if (wave >= 16 && r >= 0.09 && r < 0.16) kind = "bastion";
+      if (wave >= 19 && r >= 0.4 && r < 0.47) kind = "burrower";
+      if (wave >= 22 && r < 0.06) kind = "courier";
+      if (wave >= 25 && r >= 0.65 && r < 0.72) kind = "aegis";
       units.push(kind);
     }
     if (wave === 3) units[units.length - 1] = "armored";
@@ -1426,6 +1488,10 @@
       [12, "bulwark"],
       [13, "bomber"],
       [14, "specter"],
+      [16, "bastion"],
+      [19, "burrower"],
+      [22, "courier"],
+      [25, "aegis"],
     ])
       if (wave === intro) units[units.length - 1] = kind;
     if (wave === 7) units[units.length - 1] = "healer";
@@ -1623,6 +1689,7 @@
       this.speed = [1, 2, 3].includes(speed) ? speed : 1;
       this.routeRevision = 2;
       this.balanceRevision = 2;
+      this.towerBalanceRevision = 1;
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
@@ -1723,6 +1790,7 @@
       this.prepUntil = 0;
       this.endless = false;
       this.nextSpawn = 0;
+      this.waveSpawns = 0;
     }
     get arena() {
       if (!this.procedural) return MAPS[this.map];
@@ -2268,7 +2336,7 @@
       const discount = supplier ? 0.85 - (supplier.level - 1) * 0.03 : 1;
       return (
         Math.ceil(
-          (DEF[t.kind].price *
+          ((DEF[t.kind].upgradePrice ?? DEF[t.kind].price) *
             LEVELS[Math.min(6, t.level + 1)].cost *
             discount) /
             5,
@@ -2437,6 +2505,7 @@
     startWave() {
       if (!this.canStart()) return false;
       this.wave++;
+      this.waveSpawns = 0;
       this.queue = wavePlan(this.wave, this.count, this.seed, this.mode);
       this.waveTotal = this.queue.length;
       this.waveResolved = 0;
@@ -2446,7 +2515,7 @@
       return true;
     }
     spawn(kind, lane = 0, progress = 0, reward = true) {
-      if (this.enemies.length >= 120) return null;
+      if (this.enemies.filter((e) => !e.dead).length >= 56) return null;
       const def = ENEMIES[kind];
       if (!def) return null;
       const factor =
@@ -2522,6 +2591,13 @@
         if (bossType === 2) e.air = true;
       }
       if (kind === "air" || def.air) e.air = true;
+      if (kind === "burrower") e.burrowAt = this.time + 6;
+      if (kind === "bastion") {
+        e.maxShield = hp * 0.2;
+        e.shield = e.maxShield;
+        e.guardRegenAt = this.time + 6;
+      }
+      if (kind === "aegis") e.auraAt = this.time + 1;
       e.hidden = !!def.hidden;
       e.miniboss = !!def.miniboss;
       if (def.miniboss) e.minibossStrength = def.minibossStrength ?? 0.5;
@@ -2540,6 +2616,7 @@
       let actual = absolute
         ? damage
         : damage *
+          (e.guardUntil > this.time ? 0.85 : 1) *
           (ignoreArmor ? 1 : 1 - e.armor) *
           Math.max(
             e.exposedUntil > this.time ? 1.25 : 1,
@@ -2588,7 +2665,7 @@
               this.spawn(
                 ENEMIES[e.kind].children || "shard",
                 e.lane,
-                e.progress - i * 15,
+                e.progress - i * (ENEMIES[e.kind].children ? 42 : 26),
                 false,
               )
             )
@@ -2644,6 +2721,31 @@
           this.hit(e, damage, owner, ignore);
       this.emit("blast", { x, y, r: radius });
     }
+    enemySpacing(e) {
+      return e.kind === "boss"
+        ? 96
+        : e.miniboss
+          ? 64
+          : e.air
+            ? 54
+            : e.kind === "shard"
+              ? 24
+              : 42;
+    }
+    entryClear(kind, lane) {
+      const air =
+        !!ENEMIES[kind].air ||
+        kind === "air" ||
+        (kind === "boss" && bossFor(this.wave, this.seed) === 2);
+      const incoming = { kind, air, miniboss: !!ENEMIES[kind].miniboss };
+      return !this.enemies.some(
+        (e) =>
+          !e.dead &&
+          e.lane === lane &&
+          !!e.air === air &&
+          e.progress < (this.enemySpacing(e) + this.enemySpacing(incoming)) / 2,
+      );
+    }
     enemyVelocity(e) {
       if (
         e.underworldHoldUntil > this.time ||
@@ -2655,7 +2757,14 @@
       if (e.timeRewindUntil > this.time) return -(e.rewindSpeed || 70);
       return e.stunUntil > this.time
         ? 0
-        : e.speed * (e.slowUntil > this.time ? e.slow : 1);
+        : Math.min(
+            e.speed *
+              (e.courierBoost ? 1.4 : 1) *
+              (e.slowUntil > this.time ? e.slow : 1),
+            e.flowAt >= this.time - DT * 1.1
+              ? Math.max(0, e.flowVelocity)
+              : Infinity,
+          );
     }
     launch(t, e, s, mult = 1) {
       if (this.shots.length >= 650) return;
@@ -3306,8 +3415,8 @@
             rate: patrol ? spec.rate : 0,
             splash: patrol ? CELL * spec.splash : 0,
             pierce: s.pierce,
-            hp: patrol ? spec.hp : 1,
-            maxHp: patrol ? spec.hp : 1,
+            hp: patrol ? reinforcementHp(t.kind, vehicle) : 1,
+            maxHp: patrol ? reinforcementHp(t.kind, vehicle) : 1,
             fireAt: this.time + i * 0.15,
             contactAt: 0,
             hitIds: {},
@@ -3538,10 +3647,10 @@
       }
       if (this.phase !== "playing" || t.level < 3 || t.stunUntil > this.time)
         return;
-      t.drillMoveAt ??= this.time + 10;
+      t.drillMoveAt ??= this.time + 16;
       if (t.drillMoveAt > this.time) return;
       const site = this.drillSite(t);
-      t.drillMoveAt = this.time + (site ? 10 : 2);
+      t.drillMoveAt = this.time + (site ? 16 : 2);
       if (!site) return;
       this.scarGround(t.c, t.r);
       t.drillingUntil = 0;
@@ -3668,8 +3777,8 @@
         rate: spec.rate,
         splash: CELL * spec.splash,
         pierce: s.pierce,
-        hp: spec.hp,
-        maxHp: spec.hp,
+        hp: reinforcementHp(t.kind, vehicle),
+        maxHp: reinforcementHp(t.kind, vehicle),
         fireAt: this.time + delay,
         contactAt: 0,
         hitIds: {},
@@ -4763,6 +4872,7 @@
     }
     fire(t) {
       if (t.disabledUntil > this.time) return;
+      if (RELICS.ids.includes(t.kind)) return this.fireRelic(t);
       if (ODD.ids.includes(t.kind)) return this.fireOddity(t);
       if (CURIO.ids.includes(t.kind)) return this.fireCurio(t);
       if (t.kind === "hydra") return this.fireHydra(t);
@@ -5111,7 +5221,7 @@
               this.spawn(
                 e.bossType === 2 ? "air" : "shard",
                 e.lane,
-                Math.max(0, e.progress - 25 - i * 18),
+                Math.max(0, e.progress - CELL * 1.8 - i * CELL * 0.85),
                 false,
               )
             )
@@ -5199,7 +5309,7 @@
               this.spawn(
                 e.bossType === 2 ? "air" : "shard",
                 e.lane,
-                e.progress - i * 20,
+                Math.max(0, e.progress - CELL * 1.8 - i * CELL * 0.85),
                 false,
               )
             )
@@ -5270,12 +5380,60 @@
             q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.035);
         this.emit("heal", { x: e.x, y: e.y, r: CELL * 2.1 });
       }
+      if (e.kind === "burrower" && !(e.burrowAt > this.time)) {
+        e.burrowUntil = this.time + 2;
+        e.burrowAt = this.time + 10;
+      }
+      if (e.kind === "bastion" && e.guardRegenAt <= this.time) {
+        e.guardRegenAt = this.time + 6;
+        if (this.time - e.hitAt > 2)
+          e.shield = Math.min(e.maxShield, e.shield + e.maxShield * 0.5);
+      }
+      if (e.kind === "aegis" && e.auraAt <= this.time) {
+        e.auraAt = this.time + 0.6;
+        for (const q of this.enemies)
+          if (q !== e && !q.dead && dist(q, e) < CELL * 2)
+            q.guardUntil = this.time + 0.75;
+      }
+      e.courierBoost =
+        e.kind === "courier" &&
+        !this.enemies.some(
+          (q) =>
+            q !== e &&
+            !q.dead &&
+            q.lane === e.lane &&
+            Math.abs(q.progress - e.progress) < CELL * 2,
+        );
       const slow =
+        (e.courierBoost ? 1.4 : 1) *
         (e.slowUntil > this.time ? e.slow : 1) *
         (e.burrowUntil > this.time ? 1.55 : 1);
       const push = Math.min(e.wreckPushLeft || 0, 80 * dt);
       if (push > 0) e.wreckPushLeft -= push;
-      e.progress = Math.max(0, e.progress + e.speed * slow * dt - push);
+      const previousProgress = e.progress;
+      let next = Math.max(0, e.progress + e.speed * slow * dt - push);
+      const leader = this.enemies
+        .filter(
+          (q) =>
+            q !== e &&
+            !q.dead &&
+            q.lane === e.lane &&
+            !!q.air === !!e.air &&
+            q.progress > e.progress,
+        )
+        .sort((a, b) => a.progress - b.progress)[0];
+      if (leader && next > previousProgress)
+        next = Math.min(
+          next,
+          Math.max(
+            previousProgress,
+            leader.progress -
+              (this.enemySpacing(e) + this.enemySpacing(leader)) / 2,
+          ),
+        );
+      e.flowVelocity = (next - previousProgress) / Math.max(DT / 2, dt);
+      e.flowAt = this.time;
+      e.progress = next;
       const path = this.arena.paths[e.lane];
       if (e.progress >= path.total) {
         e.dead = true;
@@ -5325,6 +5483,7 @@
         t.mirrorBeam = null;
         if (CURIO.ids.includes(t.kind)) this.clearCurio(t);
         if (ODD.ids.includes(t.kind)) this.clearOddity(t);
+        if (RELICS.ids.includes(t.kind)) this.clearRelic(t);
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -5448,17 +5607,26 @@
       if (
         this.queue.length &&
         this.time >= this.nextSpawn &&
-        this.enemies.length < 100
+        this.enemies.filter((e) => !e.dead).length < 48
       ) {
-        const kind = this.queue.shift(),
+        const kind = this.queue[0],
           lane = (this.serial + this.wave) % this.arena.paths.length;
-        this.spawn(kind, lane);
-        this.nextSpawn =
-          this.time +
-          (kind === "boss" ? 1.8 : Math.max(0.28, 0.86 - this.wave * 0.022)) *
-            MODES[this.mode].spawn;
+        if (this.entryClear(kind, lane)) {
+          this.queue.shift();
+          this.spawn(kind, lane);
+          this.waveSpawns = (this.waveSpawns || 0) + 1;
+          this.nextSpawn =
+            this.time +
+            (kind === "boss"
+              ? 2.5
+              : this.waveSpawns % 6 === 0
+                ? 2.4
+                : Math.max(0.7, 1.05 - this.wave * 0.008)) *
+              MODES[this.mode].spawn;
+        } else this.nextSpawn = this.time + 0.12;
       }
-      for (const e of [...this.enemies]) if (!e.dead) this.updateEnemy(e, dt);
+      for (const e of [...this.enemies].sort((a, b) => b.progress - a.progress))
+        if (!e.dead) this.updateEnemy(e, dt);
       this.updateChasms(dt);
       this.updateBaseSaws(dt);
       this.updateBearTraps();
@@ -5470,6 +5638,7 @@
         if (t.kind === "hydra") this.updateHydra(t, dt);
         if (CURIO.ids.includes(t.kind)) this.updateCurio(t, dt);
         if (ODD.ids.includes(t.kind)) this.updateOddity(t, dt);
+        if (RELICS.ids.includes(t.kind)) this.updateRelic(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5768,6 +5937,7 @@
             HYDRA.validState(t) &&
             CURIO.validState(t) &&
             ODD.validState(t) &&
+            RELICS.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6015,6 +6185,31 @@
         }
         g.balanceRevision = 2;
       }
+      if (d.towerBalanceRevision !== 1) {
+        for (const t of g.towers) {
+          if (t.kind === "driller" && Number.isFinite(t.drillMoveAt))
+            t.drillMoveAt = g.time + Math.max(0, t.drillMoveAt - g.time) * 1.6;
+        }
+        for (const unit of g.devices)
+          if (unit.sourceKind === "warden" && VEHICLES[unit.vehicle]) {
+            const previous = unit.maxHp || VEHICLES[unit.vehicle].hp;
+            const hp = reinforcementHp("warden", unit.vehicle);
+            unit.hp = Math.min(hp, Math.max(0, (unit.hp / previous) * hp));
+            unit.maxHp = hp;
+          }
+        for (const shot of g.shots)
+          if (shot.kind === "drone") shot.damage *= 0.7;
+        if (
+          g.mode === "defense" &&
+          g.phase === "won" &&
+          g.wave < 30 &&
+          !g.endless
+        ) {
+          g.phase = "build";
+          g.prepUntil = g.time + 18;
+        }
+        g.towerBalanceRevision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6087,6 +6282,7 @@
     resolveTower,
     normalizeLoadout,
     VEHICLES,
+    reinforcementHp,
     patrolVehicle,
     droneOffset,
     MODES,
@@ -6116,6 +6312,7 @@
   HYDRA.install(Game, api);
   CURIO.install(Game, api);
   ODD.install(Game, api);
+  RELICS.install(Game, api);
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

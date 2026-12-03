@@ -93,12 +93,12 @@ test("Sniper, Mortar and Ranger require marked high ground; other towers can sti
     assert.ok(g.place(0).ok);
   }
 });
-test("Mimic copies one adjacent current-tier tower, costs $45, cannot upgrade, and its expiry grants no refund", () => {
+test("Mimic copies one adjacent current-tier tower, costs $50, cannot upgrade, and its expiry grants no refund", () => {
   const { g, t } = setup("scout", 6),
     e = foe(g);
   const cash = g.cash,
     m = copy(g);
-  assert.equal(g.cash, cash - 45);
+  assert.equal(g.cash, cash - 50);
   assert.equal(m.kind, t.kind);
   assert.equal(m.level, 6);
   assert.ok(m.mimic);

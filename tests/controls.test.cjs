@@ -24,11 +24,11 @@ function fixture() {
   e.skillAt = e.jamAt = 1e8;
   return [g, t, e];
 }
-test("Scout has a slightly cheaper $140 base deployment price", () => {
-  assert.equal(DEF.scout.price, 140);
+test("Scout deployment is $155 after the placement price increase", () => {
+  assert.equal(DEF.scout.price, 155);
   const g = new Game({ count: 1 });
   assert.ok(g.place(0).ok);
-  assert.equal(g.balance(0), 360);
+  assert.equal(g.balance(0), 345);
 });
 test("moving route chevrons appear only in preparation, including between waves", () => {
   const g = new Game({ seed: 14, procedural: true, layoutId: 17 });

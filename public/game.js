@@ -92,6 +92,7 @@
     nextMove = [0, 0],
     sellHold = [null, null],
     baseMenus = [false, false],
+    abilityMenus = [null, null],
     armoryPlayer = 0,
     armorySlot = 4,
     armoryFocus = 0,
@@ -185,6 +186,8 @@
     }
   }
   function clearInput() {
+    abilityMenus = [null, null];
+    abilityKey = "";
     held.clear();
     sellHold = [null, null];
     nextMove = [0, 0];
@@ -200,11 +203,15 @@
       canvas.height / 2,
       kind,
       canvas.width *
-        (["reaper", "boxer"].includes(kind)
-          ? 0.48
-          : kind === "hydra"
-            ? 0.36
-            : 0.78),
+        (kind === "cathedral-bell"
+          ? 0.3
+          : kind === "grandmaster"
+            ? 0.4
+            : ["reaper", "boxer"].includes(kind)
+              ? 0.48
+              : kind === "hydra"
+                ? 0.36
+                : 0.78),
       level,
       -Math.PI / 2,
       0,
@@ -604,7 +611,7 @@
               : p.kind === "sniper"
                 ? "Max level: automatic Execution every 10s. No active ability."
                 : p.kind === "driller" && p.level >= 3
-                  ? "Burrows every 10s. Drilled tiles recover after 18s."
+                  ? "Burrows every 16s. Holes recover after 18 combat seconds."
                   : p.kind === "warden" ||
                       (["ranger", "magician"].includes(p.kind) && p.level >= 6)
                     ? "Allies enter at the base on the right and advance toward enemies."
@@ -667,6 +674,12 @@
             : "SCRAP · " +
               (t.scrapCharge || 0) +
               " / 3 · Armor chips become a metal volley.";
+    }
+    if (root.GridRelics.ids.includes(t.kind)) {
+      $("preview-note").textContent =
+        t.kind === "cathedral-bell"
+          ? "RESONANCE · Three direct tolls shatter a target. Sound fronts have travel time."
+          : "ROYAL PATTERNS · Knight → rook → bishop → queen as upgrades unlock. No active ability.";
     }
     if (t.kind === "hydra") {
       $("preview-note").textContent =
@@ -1209,7 +1222,57 @@
       armoryKey = "";
       armory();
     });
+  function abilityKinds(id) {
+    return [...new Set(game.abilities(id).map((t) => t.kind))];
+  }
+  function chooseAbility(id) {
+    baseMenus[id] = false;
+    const kinds = abilityKinds(id);
+    if (game.phase !== "playing") {
+      toast("Abilities are used during a wave.");
+      return;
+    }
+    if (!abilityMenus[id] && kinds.length > 1) {
+      const selected = game.towerAt(game.players[id].c, game.players[id].r);
+      abilityMenus[id] = {
+        kind: kinds.includes(selected?.kind) ? selected.kind : kinds[0],
+      };
+      for (const key of Object.values(MOVE[id])) held.delete(key);
+      abilityKey = "";
+      ui();
+      return;
+    }
+    const kind = abilityMenus[id]?.kind || kinds[0];
+    const candidates = game
+      .abilities(id)
+      .filter((t) => t.kind === kind)
+      .sort((a, b) => a.abilityReady - b.abilityReady);
+    const tower =
+      candidates.find(
+        (t) =>
+          t.abilityReady <= game.time &&
+          t.stunUntil <= game.time &&
+          !(t.disabledUntil > game.time),
+      ) || candidates[0];
+    if (!tower) {
+      abilityMenus[id] = null;
+      abilityKey = "";
+      toast("No unlocked ability.");
+      return;
+    }
+    const result = game.ability(id, tower);
+    if (result.ok) abilityMenus[id] = null;
+    abilityKey = "";
+    resultAction(result);
+  }
   function remoteAbilities() {
+    if (game.phase !== "playing") abilityMenus = [null, null];
+    for (const p of game.players)
+      if (
+        abilityMenus[p.id] &&
+        !abilityKinds(p.id).includes(abilityMenus[p.id].kind)
+      )
+        abilityMenus[p.id] = null;
     const unlocked = game.players.map((p) => game.abilities(p.id));
     const key =
       unlocked
@@ -1235,18 +1298,25 @@
       game.airstrikes.map((a) => a.owner).join(",") +
       "|base:" +
       baseMenus.join(",") +
+      "|select:" +
+      abilityMenus.map((m) => m?.kind || "").join(",") +
       "|orders:" +
       game.droneOrders.map((o) => o.owner).join(",");
     $("hud").classList.toggle(
       "has-abilities",
       unlocked.some((a) => a.length),
     );
+    $("hud").classList.toggle("choosing-p1", !!abilityMenus[0]);
+    $("hud").classList.toggle("choosing-p2", !!abilityMenus[1]);
     if (abilityKey === key) return;
     abilityKey = key;
     $("ability-rails").replaceChildren(
       ...game.players.map((p) => {
         const rail = document.createElement("section");
-        rail.className = "ability-rail p" + (p.id + 1);
+        rail.className =
+          "ability-rail p" +
+          (p.id + 1) +
+          (abilityMenus[p.id] ? " choosing" : "");
         rail.hidden =
           !unlocked[p.id].length ||
           !!game.airstrikeFor(p.id) ||
@@ -1254,7 +1324,13 @@
           baseMenus[p.id];
         const header = document.createElement("header");
         header.textContent =
-          "P" + (p.id + 1) + " ABILITIES · " + (p.id ? "/" : "F");
+          "P" +
+          (p.id + 1) +
+          (abilityMenus[p.id]
+            ? p.id
+              ? " · ↑/↓ CHOOSE · / USE"
+              : " · W/S CHOOSE · F USE"
+            : " ABILITIES · " + (p.id ? "/" : "F"));
         rail.append(header);
         for (const kind of [...new Set(unlocked[p.id].map((t) => t.kind))]) {
           const towers = unlocked[p.id]
@@ -1276,7 +1352,10 @@
             name = document.createElement("b"),
             state = document.createElement("small"),
             fill = document.createElement("i");
-          button.className = "remote-ability" + (ready.length ? " ready" : "");
+          button.className =
+            "remote-ability" +
+            (ready.length ? " ready" : "") +
+            (abilityMenus[p.id]?.kind === kind ? " ability-selected" : "");
           button.dataset.kind = kind;
           button.title = d.abilityText;
           icon.width = 42;
@@ -1323,6 +1402,7 @@
           button.disabled = game.phase !== "playing" || !ready.length;
           button.onclick = () => {
             if (paused || suspended) return;
+            abilityMenus[p.id] = null;
             resultAction(game.ability(p.id, t));
             abilityKey = "";
           };
@@ -1331,6 +1411,16 @@
         return rail;
       }),
     );
+    for (const rail of $("ability-rails").querySelectorAll(".choosing")) {
+      const selected = rail.querySelector(".ability-selected");
+      if (
+        selected &&
+        selected.offsetTop + selected.offsetHeight >
+          rail.clientHeight + rail.scrollTop
+      )
+        rail.scrollTop =
+          selected.offsetTop + selected.offsetHeight - rail.clientHeight + 6;
+    }
   }
   function resultAction(result) {
     if (result?.ok) {
@@ -1378,26 +1468,7 @@
       resultAction(game.place(id));
     } else if (name === "upgrade") resultAction(game.upgrade(id, t));
     else if (name === "ability") {
-      const choices = game
-        .abilities(id)
-        .sort((a, b) => a.abilityReady - b.abilityReady);
-      const remote =
-        t && !t.mimic && t.owner === id && game.abilityUnlocked(t) ? t : null;
-      resultAction(
-        game.ability(
-          id,
-          remote && remote.abilityReady <= game.time
-            ? remote
-            : choices.find(
-                (q) =>
-                  q.abilityReady <= game.time &&
-                  q.stunUntil <= game.time &&
-                  !(q.kind === "farm" && q.lastHarvest === game.wave),
-              ) ||
-                choices[0] ||
-                t,
-        ),
-      );
+      chooseAbility(id);
     } else if (name === "sell") resultAction(game.sell(id, t));
     else if (name === "priority") {
       game.setPriority(id, t);
@@ -1711,6 +1782,12 @@
     }
     if (e.code === "Escape") {
       e.preventDefault();
+      if (inGame && abilityMenus.some(Boolean)) {
+        abilityMenus = [null, null];
+        abilityKey = "";
+        ui();
+        return;
+      }
       if (inGame && !paused && game.droneOrders.length) {
         const o = game.droneOrderFor(active) || game.droneOrders[0];
         resultAction(game.cancelDroneOrder(o.owner));
@@ -1738,6 +1815,25 @@
       ["over", "won"].includes(game.phase)
     )
       return;
+    for (let id = 0; id < game.count; id++) {
+      if (!abilityMenus[id]) continue;
+      const up = id ? "ArrowUp" : "KeyW",
+        down = id ? "ArrowDown" : "KeyS";
+      if ([up, down].includes(e.code)) {
+        e.preventDefault();
+        if (e.repeat) return;
+        const kinds = abilityKinds(id),
+          index = kinds.indexOf(abilityMenus[id].kind);
+        abilityMenus[id].kind =
+          kinds[
+            (index + (e.code === up ? -1 : 1) + kinds.length) % kinds.length
+          ];
+        active = id;
+        abilityKey = "";
+        ui();
+        return;
+      }
+    }
     if (["KeyB", "KeyN"].includes(e.code)) {
       e.preventDefault();
       if (!e.repeat) toggleBase(e.code === "KeyB" ? 0 : 1);
@@ -1869,6 +1965,7 @@
         );
         continue;
       }
+      if (abilityMenus[id]) continue;
       if ((x || y) && realTime >= nextMove[id]) {
         game.moveCursor(id, x, y);
         nextMove[id] = realTime + (x && y ? 0.17 : 0.12);
@@ -2017,9 +2114,12 @@
     for (let id = 0; id < game.count; id++) {
       const panel = $("inspector" + (id ? "-p2" : "")),
         rail = $("ability-rails").querySelector(".p" + (id + 1));
-      if (rail && game.count === 2)
-        rail.style.maxHeight =
-          Math.min(104, Math.max(60, innerHeight * 0.12)) + "px";
+      if (rail)
+        rail.style.maxHeight = abilityMenus[id]
+          ? Math.max(160, innerHeight - rail.offsetTop - 180) + "px"
+          : game.count === 2
+            ? Math.min(104, Math.max(60, innerHeight * 0.12)) + "px"
+            : "";
       const top =
         game.count === 2 && rail && !rail.hidden
           ? rail.offsetTop + rail.offsetHeight + 8
@@ -2035,6 +2135,8 @@
     }
   }
   function toggleBase(id) {
+    abilityMenus[id] = null;
+    abilityKey = "";
     if (
       !inGame ||
       !game.players[id] ||

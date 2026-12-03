@@ -115,7 +115,7 @@ test("Warden tiers deploy light vehicles, carriers, tanks and rocket trucks with
     const types = new Set(g.devices.map((v) => v.vehicle));
     for (const type of expected) assert.ok(types.has(type), level + " " + type);
     for (const v of g.devices) {
-      assert.equal(v.hp, VEHICLES[v.vehicle].hp);
+      assert.equal(v.hp, Math.max(1, Math.round(VEHICLES[v.vehicle].hp * 0.4)));
       assert.equal(v.speed, -VEHICLES[v.vehicle].speed);
       assert.ok(v.range > 0);
       assert.ok(v.rate > 0);

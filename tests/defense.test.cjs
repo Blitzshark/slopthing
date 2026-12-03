@@ -319,9 +319,9 @@ test("a fully simulated first wave clears and pays coins, cash and preparation t
   assert.ok(g.coinsEarned > 0);
   assert.ok(g.events.some((e) => e.type === "clear"));
 });
-test("the twentieth wave wins once, and endless mode can continue", () => {
+test("the thirtieth wave wins once, and endless mode can continue", () => {
   const [g] = fixture();
-  g.wave = 20;
+  g.wave = 30;
   g.phase = "playing";
   g.queue = [];
   g.enemies = [];
@@ -333,7 +333,7 @@ test("the twentieth wave wins once, and endless mode can continue", () => {
   assert.ok(g.continueEndless());
   assert.equal(g.phase, "build");
   assert.ok(g.startWave());
-  assert.equal(g.wave, 21);
+  assert.equal(g.wave, 31);
 });
 test("saved defenses preserve player loadouts, money and exact simulation", () => {
   const [g, t] = fixture("tesla", false);

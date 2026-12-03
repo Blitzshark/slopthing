@@ -36,9 +36,9 @@ function panel(g, c, r, owner = 0) {
 function tick(g, secs) {
   for (let i = 0; i < Math.ceil(secs / DT); i++) g.step(DT);
 }
-test("Mirror costs $35, has exactly three stages and Reflect is passive", () => {
+test("Mirror costs $40, has exactly three stages and Reflect is passive", () => {
   const { g, t } = fixture();
-  assert.equal(t.spent, 35);
+  assert.equal(t.spent, 40);
   assert.equal(g.maxLevel(t), 3);
   assert.equal(g.upgradeCost(t), 60);
   assert.ok(g.upgrade(0, t).ok);

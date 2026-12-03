@@ -2925,3 +2925,28 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.ability-rail.choosing {
+  border-color: #d8c694;
+  box-shadow:
+    0 0 0 1px #d8c69455,
+    0 8px 24px #0b202655;
+  height: auto;
+  max-height: calc(100vh - 280px);
+  z-index: 15;
+}
+#hud.choosing-p1 #inspector,
+#hud.choosing-p2 #inspector-p2 {
+  visibility: hidden;
+  pointer-events: none;
+}
+.remote-ability.ability-selected {
+  opacity: 1;
+  border-color: #f1d799;
+  background: #365661;
+  box-shadow: inset 3px 0 #f1d799;
+}
+.remote-ability.ability-selected b::before {
+  content: "› ";
+  color: #f1d799;
+}

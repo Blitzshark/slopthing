@@ -22549,9 +22549,27 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
         if (t.kind === "mirror") {
           g.save();
+          const disrupted =
+            t.stunUntil > game.time || t.disabledUntil > game.time;
           if (t.mimic) g.filter = "grayscale(1) brightness(1.6)";
+          else if (disrupted) g.filter = "grayscale(1) brightness(.65)";
           icon(g, t.x, t.y, t.kind, 43, t.level, t.angle, game.time, 0, t);
           g.restore();
+          if (disrupted) {
+            g.save();
+            g.strokeStyle = "#efb57b";
+            g.lineWidth = 2;
+            g.setLineDash([4, 3]);
+            g.beginPath();
+            g.arc(t.x, t.y, 29, 0, TAU);
+            g.stroke();
+            g.setLineDash([]);
+            g.fillStyle = "#efb57b";
+            g.font = "bold 13px sans-serif";
+            g.textAlign = "center";
+            g.fillText("!", t.x, t.y - 33);
+            g.restore();
+          }
           return;
         }
         // Cache detailed tower bodies independently of the 60 Hz simulation,

@@ -47,7 +47,7 @@ function tick(g, t, seconds, move = false) {
   }
 }
 test("removed abilities stay absent at mastery and Puppeteer migrates without losing an old defense", () => {
-  assert.equal(TOWERS.length, 30);
+  assert.equal(TOWERS.length, 33);
   assert.equal(DEF.puppeteer, undefined);
   for (const kind of ["wrecking-ball", "bubbleworks", "driller", ...Odd.ids]) {
     const { g, t } = setup(kind);
@@ -76,17 +76,16 @@ test("removed abilities stay absent at mastery and Puppeteer migrates without lo
   assert.equal(r.towers[0].dolls, undefined);
   assert.equal(r.enemies[0].puppetUntil, undefined);
 });
-test("unrelated mirror placements do not restart a running chain; new connected segments preserve the lit prefix", () => {
+test("new reflectors join a hot chain once without restarting its warmup", () => {
   const { g, t } = setup("mirror", 3);
   foe(g, 12 * C);
   t.fireAt = 0;
   g.fire(t);
-  const b = t.mirrorBeam;
-  g.time = b.hitAt + 0.4;
+  const beam = t.mirrorBeam;
+  g.time = beam.hitAt + 0.4;
   g.updateMirror(t);
-  const before = b.segmentAt.slice(),
-    start = b.start,
-    hitAt = b.hitAt;
+  const start = beam.start,
+    hitAt = beam.hitAt;
   g.towers.push({
     ...g.towers[1],
     id: "t100",
@@ -97,23 +96,11 @@ test("unrelated mirror placements do not restart a running chain; new connected 
   });
   g.time += DT;
   g.updateMirror(t);
-  assert.equal(b.start, start);
-  assert.equal(b.hitAt, hitAt);
-  assert.deepEqual(b.segmentAt, before);
-  g.towers.push({
-    ...g.towers[1],
-    id: "t101",
-    c: 16,
-    r: 1,
-    x: 16.5 * C,
-    y: 1.5 * C,
-  });
-  g.time += DT;
-  g.updateMirror(t);
-  assert.ok(b.nodes.includes("t101"));
-  assert.ok(b.hitAt > g.time);
-  assert.deepEqual(b.segmentAt.slice(0, 3), before.slice(0, 3));
-  assert.ok(b.until > b.hitAt);
+  assert.equal(beam.start, start);
+  assert.equal(beam.hitAt, hitAt);
+  assert.ok(beam.nodes.includes("t100"));
+  assert.equal(new Set(beam.nodes).size, beam.nodes.length);
+  assert.ok(!beam.nodes.includes(t.id));
 });
 test("shared mirrors have one stable orientation driver and cannot overwrite a cannon's firing direction", () => {
   const { g, t } = setup("mirror", 3);
@@ -132,7 +119,7 @@ test("shared mirrors have one stable orientation driver and cannot overwrite a c
   };
   g.towers.push(other);
   g.fire(other);
-  assert.ok(other.mirrorBeam);
+  assert.equal(other.mirrorBeam, null);
   for (let i = 0; i < 40; i++) {
     g.time += DT;
     g.updateMirror(t);

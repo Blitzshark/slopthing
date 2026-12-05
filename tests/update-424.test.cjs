@@ -42,9 +42,11 @@ function tickCurio(g, t, seconds) {
   }
 }
 function validEndpoint(g, t, beam, e) {
-  const end = g.towers.find((q) => q.id === beam.nodes.at(-1)) || t;
-  return Math.hypot(end.x - e.x, end.y - e.y) < g.stats(t).range;
+  return [t, ...beam.nodes.map((id) => g.towers.find((q) => q.id === id))].some(
+    (q) => Math.hypot(q.x - e.x, q.y - e.y) < g.stats(t).range,
+  );
 }
+
 test("a Mirror network with a remote tail still visits every relay and damages enemies near its cannon", () => {
   const { g, t } = setup(),
     e = foe(g, 2 * C);
@@ -169,22 +171,7 @@ test("Mirror branch walks stay bounded and do not count returning through a rela
     const b = t.mirrorBeam;
     assert.ok(b);
     assert.ok(b.nodes.length <= 18);
-    const connected = new Set([t.id]);
-    let added = true;
-    while (added) {
-      added = false;
-      for (const q of g.towers)
-        if (
-          !connected.has(q.id) &&
-          g.towers.some(
-            (a) =>
-              connected.has(a.id) && Math.hypot(a.x - q.x, a.y - q.y) <= C * 6,
-          )
-        ) {
-          connected.add(q.id);
-          added = true;
-        }
-    }
+    const connected = new Set(g.towers.map((q) => q.id));
     for (const id of connected)
       if (id !== t.id) assert.ok(b.nodes.includes(id));
     assert.equal(b.damage, g.stats(t).damage * connected.size);

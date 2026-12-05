@@ -33,7 +33,7 @@ test("enemy rewards include the new 1.5x multiplier, split evenly and still excl
     before.map((v) => v + 15),
   );
 });
-test("boss HP is reduced 70 percent from version 4.12 across milestones and Sniper fires slower at all tiers", () => {
+test("boss health follows the reinforced 4.25 milestones and Sniper fires slower at all tiers", () => {
   for (const [wave, oldHp] of [
     [5, 1150],
     [10, 5700],
@@ -42,7 +42,10 @@ test("boss HP is reduced 70 percent from version 4.12 across milestones and Snip
   ]) {
     const g = new Game({ count: 1 });
     g.wave = wave;
-    assert.equal(g.spawn("boss").maxHp, oldHp * 0.264 * 1.2);
+    assert.ok(
+      Math.abs(g.spawn("boss").maxHp - oldHp * 0.264 * 1.2 * 1.375 * 2.5) <
+        1e-8,
+    );
   }
   assert.equal(DEF.sniper.rate, 3.2);
   const p = new TowerPreview("sniper");

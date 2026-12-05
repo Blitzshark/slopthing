@@ -689,6 +689,11 @@
     g.translate(x, y);
     const scale = size / 40;
     g.scale(scale, scale);
+    if (kind === "shellback") {
+      root.GridWorkshopArt.tower(g, d, level, angle, time, state || {});
+      g.restore();
+      return;
+    }
     g.fillStyle = "#071e2938";
     g.beginPath();
     g.ellipse(1, 6, 23, 15, 0, 0, TAU);
@@ -1597,6 +1602,13 @@
           g.restore();
           return;
         }
+        if (t.kind === "mirror") {
+          g.save();
+          if (t.mimic) g.filter = "grayscale(1) brightness(1.6)";
+          icon(g, t.x, t.y, t.kind, 43, t.level, t.angle, game.time, 0, t);
+          g.restore();
+          return;
+        }
         // Cache detailed tower bodies independently of the 60 Hz simulation,
         // projectiles and screen movement. Angles invalidate immediately.
         const d = DEF[t.kind],
@@ -1608,6 +1620,7 @@
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            root.GridWorkshop.ids.includes(t.kind) ||
             root.GridCurios.ids.includes(t.kind) ||
             root.GridOddities.ids.includes(t.kind) ||
             root.GridRelics.ids.includes(t.kind) ||
@@ -1632,17 +1645,20 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = root.GridRelics.ids.includes(t.kind)
-            ? 160
-            : [
-                  "cannon",
-                  "reaper",
-                  "boxer",
-                  "hydra",
-                  ...root.GridCurios.ids,
-                ].includes(t.kind)
-              ? 128
-              : 80;
+          const extent =
+            root.GridRelics.ids.includes(t.kind) ||
+            root.GridWorkshop.ids.includes(t.kind)
+              ? 160
+              : [
+                    "cannon",
+                    "reaper",
+                    "boxer",
+                    "hydra",
+                    ...root.GridWorkshop.ids,
+                    ...root.GridCurios.ids,
+                  ].includes(t.kind)
+                ? 128
+                : 80;
           canvas.width = extent;
           canvas.height = extent;
           cached = { canvas, key: null };
@@ -2648,82 +2664,49 @@
       function mirrorBeams(game, low = false) {
         if (game.phase !== "playing") return;
         for (const t of game.towers) {
-          const b = t.kind === "mirror" && t.mirrorBeam;
-          if (!b || b.idle || b.until <= game.time || t.stunUntil > game.time)
-            continue;
-          const nodes = b.nodes.map((id) =>
-            game.towers.find((m) => m.id === id),
+          if (t.kind !== "mirror") continue;
+          const b = t.mirrorBeam,
+            points = game.mirrorVisualPath(t, b);
+          if (!points) continue;
+          const ready = clamp(
+            (game.time - b.start) / Math.max(0.01, b.hitAt - b.start),
+            0,
+            1,
           );
-          if (nodes.some((m) => !m)) continue;
-          const endpoint = nodes.at(-1) || t,
-            s = game.stats(t),
-            e =
-              game.enemies.find(
-                (e) =>
-                  e.id === b.target &&
-                  game.visibleTo(e, s) &&
-                  Math.hypot(e.x - endpoint.x, e.y - endpoint.y) < s.range,
-              ) || game.targets({ ...t, x: endpoint.x, y: endpoint.y }, s)[0];
-          // Another tower can kill the selected enemy later in the same tick.
-          // Draw toward the next live target without a black frame or a ghost aim point.
-          if (!e) continue;
-          const points = [t, ...nodes, e],
-            age = game.time - b.start;
           g.save();
+          g.globalAlpha = 0.25 + 0.75 * ready;
           g.lineCap = "round";
+          g.lineJoin = "round";
           for (let i = 0; i < points.length - 1; i++) {
             const a = points[i],
-              end = points[i + 1],
-              duration = i < nodes.length ? 0.34 : 0.12,
-              progress = clamp(
-                (game.time - (b.segmentAt?.[i] ?? b.start + i * 0.34)) /
-                  duration,
-                0,
-                1,
-              );
-            if (progress <= 0) break;
-            const x = a.x + (end.x - a.x) * progress,
-              y = a.y + (end.y - a.y) * progress,
+              z = points[i + 1],
               hot = i > 0,
-              color = hot ? "#ff6245" : "#acebff",
-              pulse = 0.9 + Math.sin(game.time * 24 + i) * 0.1,
-              width = (hot ? 4 + i * 0.6 : 2.4) * pulse;
+              color = hot ? "#ff684a" : "#a8edff",
+              width = hot ? 5 : 3;
+            g.beginPath();
+            g.moveTo(a.x, a.y);
+            g.lineTo(z.x, z.y);
             if (!low) {
-              g.strokeStyle = hot ? "#ff503420" : "#a3e9ff20";
-              g.lineWidth = width * 4;
-              g.beginPath();
-              g.moveTo(a.x, a.y);
-              g.lineTo(x, y);
+              g.strokeStyle = hot ? "#fa51352b" : "#a7e8ff25";
+              g.lineWidth = width * 3.5;
               g.stroke();
             }
             g.strokeStyle = color;
             g.lineWidth = width;
-            g.beginPath();
-            g.moveTo(a.x, a.y);
-            g.lineTo(x, y);
             g.stroke();
-            g.strokeStyle = hot ? "#fff0cf" : "#f4ffff";
-            g.lineWidth = Math.max(0.9, width * 0.34);
+            g.strokeStyle = "#fff1d7";
+            g.lineWidth = 1.3;
             g.stroke();
-            g.fillStyle = color;
+            const f = (game.time * 1.8 - i * 0.17) % 1;
+            g.fillStyle = "#fff8df";
             g.beginPath();
-            g.arc(x, y, hot ? 4 : 3, 0, TAU);
+            g.arc(a.x + (z.x - a.x) * f, a.y + (z.y - a.y) * f, 2.1, 0, TAU);
             g.fill();
-            g.fillStyle = "#fff9e9";
-            g.beginPath();
-            g.arc(x, y, 1.6, 0, TAU);
-            g.fill();
-            if (!low && hot && progress >= 1) {
-              g.strokeStyle = "#ffc89a99";
-              g.lineWidth = 1;
-              for (let j = 0; j < 3; j++) {
-                const a = game.time * 6 + (j * TAU) / 3 + i,
-                  r = 6 + Math.sin(game.time * 16 + j) * 2;
-                g.beginPath();
-                g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-                g.lineTo(x + Math.cos(a) * (r + 4), y + Math.sin(a) * (r + 4));
-                g.stroke();
-              }
+            if (i < points.length - 2) {
+              g.fillStyle = "#fff0ce";
+              g.beginPath();
+              g.arc(z.x, z.y, 3.5, 0, TAU);
+              g.fill();
             }
           }
           g.restore();
@@ -3424,10 +3407,7 @@
         const x = (p.c + 0.5) * C,
           y = (p.r + 0.5) * C,
           t = game.towerAt(p.c, p.r),
-          check = game.placement(p.id),
-          objective = game.campaign?.relays.some(
-            (q) => q.c === p.c && q.r === p.r,
-          );
+          check = game.placement(p.id);
         g.save();
         g.strokeStyle = p.color;
         g.fillStyle = p.color + "16";
@@ -3439,19 +3419,18 @@
           g.globalAlpha = check.ok ? 0.38 : 0.17;
           const relay =
             p.loadout[p.slot] === "mirror" && game.mirrorReflectUnlocked(p.id);
-          if (!objective)
-            icon(
-              g,
-              x,
-              y,
-              p.loadout[p.slot],
-              38,
-              relay ? 3 : 1,
-              -Math.PI / 2,
-              game.time,
-              0,
-              relay ? { mirrorPanel: true } : null,
-            );
+          icon(
+            g,
+            x,
+            y,
+            p.loadout[p.slot],
+            38,
+            relay ? 3 : 1,
+            -Math.PI / 2,
+            game.time,
+            0,
+            relay ? { mirrorPanel: true } : null,
+          );
           g.globalAlpha = 1;
           const bx = p.px + (p.x - p.px) * alpha,
             by = p.py + (p.y - p.py) * alpha;
@@ -3464,7 +3443,7 @@
             30,
             Math.PI / 2,
           );
-          if (!check.ok && !objective) {
+          if (!check.ok) {
             g.strokeStyle = "#d9706f99";
             g.lineWidth = 2;
             g.beginPath();
@@ -3531,6 +3510,7 @@
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
           root.GridRelicArt.draw(g, game, low);
+          root.GridWorkshopArt.draw(g, game, low);
         },
         droneOrders,
         baseSaws,

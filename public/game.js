@@ -75,18 +75,14 @@
       if (p.loadout.length < 5 && !p.loadout.includes(key)) p.loadout.push(key);
     return p;
   }
-  const Campaign = root.GridCampaign;
-  prefs.campaign = Campaign.progress(prefs.campaign);
+  delete prefs.campaign;
   prefs.profiles = [profile(prefs.profiles?.[0]), profile(prefs.profiles?.[1])];
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
   delete prefs.firstPerson;
   let count = prefs.count === 1 ? 1 : 2,
     splitScreen = !!prefs.splitScreen,
-    gameMode =
-      MODES[prefs.gameMode] && prefs.gameMode !== "campaign"
-        ? prefs.gameMode
-        : "defense",
+    gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
     abilityKey = "",
     game = null,
     inGame = false,
@@ -128,6 +124,15 @@
     clock = (t) =>
       `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   $("sound").checked = prefs.sound !== false;
+  $("commander-voice").checked = prefs.commanderVoice !== false;
+  const commander = root.GridCommander.create({
+    assets: A,
+    card: $("commander-radio"),
+    caption: $("commander-caption"),
+    face: $("commander-face"),
+    enabled: () => $("sound").checked && $("commander-voice").checked,
+  });
+  let commanderBoss = null;
   $("low-effects").checked = !!prefs.low;
   $("shared-cash").checked = prefs.shared !== false;
   $("auto-waves").checked = !!prefs.auto;
@@ -145,6 +150,7 @@
       shared: $("shared-cash").checked,
       auto: $("auto-waves").checked,
       sound: $("sound").checked,
+      commanderVoice: $("commander-voice").checked,
       low: $("low-effects").checked,
       difficulty: $("difficulty").value,
     };
@@ -253,23 +259,18 @@
         " ";
     $("split-choice").hidden = count !== 2;
     $("mode-description").textContent = MODES[gameMode].desc;
-    const cleared = Object.keys(prefs.campaign.completed).length;
-    $("campaign-open").textContent =
-      "THE LAST SIGNAL · " + cleared + " / 8 MISSIONS · C";
     $("game-modes").replaceChildren(
-      ...Object.entries(MODES)
-        .filter(([id]) => id !== "campaign")
-        .map(([id, d]) => {
-          const b = document.createElement("button");
-          b.textContent = d.name;
-          b.className = id === gameMode ? "selected" : "";
-          b.onclick = () => {
-            gameMode = id;
-            savePrefs();
-            menuState();
-          };
-          return b;
-        }),
+      ...Object.entries(MODES).map(([id, d]) => {
+        const b = document.createElement("button");
+        b.textContent = d.name;
+        b.className = id === gameMode ? "selected" : "";
+        b.onclick = () => {
+          gameMode = id;
+          savePrefs();
+          menuState();
+        };
+        return b;
+      }),
     );
     $("lobby-loadouts").replaceChildren(
       ...prefs.profiles.slice(0, count).map((p, id) => {
@@ -325,174 +326,6 @@
   };
   $("difficulty").onchange = savePrefs;
   $("shared-cash").onchange = savePrefs;
-  let campaignFocus = Math.min(
-    7,
-    Campaign.missions.findIndex((m) => !prefs.campaign.completed[m.id]),
-  );
-  if (campaignFocus < 0) campaignFocus = 7;
-  let story = null;
-  function storyPage() {
-    if (!story) return;
-    const [speaker, line] = story.lines[story.index];
-    $("story-speaker").textContent = speaker;
-    $("story-line").textContent = line;
-    $("story-page").textContent =
-      String(story.index + 1).padStart(2, "0") +
-      " / " +
-      String(story.lines.length).padStart(2, "0");
-    $("story-next").textContent =
-      story.index === story.lines.length - 1
-        ? "ENTER · CONTINUE →"
-        : "ENTER · NEXT →";
-  }
-  function finishStory() {
-    const done = story?.done;
-    story = null;
-    $("campaign-story").hidden = true;
-    clearInput();
-    if (done) done();
-  }
-  function nextStory() {
-    if (!story) return;
-    if (++story.index >= story.lines.length) finishStory();
-    else storyPage();
-  }
-  function showStory(m, lines, done) {
-    story = { lines, index: 0, done };
-    clearInput();
-    $("story-chapter").textContent =
-      "THE LAST SIGNAL · CHAPTER " + (m.index + 1);
-    $("story-title").textContent = m.title;
-    $("campaign-story").dataset.theme = String(m.map);
-    $("campaign-story").hidden = false;
-    storyPage();
-  }
-  $("story-next").onclick = nextStory;
-  $("story-skip").onclick = finishStory;
-  function campaignMenu() {
-    const m = Campaign.byId[Campaign.missions[campaignFocus].id],
-      allowed = Campaign.unlocked(prefs.campaign, campaignFocus);
-    $("campaign-missions").replaceChildren(
-      ...Campaign.missions.map((item, i) => {
-        const button = document.createElement("button"),
-          num = document.createElement("span"),
-          body = document.createElement("span"),
-          title = document.createElement("b"),
-          state = document.createElement("small");
-        num.className = "chapter-number";
-        num.textContent = String(i + 1).padStart(2, "0");
-        title.textContent = item.title;
-        state.textContent = prefs.campaign.completed[item.id]
-          ? prefs.campaign.completed[item.id].toUpperCase() + " · COMPLETE"
-          : Campaign.unlocked(prefs.campaign, i)
-            ? "READY"
-            : "LOCKED";
-        body.append(title, state);
-        button.append(num, body);
-        button.className =
-          (i === campaignFocus ? "selected " : "") +
-          (Campaign.unlocked(prefs.campaign, i) ? "" : "locked");
-        button.setAttribute(
-          "aria-current",
-          i === campaignFocus ? "true" : "false",
-        );
-        button.onclick = () => {
-          campaignFocus = i;
-          campaignMenu();
-        };
-        return button;
-      }),
-    );
-    const detail = $("campaign-details");
-    detail.dataset.theme = String(m.map);
-    detail.replaceChildren();
-    const scene = document.createElement("div");
-    scene.className = "chapter-scene";
-    scene.setAttribute("aria-hidden", "true");
-    const horizon = document.createElement("i"),
-      mast = document.createElement("i"),
-      flare = document.createElement("i");
-    scene.append(horizon, mast, flare);
-    const kicker = document.createElement("span"),
-      title = document.createElement("h3"),
-      place = document.createElement("p"),
-      goal = document.createElement("p"),
-      stats = document.createElement("div"),
-      launch = document.createElement("button");
-    kicker.className = "eyebrow";
-    kicker.textContent = "CHAPTER " + String(m.index + 1).padStart(2, "0");
-    title.textContent = m.title;
-    place.className = "chapter-place";
-    place.textContent = m.place;
-    goal.className = "chapter-goal";
-    goal.textContent = m.goal;
-    stats.className = "chapter-stats";
-    for (const [name, value] of [
-      ["WAVES", m.waves],
-      ["STARTING CASH", "$" + m.cash + " EACH"],
-      ["FIRST CLEAR", m.reward + " COINS EACH"],
-    ]) {
-      const el = document.createElement("span"),
-        b = document.createElement("b"),
-        small = document.createElement("small");
-      b.textContent = value;
-      small.textContent = name;
-      el.append(b, small);
-      stats.append(el);
-    }
-    launch.id = "campaign-deploy";
-    launch.className = "primary";
-    launch.disabled = !allowed;
-    launch.textContent = allowed
-      ? "ENTER · DEPLOY →"
-      : "COMPLETE THE PREVIOUS CHAPTER";
-    launch.onclick = () => beginCampaign(m.id);
-    detail.append(scene, kicker, title, place, goal, stats, launch);
-    $("campaign-progress").textContent =
-      Object.keys(prefs.campaign.completed).length +
-      " / 8 COMPLETED · SAVED LOCALLY";
-  }
-  function openCampaign() {
-    if (inGame) menu();
-    clearInput();
-    $("campaign-browser").hidden = false;
-    campaignMenu();
-  }
-  function closeCampaign() {
-    $("campaign-browser").hidden = true;
-    clearInput();
-  }
-  function beginCampaign(id, brief = true) {
-    const m = Campaign.byId[id];
-    if (!m || !Campaign.unlocked(prefs.campaign, m.index)) {
-      toast("Complete the previous chapter first.");
-      return;
-    }
-    closeCampaign();
-    const deploy = () =>
-      start(
-        new Game({
-          count,
-          ...Campaign.options(
-            id,
-            (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0,
-          ),
-          speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
-          shared: $("shared-cash").checked,
-          difficulty: $("difficulty").value,
-          auto: $("auto-waves").checked,
-          loadouts: prefs.profiles.map((p) => p.loadout),
-        }),
-      );
-    if (brief) showStory(m, m.intro, deploy);
-    else deploy();
-  }
-  $("campaign-open").onclick = openCampaign;
-  $("campaign-close").onclick = closeCampaign;
-  $("campaign-next").onclick = () => {
-    const m = game?.campaignDefinition();
-    if (m && m.index < 7) beginCampaign(Campaign.missions[m.index + 1].id);
-  };
   function start(existing = null) {
     game =
       existing ||
@@ -551,6 +384,8 @@
     savePrefs();
     saveRun();
     sound("click");
+    commanderBoss = null;
+    commander.reset();
     ui();
   }
   $("play").onclick = () => start();
@@ -562,9 +397,9 @@
       menuState();
     }
   };
-  $("again").onclick = () =>
-    game?.campaign ? beginCampaign(game.campaign.id, false) : start();
+  $("again").onclick = () => start();
   function menu() {
+    commander.stop();
     saveRun();
     inGame = false;
     paused = false;
@@ -629,6 +464,7 @@
       for (const pool of soundPools.values()) for (const a of pool) a.pause();
   };
   $("low-effects").onchange = savePrefs;
+  $("commander-voice").onchange = savePrefs;
   function syncSplit() {
     $("split-lobby").checked = $("split-setting").checked = splitScreen;
     const enabled =
@@ -780,7 +616,7 @@
         ? "Copies the adjacent Scout at its current tier. Dissolves after 30 combat seconds; preview repeats."
         : p.kind === "mirror"
           ? p.level >= 3
-            ? "Three preview relays: +100% damage and +0.34s travel per reflection."
+            ? "Three preview reflectors form one continuous ray. Each adds 100% base damage."
             : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
           : p.kind === "warden" && p.game.airstrikeFor(0)
             ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
@@ -867,6 +703,14 @@
         t.kind === "cathedral-bell"
           ? "RESONANCE · Light tolls; every third hit shatters. Max level: F calls durable royal guards."
           : "ROYAL COURT · Pawn → knight → bishop → rook → queen as upgrades unlock. No active ability.";
+    }
+    if (root.GridWorkshop.ids.includes(t.kind)) {
+      $("preview-note").textContent =
+        t.kind === "shellback"
+          ? "PHYSICAL CONTACT · Bites wind up; shell rolls return to their starting grid."
+          : t.kind === "pressure-chef"
+            ? "STICKY DUMPLINGS · Visible fuse, local blast and lingering heat at higher tiers."
+            : "CROSSING SIGNAL · Watch the warning lights, then the freight train crosses the road.";
     }
     if (t.kind === "hydra") {
       $("preview-note").textContent =
@@ -1918,44 +1762,6 @@
   }
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!$("campaign-story").hidden) {
-      if (["Enter", "Space", "KeyE", "Escape"].includes(e.code)) {
-        e.preventDefault();
-        if (!e.repeat) (e.code === "Escape" ? finishStory : nextStory)();
-      }
-      return;
-    }
-    if (!$("campaign-browser").hidden) {
-      if (
-        [
-          "KeyW",
-          "KeyS",
-          "ArrowUp",
-          "ArrowDown",
-          "Enter",
-          "Space",
-          "Escape",
-        ].includes(e.code)
-      ) {
-        e.preventDefault();
-        if (e.repeat) return;
-        if (e.code === "Escape") closeCampaign();
-        else if (["Enter", "Space"].includes(e.code))
-          beginCampaign(Campaign.missions[campaignFocus].id);
-        else {
-          campaignFocus = clamp(
-            campaignFocus + (["KeyW", "ArrowUp"].includes(e.code) ? -1 : 1),
-            0,
-            7,
-          );
-          campaignMenu();
-          document
-            .querySelector("#campaign-missions .selected")
-            ?.scrollIntoView({ block: "nearest" });
-        }
-      }
-      return;
-    }
     if (!$("armory").hidden) {
       armoryKeyboard(e);
       return;
@@ -1965,11 +1771,6 @@
       $("menu").hidden === false &&
       !document.activeElement?.matches("input,select")
     ) {
-      if (e.code === "KeyC") {
-        e.preventDefault();
-        if (!e.repeat) openCampaign();
-        return;
-      }
       if (e.code === "KeyU") {
         e.preventDefault();
         if (!e.repeat) unlockAllTowers();
@@ -2350,10 +2151,12 @@
           : game.count === 2
             ? Math.min(104, Math.max(60, innerHeight * 0.12)) + "px"
             : "";
-      const top =
+      let top =
         game.count === 2 && rail && !rail.hidden
           ? rail.offsetTop + rail.offsetHeight + 8
           : 112;
+      if (innerWidth <= 1000 && $("hud").classList.contains("has-boss"))
+        top = Math.max(top, 205);
       const available = Math.max(180, innerHeight - top - 155);
       panel.style.top = top + "px";
       panel.style.maxHeight = available + "px";
@@ -2426,70 +2229,6 @@
       !!game.airstrikeFor(id) || !!game.droneOrderFor(id) || baseMenus[id];
     if (game.airstrikeFor(id) || game.droneOrderFor(id) || baseMenus[id])
       return;
-    const task = game.campaign?.relays.find((q) => q.c === p.c && q.r === p.r);
-    if (task) {
-      const mission = game.campaignDefinition(),
-        activeTask = game.wave >= (mission.reveal || 2),
-        index = game.campaign.relays.indexOf(task) + 1;
-      inspectKeys[id] = "";
-      $("inspector").classList.remove("empty");
-      $("inspect-owner").textContent = "CAMPAIGN · OBJECTIVE " + index;
-      $("inspect-owner").style.color = p.color;
-      $("inspect-cell").textContent = "PLAYER " + (id + 1);
-      $("inspect-name").textContent = mission.shielded
-        ? "Shield feed"
-        : mission.id === "quarry-ledger"
-          ? "Record locker"
-          : "Signal relay";
-      $("inspect-kind").textContent = task.done
-        ? "SECURED"
-        : activeTask
-          ? "HOLD POSITION TO WORK"
-          : "AVAILABLE ON WAVE " + (mission.reveal || 2);
-      const icon = $("inspect-icon").getContext("2d");
-      icon.clearRect(0, 0, 70, 70);
-      icon.fillStyle = "#dab87d";
-      icon.fillRect(20, 23, 30, 35);
-      icon.fillStyle = "#294957";
-      icon.fillRect(24, 28, 22, 24);
-      icon.fillStyle = task.done ? "#8fd6a7" : "#f6d78d";
-      icon.fillRect(30, 34, 10, 4);
-      icon.fillRect(34, 12, 2, 12);
-      $("inspect-stats").classList.add("objective-stats");
-      $("inspect-stats").replaceChildren(
-        ...[
-          ["WORK", task.progress.toFixed(1) + " / " + mission.repair + "s"],
-          [
-            "STATE",
-            task.done ? "COMPLETE" : activeTask ? "REPAIRING" : "LOCKED",
-          ],
-        ].map(([label, value]) => {
-          const el = document.createElement("div"),
-            caption = document.createElement("span"),
-            valueLabel = document.createElement("b");
-          caption.textContent = label;
-          valueLabel.textContent = value;
-          el.append(valueLabel, caption);
-          return el;
-        }),
-      );
-      $("inspect-desc").textContent = task.done
-        ? "This objective is secured. Finish the remaining mission goals."
-        : "Stay on this grid tile to complete the work. Progress is kept if you move away. Both builders can work together.";
-      $("upgrade-preview").hidden = true;
-      $("upgrade-button").hidden = true;
-      $("ability-wrap").hidden = true;
-      $("tower-tools").hidden = true;
-      $("build-button").hidden = false;
-      $("build-button").disabled = true;
-      $("build-label").textContent = task.done
-        ? "OBJECTIVE SECURED"
-        : "STAND HERE TO WORK";
-      $("build-key").textContent = "AUTO";
-      $("placement-reason").textContent = "";
-      return;
-    }
-    $("inspect-stats").classList.remove("objective-stats");
     const t = game.towerAt(p.c, p.r),
       d = DEF[t?.kind || p.loadout[p.slot]],
       relay =
@@ -2550,7 +2289,7 @@
         relay ? { mirrorPanel: true } : t,
       );
       $("inspect-desc").textContent = relay
-        ? "Reflects your cannons' light. Each relay adds 100% base damage and 0.34 seconds of travel. Link range: 6 tiles. Does not fire independently."
+        ? "The oldest Reflect cannon powers one ray through every owned reflector exactly once. Each relay adds 100% base damage; the network shares an eight-second firing cycle and four-second cooldown."
         : t?.mimic
           ? "Temporary " +
             d.name +
@@ -2565,8 +2304,8 @@
           ? [
               ["ROLE", "RELAY"],
               ["DAMAGE", "+100%"],
-              ["DELAY", "+0.34s"],
-              ["LINK", "6 TILES"],
+              ["LINK", "AUTO"],
+              ["PATH", "ONCE"],
               ["LIMIT", "10 / P"],
             ]
           : d.id === "farm" || (d.family === "industry" && d.trait !== "bounty")
@@ -2779,7 +2518,6 @@
     if ($("hud").classList.contains("split-screen") !== effectiveSplit)
       syncSplit();
     $("hud").classList.toggle("preparing", game.phase === "build");
-    $("hud").classList.toggle("campaign-active", !!game.campaign);
     const phase = game.phase + ":" + game.wave;
     if (phaseKey !== phase) {
       phaseKey = phase;
@@ -2788,6 +2526,7 @@
       $("hud").hidden = ["won", "over"].includes(game.phase);
       if (["won", "over"].includes(game.phase) && !recorded) {
         recorded = true;
+        commander.say(game.phase === "won" ? "won" : "lost", 5);
         prefs.best = Math.max(
           prefs.best || 0,
           game.phase === "won" ? game.wave : Math.max(0, game.wave - 1),
@@ -2795,44 +2534,14 @@
         savePrefs();
         $("result-kicker").textContent =
           game.phase === "won" ? "BASE SECURED" : "DEFENSE ENDED";
-        const chapter = game.campaignDefinition();
-        if (chapter && game.phase === "won") {
-          const reward = Campaign.complete(
-            prefs.campaign,
-            chapter.id,
-            game.baseHp / game.baseMax,
-          );
-          prefs.campaign = reward.state;
-          if (reward.first) {
-            for (let id = 0; id < game.count; id++)
-              prefs.profiles[id].coins += reward.reward;
-            game.coinsEarned += reward.reward;
-          }
-          savePrefs();
-        }
-        $("result-title").textContent = chapter
-          ? game.phase === "won"
-            ? chapter.title + " · Complete"
-            : game.campaign.failure || "Mission failed."
-          : game.phase === "won"
-            ? "All " + game.waveLimit() + " waves held."
+        $("result-title").textContent =
+          game.phase === "won"
+            ? "All " + MODES[game.mode].waves + " waves held."
             : "Base overrun.";
-        $("campaign-next").hidden = !(
-          chapter &&
-          game.phase === "won" &&
-          chapter.index < 7
-        );
-        $("again").firstChild.textContent = chapter
-          ? "REPLAY MISSION "
-          : "NEW DEFENSE ";
-        if (chapter && game.phase === "won" && !game.campaign.debriefSeen) {
-          game.campaign.debriefSeen = true;
-          showStory(chapter, chapter.outro, () => {});
-        }
         $("result-wave").textContent = String(game.wave).padStart(2, "0");
         $("result-kills").textContent = game.kills;
         $("result-coins").textContent = game.coinsEarned;
-        $("endless").hidden = game.phase !== "won" || !!game.campaign;
+        $("endless").hidden = game.phase !== "won";
         if (game.phase === "over")
           try {
             localStorage.removeItem(SAVE);
@@ -2854,25 +2563,10 @@
       $(pre + "-built").textContent =
         game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
     }
-    const chapter = game.campaignDefinition();
-    $("campaign-objective").hidden = !chapter;
-    $("campaign-objective").textContent = chapter
-      ? "CH " +
-        (chapter.index + 1) +
-        " · " +
-        chapter.title +
-        " — " +
-        game.campaignStatus()
-      : "";
     $("map-label").textContent =
-      (chapter ? chapter.place : game.arena.name) +
-      " · " +
-      MODES[game.mode].name.toUpperCase();
-    const awaitingObjectives =
-      !!chapter && game.phase === "build" && game.wave >= game.waveLimit();
-    $("wave-label").textContent = awaitingObjectives
-      ? "SECURE OBJECTIVES"
-      : game.phase === "build"
+      game.arena.name + " · " + MODES[game.mode].name.toUpperCase();
+    $("wave-label").textContent =
+      game.phase === "build"
         ? game.wave
           ? "WAVE " + (game.wave + 1) + " PREP"
           : "PREPARATION"
@@ -2885,22 +2579,12 @@
       game.phase === "build"
         ? "PLACE, UPGRADE, THEN START"
         : game.enemies.length + game.queue.length + " ENEMIES REMAIN";
-    if (awaitingObjectives)
-      $("wave-remaining").textContent = "FINISH THE MARKED OBJECTIVES";
     $("clock").textContent = clock(game.elapsed);
-    $("wave-action").hidden = game.phase !== "build" || awaitingObjectives;
+    $("wave-action").hidden = game.phase !== "build";
     $("start-wave").firstChild.textContent =
       "START WAVE " + (game.wave + 1) + " ";
     $("start-wave").disabled = !game.canStart();
-    const preview = chapter
-        ? Campaign.plan(
-            chapter.id,
-            game.wave + 1,
-            game.count,
-            game.seed,
-            wavePlan,
-          )
-        : wavePlan(game.wave + 1, game.count, game.seed, game.mode),
+    const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
       air = preview.includes("air"),
       boss = preview.includes("boss");
     $("wave-preview").textContent =
@@ -2913,13 +2597,33 @@
       " UNITS" +
       (air ? " · AIR UNITS" : "") +
       (boss ? " · BOSS WAVE" : "");
-    const b = game.enemies.find((e) => e.kind === "boss");
+    const bosses = game.enemies
+        .filter((e) => !e.dead && e.kind === "boss")
+        .sort(
+          (a, b) =>
+            game.arena.paths[a.lane].total -
+            a.progress -
+            (game.arena.paths[b.lane].total - b.progress),
+        ),
+      b = bosses[0] || game.enemies.find((e) => !e.dead && e.miniboss);
     $("boss-panel").hidden = !b;
+    $("hud").classList.toggle("has-boss", !!b);
+    $("boss-panel").dataset.rank = b?.kind === "boss" ? "boss" : "miniboss";
+    if (b?.kind === "boss" && commanderBoss !== b.id) {
+      commanderBoss = b.id;
+      commander.say("boss", 4);
+    }
     if (b) {
-      $("boss-name").textContent = b.name.toUpperCase();
-      $("boss-phase").textContent = b.campaignShield
-        ? "SHIELDED · CUT THE FEEDS"
-        : b.skillWarnUntil > game.time
+      $("boss-name").textContent =
+        (b.name || ENEMIES[b.kind].name).toUpperCase() +
+        (bosses.length > 1 ? " + " + (bosses.length - 1) + " BOSSES" : "");
+      $("boss-hp").textContent =
+        Math.ceil(b.hp).toLocaleString() +
+        " / " +
+        Math.ceil(b.maxHp).toLocaleString() +
+        " HP";
+      $("boss-phase").textContent =
+        b.skillWarnUntil > game.time
           ? "CHARGING · " +
             (BOSSES[b.bossType]?.skill || "ATTACK").toUpperCase()
           : b.attackWarnUntil > game.time
@@ -2969,6 +2673,11 @@
   function handleEvents(g, real) {
     for (const e of g.events) {
       if (real) {
+        commander.event(e, g);
+        if (e.type === "destroy" && e.kind === "boss")
+          commander.say("bossdown", 4);
+      }
+      if (real) {
         if (e.type === "shot" && performance.now() - lastShot > 140) {
           sound("click", 0.025);
           lastShot = performance.now();
@@ -3000,9 +2709,7 @@
             text: "WAVE CLEAR · +" + e.coins + " COINS EACH",
             until: performance.now() + 3400,
           });
-        } else if (e.type === "campaign-radio")
-          notices.push({ text: e.text, until: performance.now() + 6500 });
-        else if (e.type === "bossphase")
+        } else if (e.type === "bossphase")
           notices.push({
             text: e.name.toUpperCase() + " · PHASE 2",
             until: performance.now() + 2200,
@@ -3400,13 +3107,12 @@
     art.decor(g, visible);
     art.pathIndicators(g);
     art.base(g, g.time);
-    Campaign.draw(ctx, g);
     if (inGame)
       for (const p of tracked) {
         if (g.airstrikeFor(p.id)) continue;
         const t = g.towerAt(p.c, p.r);
         if (t) art.range(t, g);
-        else if (!g.campaign?.relays.some((q) => q.c === p.c && q.r === p.r)) {
+        else {
           const d = DEF[p.loadout[p.slot]],
             ghost = {
               x: (p.c + 0.5) * C,
@@ -3511,7 +3217,6 @@
       !paused &&
       !suspended &&
       $("settings").hidden &&
-      $("campaign-story").hidden &&
       !["won", "over"].includes(game.phase);
     if (canTick) {
       game.advance(dt, () => {
@@ -3571,6 +3276,10 @@
         );
       }
     }
+    commander.update(
+      now,
+      !inGame || paused || suspended || !$("settings").hidden,
+    );
     if (now > toastUntil) $("toast").textContent = "";
     requestAnimationFrame(draw);
   }

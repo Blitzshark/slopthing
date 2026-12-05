@@ -313,7 +313,7 @@ test("Boxer barrage lasts about two seconds with lower per-punch damage, and Rea
   assert.ok(!c.grabs.includes(hand));
 });
 
-test("branched mirror networks visit every connected mirror, can return through a junction, and never double-count damage", () => {
+test("branched mirror placements form a unique chain and never double-count damage", () => {
   const g = new Game({ count: 1 });
   g.phase = "playing";
   g.wave = 12;
@@ -346,7 +346,8 @@ test("branched mirror networks visit every connected mirror, can return through 
   e.y = g.towers.at(-1).y;
   const route = g.mirrorRoute(t);
   assert.ok(route);
-  assert.ok(route.nodes.includes(t.id));
+  assert.ok(!route.nodes.includes(t.id));
+  assert.equal(new Set(route.nodes).size, route.nodes.length);
   for (const m of g.towers.slice(1)) assert.ok(route.nodes.includes(m.id));
   g.fire(t);
   assert.equal(t.mirrorBeam.damage, 160 * 5);
@@ -386,5 +387,5 @@ test("a recovered mirror immediately rejoins a running beam after its disruption
   g.time = 10.01;
   g.updateMirror(t);
   assert.ok(t.mirrorBeam.nodes.includes(relay.id));
-  assert.ok(t.mirrorBeam.hitAt > g.time);
+  assert.ok(t.mirrorBeam.hitAt <= g.time);
 });

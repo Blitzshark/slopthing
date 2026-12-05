@@ -453,6 +453,8 @@
     g.save();
     if (root.GridRelics.ids.includes(d.id)) {
       root.GridRelicArt.tower(g, d, level, angle, time, state);
+    } else if (root.GridWorkshop.ids.includes(d.id)) {
+      root.GridWorkshopArt.tower(g, d, level, angle, time, state);
     } else if (root.GridOddities.ids.includes(d.id)) {
       root.GridOddityArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "cannon") {

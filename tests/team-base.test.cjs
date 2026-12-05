@@ -74,7 +74,7 @@ test("Mirror pulses match Scout level 2-3 damage and reflected beams are much st
   g.updateMirror(p.tower);
   const angle = m.angle;
   e.x += 20;
-  e.y += 40;
+  e.y += 5;
   g.updateMirror(p.tower);
   assert.notEqual(m.angle, angle);
 });

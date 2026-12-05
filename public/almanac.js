@@ -93,7 +93,7 @@
       g.setCursor(
         0,
         5,
-        ["reaper", "driller", "boxer", "hydra", "wrecking-ball"].includes(
+        ["reaper", "driller", "boxer", "hydra", "wrecking-ball", "shellback"].includes(
           this.kind,
         )
           ? 2

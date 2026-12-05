@@ -84,7 +84,7 @@ test("every reflection adds actual damage and delays the first hit; no damage oc
     const b = t.mirrorBeam;
     assert.ok(b);
     assert.equal(b.nodes.length, n);
-    assert.ok(Math.abs(b.hitAt - b.start - (0.12 + n * 0.34)) < 1e-10);
+    assert.ok(Math.abs(b.hitAt - b.start - (0.12 + n * 0.08)) < 1e-10);
     assert.equal(b.damage, g.stats(t).damage * (1 + n));
     g.time = b.hitAt - 0.001;
     g.updateMirror(t);
@@ -131,14 +131,14 @@ test("relays and cannons share a separate ten-Mirror cap for each player", () =>
   );
   assert.equal(g.towers.length, 20);
 });
-test("reflection networks ignore enemy-owned and disconnected mirrors, and cannot acquire enemies out of endpoint range", () => {
+test("reflection networks include distant owned mirrors, ignore other players and respect network coverage", () => {
   const { g, t, e } = fixture(3, 2);
   const other = panel(g, 5, 7, 1);
   other.mirrorPanel = true;
   other.level = 3;
-  panel(g, 20, 10, 0);
+  const far = panel(g, 20, 10, 0);
   g.fire(t);
-  assert.deepEqual(t.mirrorBeam.nodes, []);
+  assert.deepEqual(t.mirrorBeam.nodes, [far.id]);
   t.mirrorBeam = null;
   t.fireAt = 0;
   e.progress = g.arena.paths[0].total - 20;
@@ -157,7 +157,7 @@ test("selling or disabling a relay during warmup breaks the beam without free da
     assert.equal(t.mirrorBeam.nodes.length, 1);
     if (action === "sell") g.sell(0, m);
     else m.stunUntil = 10;
-    g.time = 1;
+    g.time = 0.1;
     g.updateMirror(t);
     assert.ok(
       !t.mirrorBeam ||

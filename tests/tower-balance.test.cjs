@@ -29,6 +29,8 @@ test("all combat towers gain hidden detection; every ranged tower has an explici
     assert.ok(d.hiddenLevel >= 1, d.id);
     if (
       ![
+        "shellback",
+        "rail-marshal",
         "reaper",
         "driller",
         "boxer",

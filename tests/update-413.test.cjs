@@ -1,6 +1,14 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const { Game, ENEMIES, MODES, CELL, DT, water } = require("../public/core.js");
+const {
+  Game,
+  ENEMIES,
+  MODES,
+  CELL,
+  DT,
+  water,
+  endlessThreat,
+} = require("../public/core.js");
 const legacy = require("./fixtures/v412-defense.json");
 const copy = (x) => JSON.parse(JSON.stringify(x));
 test("version 4.12 saves migrate onto one road, retain progress and apply the boss nerf once", () => {
@@ -22,8 +30,8 @@ test("version 4.12 saves migrate onto one road, retain progress and apply the bo
   const boss = g.enemies.find((e) => e.kind === "boss"),
     oldBoss = before.enemies.find((e) => e.kind === "boss");
   assert.ok(Math.abs(boss.progress / g.arena.paths[0].total - 0.4) < 1e-10);
-  assert.equal(boss.maxHp, oldBoss.maxHp * 0.3 * 1.2);
-  assert.equal(boss.hp, oldBoss.hp * 0.3 * 1.2);
+  assert.equal(boss.maxHp, oldBoss.maxHp * 0.3 * 1.2 * 3.4375);
+  assert.equal(boss.hp, oldBoss.hp * 0.3 * 1.2 * 3.4375);
   assert.equal(boss.reward, oldBoss.reward * 1.5);
   assert.ok(g.enemies.every((e) => e.lane === 0));
   assert.ok(g.devices.every((e) => e.lane === 0));
@@ -64,7 +72,12 @@ test("enemy speed is ten percent higher and only bosses receive the large health
                 : 1;
         const oldBossHp =
           5700 * 0.88 * hpFactor * (count === 2 ? 1.3 : 1) * MODES[mode].hp;
-        assert.ok(Math.abs(boss.maxHp - oldBossHp * 0.3 * 1.2) < 1e-8);
+        assert.ok(
+          Math.abs(
+            boss.maxHp -
+              oldBossHp * 0.3 * 1.2 * 3.4375 * endlessThreat(10, mode).hp,
+          ) < 1e-8,
+        );
         const normalHp =
           (24 + 40) *
           Math.pow(1.16, 9) *
@@ -72,14 +85,20 @@ test("enemy speed is ten percent higher and only bosses receive the large health
           hpFactor *
           (count === 2 ? 1.3 : 1) *
           MODES[mode].hp;
-        assert.ok(Math.abs(normal.maxHp - normalHp * 1.2) < 1e-8);
+        assert.ok(
+          Math.abs(
+            normal.maxHp - normalHp * 1.2 * 1.375 * endlessThreat(10, mode).hp,
+          ) < 1e-8,
+        );
         const speed =
           46.5 *
           ENEMIES.crawler.speed *
           (difficulty === "veteran" ? 1.07 : 1) *
           MODES[mode].speed *
           1.1;
-        assert.ok(Math.abs(normal.speed - speed) < 1e-8);
+        assert.ok(
+          Math.abs(normal.speed - speed * endlessThreat(10, mode).speed) < 1e-8,
+        );
       }
 });
 test("income is boosted by fifty percent while selling still refunds only seventy percent", () => {

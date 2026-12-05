@@ -42,6 +42,7 @@
   $("base-inspector").after(p2Base);
   $("base-inspector").dataset.player = "0";
   p2Base.dataset.player = "1";
+  let loreOpen = false;
   let prefs = {};
   try {
     const p = JSON.parse(localStorage.getItem(STORE) || "{}");
@@ -696,6 +697,18 @@
           ? "STICKY DUMPLINGS · Visible fuse, local blast and lingering heat at higher tiers."
           : "CROSSING SIGNAL · Watch the warning lights, then the freight train crosses the road.";
     }
+    if (t.kind === "paint-mixer")
+      $("preview-note").textContent =
+        t.level >= 6
+          ? "CHOSEN PIGMENT · " +
+            ["RED", "BLUE", "YELLOW"][t.chosenPaint ?? 0] +
+            " · Matching dominant coats take +35% defense damage."
+          : "Mix paint hits into burning orange, poisonous green or armor-breaking purple.";
+    if (t.kind === "photocopier")
+      $("preview-note").textContent =
+        t.level >= 6
+          ? "BOSS EDITION · Every fourth scan can print a weakened boss. Maximum two copies."
+          : "Every fourth scan prints a fragile paper decoy. Boss copies unlock at maximum level.";
     if (t.kind === "hydra") {
       $("preview-note").textContent =
         t.hydraDigestUntil > g.time
@@ -714,7 +727,7 @@
     if (t.kind === "rail-marshal" && unlocked) {
       const o = g.railOrderFor(0);
       $("preview-note").textContent = o
-        ? "WASD / arrows place · Q rotate · E / Enter confirm · Esc cancel."
+        ? "WASD / arrows dock on boundary wall · Q rotate at corners · E / Enter confirm."
         : "LEVEL 4 · One tunnel per placed tower. Almanac allows repeated trials.";
       $("preview-ability").textContent = o
         ? "E / F · CONFIRM TUNNEL"
@@ -1592,6 +1605,10 @@
         priority: "NumpadDecimal",
       },
     ];
+  $("field-notes-toggle").onclick = () => {
+    loreOpen = !loreOpen;
+    ui();
+  };
   function armoryKeyboard(e) {
     if (towerPreview?.game.railOrderFor(0)) {
       const g = towerPreview.game;
@@ -1626,6 +1643,16 @@
         }
         return;
       }
+    }
+
+    if (
+      towerPreview?.kind === "rail-marshal" &&
+      towerPreview.level >= 4 &&
+      !document.activeElement?.matches("input,select,textarea") &&
+      ["KeyW", "KeyS", "ArrowUp", "ArrowDown", "KeyQ"].includes(e.code)
+    ) {
+      e.preventDefault();
+      return;
     }
 
     if (towerPreview?.kind === "drone") {
@@ -1950,6 +1977,14 @@
           game.selectDrones(id, number || o.indices.length, !number);
         return;
       }
+    }
+    if (e.code === "KeyL") {
+      e.preventDefault();
+      if (!e.repeat) {
+        loreOpen = !loreOpen;
+        ui();
+      }
+      return;
     }
     const known =
       e.code === "Tab" ||
@@ -2680,6 +2715,10 @@
             (game.arena.paths[b.lane].total - b.progress),
         ),
       b = bosses[0] || game.enemies.find((e) => !e.dead && e.miniboss);
+    const notes = root.GridBiomes.faction(game.arena.theme);
+    $("field-notes").hidden = !loreOpen;
+    $("field-notes-title").textContent = notes.name.toUpperCase();
+    $("field-notes-body").textContent = notes.lore;
     $("boss-panel").hidden = !b;
     $("hud").classList.toggle("has-boss", !!b);
     $("boss-panel").dataset.rank = b?.kind === "boss" ? "boss" : "miniboss";
@@ -2701,7 +2740,7 @@
             : "PHASE " + b.phase;
       $("boss-phase").textContent +=
         " · BASE HIT " + Math.ceil(game.baseDamage(b));
-      $("boss-panel").title = BOSSES[b.bossType]?.skill || b.name;
+      $("boss-panel").title = b.lore || BOSSES[b.bossType]?.skill || b.name;
       $("boss-fill").style.width = Math.max(0, b.hp / b.maxHp) * 100 + "%";
     }
     for (const bar of $("hotbars").children) {

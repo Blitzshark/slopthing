@@ -518,7 +518,7 @@
           );
         if (b.jackpot) {
           disk(g, b.x, b.y, 32, "#e5b85a18");
-          eightBall(g, b.x, b.y, 24, time);
+          root.GridReworkArt.futureBall(g, b, t, time, low);
         } else steelBall(g, b.x, b.y, 5 + Math.min(3, b.hitIds.length * 0.5));
         if (time - (b.bounceAt || -10) < 0.16) {
           const f = (time - b.bounceAt) / 0.16;

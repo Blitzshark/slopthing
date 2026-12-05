@@ -20,7 +20,7 @@
       color: "#edba7e",
       activeAbility: false,
       passiveText: "PASSIVE · MULTIBALL FROM LEVEL 3",
-      desc: "Steel balls bounce between enemies, gaining speed and 25% damage per contact. From level 3, every fourth launch releases three balls. At max level, each launch has a 1 in 8 Jackpot chance: one giant 8-ball deals massive damage and bursts into coins on impact. No active ability.",
+      desc: "Steel balls bounce between enemies, gaining speed and 25% damage per contact. From level 3, every fourth launch releases three balls. At max level, each launch has a 1 in 8 Jackpot chance: one giant 8-ball deals massive damage and bursts into coins on impact. The rolling ball reveals a future enemy defeat, tower upgrade or environment change, then makes it happen three seconds later and pays a cash bonus. No active ability.",
       upgrades: tier(
         [
           "Coin Slot",
@@ -36,7 +36,7 @@
           "Every fourth launch releases three balls. Reveals hidden enemies.",
           "Armor-piercing steel and five contacts per ball.",
           "Stronger springs and six accelerating contacts.",
-          "Seven contacts per normal ball; every third normal launch is Multiball. Every launch has a 1 in 8 chance for one giant Jackpot 8-ball: 40× direct damage, a shockwave and match cash on impact.",
+          "Seven contacts per normal ball; every third normal launch is Multiball. Every launch has a 1 in 8 chance for one giant Jackpot 8-ball: 40× direct damage, a shockwave and match cash on impact. A three-second future vision also guarantees an enemy defeat, a free upgrade or a terrain change with bonus cash.",
         ],
       ),
     },
@@ -278,6 +278,7 @@
               trail: [],
               returning: false,
             });
+          if (jackpot) this.beginFortune(t, t.balls.at(-1));
           if (multi) t.multiballAt = this.time;
         } else if (t.kind === "stitchwitch") {
           t.stitches ??= [];
@@ -488,14 +489,17 @@
             }
             const aim = e || t,
               distance = dist(b, aim),
-              travel = b.speed * dt;
+              travel = (b.fortuneAt > this.time ? 12 : b.speed) * dt;
             b.px = b.x;
             b.py = b.y;
             b.x += (aim.x - b.x) * Math.min(1, travel / (distance || 1));
             b.y += (aim.y - b.y) * Math.min(1, travel / (distance || 1));
             b.trail.push({ x: b.x, y: b.y });
             if (b.trail.length > 8) b.trail.shift();
-            if (dist(b, aim) < (b.returning ? 8 : b.jackpot ? 30 : 15)) {
+            if (
+              !(b.fortuneAt > this.time) &&
+              dist(b, aim) < (b.returning ? 8 : b.jackpot ? 30 : 15)
+            ) {
               if (b.returning) {
                 b.until = this.time;
                 continue;

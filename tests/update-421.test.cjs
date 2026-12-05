@@ -47,7 +47,7 @@ function tick(g, t, seconds, move = false) {
   }
 }
 test("removed abilities stay absent at mastery and Puppeteer migrates without losing an old defense", () => {
-  assert.equal(TOWERS.length, 42);
+  assert.equal(TOWERS.length, 40);
   assert.equal(DEF.puppeteer, undefined);
   for (const kind of ["wrecking-ball", "bubbleworks", "driller", ...Odd.ids]) {
     const { g, t } = setup(kind);

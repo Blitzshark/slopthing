@@ -30,7 +30,8 @@ test("all combat towers gain hidden detection; every ranged tower has an explici
     if (
       ![
         "sandcastle",
-        "bonsai",
+        "domino-depot",
+        "gravity-press",
         "rail-marshal",
         "reaper",
         "driller",

@@ -1091,6 +1091,7 @@
           c.strokeStyle = "#1c403b88";
           c.lineWidth = 4;
           c.strokeRect(2, 2, m.w - 4, m.h - 4);
+          root.GridReworkArt.floorTheme(c, m);
           cached = { canvas, ready: A.ready };
           floors.set(m, cached);
         }
@@ -1117,7 +1118,18 @@
           round(c, x, y, w, h, 3);
           c.fill();
         };
-        if (kind === "pine") {
+        if (kind === "mushroom") {
+          root.GridReworkArt.mushroom(c, 0, 0, 1.3, variant);
+        } else if (kind === "ruin") {
+          for (const x of [-16, 16]) {
+            box(x - 5, -28, 10, 49, "#91967a");
+            box(x - 8, -29, 16, 7, "#b3af89");
+          }
+          box(-27, -36, 54, 9, "#a8a07e");
+          c.strokeStyle = "#d3c69d";
+          c.lineWidth = 1;
+          c.strokeRect(-21, -32, 42, 3);
+        } else if (kind === "pine") {
           box(-4, 12, 8, 18, "#554b3b");
           for (let i = 0; i < 3; i++) {
             const w = 30 - i * 6,
@@ -1320,14 +1332,25 @@
             const [x, y] = key.split(",").map(Number),
               px = x * C,
               py = y * C;
-            c.fillStyle = m.theme === "snow" ? "#718b8b" : "#555e57";
+            c.fillStyle =
+              m.theme === "fungal"
+                ? "#3f4e5b"
+                : m.theme === "ruins"
+                  ? "#575e55"
+                  : m.theme === "snow"
+                    ? "#718b8b"
+                    : "#555e57";
             c.fillRect(px, py + 8, C, C - 8);
             c.fillStyle =
-              m.theme === "quarry"
-                ? "#999b87"
-                : m.theme === "snow"
-                  ? "#abc3bb"
-                  : "#7e947c";
+              m.theme === "fungal"
+                ? "#697382"
+                : m.theme === "ruins"
+                  ? "#92927a"
+                  : m.theme === "quarry"
+                    ? "#999b87"
+                    : m.theme === "snow"
+                      ? "#abc3bb"
+                      : "#7e947c";
             c.fillRect(px, py, C, C - 9);
             c.fillStyle = "#d2d7b968";
             if (!plan.has(x - 1 + "," + y)) c.fillRect(px + 1, py, 2, C - 9);
@@ -1626,6 +1649,7 @@
         // projectiles and screen movement. Angles invalidate immediately.
         const d = DEF[t.kind],
           animated =
+            t.mimic ||
             t.kind === "ember-kiln" ||
             t.kind === "tesla" ||
             (t.kind === "scout" && t.barrelAngles?.length > 1) ||
@@ -1633,6 +1657,8 @@
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            root.GridAdditions.ids.includes(t.kind) ||
+            root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
             root.GridWorkshop.ids.includes(t.kind) ||
             root.GridCurios.ids.includes(t.kind) ||
@@ -1659,10 +1685,13 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent =
-            root.GridCollection.ids.includes(t.kind) ||
-            root.GridRelics.ids.includes(t.kind) ||
-            root.GridWorkshop.ids.includes(t.kind)
+          const extent = t.mimic
+            ? 128
+            : root.GridAdditions.ids.includes(t.kind) ||
+                root.GridOddworks.ids.includes(t.kind) ||
+                root.GridCollection.ids.includes(t.kind) ||
+                root.GridRelics.ids.includes(t.kind) ||
+                root.GridWorkshop.ids.includes(t.kind)
               ? 160
               : [
                     "cannon",
@@ -1822,6 +1851,17 @@
               : heading;
         g.save();
         g.translate(x, y + (e.air ? -7 : 0));
+        if (e.pressLiftUntil > t)
+          g.translate(
+            0,
+            -Math.sin(
+              clamp(
+                (t - e.pressLiftAt) / (e.pressLiftUntil - e.pressLiftAt),
+                0,
+                1,
+              ) * Math.PI,
+            ) * 35,
+          );
         if (e.hidden)
           g.globalAlpha *= e.air ? 0.58 : 0.55 + Math.sin(t * 2) * 0.08;
         g.fillStyle = "#153b3459";
@@ -2032,9 +2072,36 @@
             g.setLineDash([]);
           }
         } else {
-          root.GridEnemyArt.body(g, e, d, heading, aim, t, low);
+          root.GridEnemyArt.body(
+            g,
+            e.naturalAir ? { ...e, air: true } : e,
+            d,
+            heading,
+            aim,
+            t,
+            low,
+          );
         }
         if (e.kind === "boss") root.GridEnemyArt.bossDetail(g, e, heading, t);
+        root.GridReworkArt.dressing(g, e, heading, t, low);
+        if (e.paintVulnerableUntil > t) {
+          const color = ["#e59386", "#8ebeda", "#e3d28b"][
+            e.paintVulnerableColor || 0
+          ];
+          g.strokeStyle = color;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.ellipse(0, 1, r + 5, r + 2, 0, 0, TAU);
+          g.stroke();
+          for (let i = 0; i < 5; i++) {
+            const a = (i * TAU) / 5 + t * 0.6;
+            g.fillStyle = color;
+            g.beginPath();
+            g.arc(Math.cos(a) * (r + 4), Math.sin(a) * (r + 3), 3, 0, TAU);
+            g.fill();
+          }
+        }
+
         if (e.guardUntil > t) {
           g.save();
           g.strokeStyle = "#a1ccd988";
@@ -3226,19 +3293,44 @@
           } else if (p.paperCopy) {
             g.save();
             g.filter = "grayscale(1) brightness(1.65)";
-            root.GridEnemyArt.body(
-              g,
-              {
-                kind: p.copyKind || "crawler",
-                progress: p.progress,
-                look: { scale: 0.75, accent: "#dddcca" },
-              },
-              ENEMIES[p.copyKind] || ENEMIES.crawler,
-              p.angle,
-              p.turretAngle ?? p.angle,
-              game.time,
-              false,
-            );
+            if (p.copyBoss) {
+              enemy(
+                {
+                  ...p,
+                  id: "paper-" + p.id,
+                  kind: "boss",
+                  bossType: p.copyBossType,
+                  phase: 1,
+                  x: 0,
+                  y: 0,
+                  px: 0,
+                  py: 0,
+                  air: false,
+                  hidden: false,
+                  look: { scale: 0.65, accent: "#dce4d6" },
+                  maxShield: 0,
+                  shield: 0,
+                  armor: 0,
+                  dead: false,
+                },
+                game,
+                1,
+                true,
+              );
+            } else
+              root.GridEnemyArt.body(
+                g,
+                {
+                  kind: p.copyKind || "crawler",
+                  progress: p.progress,
+                  look: { scale: 0.75, accent: "#dddcca" },
+                },
+                ENEMIES[p.copyKind] || ENEMIES.crawler,
+                p.angle,
+                p.turretAngle ?? p.angle,
+                game.time,
+                false,
+              );
             g.restore();
             g.strokeStyle = "#d8e6cf";
             g.lineWidth = 1;
@@ -3544,6 +3636,8 @@
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
+          root.GridAdditionArt.draw(g, game, low);
+          root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
           root.GridRelicArt.draw(g, game, low);
           root.GridWorkshopArt.draw(g, game, low);

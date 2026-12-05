@@ -47,9 +47,9 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("42 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 42);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 42);
+test("40 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 40);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 40);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);
@@ -72,7 +72,8 @@ test("hundreds of seeds produce deterministic, bounded, connected roads and usab
       for (const path of m.paths) {
         assert.ok(
           path.total >= CELL * (m.cols - 1) &&
-            path.total <= CELL * (m.cols + m.rows * 1.2),
+            path.total <=
+              CELL * (m.cols + m.rows * (m.layoutId >= 120 ? 3.5 : 1.2)),
         );
         for (let i = 0; i < path.cells.length; i++) {
           const q = path.cells[i];
@@ -98,7 +99,7 @@ test("single routes never repeat a road cell before reaching the exit", () => {
     const m = generateMap(0, seed);
     const path = m.paths[0],
       unique = new Set(path.cells.map((q) => q.c + "," + q.r));
-    assert.equal(path.cells.length, unique.size);
+    assert.equal(path.cells.length - (m.routeLoops ? 2 : 0), unique.size);
     assert.deepEqual(position(m, 0, path.total), {
       x: (path.cells.at(-1).c + 0.5) * CELL,
       y: (path.cells.at(-1).r + 0.5) * CELL,

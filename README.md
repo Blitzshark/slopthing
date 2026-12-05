@@ -1,6 +1,6 @@
 # Grid Defense — offline tower defense
 
-Build a defense alone or together on one keyboard. Assemble five-slot loadouts from 42 towers, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
+Build a defense alone or together on one keyboard. Assemble five-slot loadouts from 40 towers, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
 
 ## Play from a website with automatic updates
 
@@ -42,7 +42,7 @@ Subsequent updates to `main` publish automatically. Reload the game after deploy
 
 **Game speed:** use the **1× / 2× / 3×** buttons at the bottom left or **[ / ]** to slow down or speed up the simulation. Combat, enemy movement, waves, income timing and cooldowns accelerate together through the same fixed simulation steps. Builder movement, camera smoothing and sell-hold timing stay on real time. Pausing or changing tabs suspends the simulation at every speed. The selected speed is saved with the defense and remembered for new games.
 
-**Unlock every tower:** click **UNLOCK ALL TOWERS** in the lobby or press **U**. It unlocks all 42 base tower types for both local players, keeps the current five-slot loadouts, and saves the unlocks.
+**Unlock every tower:** click **UNLOCK ALL TOWERS** in the lobby or press **U**. It unlocks all 40 base tower types for both local players, keeps the current five-slot loadouts, and saves the unlocks.
 
 Both builders move independently. Shared view follows both players. Enable **Split Screen** in the lobby or Settings, or press **V**, for two side-by-side cameras. Each camera follows its own builder at a steady zoom, with that player's loadout, upgrades and abilities on their side. The simulation, base and waves remain shared. **Tab** shows a full-map overview in each pane; releasing it returns to the player. The split-screen preference is remembered, and solo always uses one camera. Leaving the window pauses the game; returning resumes without a popup.
 
@@ -90,7 +90,7 @@ The original towers have **six levels** (Mirror has **three stages**), from Depl
 
 ## Maps and waves
 
-There are **120 additional named route templates** across ten architectures and twelve regions. Each new defense randomly selects its biome, template and seed at deployment; dimensions, terrain, entrances and winding routes vary. Architectures include terraces, canal runs, ridgelines, stairways and river bends. The three biomes start at: **Pine Ridge** (40 × 28), **Split Quarry** (46 × 32) and **Frost Frontier** (52 × 36), with new variants extending up to 56 × 42. Each map has one entrance and one exit connected by a shorter road, without loops, crossings or repeated cells. There is no map picker or reroll control. Forests feature clustered groves and camp outposts, quarries have mining equipment and pipe stacks, and frozen sites have ice formations and research huts. Terrain shading, road shoulders and tire marks, shoreline detail, fortified base gates, lamplights, windblown particles and water ripples add depth. Scenery is now concentrated in sparse, spaced clusters, leaving clear road shoulders and open building ground. Large props have almost two grid cells between their centers. Less terrain speckling and smoother quarry ground reduce visual noise. Scenic props stay off roads, water and the deployment space, and clear beneath placed towers and builders. Terrain and prop images are cached and off-screen scenery is culled for both cameras. Roads stay continuous and buildable land is kept around the routes. Saving and continuing preserves the exact generated map and layout ID. Older saved defenses migrate to the single-route layout while retaining money, upgrades and normalized enemy progress.
+There are **144 named route templates** across ten architectures and twelve regions. Each new defense randomly selects its biome, template and seed at deployment; dimensions, terrain, entrances and winding routes vary. Architectures include terraces, canal runs, ridgelines, stairways and river bends. The three biomes start at: **Pine Ridge** (40 × 28), **Split Quarry** (46 × 32) and **Frost Frontier** (52 × 36), with new variants extending up to 56 × 42. Each map has one entrance and one exit. The original 120 layouts keep their short roads; 24 new layouts add fungal detours and single-lap circuits through relay ruins. There is no map picker or reroll control. Forests feature clustered groves and camp outposts, quarries have mining equipment and pipe stacks, and frozen sites have ice formations and research huts. Terrain shading, road shoulders and tire marks, shoreline detail, fortified base gates, lamplights, windblown particles and water ripples add depth. Scenery is now concentrated in sparse, spaced clusters, leaving clear road shoulders and open building ground. Large props have almost two grid cells between their centers. Less terrain speckling and smoother quarry ground reduce visual noise. Scenic props stay off roads, water and the deployment space, and clear beneath placed towers and builders. Terrain and prop images are cached and off-screen scenery is culled for both cameras. Roads stay continuous and buildable land is kept around the routes. Saving and continuing preserves the exact generated map and layout ID. Older saved defenses migrate to the single-route layout while retaining money, upgrades and normalized enemy progress.
 
 Choose a game mode as well as Relaxed, Standard or Veteran difficulty:
 
@@ -131,7 +131,7 @@ There are no runtime npm dependencies. The optional server binds to localhost an
 
 3D mode has been removed. Combat is fully 2D, including continued saves from version 4.12. Bosses have **70% less HP** and enemies move **10% faster**. Kill rewards, wave cash and tower income pay **1.5×** their previous amounts; starting cash, armory coins and selling refunds are unchanged.
 
-New maps have a single route with no repeated cells or laps. The randomized layouts still have three biomes and 120 route variations. Existing defenses are moved onto the new road while retaining wave progress, money and tower upgrades. Towers affected by the road move to the nearest legal tile.
+The first 120 maps have a single route with no repeated cells or laps. Version 4.27 adds 24 fungal and relay-ruin routes, including bounded one-lap circuits. Existing defenses are moved onto the new road while retaining wave progress, money and tower upgrades. Towers affected by the road move to the nearest legal tile.
 
 The inspector keeps upgrade, targeting and sell actions in a fixed footer. Descriptions and next-tier models adapt to the available space, with full descriptions in the almanac. **P1 holds X to sell; P2 holds Backspace.** Both keys are written on the corresponding sell buttons and lobby controls.
 
@@ -244,6 +244,20 @@ Formations cap ordinary scheduled units at 48, with a hard cap of 56 live enemie
 
 **Ability selection:** multiple unlocked types open a per-player keyboard list on **F / Slash**. **W/S** and **Up/Down** choose, and a second press confirms the highlighted type. Lists expand over that player's inspector so the selection remains visible without mouse scrolling. A cooling selection remains selected and shows its reason; it never fires a different tower. Escape cancels, a single type activates immediately, and the other player can keep building. Missile and Drone deployment controls continue to take precedence while piloting.
 
+## Version 4.27
+
+The roster has **40 towers**. Bonsai, Pufferfish, Juggler, Kite Keeper, Scarecrow, Bonewright and Survey Saucer are removed. Saved placements receive their full recorded spending back once, with loadouts normalized to available towers.
+
+- **Magician and Mimic:** new Magician character artwork; Mimic is restored to its previous published appearance and keeps the copied tower’s complete normal silhouette, washed out in grey and white. Military Base has a detailed vehicle bay, communications equipment and revised infantry, cars, carriers, tanks and rocket trucks.
+- **Photocopier — Boss Edition:** at maximum tier, a fourth scan of a boss prints its identity and silhouette as a friendly paper unit. Copies have at most 60 health, a maximum 25-second life and strongly capped damage. Two copies maximum. Earlier tiers print ordinary paper units.
+- **Paint Mixer — Chosen Pigment:** maximum tier chooses red, blue or yellow every eight seconds. Enemies with that pigment tied for their dominant coating take **35% extra defense damage**. Multiple mixers cannot multiply this vulnerability again. Coatings expire after eight seconds; chosen-color rings and splashes show affected enemies.
+- **Pinball — future Jackpot:** the giant rolling 8-ball shows an enemy defeat, a specific tower's next upgrade or an environment change three seconds ahead. That event executes and awards bonus cash, independently of the existing Jackpot impact payout. Terrain changes preserve all path coordinates and tower sites. A forecast whose target was already defeated/upgraded counts as fulfilled; sold targets cannot be restored. Forecasts are saved and paid only once.
+- **Rail Marshal:** tunnels must touch the outer boundary wall and point inward. Corners allow two inward orientations. Existing floating tunnels dock to their nearest wall when an older save is loaded. During demo placement, ordinary crossings and old demonstration trains clear so they cannot overlap the entrance preview. W/S, Up/Down and Q stay within the level-4+ Rail demo; pending placement still uses WASD/arrows, Q rotation, E/Enter confirmation and Escape cancellation.
+- **Domino Depot (Epic):** lays an upright row of dominoes along the road. Physical contact starts a timed cascade; each slab lands once and the last slab releases a wider impact. Upgrades add tiles, weight and impact coverage.
+- **Gravity Press (Legendary):** lifts ordinary ground enemies and drops them into a localized pressure impact. Upgrades lift more enemies and crack armor. Bosses resist lifting and receive pressure damage.
+
+**24 new layouts:** twelve Underbloom fungal routes and twelve Relay Circuit ruins. A circuit follows one finite lap, then exits; it cannot loop forever. Both environments have dedicated terrain, scenery, enemy details, boss names and colors. All biomes have short background lore accessible with **L · Field Notes**, alongside the existing gameplay. Older map IDs retain their geometry.
+
 ## Version 4.26
 
 Commander Hale and spoken announcements are removed. Shellback is retired; old loadouts and placed towers migrate to Pressure Chef with upgrade level and spending preserved.
@@ -252,7 +266,7 @@ Rail Marshal dispatches crossings every 2.8 seconds at base, warns for 0.4 secon
 
 - Select the ability with **F** (P1) or **Slash** (P2).
 - **WASD / arrows** position the entrance; **Q / Right Ctrl** rotate it through horizontal and vertical directions.
-- **E / Enter** confirms; **Esc** cancels. Choose empty ground or a road, not water, cliffs or occupied tower cells.
+- **E / Enter** confirms; **Esc** cancels. Dock on a boundary wall facing inward; water, cliffs and occupied cells are invalid.
 - The almanac supports repeat trials; its placement keys do not browse to another tower.
 
 Ten new towers have six named upgrade stages, distinct models, finite-range attacks, hidden detection at level 3 and saved attack state:
@@ -271,3 +285,5 @@ Ten new towers have six named upgrade stages, distinct models, finite-range atta
 | Survey Saucer | Traces a triangle, expanding to a hexagon, then collapses it for area damage.         |
 
 Mirror is limited to five per player with one network driver and much lower damage; relays add 35% instead of doubling each tick. Its beam stays dark without a target. Bell now costs $11,000 instead of $33,000, with base damage reduced from 130 to 55 and Grand Peal replacing Royal Guard.
+
+Three further towers: **Harpoon Winch** temporarily grounds aircraft so ground-only towers can hit them, **Storm Umbrella** intercepts incoming boss projectiles and returns their energy in a volley, and **Switchboard** links nearby enemies so damage echoes across a finite circuit. Bosses resist grounding and shared damage. Area attacks bypass the umbrella. All three have six named stages, hidden detection from level 3, distinct artwork and saved passive state.

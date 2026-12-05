@@ -45,7 +45,7 @@
       range: 4,
       air: false,
       color: "#d9c48d",
-      desc: "Fast freight crossings strike across the road. Level 4 unlocks one permanent tunnel per tower: place it with movement keys, rotate with Q (P1) or Right Ctrl (P2), and confirm with E or Enter. Maximum level dispatches three crossing express lines.",
+      desc: "Fast freight crossings strike across the road. Level 4 unlocks one permanent tunnel per tower: dock it on a boundary wall with movement keys, rotate with Q (P1) or Right Ctrl (P2), and confirm with E or Enter. Maximum level dispatches three crossing express lines.",
       names: [
         "Crossing Signal",
         "Freight Cars",
@@ -76,7 +76,7 @@
       ability: d.id === "rail-marshal" ? "Tunnel Entrance" : d.tag,
       abilityText:
         d.id === "rail-marshal"
-          ? "Once per tower from level 4: choose a ground tile and rotate a tunnel. A fast train leaves it every six seconds, damaging and ramming enemies backward."
+          ? "Once per tower from level 4: choose a boundary wall and rotate a tunnel. A fast train leaves it every six seconds, damaging and ramming enemies backward."
           : d.desc,
       abilityLevel: d.id === "rail-marshal" ? 4 : 6,
       abilityWave: d.id === "rail-marshal" ? 0 : 12,
@@ -106,6 +106,27 @@
   function install(Game, api) {
     const { dist, position } = api;
     Object.assign(Game.prototype, {
+      railWallFacing(c, r, direction) {
+        const m = this.arena;
+        return (
+          (c === 0 && direction === 0) ||
+          (r === 0 && direction === 1) ||
+          (c === m.cols - 1 && direction === 2) ||
+          (r === m.rows - 1 && direction === 3)
+        );
+      },
+      railDock(c, r) {
+        const m = this.arena,
+          choices = [
+            { c: 0, r, direction: 0, d: c },
+            { c, r: 0, direction: 1, d: r },
+            { c: m.cols - 1, r, direction: 2, d: m.cols - 1 - c },
+            { c, r: m.rows - 1, direction: 3, d: m.rows - 1 - r },
+          ];
+        choices.sort((a, b) => a.d - b.d);
+        const { d, ...site } = choices[0];
+        return site;
+      },
       railOrderFor(id) {
         return this.railOrders.find((o) => o.owner === id);
       },
@@ -115,39 +136,17 @@
             return { ok: false, reason: "Tunnel already deployed." };
           const e = this.targets(t, this.stats(t))[0];
           if (!e) return { ok: false, reason: "No target for tunnel." };
-          const cell =
-            this.arena.paths[e.lane].cells[
-              Math.min(
-                this.arena.paths[e.lane].cells.length - 1,
-                Math.floor(e.progress / C),
-              )
-            ];
-          for (const [dc, dr] of [
-            [-1, 0],
-            [0, -1],
-            [1, 0],
-            [0, 1],
-          ]) {
-            const c = cell.c + dc,
-              r = cell.r + dr;
-            if (
-              c < 0 ||
-              r < 0 ||
-              c >= this.arena.cols ||
-              r >= this.arena.rows ||
-              this.towerAt(c, r) ||
-              api.water(this.arena, c, r) ||
-              api.highGround(this.arena, c, r)
-            )
-              continue;
+          const dock = this.railDock(Math.floor(e.x / C), Math.floor(e.y / C));
+          if (
+            !this.towerAt(dock.c, dock.r) &&
+            !this.railTunnels.some((o) => o.c === dock.c && o.r === dock.r)
+          ) {
             this.railTunnels.push({
+              ...dock,
               owner: t.owner,
               sourceId: t.id,
-              c,
-              r,
-              x: (c + 0.5) * C,
-              y: (r + 0.5) * C,
-              direction: dc < 0 ? 0 : dc > 0 ? 2 : dr < 0 ? 1 : 3,
+              x: (dock.c + 0.5) * C,
+              y: (dock.r + 0.5) * C,
               nextAt: this.time,
             });
             t.railTunnelUsed = true;
@@ -159,13 +158,14 @@
           return { ok: false, reason: "This tunnel has already been placed." };
         if (this.railOrderFor(id))
           return { ok: false, reason: "Confirm or cancel the current tunnel." };
+        t.railCasts = [];
+        if (this._previewUnlimitedAbilities)
+          this.railTrains = this.railTrains.filter((q) => q.sourceId !== t.id);
         const p = this.players[id];
         this.railOrders.push({
           owner: id,
           sourceId: t.id,
-          c: p.c,
-          r: p.r,
-          direction: 0,
+          ...this.railDock(p.c, p.r),
         });
         return {
           ok: true,
@@ -178,11 +178,23 @@
         if (!o) return false;
         o.c = clamp(o.c + Math.sign(x), 0, this.arena.cols - 1);
         o.r = clamp(o.r + Math.sign(y), 0, this.arena.rows - 1);
+        if (!this.railWallFacing(o.c, o.r, o.direction)) {
+          const dock = this.railDock(o.c, o.r);
+          if (dock.c === o.c && dock.r === o.r) o.direction = dock.direction;
+        }
         return true;
       },
       rotateRailTunnel(id) {
         const o = this.railOrderFor(id);
-        if (o) o.direction = (o.direction + 1) % 4;
+        if (o) {
+          for (let i = 1; i <= 4; i++) {
+            const next = (o.direction + i) % 4;
+            if (this.railWallFacing(o.c, o.r, next)) {
+              o.direction = next;
+              break;
+            }
+          }
+        }
         return !!o;
       },
       cancelRailTunnel(id) {
@@ -203,12 +215,16 @@
         if (t.stunUntil > this.time || t.disabledUntil > this.time)
           return { ok: false, reason: "Tower is disrupted." };
         if (
+          !this.railWallFacing(o.c, o.r, o.direction) ||
           this.towerAt(o.c, o.r) ||
           api.water(this.arena, o.c, o.r) ||
           api.highGround(this.arena, o.c, o.r) ||
           this.railTunnels.some((q) => q.c === o.c && q.r === o.r)
         )
-          return { ok: false, reason: "Choose an empty ground or road tile." };
+          return {
+            ok: false,
+            reason: "Dock the entrance against a boundary wall, facing inward.",
+          };
         this.railTunnels.push({
           ...o,
           x: (o.c + 0.5) * C,
@@ -289,6 +305,15 @@
         t.railCasts = [];
       },
       fireWorkshop(t) {
+        if (
+          t.kind === "rail-marshal" &&
+          (this.railOrders.some((o) => o.sourceId === t.id) ||
+            (this._previewUnlimitedAbilities &&
+              this.railTunnels.some((o) => o.sourceId === t.id)))
+        ) {
+          t.fireAt = this.time + 0.2;
+          return;
+        }
         if (t.stunUntil > this.time || t.disabledUntil > this.time) return;
         const s = this.stats(t),
           e = this.targets(t, s)[0];

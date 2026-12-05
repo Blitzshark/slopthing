@@ -3024,3 +3024,45 @@ h1 {
     max-height: calc(100vh - 365px);
   }
 }
+
+#field-notes-toggle {
+  position: absolute;
+  bottom: 16px;
+  right: 140px;
+  padding: 9px 13px;
+  font-size: 9px;
+  pointer-events: auto;
+  background: #16333edf;
+  color: #d5d5b7;
+  border: 1px solid #758c82;
+  border-radius: 5px;
+}
+#field-notes {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translateX(-50%);
+  width: min(390px, 75vw);
+  padding: 24px;
+  background: #122d38f5;
+  border: 1px solid #a5b29a;
+  border-radius: 8px;
+  box-shadow: 0 12px 50px #071b2799;
+  z-index: 10;
+  color: #d9ddc7;
+  pointer-events: auto;
+}
+#field-notes strong {
+  color: #e1cca0;
+  letter-spacing: 2px;
+  font-size: 12px;
+}
+#field-notes p {
+  font-size: 13px;
+  line-height: 1.8;
+  margin: 16px 0;
+}
+#field-notes small {
+  font-size: 9px;
+  color: #9bb8b3;
+}

@@ -61,12 +61,12 @@ test("speed accelerates cooldowns and preserves the underlying fixed-step attack
   assert.ok(Math.abs(a.hp - b.hp) < 1e-8);
   assert.ok(fast.ability(0, t).ok);
 });
-test("all 120 new route templates are distinct, deterministic, connected and in bounds in each biome", () => {
-  assert.equal(MAP_VARIANTS.length, 120);
-  assert.equal(new Set(MAP_VARIANTS.map((v) => v.name)).size, 120);
+test("all 144 route templates are distinct, deterministic, connected and in bounds in each biome", () => {
+  assert.equal(MAP_VARIANTS.length, 144);
+  assert.equal(new Set(MAP_VARIANTS.map((v) => v.name)).size, 144);
   for (let biome = 0; biome < 3; biome++) {
     const paths = new Set();
-    for (let id = 0; id < 120; id++) {
+    for (let id = 0; id < 144; id++) {
       const m = generateMap(biome, 923, id);
       paths.add(JSON.stringify(m.paths));
       assert.equal(m.layoutId, id);
@@ -74,10 +74,13 @@ test("all 120 new route templates are distinct, deterministic, connected and in 
       for (const path of m.paths) {
         assert.equal(m.paths.length, 1);
         assert.ok(path.total >= CELL * (m.cols - 1));
-        assert.ok(path.total <= CELL * (m.cols + m.rows * 1.2));
+        assert.ok(
+          path.total <=
+            CELL * (m.cols + m.rows * (m.layoutId >= 120 ? 3.5 : 1.2)),
+        );
         assert.equal(
           new Set(path.cells.map((q) => q.c + "," + q.r)).size,
-          path.cells.length,
+          path.cells.length - (m.routeLoops ? 2 : 0),
         );
         for (let i = 0; i < path.cells.length; i++) {
           const p = path.cells[i];
@@ -104,12 +107,12 @@ test("all 120 new route templates are distinct, deterministic, connected and in 
             !water(m, p.c, p.r),
         );
     }
-    assert.equal(paths.size, 120);
+    assert.equal(paths.size, 144);
   }
   const selected = new Set(
     Array.from({ length: 1200 }, (_, seed) => chooseLayout(seed, 0)),
   );
-  assert.equal(selected.size, 120);
+  assert.equal(selected.size, 144);
 });
 test("layout IDs and speed restore exactly, including saves without layout metadata", () => {
   const g = new Game({

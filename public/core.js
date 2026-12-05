@@ -425,6 +425,20 @@
     typeof module !== "undefined" && module.exports
       ? require("./collection.js")
       : root.GridCollection;
+  const ODDWORKS =
+    typeof module !== "undefined" && module.exports
+      ? require("./oddworks.js")
+      : root.GridOddworks;
+  const BIOMES =
+    typeof module !== "undefined" && module.exports
+      ? require("./biomes.js")
+      : root.GridBiomes;
+  const ADDITIONS =
+    typeof module !== "undefined" && module.exports
+      ? require("./additions.js")
+      : root.GridAdditions;
+  TOWERS.push(...ADDITIONS.definitions);
+  TOWERS.push(...ODDWORKS.definitions);
   TOWERS.push(...WORKSHOP.definitions);
   TOWERS.push(...COLLECTION.definitions);
   TOWERS.push(...EXTRA);
@@ -509,6 +523,14 @@
       Object.entries({
         ...(EXTRA.retired || root.GridRetired || {}),
         shellback: "pressure-chef",
+        bonsai: "scout",
+        pufferfish: "scout",
+        juggler: "scout",
+        "kite-keeper": "scout",
+        scarecrow: "scout",
+        bonewright: "scout",
+        "survey-saucer": "scout",
+
         "echo-forge": "tesla",
         corsair: "flame",
         puppeteer: "magician",
@@ -887,6 +909,7 @@
     style: Math.floor(id / 12),
     region: id % 12,
   }));
+  MAP_VARIANTS.push(...BIOMES.layouts);
   function chooseLayout(seed, index = 0) {
     return Math.floor(
       rng((Math.imul(seed >>> 0, 0x9e3779b1) ^ (index * 7919)) >>> 0)() *
@@ -1099,10 +1122,11 @@
   // One entrance, one exit, no repeated cells. Horizontal progress is monotonic.
   function generateMap(index, seed, layoutId = null) {
     const id =
-        layoutId == null
-          ? chooseLayout(seed, index)
-          : clamp(layoutId | 0, 0, 119),
-      layout = MAP_VARIANTS[id],
+      layoutId == null
+        ? chooseLayout(seed, index)
+        : clamp(layoutId | 0, 0, MAP_VARIANTS.length - 1);
+    if (id >= 120) return BIOMES.makeMap(index, seed, id, map);
+    const layout = MAP_VARIANTS[id],
       v = layout.region,
       random = rng((seed + id * 39119 + index * 91193) >>> 0),
       pick = (a, b) => a + Math.floor(random() * (b - a + 1)),
@@ -1205,16 +1229,9 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
-    pufferfish: 3,
     sandcastle: 3,
-    "kite-keeper": 3,
-    juggler: 3,
-    bonsai: 3,
     "paint-mixer": 3,
-    bonewright: 3,
-    scarecrow: 3,
     photocopier: 3,
-    "survey-saucer": 3,
     mimic: 1,
     boxer: 2,
     hydra: 3,
@@ -1242,6 +1259,11 @@
     tesla: 4,
     prism: 3,
     magician: 2,
+    "harpoon-winch": 3,
+    "storm-umbrella": 3,
+    switchboard: 3,
+    "domino-depot": 3,
+    "gravity-press": 3,
     chronologist: 3,
     warden: 4,
     reaper: 2,
@@ -1638,24 +1660,14 @@
       },
     ];
   }
-  function enemyLook(seed, wave, serial, kind) {
+  function enemyLook(seed, wave, serial, kind, theme = "grass") {
     const random = rng(
-        (seed ^ Math.imul(wave + 1, 73519) ^ Math.imul(serial, 19391)) >>> 0,
-      ),
-      palettes = [
-        "#e5a46b",
-        "#b4cad1",
-        "#e0cc89",
-        "#9db9a3",
-        "#a8a6d3",
-        "#be8d88",
-      ],
-      faction = Math.floor(
-        rng(seed ^ Math.imul(wave + 1, 4783))() * palettes.length,
-      );
+      (seed ^ Math.imul(wave + 1, 73519) ^ Math.imul(serial, 19391)) >>> 0,
+    );
     return {
       variant: Math.floor(random() * 4),
-      accent: palettes[faction],
+      accent: BIOMES.faction(theme).accent,
+      environment: theme,
       scale: kind === "boss" ? 1 : 0.93 + random() * 0.14,
       stripe: random() > 0.5,
       wear: Math.floor(random() * 4),
@@ -1694,17 +1706,30 @@
           cluster = center < 2.6;
         const roll = random();
         if (roll > (edge ? 0.025 : cluster ? 0.34 : 0.028)) continue;
-        const kinds = edge
-          ? ["lamp", "crate", "barrier", "sign"]
-          : m.theme === "grass"
-            ? center < 1.1
-              ? ["tent", "crate", "lamp"]
-              : ["pine", "pine", "tree", "bush", "rock"]
-            : m.theme === "quarry"
-              ? ["rock", "rock", "ore", "pipe", "crate", "pump", "barrier"]
-              : center < 1.1
-                ? ["hut", "antenna", "crate"]
-                : ["pine", "rock", "ice", "ice"];
+        const kinds =
+          m.theme === "fungal"
+            ? ["mushroom", "mushroom", "rock", "bush"]
+            : m.theme === "ruins"
+              ? ["ruin", "rock", "ore", "sign"]
+              : edge
+                ? ["lamp", "crate", "barrier", "sign"]
+                : m.theme === "grass"
+                  ? center < 1.1
+                    ? ["tent", "crate", "lamp"]
+                    : ["pine", "pine", "tree", "bush", "rock"]
+                  : m.theme === "quarry"
+                    ? [
+                        "rock",
+                        "rock",
+                        "ore",
+                        "pipe",
+                        "crate",
+                        "pump",
+                        "barrier",
+                      ]
+                    : center < 1.1
+                      ? ["hut", "antenna", "crate"]
+                      : ["pine", "rock", "ice", "ice"];
         const kind = kinds[Math.floor(random() * kinds.length)];
         if (items.some((p) => Math.hypot(p.c - c, p.r - r) < 1.9)) continue;
         if (
@@ -1747,7 +1772,9 @@
         : "standard";
       this.auto = !!auto;
       this.layoutId =
-        Number.isInteger(layoutId) && layoutId >= 0 && layoutId < 120
+        Number.isInteger(layoutId) &&
+        layoutId >= 0 &&
+        layoutId < MAP_VARIANTS.length
           ? layoutId
           : null;
       this.speed = [1, 2, 3].includes(speed) ? speed : 1;
@@ -1759,6 +1786,8 @@
       this.mirrorRevision = 2;
       this.threatRevision = 1;
       this.balance426Revision = 1;
+      this.balance427Revision = 1;
+      this.themeOverride = null;
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
@@ -1865,9 +1894,12 @@
       this.waveSpawns = 0;
     }
     get arena() {
-      if (!this.procedural) return MAPS[this.map];
+      if (!this.procedural && !this.themeOverride) return MAPS[this.map];
       if (!this._arena)
-        this._arena = generateMap(this.map, this.seed, this.layoutId);
+        this._arena = this.procedural
+          ? generateMap(this.map, this.seed, this.layoutId)
+          : { ...MAPS[this.map] };
+      if (this.themeOverride) this._arena.theme = this.themeOverride;
       return this._arena;
     }
     setSpeed(value) {
@@ -2635,7 +2667,13 @@
       const e = {
         id: "e" + ++this.serial,
         kind,
-        look: enemyLook(this.seed, this.wave, this.serial, kind),
+        look: enemyLook(
+          this.seed,
+          this.wave,
+          this.serial,
+          kind,
+          this.arena.theme,
+        ),
         lane,
         progress,
         x: point.x,
@@ -2694,6 +2732,7 @@
       e.hidden = !!def.hidden;
       e.miniboss = !!def.miniboss;
       if (def.miniboss) e.minibossStrength = def.minibossStrength ?? 0.5;
+      BIOMES.look(e, this.arena.theme);
       this.enemies.push(e);
       return e;
     }
@@ -2718,6 +2757,7 @@
           (e.doomUntil > this.time
             ? 1 + Math.min(0.6, (e.doom || 0) * 0.04)
             : 1);
+      if (!absolute && e.paintVulnerableUntil > this.time) actual *= 1.35;
       const absorbed = absolute ? 0 : Math.min(e.shield, actual);
       e.shield -= absorbed;
       actual -= absorbed;
@@ -4725,6 +4765,8 @@
     fire(t) {
       if (WORKSHOP.ids.includes(t.kind)) return this.fireWorkshop(t);
       if (COLLECTION.ids.includes(t.kind)) return this.fireCollection(t);
+      if (ODDWORKS.ids.includes(t.kind)) return this.fireOddworks(t);
+      if (ADDITIONS.ids.includes(t.kind)) return this.fireAddition(t);
       if (t.disabledUntil > this.time) return;
       if (RELICS.ids.includes(t.kind)) return this.fireRelic(t);
       if (ODD.ids.includes(t.kind)) return this.fireOddity(t);
@@ -4977,7 +5019,7 @@
             id: ++this.serial,
             boss: e.id,
             form,
-            color: BOSSES[e.bossType]?.color || "#e4ae82",
+            color: e.look?.accent || BOSSES[e.bossType]?.color || "#e4ae82",
             fromX: e.x,
             fromY: e.y,
             toX: t.x,
@@ -5144,7 +5186,7 @@
           x: e.x,
           y: e.y,
           r: CELL * 3,
-          color: BOSSES[e.bossType]?.color || "#dcc195",
+          color: e.look?.accent || BOSSES[e.bossType]?.color || "#dcc195",
         });
       }
     }
@@ -5327,6 +5369,8 @@
         if (RELICS.ids.includes(t.kind)) this.clearRelic(t);
         if (WORKSHOP.ids.includes(t.kind)) this.clearWorkshop(t);
         if (COLLECTION.ids.includes(t.kind)) this.clearCollection(t);
+        if (ODDWORKS.ids.includes(t.kind)) t.oddworkCasts = [];
+        if (ADDITIONS.ids.includes(t.kind)) this.clearAddition(t);
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -5389,6 +5433,8 @@
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase)) return;
       this.time += dt;
+      for (const t of this.towers)
+        if (t.fortunes?.length) this.updateFortunes(t);
       if (this.phase === "build")
         for (const hole of this.drilledGround) {
           hole.start += dt;
@@ -5486,6 +5532,8 @@
         if (RELICS.ids.includes(t.kind)) this.updateRelic(t, dt);
         if (WORKSHOP.ids.includes(t.kind)) this.updateWorkshop(t, dt);
         if (COLLECTION.ids.includes(t.kind)) this.updateCollection(t, dt);
+        if (ODDWORKS.ids.includes(t.kind)) this.updateOddworks(t, dt);
+        if (ADDITIONS.ids.includes(t.kind)) this.updateAddition(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5725,7 +5773,14 @@
       const raw = save?.version === 3 && save.data;
       const hasRetired =
         raw &&
-        [raw.players, raw.towers, raw.shots, raw.fields, raw.devices].some(
+        [
+          raw.players,
+          raw.towers,
+          raw.shots,
+          raw.fields,
+          raw.devices,
+          raw.mimicFades,
+        ].some(
           (list) =>
             Array.isArray(list) &&
             list.some(
@@ -5749,17 +5804,39 @@
                 }))
               : raw.players,
             ...Object.fromEntries(
-              ["towers", "shots", "fields", "devices"]
+              ["towers", "shots", "fields", "devices", "mimicFades"]
                 .filter((k) => Array.isArray(raw[k]))
                 .map((k) => [
                   k,
-                  raw[k].map((t) => ({
-                    ...t,
-                    kind: resolveTower(t.kind),
-                    ...(t.sourceKind
-                      ? { sourceKind: resolveTower(t.sourceKind) }
-                      : {}),
-                  })),
+                  raw[k]
+                    .filter(
+                      (t) =>
+                        ![
+                          "bonsai",
+                          "pufferfish",
+                          "juggler",
+                          "kite-keeper",
+                          "scarecrow",
+                          "bonewright",
+                          "survey-saucer",
+                        ].includes(t.kind) &&
+                        ![
+                          "bonsai",
+                          "pufferfish",
+                          "juggler",
+                          "kite-keeper",
+                          "scarecrow",
+                          "bonewright",
+                          "survey-saucer",
+                        ].includes(t.sourceKind),
+                    )
+                    .map((t) => ({
+                      ...t,
+                      kind: resolveTower(t.kind),
+                      ...(t.sourceKind
+                        ? { sourceKind: resolveTower(t.sourceKind) }
+                        : {}),
+                    })),
                 ]),
             ),
           }
@@ -5790,6 +5867,8 @@
             RELICS.validState(t) &&
             WORKSHOP.validState(t) &&
             COLLECTION.validState(t) &&
+            ODDWORKS.validState(t) &&
+            ADDITIONS.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6156,6 +6235,31 @@
               t.railTunnelUsed,
           ),
       );
+      if (!d.balance427Revision) {
+        for (const e of g.enemies) BIOMES.look(e, g.arena.theme);
+        const removed = [
+          "bonsai",
+          "pufferfish",
+          "juggler",
+          "kite-keeper",
+          "scarecrow",
+          "bonewright",
+          "survey-saucer",
+        ];
+        for (const t of raw.towers || [])
+          if (removed.includes(t.kind) && Number.isFinite(t.spent))
+            g.addCash(t.spent, t.owner, false, false);
+        for (const o of g.railTunnels) {
+          const wall = g.railDock(o.c, o.r);
+          Object.assign(o, wall, {
+            x: (wall.c + 0.5) * CELL,
+            y: (wall.r + 0.5) * CELL,
+          });
+        }
+        for (const o of g.railOrders) Object.assign(o, g.railDock(o.c, o.r));
+        g.railTrains = [];
+        g.balance427Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6237,6 +6341,7 @@
     MODES,
     generateMap,
     MAP_VARIANTS,
+    biomeLore: BIOMES.faction,
     chooseLayout,
     randomBattlefield,
     cameraLayout,
@@ -6264,6 +6369,8 @@
   RELICS.install(Game, api);
   MIRROR.install(Game, api);
   WORKSHOP.install(Game, api);
+  ODDWORKS.install(Game, api);
+  ADDITIONS.install(Game, api);
   COLLECTION.install(Game, api);
 
   root.GridDefense = api;

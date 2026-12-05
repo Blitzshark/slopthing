@@ -95,6 +95,23 @@
     recoil = 0,
     scale = 1,
   ) {
+    if (
+      ["trooper", "sentry", "jeep", "buggy", "apc", "tank", "rocket"].includes(
+        type,
+      ) &&
+      root.GridReworkArt
+    ) {
+      root.GridReworkArt.vehicle(
+        g,
+        type,
+        angle,
+        turretAngle,
+        time,
+        recoil,
+        scale,
+      );
+      return;
+    }
     g.save();
     g.scale(scale, scale);
     g.rotate(angle);
@@ -451,7 +468,11 @@
     )
       return false;
     g.save();
-    if (root.GridCollection.ids.includes(d.id)) {
+    if (root.GridAdditions.ids.includes(d.id)) {
+      root.GridAdditionArt.tower(g, d, level, angle, time, state);
+    } else if (root.GridOddworks.ids.includes(d.id)) {
+      root.GridReworkArt.oddTower(g, d, level, angle, time, state);
+    } else if (root.GridCollection.ids.includes(d.id)) {
       root.GridCollectionArt.tower(g, d, level, angle, time, state);
     } else if (root.GridRelics.ids.includes(d.id)) {
       root.GridRelicArt.tower(g, d, level, angle, time, state);
@@ -703,53 +724,7 @@
       box(g, -3, -10, 6, 3, "#b8c5a8", 1);
       g.restore();
     } else if (d.id === "magician") {
-      platform(g, 44, 40);
-      box(g, -18, -16, 36, 31, "#544667", 5);
-      disk(g, 0, 0, 22, "#252b3e");
-      disk(g, 0, -2, 16, "#32334d");
-      box(g, -14, -17, 28, 27, "#272b42", 4);
-      box(g, -14, 3, 28, 6, "#9c6fae", 1);
-      disk(g, 0, -12, 13, "#42425c");
-      disk(g, 0, -12, 8, "#161e32");
-      const castAge = time - (state?.rabbitCastAt ?? -10);
-      if (castAge >= 0 && castAge < 1.3) {
-        const lift = Math.sin((castAge / 1.3) * Math.PI);
-        g.save();
-        g.translate(0, -lift * 9);
-        g.fillStyle = "#f4f2e5";
-        for (const side of [-1, 1]) {
-          disk(g, side * 17, 0, 4, "#f4f2e5");
-        }
-        g.strokeStyle = "#c9a7ed";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.ellipse(0, -6, 18 + lift * 7, 11 + lift * 4, 0, 0, TAU);
-        g.stroke();
-        g.restore();
-      }
-      g.save();
-      g.rotate(angle);
-      line(
-        g,
-        [
-          [8, 12],
-          [31, 12],
-        ],
-        "#d9cdb6",
-        4,
-      );
-      box(g, 25, 10, 7, 4, "#eee9d5", 1);
-      g.restore();
-      for (let i = 0; i < (elite ? 4 : 2); i++) {
-        const a = (i * TAU) / (elite ? 4 : 2) + time;
-        disk(
-          g,
-          Math.cos(a) * 24,
-          Math.sin(a) * 19,
-          3,
-          ["#bfa2ff", "#f5a152", "#9ed763", "#8bd5ff"][i],
-        );
-      }
+      root.GridReworkArt.magician(g, level, angle, time, state);
     } else if (d.trait === "clock") {
       platform(g, 45, 44);
       box(g, -18, -23, 36, 44, "#746b50", 5);
@@ -963,44 +938,7 @@
         }
       }
     } else if (d.id === "warden") {
-      platform(g, 64, 43);
-      box(g, -28, -22, 55, 34, "#7b9388", 3);
-      box(g, -27, -25, 55, 8, "#b1c1a8", 2);
-      box(g, -22, -14, 43, 25, "#203b44", 2);
-      for (const x of [-23, 23]) {
-        box(g, x, -13, 3, 24, "#9ea88d", 1);
-        for (let i = 0; i < 4; i++) box(g, x, -11 + i * 6, 3, 2, "#d3c797", 0);
-      }
-      box(g, -24, 12, 48, 10, "#667d78", 1);
-      for (let i = 0; i < 5; i++)
-        line(
-          g,
-          [
-            [-21 + i * 10, 13],
-            [-16 + i * 10, 20],
-          ],
-          "#d4c698",
-          2,
-        );
-      if (advanced) {
-        box(g, 18, -19, 12, 14, "#415f67", 2);
-        box(g, 20, -17, 8, 7, "#8ba8ab", 1);
-        line(
-          g,
-          [
-            [25, -19],
-            [25, -33],
-          ],
-          "#aabbaa",
-          2,
-        );
-        disk(g, 25, -33, 2, "#d4d9b5");
-      }
-      const type = master ? "tank" : advanced ? "apc" : "jeep";
-      g.save();
-      g.translate(-1, 4);
-      vehicle(g, type, -Math.PI / 2, -Math.PI / 2, time, 0, 0.48);
-      g.restore();
+      root.GridReworkArt.military(g, level, angle, time, state);
     } else if (d.id === "ember-kiln") {
       platform(g, 49, 42);
       box(g, -23, -21, 46, 39, "#8c7664", 4);

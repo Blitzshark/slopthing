@@ -109,8 +109,8 @@
           "hydra",
           "wrecking-ball",
           "sandcastle",
-          "bonsai",
-          "bonewright",
+          "domino-depot",
+          "gravity-press",
         ].includes(this.kind)
           ? 2
           : 1,
@@ -145,6 +145,7 @@
       g.nextSpawn = 1e9;
       this.game = g;
       if (this.kind === "mirror") this.syncMirrors();
+      this.spawnSerial = 0;
       this.nextEnemy = 1;
       this.nextBoss = 14;
       this.bossSerial = 0;
@@ -177,16 +178,26 @@
       if (g.enemies.length >= 9) return;
       if (this.kind === "mirror" && this.level >= 3 && progress === 0)
         progress = C * 10.5;
-      const e = g.spawn("crawler", 0, progress, false);
+      this.spawnSerial = (this.spawnSerial || 0) + 1;
+      const e = g.spawn(
+        this.kind === "harpoon-winch" && this.spawnSerial % 3 === 1
+          ? "air"
+          : "crawler",
+        0,
+        progress,
+        false,
+      );
       if (!e) return;
       e.hp = e.maxHp =
-        this.kind === "mirror" && this.level >= 2
-          ? this.level >= 3
-            ? 6000
-            : 1800
-          : this.kind === "reaper"
-            ? 3000
-            : 500;
+        this.kind === "harpoon-winch" && e.air
+          ? 2400
+          : this.kind === "mirror" && this.level >= 2
+            ? this.level >= 3
+              ? 6000
+              : 1800
+            : this.kind === "reaper"
+              ? 3000
+              : 500;
       e.armor = 0;
       e.shield = e.maxShield = 0;
       e.speed = 38;
@@ -210,6 +221,7 @@
         e.speed = 29;
         e.reward = 0;
         e.jamAt = e.attackAt = e.skillAt = 1e9;
+        if (this.kind === "storm-umbrella") e.attackAt = g.time + 2;
       }
     }
     advance(seconds) {

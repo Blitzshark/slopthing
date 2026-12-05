@@ -3,232 +3,161 @@
   const C = 48,
     TAU = Math.PI * 2,
     clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const rows = [
-    [
-      "pufferfish",
-      "Pufferfish",
-      "INFLATE / QUILL",
-      780,
-      32,
-      2.3,
-      3.1,
-      "#b4c68b",
-      "Inflates before firing a ring of piercing, venomous quills. More quills and longer poison at higher tiers.",
-      [
-        "Reef Bowl",
-        "Barbed Fins",
-        "Venom Glands",
-        "Deep Spines",
-        "Balloon Fish",
-        "Crown of Quills",
-      ],
-    ],
-    [
-      "sandcastle",
-      "Sandcastle",
-      "BUILD / CRUMBLE",
-      620,
-      38,
-      3.1,
-      3.2,
-      "#dcc18c",
-      "Raises short-lived sand walls ahead of enemies. Walls absorb contacts, briefly halt the advance, then crumble into a damaging cloud.",
-      [
-        "Bucket Fort",
-        "Packed Sand",
-        "Twin Ramparts",
-        "Stone Shells",
-        "High Tide Wall",
-        "Citadel of Sand",
-      ],
-    ],
-    [
-      "kite-keeper",
-      "Kite Keeper",
-      "TAUT LINE",
-      920,
-      28,
-      2,
-      4.1,
-      "#e3a8a0",
-      "A kite sweeps a taut cutting line across the road. Higher tiers extend its flight; maximum tier adds a second crossing kite.",
-      [
-        "Paper Diamond",
-        "Braided String",
-        "Silk Wings",
-        "Steel Thread",
-        "High Flyer",
-        "Crosswind Pair",
-      ],
-    ],
-    [
-      "juggler",
-      "Juggler",
-      "THROW / CATCH",
-      550,
-      24,
-      1.9,
-      3.5,
-      "#b6a1df",
-      "Three clubs orbit their performer before flying out and returning. At higher tiers the return flight also hits enemies.",
-      [
-        "Street Act",
-        "Weighted Clubs",
-        "Triple Toss",
-        "Return Strike",
-        "Spotlight",
-        "Grand Finale",
-      ],
-    ],
-    [
-      "bonsai",
-      "Bonsai Grove",
-      "RISING ROOTS",
-      1100,
-      70,
-      3.3,
-      3.8,
-      "#9cbc8b",
-      "Living roots burst through three staggered points on the road. Fully grown roots bind targets while fresh shoots split armor.",
-      [
-        "Clay Pot",
-        "Deep Roots",
-        "Spring Buds",
-        "Iron Bark",
-        "Blooming Crown",
-        "Ancient Grove",
-      ],
-    ],
-    [
-      "paint-mixer",
-      "Paint Mixer",
-      "COLOR REACTION",
-      680,
-      22,
-      1.1,
-      3.5,
-      "#d8b589",
-      "Cycles red, blue and yellow paint. Combining colors creates burning orange, slowing poisonous green or armor-breaking purple.",
-      [
-        "Paint Tin",
-        "Pressure Hose",
-        "Primary Colors",
-        "Reactive Pigment",
-        "Twin Nozzles",
-        "Master Palette",
-      ],
-    ],
-    [
-      "bonewright",
-      "Bonewright",
-      "ASSEMBLED REMAINS",
-      1500,
-      60,
-      2,
-      3.6,
-      "#c5c1aa",
-      "Fires bone lances. Nearby defeats supply bone fragments; four assemble a temporary skeletal fist that slams enemies in reach.",
-      [
-        "Bone Bench",
-        "Carved Lance",
-        "Gathered Remains",
-        "Giant Knuckles",
-        "Reinforced Fingers",
-        "Colossus Hand",
-      ],
-    ],
-    [
-      "scarecrow",
-      "Scarecrow",
-      "DIVING FLOCK",
-      850,
-      50,
-      2.3,
-      4,
-      "#cfac84",
-      "Sends crows diving along a predicted flight path. Every fourth attack frightens nearby enemies briefly, with resistance against repeated fear.",
-      [
-        "Straw Watch",
-        "Black Wings",
-        "Harvest Flock",
-        "Hollow Eyes",
-        "Raven Roost",
-        "Midnight Harvest",
-      ],
-    ],
-    [
-      "photocopier",
-      "Photocopier",
-      "SCAN / PRINT",
-      1300,
-      45,
-      1.8,
-      3.8,
-      "#b4c9c4",
-      "Scans enemies with a narrow light bar. Every fourth scan prints a fragile paper decoy that runs from the base against the enemy flow.",
-      [
-        "Office Copier",
-        "Fresh Toner",
-        "Fast Scanner",
-        "Duplex Tray",
-        "Heavy Cardstock",
-        "Print Army",
-      ],
-    ],
-    [
-      "survey-saucer",
-      "Survey Saucer",
-      "TRACE / COLLAPSE",
-      1900,
-      105,
-      3.5,
-      4.2,
-      "#9fcac8",
-      "A hovering saucer traces a triangle on the road before collapsing its edges inward. Upgrades expand the field into a six-sided containment polygon.",
-      [
-        "Survey Probe",
-        "Wide Aperture",
-        "Four Corners",
-        "Ion Frame",
-        "Five Points",
-        "Hex Containment",
-      ],
-    ],
-  ];
-  const definitions = rows.map(
-    ([id, name, tag, price, damage, rate, range, color, desc, names]) => ({
-      id,
-      name,
-      tag,
-      price,
-      damage,
-      rate,
-      range,
-      color,
-      desc,
-      unlock: Math.round(price * 0.35),
-      rarity: price >= 1500 ? "legendary" : price >= 850 ? "epic" : "rare",
-      family: id,
+  const definitions = [
+    {
+      id: "sandcastle",
+      name: "Sandcastle",
+      tag: "BUILD / CRUMBLE",
+      price: 620,
+      damage: 38,
+      rate: 3.1,
+      range: 3.2,
+      color: "#dcc18c",
+      desc: "Raises short-lived sand walls ahead of enemies. Walls absorb contacts, briefly halt the advance, then crumble into a damaging cloud.",
+      unlock: 217,
+      rarity: "rare",
+      family: "sandcastle",
       variant: 0,
       base: "tdPlate",
       gun: "tdScout",
-      air: !["sandcastle", "bonsai"].includes(id),
+      air: false,
       passive: false,
       activeAbility: false,
-      ability: tag,
-      passiveText: "PASSIVE · " + tag,
+      ability: "BUILD / CRUMBLE",
+      passiveText: "PASSIVE \u00b7 BUILD / CRUMBLE",
       abilityLevel: 6,
       abilityWave: 12,
       cooldown: 30,
-      upgrades: names.map((name, i) => ({
-        name,
-        note:
-          i === 5
-            ? "Fully developed mechanism with stronger impacts and improved coverage."
-            : desc,
-      })),
-    }),
-  );
+      upgrades: [
+        {
+          name: "Bucket Fort",
+          note: "Raises short-lived sand walls ahead of enemies. Walls absorb contacts, briefly halt the advance, then crumble into a damaging cloud.",
+        },
+        {
+          name: "Packed Sand",
+          note: "Raises short-lived sand walls ahead of enemies. Walls absorb contacts, briefly halt the advance, then crumble into a damaging cloud.",
+        },
+        {
+          name: "Twin Ramparts",
+          note: "Raises short-lived sand walls ahead of enemies. Walls absorb contacts, briefly halt the advance, then crumble into a damaging cloud.",
+        },
+        {
+          name: "Stone Shells",
+          note: "Raises short-lived sand walls ahead of enemies. Walls absorb contacts, briefly halt the advance, then crumble into a damaging cloud.",
+        },
+        {
+          name: "High Tide Wall",
+          note: "Raises short-lived sand walls ahead of enemies. Walls absorb contacts, briefly halt the advance, then crumble into a damaging cloud.",
+        },
+        {
+          name: "Citadel of Sand",
+          note: "Fully developed mechanism with stronger impacts and improved coverage.",
+        },
+      ],
+    },
+    {
+      id: "paint-mixer",
+      name: "Paint Mixer",
+      tag: "COLOR REACTION",
+      price: 680,
+      damage: 22,
+      rate: 1.1,
+      range: 3.5,
+      color: "#d8b589",
+      desc: "Cycles red, blue and yellow paint. Combining colors creates burning orange, slowing poisonous green or armor-breaking purple. At max tier, chooses a pigment every eight seconds: enemies coated mostly in that color take 35% extra damage from the defense.",
+      unlock: 238,
+      rarity: "rare",
+      family: "paint-mixer",
+      variant: 0,
+      base: "tdPlate",
+      gun: "tdScout",
+      air: true,
+      passive: false,
+      activeAbility: false,
+      ability: "COLOR REACTION",
+      passiveText: "PASSIVE \u00b7 COLOR REACTION",
+      abilityLevel: 6,
+      abilityWave: 12,
+      cooldown: 30,
+      upgrades: [
+        {
+          name: "Paint Tin",
+          note: "Cycles red, blue and yellow paint. Combining colors creates burning orange, slowing poisonous green or armor-breaking purple. At max tier, chooses a pigment every eight seconds: enemies coated mostly in that color take 35% extra damage from the defense.",
+        },
+        {
+          name: "Pressure Hose",
+          note: "Cycles red, blue and yellow paint. Combining colors creates burning orange, slowing poisonous green or armor-breaking purple. At max tier, chooses a pigment every eight seconds: enemies coated mostly in that color take 35% extra damage from the defense.",
+        },
+        {
+          name: "Primary Colors",
+          note: "Cycles red, blue and yellow paint. Combining colors creates burning orange, slowing poisonous green or armor-breaking purple. At max tier, chooses a pigment every eight seconds: enemies coated mostly in that color take 35% extra damage from the defense.",
+        },
+        {
+          name: "Reactive Pigment",
+          note: "Cycles red, blue and yellow paint. Combining colors creates burning orange, slowing poisonous green or armor-breaking purple. At max tier, chooses a pigment every eight seconds: enemies coated mostly in that color take 35% extra damage from the defense.",
+        },
+        {
+          name: "Twin Nozzles",
+          note: "Cycles red, blue and yellow paint. Combining colors creates burning orange, slowing poisonous green or armor-breaking purple. At max tier, chooses a pigment every eight seconds: enemies coated mostly in that color take 35% extra damage from the defense.",
+        },
+        {
+          name: "Chosen Pigment",
+          note: "Fully developed mechanism with stronger impacts and improved coverage.",
+        },
+      ],
+    },
+    {
+      id: "photocopier",
+      name: "Photocopier",
+      tag: "SCAN / PRINT",
+      price: 1300,
+      damage: 45,
+      rate: 1.8,
+      range: 3.8,
+      color: "#b4c9c4",
+      desc: "Scans enemies with a narrow light bar. Every fourth scan prints a fragile paper decoy that runs from the base against the enemy flow. At maximum level it can copy bosses, with heavily reduced health and damage.",
+      unlock: 455,
+      rarity: "epic",
+      family: "photocopier",
+      variant: 0,
+      base: "tdPlate",
+      gun: "tdScout",
+      air: true,
+      passive: false,
+      activeAbility: false,
+      ability: "SCAN / PRINT",
+      passiveText: "PASSIVE \u00b7 SCAN / PRINT",
+      abilityLevel: 6,
+      abilityWave: 12,
+      cooldown: 30,
+      upgrades: [
+        {
+          name: "Office Copier",
+          note: "Scans enemies with a narrow light bar. Every fourth scan prints a fragile paper decoy that runs from the base against the enemy flow. At maximum level it can copy bosses, with heavily reduced health and damage.",
+        },
+        {
+          name: "Fresh Toner",
+          note: "Scans enemies with a narrow light bar. Every fourth scan prints a fragile paper decoy that runs from the base against the enemy flow. At maximum level it can copy bosses, with heavily reduced health and damage.",
+        },
+        {
+          name: "Fast Scanner",
+          note: "Scans enemies with a narrow light bar. Every fourth scan prints a fragile paper decoy that runs from the base against the enemy flow. At maximum level it can copy bosses, with heavily reduced health and damage.",
+        },
+        {
+          name: "Duplex Tray",
+          note: "Scans enemies with a narrow light bar. Every fourth scan prints a fragile paper decoy that runs from the base against the enemy flow. At maximum level it can copy bosses, with heavily reduced health and damage.",
+        },
+        {
+          name: "Heavy Cardstock",
+          note: "Scans enemies with a narrow light bar. Every fourth scan prints a fragile paper decoy that runs from the base against the enemy flow. At maximum level it can copy bosses, with heavily reduced health and damage.",
+        },
+        {
+          name: "Boss Edition",
+          note: "Fully developed mechanism with stronger impacts and improved coverage.",
+        },
+      ],
+    },
+  ];
   const ids = definitions.map((d) => d.id);
   function segment(p, a, b) {
     let dx = b.x - a.x,
@@ -285,18 +214,7 @@
     };
   }
   function install(Game, api) {
-    const { dist, position } = api,
-      originalHit = Game.prototype.hit;
-    Game.prototype.hit = function (e, ...args) {
-      const alive = e && !e.dead,
-        result = originalHit.call(this, e, ...args);
-      if (alive && e.dead)
-        for (const t of this.towers)
-          if (t.kind === "bonewright" && dist(t, e) < this.stats(t).range) {
-            t.boneCharge = Math.min(8, (t.boneCharge || 0) + 1);
-          }
-      return result;
-    };
+    const { dist, position } = api;
     Object.assign(Game.prototype, {
       clearCollection(t) {
         t.collectionCasts = [];
@@ -340,21 +258,7 @@
               ...extra,
             });
         };
-        if (type === "pufferfish") {
-          const n = t.level >= 6 ? 16 : t.level >= 3 ? 12 : 8;
-          for (let i = 0; i < n; i++) {
-            const a = t.angle + (i * TAU) / n;
-            add("quill", {
-              start: this.time + 0.3,
-              at: this.time + 1,
-              until: this.time + 1,
-              x: t.x + Math.cos(a) * s.range,
-              y: t.y + Math.sin(a) * s.range,
-              px: t.x,
-              py: t.y,
-            });
-          }
-        } else if (type === "sandcastle") {
+        if (type === "sandcastle") {
           if (t.collectionCasts.filter((q) => q.type === "wall").length < 2)
             add("wall", {
               at: this.time + 0.6,
@@ -362,47 +266,6 @@
               contacts: 0,
               damage: s.damage * 2,
             });
-        } else if (type === "kite-keeper") {
-          if (!t.collectionCasts.some((q) => q.type === "kite"))
-            for (let i = 0; i < (t.level >= 6 ? 2 : 1); i++)
-              add("kite", {
-                angle: t.angle + i * 0.8,
-                r: s.range * 0.92,
-                at: this.time,
-                until: this.time + 2.5,
-                damage: s.damage * 0.6,
-                hits: [],
-              });
-        } else if (type === "juggler") {
-          for (let i = 0; i < 3; i++)
-            add("club", {
-              start: this.time + i * 0.1,
-              at: this.time + 0.5 + i * 0.1,
-              until: this.time + 1.3 + i * 0.1,
-              angle: (i * TAU) / 3,
-              px: t.x,
-              py: t.y,
-              damage: s.damage * 0.65,
-            });
-        } else if (type === "bonsai") {
-          for (let i = 0; i < 3; i++) {
-            const p = position(
-              this.arena,
-              e.lane,
-              clamp(
-                e.progress + (i - 1) * 35 + this.enemyVelocity(e) * 0.7,
-                0,
-                this.arena.paths[e.lane].total,
-              ),
-            );
-            add("root", {
-              x: p.x,
-              y: p.y,
-              at: this.time + 0.45 + i * 0.18,
-              until: this.time + 1.5 + i * 0.18,
-              r: 34 + t.level * 2,
-            });
-          }
         } else if (type === "paint-mixer")
           add("paint", {
             target: e.id,
@@ -410,32 +273,7 @@
             at: this.time + 0.3,
             until: this.time + 0.65,
           });
-        else if (type === "bonewright") {
-          add("bone", {
-            target: e.id,
-            at: this.time + 0.4,
-            until: this.time + 0.7,
-          });
-          if ((t.boneCharge || 0) >= 4 && !(t.boneFistUntil > this.time)) {
-            t.boneCharge -= 4;
-            t.boneFistUntil = this.time + 12;
-            t.boneFistAt = this.time;
-          }
-        } else if (type === "scarecrow") {
-          add("crow", {
-            at: this.time + 0.6,
-            until: this.time + 1,
-            px: t.x,
-            py: t.y,
-            damage: s.damage * 1.6,
-          });
-          if (serial % 4 === 0)
-            add("fear", {
-              at: this.time + 0.2,
-              until: this.time + 0.8,
-              r: s.range * 0.75,
-            });
-        } else if (type === "photocopier") {
+        else if (type === "photocopier") {
           add("scan", {
             target: e.id,
             at: this.time + 0.45,
@@ -455,46 +293,56 @@
             const d = this.devices.at(-1);
             if (d) {
               d.paperCopy = true;
-              d.copyKind = e.kind === "boss" ? "armored" : e.kind;
-              d.hp = d.maxHp = 3 + t.level;
+              d.copyBoss = t.level >= 6 && e.kind === "boss";
+              d.copyKind =
+                e.kind === "boss" ? (d.copyBoss ? "boss" : "armored") : e.kind;
+              d.copyBossType = e.bossType || 0;
+              d.copyName = e.name || "Paper Copy";
+              if (d.copyBoss) {
+                d.damage = Math.min(s.damage * 2, e.maxHp * 0.005);
+                d.hp = d.maxHp = Math.min(
+                  60,
+                  Math.max(15, Math.round(e.maxHp * 0.015)),
+                );
+                d.range = C * 2.4;
+                d.splash = C * 0.9;
+                d.rate = 1.5;
+                d.speed = -30;
+                d.until = this.time + 25;
+              }
+              if (!d.copyBoss) d.hp = d.maxHp = 3 + t.level;
               d.speed *= 1.2;
             }
           }
-        } else if (type === "survey-saucer")
-          add("polygon", {
-            at: this.time + 1.2,
-            until: this.time + 1.8,
-            sides: t.level >= 6 ? 6 : t.level >= 5 ? 5 : t.level >= 3 ? 4 : 3,
-            r: 55 + t.level * 8,
-            damage: s.damage * 2.6,
-          });
+        }
+      },
+      choosePaintColor(t) {
+        if (!(t.level >= 6)) return;
+        t.chosenPaint = (t.chosenPaint ?? -1) + 1;
+        t.chosenPaint %= 3;
+        t.paintChooseAt = this.time;
+        t.paintChooseNext = this.time + 8;
       },
       updateCollection(t, dt) {
         const s = this.stats(t),
           stopped = t.stunUntil > this.time || t.disabledUntil > this.time;
         t.collectionCasts ??= [];
-        if (
-          t.kind === "bonewright" &&
-          t.boneFistUntil > this.time &&
-          !stopped &&
-          this.time >= (t.boneFistAt || 0)
-        ) {
-          t.boneFistAt = this.time + 1.3;
-          const e = this.targets(t, s)[0];
-          if (e)
-            t.collectionCasts.push({
-              type: "fist",
-              x: e.x,
-              y: e.y,
-              fromX: t.x,
-              fromY: t.y,
-              start: this.time,
-              at: this.time + 0.4,
-              until: this.time + 0.9,
-              r: 45,
-              damage: s.damage * 2.5,
-              hitIds: [],
-            });
+        if (t.kind === "paint-mixer" && t.level >= 6 && !stopped) {
+          if (!(t.paintChooseNext > this.time)) this.choosePaintColor(t);
+          for (const e of this.enemies)
+            if (
+              !e.dead &&
+              e.paintCoatUntil > this.time &&
+              e.paintCoats?.[t.chosenPaint] > 0 &&
+              e.paintCoats[t.chosenPaint] === Math.max(...e.paintCoats) &&
+              dist(t, e) < s.range
+            ) {
+              e.paintVulnerableColor = t.chosenPaint;
+              e.paintVulnerableUntil = Math.max(
+                e.paintVulnerableUntil || 0,
+                this.time + 0.4,
+              );
+            }
         }
         for (const q of t.collectionCasts) {
           if (this.time < q.start || stopped) continue;
@@ -582,6 +430,25 @@
                     e.fearReady = this.time + 6;
                   }
                   continue;
+                }
+                if (q.type === "paint") {
+                  if (!(e.paintCoatUntil > this.time)) e.paintCoats = [0, 0, 0];
+                  e.paintCoats ??= [0, 0, 0];
+                  e.paintCoats[q.color] = Math.min(
+                    20,
+                    e.paintCoats[q.color] + 1,
+                  );
+                  e.paintCoatUntil = this.time + 8;
+                  const dominant = Math.max(...e.paintCoats);
+                  if (
+                    t.level >= 6 &&
+                    e.paintCoats[t.chosenPaint] === dominant &&
+                    e.paintCoats[t.chosenPaint] > 0
+                  ) {
+                    e.paintVulnerableUntil = this.time + 5;
+                    e.paintVulnerableColor = t.chosenPaint;
+                    e.paintVulnerableAt = this.time;
+                  }
                 }
                 this.hit(
                   e,

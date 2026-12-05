@@ -52,30 +52,19 @@ function site(g, id = 0) {
         !water(g.arena, c, r) &&
         !highGround(g.arena, c, r)
       )
-        return { c, r, owner: id };
+        return { ...g.railDock(c, r), owner: id };
   throw Error("No tunnel site");
 }
-test("ten new towers have distinct six-stage upgrade sets and no Shellback or commander dependencies", () => {
-  assert.equal(Collection.ids.length, 10);
-  assert.equal(new Set(Collection.ids).size, 10);
-  assert.equal(TOWERS.length, 42);
+test("retained Collection towers have distinct six-stage upgrade sets and no Shellback or commander dependencies", () => {
+  assert.equal(Collection.ids.length, 3);
+  assert.equal(new Set(Collection.ids).size, 3);
+  assert.equal(TOWERS.length, 40);
   assert.equal(DEF.shellback, undefined);
   for (const d of Collection.definitions) {
     assert.equal(d.upgrades.length, 6);
     assert.equal(new Set(d.upgrades.map((u) => u.name)).size, 6);
     assert.ok(DEF[d.id].hiddenLevel);
   }
-});
-test("Pufferfish quills inflate before travel, hit swept contacts once and apply venom", () => {
-  const { g, t } = preview("pufferfish"),
-    e = foe(g);
-  g.fire(t);
-  assert.equal(t.collectionCasts.length, 16);
-  tick(g, t, 0.2);
-  assert.equal(e.hp, e.maxHp);
-  tick(g, t, 1);
-  assert.ok(e.hp < e.maxHp);
-  assert.ok(e.poison > 0 && e.poisonUntil > g.time);
 });
 test("Sandcastle raises a contact wall with brief stagger, then crumbles without permanent path blocking", () => {
   const { g, t } = preview("sandcastle"),
@@ -90,42 +79,6 @@ test("Sandcastle raises a contact wall with brief stagger, then crumbles without
   assert.ok(e.hp < e.maxHp);
   tick(g, t, 1);
   assert.equal(t.collectionCasts.length, 0);
-});
-test("Kite Keeper uses finite rope segments and maximum tier deploys a crossing pair", () => {
-  const { g, t } = preview("kite-keeper"),
-    e = foe(g);
-  Object.assign(e, { x: t.x + 50, y: t.y });
-  g.fire(t);
-  assert.equal(t.collectionCasts.length, 2);
-  tick(g, t, 2.6);
-  assert.ok(e.hp < e.maxHp);
-  assert.equal(t.collectionCasts.length, 0);
-});
-test("Juggler sends three timed returning clubs with a second hit only at upgraded tiers", () => {
-  for (const level of [1, 4]) {
-    const { g, t } = preview("juggler", level),
-      e = foe(g);
-    g.fire(t);
-    assert.equal(t.collectionCasts.length, 3);
-    tick(g, t, 0.2);
-    assert.equal(e.hp, e.maxHp);
-    tick(g, t, 1.5);
-    assert.ok(e.hp < e.maxHp);
-    assert.equal(t.collectionCasts.length, 0);
-  }
-});
-test("Bonsai roots use three staggered physical impact points and add slow and armor cracking", () => {
-  const { g, t } = preview("bonsai"),
-    e = foe(g);
-  e.armor = 0.2;
-  g.fire(t);
-  const casts = t.collectionCasts;
-  assert.equal(casts.length, 3);
-  assert.ok(casts[0].at < casts[1].at && casts[1].at < casts[2].at);
-  tick(g, t, 1);
-  assert.ok(e.hp < e.maxHp);
-  assert.ok(e.slow < 1);
-  assert.ok(e.armor < 0.2);
 });
 test("Paint Mixer combinations produce armor break, burning and green poison with slow", () => {
   for (const [previous, current] of [
@@ -147,36 +100,6 @@ test("Paint Mixer combinations produce armor break, burning and green poison wit
     else assert.ok(e.poison > 0 && e.slow < 1);
   }
 });
-test("Bonewright consumes nearby defeat fragments to assemble a temporary attacking fist", () => {
-  const { g, t } = preview("bonewright");
-  for (let i = 0; i < 4; i++) {
-    const e = foe(g);
-    e.hp = 1;
-    g.hit(e, 10, 0, true);
-  }
-  assert.equal(t.boneCharge, 4);
-  const e = foe(g);
-  g.fire(t);
-  assert.equal(t.boneCharge, 0);
-  assert.ok(t.boneFistUntil > g.time);
-  tick(g, t, 0.6);
-  assert.ok(e.hp < e.maxHp);
-  assert.ok(t.collectionCasts.some((q) => q.type === "fist"));
-});
-test("Scarecrow fourth attack has bounded fear rather than repeated permanent stun", () => {
-  const { g, t } = preview("scarecrow"),
-    e = foe(g);
-  t.collectionSerial = 3;
-  g.fire(t);
-  tick(g, t, 0.3);
-  assert.ok(e.stunUntil > g.time);
-  const until = e.stunUntil;
-  t.collectionSerial = 3;
-  g.fire(t);
-  tick(g, t, 0.3);
-  assert.equal(e.stunUntil, until);
-  assert.ok(e.fearReady > g.time);
-});
 test("Photocopier prints at most two fragile paper copies from the base with capped HP", () => {
   const { g, t } = preview("photocopier");
   foe(g);
@@ -193,19 +116,6 @@ test("Photocopier prints at most two fragile paper copies from the base with cap
   }
   tick(g, t, 0.6);
   assert.ok(g.enemies[0].hp < g.enemies[0].maxHp);
-});
-test("Survey Saucer traces its polygon before collapse, respecting corners and finite range", () => {
-  const { g, t } = preview("survey-saucer"),
-    e = foe(g),
-    far = foe(g);
-  Object.assign(far, { x: e.x + 150, y: e.y + 150 });
-  g.fire(t);
-  assert.equal(t.collectionCasts[0].sides, 6);
-  tick(g, t, 1);
-  assert.equal(e.hp, e.maxHp);
-  tick(g, t, 0.3);
-  assert.ok(e.hp < e.maxHp);
-  assert.equal(far.hp, far.maxHp);
 });
 test("Rail level four tunnel is once per tower, cancelled placement is free, and saved entrances persist between waves", () => {
   const g = new Game({
@@ -232,7 +142,14 @@ test("Rail level four tunnel is once per tower, cancelled placement is free, and
   assert.equal(g.ability(0, t).ok, true);
   Object.assign(g.railOrderFor(0), site(g));
   g.rotateRailTunnel(0);
-  assert.equal(g.railOrderFor(0).direction, 1);
+  assert.equal(
+    g.railWallFacing(
+      g.railOrderFor(0).c,
+      g.railOrderFor(0).r,
+      g.railOrderFor(0).direction,
+    ),
+    true,
+  );
   assert.equal(g.confirmRailTunnel(0).ok, true);
   assert.equal(t.railTunnelUsed, true);
   assert.equal(g.railTunnels.length, 1);

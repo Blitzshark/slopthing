@@ -11,8 +11,7 @@ const {
     threatHealth,
   } = require("../public/core.js"),
   { TowerPreview } = require("../public/almanac.js"),
-  Workshop = require("../public/workshop.js"),
-  Commander = require("../public/commander.js");
+  Workshop = require("../public/workshop.js");
 function setup(kind, level = 6) {
   const p = new TowerPreview(kind);
   p.setLevel(Math.min(level, kind === "mirror" ? 3 : 6));
@@ -120,26 +119,12 @@ test("each owner has exactly one network driver, and hot relinking does not repe
   assert.equal(g.mirrorVisualPath(t, b), null);
   assert.equal(b.idle, true);
 });
-test("Shellback bites after windup and its unlocked roll makes physical contacts without pushing enemies backward", () => {
-  const { g, t } = setup("shellback", 3),
-    e = foe(g);
-  e.x = t.x + 50;
-  e.y = t.y;
-  const hp = e.hp;
-  g.fire(t);
-  tick(g, t, 0.15);
-  assert.equal(e.hp, hp);
-  tick(g, t, 0.1);
-  assert.ok(e.hp < hp);
-  t.workshopSerial = 5;
-  g.fire(t);
-  assert.ok(t.shellRoll);
-  const progress = e.progress,
-    roll = t.shellRoll;
-  tick(g, t, 1.8);
-  assert.ok(roll.hitIds.includes(e.id));
-  assert.equal(e.progress, progress);
-  assert.equal(t.shellRoll, null);
+test("Shellback is retired and its loadout alias resolves to Pressure Chef", () => {
+  assert.equal(DEF.shellback, undefined);
+  assert.equal(
+    require("../public/core.js").resolveTower("shellback"),
+    "pressure-chef",
+  );
 });
 test("Pressure Chef attaches a visible delayed charge, keeps its last location if the carrier dies, and damages nearby targets", () => {
   const { g, t } = setup("pressure-chef"),
@@ -164,12 +149,13 @@ test("Rail Marshal warns before each physical crossing and max-tier Express can 
   g.fire(t);
   const q = t.railCasts[0];
   assert.ok(q.express);
-  tick(g, t, 0.7);
+  tick(g, t, 0.3);
   assert.equal(e.hp, e.maxHp);
   tick(g, t, 2);
   assert.equal(q.hitIds[0].length, 1);
   assert.equal(q.hitIds[1].length, 1);
-  assert.ok(Math.abs(e.maxHp - e.hp - q.damage * 2) < 1e-5);
+  assert.equal(q.hitIds[2].length, 1);
+  assert.ok(Math.abs(e.maxHp - e.hp - q.damage * 3) < 1e-5);
   tick(g, t, 1);
   assert.equal(t.railCasts.length, 0);
 });
@@ -269,23 +255,15 @@ test("campaign is absent and retired campaign saves do not reintroduce objective
   saved.data.campaign = { id: "last-signal" };
   assert.equal(Game.restore(saved), null);
 });
-test("commander selects useful calls and all thirteen spoken lines ship as offline Ogg clips", () => {
-  assert.equal(Object.keys(Commander.lines).length, 13);
-  const g = new Game();
-  g.queue = ["boss"];
-  assert.equal(Commander.select({ type: "wave" }, g).id, "boss");
-  assert.equal(Commander.select({ type: "leak" }, g).id, "damage");
-  g.mode = "endurance";
-  g.wave = 20;
-  assert.equal(Commander.select({ type: "wave" }, g).id, "endless");
-  const manifest = require("../public/assets/manifest.json");
-  for (const id of Object.keys(Commander.lines)) {
-    const url = manifest.sounds["commander_" + id];
-    assert.ok(url);
-    const data = fs.readFileSync(
-      require("node:path").join(__dirname, "../public", url),
-    );
-    assert.equal(data.subarray(0, 4).toString(), "OggS");
-    assert.ok(data.length > 8000);
-  }
+test("Commander UI, scripts and voice assets are removed", () => {
+  const html = fs.readFileSync(
+    require("node:path").join(__dirname, "../public/index.html"),
+    "utf8",
+  );
+  assert.doesNotMatch(html, /commander/i);
+  assert.ok(
+    !Object.keys(require("../public/assets/manifest.json").sounds).some((k) =>
+      k.startsWith("commander_"),
+    ),
+  );
 });

@@ -689,11 +689,6 @@
     g.translate(x, y);
     const scale = size / 40;
     g.scale(scale, scale);
-    if (kind === "shellback") {
-      root.GridWorkshopArt.tower(g, d, level, angle, time, state || {});
-      g.restore();
-      return;
-    }
     g.fillStyle = "#071e2938";
     g.beginPath();
     g.ellipse(1, 6, 23, 15, 0, 0, TAU);
@@ -1638,6 +1633,7 @@
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            root.GridCollection.ids.includes(t.kind) ||
             root.GridWorkshop.ids.includes(t.kind) ||
             root.GridCurios.ids.includes(t.kind) ||
             root.GridOddities.ids.includes(t.kind) ||
@@ -1664,6 +1660,7 @@
         if (!cached) {
           const canvas = document.createElement("canvas");
           const extent =
+            root.GridCollection.ids.includes(t.kind) ||
             root.GridRelics.ids.includes(t.kind) ||
             root.GridWorkshop.ids.includes(t.kind)
               ? 160
@@ -2699,13 +2696,13 @@
             const a = points[i],
               z = points[i + 1],
               hot = i > 0,
-              color = hot ? "#ff684a" : "#a8edff",
+              color = hot ? "#e8bc76" : "#a8edff",
               width = hot ? 5 : 3;
             g.beginPath();
             g.moveTo(a.x, a.y);
             g.lineTo(z.x, z.y);
             if (!low) {
-              g.strokeStyle = hot ? "#fa51352b" : "#a7e8ff25";
+              g.strokeStyle = hot ? "#e8bc7618" : "#a7e8ff18";
               g.lineWidth = width * 3.5;
               g.stroke();
             }
@@ -3226,6 +3223,26 @@
             g.beginPath();
             g.arc(0, 0, 3, 0, TAU);
             g.fill();
+          } else if (p.paperCopy) {
+            g.save();
+            g.filter = "grayscale(1) brightness(1.65)";
+            root.GridEnemyArt.body(
+              g,
+              {
+                kind: p.copyKind || "crawler",
+                progress: p.progress,
+                look: { scale: 0.75, accent: "#dddcca" },
+              },
+              ENEMIES[p.copyKind] || ENEMIES.crawler,
+              p.angle,
+              p.turretAngle ?? p.angle,
+              game.time,
+              false,
+            );
+            g.restore();
+            g.strokeStyle = "#d8e6cf";
+            g.lineWidth = 1;
+            g.strokeRect(-13, -17, 26, 34);
           } else if (p.vehicle === "royal-guard") {
             root.GridRelicArt.guard(
               g,
@@ -3527,6 +3544,7 @@
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
+          root.GridCollectionArt.draw(g, game, low);
           root.GridRelicArt.draw(g, game, low);
           root.GridWorkshopArt.draw(g, game, low);
         },

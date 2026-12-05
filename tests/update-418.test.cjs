@@ -277,8 +277,8 @@ test("Mirror visits every connected mirror and returns from a distant tail to re
   assert.ok(relayIds.every((id) => rerouted.nodes.includes(id)));
   const end = g.towers.find((q) => q.id === rerouted.nodes.at(-1)) || t;
   assert.ok(Math.hypot(end.x - e.x, end.y - e.y) < g.stats(t).range);
-  assert.equal(g.stats({ kind: "mirror", level: 1 }).damage, 22);
-  assert.equal(g.stats({ kind: "mirror", level: 2 }).damage, 30);
+  assert.equal(g.stats({ kind: "mirror", level: 1 }).damage, 16);
+  assert.equal(g.stats({ kind: "mirror", level: 2 }).damage, 10);
 });
 test("Boxer barrage lasts about two seconds with lower per-punch damage, and Reaper hands persist through their fade", () => {
   const p = new TowerPreview("boxer"),
@@ -350,7 +350,7 @@ test("branched mirror placements form a unique chain and never double-count dama
   assert.equal(new Set(route.nodes).size, route.nodes.length);
   for (const m of g.towers.slice(1)) assert.ok(route.nodes.includes(m.id));
   g.fire(t);
-  assert.equal(t.mirrorBeam.damage, 160 * 5);
+  assert.equal(t.mirrorBeam.damage, 30 * (1 + 0.35 * 4));
   const restored = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.ok(restored);
   assert.deepEqual(restored.towers[0].mirrorBeam.nodes, t.mirrorBeam.nodes);

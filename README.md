@@ -1,6 +1,6 @@
 # Grid Defense — offline tower defense
 
-Build a defense alone or together on one keyboard. Assemble five-slot loadouts from 29 towers, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
+Build a defense alone or together on one keyboard. Assemble five-slot loadouts from 42 towers, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
 
 ## Play from a website with automatic updates
 
@@ -42,7 +42,7 @@ Subsequent updates to `main` publish automatically. Reload the game after deploy
 
 **Game speed:** use the **1× / 2× / 3×** buttons at the bottom left or **[ / ]** to slow down or speed up the simulation. Combat, enemy movement, waves, income timing and cooldowns accelerate together through the same fixed simulation steps. Builder movement, camera smoothing and sell-hold timing stay on real time. Pausing or changing tabs suspends the simulation at every speed. The selected speed is saved with the defense and remembered for new games.
 
-**Unlock every tower:** click **UNLOCK ALL TOWERS** in the lobby or press **U**. It unlocks all 29 base tower types for both local players, keeps the current five-slot loadouts, and saves the unlocks.
+**Unlock every tower:** click **UNLOCK ALL TOWERS** in the lobby or press **U**. It unlocks all 42 base tower types for both local players, keeps the current five-slot loadouts, and saves the unlocks.
 
 Both builders move independently. Shared view follows both players. Enable **Split Screen** in the lobby or Settings, or press **V**, for two side-by-side cameras. Each camera follows its own builder at a steady zoom, with that player's loadout, upgrades and abilities on their side. The simulation, base and waves remain shared. **Tab** shows a full-map overview in each pane; releasing it returns to the player. The split-screen preference is remembered, and solo always uses one camera. Leaving the window pauses the game; returning resumes without a popup.
 
@@ -68,7 +68,7 @@ The armory also serves as the **almanac**. Select a card with the mouse or brows
 
 **Reaper** sweeps a scythe through a short cone. Its mastery damage is **35% lower** than the earlier version, and its own max-level kills still restore one missing base HP. The new **Grave Rift** ultimate replaces the life-thread cut. A broad, layered scythe cut ruptures the road into an oozing black scar across five road cells. Reaper has a layered hood and robe, an inset skull with glowing eye sockets, bone shoulder armor and a hooked scythe. Its 1.15-second ritual windup draws wisps inward and charges the blade before a layered crescent strikes; cracks open after the impact, with rising fragments and grasping hands. For nine seconds, the chasm deals damage and animated undead hands grasp nearby ground enemies. Hands lift normal enemies above the road, hold them while they struggle, then pull them under; minibosses and bosses withstand the full pull and instead take reduced health damage. Each rift holds at most five enemies at once, with a short immunity preventing repeated grabs. Up to twelve rifts can exist. Reap windups, road scars and individual hand animations survive saved games.
 
-**Mirror** costs **$40** to place and is limited to **10 per player**, counting cannons and relay panels together. It has three stages: **Light Cannon** fires small traveling pulses; **Long Exposure** ($60 upgrade) fires a sustained beam that slows enemies to 65% movement speed, with an animated ring above their head, and detects hidden enemies; **Reflect** ($140 upgrade) unlocks large relay-mirror placements. This is an automatic passive with no ability button. All stages can target aircraft. Bosses retain at least 75% speed.
+**Mirror** costs **$40** to place and is limited to **5 per player**, counting cannons and relay panels together. It has three stages: **Light Cannon** fires small traveling pulses; **Long Exposure** ($60 upgrade) fires a sustained beam that slows enemies to 65% movement speed, with an animated ring above their head, and detects hidden enemies; **Reflect** ($140 upgrade) unlocks large relay-mirror placements. This is an automatic passive with no ability button. All stages can target aircraft. Bosses retain at least 75% speed.
 
 New placements become relay panels while that player owns a stage-3 cannon. The cannon routes its light through nearby same-player panels, with a six-tile maximum between mirrors. After the first reflection, the beam turns red. Every relay adds **100% of the cannon's beam damage** and **0.34 seconds of warmup** before the first enemy hit. The end mirror must have an enemy within the cannon's firing range. Relays cannot fire on their own; unreachable, disabled or other-player mirrors do not add damage. Selling or disabling an active relay breaks the chain. Selling the last Reflect cannon allows normal cannon placement again. The almanac adds three demonstration relays at stage 3, preserves the existing fight when changing stages, and caps upgrades at stage 3.
 
@@ -139,7 +139,7 @@ The inspector keeps upgrade, targeting and sell actions in a fixed footer. Descr
 
 Shared co-op wallets earn **10% more cash** than the combined separate wallets. The bonus covers kills, wave cash and tower income; starting funds, armory coins and sell refunds do not receive it. Either player can upgrade a teammate's tower using their own wallet or the shared pool. Selling remains restricted to the owner.
 
-Mirror's base pulse deals **22 damage**, between Scout levels 2 and 3. Its sustained beams now deal **30 per 0.1-second tick** at stage 2 and **160 per tick** at stage 3. Each reflection adds **100% base beam damage**, with the same 0.34-second travel delay. Relay surfaces automatically align their reflection angle as targets move.
+Mirror's base pulse deals **16 damage**. Stage 2 deals **10 per 0.18-second tick**; stage 3 deals **30 per tick**, plus **35% base damage per reflector** (at most four relays). The beam is steady cyan/amber. Excess mirrors in older saves are refunded once, preserving up to five per owner.
 
 Military Base's airstrike uses a **first-person missile camera** in matches and the almanac. Steer with WASD (P1) or arrows (P2); solo and almanac accept either set. **E (P1) or Enter (P2)** boosts descent and steering; F / Slash detonates. Forward double taps only steer. The unboosted flight lasts nine real seconds regardless of game speed. In co-op, missile flight temporarily splits the screen so the other player keeps building; the original view returns after impact.
 
@@ -147,18 +147,15 @@ Open base upgrades with **B (P1)** or **N (P2)**, or the Base button on that pla
 
 A boss reaching the base now deals **60 damage**, reduced to 48 with Reinforcement. Ordinary enemy leak damage is unchanged before armor.
 
-
 ## Version 4.16 specialists
 
 **Corsair has been removed.** Its saved unlocks and placed towers migrate to Flamethrower.
-
 
 **Boxer (Rare)** costs $210. Close-range punches alternate gloves, connect after a brief windup and deal variable damage (9–23 at base level). Every five seconds it launches a roughly two-second barrage of weaker punches: 18 at base and 22 from level 5, each dealing 18% of normal punch damage. Boxer uses a rotating mechanical chassis with telescoping glove pistons; its flurries show detached fists and speed streaks. Contact sparks follow actual hits; a target can move out of reach before contact. Boxer has no active ability, cannot hit aircraft, and scales more conservatively than heavy melee towers.
 
 **Echo Forge has been removed.** Existing unlocks, loadouts and placed copies migrate to Tesla without losing saved defenses.
 
 Boxer has six named upgrade stages, free almanac demonstrations and persistent unlocks. Independent drone patrols, punches and temporary copies are included in saved defenses. Existing saves and loadouts remain compatible.
-
 
 ## Version 4.17 combat and effects
 
@@ -167,7 +164,6 @@ Mirror's sustained laser immediately moves to another eligible target after a ki
 Tesla's **Discharge** unlocks at level 5 / wave 8. It deals 22 times its shot damage to visible enemies within 125% of normal range, including aircraft, then shuts down for ten simulation seconds with rising smoke. Its live cooldown is 55 seconds. The shutdown also applies in the almanac. Scout has no active ability; its mastery troop passive remains.
 
 Reaper's body stays upright. Red wisps gather during its charge before a curved scythe cut ruptures the road; shaded hands with articulated fingers, palms, nails and forearms lift and pull enemies under. Corsair uses cleaner sword and trident trails, continuous water jets and red tapered Kraken tentacles with rows of suction cups. The Kraken rises high, slams the road, leaves cracks and flattens enemies caught outside its grabs. Scout's front barrels swivel independently toward their targets, and Cannon's barrage rotates the barrel through sequential shots.
-
 
 ## Version 4.18 terrain and temporary copies
 
@@ -179,7 +175,6 @@ Tesla Discharge leaves black silhouettes surrounded by shaking electrical arcs. 
 
 Drone missions now record their actual departure and return positions. Aircraft fly back to the landing deck, remain there while rearming, then ease out into home patrol. The almanac camera follows the aircraft rather than snapping between its destination and base; Left / Right switches the aircraft being watched. Mirror's base pulse is **22 damage**, its level-2 beam deals **30 damage per 0.1-second tick**, and its level-3 beam remains **160 per tick** before reflections. The beam visits every connected mirror, including other cannons. In a branched layout it can return through a junction; each unique mirror adds damage only once. The final mirror must have a target within range. New connected mirrors extend an existing beam with a fresh travel delay. Disconnected mirrors outside the six-cell link distance cannot grant extra damage.
 
-
 ## Version 4.19 Hydra and sustained beams
 
 **Hydra (Mythic)** costs **$950**, with a 420-coin permanent unlock. Its three independently animated heads breathe fire and poison in sustained bursts. Breathing lasts 2.4 seconds (three seconds from level 4), followed by 3.2 seconds of recovery (2.6 from level 5). Fire burns and venom poisons targets after the breath ends. Hidden detection unlocks at level 3; all levels can target aircraft.
@@ -190,23 +185,21 @@ Mirror hides its laser whenever the end of the chain has no valid target, then r
 
 **Warden is now named Military Base.** Its persistent ID is unchanged for old saves. Missile boost immediately triples descent speed without adding fuel or resetting altitude; repeated boost presses do not extend the flight. The unboosted flight still lasts nine real seconds at every game speed. Boxer remains upright at every target angle. Tesla Discharge uses black enemy silhouettes and surrounding electricity, without skeleton overlays.
 
-
 ## Version 4.20 new tower mechanics
 
 Five new towers have six upgrade stages, permanent armory unlocks, keyboard-operated almanac tests, split-screen inspectors and saved combat state. The **Unlock All Towers** button includes all 29 towers. Mimic can temporarily copy any of the five, including their passives and automatic abilities.
 
-| Tower | Price / unlock | Mechanic | Later upgrades |
-| --- | --- | --- | --- |
-| Pinball (Rare) | $360 / 140 coins | A steel ball physically travels between enemies, gaining speed and 25% damage at each contact. Three contacts initially; never hits the same enemy twice per ball. | Hidden detection and automatic Multiball at level 3. Seven contacts and Multiball every third launch at level 6. No active ability. |
-| Stitchwitch (Epic) | $440 / 190 coins | A sewing machine lays temporary tripwires across the road. Each crossing deals damage and briefly slows the enemy, once per stitch. | Hidden detection at level 2; six stitches from level 3, eight at mastery. **Seam Ripper**, level 5 / wave 8, unzips the existing network into heavy cuts with a two-hit cap per enemy. Cooldown 38 seconds. Ground only. |
-| Puppeteer (Mythic) | $780 / 310 coins | Suspends an enemy on strings and makes it attack nearby enemies for 3.5 seconds. Controlled enemies pause their advance and cannot be targeted by regular friendly towers. | Hidden detection at level 3, two puppets from level 4 and faster needles from level 5. **Curtain Call**, level 6 / wave 12, controls three enemies for six seconds. Cooldown 55 seconds. Bosses/minibosses take direct damage instead of being controlled. |
-| Bubbleworks (Epic) | $510 / 210 coins | Encloses enemies in bubbles, carries them backward along their route and bursts against nearby enemies. Recently popped enemies have three seconds of lift immunity. | Hidden detection at level 3, two bubbles from level 4, three at mastery. **Foam Party**, level 5 / wave 8, releases up to six staggered oversized bubbles. Cooldown 42 seconds. Elites resist lifting. |
-| Wrecking Ball (Legendary) | $680 / 270 coins | A crane swings a chained steel ball. Its actual swept movement determines contact; each enemy can be hit once per swing. | Idle momentum from level 3 adds up to 70% opening damage. Hidden detection at level 4. **Demolition Sweep**, level 6 / wave 12, makes a complete circle and knocks ordinary enemies back. Cooldown 48 seconds. Ground only. |
+| Tower                     | Price / unlock   | Mechanic                                                                                                                                                                   | Later upgrades                                                                                                                                                                                                                                             |
+| ------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pinball (Rare)            | $360 / 140 coins | A steel ball physically travels between enemies, gaining speed and 25% damage at each contact. Three contacts initially; never hits the same enemy twice per ball.         | Hidden detection and automatic Multiball at level 3. Seven contacts and Multiball every third launch at level 6. No active ability.                                                                                                                        |
+| Stitchwitch (Epic)        | $440 / 190 coins | A sewing machine lays temporary tripwires across the road. Each crossing deals damage and briefly slows the enemy, once per stitch.                                        | Hidden detection at level 2; six stitches from level 3, eight at mastery. **Seam Ripper**, level 5 / wave 8, unzips the existing network into heavy cuts with a two-hit cap per enemy. Cooldown 38 seconds. Ground only.                                   |
+| Puppeteer (Mythic)        | $780 / 310 coins | Suspends an enemy on strings and makes it attack nearby enemies for 3.5 seconds. Controlled enemies pause their advance and cannot be targeted by regular friendly towers. | Hidden detection at level 3, two puppets from level 4 and faster needles from level 5. **Curtain Call**, level 6 / wave 12, controls three enemies for six seconds. Cooldown 55 seconds. Bosses/minibosses take direct damage instead of being controlled. |
+| Bubbleworks (Epic)        | $510 / 210 coins | Encloses enemies in bubbles, carries them backward along their route and bursts against nearby enemies. Recently popped enemies have three seconds of lift immunity.       | Hidden detection at level 3, two bubbles from level 4, three at mastery. **Foam Party**, level 5 / wave 8, releases up to six staggered oversized bubbles. Cooldown 42 seconds. Elites resist lifting.                                                     |
+| Wrecking Ball (Legendary) | $680 / 270 coins | A crane swings a chained steel ball. Its actual swept movement determines contact; each enemy can be hit once per swing.                                                   | Idle momentum from level 3 adds up to 70% opening damage. Hidden detection at level 4. **Demolition Sweep**, level 6 / wave 12, makes a complete circle and knocks ordinary enemies back. Cooldown 48 seconds. Ground only.                                |
 
 Hydra no longer heals the base or displays healing popups. Its breath, distinct feeding animations, elite resistance and six-second digestion remain. Mirror stops drawing the beam when no valid enemy is in range; the connected route stays ready for immediate retargeting.
 
 Missile commands now consume their keys before builder actions: **E / Enter only boosts**, **F / Slash strikes**. Solo accepts either key layout; co-op controls stay independent. Boost immediately changes descent to three times normal speed, remains stable when changing simulation speed and cannot be retriggered to extend flight.
-
 
 ## Version 4.21 mechanical reworks
 
@@ -222,12 +215,11 @@ Boxer is a rotating machine with paired glove pistons. Normal punches extend to 
 
 Three new passive towers have six upgrades each, live almanac previews and full Mimic/save support:
 
-| Tower | Price / unlock | Mechanic |
-| --- | --- | --- |
-| Paperwright (Rare) | $390 / 150 coins | Folds flying paper cranes. Level 3 alternates piercing paper darts; level 4 adds a paper dragon every fourth fold. Hidden detection at level 2. Flying folds have bounded physical contacts and range. |
-| Mycelium (Epic) | $560 / 230 coins | Infects ground enemies with damaging spores. An infected death, including a teammate's kill, grows a temporary mushroom colony. Nearby enemies carry the next generation. Colonies last nine seconds, spread no more than two generations and are capped at eight per tower at mastery. Hidden detection at level 3. |
-| Scrap Magnet (Legendary) | $720 / 290 coins | Prioritizes armored enemies, chips their armor with confirmed magnetic pulses and fires a physical metal volley at three scrap charges. Armor loss is capped at half the enemy's original armor across all magnets. Enemies are never pulled or displaced. Hidden detection at level 3. |
-
+| Tower                    | Price / unlock   | Mechanic                                                                                                                                                                                                                                                                                                             |
+| ------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paperwright (Rare)       | $390 / 150 coins | Folds flying paper cranes. Level 3 alternates piercing paper darts; level 4 adds a paper dragon every fourth fold. Hidden detection at level 2. Flying folds have bounded physical contacts and range.                                                                                                               |
+| Mycelium (Epic)          | $560 / 230 coins | Infects ground enemies with damaging spores. An infected death, including a teammate's kill, grows a temporary mushroom colony. Nearby enemies carry the next generation. Colonies last nine seconds, spread no more than two generations and are capped at eight per tower at mastery. Hidden detection at level 3. |
+| Scrap Magnet (Legendary) | $720 / 290 coins | Prioritizes armored enemies, chips their armor with confirmed magnetic pulses and fires a physical metal volley at three scrap charges. Armor loss is capped at half the enemy's original armor across all magnets. Enemies are never pulled or displaced. Hidden detection at level 3.                              |
 
 ## Version 4.22 balance, formations and ability selection
 
@@ -239,15 +231,43 @@ Enemy aircraft now maintain a steady flight offset; neither their body height no
 
 Two extremely expensive automatic towers have six upgrade stages, distinct attack animations, live previews and saved effect state:
 
-| Tower | Placement / unlock | Behavior |
-| --- | --- | --- |
-| Cathedral Bell (Mythic) | **$33,000 / 1,200 coins** | Traveling sound fronts strike each enemy once. Three direct tolls trigger a 4.5× resonant hit and a localized shatter; splash is bounded and cannot recursively chain. Base direct ring damage 1,800. |
-| Grandmaster (Mythic) | **$49,500 / 1,800 coins** | A spectral knight leaps to a landing square; upgrades add a charging rook, diagonal bishop and eight-way queen. Attack patterns use actual positions, travel time and finite range. Base stat damage 2,500, with piece-specific multipliers. |
+| Tower                   | Placement / unlock        | Behavior                                                                                                                                                                                                                                   |
+| ----------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cathedral Bell (Mythic) | **$11,000 / 1,200 coins** | Light sound fronts and a third-toll shatter. Base damage 55. Maximum ability: Grand Peal winds up for two seconds, then stuns and heavily slows a wide area with moderate damage.                                                          |
+| Grandmaster (Mythic)    | **$49,500 / 1,800 coins** | A spectral knight leaps to a landing square; upgrades add a charging rook, diagonal bishop and eight-way queen. Attack patterns use actual positions, travel time and finite range. Base stat damage 650, with piece-specific multipliers. |
 
-Both detect hidden and flying enemies from deployment, have no active ability and are limited to one original per player. Temporary Mimic copies still work.
+Both detect hidden and flying enemies from deployment and are limited to one original per player. Cathedral Bell has Grand Peal; Grandmaster is automatic. Temporary Mimic copies still work.
 
 **Defense has 30 waves.** Four later introductions add new mechanics: **Bastion (16)** regenerates part of its shield after avoiding damage; **Burrower (19)** briefly tunnels out of reach; **Courier (22)** sprints when isolated; **Aegis Drone (25)** gives nearby allies 15% damage reduction without stacking. Rush and Boss Siege keep their shorter formats. An older completed twenty-wave Defense can resume the ten added waves.
 
 Formations cap ordinary scheduled units at 48, with a hard cap of 56 live enemies including split children and boss summons. Clear entry space is required before a queued enemy spawns. Groups take a break after every six arrivals. Same-altitude units maintain road spacing; faster followers slow behind their leader instead of piling into it. Split children and boss escorts enter with wider spacing. Enemy prediction follows actual traffic-limited movement.
 
 **Ability selection:** multiple unlocked types open a per-player keyboard list on **F / Slash**. **W/S** and **Up/Down** choose, and a second press confirms the highlighted type. Lists expand over that player's inspector so the selection remains visible without mouse scrolling. A cooling selection remains selected and shows its reason; it never fires a different tower. Escape cancels, a single type activates immediately, and the other player can keep building. Missile and Drone deployment controls continue to take precedence while piloting.
+
+## Version 4.26
+
+Commander Hale and spoken announcements are removed. Shellback is retired; old loadouts and placed towers migrate to Pressure Chef with upgrade level and spending preserved.
+
+Rail Marshal dispatches crossings every 2.8 seconds at base, warns for 0.4 seconds, and sends faster trains. Maximum tier creates three crossing express lines. From **level 4**, each placed tower has **one Tunnel Entrance** deployment for the rest of the run. It emits straight-running trains every six seconds during combat, with swept collision, damage and bounded knockback. Selling the source removes its tunnel. Cancellation is free.
+
+- Select the ability with **F** (P1) or **Slash** (P2).
+- **WASD / arrows** position the entrance; **Q / Right Ctrl** rotate it through horizontal and vertical directions.
+- **E / Enter** confirms; **Esc** cancels. Choose empty ground or a road, not water, cliffs or occupied tower cells.
+- The almanac supports repeat trials; its placement keys do not browse to another tower.
+
+Ten new towers have six named upgrade stages, distinct models, finite-range attacks, hidden detection at level 3 and saved attack state:
+
+| Tower         | Mechanic                                                                              |
+| ------------- | ------------------------------------------------------------------------------------- |
+| Pufferfish    | Inflation windup, radial piercing quills, venom.                                      |
+| Sandcastle    | Temporary contact walls crumble into local damage; no permanent road blockage.        |
+| Kite Keeper   | Sweeping taut lines; a crossing kite pair at maximum level.                           |
+| Juggler       | Three physical club flights and upgraded return hits.                                 |
+| Bonsai Grove  | Staggered eruptions of roots, armor cracking and binding slow.                        |
+| Paint Mixer   | Color combinations cause purple armor break, orange burning or green poison and slow. |
+| Bonewright    | Nearby defeats supply fragments for a temporary skeletal fist.                        |
+| Scarecrow     | Diving crows and a periodic fear pulse with resistance to repeated stun.              |
+| Photocopier   | Scans print at most two fragile paper copies that advance from the base.              |
+| Survey Saucer | Traces a triangle, expanding to a hexagon, then collapses it for area damage.         |
+
+Mirror is limited to five per player with one network driver and much lower damage; relays add 35% instead of doubling each tick. Its beam stays dark without a target. Bell now costs $11,000 instead of $33,000, with base damage reduced from 130 to 55 and Grand Peal replacing Royal Guard.

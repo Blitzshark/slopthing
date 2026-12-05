@@ -73,30 +73,26 @@ test("base Bubbleworks releases victims after 0.85 seconds while upgraded bubble
     assert.equal(t.bubbles.length, 0);
   }
 });
-test("Bell has heavily reduced direct damage; max-level guards come from the base, block, and wear down rather than instantly dying", () => {
-  assert.ok(DEF["cathedral-bell"].damage <= 1800 * 0.1);
+test("Bell is cheaper and its Grand Peal winds up before stunning and slowing enemies", () => {
+  assert.equal(DEF["cathedral-bell"].price, 11000);
+  assert.equal(DEF["cathedral-bell"].damage, 55);
   const { g, t } = setup("cathedral-bell", 5);
   assert.equal(g.abilityUnlocked(t), false);
   t.level = 6;
-  assert.equal(g.abilityUnlocked(t), true);
+  const e = foe(g, "crawler", 5 * C),
+    hp = e.hp;
+  e.speed = 0;
   assert.equal(g.ability(0, t).ok, true);
-  assert.equal(g.devices.length, 6);
-  const guard = g.devices[0];
-  assert.equal(guard.vehicle, "royal-guard");
-  assert.equal(guard.progress, g.arena.paths[0].total);
-  assert.ok(guard.speed < 0);
-  assert.ok(guard.hp >= 50);
-  const e = foe(g, "crawler", guard.progress - 10);
-  e.speed = 45;
-  const before = e.progress,
-    hp = guard.hp;
-  g.updateDevices(DT);
-  assert.ok(guard.hp < hp && guard.hp > 0);
-  assert.ok(e.royalBlockedUntil > g.time);
-  g.time += DT;
-  g.updateEnemy(e, DT);
-  assert.equal(e.progress, before);
-  assert.ok(guard.damage < g.stats(t).damage * 0.1);
+  const q = t.grandPeal;
+  g.time = q.releaseAt - 0.01;
+  g.updateRelic(t, DT);
+  assert.equal(e.hp, hp);
+  g.time = q.releaseAt + 1;
+  g.updateRelic(t, DT);
+  assert.ok(e.hp < hp);
+  assert.ok(e.stunUntil > g.time);
+  assert.ok(e.slow < 0.5);
+  assert.equal(g.devices.length, 0);
   assert.equal(g.ability(0, t).ok, false);
 });
 test("Grandmaster pawns and knights deliver two separated hits, with knights only moderately stronger", () => {

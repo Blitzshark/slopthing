@@ -421,7 +421,12 @@
     typeof module !== "undefined" && module.exports
       ? require("./workshop.js")
       : root.GridWorkshop;
+  const COLLECTION =
+    typeof module !== "undefined" && module.exports
+      ? require("./collection.js")
+      : root.GridCollection;
   TOWERS.push(...WORKSHOP.definitions);
+  TOWERS.push(...COLLECTION.definitions);
   TOWERS.push(...EXTRA);
   TOWERS.push(...SPECIALISTS.definitions);
   TOWERS.push(HYDRA.definition);
@@ -437,7 +442,7 @@
     variant: 0,
     price: 35,
     unlock: 50,
-    damage: 22,
+    damage: 16,
     rate: 1,
     range: 3,
     air: true,
@@ -445,7 +450,7 @@
     base: "tdPlate",
     gun: "tdCannon",
     maxLevel: 3,
-    limit: 10,
+    limit: 5,
     upgradeCosts: [0, 60, 140],
     passive: false,
     activeAbility: false,
@@ -455,20 +460,20 @@
     abilityWave: 0,
     cooldown: 1,
     abilityText:
-      "One beam visits every owned reflector once. Each adds 100% base damage. The oldest Reflect cannon powers the network; it holds the beam for eight seconds before cooling for four.",
-    desc: "A $40 light cannon flanked by two mirrors. Long Exposure sustains a powerful slowing beam, switching targets until it overheats. Reflect turns new placements into large relay mirrors. Limit: 10 per player, including relays.",
+      "One beam visits every owned reflector once. Each adds 35% base damage. The oldest Reflect cannon powers the network; it holds the beam for eight seconds before cooling for four.",
+    desc: "A $40 light cannon flanked by two mirrors. Long Exposure sustains a powerful slowing beam, switching targets until it overheats. Reflect turns new placements into large relay mirrors. Limit: 5 per player, including relays.",
     upgrades: [
       {
         name: "Light Cannon",
-        note: "Focused light pulses deal 18 damage. Hits ground and air.",
+        note: "Focused light pulses deal 16 damage. Hits ground and air.",
       },
       {
         name: "Long Exposure",
-        note: "A 300 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
+        note: "A 56 DPS beam tracks consecutive enemies for 8 seconds, then recharges for 4 seconds. Adds hidden detection.",
       },
       {
         name: "Reflect",
-        note: "Unlocks relay-mirror placements. Each reflector adds 100% damage; a single stable ray passes through the whole network. Reflected beams turn hot red.",
+        note: "Unlocks relay-mirror placements. Each reflector adds 35% damage; a single stable ray passes through the whole network. Reflected beams glow steady amber.",
       },
     ],
   });
@@ -503,6 +508,7 @@
     Object.fromEntries(
       Object.entries({
         ...(EXTRA.retired || root.GridRetired || {}),
+        shellback: "pressure-chef",
         "echo-forge": "tesla",
         corsair: "flame",
         puppeteer: "magician",
@@ -1199,13 +1205,22 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
+    pufferfish: 3,
+    sandcastle: 3,
+    "kite-keeper": 3,
+    juggler: 3,
+    bonsai: 3,
+    "paint-mixer": 3,
+    bonewright: 3,
+    scarecrow: 3,
+    photocopier: 3,
+    "survey-saucer": 3,
     mimic: 1,
     boxer: 2,
     hydra: 3,
     "cathedral-bell": 1,
     grandmaster: 1,
     beekeeper: 3,
-    shellback: 3,
     "pressure-chef": 2,
     "rail-marshal": 3,
     paperwright: 2,
@@ -1743,11 +1758,15 @@
       this.enemyHealthRevision = 1;
       this.mirrorRevision = 2;
       this.threatRevision = 1;
+      this.balance426Revision = 1;
       this.bossHazards = [];
       this.bossShots = [];
       this.devices = [];
       this.airstrikes = [];
       this.droneOrders = [];
+      this.railOrders = [];
+      this.railTunnels = [];
+      this.railTrains = [];
       this.chasms = [];
       this.electrocutions = [];
       this.mimicFades = [];
@@ -2413,6 +2432,8 @@
         };
       t.level++;
       if (t.kind === "mirror") t.mirrorBeam = null;
+      if (t.kind === "rail-marshal" && t.level === 4)
+        t.abilityReady = this.time;
       if (t.kind === "sniper" && t.level === 6) {
         t.deadshotReadyAt = this.time + 10;
         t.snipeLock = null;
@@ -2473,8 +2494,8 @@
         };
       if (t.kind === "mirror") {
         const level = clamp(t.level, 1, 3);
-        s.damage = t.mirrorPanel ? 0 : [0, 22, 30, 160][level];
-        s.rate = [0, 1, 0.1, 0.1][level];
+        s.damage = t.mirrorPanel ? 0 : [0, 16, 10, 30][level];
+        s.rate = [0, 1, 0.18, 0.18][level];
         s.range = (t.mirrorPanel ? 6 : [0, 3, 4.4, 4.8][level]) * CELL;
         s.slow = 0.65;
         s.pierce = level >= 3;
@@ -4703,6 +4724,7 @@
     }
     fire(t) {
       if (WORKSHOP.ids.includes(t.kind)) return this.fireWorkshop(t);
+      if (COLLECTION.ids.includes(t.kind)) return this.fireCollection(t);
       if (t.disabledUntil > this.time) return;
       if (RELICS.ids.includes(t.kind)) return this.fireRelic(t);
       if (ODD.ids.includes(t.kind)) return this.fireOddity(t);
@@ -4783,6 +4805,7 @@
     ability(id, t = this.towerAt(this.players[id]?.c, this.players[id]?.r)) {
       if (this.phase !== "playing")
         return { ok: false, reason: "Abilities are used during a wave." };
+      if (this.railOrderFor(id) && !t?.mimic) return this.confirmRailTunnel(id);
       if (this.droneOrderFor(id) && !t?.mimic) return this.deployDrones(id);
       if (!this.canControl(id, t))
         return { ok: false, reason: "Select one of your towers." };
@@ -4813,7 +4836,8 @@
         };
       if (t.disabledUntil > this.time)
         return { ok: false, reason: "Tower is cooling down." };
-      if (t.kind === "cathedral-bell") return this.callRoyalGuard(t);
+      if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
+      if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
@@ -5290,6 +5314,8 @@
     finishWave() {
       this.airstrikes = [];
       this.droneOrders = [];
+      this.railOrders = [];
+      this.railTrains = [];
       for (const t of this.towers) {
         t.streaming = false;
         t.swingAt = 0;
@@ -5300,6 +5326,7 @@
         if (ODD.ids.includes(t.kind)) this.clearOddity(t);
         if (RELICS.ids.includes(t.kind)) this.clearRelic(t);
         if (WORKSHOP.ids.includes(t.kind)) this.clearWorkshop(t);
+        if (COLLECTION.ids.includes(t.kind)) this.clearCollection(t);
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -5447,6 +5474,7 @@
       this.updateChasms(dt);
       this.updateBaseSaws(dt);
       this.updateBearTraps();
+      this.updateRailTunnels(dt);
       for (const t of this.towers) {
         if (t.kind === "magician") this.updateMagician(t);
         if (t.kind === "sniper") this.updateSniper(t);
@@ -5457,6 +5485,7 @@
         if (ODD.ids.includes(t.kind)) this.updateOddity(t, dt);
         if (RELICS.ids.includes(t.kind)) this.updateRelic(t, dt);
         if (WORKSHOP.ids.includes(t.kind)) this.updateWorkshop(t, dt);
+        if (COLLECTION.ids.includes(t.kind)) this.updateCollection(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5738,6 +5767,7 @@
       if (
         !d ||
         d.mode === "campaign" ||
+        !WORKSHOP.validRailState(d) ||
         !Number.isInteger(d.map) ||
         d.map < 0 ||
         d.map >= MAPS.length ||
@@ -5759,6 +5789,7 @@
             ODD.validState(t) &&
             RELICS.validState(t) &&
             WORKSHOP.validState(t) &&
+            COLLECTION.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6071,6 +6102,60 @@
         }
         g.threatRevision = 1;
       }
+      if (!d.balance426Revision) {
+        for (const owner of [0, 1]) {
+          const mirrors = g.towers.filter(
+            (t) => t.kind === "mirror" && t.owner === owner,
+          );
+          for (const t of mirrors.slice(5)) {
+            if (g.shared) g.cash += t.spent || 0;
+            else g.players[owner].cash += t.spent || 0;
+            g.towers = g.towers.filter((q) => q.id !== t.id);
+          }
+        }
+        for (const t of g.towers) {
+          if (t.kind === "mirror") t.mirrorBeam = null;
+          if (t.kind === "cathedral-bell") {
+            t.bellWaves = [];
+            t.bellBursts = [];
+            t.grandPeal = null;
+          }
+          if (t.kind === "pressure-chef") {
+            delete t.shellRoll;
+            delete t.shellSnaps;
+          }
+          if (t.kind === "rail-marshal") {
+            t.railCasts = [];
+            t.fireAt = Math.min(t.fireAt, g.time + 0.5);
+            if (t.level >= 4) t.abilityReady = g.time;
+          }
+        }
+        g.devices = g.devices.filter((d) => d.vehicle !== "royal-guard");
+        g.balance426Revision = 1;
+      }
+      g.railOrders = g.railOrders.filter(
+        (o) =>
+          o.c < g.arena.cols &&
+          o.r < g.arena.rows &&
+          g.towers.some(
+            (t) =>
+              t.id === o.sourceId &&
+              t.kind === "rail-marshal" &&
+              !t.railTunnelUsed &&
+              g.canControl(o.owner, t),
+          ),
+      );
+      g.railTunnels = g.railTunnels.filter(
+        (o) =>
+          o.c < g.arena.cols &&
+          o.r < g.arena.rows &&
+          g.towers.some(
+            (t) =>
+              t.id === o.sourceId &&
+              t.kind === "rail-marshal" &&
+              t.railTunnelUsed,
+          ),
+      );
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6179,6 +6264,7 @@
   RELICS.install(Game, api);
   MIRROR.install(Game, api);
   WORKSHOP.install(Game, api);
+  COLLECTION.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

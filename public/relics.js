@@ -8,14 +8,14 @@
       name: "Cathedral Bell",
       tag: "RESONANT SHATTER",
       rarity: "mythic",
-      price: 30000,
+      price: 10000,
       unlock: 1200,
-      damage: 130,
+      damage: 55,
       rate: 3.2,
       range: 5.2,
       air: true,
       color: "#d9b67f",
-      desc: "A support belfry with light sound damage. Every third toll shatters resonance. At maximum level, call durable royal guards from the base to block ground enemies. One per player.",
+      desc: "A support belfry with light sound damage. Every third toll shatters resonance. At maximum level, wind up a Grand Peal that stuns enemies and leaves them moving slowly. One per player.",
       names: [
         "Watch Bell",
         "Tuned Bronze",
@@ -30,7 +30,7 @@
         "A second clapper and greater reach.",
         "Armor-piercing sound fronts and more powerful shatters.",
         "Faster ringing and stronger resonance.",
-        "Unlocks Royal Guard: durable shield guards advance from the base and hold enemies back with low melee damage.",
+        "Grand Peal winds up for two seconds, then releases a broad shock ring with moderate damage, stun and a five-second heavy slow.",
       ],
     },
     {
@@ -75,10 +75,14 @@
       passive: false,
       activeAbility: d.id === "cathedral-bell",
       passiveText: "PASSIVE · " + d.tag,
-      ability: d.id === "cathedral-bell" ? "Royal Guard" : d.tag,
+      ability: d.id === "cathedral-bell" ? "Grand Peal" : d.tag,
+      abilityText:
+        d.id === "cathedral-bell"
+          ? "Wind up for two seconds, then ring a broad shockwave: moderate damage, brief stun and heavy slow for five seconds. Bosses resist control."
+          : d.desc,
       abilityLevel: 6,
       abilityWave: 12,
-      cooldown: d.id === "cathedral-bell" ? 65 : 30,
+      cooldown: d.id === "cathedral-bell" ? 50 : 30,
       upgrades: names.map((name, i) => ({ name, note: notes[i] })),
     };
   });
@@ -118,6 +122,7 @@
     const { dist, position } = api;
     Object.assign(Game.prototype, {
       clearRelic(t) {
+        t.grandPeal = null;
         t.bellWaves = [];
         t.bellMarks = [];
         t.bellBursts = [];
@@ -224,6 +229,34 @@
       updateRelic(t, dt) {
         const s = this.stats(t);
         if (t.kind === "cathedral-bell") {
+          const peal = t.grandPeal;
+          if (peal) {
+            if (this.time >= peal.releaseAt) {
+              peal.radius = Math.min(
+                peal.maxRadius,
+                (this.time - peal.releaseAt) * 420,
+              );
+              for (const e of this.enemies)
+                if (
+                  this.visibleTo(e, { ...s, hidden: true }) &&
+                  !peal.hitIds.includes(e.id) &&
+                  peal.hitIds.length < 125 &&
+                  dist(t, e) <= peal.radius + 12
+                ) {
+                  peal.hitIds.push(e.id);
+                  this.hit(e, peal.damage, t.owner, true, t);
+                  if (!e.dead) {
+                    e.stunUntil = Math.max(
+                      e.stunUntil || 0,
+                      this.time +
+                        (e.kind === "boss" ? 0.4 : e.miniboss ? 1 : 2),
+                    );
+                    this.slowEnemy(e, 0.3, 5);
+                  }
+                }
+            }
+            if (this.time >= peal.until) t.grandPeal = null;
+          }
           t.bellMarks = (t.bellMarks || []).filter(
             (q) =>
               q.until > this.time &&
@@ -373,16 +406,22 @@
         }
         t.chessCasts = (t.chessCasts || []).filter((q) => q.until > this.time);
       },
-      callRoyalGuard(t) {
-        const lanes = this.arena.paths.length,
-          capacity = Math.min(6, 32 - this.devices.length);
-        if (capacity <= 0)
-          return { ok: false, reason: "The reinforcement limit is reached." };
+      beginGrandPeal(t) {
+        if (t.grandPeal)
+          return { ok: false, reason: "The bell is already ringing." };
         const s = this.stats(t);
-        for (let i = 0; i < capacity; i++)
-          this.spawnReinforcement(t, s, i % lanes, "royal-guard", i * 0.25);
-        t.guardCallAt = this.time;
-        t.abilityReady = this.time + 65;
+        t.grandPeal = {
+          start: this.time,
+          releaseAt: this.time + 2,
+          until: this.time + 2 + (s.range * 1.45) / 420 + 0.5,
+          maxRadius: s.range * 1.45,
+          radius: 0,
+          damage: s.damage * 3,
+          hitIds: [],
+        };
+        t.abilityReady = this.time + 50;
+        t.fireAt = Math.max(t.fireAt, this.time + 2.5);
+        t.bellTollAt = this.time + 2;
         this.emit("ability", { x: t.x, y: t.y, kind: t.kind });
         return { ok: true };
       },
@@ -398,6 +437,16 @@
       a.length <= 125 &&
       a.every((id) => typeof id === "string");
     return (
+      (!t.grandPeal ||
+        (finite(t.grandPeal, [
+          "start",
+          "releaseAt",
+          "until",
+          "maxRadius",
+          "radius",
+          "damage",
+        ]) &&
+          hitIds(t.grandPeal.hitIds))) &&
       list(
         "bellWaves",
         4,

@@ -62,7 +62,7 @@ test("a Mirror network with a remote tail still visits every relay and damages e
   assert.ok(e.hp < hp);
   assert.equal(t.mirrorBeam, b);
   assert.equal(b.idle, false);
-  assert.equal(b.damage, g.stats(t).damage * 4);
+  assert.equal(b.damage, g.stats(t).damage * (1 + 0.35 * 3));
 });
 test("Mirror follows enemies from the tail back to the cannon without restarting all charged relays or losing heat", () => {
   const { g, t } = setup(),
@@ -90,7 +90,7 @@ test("Mirror follows enemies from the tail back to the cannon without restarting
   }
   assert.ok(e.hp < hp);
   assert.equal(b.start, start);
-  assert.equal(b.damage, g.stats(t).damage * 4);
+  assert.equal(b.damage, g.stats(t).damage * (1 + 0.35 * 3));
   const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.ok(r);
   assert.deepEqual(r.towers[0].mirrorBeam, b);
@@ -144,7 +144,7 @@ test("Mirror preview sustains valid targets over many kills and resumes after ov
   assert.ok(attacks > 300);
   assert.ok(cooling);
   assert.ok(resumed);
-  assert.ok(p.game.players[0].damage > 20000);
+  assert.ok(p.game.players[0].damage > 3000);
 });
 test("Mirror branch walks stay bounded and do not count returning through a relay twice", () => {
   for (let seed = 0; seed < 40; seed++) {
@@ -155,7 +155,7 @@ test("Mirror branch walks stay bounded and do not count returning through a rela
       random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
       return random / 4294967296;
     };
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < 4; i++)
       g.towers.push({
         ...t,
         id: "relay" + i,
@@ -174,7 +174,10 @@ test("Mirror branch walks stay bounded and do not count returning through a rela
     const connected = new Set(g.towers.map((q) => q.id));
     for (const id of connected)
       if (id !== t.id) assert.ok(b.nodes.includes(id));
-    assert.equal(b.damage, g.stats(t).damage * connected.size);
+    assert.equal(
+      b.damage,
+      g.stats(t).damage * (1 + 0.35 * (connected.size - 1)),
+    );
   }
 });
 test("Jackpot is max-level only, replaces Multiball with one giant shot, and pays once on contact", () => {

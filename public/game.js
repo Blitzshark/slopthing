@@ -124,15 +124,6 @@
     clock = (t) =>
       `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   $("sound").checked = prefs.sound !== false;
-  $("commander-voice").checked = prefs.commanderVoice !== false;
-  const commander = root.GridCommander.create({
-    assets: A,
-    card: $("commander-radio"),
-    caption: $("commander-caption"),
-    face: $("commander-face"),
-    enabled: () => $("sound").checked && $("commander-voice").checked,
-  });
-  let commanderBoss = null;
   $("low-effects").checked = !!prefs.low;
   $("shared-cash").checked = prefs.shared !== false;
   $("auto-waves").checked = !!prefs.auto;
@@ -150,7 +141,6 @@
       shared: $("shared-cash").checked,
       auto: $("auto-waves").checked,
       sound: $("sound").checked,
-      commanderVoice: $("commander-voice").checked,
       low: $("low-effects").checked,
       difficulty: $("difficulty").value,
     };
@@ -384,8 +374,6 @@
     savePrefs();
     saveRun();
     sound("click");
-    commanderBoss = null;
-    commander.reset();
     ui();
   }
   $("play").onclick = () => start();
@@ -399,7 +387,6 @@
   };
   $("again").onclick = () => start();
   function menu() {
-    commander.stop();
     saveRun();
     inGame = false;
     paused = false;
@@ -464,7 +451,6 @@
       for (const pool of soundPools.values()) for (const a of pool) a.pause();
   };
   $("low-effects").onchange = savePrefs;
-  $("commander-voice").onchange = savePrefs;
   function syncSplit() {
     $("split-lobby").checked = $("split-setting").checked = splitScreen;
     const enabled =
@@ -616,7 +602,7 @@
         ? "Copies the adjacent Scout at its current tier. Dissolves after 30 combat seconds; preview repeats."
         : p.kind === "mirror"
           ? p.level >= 3
-            ? "Three preview reflectors form one continuous ray. Each adds 100% base damage."
+            ? "A steady beam links up to five mirrors per player. Each relay adds 35% base damage."
             : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
           : p.kind === "warden" && p.game.airstrikeFor(0)
             ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
@@ -701,16 +687,14 @@
     if (root.GridRelics.ids.includes(t.kind)) {
       $("preview-note").textContent =
         t.kind === "cathedral-bell"
-          ? "RESONANCE · Light tolls; every third hit shatters. Max level: F calls durable royal guards."
+          ? "RESONANCE · Light tolls; every third hit shatters. Max level: F winds up a broad stun ring."
           : "ROYAL COURT · Pawn → knight → bishop → rook → queen as upgrades unlock. No active ability.";
     }
     if (root.GridWorkshop.ids.includes(t.kind)) {
       $("preview-note").textContent =
-        t.kind === "shellback"
-          ? "PHYSICAL CONTACT · Bites wind up; shell rolls return to their starting grid."
-          : t.kind === "pressure-chef"
-            ? "STICKY DUMPLINGS · Visible fuse, local blast and lingering heat at higher tiers."
-            : "CROSSING SIGNAL · Watch the warning lights, then the freight train crosses the road.";
+        t.kind === "pressure-chef"
+          ? "STICKY DUMPLINGS · Visible fuse, local blast and lingering heat at higher tiers."
+          : "CROSSING SIGNAL · Watch the warning lights, then the freight train crosses the road.";
     }
     if (t.kind === "hydra") {
       $("preview-note").textContent =
@@ -727,6 +711,17 @@
         ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
         : "Max level: first-person missile. WASD / arrows steer; E / Enter instantly triples descent speed; F strikes.";
     $("preview-ability").hidden = !unlocked;
+    if (t.kind === "rail-marshal" && unlocked) {
+      const o = g.railOrderFor(0);
+      $("preview-note").textContent = o
+        ? "WASD / arrows place · Q rotate · E / Enter confirm · Esc cancel."
+        : "LEVEL 4 · One tunnel per placed tower. Almanac allows repeated trials.";
+      $("preview-ability").textContent = o
+        ? "E / F · CONFIRM TUNNEL"
+        : "F · PLACE TUNNEL";
+      $("preview-ability").disabled = previewPaused;
+      return;
+    }
     if (t.kind === "drone") {
       const o = g.droneOrderFor(0),
         free = g.droneAvailable(t);
@@ -792,6 +787,18 @@
       w = previewCanvas.width,
       h = previewCanvas.height;
     if (!previewPaused && !suspended) {
+      if (g.railOrderFor(0) && now / 1000 >= nextMove[0]) {
+        const x =
+            Number(held.has("KeyD") || held.has("ArrowRight")) -
+            Number(held.has("KeyA") || held.has("ArrowLeft")),
+          y =
+            Number(held.has("KeyS") || held.has("ArrowDown")) -
+            Number(held.has("KeyW") || held.has("ArrowUp"));
+        if (x || y) {
+          g.aimRailTunnel(0, x, y);
+          nextMove[0] = now / 1000 + 0.12;
+        }
+      }
       if (g.droneOrderFor(0) && now / 1000 >= nextMove[0]) {
         const x =
             Number(held.has("KeyD") || held.has("ArrowRight")) -
@@ -1283,7 +1290,8 @@
         (t) =>
           t.abilityReady <= game.time &&
           t.stunUntil <= game.time &&
-          !(t.disabledUntil > game.time),
+          !(t.disabledUntil > game.time) &&
+          !t.railTunnelUsed,
       ) || candidates[0];
     if (!tower) {
       abilityMenus[id] = null;
@@ -1317,6 +1325,7 @@
             t.activeUntil > game.time,
             game.phase,
             t.lastHarvest === game.wave,
+            t.railTunnelUsed,
             t.kind === "drone" ? game.droneAvailable(t).join(",") : "",
             Math.ceil((t.disabledUntil || 0) - game.time),
             t.hydraFeed?.until > game.time,
@@ -1332,7 +1341,9 @@
       "|select:" +
       abilityMenus.map((m) => m?.kind || "").join(",") +
       "|orders:" +
-      game.droneOrders.map((o) => o.owner).join(",");
+      game.droneOrders.map((o) => o.owner).join(",") +
+      "|rail:" +
+      game.railOrders.map((o) => o.owner).join(",");
     $("hud").classList.toggle(
       "has-abilities",
       unlocked.some((a) => a.length),
@@ -1352,6 +1363,7 @@
           !unlocked[p.id].length ||
           !!game.airstrikeFor(p.id) ||
           !!game.droneOrderFor(p.id) ||
+          !!game.railOrderFor(p.id) ||
           baseMenus[p.id];
         const header = document.createElement("header");
         header.textContent =
@@ -1372,6 +1384,7 @@
                 t.abilityReady <= game.time &&
                 t.stunUntil <= game.time &&
                 !(t.disabledUntil > game.time) &&
+                !t.railTunnelUsed &&
                 (t.kind !== "drone" || game.droneAvailable(t).length > 0) &&
                 !(t.kind === "farm" && t.lastHarvest === game.wave),
             ),
@@ -1393,8 +1406,9 @@
           icon.height = 42;
           towerIcon(icon, kind, t.level);
           name.textContent = d.ability;
-          state.textContent =
-            game.phase !== "playing"
+          state.textContent = t.railTunnelUsed
+            ? "TUNNEL PLACED"
+            : game.phase !== "playing"
               ? "NEXT WAVE"
               : t.kind === "drone"
                 ? game.droneAvailable(t).length +
@@ -1472,6 +1486,11 @@
     active = id;
     const p = game.players[id];
     if (!p) return;
+    if (game.railOrderFor(id)) {
+      if (name === "place" || name === "ability")
+        resultAction(game.confirmRailTunnel(id));
+      return;
+    }
     if (game.droneOrderFor(id)) {
       if (name === "place" || name === "ability")
         resultAction(game.deployDrones(id));
@@ -1574,6 +1593,41 @@
       },
     ];
   function armoryKeyboard(e) {
+    if (towerPreview?.game.railOrderFor(0)) {
+      const g = towerPreview.game;
+      if (
+        [
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+        ].includes(e.code)
+      ) {
+        e.preventDefault();
+        held.add(e.code);
+        return;
+      }
+      if (
+        ["KeyQ", "ControlRight", "KeyE", "Enter", "KeyF", "Escape"].includes(
+          e.code,
+        )
+      ) {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (e.code === "Escape") g.cancelRailTunnel(0);
+          else if (["KeyQ", "ControlRight"].includes(e.code))
+            g.rotateRailTunnel(0);
+          else resultAction(g.confirmRailTunnel(0));
+          previewUi();
+        }
+        return;
+      }
+    }
+
     if (towerPreview?.kind === "drone") {
       const g = towerPreview.game,
         t = towerPreview.tower,
@@ -1761,7 +1815,8 @@
     });
   }
   window.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
+      return;
     if (!$("armory").hidden) {
       armoryKeyboard(e);
       return;
@@ -1819,6 +1874,11 @@
         ui();
         return;
       }
+      if (inGame && !paused && game.railOrders.length) {
+        const o = game.railOrderFor(active) || game.railOrders[0];
+        resultAction(game.cancelRailTunnel(o.owner));
+        return;
+      }
       if (inGame && !paused && game.droneOrders.length) {
         const o = game.droneOrderFor(active) || game.droneOrders[0];
         resultAction(game.cancelDroneOrder(o.owner));
@@ -1865,6 +1925,12 @@
         return;
       }
     }
+    for (let id = 0; id < game.count; id++)
+      if (game.railOrderFor(id) && e.code === (id ? "ControlRight" : "KeyQ")) {
+        e.preventDefault();
+        if (!e.repeat) game.rotateRailTunnel(id);
+        return;
+      }
     if (["KeyB", "KeyN"].includes(e.code)) {
       e.preventDefault();
       if (!e.repeat) toggleBase(e.code === "KeyB" ? 0 : 1);
@@ -1974,6 +2040,14 @@
         m = MOVE[id],
         x = Number(held.has(m.right)) - Number(held.has(m.left)),
         y = Number(held.has(m.down)) - Number(held.has(m.up));
+      if (game.railOrderFor(id)) {
+        if ((x || y) && realTime >= nextMove[id]) {
+          game.aimRailTunnel(id, x, y);
+          nextMove[id] = realTime + 0.12;
+          active = id;
+        }
+        continue;
+      }
       if (game.droneOrderFor(id)) {
         if ((x || y) && realTime >= nextMove[id]) {
           game.aimDrones(id, x, y);
@@ -2039,7 +2113,8 @@
     const split =
         (splitScreen ||
           game?.airstrikes.length > 0 ||
-          game?.droneOrders.length > 0) &&
+          game?.droneOrders.length > 0 ||
+          game?.railOrders.length > 0) &&
         game?.count === 2,
       views = cameraLayout(innerWidth, innerHeight, game?.count || 1, split),
       id = split ? (x < innerWidth / 2 ? 0 : 1) : active,
@@ -2289,7 +2364,7 @@
         relay ? { mirrorPanel: true } : t,
       );
       $("inspect-desc").textContent = relay
-        ? "The oldest Reflect cannon powers one ray through every owned reflector exactly once. Each relay adds 100% base damage; the network shares an eight-second firing cycle and four-second cooldown."
+        ? "The oldest Reflect cannon powers one ray through every owned reflector exactly once. Each relay adds 35% base damage; the network shares an eight-second firing cycle and four-second cooldown."
         : t?.mimic
           ? "Temporary " +
             d.name +
@@ -2303,10 +2378,10 @@
         data = relay
           ? [
               ["ROLE", "RELAY"],
-              ["DAMAGE", "+100%"],
+              ["DAMAGE", "+35%"],
               ["LINK", "AUTO"],
               ["PATH", "ONCE"],
-              ["LIMIT", "10 / P"],
+              ["LIMIT", "5 / P"],
             ]
           : d.id === "farm" || (d.family === "industry" && d.trait !== "bounty")
             ? [
@@ -2526,7 +2601,6 @@
       $("hud").hidden = ["won", "over"].includes(game.phase);
       if (["won", "over"].includes(game.phase) && !recorded) {
         recorded = true;
-        commander.say(game.phase === "won" ? "won" : "lost", 5);
         prefs.best = Math.max(
           prefs.best || 0,
           game.phase === "won" ? game.wave : Math.max(0, game.wave - 1),
@@ -2609,10 +2683,6 @@
     $("boss-panel").hidden = !b;
     $("hud").classList.toggle("has-boss", !!b);
     $("boss-panel").dataset.rank = b?.kind === "boss" ? "boss" : "miniboss";
-    if (b?.kind === "boss" && commanderBoss !== b.id) {
-      commanderBoss = b.id;
-      commander.say("boss", 4);
-    }
     if (b) {
       $("boss-name").textContent =
         (b.name || ENEMIES[b.kind].name).toUpperCase() +
@@ -2672,11 +2742,6 @@
   }
   function handleEvents(g, real) {
     for (const e of g.events) {
-      if (real) {
-        commander.event(e, g);
-        if (e.type === "destroy" && e.kind === "boss")
-          commander.say("bossdown", 4);
-      }
       if (real) {
         if (e.type === "shot" && performance.now() - lastShot > 140) {
           sound("click", 0.025);
@@ -3031,7 +3096,7 @@
       controllers = g.airstrikes || [],
       tracked = (v.id === null ? g.players : [g.players[v.id]]).map((p) => {
         const a = controllers.find((a) => a.owner === p.id);
-        const order = g.droneOrderFor(p.id);
+        const order = g.railOrderFor(p.id) || g.droneOrderFor(p.id);
         return a
           ? { ...p, c: a.x / C - 0.5, r: a.y / C - 0.5 }
           : order
@@ -3251,7 +3316,10 @@
       split =
         inGame &&
         g.count === 2 &&
-        (splitScreen || g.airstrikes.length > 0 || g.droneOrders.length > 0),
+        (splitScreen ||
+          g.airstrikes.length > 0 ||
+          g.droneOrders.length > 0 ||
+          g.railOrders.length > 0),
       views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
     effects = effects.filter((e) => now - e.born < e.life);
@@ -3276,10 +3344,6 @@
         );
       }
     }
-    commander.update(
-      now,
-      !inGame || paused || suspended || !$("settings").hidden,
-    );
     if (now > toastUntil) $("toast").textContent = "";
     requestAnimationFrame(draw);
   }
@@ -3301,7 +3365,8 @@
         game?.count || 1,
         (splitScreen ||
           game?.airstrikes.length > 0 ||
-          game?.droneOrders.length > 0) &&
+          game?.droneOrders.length > 0 ||
+          game?.railOrders.length > 0) &&
           game?.count === 2,
       ).map((v) => ({
         ...v,

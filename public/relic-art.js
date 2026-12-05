@@ -415,6 +415,40 @@
       if (!root.GridRelics.ids.includes(t.kind)) continue;
       g.save();
       if (t.mimic) g.filter = "grayscale(1) brightness(1.35)";
+      if (t.grandPeal) {
+        const q = t.grandPeal,
+          wind = time < q.releaseAt,
+          f = wind
+            ? clamp((time - q.start) / 2, 0, 1)
+            : clamp((time - q.releaseAt) / (q.until - q.releaseAt), 0, 1);
+        g.save();
+        g.globalAlpha = wind ? 0.25 + f * 0.65 : 1 - f;
+        g.strokeStyle = wind ? "#d1ad77" : "#ffe2a6";
+        g.lineWidth = wind ? 2 + f * 3 : 7 * (1 - f) + 2;
+        for (let i = 0; i < (low ? 1 : 3); i++) {
+          const r = wind
+            ? 20 + (1 - f) * (q.maxRadius * 0.7) + i * 14
+            : Math.max(0, q.radius - i * 13);
+          g.beginPath();
+          g.arc(t.x, t.y, r, 0, TAU);
+          g.stroke();
+        }
+        if (wind)
+          for (let i = 0; i < 8; i++) {
+            const a = (i * TAU) / 8 + f * 0.4,
+              r = 30 + (1 - f) * q.maxRadius * 0.65;
+            line(
+              g,
+              [
+                [t.x + Math.cos(a) * r, t.y + Math.sin(a) * r],
+                [t.x + Math.cos(a) * (r + 18), t.y + Math.sin(a) * (r + 18)],
+              ],
+              "#f4d69c",
+              3,
+            );
+          }
+        g.restore();
+      }
       for (const w of t.bellWaves || []) {
         if (time < w.born) continue;
         const f = clamp(w.radius / w.maxRadius, 0, 1);

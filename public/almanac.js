@@ -33,6 +33,11 @@
         wasUnlocked = g.abilityUnlocked(t);
       this.level = level;
       t.level = level;
+      if (t.kind === "rail-marshal" && level < 4) {
+        g.railTunnels = [];
+        g.railOrders = [];
+        t.railTunnelUsed = false;
+      }
       if (t.kind === "mirror") {
         t.mirrorBeam = null;
         this.syncMirrors();
@@ -57,6 +62,10 @@
     useAbility() {
       const g = this.game,
         t = this.tower;
+      if (t.kind === "rail-marshal" && !g.railOrderFor(0)) {
+        t.railTunnelUsed = false;
+        g.railTunnels = g.railTunnels.filter((o) => o.sourceId !== t.id);
+      }
       t.abilityReady = g.time;
       t.stunUntil = 0;
       t.lastHarvest = -1;
@@ -93,9 +102,16 @@
       g.setCursor(
         0,
         5,
-        ["reaper", "driller", "boxer", "hydra", "wrecking-ball", "shellback"].includes(
-          this.kind,
-        )
+        [
+          "reaper",
+          "driller",
+          "boxer",
+          "hydra",
+          "wrecking-ball",
+          "sandcastle",
+          "bonsai",
+          "bonewright",
+        ].includes(this.kind)
           ? 2
           : 1,
       );

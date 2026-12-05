@@ -23,121 +23,10 @@
     g.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), 0, 0, TAU);
     g.fill();
   }
-  function turtle(g, level, angle, time, rolling = false, snap = 0) {
-    g.save();
-    g.rotate(rolling ? time * 17 : angle);
-    oval(g, 0, 7, 32, 20, "#142d3655");
-    if (!rolling) {
-      for (const x of [-18, 17])
-        for (const side of [-1, 1]) {
-          const wiggle = Math.sin(time * 2 + x) * 1.3;
-          oval(g, x, side * (17 + wiggle), 10, 6, "#658260");
-          line(
-            g,
-            [
-              [x + 2, side * 21],
-              [x + 6, side * 23],
-            ],
-            "#c3ba8a",
-            1.4,
-          );
-        }
-      line(
-        g,
-        [
-          [-27, 0],
-          [-35, 3],
-        ],
-        "#77996c",
-        5,
-      );
-      const neck = 6 + snap * 18;
-      box(g, 19, -8, neck, 16, "#8ea679", 5);
-      oval(g, 25 + neck, 0, 13, 11, "#9bb280");
-      for (const side of [-1, 1]) {
-        oval(g, 30 + neck, side * 6, 3, 3, "#e6d597");
-        oval(g, 32 + neck, side * 6, 1.2, 1.8, "#233c39");
-      }
-      line(
-        g,
-        [
-          [31 + neck, -4],
-          [37 + neck, 0],
-          [31 + neck, 4],
-        ],
-        "#42574b",
-        1.5,
-      );
-    }
-    const shell = g.createLinearGradient(-20, -22, 22, 23);
-    shell.addColorStop(0, level >= 4 ? "#b3b9a0" : "#b1bb83");
-    shell.addColorStop(0.4, "#769273");
-    shell.addColorStop(1, "#354f4f");
-    oval(g, 0, 0, 30, 24, shell);
-    oval(g, 0, 1, 26, 20, "#526f60");
-    for (let i = 0; i < 6; i++) {
-      const a = (i * TAU) / 6,
-        x = Math.cos(a) * 15,
-        y = Math.sin(a) * 12;
-      g.fillStyle = i % 2 ? "#839b74" : "#a0ad81";
-      g.beginPath();
-      for (let j = 0; j < 6; j++) {
-        const b = (j * TAU) / 6;
-        j
-          ? g.lineTo(x + Math.cos(b) * 9, y + Math.sin(b) * 8)
-          : g.moveTo(x + Math.cos(b) * 9, y + Math.sin(b) * 8);
-      }
-      g.closePath();
-      g.fill();
-    }
-    oval(g, 0, 0, 10, 9, level >= 5 ? "#dfc88b" : "#b1bd8c");
-    line(
-      g,
-      [
-        [-4, -4],
-        [3, -6],
-        [6, 1],
-      ],
-      "#e3d4a4",
-      1.5,
-    );
-    if (level >= 2)
-      for (const side of [-1, 1])
-        line(
-          g,
-          [
-            [-23, side * 11],
-            [-8, side * 18],
-            [12, side * 16],
-            [24, side * 6],
-          ],
-          level >= 4 ? "#c3c8b1" : "#344e4d",
-          3,
-        );
-    if (level >= 6) {
-      line(
-        g,
-        [
-          [-2, -22],
-          [-2, 22],
-        ],
-        "#d5bf8b",
-        4,
-      );
-      oval(g, 0, 0, 6, 6, "#f0d9a0");
-    }
-    g.restore();
-  }
   function tower(g, d, level, angle, time, state = {}) {
     state ||= {};
     g.save();
-    if (d.id === "shellback") {
-      if (!state.shellRoll || !state.curioWorld) {
-        const age = time - (state.shellSnaps?.at(-1)?.start ?? -10),
-          snap = age >= 0 && age < 0.45 ? Math.sin((age / 0.45) * Math.PI) : 0;
-        turtle(g, level, angle, time, false, snap);
-      }
-    } else if (d.id === "pressure-chef") {
+    if (d.id === "pressure-chef") {
       oval(g, 0, 23, 31, 8, "#142d3655");
       for (const x of [-21, 21]) box(g, x - 4, 15, 8, 14, "#4e5b58", 2);
       const copper = g.createLinearGradient(-25, -20, 25, 24);
@@ -322,40 +211,60 @@
   }
   function draw(g, game, low) {
     const time = game.time;
+    for (const q of [...game.railTunnels, ...game.railOrders]) {
+      const x = q.x ?? (q.c + 0.5) * 48,
+        y = q.y ?? (q.r + 0.5) * 48,
+        ghost = q.x === undefined;
+      g.save();
+      g.translate(x, y);
+      g.rotate((q.direction * Math.PI) / 2);
+      g.globalAlpha = ghost ? 0.7 : 1;
+      box(g, -21, -26, 42, 52, "#7b8076", 5);
+      box(g, -15, -20, 30, 40, "#253b44", 8);
+      box(g, -16, -21, 7, 42, "#b2ad92", 2);
+      for (const side of [-1, 1])
+        line(
+          g,
+          [
+            [3, side * 12],
+            [70, side * 12],
+          ],
+          "#c0bea4",
+          2,
+        );
+      if (ghost) {
+        line(
+          g,
+          [
+            [25, 0],
+            [85, 0],
+            [72, -10],
+            [85, 0],
+            [72, 10],
+          ],
+          "#f5d287",
+          4,
+        );
+        g.rotate((-q.direction * Math.PI) / 2);
+        g.fillStyle = "#fff0c3";
+        g.font = "bold 12px sans-serif";
+        g.textAlign = "center";
+        g.fillText(
+          "P" + (q.owner + 1) + " · ROTATE Q / RCTRL · CONFIRM E / ENTER",
+          0,
+          -40,
+        );
+      }
+      g.restore();
+    }
+    for (const q of game.railTrains) {
+      const t = game.towers.find((t) => t.id === q.sourceId);
+      if (t) train(g, q.x, q.y, q.angle, t.level, time);
+    }
     for (const t of game.towers) {
       if (!root.GridWorkshop.ids.includes(t.kind)) continue;
       g.save();
       if (t.mimic) g.filter = "grayscale(1) brightness(1.4)";
-      if (t.shellRoll) {
-        const q = t.shellRoll,
-          p = root.GridWorkshop.rollPose(t, q, time);
-        for (let i = 0; i < (low ? 3 : 6); i++)
-          oval(
-            g,
-            p.x - Math.cos(p.angle) * i * 9,
-            p.y - Math.sin(p.angle) * i * 9 + 8,
-            5 + i,
-            3,
-            "#b8b39422",
-          );
-        g.save();
-        g.translate(p.x, p.y);
-        turtle(g, t.level, p.angle, time, true);
-        g.restore();
-      }
-      for (const q of t.shellSnaps || [])
-        if (time - q.at >= 0 && time - q.at < 0.2) {
-          const f = (time - q.at) / 0.2;
-          line(
-            g,
-            [
-              [q.x - 12 - f * 5, q.y - 9],
-              [q.x + 9 + f * 5, q.y + 8],
-            ],
-            "#e4d7a3",
-            3 * (1 - f),
-          );
-        }
       for (const q of t.dumplings || []) {
         const f = clamp((time - q.start) / (q.landAt - q.start), 0, 1),
           x = q.fromX + (q.x - q.fromX) * f,
@@ -452,15 +361,19 @@
         g.beginPath();
         g.arc(t.x, t.y, game.stats(t).range + 70, 0, TAU);
         g.clip();
-        for (let i = 0; i < (q.express ? 2 : 1); i++)
-          if (time >= q.runAt + i * 0.65 && time < q.runAt + i * 0.65 + 1.6) {
+        for (let i = 0; i < (q.junction ? 3 : q.express ? 2 : 1); i++)
+          if (
+            time >= q.runAt + i * (q.stagger ?? 0.65) &&
+            time <
+              q.runAt + i * (q.stagger ?? 0.65) + (q.duration ?? 1.35) + 0.2
+          ) {
             const p = root.GridWorkshop.trainPose(q, time, i);
-            train(g, p.x, p.y, q.angle, t.level, time);
+            train(g, p.x, p.y, p.angle, t.level, time);
           }
         g.restore();
       }
       g.restore();
     }
   }
-  root.GridWorkshopArt = { tower, draw, turtle };
+  root.GridWorkshopArt = { tower, draw };
 })(globalThis);

@@ -59,7 +59,7 @@ test("base light pulses travel before causing small damage; stage two sustains a
   assert.equal(g.shots.length, 1);
   assert.equal(g.shots[0].family, "mirror");
   tick(g, 0.2);
-  assert.equal(e.hp, e.maxHp - 22);
+  assert.equal(e.hp, e.maxHp - 16);
   g.shots = [];
   g.upgrade(0, t);
   t.fireAt = 0;
@@ -85,7 +85,7 @@ test("every reflection adds actual damage and delays the first hit; no damage oc
     assert.ok(b);
     assert.equal(b.nodes.length, n);
     assert.ok(Math.abs(b.hitAt - b.start - (0.12 + n * 0.08)) < 1e-10);
-    assert.equal(b.damage, g.stats(t).damage * (1 + n));
+    assert.equal(b.damage, g.stats(t).damage * (1 + 0.35 * n));
     g.time = b.hitAt - 0.001;
     g.updateMirror(t);
     assert.equal(e.hp, e.maxHp);
@@ -94,42 +94,36 @@ test("every reflection adds actual damage and delays the first hit; no damage oc
     assert.ok(Math.abs(e.hp - (e.maxHp - b.damage)) < 1e-8);
   }
 });
-test("relays and cannons share a separate ten-Mirror cap for each player", () => {
+test("relays and cannons share a separate five-Mirror cap for each player", () => {
   const { g, t } = fixture(3, 2);
   for (let r = 0; r < g.arena.rows; r++)
     for (let c = 0; c < g.arena.cols; c++) {
       g.setCursor(0, c, r);
-      if (
-        g.towers.filter((t) => t.owner === 0).length < 10 &&
-        g.placement(0).ok
-      )
+      if (g.towers.filter((t) => t.owner === 0).length < 5 && g.placement(0).ok)
         g.place(0);
     }
   assert.equal(
     g.towers.filter((t) => t.owner === 0 && t.kind === "mirror").length,
-    10,
+    5,
   );
   g.setCursor(0, 24, 16);
   const denied = g.place(0);
   assert.equal(denied.ok, false);
-  assert.match(denied.reason, /limit: 10/);
+  assert.match(denied.reason, /limit: 5/);
   const other = panel(g, 24, 16, 1);
   assert.equal(other.mirrorPanel, false);
   while (other.level < 3) g.upgrade(1, other);
   for (let r = 0; r < g.arena.rows; r++)
     for (let c = 0; c < g.arena.cols; c++) {
       g.setCursor(1, c, r);
-      if (
-        g.towers.filter((t) => t.owner === 1).length < 10 &&
-        g.placement(1).ok
-      )
+      if (g.towers.filter((t) => t.owner === 1).length < 5 && g.placement(1).ok)
         g.place(1);
     }
   assert.equal(
     g.towers.filter((t) => t.owner === 1 && t.kind === "mirror").length,
-    10,
+    5,
   );
-  assert.equal(g.towers.length, 20);
+  assert.equal(g.towers.length, 10);
 });
 test("reflection networks include distant owned mirrors, ignore other players and respect network coverage", () => {
   const { g, t, e } = fixture(3, 2);

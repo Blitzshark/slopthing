@@ -34,15 +34,17 @@
       },
       mirrorMembers(t) {
         return t.level >= 3 && !t.mimic
-          ? this.towers.filter(
-              (m) =>
-                m !== t &&
-                m.kind === "mirror" &&
-                m.owner === t.owner &&
-                !m.mimic &&
-                m.stunUntil <= this.time &&
-                !(m.disabledUntil > this.time),
-            )
+          ? this.towers
+              .filter(
+                (m) =>
+                  m !== t &&
+                  m.kind === "mirror" &&
+                  m.owner === t.owner &&
+                  !m.mimic &&
+                  m.stunUntil <= this.time &&
+                  !(m.disabledUntil > this.time),
+              )
+              .slice(0, 4)
           : [];
       },
       mirrorNetwork(t) {
@@ -175,7 +177,7 @@
           hitAt: this.time + warmup,
           pulseAt: this.time + warmup,
           until: this.time + warmup + 8,
-          damage: s.damage * (1 + route.nodes.length),
+          damage: s.damage * (1 + 0.35 * route.nodes.length),
           network: this.mirrorNetwork(t),
           segmentAt: Array(route.nodes.length + 1).fill(this.time),
         };
@@ -216,7 +218,7 @@
           return;
         }
         this.orientMirrorChain(t, beam, e);
-        beam.damage = s.damage * (1 + beam.nodes.length);
+        beam.damage = s.damage * (1 + 0.35 * beam.nodes.length);
         if (this.time >= beam.hitAt) {
           t.mirrorHeat = (t.mirrorHeat || 0) + dt;
           if (this.time + 1e-9 >= beam.pulseAt) {

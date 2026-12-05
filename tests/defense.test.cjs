@@ -220,7 +220,9 @@ test("tesla chains and flamethrowers burn armored enemies", () => {
   }
 });
 test("all tower abilities require late upgrades and waves, have effects and respect cooldowns", () => {
-  for (const def of TOWERS.filter((d) => d.activeAbility !== false)) {
+  for (const def of TOWERS.filter(
+    (d) => d.activeAbility !== false && d.id !== "rail-marshal",
+  )) {
     const [g, t] = fixture(def.id);
     fight(g);
     const e = g.spawn("armored", 0, 4 * CELL);

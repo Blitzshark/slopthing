@@ -149,9 +149,9 @@ test("Mirror keeps the same live beam across kills, deals heavy damage and must 
   g.time = b.hitAt;
   g.updateMirror(t);
   assert.equal(e.maxHp - e.hp, 0, "first priority chose the further enemy");
-  assert.ok(next.hp < next.maxHp - 100);
+  assert.ok(next.hp < next.maxHp - 20);
   next.hp = 1;
-  g.time += 0.11;
+  g.time += 0.19;
   g.updateMirror(t);
   assert.equal(next.dead, true);
   g.time += DT;

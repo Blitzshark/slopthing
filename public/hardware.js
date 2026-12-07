@@ -468,8 +468,8 @@
     )
       return false;
     g.save();
-    if (root.GridAdditions.ids.includes(d.id)) {
-      root.GridAdditionArt.tower(g, d, level, angle, time, state);
+    if (root.GridNewTowers.ids.includes(d.id)) {
+      root.GridNewTowers.tower(g, d, level, angle, time, state);
     } else if (root.GridOddworks.ids.includes(d.id)) {
       root.GridReworkArt.oddTower(g, d, level, angle, time, state);
     } else if (root.GridCollection.ids.includes(d.id)) {

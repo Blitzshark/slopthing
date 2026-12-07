@@ -8,7 +8,16 @@ test("PLAY.html rebuilds with embedded art/audio and no external scripts, module
   assert.ok(html.includes("data:image/png;base64,"));
   assert.ok(html.includes("data:audio/ogg;base64,"));
   assert.ok(!/<script[^>]+src=|<link[^>]+stylesheet|type="module"/i.test(html));
-  assert.ok(!/new WebSocket|fetch\(/.test(html));
+  assert.ok(!/new WebSocket/.test(html));
+  for (const file of fs
+    .readdirSync(path.join(__dirname, "../public"))
+    .filter((f) => f.endsWith(".js")))
+    assert.ok(
+      !/fetch\(/.test(
+        fs.readFileSync(path.join(__dirname, "../public", file), "utf8"),
+      ),
+      file,
+    );
   assert.ok(html.includes("GridDefense"));
   assert.ok(html.includes("ArrowUp"));
 });

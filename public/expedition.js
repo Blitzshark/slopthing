@@ -1,0 +1,157 @@
+(function (root) {
+  "use strict";
+  const upgrades = {
+    saw: {
+      name: "Saw Launcher",
+      cost: 650,
+      note: "Sends a rolling saw down the road every 30 combat seconds.",
+    },
+    armor: {
+      name: "Reinforced Walls",
+      cost: 450,
+      note: "+20 maximum base health and 20% less leak damage.",
+    },
+    medbay: {
+      name: "Repair Crew",
+      cost: 600,
+      note: "Restores 5 extra base health after each cleared wave.",
+    },
+    salvage: {
+      name: "Salvage Contract",
+      cost: 700,
+      note: "Earn 12% more cash from defeated enemies.",
+    },
+    frostline: {
+      name: "Cold Perimeter",
+      cost: 750,
+      note: "Slows enemies in the final three road tiles. Bosses resist the slow.",
+    },
+    reserve: {
+      name: "Reserve Plating",
+      cost: 500,
+      note: "Adds 35 maximum base health and restores 20 health.",
+    },
+  };
+  function rng(seed) {
+    let x = seed >>> 0;
+    return () => {
+      x += 0x6d2b79f5;
+      let t = x;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function draft(towers, seed, owner, wave, roll = 0) {
+    const random = rng(
+        seed ^
+          Math.imul(owner + 1, 73519) ^
+          Math.imul(wave + 1, 19391) ^
+          Math.imul(roll + 1, 114067),
+      ),
+      pool = towers.filter((d) => wave >= 5 || d.price <= 2500),
+      selected = [];
+    const pick = (choices) => {
+      const list = choices.filter((d) => !selected.includes(d.id));
+      if (list.length)
+        selected.push(list[Math.floor(random() * list.length)].id);
+    };
+    pick(pool.filter((d) => !d.passive && d.damage > 0 && d.price <= 500));
+    pick(pool.filter((d) => d.air && !d.passive && d.price <= 1600));
+    pick(pool.filter((d) => !d.passive && d.price <= 1500));
+    while (selected.length < 5) {
+      const old = selected.length;
+      pick(pool);
+      if (selected.length === old) break;
+    }
+    return selected;
+  }
+  function install(Game, api) {
+    const originalBuy = Game.prototype.buyBaseUpgrade,
+      originalCost = Game.prototype.baseUpgradeCost;
+    Object.assign(Game.prototype, {
+      initializeDraft() {
+        this.draftRolls = [0, 0];
+        for (const p of this.players)
+          p.loadout = draft(api.TOWERS, this.seed, p.id, this.wave, 0);
+        this.refreshBaseOffers();
+      },
+      rerollDraft(id) {
+        if (!this.randomized || !this.players[id])
+          return {
+            ok: false,
+            reason: "Random drafts are available in new expeditions.",
+          };
+        if (this.phase !== "build")
+          return { ok: false, reason: "Redraw during preparation." };
+        if (this.draftRolls[id])
+          return {
+            ok: false,
+            reason: "Your free redraw is used for this wave.",
+          };
+        this.draftRolls[id] = 1;
+        this.players[id].loadout = draft(
+          api.TOWERS,
+          this.seed,
+          id,
+          this.wave,
+          1,
+        );
+        return { ok: true };
+      },
+      refreshBaseOffers() {
+        const random = rng(this.seed ^ Math.imul(this.wave + 1, 64187)),
+          choices = Object.keys(upgrades).filter((k) => !this.baseUpgrades[k]);
+        this.baseOffers = [];
+        while (choices.length && this.baseOffers.length < 2) {
+          const at = Math.floor(random() * choices.length);
+          this.baseOffers.push(choices.splice(at, 1)[0]);
+        }
+      },
+      baseOfferKind(slot) {
+        return this.randomized ? this.baseOffers[slot === "saw" ? 0 : 1] : slot;
+      },
+      baseUpgradeCost(slot) {
+        return this.randomized
+          ? upgrades[this.baseOfferKind(slot)]?.cost || 0
+          : originalCost.call(this, slot);
+      },
+      buyBaseUpgrade(id, slot) {
+        if (!this.randomized) return originalBuy.call(this, id, slot);
+        const kind = this.baseOfferKind(slot),
+          d = upgrades[kind];
+        if (
+          !d ||
+          !this.players[id] ||
+          !["build", "playing"].includes(this.phase)
+        )
+          return { ok: false, reason: "No base upgrade in that slot." };
+        if (this.baseUpgrades[kind])
+          return { ok: false, reason: "Already installed." };
+        if (!this.spend(id, d.cost))
+          return {
+            ok: false,
+            reason: "Need $" + Math.ceil(d.cost - this.balance(id)) + " more.",
+          };
+        this.baseUpgrades[kind] = true;
+        if (kind === "armor") {
+          this.baseMax += 20;
+          this.baseHp += 20;
+        }
+        if (kind === "reserve") {
+          this.baseMax += 35;
+          this.baseHp = Math.min(this.baseMax, this.baseHp + 20);
+        }
+        if (kind === "saw") {
+          this.baseUpgrades.sawOwner = id;
+          this.baseUpgrades.nextSawAt = this.elapsed + 30;
+        }
+        this.emit("baseupgrade", { kind, owner: id });
+        return { ok: true };
+      },
+    });
+  }
+  const api = { upgrades, draft, rng, install };
+  root.GridExpedition = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(globalThis);

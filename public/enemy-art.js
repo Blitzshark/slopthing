@@ -71,6 +71,10 @@
       for (const y of [-h, h]) disk(g, x, y, 1.1, "#c5c9ad");
   }
   function body(g, e, d, heading, aim, time, low) {
+    if (root.GridEnemyRoster.ids.includes(e.kind)) {
+      root.GridEnemyRosterArt.body(g, e, d, heading, aim, time, low);
+      return;
+    }
     const c = e.look?.accent || d.color || "#9eaea1",
       scale = e.look?.scale || 1,
       phase = e.progress * 0.12;

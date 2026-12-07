@@ -1657,7 +1657,7 @@
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
-            root.GridAdditions.ids.includes(t.kind) ||
+            root.GridNewTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
             root.GridWorkshop.ids.includes(t.kind) ||
@@ -1687,7 +1687,7 @@
           const canvas = document.createElement("canvas");
           const extent = t.mimic
             ? 128
-            : root.GridAdditions.ids.includes(t.kind) ||
+            : root.GridNewTowers.ids.includes(t.kind) ||
                 root.GridOddworks.ids.includes(t.kind) ||
                 root.GridCollection.ids.includes(t.kind) ||
                 root.GridRelics.ids.includes(t.kind) ||
@@ -2084,6 +2084,17 @@
         }
         if (e.kind === "boss") root.GridEnemyArt.bossDetail(g, e, heading, t);
         root.GridReworkArt.dressing(g, e, heading, t, low);
+        if (e.rallyUntil > t) {
+          g.strokeStyle = "#e7d19c";
+          g.lineWidth = 1.5;
+          for (const x of [-6, 5]) {
+            g.beginPath();
+            g.moveTo(x - 3, -r - 7);
+            g.lineTo(x, -r - 12);
+            g.lineTo(x + 3, -r - 7);
+            g.stroke();
+          }
+        }
         if (e.paintVulnerableUntil > t) {
           const color = ["#e59386", "#8ebeda", "#e3d28b"][
             e.paintVulnerableColor || 0
@@ -3636,7 +3647,7 @@
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
-          root.GridAdditionArt.draw(g, game, low);
+          root.GridNewTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
           root.GridRelicArt.draw(g, game, low);

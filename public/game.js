@@ -43,10 +43,15 @@
   $("base-inspector").dataset.player = "0";
   p2Base.dataset.player = "1";
   let loreOpen = false;
+  let draftSignature = "",
+    armoryWasPaused = false;
   let prefs = {};
   try {
-    const p = JSON.parse(localStorage.getItem(STORE) || "{}");
-    if (p && typeof p === "object") prefs = p;
+    const stored = root.GridSafeStorage.read(localStorage, STORE, (raw) => {
+      const p = JSON.parse(raw);
+      return p && typeof p === "object" && !Array.isArray(p) ? p : null;
+    });
+    if (stored) prefs = stored.value;
   } catch {}
   function profile(old) {
     const p = freshProfile();
@@ -126,6 +131,7 @@
       `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   $("sound").checked = prefs.sound !== false;
   $("low-effects").checked = !!prefs.low;
+  $("impact-flashes").checked = prefs.impactFlashes !== false;
   $("shared-cash").checked = prefs.shared !== false;
   $("auto-waves").checked = !!prefs.auto;
   $("difficulty").value = ["relaxed", "standard", "veteran"].includes(
@@ -143,10 +149,20 @@
       auto: $("auto-waves").checked,
       sound: $("sound").checked,
       low: $("low-effects").checked,
+      impactFlashes: $("impact-flashes").checked,
+      view3d,
       difficulty: $("difficulty").value,
     };
     try {
-      localStorage.setItem(STORE, JSON.stringify(prefs));
+      root.GridSafeStorage.write(
+        localStorage,
+        STORE,
+        JSON.stringify(prefs),
+        (raw) => {
+          const p = JSON.parse(raw);
+          return p && typeof p === "object" ? p : null;
+        },
+      );
     } catch {}
   }
   function toast(text) {
@@ -171,9 +187,16 @@
       a.play().catch(() => {});
     }
   }
+  let lastAutoSave = performance.now();
   function readRun() {
     try {
-      return Game.restore(JSON.parse(localStorage.getItem(SAVE) || "null"));
+      const result = root.GridSafeStorage.read(localStorage, SAVE, (raw) =>
+        Game.restore(JSON.parse(raw)),
+      );
+      if (result?.recovered)
+        $("save-status").textContent =
+          "Recovered the previous valid checkpoint.";
+      return result?.value || null;
     } catch {
       return null;
     }
@@ -181,12 +204,23 @@
   function saveRun() {
     if (!game || game.phase === "over") return false;
     try {
-      localStorage.setItem(SAVE, JSON.stringify(game.serialize()));
-      return true;
+      const ok = root.GridSafeStorage.write(
+        localStorage,
+        SAVE,
+        JSON.stringify(game.serialize()),
+        (raw) => Game.restore(JSON.parse(raw)),
+      );
+      $("save-status").textContent = ok
+        ? "Checkpoint saved on this device."
+        : "Could not save. Browser storage may be full or unavailable.";
+      return ok;
     } catch {
+      $("save-status").textContent = "Saving is unavailable in this browser.";
       return false;
     }
   }
+  $("checkpoint-save").onclick = () =>
+    toast(saveRun() ? "Checkpoint saved." : "Could not save on this device.");
   function clearInput() {
     abilityMenus = [null, null];
     abilityKey = "";
@@ -232,12 +266,8 @@
       : "UNLOCK ALL TOWERS · U";
     $("mode-coop").classList.toggle("selected", count === 2);
     $("mode-solo").classList.toggle("selected", count === 1);
-    $("menu-coins").textContent =
-      "P1 " +
-      prefs.profiles[0].coins +
-      " · P2 " +
-      prefs.profiles[1].coins +
-      " COINS";
+    $("menu-coins").textContent = "VIEW ALL TOWERS";
+    $("unlock-all").hidden = true;
     $("best").textContent = prefs.best
       ? "BEST WAVE " + prefs.best
       : "BEST WAVE —";
@@ -270,24 +300,21 @@
           icons = document.createElement("div"),
           edit = document.createElement("button");
         row.className = "lobby-loadout p" + (id + 1);
-        head.textContent =
-          "PLAYER " +
-          (id + 1) +
-          " · " +
-          p.unlocked.length +
-          " / " +
-          TOWERS.length +
-          " OWNED";
+        head.textContent = "PLAYER " + (id + 1) + " · FIVE RANDOM TOWERS";
         icons.className = "lobby-towers";
         for (const key of p.loadout) {
           const c = document.createElement("canvas");
           c.width = 52;
           c.height = 52;
           c.title = DEF[key].name;
-          towerIcon(c, key);
+          const cc = c.getContext("2d");
+          cc.fillStyle = "#b6cbbd";
+          cc.font = "bold 32px sans-serif";
+          cc.textAlign = "center";
+          cc.fillText("?", 26, 38);
           icons.append(c);
         }
-        edit.textContent = "EDIT LOADOUT · " + p.coins + " COINS";
+        edit.textContent = "VIEW TOWER POOL";
         edit.onclick = () => {
           armoryPlayer = id;
           showArmory();
@@ -302,7 +329,7 @@
     armoryKey = "";
     savePrefs();
     menuState();
-    toast("All towers unlocked for both players. Equip them in the armory.");
+    toast("All towers are available in random drafts.");
   }
   $("unlock-all").onclick = unlockAllTowers;
   $("mode-coop").onclick = () => {
@@ -330,6 +357,7 @@
         shared: $("shared-cash").checked,
         difficulty: $("difficulty").value,
         auto: $("auto-waves").checked,
+        randomized: true,
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
     inGame = true;
@@ -452,6 +480,7 @@
       for (const pool of soundPools.values()) for (const a of pool) a.pause();
   };
   $("low-effects").onchange = savePrefs;
+  $("impact-flashes").onchange = savePrefs;
   function syncSplit() {
     $("split-lobby").checked = $("split-setting").checked = splitScreen;
     const enabled =
@@ -490,6 +519,60 @@
           .catch(() => toast("Fullscreen is unavailable here."));
   $("credits-open").onclick = () => ($("credits").hidden = false);
   $("credits-close").onclick = () => ($("credits").hidden = true);
+  let view3d = !!prefs.view3d,
+    diorama = null,
+    orbitDrag = null;
+  function setView3d(value) {
+    if (value && !diorama) {
+      diorama = root.GridDiorama.create($("arena-3d"));
+      if (!diorama) {
+        toast(
+          "3D is unavailable on this device. The 2D view remains available.",
+        );
+        value = false;
+      }
+    }
+    view3d = !!value;
+    $("view-3d").checked = view3d;
+    $("view-toggle").textContent = view3d ? "F2 · 2D VIEW" : "F2 · 3D VIEW";
+    $("arena-3d").hidden = !view3d || !inGame;
+    savePrefs();
+  }
+  $("view-3d").checked = view3d;
+  $("view-3d").onchange = () => setView3d($("view-3d").checked);
+  $("view-toggle").onclick = () => setView3d(!view3d);
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (view3d && inGame && e.button === 2 && !paused) {
+        orbitDrag = e.clientX;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+  window.addEventListener("pointermove", (e) => {
+    if (orbitDrag !== null && diorama) {
+      diorama.orbit((e.clientX - orbitDrag) * 0.006);
+      orbitDrag = e.clientX;
+    }
+  });
+  window.addEventListener("pointerup", () => (orbitDrag = null));
+  canvas.addEventListener("contextmenu", (e) => {
+    if (view3d) e.preventDefault();
+  });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (view3d && inGame && diorama) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        diorama.zoom(e.deltaY > 0 ? 0.93 : 1.07);
+      }
+    },
+    { capture: true, passive: false },
+  );
   const towerPreview = new root.GridAlmanac.TowerPreview("scout"),
     previewCanvas = $("preview-canvas"),
     previewCtx = previewCanvas.getContext("2d"),
@@ -1062,6 +1145,11 @@
     }
   }
   function showArmory() {
+    armoryWasPaused = paused;
+    if (inGame) {
+      paused = true;
+      clearInput();
+    }
     $("armory").hidden = false;
     $("armory").querySelector(".armory-wrap").scrollTop = 0;
     armoryFocus = 0;
@@ -1071,6 +1159,7 @@
   $("armory-open").onclick = showArmory;
   $("armory-close").onclick = () => {
     $("armory").hidden = true;
+    if (inGame) paused = armoryWasPaused;
     menuState();
   };
   $("armory-p1").onclick = () => {
@@ -1111,11 +1200,9 @@
     armoryKey = key;
     $("armory-p1").classList.toggle("selected", armoryPlayer === 0);
     $("armory-p2").classList.toggle("selected", armoryPlayer === 1);
-    $("armory-coins").textContent = p.coins + " COINS";
+    $("armory-coins").textContent = TOWERS.length + " TOWERS IN POOL";
     $("replace-hint").textContent =
-      "Equipping replaces slot " +
-      (armorySlot + 1) +
-      ". Match loadouts are locked when a defense starts.";
+      "All towers are available in random drafts. This range is for testing; it does not change your hand.";
     const slots = $("loadout-slots");
     slots.replaceChildren();
     p.loadout.forEach((kind, i) => {
@@ -1159,8 +1246,8 @@
       " / " +
       TOWERS.length +
       " TOWERS · " +
-      p.unlocked.length +
-      " OWNED · SELECT A SLOT ABOVE TO REPLACE IT";
+      TOWERS.length +
+      " IN THE RANDOM DRAFT POOL";
     armoryList = filtered;
     armoryFocus = clamp(armoryFocus, 0, Math.max(0, filtered.length - 1));
     for (const d of filtered) {
@@ -1175,10 +1262,7 @@
         desc = document.createElement("p"),
         ability = document.createElement("small"),
         button = document.createElement("button");
-      card.className =
-        "catalog-card" +
-        (!unlocked ? " locked" : "") +
-        (equipped ? " equipped" : "");
+      card.className = "catalog-card";
       card.classList.toggle(
         "keyboard-selected",
         filtered.indexOf(d) === armoryFocus,
@@ -1212,7 +1296,7 @@
       ability.textContent = d.passiveText
         ? d.passiveText
         : d.id === "mirror"
-          ? "STAGE 3 PASSIVE · REFLECT · LIMIT 10 PER PLAYER"
+          ? "STAGE 3 PASSIVE · REFLECT · LIMIT 5 PER PLAYER"
           : d.activeAbility === false && !d.passiveLevel
             ? "NO ACTIVE ABILITY"
             : d.activeAbility === false
@@ -1227,23 +1311,10 @@
                 d.abilityWave +
                 " · " +
                 d.ability;
-      button.textContent = equipped
-        ? "EQUIPPED"
-        : unlocked
-          ? "EQUIP IN SLOT " + (armorySlot + 1)
-          : "UNLOCK · " + d.unlock + " COINS";
-      button.className = unlocked ? "" : "unlock";
-      button.disabled = equipped || (!unlocked && p.coins < d.unlock);
+      button.textContent = "VIEW IN TEST RANGE";
+      button.disabled = false;
       button.onclick = () => {
-        if (!p.unlocked.includes(d.id)) {
-          if (p.coins < d.unlock) return;
-          p.coins -= d.unlock;
-          p.unlocked.push(d.id);
-          sound("bank");
-        }
-        if (!p.loadout.includes(d.id)) p.loadout[armorySlot] = d.id;
         armoryFocus = filtered.indexOf(d);
-        savePrefs();
         armoryKey = "";
         armory();
       };
@@ -1554,6 +1625,15 @@
       active = id;
     });
   }
+  function redrawDraft(id) {
+    if (paused || !game || id >= game.count) return;
+    const result = game.rerollDraft(id);
+    resultAction(result);
+    draftSignature = "";
+    ui();
+    saveRun();
+  }
+  for (const id of [0, 1]) $("redraw-" + id).onclick = () => redrawDraft(id);
   function setSpeed(value) {
     if (!game || !game.setSpeed(value)) return;
     prefs.speed = value;
@@ -1812,11 +1892,6 @@
       else if (e.code === "KeyP") $("preview-pause").click();
       else previewTier(e.code === "KeyX" ? 1 : -1);
       return;
-    } else if (e.code === "KeyC") {
-      e.preventDefault();
-      if (e.repeat) return;
-      $("owned-filter").checked = !$("owned-filter").checked;
-      armoryFocus = 0;
     } else if (e.code === "KeyR") {
       e.preventDefault();
       if (e.repeat) return;
@@ -1844,6 +1919,24 @@
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
       return;
+    if (e.code === "F2") {
+      e.preventDefault();
+      if (!e.repeat) setView3d(!view3d);
+      return;
+    }
+    if (
+      view3d &&
+      inGame &&
+      !paused &&
+      ["PageUp", "PageDown", "Home"].includes(e.code)
+    ) {
+      e.preventDefault();
+      if (diorama) {
+        if (e.code === "Home") diorama.reset();
+        else diorama.orbit(e.code === "PageUp" ? -0.15 : 0.15);
+      }
+      return;
+    }
     if (!$("armory").hidden) {
       armoryKeyboard(e);
       return;
@@ -1891,6 +1984,29 @@
     if (e.code === "KeyP" && inGame && paused && $("settings").hidden) {
       e.preventDefault();
       pause();
+      return;
+    }
+    if (e.code === "KeyI" && inGame) {
+      e.preventDefault();
+      if (!e.repeat) showArmory();
+      return;
+    }
+    if (
+      inGame &&
+      game.randomized &&
+      game.phase === "build" &&
+      ["KeyC", "ControlRight"].includes(e.code)
+    ) {
+      e.preventDefault();
+      if (!e.repeat) redrawDraft(e.code === "KeyC" ? 0 : 1);
+      return;
+    }
+    if (e.code === "KeyK" && inGame) {
+      e.preventDefault();
+      if (!e.repeat)
+        toast(
+          saveRun() ? "Checkpoint saved." : "Could not save on this device.",
+        );
       return;
     }
     if (e.code === "Escape") {
@@ -2145,6 +2261,14 @@
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
+    if (view3d && diorama) {
+      const cell = diorama.pick(x, y);
+      if (cell) {
+        if (cell.owner !== null) active = cell.owner;
+        return cell;
+      }
+    }
+
     const split =
         (splitScreen ||
           game?.airstrikes.length > 0 ||
@@ -2213,7 +2337,10 @@
         hint = document.createElement("span"),
         slots = document.createElement("div");
       header.className = "hotbar-header";
-      name.textContent = "PLAYER " + (p.id + 1) + " · FIVE-SLOT LOADOUT";
+      name.textContent =
+        "PLAYER " +
+        (p.id + 1) +
+        (game.randomized ? " · RANDOM DRAFT" : " · FIVE-SLOT LOADOUT");
       hint.textContent = p.id
         ? "ARROWS · ENTER BUILD · SHIFT UPGRADE · / ABILITY"
         : "WASD · E BUILD · R UPGRADE · F ABILITY";
@@ -2313,23 +2440,28 @@
       (game.shared ? "SHARED CASH " : "YOUR CASH ") + money(game.balance(id));
     $("base-saw-key" + suffix).textContent = id ? "ENTER" : "E";
     $("base-armor-key" + suffix).textContent = id ? "RSHIFT" : "R";
-    for (const kind of ["saw", "armor"]) {
-      const button = $("base-" + kind + suffix);
+    for (const slot of ["saw", "armor"]) {
+      const kind = game.baseOfferKind(slot),
+        data = root.GridExpedition.upgrades[kind],
+        button = $("base-" + slot + suffix);
       button.disabled =
+        !data ||
         game.baseUpgrades[kind] ||
-        game.balance(id) < game.baseUpgradeCost(kind);
-      button.classList.toggle("installed", game.baseUpgrades[kind]);
+        game.balance(id) < game.baseUpgradeCost(slot);
+      button.classList.toggle("installed", !!game.baseUpgrades[kind]);
+      button.querySelector("b").textContent = data
+        ? data.name + " · " + money(game.baseUpgradeCost(slot))
+        : "ALL UPGRADES INSTALLED";
+      button.querySelector("span").textContent = data
+        ? data.note
+        : "More offers appear after the wave.";
     }
     $("base-status" + suffix).textContent =
-      (game.baseUpgrades.saw
-        ? "Saw launcher installed · next in " +
-          Math.max(0, Math.ceil(game.baseUpgrades.nextSawAt - game.elapsed)) +
-          "s of combat."
-        : "Saw launcher not installed.") +
-      " " +
-      (game.baseUpgrades.armor
-        ? "Reinforced · 20% damage reduction."
-        : "Reinforcement not installed.");
+      "INSTALLED: " +
+      Object.keys(root.GridExpedition.upgrades)
+        .filter((k) => game.baseUpgrades[k])
+        .map((k) => root.GridExpedition.upgrades[k].name)
+        .join(" · ");
   }
   function inspector(id) {
     const $ = (key) => document.getElementById(key + (id ? "-p2" : ""));
@@ -2620,6 +2752,24 @@
   }
   function ui() {
     if (!game || !inGame) return;
+    const signature = game.players.map((p) => p.loadout.join(",")).join("|");
+    if (signature !== draftSignature) {
+      draftSignature = signature;
+      buildHotbars();
+      inspectKey = "";
+    }
+    $("draft-controls").hidden = !game.randomized || game.phase !== "build";
+    for (const id of [0, 1]) {
+      const b = $("redraw-" + id);
+      b.hidden = id >= game.count;
+      b.disabled = !!game.draftRolls[id];
+      b.textContent =
+        (id ? "RCTRL" : "C") +
+        " · P" +
+        (id + 1) +
+        (game.draftRolls[id] ? " REDRAW USED" : " REDRAW");
+    }
+
     const effectiveSplit =
       game.count === 2 &&
       (splitScreen ||
@@ -2650,10 +2800,32 @@
         $("result-wave").textContent = String(game.wave).padStart(2, "0");
         $("result-kills").textContent = game.kills;
         $("result-coins").textContent = game.coinsEarned;
+        $("result-summary").textContent =
+          clock(game.elapsed) +
+          " · " +
+          game.leaks +
+          " leaks · " +
+          Math.ceil(game.baseHp) +
+          " base health remaining";
+        $("result-party").replaceChildren(
+          ...game.players.map((p) => {
+            const row = document.createElement("p");
+            const label = document.createElement("b");
+            label.textContent = "PLAYER " + (p.id + 1);
+            const stats = document.createElement("span");
+            stats.textContent =
+              p.kills +
+              " kills · " +
+              Math.round(p.damage).toLocaleString() +
+              " damage";
+            row.append(label, stats);
+            return row;
+          }),
+        );
         $("endless").hidden = game.phase !== "won";
         if (game.phase === "over")
           try {
-            localStorage.removeItem(SAVE);
+            root.GridSafeStorage.clear(localStorage, SAVE);
           } catch {}
         else saveRun();
         sound("vault", 0.18);
@@ -2688,14 +2860,36 @@
       game.phase === "build"
         ? "PLACE, UPGRADE, THEN START"
         : game.enemies.length + game.queue.length + " ENEMIES REMAIN";
+    $("wave-progress-fill").style.width =
+      (game.phase === "build"
+        ? 0
+        : Math.min(
+            100,
+            (game.waveResolved / Math.max(1, game.waveTotal)) * 100,
+          )) + "%";
     $("clock").textContent = clock(game.elapsed);
     $("wave-action").hidden = game.phase !== "build";
     $("start-wave").firstChild.textContent =
       "START WAVE " + (game.wave + 1) + " ";
     $("start-wave").disabled = !game.canStart();
     const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
-      air = preview.includes("air"),
-      boss = preview.includes("boss");
+      intel = root.GridDefense.waveIntel(preview),
+      attackers = game.towers.filter(
+        (t) => !DEF[t.kind].passive && game.stats(t).damage > 0,
+      ),
+      warning = [];
+    if (
+      intel.stealthAir &&
+      !attackers.some((t) => game.stats(t).air && game.stats(t).hidden)
+    )
+      warning.push("HIDDEN AIR COVER NEEDED");
+    if (intel.hidden && !attackers.some((t) => game.stats(t).hidden))
+      warning.push("HIDDEN DETECTION NEEDED");
+    if (intel.air && !attackers.some((t) => game.stats(t).air))
+      warning.push("AIR COVER NEEDED");
+    const first = Object.keys(root.GridEnemyRoster.definitions).filter(
+      (k) => root.GridEnemyRoster.info[k][0] === game.wave + 1,
+    );
     $("wave-preview").textContent =
       (game.auto && game.wave
         ? "AUTO IN " +
@@ -2704,8 +2898,15 @@
         : "") +
       preview.length +
       " UNITS" +
-      (air ? " · AIR UNITS" : "") +
-      (boss ? " · BOSS WAVE" : "");
+      (intel.air ? " · " + intel.air + " AIR" : "") +
+      (intel.hidden ? " · " + intel.hidden + " HIDDEN" : "") +
+      (intel.boss ? " · BOSS WAVE" : "") +
+      (first.length
+        ? " · NEW: " +
+          first.map((k) => ENEMIES[k].name.toUpperCase()).join(", ")
+        : "") +
+      (warning.length ? " · " + warning.join(" · ") : "");
+    $("wave-preview").classList.toggle("coverage-warning", warning.length > 0);
     const bosses = game.enemies
         .filter((e) => !e.dead && e.kind === "boss")
         .sort(
@@ -3305,7 +3506,7 @@
       );
       ctx.restore();
     }
-    if (shock && now - shock.born < 42) {
+    if ($("impact-flashes").checked && shock && now - shock.born < 42) {
       ctx.save();
       ctx.fillStyle = "#f7e8d5";
       ctx.globalAlpha = 0.12;
@@ -3351,6 +3552,10 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#17333c";
     ctx.fillRect(0, 0, w, h);
+    if (canTick && now - lastAutoSave >= 15000) {
+      saveRun();
+      lastAutoSave = now;
+    }
     const g = inGame ? game : demo,
       split =
         inGame &&
@@ -3362,8 +3567,13 @@
       views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
     effects = effects.filter((e) => now - e.born < e.life);
+    if (view3d && inGame && !diorama) setView3d(true);
+    $("arena-3d").hidden = !view3d || !inGame;
     for (const v of views)
-      renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
+      if (!view3d || !inGame || !diorama || g.airstrikeFor(v.id ?? 0))
+        renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
+    if (view3d && inGame && diorama)
+      diorama.render(g, views, now, $("low-effects").checked, held.has("Tab"));
     if (inGame) {
       if (now - lastUI > 100) {
         ui();
@@ -3386,6 +3596,20 @@
     if (now > toastUntil) $("toast").textContent = "";
     requestAnimationFrame(draw);
   }
+  let guideWasPaused = false;
+  const fieldGuide = root.GridFieldGuide.create({
+    context: () => game || demo,
+    onOpen: () => {
+      guideWasPaused = paused;
+      paused = true;
+      clearInput();
+      if (inGame) saveRun();
+    },
+    onClose: () => {
+      paused = guideWasPaused;
+      clearInput();
+    },
+  });
   root.GridDefenseApp = {
     get game() {
       return game;
@@ -3416,6 +3640,13 @@
       return splitScreen;
     },
     save: saveRun,
+    fieldGuide,
+    get view3d() {
+      return view3d;
+    },
+    get diorama() {
+      return diorama;
+    },
     get paused() {
       return paused;
     },

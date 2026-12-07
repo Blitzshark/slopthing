@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <canvas id="arena-3d" hidden aria-label="3D battlefield"></canvas>
     <canvas id="arena" aria-label="Grid Defense battlefield"></canvas>
     <main id="menu" class="screen">
       <div class="menu-wrap">
@@ -15,10 +16,10 @@
         <h1>
           GRID<br /><span>DEFENSE<span class="dot">.</span></span>
         </h1>
-        <p class="intro">Build your loadout. Hold the line.</p>
+        <p class="intro">Draw your defense. Hold the line.</p>
         <p class="description">
-          Five tower slots each. Build on the grid,<br />upgrade your defenses
-          and protect the base.
+          Five random towers each wave. Build on the grid,<br />upgrade your
+          defenses and protect the base.
         </p>
         <div class="random-expedition">
           <span class="eyebrow">RANDOM BATTLEFIELD</span>
@@ -53,19 +54,20 @@
           CONTINUE DEFENSE <span>→</span></button
         ><button id="play" class="primary">START DEFENSE <span>→</span></button
         ><button id="armory-open" class="armory-button">
-          EQUIP TOWERS <span id="menu-coins">250 COINS EACH</span>
+          TOWER ALMANAC <span id="menu-coins">250 COINS EACH</span>
         </button>
         <button id="unlock-all" class="armory-button">
           UNLOCK ALL TOWERS <kbd>U</kbd>
         </button>
         <div class="menu-footer">
+          <button id="enemy-guide-menu">ENEMY FIELD GUIDE · H</button>
           <button id="settings-open">SETTINGS</button
           ><button id="credits-open">CREDITS</button
           ><span id="best">BEST WAVE —</span>
         </div>
       </div>
       <aside class="side-note">
-        <span class="eyebrow">YOUR LOADOUTS</span>
+        <span class="eyebrow">RANDOM TOWER DRAFTS</span>
         <div id="lobby-loadouts"></div>
         <span class="eyebrow">BUILDERS</span>
         <div>
@@ -87,13 +89,13 @@
         </div>
         <hr />
         <p>
-          Coins unlock tower types in the armory.<br />Match cash pays for
-          building and upgrades.
+          Towers are drawn from the full roster.<br />Placed defenses stay when
+          the next draft arrives.
         </p>
-        <footer>40 TOWERS · 144 NEW LAYOUTS · 4 MODES</footer>
+        <footer>40 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.27 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.29 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -124,6 +126,7 @@
           <b>BASE</b><span id="base-hp">100 / 100</span>
         </div>
         <div class="base-track"><i id="base-fill"></i></div>
+        <div class="wave-progress"><i id="wave-progress-fill"></i></div>
         <small id="wave-remaining">PLACE A TOWER TO START</small>
       </div>
       <div id="speed-controls" aria-label="Game speed">
@@ -139,6 +142,7 @@
         ><small id="boss-phase">PHASE 1</small><strong id="boss-hp"></strong
         ><i><b id="boss-fill"></b></i>
       </div>
+      <button id="view-toggle">F2 · 3D VIEW</button>
       <button id="field-notes-toggle">L · FIELD NOTES</button>
       <aside id="field-notes" hidden>
         <strong id="field-notes-title"></strong>
@@ -215,12 +219,16 @@
           START WAVE 1 <kbd>SPACE</kbd></button
         ><span id="wave-preview"></span>
       </div>
+      <div id="draft-controls" hidden>
+        <button id="redraw-0">C · P1 REDRAW</button
+        ><button id="redraw-1">RCTRL · P2 REDRAW</button
+        ><small>One free redraw per player · Placed towers remain</small>
+      </div>
       <div id="notices"></div>
       <div id="hotbars"></div>
       <div class="hud-footer">
         <span id="clock">00:00</span
-        ><span id="help"
-          >TAB OVERVIEW · SCROLL ZOOM · CLICK A GRID TILE TO SELECT</span
+        ><span id="help">TAB OVERVIEW · H ENEMIES · K SAVE · [ / ] SPEED</span
         ><button id="pause-open">ESC · PAUSE</button>
       </div>
       <div id="away" hidden>PAUSED WHILE WINDOW IS INACTIVE</div>
@@ -230,7 +238,7 @@
         <div class="armory-header">
           <div>
             <span class="eyebrow">TOWER ARMORY · ALMANAC</span>
-            <h2>Choose your five.</h2>
+            <h2>Explore every tower.</h2>
           </div>
           <button id="armory-close" class="close" aria-label="Close armory">
             ×
@@ -245,14 +253,14 @@
           ><span>Coins are saved on this computer.</span>
         </div>
         <div class="armory-key-guide">
-          <kbd>WASD / ARROWS</kbd> Browse <kbd>E / ENTER</kbd> Buy / equip
-          <kbd>1–5</kbd> P1 slot <kbd>6–0</kbd> P2 slot <kbd>Q</kbd> Player
-          <kbd>/</kbd> Search <kbd>Z / X</kbd> Preview tier <kbd>F</kbd> Preview
-          ability <kbd>P</kbd> Preview pause <kbd>ESC</kbd> Back
+          <kbd>WASD / ARROWS</kbd> Browse <kbd>E / ENTER</kbd> Inspect
+          <kbd>Z / X</kbd> Test upgrades <kbd>F</kbd> Test ability
+          <kbd>ESC</kbd> Back
         </div>
         <div id="loadout-slots"></div>
         <p class="small-copy" id="replace-hint">
-          Select a slot, then equip a tower below.
+          New expeditions draw five towers per player each wave. Test any tower
+          here.
         </p>
         <div class="catalog-filters">
           <input
@@ -302,8 +310,8 @@
               ><span id="preview-meter">0 DAMAGE</span>
             </div>
             <small class="preview-note" id="preview-note"
-              >500 HP targets · Free test upgrades · Loadout starts at level
-              1.</small
+              >500 HP targets · Free test upgrades · All towers can be
+              drafted.</small
             >
           </aside>
           <div id="tower-catalog"></div>
@@ -315,6 +323,9 @@
         <span class="eyebrow">GRID DEFENSE</span>
         <h2>Paused.</h2>
         <button id="resume" class="primary">RESUME <span>→</span></button
+        ><button id="checkpoint-save">SAVE CHECKPOINT · K</button
+        ><small id="save-status">Progress is saved on this device.</small>
+        <button id="enemy-guide-pause">ENEMY FIELD GUIDE · H</button
         ><button id="pause-settings">SETTINGS</button
         ><label class="setting-check"
           ><input id="auto-waves" type="checkbox" /> Auto-start after
@@ -334,6 +345,8 @@
           <div><strong id="result-kills">0</strong><span>DESTROYED</span></div>
           <div><strong id="result-coins">0</strong><span>COINS EACH</span></div>
         </div>
+        <small id="result-summary"></small>
+        <div id="result-party"></div>
         <button id="endless" class="primary" hidden>
           CONTINUE IN ENDLESS <span>→</span></button
         ><button id="again" class="primary">NEW DEFENSE <span>→</span></button
@@ -360,6 +373,19 @@
           ><input id="split-setting" type="checkbox" /> Split screen (two
           players · V)</label
         ><button id="fullscreen" class="text-button">FULLSCREEN</button>
+        <button id="enemy-guide-settings" class="text-button">
+          ENEMY FIELD GUIDE · H
+        </button>
+        <label class="setting-check"
+          ><input id="impact-flashes" type="checkbox" checked /> Impact
+          flashes</label
+        >
+        <label class="setting-check"
+          ><input id="view-3d" type="checkbox" /> 3D diorama view · F2</label
+        ><small
+          >3D: Page Up / Down rotate · Home reset · Wheel zoom · Right drag
+          orbit</small
+        >
         <h3>Keyboard controls</h3>
         <div class="control-guide">
           <p>
@@ -376,7 +402,8 @@
         </div>
         <small
           >Space starts a wave · Tab shows the whole map · V toggles split
-          screen · Escape pauses</small
+          screen · Escape pauses · H opens the enemy guide · K saves a
+          checkpoint</small
         >
       </div>
     </section>
@@ -401,10 +428,50 @@
         </p>
         <p class="small-copy">
           Original licenses and source details are included in the repository.
-          Gameplay, map layouts, interface and visual effects are original.
-          Everything needed to play is embedded in PLAY.html.
+          Gameplay, map layouts, interface and visual effects are original. The
+          3D renderer uses Three.js under the MIT license. Everything needed to
+          play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.27</span>
+        <span class="version">GRID DEFENSE · 4.29</span>
+      </div>
+    </section>
+    <section
+      id="enemy-guide"
+      class="screen overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="enemy-guide-name"
+      hidden
+    >
+      <div class="guide-wrap">
+        <header>
+          <span class="eyebrow">ENEMY FIELD GUIDE</span
+          ><button
+            id="enemy-guide-close"
+            class="close"
+            aria-label="Close enemy guide"
+          >
+            ×
+          </button>
+        </header>
+        <div class="guide-content">
+          <nav id="enemy-guide-list" aria-label="Enemy types"></nav>
+          <article>
+            <canvas id="enemy-portrait" width="240" height="170"></canvas
+            ><span id="enemy-guide-role" class="eyebrow"></span>
+            <h2 id="enemy-guide-name"></h2>
+            <small id="enemy-guide-stats"></small>
+            <p id="enemy-guide-description"></p>
+            <h3>HOW TO COUNTER</h3>
+            <p id="enemy-guide-counter"></p>
+          </article>
+        </div>
+        <footer>
+          <button id="enemy-guide-prev">← PREVIOUS</button
+          ><span id="enemy-guide-count"></span
+          ><button id="enemy-guide-next">NEXT →</button>
+        </footer>
+        <small>WASD / ARROWS · BROWSE &nbsp; H / ESC · BACK</small>
       </div>
     </section>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -420,7 +487,9 @@
     <script defer src="collection.js"></script>
     <script defer src="biomes.js"></script>
     <script defer src="oddworks.js"></script>
-    <script defer src="additions.js"></script>
+    <script defer src="enemy-roster.js"></script>
+    <script defer src="expedition.js"></script>
+    <script defer src="new-towers.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="hardware.js"></script>
@@ -429,14 +498,18 @@
     <script defer src="curio-art.js"></script>
     <script defer src="oddity-art.js"></script>
     <script defer src="relic-art.js"></script>
+    <script defer src="enemy-roster-art.js"></script>
     <script defer src="enemy-art.js"></script>
     <script defer src="workshop-art.js"></script>
     <script defer src="collection-art.js"></script>
     <script defer src="reworks-art.js"></script>
-    <script defer src="addition-art.js"></script>
     <script defer src="art.js"></script>
     <script defer src="almanac.js"></script>
     <script defer src="missile.js"></script>
+    <script defer src="safe-storage.js"></script>
+    <script defer src="field-guide.js"></script>
+    <script defer src="vendor/three.min.js"></script>
+    <script defer src="diorama.js"></script>
     <script defer src="game.js"></script>
   </body>
 </html>

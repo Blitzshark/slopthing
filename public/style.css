@@ -3066,3 +3066,233 @@ h1 {
   font-size: 9px;
   color: #9bb8b3;
 }
+
+.wave-progress {
+  height: 3px;
+  background: #18353e;
+  border-radius: 2px;
+  margin: 7px 0 5px;
+  overflow: hidden;
+}
+.wave-progress i {
+  display: block;
+  height: 100%;
+  background: #dfc186;
+  transition: width 0.15s;
+}
+#wave-preview.coverage-warning {
+  color: #f0bc91;
+}
+#save-status {
+  font-size: 11px;
+  color: #b9cbb9;
+}
+#enemy-guide {
+  z-index: 2500;
+  background: #071b27ca;
+}
+#enemy-guide:not([hidden]) {
+  display: grid;
+  place-items: center;
+}
+.guide-wrap {
+  width: min(860px, 94vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: #17343e;
+  border: 1px solid #879c8c;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 20px 70px #00131a99;
+}
+.guide-wrap header,
+.guide-wrap footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guide-content {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 28px;
+  margin: 14px 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#enemy-guide-list {
+  overflow-y: auto;
+  max-height: 55vh;
+  padding-right: 8px;
+}
+#enemy-guide-list button {
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  margin: 2px 0;
+  font-size: 11px;
+  background: #18313c;
+  color: #bed0bf;
+  border: 1px solid #58716b;
+  border-radius: 4px;
+}
+#enemy-guide-list button.selected {
+  background: #ddc291;
+  color: #17313b;
+  border-color: #eedbb5;
+}
+.guide-content article {
+  min-width: 0;
+  overflow-y: auto;
+  max-height: 62vh;
+}
+.guide-content h2 {
+  font-size: 28px;
+  margin: 9px 0;
+}
+.guide-content h3 {
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #ddc296;
+  margin-top: 22px;
+}
+.guide-content p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #c8d5c2;
+}
+.guide-content small {
+  font-size: 10px;
+  color: #9cb9b3;
+}
+.guide-content .eyebrow {
+  font-size: 9px;
+  display: block;
+}
+#enemy-portrait {
+  display: block;
+  margin: 0 auto;
+}
+.guide-wrap footer button {
+  font-size: 10px;
+  padding: 10px 15px;
+}
+.guide-wrap > small {
+  display: block;
+  text-align: center;
+  font-size: 9px;
+  margin-top: 16px;
+  color: #a4bfb6;
+}
+#result-summary {
+  display: block;
+  font-size: 11px;
+  color: #acc2b4;
+  margin: 14px 0;
+}
+#result-party {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+}
+#result-party p {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  padding: 10px;
+  border: 1px solid #71877b60;
+  border-radius: 5px;
+}
+@media (max-width: 650px) {
+  .guide-wrap {
+    padding: 16px;
+  }
+  .guide-content {
+    grid-template-columns: 112px 1fr;
+    gap: 12px;
+  }
+  #enemy-guide-list button {
+    font-size: 10px;
+    padding: 8px 5px;
+  }
+  #enemy-portrait {
+    width: 170px;
+    height: 120px;
+  }
+  .guide-content h2 {
+    font-size: 22px;
+  }
+  .guide-content p {
+    font-size: 12px;
+  }
+}
+
+#arena-3d {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+#view-toggle {
+  position: absolute;
+  bottom: 16px;
+  right: 295px;
+  font-size: 9px;
+  padding: 9px 13px;
+  border: 1px solid #758c82;
+  border-radius: 5px;
+  background: #16333edf;
+  color: #d5d5b7;
+  pointer-events: auto;
+}
+#draft-controls {
+  position: absolute;
+  bottom: 216px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #15313de8;
+  border: 1px solid #718c81;
+  border-radius: 7px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+#draft-controls[hidden] {
+  display: none;
+}
+#draft-controls button {
+  font-size: 10px;
+  padding: 8px 12px;
+}
+#draft-controls small {
+  font-size: 9px;
+  max-width: 170px;
+  color: #b5cbbf;
+}
+#loadout-slots,
+.armory-controls {
+  display: none;
+}
+label:has(#owned-filter) {
+  display: none;
+}
+.random-expedition p {
+  font-size: 11px;
+}
+#enemy-guide-menu {
+  font-size: 10px;
+}
+.screen,
+#hud {
+  z-index: 3;
+}
+.menu-caption {
+  z-index: 4;
+}

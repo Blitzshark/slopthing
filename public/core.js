@@ -433,11 +433,11 @@
     typeof module !== "undefined" && module.exports
       ? require("./biomes.js")
       : root.GridBiomes;
-  const ADDITIONS =
+  const NEW_TOWERS =
     typeof module !== "undefined" && module.exports
-      ? require("./additions.js")
-      : root.GridAdditions;
-  TOWERS.push(...ADDITIONS.definitions);
+      ? require("./new-towers.js")
+      : root.GridNewTowers;
+  TOWERS.push(...NEW_TOWERS.definitions);
   TOWERS.push(...ODDWORKS.definitions);
   TOWERS.push(...WORKSHOP.definitions);
   TOWERS.push(...COLLECTION.definitions);
@@ -522,6 +522,9 @@
     Object.fromEntries(
       Object.entries({
         ...(EXTRA.retired || root.GridRetired || {}),
+        "harpoon-winch": "scout",
+        "storm-umbrella": "tesla",
+        switchboard: "prism",
         shellback: "pressure-chef",
         bonsai: "scout",
         pufferfish: "scout",
@@ -1223,8 +1226,16 @@
     { name: "Ember Regent", skill: "Cinder Barrage", color: "#e5a082" },
   ];
   function bossFor(wave, seed) {
-    const base = Math.floor(wave / 5) % 4;
-    return base + (rng((seed + wave * 317) >>> 0)() > 0.5 ? 4 : 0);
+    const round = Math.max(0, Math.floor(wave / 5) - 1),
+      bag = Array.from({ length: 8 }, (_, i) => i),
+      r = EXPEDITION.rng(
+        (seed ^ Math.imul(Math.floor(round / 8) + 1, 39439)) >>> 0,
+      );
+    for (let i = 7; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    return bag[round % 8];
   }
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
@@ -1259,9 +1270,9 @@
     tesla: 4,
     prism: 3,
     magician: 2,
-    "harpoon-winch": 3,
-    "storm-umbrella": 3,
-    switchboard: 3,
+    gatling: 3,
+    "firework-stand": 3,
+    "flare-lantern": 1,
     "domino-depot": 3,
     "gravity-press": 3,
     chronologist: 3,
@@ -1290,6 +1301,14 @@
     if (!["ranger", "magician", "mirror"].includes(kind))
       d.desc += " Hidden detection at level " + level + ".";
   }
+  const ENEMY_ROSTER =
+    typeof module !== "undefined" && module.exports
+      ? require("./enemy-roster.js")
+      : root.GridEnemyRoster;
+  const EXPEDITION =
+    typeof module !== "undefined" && module.exports
+      ? require("./expedition.js")
+      : root.GridExpedition;
   const ENEMIES = {
     crawler: {
       name: "Crawler",
@@ -1501,6 +1520,7 @@
       color: "#e9ab7c",
     },
   };
+  Object.assign(ENEMIES, ENEMY_ROSTER.definitions);
   function water(m, c, r) {
     return (
       !m.roads.has(c + "," + r) &&
@@ -1583,6 +1603,7 @@
     if (wave === 7) units[units.length - 1] = "healer";
     if (wave === 8) units[units.length - 1] = "splitter";
     if (wave === 9) units[units.length - 1] = "sapper";
+    ENEMY_ROSTER.waveMix(units, wave, random);
     if (wave % 5 === 0) units.push("boss");
     if (mode === "rush")
       for (let i = 0; i < Math.floor(wave * 0.6); i++)
@@ -1602,6 +1623,17 @@
     }
     if (boss >= 0) units.push("boss");
     return units;
+  }
+  function waveIntel(plan) {
+    return {
+      air: plan.filter((k) => k === "air" || ENEMIES[k]?.air).length,
+      hidden: plan.filter((k) => ENEMIES[k]?.hidden).length,
+      stealthAir: plan.filter(
+        (k) => ENEMIES[k]?.hidden && (k === "air" || ENEMIES[k]?.air),
+      ).length,
+      boss: plan.filter((k) => k === "boss").length,
+      miniboss: plan.filter((k) => ENEMIES[k]?.miniboss).length,
+    };
   }
   function freshProfile() {
     return { coins: 250, unlocked: [...STARTERS], loadout: [...STARTERS] };
@@ -1760,10 +1792,14 @@
       loadouts = [STARTERS, STARTERS],
       seed = Date.now(),
       procedural = false,
+      randomized = false,
       mode = "defense",
       layoutId = null,
       speed = 1,
     } = {}) {
+      this.randomized = !!randomized;
+      this.draftRolls = [0, 0];
+      this.baseOffers = [];
       this.count = count === 1 ? 1 : 2;
       this.map = clamp(Math.floor(map) || 0, 0, 2);
       this.shared = !!shared;
@@ -1787,6 +1823,7 @@
       this.threatRevision = 1;
       this.balance426Revision = 1;
       this.balance427Revision = 1;
+      this.release428Revision = 1;
       this.themeOverride = null;
       this.bossHazards = [];
       this.bossShots = [];
@@ -1892,6 +1929,7 @@
       this.endless = false;
       this.nextSpawn = 0;
       this.waveSpawns = 0;
+      if (this.randomized) this.initializeDraft();
     }
     get arena() {
       if (!this.procedural && !this.themeOverride) return MAPS[this.map];
@@ -2663,7 +2701,10 @@
             endlessThreat(this.wave, this.mode, this.endless).hp,
         ),
         point = position(this.arena, lane, progress),
-        bossType = bossFor(this.wave, this.seed);
+        bossType = bossFor(
+          this.mode === "siege" ? Math.floor(this.wave / 2) * 5 : this.wave,
+          this.seed,
+        );
       const e = {
         id: "e" + ++this.serial,
         kind,
@@ -2763,9 +2804,20 @@
       actual -= absorbed;
       e.hp -= actual;
       e.hitAt = this.time;
+      if (e.kind === "bracer" && !ignoreArmor && !absolute)
+        e.armor = Math.min(0.5, e.armor + 0.035);
       if (this.players[owner]) this.players[owner].damage += actual + absorbed;
+      if (e.hp <= 0 && e.kind === "husk" && !e.reformed && !absolute) {
+        e.hp = e.maxHp * 0.35;
+        e.armor = 0;
+        e.reformed = true;
+        e.reformAt = this.time;
+        e.stunUntil = Math.max(e.stunUntil, this.time + 1.1);
+        return;
+      }
       if (e.hp <= 0) {
         e.dead = true;
+        this.reinforceScavengers(e);
         this.onSporeDeath(e);
         this.kills++;
         this.waveResolved++;
@@ -2775,7 +2827,12 @@
           source.lastSoulAt = this.time;
         }
         if (this.players[owner]) this.players[owner].kills++;
-        this.addCash(e.reward + (e.bounty || 0) * CASH_MULTIPLIER, owner, true);
+        this.addCash(
+          (e.reward + (e.bounty || 0) * CASH_MULTIPLIER) *
+            (this.baseUpgrades.salvage ? 1.12 : 1),
+          owner,
+          true,
+        );
         if (e.leechUntil > this.time)
           this.baseHp = Math.min(this.baseMax, this.baseHp + 0.35);
         for (const t of this.towers)
@@ -2872,6 +2929,7 @@
         : Math.min(
             e.speed *
               (e.courierBoost ? 1.4 : 1) *
+              (e.rallyUntil > this.time ? 1.2 : 1) *
               (e.slowUntil > this.time ? e.slow : 1),
             e.flowAt >= this.time - DT * 1.1
               ? Math.max(0, e.flowVelocity)
@@ -4766,7 +4824,7 @@
       if (WORKSHOP.ids.includes(t.kind)) return this.fireWorkshop(t);
       if (COLLECTION.ids.includes(t.kind)) return this.fireCollection(t);
       if (ODDWORKS.ids.includes(t.kind)) return this.fireOddworks(t);
-      if (ADDITIONS.ids.includes(t.kind)) return this.fireAddition(t);
+      if (NEW_TOWERS.ids.includes(t.kind)) return this.fireNewTower(t);
       if (t.disabledUntil > this.time) return;
       if (RELICS.ids.includes(t.kind)) return this.fireRelic(t);
       if (ODD.ids.includes(t.kind)) return this.fireOddity(t);
@@ -5191,6 +5249,11 @@
       }
     }
     updateEnemy(e, dt) {
+      if (
+        this.baseUpgrades.frostline &&
+        this.arena.paths[e.lane].total - e.progress < CELL * 3
+      )
+        this.slowEnemy(e, 0.65, 0.15);
       e.px = e.x;
       e.py = e.y;
       e.previousAngle = e.angle;
@@ -5247,6 +5310,7 @@
         return;
       }
       if (e.stunUntil > this.time) return;
+      this.updateEnemyTraits(e, dt);
       if (e.kind === "boss") this.updateBoss(e);
       if (
         (e.kind === "sapper" || e.kind === "bomber" || e.kind === "boss") &&
@@ -5306,6 +5370,7 @@
       const slow =
         (e.royalBlockedUntil > this.time ? 0 : 1) *
         (e.courierBoost ? 1.4 : 1) *
+        (e.rallyUntil > this.time ? 1.2 : 1) *
         (e.slowUntil > this.time ? e.slow : 1) *
         (e.burrowUntil > this.time ? 1.55 : 1);
       const push = Math.min(e.wreckPushLeft || 0, 80 * dt);
@@ -5354,6 +5419,9 @@
       );
     }
     finishWave() {
+      if (this.baseUpgrades.medbay)
+        this.baseHp = Math.min(this.baseMax, this.baseHp + 5);
+      if (this.randomized) this.initializeDraft();
       this.airstrikes = [];
       this.droneOrders = [];
       this.railOrders = [];
@@ -5370,7 +5438,7 @@
         if (WORKSHOP.ids.includes(t.kind)) this.clearWorkshop(t);
         if (COLLECTION.ids.includes(t.kind)) this.clearCollection(t);
         if (ODDWORKS.ids.includes(t.kind)) t.oddworkCasts = [];
-        if (ADDITIONS.ids.includes(t.kind)) this.clearAddition(t);
+        if (NEW_TOWERS.ids.includes(t.kind)) t.newCasts = [];
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -5533,7 +5601,7 @@
         if (WORKSHOP.ids.includes(t.kind)) this.updateWorkshop(t, dt);
         if (COLLECTION.ids.includes(t.kind)) this.updateCollection(t, dt);
         if (ODDWORKS.ids.includes(t.kind)) this.updateOddworks(t, dt);
-        if (ADDITIONS.ids.includes(t.kind)) this.updateAddition(t, dt);
+        if (NEW_TOWERS.ids.includes(t.kind)) this.updateNewTower(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5812,6 +5880,9 @@
                     .filter(
                       (t) =>
                         ![
+                          "harpoon-winch",
+                          "storm-umbrella",
+                          "switchboard",
                           "bonsai",
                           "pufferfish",
                           "juggler",
@@ -5821,6 +5892,9 @@
                           "survey-saucer",
                         ].includes(t.kind) &&
                         ![
+                          "harpoon-winch",
+                          "storm-umbrella",
+                          "switchboard",
                           "bonsai",
                           "pufferfish",
                           "juggler",
@@ -5844,6 +5918,15 @@
       if (
         !d ||
         d.mode === "campaign" ||
+        (d.randomized !== undefined && typeof d.randomized !== "boolean") ||
+        (d.baseOffers !== undefined &&
+          (!Array.isArray(d.baseOffers) ||
+            d.baseOffers.length > 2 ||
+            !d.baseOffers.every((k) => EXPEDITION.upgrades[k]))) ||
+        (d.draftRolls !== undefined &&
+          (!Array.isArray(d.draftRolls) ||
+            d.draftRolls.length !== 2 ||
+            !d.draftRolls.every((n) => n === 0 || n === 1))) ||
         !WORKSHOP.validRailState(d) ||
         !Number.isInteger(d.map) ||
         d.map < 0 ||
@@ -5868,7 +5951,7 @@
             WORKSHOP.validState(t) &&
             COLLECTION.validState(t) &&
             ODDWORKS.validState(t) &&
-            ADDITIONS.validState(t) &&
+            NEW_TOWERS.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6260,6 +6343,19 @@
         g.railTrains = [];
         g.balance427Revision = 1;
       }
+      if (!d.release428Revision) {
+        const removed = ["harpoon-winch", "storm-umbrella", "switchboard"];
+        for (const t of raw.towers || [])
+          if (removed.includes(t.kind) && Number.isFinite(t.spent))
+            g.addCash(t.spent, t.owner, false, false);
+        for (const e of g.enemies) {
+          if (e.naturalAir) e.air = true;
+          delete e.naturalAir;
+          delete e.groundedUntil;
+          delete e.harpoonRecovery;
+        }
+        g.release428Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6360,6 +6456,7 @@
     water,
     position,
     wavePlan,
+    waveIntel,
     freshProfile,
   };
   SPECIALISTS.install(Game, api);
@@ -6370,7 +6467,9 @@
   MIRROR.install(Game, api);
   WORKSHOP.install(Game, api);
   ODDWORKS.install(Game, api);
-  ADDITIONS.install(Game, api);
+  NEW_TOWERS.install(Game, api);
+  ENEMY_ROSTER.install(Game, api);
+  EXPEDITION.install(Game, api);
   COLLECTION.install(Game, api);
 
   root.GridDefense = api;

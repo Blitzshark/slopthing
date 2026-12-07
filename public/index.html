@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <canvas id="arena-3d" hidden aria-label="3D battlefield"></canvas>
     <canvas id="arena" aria-label="Grid Defense battlefield"></canvas>
     <main id="menu" class="screen">
       <div class="menu-wrap">
@@ -92,10 +91,10 @@
           Towers are drawn from the full roster.<br />Placed defenses stay when
           the next draft arrives.
         </p>
-        <footer>40 TOWERS · 144 LAYOUTS · 4 MODES</footer>
+        <footer>37 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.29 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.30 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -142,7 +141,6 @@
         ><small id="boss-phase">PHASE 1</small><strong id="boss-hp"></strong
         ><i><b id="boss-fill"></b></i>
       </div>
-      <button id="view-toggle">F2 · 3D VIEW</button>
       <button id="field-notes-toggle">L · FIELD NOTES</button>
       <aside id="field-notes" hidden>
         <strong id="field-notes-title"></strong>
@@ -380,12 +378,6 @@
           ><input id="impact-flashes" type="checkbox" checked /> Impact
           flashes</label
         >
-        <label class="setting-check"
-          ><input id="view-3d" type="checkbox" /> 3D diorama view · F2</label
-        ><small
-          >3D: Page Up / Down rotate · Home reset · Wheel zoom · Right drag
-          orbit</small
-        >
         <h3>Keyboard controls</h3>
         <div class="control-guide">
           <p>
@@ -428,11 +420,10 @@
         </p>
         <p class="small-copy">
           Original licenses and source details are included in the repository.
-          Gameplay, map layouts, interface and visual effects are original. The
-          3D renderer uses Three.js under the MIT license. Everything needed to
-          play is embedded in PLAY.html.
+          Gameplay, map layouts, interface and visual effects are original.
+          Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.29</span>
+        <span class="version">GRID DEFENSE · 4.30</span>
       </div>
     </section>
     <section
@@ -489,7 +480,6 @@
     <script defer src="oddworks.js"></script>
     <script defer src="enemy-roster.js"></script>
     <script defer src="expedition.js"></script>
-    <script defer src="new-towers.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="hardware.js"></script>
@@ -508,8 +498,6 @@
     <script defer src="missile.js"></script>
     <script defer src="safe-storage.js"></script>
     <script defer src="field-guide.js"></script>
-    <script defer src="vendor/three.min.js"></script>
-    <script defer src="diorama.js"></script>
     <script defer src="game.js"></script>
   </body>
 </html>

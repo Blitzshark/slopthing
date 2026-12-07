@@ -1,6 +1,6 @@
 # Grid Defense — offline tower defense
 
-Build a defense alone or together on one keyboard. Adapt to five randomly drafted towers from a pool of 40, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
+Build a defense alone or together on one keyboard. Adapt to five randomly drafted towers from a pool of 37, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
 
 ## Play from a website with automatic updates
 
@@ -42,13 +42,11 @@ Subsequent updates to `main` publish automatically. Reload the game after deploy
 
 **Game speed:** use the **1× / 2× / 3×** buttons at the bottom left or **[ / ]** to slow down or speed up the simulation. Combat, enemy movement, waves, income timing and cooldowns accelerate together through the same fixed simulation steps. Builder movement, camera smoothing and sell-hold timing stay on real time. Pausing or changing tabs suspends the simulation at every speed. The selected speed is saved with the defense and remembered for new games.
 
-**Random drafts:** every preparation deals each player five different base towers. Press **C (P1)** or **Right Ctrl (P2)** for one free redraw before the next wave. Existing towers stay on the map. Early drafts guarantee an affordable attacker and an affordable anti-air option. All 40 towers are in the draft pool; permanent unlocks are not required. More expensive towers enter after wave five.
+**Random drafts:** every preparation deals each player five different base towers. Press **C (P1)** or **Right Ctrl (P2)** for one free redraw before the next wave. Existing towers stay on the map. Early drafts guarantee an affordable attacker and an affordable anti-air option. All 37 towers are in the draft pool; permanent unlocks are not required. More expensive towers enter after wave five.
 
 Both builders move independently. Shared view follows both players. Enable **Split Screen** in the lobby or Settings, or press **V**, for two side-by-side cameras. Each camera follows its own builder at a steady zoom, with that player's loadout, upgrades and abilities on their side. The simulation, base and waves remain shared. **Tab** shows a full-map overview in each pane; releasing it returns to the player. The split-screen preference is remembered, and solo always uses one camera. Leaving the window pauses the game; returning resumes without a popup.
 
-## Optional 3D view and checkpoints
-
-Press **F2** or enable **3D diorama view** in Settings to switch views instantly. Both views run the same combat simulation. The diorama uses the exact animated tower and enemy artwork as dimensional cutouts on lit terrain, with raised shelves, shadows and shared projectile effects. It is a stylized diorama, not a set of photorealistic sculpted models. **Page Up / Page Down** orbit, **Home** resets, right-drag orbits, and the wheel zooms. Split screen has independent cameras and correct placement picking. If WebGL is unavailable, the game stays in 2D. Everything, including Three.js, is embedded in PLAY.html and works offline.
+## Field guide and checkpoints
 
 Press **H** for the field guide with all 26 enemy roles and their counters. New enemies include Bracer (reactive armor), Signal Bugler (movement buffs), Husk (a second form), Afterburner (accelerates at half health), Nullifier (cleanses damage-over-time) and Scavenger (collects nearby scrap). Each role enters gradually. Bosses are drawn from shuffled bags of eight, including Boss Siege.
 
@@ -62,7 +60,7 @@ Choose **shared cash** for one team wallet with a 10% co-op income bonus, or sep
 
 The almanac remains available from the lobby with **B / N**, or **I** during a defense. It pauses active combat. Browse with **WASD / arrows**, press **E / Enter** to open a tower in the test range, **Z / X** to change its test level, **F** to test an ability without cooldown, and **Escape** to return. Search and rarity / role filters remain available. All towers can be inspected; the almanac does not change your random draft.
 
-The newest towers are **Gatling**, a rotary gun whose sustained fire builds damage; **Firework Stand**, which launches staggered blooms and gains lingering starfall at mastery; and **Flare Lantern**, whose burning light reveals hidden enemies to other towers. Harpoon Winch, Storm Umbrella and Switchboard have been retired; old placed copies receive a one-time refund.
+The game is fully 2D. Gatling, Firework Stand and Flare Lantern have been removed along with the optional 3D view. Previously placed copies are removed with a one-time refund of recorded spending; their draft slots migrate to surviving base towers. Random tower drafts, base offers, enemy formations, boss bags and maps remain.
 
 The armory also serves as the **almanac**. Select a card with the mouse or browse with WASD / arrows to watch that tower fight 500-HP training targets and 2,500-HP training bosses in a live test range. Press **X** to upgrade the preview, **Z** to downgrade and **P** to pause or resume it. Tier changes preserve the running fight, enemies, damage totals and projectiles in flight. **F** uses the selected tower's active ability once its real level requirement is met (Sniper has an automatic passive instead); there is no preview cooldown for active abilities. Thrown hats and guided missiles must finish before another is launched. Live defenses retain their normal cooldowns. Training bosses rotate onto the track and retain armor, phases and control resistance, with attacks against towers disabled so demonstrations stay uninterrupted. Restart explicitly resets the test. Buttons provide the same controls, plus Restart. The panel shows the current stage, damage, firing interval (or continuous DPS), range and damage dealt. It uses the real tower stats, projectile travel, splash, status effects, devices and enemy health. Income towers demonstrate a wave payout every six seconds; passive support towers appear beside a Scout. Previewing locked towers and testing every available level is free and never spends coins, changes a real defense or equips an upgraded starting tower.
 
@@ -139,7 +137,7 @@ There are no runtime npm dependencies. The optional server binds to localhost an
 
 ## Version 4.13 balance and controls
 
-The default view is 2D. The optional 3D diorama is described above. Bosses have **70% less HP** and enemies move **10% faster**. Kill rewards, wave cash and tower income pay **1.5×** their previous amounts; starting cash, armory coins and selling refunds are unchanged.
+Combat is fully 2D. Bosses have **70% less HP** and enemies move **10% faster**. Kill rewards, wave cash and tower income pay **1.5×** their previous amounts; starting cash, armory coins and selling refunds are unchanged.
 
 The first 120 maps have a single route with no repeated cells or laps. Version 4.27 adds 24 fungal and relay-ruin routes, including bounded one-lap circuits. Existing defenses are moved onto the new road while retaining wave progress, money and tower upgrades. Towers affected by the road move to the nearest legal tile.
 
@@ -256,7 +254,7 @@ Formations cap ordinary scheduled units at 48, with a hard cap of 56 live enemie
 
 ## Version 4.27
 
-The roster has **40 towers**. Bonsai, Pufferfish, Juggler, Kite Keeper, Scarecrow, Bonewright and Survey Saucer are removed. Saved placements receive their full recorded spending back once, with loadouts normalized to available towers.
+The roster has **37 towers**. Bonsai, Pufferfish, Juggler, Kite Keeper, Scarecrow, Bonewright and Survey Saucer are removed. Saved placements receive their full recorded spending back once, with loadouts normalized to available towers.
 
 - **Magician and Mimic:** new Magician character artwork; Mimic is restored to its previous published appearance and keeps the copied tower’s complete normal silhouette, washed out in grey and white. Military Base has a detailed vehicle bay, communications equipment and revised infantry, cars, carriers, tanks and rocket trucks.
 - **Photocopier — Boss Edition:** at maximum tier, a fourth scan of a boss prints its identity and silhouette as a friendly paper unit. Copies have at most 60 health, a maximum 25-second life and strongly capped damage. Two copies maximum. Earlier tiers print ordinary paper units.

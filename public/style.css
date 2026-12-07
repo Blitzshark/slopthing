@@ -3230,26 +3230,6 @@ h1 {
   }
 }
 
-#arena-3d {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-#view-toggle {
-  position: absolute;
-  bottom: 16px;
-  right: 295px;
-  font-size: 9px;
-  padding: 9px 13px;
-  border: 1px solid #758c82;
-  border-radius: 5px;
-  background: #16333edf;
-  color: #d5d5b7;
-  pointer-events: auto;
-}
 #draft-controls {
   position: absolute;
   bottom: 216px;

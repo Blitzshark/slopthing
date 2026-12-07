@@ -86,6 +86,7 @@
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
   delete prefs.firstPerson;
+  delete prefs.view3d;
   let count = prefs.count === 1 ? 1 : 2,
     splitScreen = !!prefs.splitScreen,
     gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
@@ -150,7 +151,6 @@
       sound: $("sound").checked,
       low: $("low-effects").checked,
       impactFlashes: $("impact-flashes").checked,
-      view3d,
       difficulty: $("difficulty").value,
     };
     try {
@@ -519,60 +519,6 @@
           .catch(() => toast("Fullscreen is unavailable here."));
   $("credits-open").onclick = () => ($("credits").hidden = false);
   $("credits-close").onclick = () => ($("credits").hidden = true);
-  let view3d = !!prefs.view3d,
-    diorama = null,
-    orbitDrag = null;
-  function setView3d(value) {
-    if (value && !diorama) {
-      diorama = root.GridDiorama.create($("arena-3d"));
-      if (!diorama) {
-        toast(
-          "3D is unavailable on this device. The 2D view remains available.",
-        );
-        value = false;
-      }
-    }
-    view3d = !!value;
-    $("view-3d").checked = view3d;
-    $("view-toggle").textContent = view3d ? "F2 · 2D VIEW" : "F2 · 3D VIEW";
-    $("arena-3d").hidden = !view3d || !inGame;
-    savePrefs();
-  }
-  $("view-3d").checked = view3d;
-  $("view-3d").onchange = () => setView3d($("view-3d").checked);
-  $("view-toggle").onclick = () => setView3d(!view3d);
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (view3d && inGame && e.button === 2 && !paused) {
-        orbitDrag = e.clientX;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-      }
-    },
-    true,
-  );
-  window.addEventListener("pointermove", (e) => {
-    if (orbitDrag !== null && diorama) {
-      diorama.orbit((e.clientX - orbitDrag) * 0.006);
-      orbitDrag = e.clientX;
-    }
-  });
-  window.addEventListener("pointerup", () => (orbitDrag = null));
-  canvas.addEventListener("contextmenu", (e) => {
-    if (view3d) e.preventDefault();
-  });
-  canvas.addEventListener(
-    "wheel",
-    (e) => {
-      if (view3d && inGame && diorama) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        diorama.zoom(e.deltaY > 0 ? 0.93 : 1.07);
-      }
-    },
-    { capture: true, passive: false },
-  );
   const towerPreview = new root.GridAlmanac.TowerPreview("scout"),
     previewCanvas = $("preview-canvas"),
     previewCtx = previewCanvas.getContext("2d"),
@@ -1919,24 +1865,6 @@
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
       return;
-    if (e.code === "F2") {
-      e.preventDefault();
-      if (!e.repeat) setView3d(!view3d);
-      return;
-    }
-    if (
-      view3d &&
-      inGame &&
-      !paused &&
-      ["PageUp", "PageDown", "Home"].includes(e.code)
-    ) {
-      e.preventDefault();
-      if (diorama) {
-        if (e.code === "Home") diorama.reset();
-        else diorama.orbit(e.code === "PageUp" ? -0.15 : 0.15);
-      }
-      return;
-    }
     if (!$("armory").hidden) {
       armoryKeyboard(e);
       return;
@@ -2261,14 +2189,6 @@
   window.addEventListener("pagehide", saveRun);
   window.addEventListener("beforeunload", saveRun);
   function screenToCell(x, y) {
-    if (view3d && diorama) {
-      const cell = diorama.pick(x, y);
-      if (cell) {
-        if (cell.owner !== null) active = cell.owner;
-        return cell;
-      }
-    }
-
     const split =
         (splitScreen ||
           game?.airstrikes.length > 0 ||
@@ -3567,13 +3487,8 @@
       views = cameraLayout(w, h, inGame ? g.count : 1, split),
       alpha = canTick ? clamp(acc / DT, 0, 1) : 1;
     effects = effects.filter((e) => now - e.born < e.life);
-    if (view3d && inGame && !diorama) setView3d(true);
-    $("arena-3d").hidden = !view3d || !inGame;
     for (const v of views)
-      if (!view3d || !inGame || !diorama || g.airstrikeFor(v.id ?? 0))
-        renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
-    if (view3d && inGame && diorama)
-      diorama.render(g, views, now, $("low-effects").checked, held.has("Tab"));
+      renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
     if (inGame) {
       if (now - lastUI > 100) {
         ui();
@@ -3641,12 +3556,6 @@
     },
     save: saveRun,
     fieldGuide,
-    get view3d() {
-      return view3d;
-    },
-    get diorama() {
-      return diorama;
-    },
     get paused() {
       return paused;
     },

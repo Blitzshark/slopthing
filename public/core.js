@@ -433,11 +433,6 @@
     typeof module !== "undefined" && module.exports
       ? require("./biomes.js")
       : root.GridBiomes;
-  const NEW_TOWERS =
-    typeof module !== "undefined" && module.exports
-      ? require("./new-towers.js")
-      : root.GridNewTowers;
-  TOWERS.push(...NEW_TOWERS.definitions);
   TOWERS.push(...ODDWORKS.definitions);
   TOWERS.push(...WORKSHOP.definitions);
   TOWERS.push(...COLLECTION.definitions);
@@ -525,6 +520,9 @@
         "harpoon-winch": "scout",
         "storm-umbrella": "tesla",
         switchboard: "prism",
+        gatling: "scout",
+        "firework-stand": "cannon",
+        "flare-lantern": "freezer",
         shellback: "pressure-chef",
         bonsai: "scout",
         pufferfish: "scout",
@@ -1270,9 +1268,6 @@
     tesla: 4,
     prism: 3,
     magician: 2,
-    gatling: 3,
-    "firework-stand": 3,
-    "flare-lantern": 1,
     "domino-depot": 3,
     "gravity-press": 3,
     chronologist: 3,
@@ -1824,6 +1819,7 @@
       this.balance426Revision = 1;
       this.balance427Revision = 1;
       this.release428Revision = 1;
+      this.release430Revision = 1;
       this.themeOverride = null;
       this.bossHazards = [];
       this.bossShots = [];
@@ -4824,7 +4820,6 @@
       if (WORKSHOP.ids.includes(t.kind)) return this.fireWorkshop(t);
       if (COLLECTION.ids.includes(t.kind)) return this.fireCollection(t);
       if (ODDWORKS.ids.includes(t.kind)) return this.fireOddworks(t);
-      if (NEW_TOWERS.ids.includes(t.kind)) return this.fireNewTower(t);
       if (t.disabledUntil > this.time) return;
       if (RELICS.ids.includes(t.kind)) return this.fireRelic(t);
       if (ODD.ids.includes(t.kind)) return this.fireOddity(t);
@@ -5438,7 +5433,6 @@
         if (WORKSHOP.ids.includes(t.kind)) this.clearWorkshop(t);
         if (COLLECTION.ids.includes(t.kind)) this.clearCollection(t);
         if (ODDWORKS.ids.includes(t.kind)) t.oddworkCasts = [];
-        if (NEW_TOWERS.ids.includes(t.kind)) t.newCasts = [];
         if (t.hydraFeed?.until > this.time) {
           t.hydraFeed.ended = true;
           this.endHydraFeed(t);
@@ -5601,7 +5595,6 @@
         if (WORKSHOP.ids.includes(t.kind)) this.updateWorkshop(t, dt);
         if (COLLECTION.ids.includes(t.kind)) this.updateCollection(t, dt);
         if (ODDWORKS.ids.includes(t.kind)) this.updateOddworks(t, dt);
-        if (NEW_TOWERS.ids.includes(t.kind)) this.updateNewTower(t, dt);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5880,6 +5873,9 @@
                     .filter(
                       (t) =>
                         ![
+                          "gatling",
+                          "firework-stand",
+                          "flare-lantern",
                           "harpoon-winch",
                           "storm-umbrella",
                           "switchboard",
@@ -5892,6 +5888,9 @@
                           "survey-saucer",
                         ].includes(t.kind) &&
                         ![
+                          "gatling",
+                          "firework-stand",
+                          "flare-lantern",
                           "harpoon-winch",
                           "storm-umbrella",
                           "switchboard",
@@ -5951,7 +5950,6 @@
             WORKSHOP.validState(t) &&
             COLLECTION.validState(t) &&
             ODDWORKS.validState(t) &&
-            NEW_TOWERS.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6356,6 +6354,13 @@
         }
         g.release428Revision = 1;
       }
+      if (!d.release430Revision) {
+        const removed = ["gatling", "firework-stand", "flare-lantern"];
+        for (const t of raw.towers || [])
+          if (removed.includes(t.kind) && Number.isFinite(t.spent))
+            g.addCash(t.spent, t.owner, false, false);
+        g.release430Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6467,7 +6472,6 @@
   MIRROR.install(Game, api);
   WORKSHOP.install(Game, api);
   ODDWORKS.install(Game, api);
-  NEW_TOWERS.install(Game, api);
   ENEMY_ROSTER.install(Game, api);
   EXPEDITION.install(Game, api);
   COLLECTION.install(Game, api);

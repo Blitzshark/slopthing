@@ -58,7 +58,7 @@ function site(g, id = 0) {
 test("retained Collection towers have distinct six-stage upgrade sets and no Shellback or commander dependencies", () => {
   assert.equal(Collection.ids.length, 3);
   assert.equal(new Set(Collection.ids).size, 3);
-  assert.equal(TOWERS.length, 40);
+  assert.equal(TOWERS.length, 37);
   assert.equal(DEF.shellback, undefined);
   for (const d of Collection.definitions) {
     assert.equal(d.upgrades.length, 6);

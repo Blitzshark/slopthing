@@ -1657,7 +1657,6 @@
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
-            root.GridNewTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
             root.GridWorkshop.ids.includes(t.kind) ||
@@ -1687,8 +1686,7 @@
           const canvas = document.createElement("canvas");
           const extent = t.mimic
             ? 128
-            : root.GridNewTowers.ids.includes(t.kind) ||
-                root.GridOddworks.ids.includes(t.kind) ||
+            : root.GridOddworks.ids.includes(t.kind) ||
                 root.GridCollection.ids.includes(t.kind) ||
                 root.GridRelics.ids.includes(t.kind) ||
                 root.GridWorkshop.ids.includes(t.kind)
@@ -3647,7 +3645,6 @@
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
-          root.GridNewTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
           root.GridRelicArt.draw(g, game, low);

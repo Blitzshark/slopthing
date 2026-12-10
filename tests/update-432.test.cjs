@@ -242,14 +242,17 @@ test("high-level magnet rarely lifts and instantly destroys an ordinary enemy, n
   const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.ok(r);
 });
-test("Necromancer needs an equipped max-level Reaper with 30 real kills, freezes combat during evolution, and restores the scene", () => {
+test("Necromancer needs an equipped max-level Reaper with 50 real minion kills, freezes combat during evolution, and restores the scene", () => {
   const { g, t } = fixture("reaper");
   g.evolutionEquipped[0] = true;
-  t.towerKills = 29;
+  g._previewUnlimitedAbilities = false;
+  t.minionKills = 49;
+  t.towerKills = 49;
   assert.equal(g.evolve(0, t).ok, false);
   const e = enemy(g);
   g.hit(e, e.hp + 1, 0, true, t, true);
-  assert.equal(t.towerKills, 30);
+  assert.equal(t.towerKills, 50);
+  assert.equal(t.minionKills, 50);
   assert.ok(g.evolve(0, t).ok);
   const time = g.time;
   assert.equal(g.advance(0.1), 0);
@@ -273,7 +276,8 @@ test("evolved Reaper attacks and summons a capped local undead army instead of g
   g.spawnUndead(t, 20);
   assert.equal(g.devices.filter((p) => p.necro).length, 8);
   g.fire(t);
-  assert.ok(g.shots.length > 0);
+  assert.ok(t.soulCharge);
+  assert.equal(g.shots.length, 0);
   for (const p of g.devices) {
     assert.ok(p.leash <= g.stats(t).range);
     p.x = p.leashX + p.leash + 1;

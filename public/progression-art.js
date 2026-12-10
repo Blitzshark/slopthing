@@ -137,6 +137,10 @@
     g.restore();
   }
   function skeleton(g, p, time) {
+    if (p.demonKind && root.GridNecroArt) {
+      root.GridNecroArt.demon(g, p, time);
+      return;
+    }
     g.save();
     g.rotate(p.angle);
     const stride = Math.sin(p.progress * 0.17) * 3;
@@ -177,6 +181,10 @@
     g.restore();
   }
   function bee(g, x, y, size, time) {
+    if (root.GridNecroArt) {
+      root.GridNecroArt.queen(g, x, y, size, time);
+      return;
+    }
     g.save();
     g.translate(x, y);
     g.scale(size, size);

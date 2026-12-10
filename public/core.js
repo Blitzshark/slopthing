@@ -521,6 +521,10 @@
     typeof module !== "undefined" && module.exports
       ? require("./progression.js")
       : root.GridProgression;
+  const NECRO =
+    typeof module !== "undefined" && module.exports
+      ? require("./necro.js")
+      : root.GridNecro;
   PROGRESSION.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
   for (const d of TOWERS) {
@@ -1815,6 +1819,8 @@
       this.randomized = !!randomized;
       this.evolutionEquipped = [!!evolutions[0], !!evolutions[1]];
       this.evolutionScene = null;
+      this.necroDomain = null;
+      this.release433Revision = 1;
       this.release432Revision = 1;
       this.draftRolls = [0, 0];
       this.baseOffers = [];
@@ -2846,13 +2852,20 @@
       }
       if (e.hp <= 0) {
         e.dead = true;
-        if (source && this.towers.includes(source))
+        if (source && this.towers.includes(source)) {
           source.towerKills = (source.towerKills ?? source.harvested ?? 0) + 1;
+          if (e.kind !== "boss" && !e.miniboss && !ENEMIES[e.kind]?.miniboss)
+            source.minionKills = (source.minionKills || 0) + 1;
+        }
         this.reinforceScavengers(e);
         this.onSporeDeath(e);
         this.kills++;
         this.waveResolved++;
-        if (source?.kind === "reaper" && source.level >= 6) {
+        if (
+          source?.kind === "reaper" &&
+          source.level >= 6 &&
+          !source.necromancer
+        ) {
           this.baseHp = Math.min(this.baseMax, this.baseHp + 1);
           source.harvested = (source.harvested || 0) + 1;
           source.lastSoulAt = this.time;
@@ -4464,6 +4477,7 @@
                 x: p.x,
                 y: p.y,
                 fired: 1,
+                demonKind: p.demonKind,
               },
               target,
               { damage: p.damage, pierce: p.pierce, air: p.air, slow: 0.8 },
@@ -5557,6 +5571,7 @@
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase) || this.evolutionScene) return;
       this.time += dt;
+      this.updateNecroDomain(dt);
       for (const t of this.towers)
         if (t.fortunes?.length) this.updateFortunes(t);
       if (this.phase === "build")
@@ -5996,10 +6011,11 @@
           (!Array.isArray(d.evolutionEquipped) ||
             d.evolutionEquipped.length !== 2 ||
             !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
+        !NECRO.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
             d.evolutionScene.remaining < 0 ||
-            d.evolutionScene.remaining > 4.2 ||
+            d.evolutionScene.remaining > 7 ||
             typeof d.evolutionScene.towerId !== "string")) ||
         (d.randomized !== undefined && typeof d.randomized !== "boolean") ||
         (d.baseOffers !== undefined &&
@@ -6036,6 +6052,7 @@
             ODDWORKS.validState(t) &&
             FUN.validState(t) &&
             PROGRESSION.validState(t) &&
+            NECRO.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6486,6 +6503,17 @@
         });
         g.release432Revision = 1;
       }
+      if (!d.release433Revision) {
+        for (const t of g.towers) {
+          t.minionKills ??= 0;
+          if (t.necromancer) {
+            t.soulMultiplier = 1;
+            t.soulCharge = null;
+            t.domainCharging = false;
+          }
+        }
+        g.release433Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6602,6 +6630,7 @@
   FUN.install(Game, api);
   COLLECTION.install(Game, api);
   PROGRESSION.install(Game, api);
+  NECRO.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

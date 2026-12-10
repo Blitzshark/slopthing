@@ -587,6 +587,10 @@
     return values;
   }
   function previewUi() {
+    $("preview-evolution-controls").hidden = towerPreview.kind !== "reaper";
+    $("preview-necro").textContent = towerPreview.tower.necromancer
+      ? "O · REAPER VIEW"
+      : "O · NECROMANCER VIEW";
     const p = towerPreview,
       g = p.game,
       t = p.tower,
@@ -627,11 +631,11 @@
       }),
     );
     $("preview-mechanic").textContent = t.necromancer
-      ? "Soul bolts, armor penetration and a capped local undead army. Army of the Dead summons reinforcements and blasts nearby enemies."
+      ? "Charged soul slashes slow enemies and steal damage power, growing exponentially to a 50× strike. Dread Dominion transforms the whole map for 30 combat seconds."
       : p.level === 1
         ? d.desc
         : g.upgradeNote({ ...t, level: p.level - 1 });
-    $("preview-down").disabled = p.level === 1;
+    $("preview-down").disabled = p.level === 1 || !!t.necromancer;
     $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
@@ -743,6 +747,11 @@
             ["RED", "BLUE", "YELLOW"][t.chosenPaint ?? 0] +
             " · Matching dominant coats take +35% defense damage."
           : "Mix paint hits into burning orange, poisonous green or armor-breaking purple.";
+    if (t.necromancer)
+      $("preview-note").textContent =
+        "NEXT SLASH ×" +
+        (t.soulMultiplier || 1).toFixed(1) +
+        " · 50× CAP · F: DREAD DOMINION";
     if (t.kind === "photocopier")
       $("preview-note").textContent =
         t.level >= 6
@@ -821,7 +830,7 @@
       : g.airstrikeFor(0)
         ? "F · STRIKE · E BOOST"
         : "F · " +
-          (t.necromancer ? "ARMY OF THE DEAD" : d.ability.toUpperCase()) +
+          (t.necromancer ? "DREAD DOMINION" : d.ability.toUpperCase()) +
           " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
@@ -939,6 +948,7 @@
       };
     }
     const reinforcement =
+        !!p.tower.necromancer ||
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13),
@@ -1017,6 +1027,7 @@
     c.globalAlpha = 0.25;
     previewArt.range(p.tower, g);
     c.globalAlpha = 1;
+    if (g.necroDomain) root.GridNecroArt.domainGround(c, g);
     previewArt.groundChanges(g);
     previewArt.voidGround(g);
     previewArt.bearTraps(g);
@@ -1037,6 +1048,7 @@
     previewArt.hats(g);
     previewArt.undeadHands(g, $("low-effects").checked);
     previewArt.airstrikeTargets(g);
+    root.GridNecroArt.domainSky(c, g, $("low-effects").checked);
     for (const e of previewEffects) {
       const f = (now - e.born) / 300;
       c.save();
@@ -1339,14 +1351,18 @@
   for (const id of [0, 1])
     $("equip-necro-" + id).onclick = () => equipEvolution(id);
   $("preview-necro").onclick = () => {
-    towerPreview.select("reaper");
+    if (towerPreview.kind !== "reaper") return;
+    if (towerPreview.tower.necromancer) towerPreview.restart();
+    else {
+      towerPreview.setLevel(6);
+      towerPreview.game.previewNecromancer(towerPreview.tower);
+    }
+    previewUi();
+  };
+  $("preview-transform").onclick = () => {
+    if (towerPreview.kind !== "reaper") return;
     towerPreview.setLevel(6);
-    const g = towerPreview.game,
-      t = towerPreview.tower;
-    g.evolutionEquipped[0] = true;
-    t.towerKills = 30;
-    g.evolve(0, t);
-    g.finishEvolution();
+    towerPreview.game.previewNecromancer(towerPreview.tower, true);
     previewUi();
   };
   function towerService(id, kind) {
@@ -1731,6 +1747,23 @@
       },
     ];
   function armoryKeyboard(e) {
+    const focused = document.activeElement;
+    if (focused?.matches("input,select")) {
+      if (e.code === "Enter") {
+        e.preventDefault();
+        focused.blur();
+      } else if (e.code === "Escape") {
+        e.preventDefault();
+        focused.blur();
+      } else return;
+      return;
+    }
+
+    if (e.code === "KeyY") {
+      e.preventDefault();
+      if (!e.repeat) $("preview-transform").click();
+      return;
+    }
     if (e.code === "KeyO") {
       e.preventDefault();
       if (!e.repeat) $("preview-necro").click();
@@ -1870,17 +1903,6 @@
       }
     }
 
-    const focused = document.activeElement;
-    if (focused?.matches("input,select")) {
-      if (e.code === "Enter") {
-        e.preventDefault();
-        focused.blur();
-      } else if (e.code === "Escape") {
-        e.preventDefault();
-        focused.blur();
-      } else return;
-      return;
-    }
     const columns = Math.max(
       1,
       getComputedStyle($("tower-catalog")).gridTemplateColumns.split(" ")
@@ -1971,7 +1993,7 @@
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
       return;
-    if (inGame && game?.evolutionScene) {
+    if (!$("evolution-cinema").hidden) {
       e.preventDefault();
       return;
     }
@@ -2720,10 +2742,10 @@
       $("upgrade-key").textContent = id ? "RSHIFT" : "R";
       $("ability-key").textContent = id ? "/" : "F";
       $("ability-name").textContent = t?.necromancer
-        ? "ARMY OF THE DEAD"
+        ? "DREAD DOMINION"
         : d.ability.toUpperCase();
       $("ability-desc").textContent = t?.necromancer
-        ? "Summons a local undead army and releases a powerful soul blast in range."
+        ? "Creates a full-map domain for 30 seconds: slows enemies, empowers nearby towers and spawns demons and temporary monster towers."
         : d.abilityText;
       $("build-button").disabled = !game.placement(id).ok;
       if (t) {
@@ -2769,11 +2791,11 @@
     $("evolve-button").disabled = !game.canEvolve(id, t);
     $("evolve-button").textContent =
       "NECROMANCER · " +
-      (t?.towerKills ?? t?.harvested ?? 0) +
-      "/30 KILLS · " +
+      (t?.minionKills || 0) +
+      "/50 MINIONS · " +
       (id ? "NUM +" : "G");
     $("evolve-button").title =
-      "Equip in the almanac, reach level 6 and 30 tower kills.";
+      "Equip in the almanac, reach level 6 and 50 minion kills.";
     $("service-button").hidden = !t || t.kind !== "photocopier";
     if (t?.kind === "photocopier") {
       const left = Math.max(0, (t.inkRefillUntil || 0) - game.time);
@@ -2818,7 +2840,7 @@
                   : "READY";
     $("ability-fill").style.width =
       (t && game.abilityUnlocked(t)
-        ? clamp(1 - cooldown / (t.necromancer ? 40 : d.cooldown), 0, 1) * 100
+        ? clamp(1 - cooldown / (t.necromancer ? 90 : d.cooldown), 0, 1) * 100
         : 0) + "%";
   }
   function ui() {
@@ -3485,6 +3507,7 @@
       o.y - r <= camera.y + (v.y + v.h - cy) / camera.z;
     art.floor(g.arena);
     art.decor(g, visible);
+    if (g.necroDomain) root.GridNecroArt.domainGround(ctx, g);
     art.pathIndicators(g);
     art.base(g, g.time);
     if (inGame)
@@ -3539,6 +3562,7 @@
     art.bossHazards(g);
     art.bossProjectiles(g);
     art.atmosphere(g, $("low-effects").checked);
+    root.GridNecroArt.domainSky(ctx, g, $("low-effects").checked);
     if (inGame)
       for (const p of g.players)
         if (!g.airstrikeFor(p.id))
@@ -3592,13 +3616,24 @@
   function draw(now) {
     const dt = Math.min(0.08, (now - previous) / 1000);
     previous = now;
-    const scene = inGame && game?.evolutionScene;
+    const sceneGame =
+      inGame && game?.evolutionScene
+        ? game
+        : !$("armory").hidden && towerPreview.game.evolutionScene
+          ? towerPreview.game
+          : null;
+    const scene = sceneGame?.evolutionScene;
+    $("evolution-cinema").querySelector("h2").textContent =
+      scene?.kind === "domain" ? "DREAD DOMINION" : "NECROMANCER";
+    $("evolution-cinema").querySelector("p").textContent =
+      scene?.kind === "domain" ? "THE DOMAIN OPENS" : "REAPER ASCENDANT";
     $("evolution-cinema").hidden = !scene;
     if (scene) {
-      if (!suspended && !paused) {
+      if (!suspended && (sceneGame !== game || !paused)) {
         scene.remaining = Math.max(0, scene.remaining - dt);
         if (scene.remaining <= 0) {
-          game.finishEvolution();
+          sceneGame.finishEvolution();
+          if (sceneGame === towerPreview.game) previewUi();
           inspectKey = "";
           saveRun();
         }

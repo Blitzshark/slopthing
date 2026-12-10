@@ -603,7 +603,7 @@
     } else if (["mimic", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "reaper") {
-      root.GridSpecialArt.reaper(g, d, level, angle, time, state);
+      root.GridProgressionArt.reaper(g, level, angle, time, state);
     } else if (d.id === "driller") {
       platform(g, 46, 40);
       for (const side of [-1, 1]) {

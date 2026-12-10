@@ -3440,7 +3440,7 @@ label:has(#owned-filter) {
         <footer>28 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.32 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.33 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3602,12 +3602,11 @@ label:has(#owned-filter) {
             <span class="eyebrow">ULTRA EVOLUTION · REAPER</span>
             <h3>Necromancer</h3>
             <p>
-              Equip this evolution, then reach level 6 and 30 Reaper kills.
+              Equip this evolution, then reach level 6 and 50 minion kills.
               Evolve with G (P1) or Numpad + (P2).
             </p>
           </div>
-          <button id="preview-necro">O · TEST EVOLUTION</button
-          ><button id="equip-necro-0">M · P1 EQUIP</button
+          <button id="equip-necro-0">M · P1 EQUIP</button
           ><button id="equip-necro-1">N · P2 EQUIP</button>
         </section>
         <div class="armory-controls">
@@ -3670,6 +3669,14 @@ label:has(#owned-filter) {
               ><button id="preview-up"><kbd>X</kbd> UPGRADE</button>
             </div>
             <button id="preview-ability" hidden>F · ABILITY</button>
+            <div
+              id="preview-evolution-controls"
+              class="preview-secondary"
+              hidden
+            >
+              <button id="preview-necro">O · NECROMANCER VIEW</button
+              ><button id="preview-transform">Y · TRANSFORMATION</button>
+            </div>
             <div class="preview-secondary">
               <button id="preview-pause"><kbd>P</kbd> PAUSE</button
               ><button id="preview-reset">RESTART</button
@@ -3791,7 +3798,7 @@ label:has(#owned-filter) {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.32</span>
+        <span class="version">GRID DEFENSE · 4.33</span>
       </div>
     </section>
     <section
@@ -10560,7 +10567,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           !t.necromancer &&
           !t.evolving &&
           t.level >= 6 &&
-          (t.towerKills ?? t.harvested ?? 0) >= 30 &&
+          (this._previewUnlimitedAbilities || (t.minionKills || 0) >= 50) &&
           this.evolutionEquipped?.[t.owner] &&
           this.canControl(id, t) &&
           !this.evolutionScene
@@ -10571,22 +10578,24 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           return {
             ok: false,
             reason:
-              "Equip Necromancer in the almanac, then reach Reaper level 6 and 30 kills.",
+              "Equip Necromancer in the almanac, then reach Reaper level 6 and 50 minion kills.",
           };
         t.evolving = true;
-        this.evolutionScene = { towerId: t.id, owner: t.owner, remaining: 4.2 };
+        this.evolutionScene = {
+          towerId: t.id,
+          owner: t.owner,
+          kind: "evolution",
+          total: 6,
+          remaining: 6,
+        };
         return { ok: true };
       },
       finishEvolution() {
-        const t = this.towers.find(
-          (t) => t.id === this.evolutionScene?.towerId,
-        );
+        const scene = this.evolutionScene,
+          t = this.towers.find((t) => t.id === scene?.towerId);
         if (t) {
-          t.evolving = false;
-          t.necromancer = true;
-          t.evolvedAt = this.time;
-          t.abilityReady = this.time;
-          t.necroSpawnAt = this.time + 1;
+          if (scene.kind === "domain") this.activateNecroDomain(t);
+          else this.completeNecromancer(t);
         }
         this.evolutionScene = null;
       },
@@ -10632,13 +10641,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.inkRefillUntil = 0;
           }
           if (t.ink <= 0 && !t.inkRefillUntil) this.refillInk(t.owner, t);
-        }
-        if (t.necromancer && !stopped) {
-          t.necroSpawnAt ??= this.time + 8;
-          if (t.necroSpawnAt <= this.time) {
-            this.spawnUndead(t, 2);
-            t.necroSpawnAt = this.time + 8;
-          }
         }
         if (stopped) return;
         if (t.kind === "boxer") {
@@ -10797,6 +10799,527 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   const api = { removed, configure, install, validState };
   root.GridProgression = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const C = 48,
+    EVOLUTION_SECONDS = 6,
+    DOMAIN_SECONDS = 30;
+  function install(Game, api) {
+    const oldStats = Game.prototype.stats,
+      oldFire = Game.prototype.fire,
+      oldAbility = Game.prototype.signatureAbility,
+      oldUpdate = Game.prototype.updateProgression,
+      oldEnemy = Game.prototype.updateEnemy,
+      oldShot = Game.prototype.specialShot,
+      oldDevices = Game.prototype.updateDevices,
+      oldLaunch = Game.prototype.launch;
+    Game.prototype.stats = function (t, ...args) {
+      const s = oldStats.call(this, t, ...args);
+      if (this.domainBuffed(t)) {
+        s.damage *= 1.35;
+        s.demonic = true;
+      }
+      return s;
+    };
+    Game.prototype.fire = function (t) {
+      if (t.necromancer) return this.beginSoulSlash(t);
+      return oldFire.call(this, t);
+    };
+    Game.prototype.signatureAbility = function (id, t) {
+      if (t.necromancer) return this.beginNecroDomain(id, t);
+      return oldAbility.call(this, id, t);
+    };
+    Game.prototype.updateProgression = function (t, dt) {
+      oldUpdate.call(this, t, dt);
+      if (t.necromancer) this.updateSoulSlash(t, dt);
+    };
+    Game.prototype.updateEnemy = function (e, dt) {
+      if (this.necroDomain?.until > this.time) this.slowEnemy(e, 0.7, 0.15);
+      return oldEnemy.call(this, e, dt);
+    };
+    Game.prototype.specialShot = function (t, ...args) {
+      const shot = oldShot.call(this, t, ...args);
+      if (shot && (this.domainBuffed(t) || t.demonKind)) {
+        shot.demonic = true;
+        shot.color = t.demonKind === "imp" ? "#ec7753" : "#9fd78b";
+      }
+      return shot;
+    };
+    Game.prototype.launch = function (t, e, s, ...args) {
+      const before = this.shots.length,
+        result = oldLaunch.call(this, t, e, s, ...args);
+      if (this.domainBuffed(t))
+        for (let i = before; i < this.shots.length; i++)
+          this.shots[i].demonic = true;
+      return result;
+    };
+    Game.prototype.updateDevices = function (dt) {
+      oldDevices.call(this, dt);
+      const domain = this.necroDomain;
+      for (const p of this.devices)
+        if (p.demonKind) {
+          if (!domain || p.domainId !== domain.id) {
+            p.until = this.time;
+            continue;
+          }
+          const nearby = this.enemies.filter(
+            (e) => this.visibleTo(e, p) && api.dist(e, p) < C * 2.5,
+          );
+          if ((p.skillAt || 0) > this.time || !nearby.length) continue;
+          p.skillAt = this.time + (p.demonKind === "wraith" ? 5 : 4);
+          p.demonSkillAt = this.time;
+          if (p.demonKind === "brute")
+            for (const e of nearby) {
+              this.hit(e, p.damage * 1.6, p.owner, true);
+              this.slowEnemy(e, 0.4, 1);
+            }
+          if (p.demonKind === "imp")
+            for (const e of nearby.slice(0, 3)) {
+              const shot = this.specialShot(
+                { ...p, kind: "reaper", level: 6 },
+                e,
+                { damage: p.damage * 0.8, pierce: true, air: true },
+                1,
+                0.22,
+                C * 0.45,
+              );
+              if (shot) {
+                shot.demonic = true;
+                shot.element = "fire";
+                shot.color = "#ef8257";
+              }
+            }
+          if (p.demonKind === "wraith")
+            for (const e of nearby) {
+              this.hit(e, p.damage * 0.8, p.owner, true);
+              this.slowEnemy(e, 0.5, 1.6);
+              e.dreadCurseUntil = this.time + 1.6;
+            }
+        }
+    };
+    Object.assign(Game.prototype, {
+      domainBuffed(t) {
+        const d = this.necroDomain;
+        if (!d || d.until <= this.time || t.necromancer) return false;
+        const source = this.towers.find((q) => q.id === d.sourceId),
+          actual = this.towers.find((q) => q.id === t.id);
+        return !!(source && actual && api.dist(actual, source) <= C * 3.5);
+      },
+      previewNecromancer(t, cinematic = false) {
+        if (!this._previewUnlimitedAbilities || !t || t.kind !== "reaper")
+          return {
+            ok: false,
+            reason: "Preview is available only in the test range.",
+          };
+        t.level = 6;
+        t.minionKills = 0;
+        if (cinematic) {
+          t.necromancer = false;
+          t.evolving = true;
+          this.evolutionScene = {
+            towerId: t.id,
+            owner: t.owner,
+            kind: "evolution",
+            total: EVOLUTION_SECONDS,
+            remaining: EVOLUTION_SECONDS,
+          };
+        } else this.completeNecromancer(t);
+        return { ok: true };
+      },
+      completeNecromancer(t) {
+        t.evolving = false;
+        t.necromancer = true;
+        t.evolvedAt = this.time;
+        t.abilityReady = this.time;
+        t.soulMultiplier = 1;
+        t.soulCharge = null;
+        t.soulSlash = null;
+        t.domainCharging = false;
+      },
+      beginSoulSlash(t) {
+        if (
+          t.evolving ||
+          t.domainCharging ||
+          t.soulCharge ||
+          t.stunUntil > this.time ||
+          t.disabledUntil > this.time
+        )
+          return;
+        const s = this.stats(t),
+          e = this.targets(t, s)[0];
+        if (!e) {
+          t.fireAt = this.time + 0.12;
+          return;
+        }
+        const multiplier = Math.min(50, Math.max(1, t.soulMultiplier || 1)),
+          duration = multiplier >= 50 ? 1.1 : 0.65;
+        t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+        t.soulCharge = {
+          start: this.time,
+          at: this.time + duration,
+          angle: t.angle,
+          multiplier,
+          range: s.range,
+          damage: s.damage,
+        };
+        t.fireAt = this.time + duration + 0.6;
+      },
+      updateSoulSlash(t) {
+        const q = t.soulCharge;
+        if (!q) return;
+        if (t.stunUntil > this.time || t.disabledUntil > this.time) {
+          t.soulCharge = null;
+          t.fireAt = this.time + 0.3;
+          return;
+        }
+        if (q.at > this.time) return;
+        let hits = 0;
+        for (const e of this.enemies) {
+          if (!this.visibleTo(e, this.stats(t)) || api.dist(e, t) > q.range)
+            continue;
+          const a = Math.atan2(e.y - t.y, e.x - t.x),
+            off = Math.atan2(Math.sin(a - q.angle), Math.cos(a - q.angle));
+          if (Math.abs(off) > 1.25) continue;
+          const before = e.hp + e.shield;
+          this.hit(e, q.damage * q.multiplier, t.owner, true, t);
+          if (e.hp + e.shield < before) {
+            hits++;
+            if (!e.dead) {
+              this.slowEnemy(e, 0.55, 3);
+              e.soulDrainedUntil = this.time + 3;
+            }
+          }
+        }
+        t.soulSlash = {
+          ...q,
+          x: t.x,
+          y: t.y,
+          start: this.time,
+          until: this.time + 0.65,
+          hits,
+        };
+        if (hits)
+          t.soulMultiplier =
+            q.multiplier >= 50
+              ? 1
+              : Math.min(50, q.multiplier * Math.pow(1.5, hits));
+        t.soulCharge = null;
+        t.fireAt = this.time + Math.max(0.6, this.stats(t).rate);
+      },
+      beginNecroDomain(id, t) {
+        if (this.necroDomain?.until > this.time)
+          return { ok: false, reason: "A domain is already active." };
+        if (!this.enemies.some((e) => !e.dead))
+          return {
+            ok: false,
+            reason: "Wait for enemies to enter the battlefield.",
+          };
+        if (this.evolutionScene)
+          return { ok: false, reason: "Finish the transformation first." };
+        t.domainCharging = true;
+        t.abilityReady = this.time + 90;
+        this.evolutionScene = {
+          towerId: t.id,
+          owner: t.owner,
+          kind: "domain",
+          total: 3.2,
+          remaining: 3.2,
+        };
+        return { ok: true };
+      },
+      activateNecroDomain(t) {
+        t.domainCharging = false;
+        const m = this.arena;
+        this.necroDomain = {
+          id: ++this.serial,
+          sourceId: t.id,
+          owner: t.owner,
+          start: this.time,
+          until: this.time + DOMAIN_SECONDS,
+          x: m.w / 2,
+          y: m.h / 2,
+          radius: Math.hypot(m.w, m.h) * 0.55,
+          spawnAt: this.time + 0.5,
+          demonAt: this.time + 0.8,
+          serial: 0,
+          monsters: [],
+          pulses: [],
+        };
+      },
+      updateNecroDomain(dt) {
+        const d = this.necroDomain;
+        if (!d) return;
+        const t = this.towers.find((q) => q.id === d.sourceId && q.necromancer);
+        if (!t || d.until <= this.time) {
+          this.endNecroDomain();
+          return;
+        }
+        if (this.phase !== "playing") {
+          for (const k of ["start", "until", "spawnAt", "demonAt"]) d[k] += dt;
+          for (const m of d.monsters) {
+            m.start += dt;
+            m.until += dt;
+            m.fireAt += dt;
+          }
+          for (const p of this.devices) if (p.domainId === d.id) p.until += dt;
+          return;
+        }
+        d.monsters = d.monsters.filter((m) => m.until > this.time);
+        d.pulses = d.pulses.filter((q) => q.until > this.time);
+        const s = this.stats(t),
+          eligible = this.enemies.filter((e) => !e.dead);
+        if (
+          d.spawnAt <= this.time &&
+          d.until - this.time >= 15 &&
+          d.monsters.length < 8 &&
+          eligible.length
+        ) {
+          const target =
+              eligible[Math.floor(this.towerRandom(t) * eligible.length)],
+            c = Math.floor(target.x / C),
+            r = Math.floor(target.y / C),
+            sites = [];
+          for (let y = r - 2; y <= r + 2; y++)
+            for (let x = c - 2; x <= c + 2; x++)
+              if (
+                x >= 0 &&
+                y >= 0 &&
+                x < this.arena.cols &&
+                y < this.arena.rows &&
+                !this.arena.roads.has(x + "," + y) &&
+                !api.water(this.arena, x, y) &&
+                !api.highGround(this.arena, x, y) &&
+                !this.towerAt(x, y) &&
+                !d.monsters.some(
+                  (m) =>
+                    Math.hypot(m.x - (x + 0.5) * C, m.y - (y + 0.5) * C) < C,
+                )
+              )
+                sites.push({ x: (x + 0.5) * C, y: (y + 0.5) * C });
+          if (sites.length) {
+            sites.sort((a, b) => api.dist(a, target) - api.dist(b, target));
+            d.monsters.push({
+              ...sites[0],
+              id: ++this.serial,
+              variant: d.serial++ % 3,
+              start: this.time,
+              until: this.time + 10 + this.towerRandom(t) * 5,
+              fireAt: this.time + 0.4,
+              angle: 0,
+            });
+          }
+          d.spawnAt = this.time + 2.5;
+        }
+        for (const m of d.monsters)
+          if (m.fireAt <= this.time) {
+            const targets = eligible
+                .filter(
+                  (e) =>
+                    this.visibleTo(e, { hidden: true, air: true }) &&
+                    api.dist(e, m) < C * 3,
+                )
+                .sort((a, b) => api.dist(a, m) - api.dist(b, m)),
+              e = targets[0];
+            if (e) {
+              m.angle = Math.atan2(e.y - m.y, e.x - m.x);
+              m.attackAt = this.time;
+              const victims =
+                m.variant === 0
+                  ? targets.filter((q) => api.dist(q, e) < C * 1.1)
+                  : m.variant === 1
+                    ? targets.slice(0, 3)
+                    : targets.slice(0, 1);
+              for (const v of victims)
+                this.hit(
+                  v,
+                  s.damage * (m.variant === 2 ? 0.95 : 0.55),
+                  t.owner,
+                  true,
+                  t,
+                );
+              d.pulses.push({
+                x: m.x,
+                y: m.y,
+                toX: e.x,
+                toY: e.y,
+                start: this.time,
+                until: this.time + 0.35,
+                variant: m.variant,
+              });
+              d.pulses = d.pulses.slice(-24);
+            }
+            m.fireAt =
+              this.time +
+              (m.variant === 0 ? 1.2 : m.variant === 1 ? 0.85 : 0.6);
+          }
+        if (
+          d.demonAt <= this.time &&
+          this.devices.length < 32 &&
+          this.devices.filter((p) => p.domainId === d.id).length < 12
+        ) {
+          const lane = eligible[0]?.lane ?? 0,
+            kind = ["brute", "imp", "wraith"][d.serial++ % 3],
+            p = this.spawnReinforcement(
+              t,
+              { ...s, damage: s.damage * (kind === "brute" ? 0.55 : 0.3) },
+              lane,
+              "trooper",
+            );
+          if (p) {
+            p.necro = true;
+            p.demonKind = kind;
+            p.domainId = d.id;
+            p.hp = p.maxHp = kind === "brute" ? 24 : kind === "wraith" ? 14 : 9;
+            p.speed = kind === "brute" ? -65 : kind === "wraith" ? -100 : -120;
+            p.range = C * (kind === "brute" ? 1.4 : 2.4);
+            p.rate = kind === "imp" ? 0.65 : 1;
+            p.air = true;
+            p.hidden = true;
+            p.until = d.until;
+            p.leashX = d.x;
+            p.leashY = d.y;
+            p.leash = d.radius * 2;
+            p.skillAt = this.time + 2;
+          }
+          d.demonAt = this.time + 2.4;
+        }
+      },
+      endNecroDomain() {
+        const id = this.necroDomain?.id;
+        this.devices = this.devices.filter((p) => p.domainId !== id);
+        this.necroDomain = null;
+      },
+    });
+  }
+  function validTower(t) {
+    if (
+      t.minionKills !== undefined &&
+      (!Number.isSafeInteger(t.minionKills) || t.minionKills < 0)
+    )
+      return false;
+    if (
+      t.soulMultiplier !== undefined &&
+      (!Number.isFinite(t.soulMultiplier) ||
+        t.soulMultiplier < 1 ||
+        t.soulMultiplier > 50)
+    )
+      return false;
+    if (t.domainCharging !== undefined && typeof t.domainCharging !== "boolean")
+      return false;
+    for (const k of ["soulCharge", "soulSlash"]) {
+      const q = t[k];
+      if (!q) continue;
+      if (
+        !["start", "at", "angle", "multiplier", "range", "damage"].every((v) =>
+          Number.isFinite(q[v]),
+        ) ||
+        q.multiplier < 1 ||
+        q.multiplier > 50 ||
+        q.range < 0 ||
+        q.damage < 0
+      )
+        return false;
+      if (
+        k === "soulSlash" &&
+        (!Number.isFinite(q.until) ||
+          !Number.isFinite(q.x) ||
+          !Number.isFinite(q.y) ||
+          !Number.isInteger(q.hits) ||
+          q.hits < 0 ||
+          q.hits > 125)
+      )
+        return false;
+    }
+    return true;
+  }
+  function validSave(d) {
+    const scene = d.evolutionScene;
+    if (
+      scene &&
+      ((scene.kind !== undefined &&
+        !["domain", "evolution"].includes(scene.kind)) ||
+        (scene.total !== undefined &&
+          (!Number.isFinite(scene.total) ||
+            scene.total <= 0 ||
+            scene.total > 6)))
+    )
+      return false;
+    const q = d.necroDomain;
+    if (q) {
+      if (
+        ![
+          "id",
+          "start",
+          "until",
+          "x",
+          "y",
+          "radius",
+          "spawnAt",
+          "demonAt",
+          "serial",
+        ].every((k) => Number.isFinite(q[k])) ||
+        q.radius <= 0 ||
+        ![0, 1].includes(q.owner) ||
+        q.until < q.start ||
+        q.until - q.start > 30.01 ||
+        typeof q.sourceId !== "string"
+      )
+        return false;
+      if (
+        !Array.isArray(q.monsters) ||
+        q.monsters.length > 8 ||
+        !q.monsters.every(
+          (m) =>
+            [
+              "id",
+              "x",
+              "y",
+              "start",
+              "until",
+              "fireAt",
+              "variant",
+              "angle",
+            ].every((k) => Number.isFinite(m[k])) &&
+            m.until >= m.start &&
+            m.until - m.start <= 15.01 &&
+            [0, 1, 2].includes(m.variant),
+        )
+      )
+        return false;
+      if (
+        !Array.isArray(q.pulses) ||
+        q.pulses.length > 24 ||
+        !q.pulses.every((m) =>
+          ["x", "y", "toX", "toY", "start", "until", "variant"].every((k) =>
+            Number.isFinite(m[k]),
+          ),
+        )
+      )
+        return false;
+    }
+    return (
+      !d.devices ||
+      d.devices.every(
+        (p) =>
+          !p.demonKind ||
+          (["brute", "imp", "wraith"].includes(p.demonKind) &&
+            ["domainId", "skillAt", "leashX", "leashY", "leash"].every((k) =>
+              Number.isFinite(p[k]),
+            )),
+      )
+    );
+  }
+  const api = {
+    install,
+    validTower,
+    validSave,
+    EVOLUTION_SECONDS,
+    DOMAIN_SECONDS,
+  };
+  root.GridNecro = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
 </script>
@@ -11323,6 +11846,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     typeof module !== "undefined" && module.exports
       ? require("./progression.js")
       : root.GridProgression;
+  const NECRO =
+    typeof module !== "undefined" && module.exports
+      ? require("./necro.js")
+      : root.GridNecro;
   PROGRESSION.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
   for (const d of TOWERS) {
@@ -12617,6 +13144,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.randomized = !!randomized;
       this.evolutionEquipped = [!!evolutions[0], !!evolutions[1]];
       this.evolutionScene = null;
+      this.necroDomain = null;
+      this.release433Revision = 1;
       this.release432Revision = 1;
       this.draftRolls = [0, 0];
       this.baseOffers = [];
@@ -13648,13 +14177,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       if (e.hp <= 0) {
         e.dead = true;
-        if (source && this.towers.includes(source))
+        if (source && this.towers.includes(source)) {
           source.towerKills = (source.towerKills ?? source.harvested ?? 0) + 1;
+          if (e.kind !== "boss" && !e.miniboss && !ENEMIES[e.kind]?.miniboss)
+            source.minionKills = (source.minionKills || 0) + 1;
+        }
         this.reinforceScavengers(e);
         this.onSporeDeath(e);
         this.kills++;
         this.waveResolved++;
-        if (source?.kind === "reaper" && source.level >= 6) {
+        if (
+          source?.kind === "reaper" &&
+          source.level >= 6 &&
+          !source.necromancer
+        ) {
           this.baseHp = Math.min(this.baseMax, this.baseHp + 1);
           source.harvested = (source.harvested || 0) + 1;
           source.lastSoulAt = this.time;
@@ -15266,6 +15802,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                 x: p.x,
                 y: p.y,
                 fired: 1,
+                demonKind: p.demonKind,
               },
               target,
               { damage: p.damage, pierce: p.pierce, air: p.air, slow: 0.8 },
@@ -16359,6 +16896,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       dt = clamp(dt, 0, 0.05);
       if (["over", "won"].includes(this.phase) || this.evolutionScene) return;
       this.time += dt;
+      this.updateNecroDomain(dt);
       for (const t of this.towers)
         if (t.fortunes?.length) this.updateFortunes(t);
       if (this.phase === "build")
@@ -16798,10 +17336,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           (!Array.isArray(d.evolutionEquipped) ||
             d.evolutionEquipped.length !== 2 ||
             !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
+        !NECRO.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
             d.evolutionScene.remaining < 0 ||
-            d.evolutionScene.remaining > 4.2 ||
+            d.evolutionScene.remaining > 7 ||
             typeof d.evolutionScene.towerId !== "string")) ||
         (d.randomized !== undefined && typeof d.randomized !== "boolean") ||
         (d.baseOffers !== undefined &&
@@ -16838,6 +17377,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             ODDWORKS.validState(t) &&
             FUN.validState(t) &&
             PROGRESSION.validState(t) &&
+            NECRO.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -17288,6 +17828,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         });
         g.release432Revision = 1;
       }
+      if (!d.release433Revision) {
+        for (const t of g.towers) {
+          t.minionKills ??= 0;
+          if (t.necromancer) {
+            t.soulMultiplier = 1;
+            t.soulCharge = null;
+            t.domainCharging = false;
+          }
+        }
+        g.release433Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -17404,6 +17955,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   FUN.install(Game, api);
   COLLECTION.install(Game, api);
   PROGRESSION.install(Game, api);
+  NECRO.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -18132,7 +18684,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     } else if (["mimic", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
     } else if (d.id === "reaper") {
-      root.GridSpecialArt.reaper(g, d, level, angle, time, state);
+      root.GridProgressionArt.reaper(g, level, angle, time, state);
     } else if (d.id === "driller") {
       platform(g, 46, 40);
       for (const side of [-1, 1]) {
@@ -26760,6 +27312,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.restore();
   }
   function skeleton(g, p, time) {
+    if (p.demonKind && root.GridNecroArt) {
+      root.GridNecroArt.demon(g, p, time);
+      return;
+    }
     g.save();
     g.rotate(p.angle);
     const stride = Math.sin(p.progress * 0.17) * 3;
@@ -26800,6 +27356,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.restore();
   }
   function bee(g, x, y, size, time) {
+    if (root.GridNecroArt) {
+      root.GridNecroArt.queen(g, x, y, size, time);
+      return;
+    }
     g.save();
     g.translate(x, y);
     g.scale(size, size);
@@ -27006,6 +27566,1230 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.restore();
   }
   root.GridProgressionArt = { draw, necromancer, skeleton, evolution };
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const C = 48,
+    TAU = Math.PI * 2,
+    clamp = (n, a, b) => Math.max(a, Math.min(b, n)),
+    terrain = new WeakMap();
+  function line(g, p, c, w = 2) {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    p.forEach((a, i) => (i ? g.lineTo(...a) : g.moveTo(...a)));
+    g.stroke();
+  }
+  function oval(g, x, y, rx, ry, c, a = 0) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), a, 0, TAU);
+    g.fill();
+  }
+  function poly(g, p, c) {
+    g.fillStyle = c;
+    g.beginPath();
+    p.forEach((a, i) => (i ? g.lineTo(...a) : g.moveTo(...a)));
+    g.closePath();
+    g.fill();
+  }
+  function gradient(g, x, y, rx, ry, a, b) {
+    const c = g.createLinearGradient(x - rx, y - ry, x + rx, y + ry);
+    c.addColorStop(0, a);
+    c.addColorStop(1, b);
+    return c;
+  }
+  function skull(g, x, y, s = 1, glow = "#aed4a7") {
+    g.save();
+    g.translate(x, y);
+    g.scale(s, s);
+    g.fillStyle = gradient(g, 0, 0, 9, 12, "#e1d9b7", "#707d6d");
+    g.beginPath();
+    g.moveTo(-8, -9);
+    g.bezierCurveTo(-13, -1, -7, 4, -6, 8);
+    g.lineTo(6, 8);
+    g.bezierCurveTo(8, 2, 12, -3, 7, -10);
+    g.quadraticCurveTo(0, -15, -8, -9);
+    g.fill();
+    poly(
+      g,
+      [
+        [-8, -6],
+        [-2, -4],
+        [-2, 0],
+        [-6, 1],
+        [-9, -2],
+      ],
+      "#081a17",
+    );
+    poly(
+      g,
+      [
+        [8, -6],
+        [2, -4],
+        [2, 0],
+        [6, 1],
+        [9, -2],
+      ],
+      "#081a17",
+    );
+    line(
+      g,
+      [
+        [-8, -7],
+        [-4, -8],
+        [-1, -5],
+      ],
+      "#a1aa8d",
+      1.2,
+    );
+    line(
+      g,
+      [
+        [8, -7],
+        [4, -8],
+        [1, -5],
+      ],
+      "#7d8e75",
+      1.2,
+    );
+    oval(g, -4.5, -2, 0.6, 0.85, glow);
+    oval(g, 4.5, -2, 0.6, 0.85, glow);
+    poly(
+      g,
+      [
+        [-1, -1],
+        [-2.5, 3],
+        [1.5, 3],
+      ],
+      "#3a493c",
+    );
+    line(
+      g,
+      [
+        [-7, 4],
+        [-4, 5],
+        [-4, 7],
+      ],
+      "#62715f",
+      1,
+    );
+    line(
+      g,
+      [
+        [7, 4],
+        [4, 5],
+        [4, 7],
+      ],
+      "#536250",
+      1,
+    );
+    g.fillStyle = "#c8c7a7";
+    g.beginPath();
+    g.moveTo(-5, 7);
+    g.lineTo(-4, 12);
+    g.quadraticCurveTo(0, 14, 4, 12);
+    g.lineTo(5, 7);
+    g.fill();
+    for (let i = 0; i < 5; i++)
+      line(
+        g,
+        [
+          [-4 + i * 2, 6],
+          [-3.7 + i * 1.8, 11],
+        ],
+        "#4b5a48",
+        0.55,
+      );
+    line(
+      g,
+      [
+        [-6, -10],
+        [-2, -11],
+        [2, -11],
+        [6, -9],
+      ],
+      "#f0e8ce",
+      0.8,
+    );
+    g.restore();
+  }
+  function reaper(g, level, angle, time, t = {}, evolved = false) {
+    t = t || {};
+    evolved = evolved || !!t.necromancer;
+    g.save();
+    const sway = Math.sin(time * 1.4) * 1.2,
+      green = evolved ? "#76c78f" : "#a3b1a2",
+      charge = t.soulCharge
+        ? clamp(
+            (time - t.soulCharge.start) /
+              (t.soulCharge.at - t.soulCharge.start),
+            0,
+            1,
+          )
+        : 0;
+    oval(g, 0, 25, 26, 7, "#071a2066");
+    const cloak = gradient(
+      g,
+      0,
+      0,
+      20,
+      30,
+      evolved ? "#163c2b" : "#384743",
+      evolved ? "#030e0c" : "#091b20",
+    );
+    g.fillStyle = cloak;
+    g.beginPath();
+    g.moveTo(-13, -20);
+    g.bezierCurveTo(-21, -6, -14, 3, -25 + sway, 26);
+    g.quadraticCurveTo(-14, 23, -8, 29);
+    g.lineTo(-1, 23);
+    g.lineTo(8, 28);
+    g.quadraticCurveTo(16, 23, 25 - sway, 25);
+    g.bezierCurveTo(17, 6, 22, -5, 13, -21);
+    g.closePath();
+    g.fill();
+    for (const side of [-1, 1]) {
+      g.strokeStyle = side < 0 ? "#778d7955" : "#041510";
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.moveTo(side * 10, -13);
+      g.bezierCurveTo(side * 18, 0, side * 9, 9, side * 19 + sway, 23);
+      g.stroke();
+    }
+    g.fillStyle = gradient(
+      g,
+      0,
+      -23,
+      15,
+      18,
+      evolved ? "#244b32" : "#5a6960",
+      "#0b201d",
+    );
+    g.beginPath();
+    g.moveTo(-16, -15);
+    g.bezierCurveTo(-20, -29, -9, -46, 0, -44);
+    g.bezierCurveTo(12, -42, 20, -28, 16, -15);
+    g.quadraticCurveTo(9, -24, 0, -30);
+    g.quadraticCurveTo(-8, -24, -16, -15);
+    g.fill();
+    oval(g, 0, -20, 11, 16, "#061311");
+    skull(g, 0, -21, 0.94, evolved ? "#b4f5b6" : "#c8d5b5");
+    for (const side of [-1, 1]) {
+      g.fillStyle = gradient(g, side * 15, -7, 9, 8, "#a6b39a", "#425848");
+      g.beginPath();
+      g.moveTo(side * 8, -11);
+      g.quadraticCurveTo(side * 18, -19, side * 26, -8);
+      g.lineTo(side * 18, -3);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [side * 13, -4],
+          [side * 23, 4],
+          [side * 23, -8],
+        ],
+        "#97a58a",
+        3.8,
+      );
+      line(
+        g,
+        [
+          [side * 13, -4],
+          [side * 23, 4],
+        ],
+        "#d2d0b0",
+        1.2,
+      );
+      for (let i = 0; i < 3; i++)
+        line(
+          g,
+          [
+            [side * 23, -8 + i * 2],
+            [side * (26 + i * 0.8), -9 + i * 2],
+          ],
+          "#c8c6a4",
+          0.9,
+        );
+    }
+    if (evolved) {
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [side * 11, -33],
+            [side * 19, -44],
+            [side * 22, -52],
+          ],
+          "#c1c5a0",
+          3,
+        );
+        line(
+          g,
+          [
+            [side * 18, -43],
+            [side * 26, -45],
+          ],
+          "#91a48b",
+          1.4,
+        );
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const y = -5 + i * 5;
+      line(
+        g,
+        [
+          [-7, y - 2],
+          [0, y],
+          [7, y - 2],
+        ],
+        evolved ? "#829e76" : "#6b7e6b",
+        1.4,
+      );
+    }
+    line(
+      g,
+      [
+        [-10, 15],
+        [10, 15],
+      ],
+      "#8a987b",
+      2,
+    );
+    g.save();
+    g.translate(-24, 2);
+    g.rotate(
+      -0.18 -
+        charge * 0.7 +
+        Math.max(0, 1 - (time - (t.soulSlash?.start ?? -10)) / 0.45) * 0.8,
+    );
+    line(
+      g,
+      [
+        [0, 25],
+        [0, -45],
+      ],
+      "#443d2f",
+      4,
+    );
+    line(
+      g,
+      [
+        [-1, 23],
+        [-1, -44],
+      ],
+      "#a69f79",
+      1.2,
+    );
+    g.fillStyle = gradient(g, 18, -42, 24, 13, "#e2e0c8", "#667c70");
+    g.beginPath();
+    g.moveTo(-3, -45);
+    g.bezierCurveTo(14, -63, 39, -49, 52, -24);
+    g.bezierCurveTo(35, -40, 19, -43, 1, -39);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = evolved ? "#b1f3b0" : "#eee9d6";
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, -44);
+    g.bezierCurveTo(17, -56, 37, -44, 50, -26);
+    g.stroke();
+    if (evolved || charge) {
+      g.strokeStyle = green;
+      g.globalAlpha = 0.5 + charge * 0.5;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(1, -40);
+      g.bezierCurveTo(18, -45, 35, -37, 46, -29);
+      g.stroke();
+    }
+    g.restore();
+    if (evolved) {
+      oval(g, 0, 6, 2, 4, "#a2e5a7");
+      line(
+        g,
+        [
+          [-7, 22],
+          [-2, 18],
+          [2, 22],
+          [7, 18],
+        ],
+        "#52916c",
+        1,
+      );
+    }
+    g.restore();
+  }
+  function necromancer(g, l, a, time, t = {}) {
+    reaper(g, l, a, time, t, true);
+  }
+  function queen(g, x, y, size, time) {
+    g.save();
+    g.translate(x, y);
+    g.scale(size, size);
+    const flutter = Math.sin(time * 30) * 0.11;
+    for (const side of [-1, 1])
+      for (const rear of [false, true]) {
+        g.save();
+        g.translate(rear ? -6 : 2, side * 3);
+        g.rotate(side * (rear ? 0.7 : 0.4) + flutter * side);
+        const rx = rear ? 13 : 21,
+          ry = rear ? 5 : 8,
+          dy = side * (rear ? 11 : 16);
+        oval(
+          g,
+          -5,
+          dy,
+          rx,
+          ry,
+          gradient(g, -5, dy, rx, ry, "#e2f2dba8", "#a7ccbf20"),
+          side * 0.2,
+        );
+        g.strokeStyle = "#c5e2cf80";
+        g.lineWidth = 0.45;
+        g.beginPath();
+        g.ellipse(-5, dy, rx, ry, side * 0.2, 0, TAU);
+        g.stroke();
+        for (let i = 0; i < 4; i++)
+          line(
+            g,
+            [
+              [3, 0],
+              [-rx + 4 + i * 7, dy + side * (i % 2 ? 4 : -3)],
+            ],
+            "#a7c3ad80",
+            0.35,
+          );
+        g.restore();
+      }
+    for (const side of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const px = -11 + i * 9,
+          step = Math.sin(time * 7 + i) * 1.5;
+        line(
+          g,
+          [
+            [px, side * 4],
+            [px - 4, side * 12],
+            [px - 8 + step, side * 16],
+          ],
+          "#293c33",
+          1.25,
+        );
+        line(
+          g,
+          [
+            [px - 4, side * 12],
+            [px - 8 + step, side * 16],
+          ],
+          "#a68c51",
+          0.5,
+        );
+      }
+    oval(g, -9, 1, 17, 9, gradient(g, -9, 1, 17, 9, "#c8a658", "#50492f"));
+    for (let i = 0; i < 4; i++) {
+      const xx = -21 + i * 7;
+      g.strokeStyle = "#292e25";
+      g.lineWidth = 3.1;
+      g.beginPath();
+      g.ellipse(xx, 1, 2.5, 7.4 - i * 0.1, -0.05, -Math.PI / 2, Math.PI / 2);
+      g.stroke();
+    }
+    oval(g, 4, 0, 9, 9, gradient(g, 4, 0, 9, 9, "#d0b87a", "#3c4938"));
+    for (let i = 0; i < 12; i++) {
+      const a = (i * TAU) / 12;
+      line(
+        g,
+        [
+          [4 + Math.cos(a) * 7, Math.sin(a) * 7],
+          [4 + Math.cos(a) * 9, Math.sin(a) * 9],
+        ],
+        "#b7aa7899",
+        0.5,
+      );
+    }
+    oval(g, 14, -1, 7.7, 7, gradient(g, 14, -1, 7, 7, "#9caa76", "#293d30"));
+    oval(g, 17, -4, 3.4, 4.5, "#192f2b", -0.4);
+    oval(g, 17, 3, 3.4, 3.7, "#1e3229", 0.4);
+    oval(g, 18, -5, 1, 1.4, "#c7e0b8");
+    for (const side of [-1, 1]) {
+      line(
+        g,
+        [
+          [15, side * 4],
+          [23, side * 10],
+          [28, side * 8],
+        ],
+        "#687e4d",
+        0.9,
+      );
+      line(
+        g,
+        [
+          [20, side * 2],
+          [24, side * 4],
+        ],
+        "#cfb77d",
+        1,
+      );
+    }
+    poly(
+      g,
+      [
+        [-25, 0],
+        [-31, 2],
+        [-25, 4],
+      ],
+      "#293a2d",
+    );
+    line(
+      g,
+      [
+        [-20, -4],
+        [-13, -6],
+        [-5, -5],
+      ],
+      "#e0ce9366",
+      1,
+    );
+    g.restore();
+  }
+  function boneBeast(g, time, reveal = 1) {
+    g.save();
+    g.globalAlpha *= reveal;
+    g.translate(0, (1 - reveal) * 70);
+    const breath = Math.sin(time * 1.5) * 2;
+    for (const side of [-1, 1]) {
+      g.fillStyle = gradient(g, side * 48, -20, 35, 65, "#7d8d74", "#152820");
+      g.beginPath();
+      g.moveTo(side * 16, -58);
+      g.bezierCurveTo(side * 50, -76, side * 73, -40, side * 79, 5);
+      g.lineTo(side * 68, 12);
+      g.bezierCurveTo(side * 56, -12, side * 49, -43, side * 24, -35);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [side * 69, 7],
+          [side * 92, 43],
+          [side * 85, 74],
+        ],
+        "#88977c",
+        8,
+      );
+      line(
+        g,
+        [
+          [side * 69, 7],
+          [side * 92, 43],
+        ],
+        "#c1c3a0",
+        2,
+      );
+      for (let j = 0; j < 4; j++)
+        line(
+          g,
+          [
+            [side * (84 + j * 3), 70],
+            [side * (85 + j * 7), 85 + j * 2],
+            [side * (78 + j * 7), 100 + j],
+          ],
+          "#a8b18c",
+          2.3,
+        );
+      for (let i = 0; i < 7; i++) {
+        const y = -40 + i * 11;
+        g.strokeStyle = i % 2 ? "#abb698" : "#74896c";
+        g.lineWidth = 5;
+        g.beginPath();
+        g.moveTo(side * 3, y);
+        g.bezierCurveTo(
+          side * (47 - i),
+          y - 8,
+          side * (52 - i * 3),
+          y + 12,
+          side * (7 + i * 2),
+          y + 17 + breath,
+        );
+        g.stroke();
+      }
+      line(
+        g,
+        [
+          [side * 6, 42],
+          [side * 23, 63],
+          [side * 18, 97],
+        ],
+        "#829876",
+        8,
+      );
+      line(
+        g,
+        [
+          [side * 18, 97],
+          [side * 31, 124],
+        ],
+        "#b1bea0",
+        5,
+      );
+      line(
+        g,
+        [
+          [side * 16, -82],
+          [side * 36, -115],
+          [side * 40, -137],
+        ],
+        "#bcc3a0",
+        6,
+      );
+      line(
+        g,
+        [
+          [side * 31, -108],
+          [side * 49, -117],
+        ],
+        "#74876b",
+        3,
+      );
+    }
+    line(
+      g,
+      [
+        [0, -68],
+        [0, 68],
+      ],
+      "#879e79",
+      5,
+    );
+    for (let i = 0; i < 11; i++) oval(g, 0, -57 + i * 11, 5, 3, "#b5bea1");
+    oval(g, 0, -13, 12, 34, "#082014");
+    oval(g, 0, -13, 4, 23, "#80d798");
+    skull(g, 0, -77, 2.6, "#b2ef9d");
+    g.restore();
+  }
+  function demon(g, p, time) {
+    g.save();
+    const side = Math.cos(p.angle) < 0 ? -1 : 1;
+    g.scale(side, 1);
+    const step = Math.sin((p.progress || 0) * 0.12),
+      kind = p.demonKind;
+    if (kind === "brute") {
+      oval(g, 0, 7, 18, 10, "#09181355");
+      for (const sx of [-1, 1]) {
+        line(
+          g,
+          [
+            [sx * 8, 1],
+            [sx * 14, 10 + step * 2],
+            [sx * 10, 18],
+          ],
+          "#57754c",
+          6,
+        );
+        line(
+          g,
+          [
+            [sx * 11, -12],
+            [sx * 24, -2],
+            [sx * 22, 8],
+          ],
+          "#762d30",
+          7,
+        );
+      }
+      oval(g, 0, -6, 17, 20, gradient(g, 0, -6, 17, 20, "#5d382e", "#122b22"));
+      skull(g, 0, -24, 1, "#e3af70");
+      for (const sx of [-1, 1])
+        line(
+          g,
+          [
+            [sx * 6, -27],
+            [sx * 15, -35],
+            [sx * 18, -42],
+          ],
+          "#c8c3a2",
+          3,
+        );
+      for (let i = 0; i < 3; i++)
+        line(
+          g,
+          [
+            [-9, -7 + i * 6],
+            [0, -4 + i * 6],
+            [9, -7 + i * 6],
+          ],
+          "#9c4d45",
+          2,
+        );
+    } else if (kind === "imp") {
+      for (const sx of [-1, 1]) {
+        poly(
+          g,
+          [
+            [sx * 5, -8],
+            [sx * 27, -21],
+            [sx * 23, 1],
+            [sx * 7, 4],
+          ],
+          "#5a322c",
+        );
+        line(
+          g,
+          [
+            [sx * 6, -7],
+            [sx * 24, -18],
+            [sx * 12, 0],
+          ],
+          "#a55b43",
+          1,
+        );
+        line(
+          g,
+          [
+            [sx * 4, 8],
+            [sx * 9, 16 + step],
+            [sx * 3, 20],
+          ],
+          "#9b7750",
+          2,
+        );
+      }
+      oval(g, 0, -2, 8, 13, "#654f31");
+      skull(g, 0, -14, 0.7, "#d9b35e");
+      for (const sx of [-1, 1])
+        line(
+          g,
+          [
+            [sx * 4, -19],
+            [sx * 8, -27],
+          ],
+          "#bcaa75",
+          2,
+        );
+      oval(g, 0, 0, 3, 4, "#e8a456");
+    } else {
+      g.fillStyle = "#0d261fdd";
+      g.beginPath();
+      g.moveTo(-8, -21);
+      g.quadraticCurveTo(0, -32, 9, -20);
+      g.lineTo(18, 20);
+      g.lineTo(6, 15);
+      g.lineTo(0, 24);
+      g.lineTo(-8, 16);
+      g.lineTo(-18, 22);
+      g.closePath();
+      g.fill();
+      skull(g, 0, -14, 0.72, "#9ef0b1");
+      for (const sx of [-1, 1])
+        line(
+          g,
+          [
+            [sx * 7, -5],
+            [sx * 18, 0],
+            [sx * 24, -7],
+          ],
+          "#5e9e75",
+          2,
+        );
+      line(
+        g,
+        [
+          [0, -4],
+          [0, 14],
+        ],
+        "#315f4b",
+        1,
+      );
+    }
+    if (time - (p.demonSkillAt ?? -10) < 0.5) {
+      g.strokeStyle = kind === "imp" ? "#c26d48" : "#7cbc7b";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.ellipse(0, 8, 24, 9, 0, 0, TAU);
+      g.stroke();
+    }
+    g.restore();
+  }
+  function monster(g, m, time) {
+    g.save();
+    g.translate(m.x, m.y);
+    const fade =
+      clamp((time - m.start) / 0.5, 0, 1) * clamp((m.until - time) / 0.6, 0, 1);
+    g.globalAlpha *= fade;
+    g.scale(0.8 + fade * 0.2, 0.8 + fade * 0.2);
+    oval(g, 0, 12, 22, 7, "#06170d88");
+    if (m.variant === 0) {
+      g.fillStyle = gradient(g, 0, -10, 20, 25, "#36543a", "#071710");
+      g.beginPath();
+      g.moveTo(-19, 12);
+      g.bezierCurveTo(-23, -13, -11, -35, 0, -38);
+      g.bezierCurveTo(13, -34, 24, -8, 20, 12);
+      g.closePath();
+      g.fill();
+      oval(g, 0, -10, 14, 19, "#08180e");
+      for (let i = 0; i < 5; i++) {
+        const xx = -10 + i * 5;
+        poly(
+          g,
+          [
+            [xx, -25],
+            [xx + 3, -13],
+            [xx + 6, -25],
+          ],
+          "#c5c5a1",
+        );
+        poly(
+          g,
+          [
+            [xx, 5],
+            [xx + 3, -5],
+            [xx + 6, 5],
+          ],
+          "#b5c49c",
+        );
+      }
+      oval(g, 0, -27, 4, 2, "#c9765f");
+    } else if (m.variant === 1) {
+      reaper(g, 6, 0, time, { necromancer: true }, true);
+      g.strokeStyle = "#ab4d43";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(21, -11, 22, -1.5, 1.3);
+      g.stroke();
+      line(
+        g,
+        [
+          [22, -32],
+          [22, 10],
+        ],
+        "#bdba8d",
+        0.8,
+      );
+    } else {
+      for (let i = 0; i < 4; i++) {
+        g.strokeStyle = "#416e4b";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(-12 + i * 8, -3);
+        g.bezierCurveTo(-20 + i * 14, 8, -14 + i * 7, 19, -23 + i * 14, 15);
+        g.stroke();
+      }
+      oval(
+        g,
+        0,
+        -16,
+        19,
+        17,
+        gradient(g, 0, -16, 19, 17, "#496449", "#0a1e16"),
+      );
+      oval(g, 0, -16, 13, 9, "#b6b690");
+      oval(g, 0, -16, 7, 8, "#4e7c45");
+      oval(g, 0, -16, 2, 7, "#ad4b3a");
+      oval(g, 2, -20, 2, 2, "#d2e3b2");
+    }
+    g.restore();
+  }
+  function buildTerrain(m) {
+    let cached = terrain.get(m);
+    if (cached) return cached;
+    const c = document.createElement("canvas");
+    c.width = m.w;
+    c.height = m.h;
+    const g = c.getContext("2d");
+    g.fillStyle = gradient(
+      g,
+      m.w / 2,
+      m.h / 2,
+      m.w / 2,
+      m.h / 2,
+      "#172d21",
+      "#06130f",
+    );
+    g.fillRect(0, 0, m.w, m.h);
+    let seed = (m.seed || 7) >>> 0;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 140; i++) {
+      const x = rand() * m.w,
+        y = rand() * m.h;
+      line(
+        g,
+        [
+          [x, y],
+          [x + rand() * 25 - 12, y + 17],
+          [x + 18, y + 38],
+        ],
+        i % 4 === 0 ? "#6d302440" : "#35533b44",
+        1 + rand(),
+      );
+    }
+    for (const p of m.paths) {
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      for (const [width, color] of [
+        [C * 0.98, "#592d27"],
+        [C * 0.82, "#1d2920"],
+        [C * 0.66, "#314034"],
+      ]) {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.beginPath();
+        p.cells.forEach((a, i) =>
+          i
+            ? g.lineTo((a.c + 0.5) * C, (a.r + 0.5) * C)
+            : g.moveTo((a.c + 0.5) * C, (a.r + 0.5) * C),
+        );
+        g.stroke();
+      }
+    }
+    for (const key of root.GridDefense.highGroundPlan(m)) {
+      const [x, y] = key.split(",").map(Number);
+      g.fillStyle = "#0b1614";
+      g.fillRect(x * C, y * C + 5, C, C);
+      g.fillStyle = "#3b4939";
+      g.fillRect(x * C, y * C, C - 1, C - 5);
+      line(
+        g,
+        [
+          [x * C + 2, y * C + 2],
+          [x * C + C - 3, y * C + 2],
+        ],
+        "#a06a4c",
+        1.5,
+      );
+    }
+    const props = [];
+    for (let i = 0; i < Math.min(65, Math.floor(m.cols * m.rows * 0.15)); i++) {
+      const c = Math.floor(rand() * m.cols),
+        r = Math.floor(rand() * m.rows);
+      if (!m.roads.has(c + "," + r) && !root.GridDefense.highGround(m, c, r))
+        props.push({
+          c,
+          r,
+          x: (c + 0.5) * C,
+          y: (r + 0.5) * C,
+          size: 0.7 + rand() * 0.7,
+        });
+    }
+    const sky = document.createElement("canvas");
+    sky.width = sky.height = 512;
+    const s = sky.getContext("2d"),
+      gr = s.createRadialGradient(256, 256, 25, 256, 256, 255);
+    gr.addColorStop(0, "#08180e00");
+    gr.addColorStop(0.72, "#4d8b5520");
+    gr.addColorStop(0.94, "#193f2f44");
+    gr.addColorStop(1, "#b4603e80");
+    s.fillStyle = gr;
+    s.beginPath();
+    s.arc(256, 256, 255, 0, TAU);
+    s.fill();
+    cached = { canvas: c, props, sky };
+    terrain.set(m, cached);
+    return cached;
+  }
+  function domainGround(g, game) {
+    const d = game.necroDomain;
+    if (!d) return;
+    const m = game.arena,
+      c = buildTerrain(m),
+      fade = Math.min(
+        1,
+        (game.time - d.start) / 0.75,
+        (d.until - game.time) / 1.2,
+      );
+    g.save();
+    g.globalAlpha = Math.max(0, fade);
+    g.drawImage(c.canvas, 0, 0);
+    for (const p of c.props) {
+      if (
+        game.towerAt(p.c, p.r) ||
+        d.monsters.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < C)
+      )
+        continue;
+      g.save();
+      g.translate(p.x, p.y);
+      g.scale(p.size, p.size);
+      poly(
+        g,
+        [
+          [-9, 10],
+          [-7, -13],
+          [-2, -27],
+          [4, -18],
+          [9, 10],
+        ],
+        "#293a28",
+      );
+      line(
+        g,
+        [
+          [-2, -23],
+          [0, 4],
+        ],
+        "#8c423c",
+        1,
+      );
+      for (const side of [-1, 1])
+        line(
+          g,
+          [
+            [side * 3, -4],
+            [side * 12, -13],
+          ],
+          "#566d49",
+          2,
+        );
+      g.restore();
+    }
+    g.restore();
+  }
+  function domainSky(g, game, low) {
+    const d = game.necroDomain;
+    if (!d) return;
+    const fade = clamp(
+      Math.min((game.time - d.start) / 0.8, (d.until - game.time) / 1.2),
+      0,
+      1,
+    );
+    g.save();
+    g.globalAlpha = fade;
+    g.drawImage(
+      buildTerrain(game.arena).sky,
+      d.x - d.radius,
+      d.y - d.radius,
+      d.radius * 2,
+      d.radius * 2,
+    );
+    g.strokeStyle = "#8dc28a66";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(d.x, d.y, d.radius, 0, TAU);
+    g.stroke();
+    if (!low) {
+      g.strokeStyle = "#8d654233";
+      g.lineWidth = 1.5;
+      for (const k of [0.35, 0.7]) {
+        g.beginPath();
+        g.ellipse(d.x, d.y, d.radius * k, d.radius, 0, 0, TAU);
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+  function draw(g, game, low) {
+    const d = game.necroDomain;
+    if (d) {
+      for (const m of d.monsters) monster(g, m, game.time);
+      for (const p of d.pulses) {
+        const f = (game.time - p.start) / 0.35;
+        g.save();
+        g.globalAlpha = 1 - f;
+        line(
+          g,
+          [
+            [p.x, p.y - 14],
+            [p.toX, p.toY],
+          ],
+          p.variant === 2 ? "#bb765b" : "#94cf8b",
+          p.variant === 0 ? 5 : 2,
+        );
+        g.restore();
+      }
+    }
+    for (const p of game.shots)
+      if (p.demonic) {
+        const f = clamp(
+            (game.time - p.born) / Math.max(0.01, p.at - p.born),
+            0,
+            1,
+          ),
+          x = p.fromX + (p.toX - p.fromX) * f,
+          y = p.fromY + (p.toY - p.fromY) * f;
+        g.save();
+        line(
+          g,
+          [
+            [x - (p.toX - p.fromX) * 0.08, y - (p.toY - p.fromY) * 0.08],
+            [x, y],
+          ],
+          "#75c28f88",
+          5,
+        );
+        oval(g, x, y, 3.5, 3.5, "#d3efb5");
+        g.restore();
+      }
+    for (const t of game.towers) {
+      if (t.necromancer) {
+        const q = t.soulCharge;
+        if (q) {
+          const f = clamp((game.time - q.start) / (q.at - q.start), 0, 1);
+          g.save();
+          g.globalAlpha = 0.35 + f * 0.6;
+          for (let i = 0; i < (low ? 4 : 8); i++) {
+            const a = (i * TAU) / 8 + game.time * 0.8,
+              r = 20 + (1 - f) * 40;
+            line(
+              g,
+              [
+                [t.x + Math.cos(a) * r, t.y + Math.sin(a) * r * 0.6],
+                [t.x + Math.cos(a) * 15, t.y + Math.sin(a) * 12],
+              ],
+              "#89ce99",
+              1.5,
+            );
+          }
+          g.fillStyle = "#c3ebba";
+          g.font = "bold 10px monospace";
+          g.textAlign = "center";
+          g.fillText("×" + q.multiplier.toFixed(1), t.x, t.y - 57);
+          g.restore();
+        }
+        const s = t.soulSlash;
+        if (s && s.until > game.time) {
+          const f = (game.time - s.start) / 0.65,
+            r = Math.max(20, s.range * (0.45 + f * 0.55)),
+            width = (s.multiplier >= 50 ? 24 : 12) * (1 - f * 0.5);
+          g.save();
+          g.translate(t.x, t.y);
+          g.rotate(s.angle);
+          g.globalAlpha = Math.min(1, (1 - f) * 1.6);
+          g.fillStyle = "#071b13bb";
+          g.beginPath();
+          g.arc(0, 0, r + width, -1.2, 1.2);
+          g.arc(0, 0, Math.max(1, r - width), 1.2, -1.2, true);
+          g.closePath();
+          g.fill();
+          g.strokeStyle = "#69bb7b";
+          g.lineWidth = width;
+          g.beginPath();
+          g.arc(0, 0, r, -1.1, 1.1);
+          g.stroke();
+          g.strokeStyle = "#dcf6c5";
+          g.lineWidth = 2.2;
+          g.beginPath();
+          g.arc(0, 0, r + width * 0.4, -1.13, 1.13);
+          g.stroke();
+          if (!low)
+            for (let i = 0; i < 8; i++) {
+              const a = -1.1 + i * 0.31;
+              line(
+                g,
+                [
+                  [Math.cos(a) * (r - 28), Math.sin(a) * (r - 28)],
+                  [Math.cos(a) * (r + 12), Math.sin(a) * (r + 12)],
+                ],
+                "#94d59c77",
+                1,
+              );
+            }
+          g.restore();
+        }
+      }
+      if (d && game.domainBuffed(t)) {
+        g.save();
+        g.strokeStyle = "#b26a4955";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.ellipse(t.x, t.y + 8, 27, 10, 0, 0, TAU);
+        g.stroke();
+        if (t.recoilUntil > game.time || t.streaming) {
+          const a = t.angle || 0;
+          for (const side of [-1, 1])
+            line(
+              g,
+              [
+                [t.x + Math.cos(a) * 15, t.y + Math.sin(a) * 15],
+                [
+                  t.x + Math.cos(a + side * 0.3) * 32,
+                  t.y + Math.sin(a + side * 0.3) * 32,
+                ],
+              ],
+              "#a5d895",
+              2,
+            );
+        }
+        g.restore();
+      }
+    }
+    for (const e of game.enemies)
+      if (e.soulDrainedUntil > game.time || e.dreadCurseUntil > game.time) {
+        g.strokeStyle = "#77ae7477";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.ellipse(e.x, e.y + 7, 19, 7, 0, 0, TAU);
+        g.stroke();
+      }
+  }
+  function evolution(canvas, scene, now) {
+    const g = canvas.getContext("2d"),
+      w = canvas.width,
+      h = canvas.height,
+      total = scene.total || 6,
+      f = clamp(1 - scene.remaining / total, 0, 1),
+      time = now / 1000;
+    g.clearRect(0, 0, w, h);
+    g.save();
+    g.translate(w / 2, h * 0.5);
+    const reveal = clamp((f - 0.12) / 0.35, 0, 1);
+    g.save();
+    g.translate(0, 0);
+    g.scale(1.7, 1.7);
+    boneBeast(g, time, reveal * (1 - clamp((f - 0.84) / 0.16, 0, 0.5)));
+    g.restore();
+    for (let i = 0; i < 16; i++) {
+      const a = (i * TAU) / 16 + f * 0.3,
+        r = 230 * (1 - clamp((f - 0.2) / 0.65, 0, 1)) + 30;
+      g.strokeStyle = i % 3 ? "#73ac7b77" : "#a6785b66";
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.ellipse(0, 100, r, r * 0.23, a * 0.1, 0, TAU);
+      if (i % 4 === 0) g.stroke();
+    }
+    if (f > 0.45) {
+      const burst = clamp((f - 0.45) * 3, 0, 1);
+      g.strokeStyle = "#a8dfa477";
+      g.lineWidth = 6 * (1 - burst) + 1;
+      g.beginPath();
+      g.ellipse(0, 100, 40 + burst * 450, 15 + burst * 120, 0, 0, TAU);
+      g.stroke();
+    }
+    g.save();
+    g.translate(0, 120 - (f > 0.45 ? Math.sin((f - 0.45) * Math.PI) * 12 : 0));
+    g.scale(2.5 + f, 2.5 + f);
+    reaper(g, 6, 0, time, { necromancer: f > 0.42 }, f > 0.42);
+    g.restore();
+    if (scene.kind === "domain") {
+      g.strokeStyle = "#a85a4277";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0, 20, 40 + f * 420, Math.PI, TAU);
+      g.stroke();
+    }
+    g.restore();
+  }
+  const api = {
+    queen,
+    reaper,
+    necromancer,
+    boneBeast,
+    demon,
+    domainGround,
+    domainSky,
+    draw,
+    evolution,
+  };
+  root.GridNecroArt = api;
+  root.GridProgressionArt.reaper = reaper;
+  root.GridProgressionArt.necromancer = necromancer;
+  root.GridProgressionArt.evolution = evolution;
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -27703,7 +29487,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.beginPath();
     g.ellipse(1, 6, 23, 15, 0, 0, TAU);
     g.fill();
-    if (level >= 3) {
+    if (level >= 3 && kind !== "reaper") {
       g.fillStyle = level >= 5 ? "#3d5960" : "#536a6b";
       g.strokeStyle = "#a9bab071";
       g.lineWidth = 1.5;
@@ -27713,7 +29497,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       g.fillStyle = d.color;
       for (const side of [-1, 1]) g.fillRect(side * 21 - 2, -9, 4, 18);
     }
-    sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
+    if (kind !== "reaper") sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
     const detailed = root.GridHardware.tower(
       g,
       d,
@@ -30589,6 +32373,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
           root.GridProgressionArt.draw(g, game, low);
+          root.GridNecroArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
@@ -32095,6 +33880,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     return values;
   }
   function previewUi() {
+    $("preview-evolution-controls").hidden = towerPreview.kind !== "reaper";
+    $("preview-necro").textContent = towerPreview.tower.necromancer
+      ? "O · REAPER VIEW"
+      : "O · NECROMANCER VIEW";
     const p = towerPreview,
       g = p.game,
       t = p.tower,
@@ -32135,11 +33924,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }),
     );
     $("preview-mechanic").textContent = t.necromancer
-      ? "Soul bolts, armor penetration and a capped local undead army. Army of the Dead summons reinforcements and blasts nearby enemies."
+      ? "Charged soul slashes slow enemies and steal damage power, growing exponentially to a 50× strike. Dread Dominion transforms the whole map for 30 combat seconds."
       : p.level === 1
         ? d.desc
         : g.upgradeNote({ ...t, level: p.level - 1 });
-    $("preview-down").disabled = p.level === 1;
+    $("preview-down").disabled = p.level === 1 || !!t.necromancer;
     $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
@@ -32251,6 +34040,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             ["RED", "BLUE", "YELLOW"][t.chosenPaint ?? 0] +
             " · Matching dominant coats take +35% defense damage."
           : "Mix paint hits into burning orange, poisonous green or armor-breaking purple.";
+    if (t.necromancer)
+      $("preview-note").textContent =
+        "NEXT SLASH ×" +
+        (t.soulMultiplier || 1).toFixed(1) +
+        " · 50× CAP · F: DREAD DOMINION";
     if (t.kind === "photocopier")
       $("preview-note").textContent =
         t.level >= 6
@@ -32329,7 +34123,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       : g.airstrikeFor(0)
         ? "F · STRIKE · E BOOST"
         : "F · " +
-          (t.necromancer ? "ARMY OF THE DEAD" : d.ability.toUpperCase()) +
+          (t.necromancer ? "DREAD DOMINION" : d.ability.toUpperCase()) +
           " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
@@ -32447,6 +34241,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       };
     }
     const reinforcement =
+        !!p.tower.necromancer ||
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13),
@@ -32525,6 +34320,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     c.globalAlpha = 0.25;
     previewArt.range(p.tower, g);
     c.globalAlpha = 1;
+    if (g.necroDomain) root.GridNecroArt.domainGround(c, g);
     previewArt.groundChanges(g);
     previewArt.voidGround(g);
     previewArt.bearTraps(g);
@@ -32545,6 +34341,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     previewArt.hats(g);
     previewArt.undeadHands(g, $("low-effects").checked);
     previewArt.airstrikeTargets(g);
+    root.GridNecroArt.domainSky(c, g, $("low-effects").checked);
     for (const e of previewEffects) {
       const f = (now - e.born) / 300;
       c.save();
@@ -32847,14 +34644,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   for (const id of [0, 1])
     $("equip-necro-" + id).onclick = () => equipEvolution(id);
   $("preview-necro").onclick = () => {
-    towerPreview.select("reaper");
+    if (towerPreview.kind !== "reaper") return;
+    if (towerPreview.tower.necromancer) towerPreview.restart();
+    else {
+      towerPreview.setLevel(6);
+      towerPreview.game.previewNecromancer(towerPreview.tower);
+    }
+    previewUi();
+  };
+  $("preview-transform").onclick = () => {
+    if (towerPreview.kind !== "reaper") return;
     towerPreview.setLevel(6);
-    const g = towerPreview.game,
-      t = towerPreview.tower;
-    g.evolutionEquipped[0] = true;
-    t.towerKills = 30;
-    g.evolve(0, t);
-    g.finishEvolution();
+    towerPreview.game.previewNecromancer(towerPreview.tower, true);
     previewUi();
   };
   function towerService(id, kind) {
@@ -33239,6 +35040,23 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       },
     ];
   function armoryKeyboard(e) {
+    const focused = document.activeElement;
+    if (focused?.matches("input,select")) {
+      if (e.code === "Enter") {
+        e.preventDefault();
+        focused.blur();
+      } else if (e.code === "Escape") {
+        e.preventDefault();
+        focused.blur();
+      } else return;
+      return;
+    }
+
+    if (e.code === "KeyY") {
+      e.preventDefault();
+      if (!e.repeat) $("preview-transform").click();
+      return;
+    }
     if (e.code === "KeyO") {
       e.preventDefault();
       if (!e.repeat) $("preview-necro").click();
@@ -33378,17 +35196,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
     }
 
-    const focused = document.activeElement;
-    if (focused?.matches("input,select")) {
-      if (e.code === "Enter") {
-        e.preventDefault();
-        focused.blur();
-      } else if (e.code === "Escape") {
-        e.preventDefault();
-        focused.blur();
-      } else return;
-      return;
-    }
     const columns = Math.max(
       1,
       getComputedStyle($("tower-catalog")).gridTemplateColumns.split(" ")
@@ -33479,7 +35286,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
       return;
-    if (inGame && game?.evolutionScene) {
+    if (!$("evolution-cinema").hidden) {
       e.preventDefault();
       return;
     }
@@ -34228,10 +36035,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $("upgrade-key").textContent = id ? "RSHIFT" : "R";
       $("ability-key").textContent = id ? "/" : "F";
       $("ability-name").textContent = t?.necromancer
-        ? "ARMY OF THE DEAD"
+        ? "DREAD DOMINION"
         : d.ability.toUpperCase();
       $("ability-desc").textContent = t?.necromancer
-        ? "Summons a local undead army and releases a powerful soul blast in range."
+        ? "Creates a full-map domain for 30 seconds: slows enemies, empowers nearby towers and spawns demons and temporary monster towers."
         : d.abilityText;
       $("build-button").disabled = !game.placement(id).ok;
       if (t) {
@@ -34277,11 +36084,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     $("evolve-button").disabled = !game.canEvolve(id, t);
     $("evolve-button").textContent =
       "NECROMANCER · " +
-      (t?.towerKills ?? t?.harvested ?? 0) +
-      "/30 KILLS · " +
+      (t?.minionKills || 0) +
+      "/50 MINIONS · " +
       (id ? "NUM +" : "G");
     $("evolve-button").title =
-      "Equip in the almanac, reach level 6 and 30 tower kills.";
+      "Equip in the almanac, reach level 6 and 50 minion kills.";
     $("service-button").hidden = !t || t.kind !== "photocopier";
     if (t?.kind === "photocopier") {
       const left = Math.max(0, (t.inkRefillUntil || 0) - game.time);
@@ -34326,7 +36133,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                   : "READY";
     $("ability-fill").style.width =
       (t && game.abilityUnlocked(t)
-        ? clamp(1 - cooldown / (t.necromancer ? 40 : d.cooldown), 0, 1) * 100
+        ? clamp(1 - cooldown / (t.necromancer ? 90 : d.cooldown), 0, 1) * 100
         : 0) + "%";
   }
   function ui() {
@@ -34993,6 +36800,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       o.y - r <= camera.y + (v.y + v.h - cy) / camera.z;
     art.floor(g.arena);
     art.decor(g, visible);
+    if (g.necroDomain) root.GridNecroArt.domainGround(ctx, g);
     art.pathIndicators(g);
     art.base(g, g.time);
     if (inGame)
@@ -35047,6 +36855,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     art.bossHazards(g);
     art.bossProjectiles(g);
     art.atmosphere(g, $("low-effects").checked);
+    root.GridNecroArt.domainSky(ctx, g, $("low-effects").checked);
     if (inGame)
       for (const p of g.players)
         if (!g.airstrikeFor(p.id))
@@ -35100,13 +36909,24 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   function draw(now) {
     const dt = Math.min(0.08, (now - previous) / 1000);
     previous = now;
-    const scene = inGame && game?.evolutionScene;
+    const sceneGame =
+      inGame && game?.evolutionScene
+        ? game
+        : !$("armory").hidden && towerPreview.game.evolutionScene
+          ? towerPreview.game
+          : null;
+    const scene = sceneGame?.evolutionScene;
+    $("evolution-cinema").querySelector("h2").textContent =
+      scene?.kind === "domain" ? "DREAD DOMINION" : "NECROMANCER";
+    $("evolution-cinema").querySelector("p").textContent =
+      scene?.kind === "domain" ? "THE DOMAIN OPENS" : "REAPER ASCENDANT";
     $("evolution-cinema").hidden = !scene;
     if (scene) {
-      if (!suspended && !paused) {
+      if (!suspended && (sceneGame !== game || !paused)) {
         scene.remaining = Math.max(0, scene.remaining - dt);
         if (scene.remaining <= 0) {
-          game.finishEvolution();
+          sceneGame.finishEvolution();
+          if (sceneGame === towerPreview.game) previewUi();
           inspectKey = "";
           saveRun();
         }

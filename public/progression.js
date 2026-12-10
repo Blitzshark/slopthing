@@ -166,7 +166,7 @@
           !t.necromancer &&
           !t.evolving &&
           t.level >= 6 &&
-          (t.towerKills ?? t.harvested ?? 0) >= 30 &&
+          (this._previewUnlimitedAbilities || (t.minionKills || 0) >= 50) &&
           this.evolutionEquipped?.[t.owner] &&
           this.canControl(id, t) &&
           !this.evolutionScene
@@ -177,22 +177,24 @@
           return {
             ok: false,
             reason:
-              "Equip Necromancer in the almanac, then reach Reaper level 6 and 30 kills.",
+              "Equip Necromancer in the almanac, then reach Reaper level 6 and 50 minion kills.",
           };
         t.evolving = true;
-        this.evolutionScene = { towerId: t.id, owner: t.owner, remaining: 4.2 };
+        this.evolutionScene = {
+          towerId: t.id,
+          owner: t.owner,
+          kind: "evolution",
+          total: 6,
+          remaining: 6,
+        };
         return { ok: true };
       },
       finishEvolution() {
-        const t = this.towers.find(
-          (t) => t.id === this.evolutionScene?.towerId,
-        );
+        const scene = this.evolutionScene,
+          t = this.towers.find((t) => t.id === scene?.towerId);
         if (t) {
-          t.evolving = false;
-          t.necromancer = true;
-          t.evolvedAt = this.time;
-          t.abilityReady = this.time;
-          t.necroSpawnAt = this.time + 1;
+          if (scene.kind === "domain") this.activateNecroDomain(t);
+          else this.completeNecromancer(t);
         }
         this.evolutionScene = null;
       },
@@ -238,13 +240,6 @@
             t.inkRefillUntil = 0;
           }
           if (t.ink <= 0 && !t.inkRefillUntil) this.refillInk(t.owner, t);
-        }
-        if (t.necromancer && !stopped) {
-          t.necroSpawnAt ??= this.time + 8;
-          if (t.necroSpawnAt <= this.time) {
-            this.spawnUndead(t, 2);
-            t.necroSpawnAt = this.time + 8;
-          }
         }
         if (stopped) return;
         if (t.kind === "boxer") {

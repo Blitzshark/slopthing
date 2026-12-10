@@ -94,7 +94,7 @@
         <footer>28 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.32 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.33 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -256,12 +256,11 @@
             <span class="eyebrow">ULTRA EVOLUTION · REAPER</span>
             <h3>Necromancer</h3>
             <p>
-              Equip this evolution, then reach level 6 and 30 Reaper kills.
+              Equip this evolution, then reach level 6 and 50 minion kills.
               Evolve with G (P1) or Numpad + (P2).
             </p>
           </div>
-          <button id="preview-necro">O · TEST EVOLUTION</button
-          ><button id="equip-necro-0">M · P1 EQUIP</button
+          <button id="equip-necro-0">M · P1 EQUIP</button
           ><button id="equip-necro-1">N · P2 EQUIP</button>
         </section>
         <div class="armory-controls">
@@ -324,6 +323,14 @@
               ><button id="preview-up"><kbd>X</kbd> UPGRADE</button>
             </div>
             <button id="preview-ability" hidden>F · ABILITY</button>
+            <div
+              id="preview-evolution-controls"
+              class="preview-secondary"
+              hidden
+            >
+              <button id="preview-necro">O · NECROMANCER VIEW</button
+              ><button id="preview-transform">Y · TRANSFORMATION</button>
+            </div>
             <div class="preview-secondary">
               <button id="preview-pause"><kbd>P</kbd> PAUSE</button
               ><button id="preview-reset">RESTART</button
@@ -445,7 +452,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.32</span>
+        <span class="version">GRID DEFENSE · 4.33</span>
       </div>
     </section>
     <section
@@ -510,6 +517,7 @@
     <script defer src="expedition.js"></script>
     <script defer src="fun-towers.js"></script>
     <script defer src="progression.js"></script>
+    <script defer src="necro.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="hardware.js"></script>
@@ -524,6 +532,7 @@
     <script defer src="collection-art.js"></script>
     <script defer src="reworks-art.js"></script>
     <script defer src="progression-art.js"></script>
+    <script defer src="necro-art.js"></script>
     <script defer src="art.js"></script>
     <script defer src="almanac.js"></script>
     <script defer src="missile.js"></script>

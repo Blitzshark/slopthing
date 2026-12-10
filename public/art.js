@@ -693,7 +693,7 @@
     g.beginPath();
     g.ellipse(1, 6, 23, 15, 0, 0, TAU);
     g.fill();
-    if (level >= 3) {
+    if (level >= 3 && kind !== "reaper") {
       g.fillStyle = level >= 5 ? "#3d5960" : "#536a6b";
       g.strokeStyle = "#a9bab071";
       g.lineWidth = 1.5;
@@ -703,7 +703,7 @@
       g.fillStyle = d.color;
       for (const side of [-1, 1]) g.fillRect(side * 21 - 2, -9, 4, 18);
     }
-    sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
+    if (kind !== "reaper") sprite(g, d.base, 0, 0, level >= 4 ? 44 : 40);
     const detailed = root.GridHardware.tower(
       g,
       d,
@@ -3579,6 +3579,7 @@
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
           root.GridProgressionArt.draw(g, game, low);
+          root.GridNecroArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);

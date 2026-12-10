@@ -50,7 +50,11 @@ Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Pr
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
 
-## Version 4.32 changes
+## Version 4.33 changes
+
+- Detailed Queen Bee and Reaper models, a frozen bone-creature transformation, character-view Necromancer previews, charged soul slashes and a full-map domain ultimate.
+
+### Earlier balance changes
 
 Eleven towers have been removed: Sandcastle, Paperwright, Paint Mixer, Pressure Chef, Domino Depot, Gravity Press, Jack-in-the-Box, Vacuum Works, Stitchwitch, Pinball and Mycelium. Old placements refund their recorded spending once. Saved cards and effects migrate safely to the retained roster.
 
@@ -66,11 +70,15 @@ Eleven towers have been removed: Sandcastle, Paperwright, Paint Mixer, Pressure 
 
 ## Necromancer ultra evolution
 
-Equip Necromancer separately for each player in the almanac's evolution shop: **M for P1, N for P2**. It does not consume a random tower slot or replace Reaper's starting card. **O** in the almanac previews the evolved form.
+Equip Necromancer separately for each player in the almanac's evolution shop: **M for P1, N for P2**. It does not consume a random tower slot or replace Reaper's starting card. Open **Reaper's character preview**, then press **O** to switch between Reaper and Necromancer, **Y** to replay the transformation, and **F** to demonstrate the domain. The preview requires no kills.
 
-A placed Reaper must reach **level 6** and earn **30 of its own kills**. Press **G (P1)** or **Numpad + (P2)**, or use its evolution button. Mimics cannot evolve.
+A placed Reaper must reach **level 6** and earn **50 of its own ordinary-enemy kills**. Bosses and minibosses do not count. Press **G (P1)** or **Numpad + (P2)**, or use its evolution button. Mimics cannot evolve. Earlier checkpoints retain evolved towers; unknown historical kills are not credited toward the new minion requirement.
 
-A shared 4.2-second transformation sequence pauses combat for both players. Necromancer gains 2.8× damage, faster soul bolts, greater finite range, air targeting, armor penetration and a local undead army. Up to eight skeletons per Necromancer can fight at once; they expire and cannot roam beyond their summoner's leash. Its evolved active ability summons reinforcements and delivers a heavy local soul blast. Evolution equipment, kills, armies and unfinished transformation scenes survive checkpoints.
+The six-second transformation freezes combat for both players while a massive skeletal creature emerges and channels green energy into Reaper. Reaper and Queen Bee have more detailed illustrated anatomy, layered materials and animation; the game remains entirely 2D.
+
+Necromancer's automatic attack charges a broad green soul slash. It hits multiple targets in a finite cone, penetrates armor and slows survivors. Each hit increases the next slash's damage multiplier exponentially, up to **one 50× strike**, then resets. This absorbs damage power and **does not heal the base**. Ordinary max-level Reaper retains its original kill-healing passive.
+
+**Dread Dominion** replaces Necromancer's active ability. Its 3.2-second charge freezes combat, then transforms the entire map into a green, black and red domain for **30 combat seconds**, keeping all roads and placement rules intact. Enemies slow down, friendly towers within 3.5 tiles gain **35% damage** and demonic attack effects, temporary monster towers attack nearby enemies for 10–15 seconds, and three kinds of demons march from the base: a stomping brute, a fire-throwing imp and a slowing wraith. One domain can be active at a time, with a 90-second cooldown. Summons are capped and disappear with the domain. Evolution, charges, multipliers, domains and unfinished cinematics survive checkpoints.
 
 ## Maps, enemies and modes
 

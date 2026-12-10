@@ -3278,34 +3278,6 @@ label:has(#owned-filter) {
   padding: 11px;
   max-width: 155px;
 }
-#evolution-cinema {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  background: radial-gradient(ellipse, #193c3cdd, #071a25f5 65%);
-  color: #cde5c6;
-  pointer-events: auto;
-  overflow: hidden;
-}
-#evolution-model {
-  width: min(900px, 90vw);
-  height: min(550px, 62vh);
-  object-fit: contain;
-}
-#evolution-cinema h2 {
-  font-size: clamp(28px, 6vw, 64px);
-  letter-spacing: 0.2em;
-  margin: 0;
-}
-#evolution-cinema p {
-  font-size: 11px;
-  letter-spacing: 0.4em;
-  color: #9cc5ac;
-}
 #evolve-button,
 #evolve-button-p2 {
   background: #355c50;

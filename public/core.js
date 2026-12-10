@@ -525,6 +525,11 @@
     typeof module !== "undefined" && module.exports
       ? require("./necro.js")
       : root.GridNecro;
+  const GLASS =
+    typeof module !== "undefined" && module.exports
+      ? require("./glassblower.js")
+      : root.GridGlassblower;
+  TOWERS.push(GLASS.definition);
   PROGRESSION.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
   for (const d of TOWERS) {
@@ -1258,6 +1263,7 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
+    glassblower: 3,
     "vacuum-works": 3,
     "jack-in-the-box": 2,
     sandcastle: 3,
@@ -1298,6 +1304,7 @@
     driller: 3,
   };
   const AIR_LEVELS = {
+    glassblower: 4,
     cannon: 4,
     freezer: 5,
     flame: 5,
@@ -5000,7 +5007,7 @@
         return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
-      if (t.kind === "beekeeper" || t.necromancer)
+      if (["beekeeper", "glassblower"].includes(t.kind) || t.necromancer)
         return this.signatureAbility(id, t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
@@ -6012,6 +6019,7 @@
             d.evolutionEquipped.length !== 2 ||
             !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
         !NECRO.validSave(d) ||
+        !GLASS.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
             d.evolutionScene.remaining < 0 ||
@@ -6053,6 +6061,7 @@
             FUN.validState(t) &&
             PROGRESSION.validState(t) &&
             NECRO.validTower(t) &&
+            GLASS.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6631,6 +6640,7 @@
   COLLECTION.install(Game, api);
   PROGRESSION.install(Game, api);
   NECRO.install(Game, api);
+  GLASS.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

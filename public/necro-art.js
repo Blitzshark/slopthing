@@ -149,8 +149,12 @@
   }
   function reaper(g, level, angle, time, t = {}, evolved = false) {
     t = t || {};
-    evolved = evolved || !!t.necromancer;
+    evolved = evolved || !!t.necromancer || (t.evolving && t.castPose > 0.45);
     g.save();
+    if (t.evolving || t.domainCharging) {
+      time += (t.castPose || 0) * 9;
+      g.translate(0, -Math.sin((t.castPose || 0) * Math.PI) * 4);
+    }
     const sway = Math.sin(time * 1.4) * 1.2,
       green = evolved ? "#76c78f" : "#a3b1a2",
       charge = t.soulCharge
@@ -603,225 +607,552 @@
     skull(g, 0, -77, 2.6, "#b2ef9d");
     g.restore();
   }
-  function demon(g, p, time) {
-    g.save();
-    const side = Math.cos(p.angle) < 0 ? -1 : 1;
-    g.scale(side, 1);
-    const step = Math.sin((p.progress || 0) * 0.12),
-      kind = p.demonKind;
-    if (kind === "brute") {
-      oval(g, 0, 7, 18, 10, "#09181355");
-      for (const sx of [-1, 1]) {
-        line(
-          g,
-          [
-            [sx * 8, 1],
-            [sx * 14, 10 + step * 2],
-            [sx * 10, 18],
-          ],
-          "#57754c",
-          6,
-        );
-        line(
-          g,
-          [
-            [sx * 11, -12],
-            [sx * 24, -2],
-            [sx * 22, 8],
-          ],
-          "#762d30",
-          7,
-        );
-      }
-      oval(g, 0, -6, 17, 20, gradient(g, 0, -6, 17, 20, "#5d382e", "#122b22"));
-      skull(g, 0, -24, 1, "#e3af70");
-      for (const sx of [-1, 1])
-        line(
-          g,
-          [
-            [sx * 6, -27],
-            [sx * 15, -35],
-            [sx * 18, -42],
-          ],
-          "#c8c3a2",
-          3,
-        );
-      for (let i = 0; i < 3; i++)
-        line(
-          g,
-          [
-            [-9, -7 + i * 6],
-            [0, -4 + i * 6],
-            [9, -7 + i * 6],
-          ],
-          "#9c4d45",
-          2,
-        );
-    } else if (kind === "imp") {
-      for (const sx of [-1, 1]) {
-        poly(
-          g,
-          [
-            [sx * 5, -8],
-            [sx * 27, -21],
-            [sx * 23, 1],
-            [sx * 7, 4],
-          ],
-          "#5a322c",
-        );
-        line(
-          g,
-          [
-            [sx * 6, -7],
-            [sx * 24, -18],
-            [sx * 12, 0],
-          ],
-          "#a55b43",
-          1,
-        );
-        line(
-          g,
-          [
-            [sx * 4, 8],
-            [sx * 9, 16 + step],
-            [sx * 3, 20],
-          ],
-          "#9b7750",
-          2,
-        );
-      }
-      oval(g, 0, -2, 8, 13, "#654f31");
-      skull(g, 0, -14, 0.7, "#d9b35e");
-      for (const sx of [-1, 1])
-        line(
-          g,
-          [
-            [sx * 4, -19],
-            [sx * 8, -27],
-          ],
-          "#bcaa75",
-          2,
-        );
-      oval(g, 0, 0, 3, 4, "#e8a456");
-    } else {
-      g.fillStyle = "#0d261fdd";
-      g.beginPath();
-      g.moveTo(-8, -21);
-      g.quadraticCurveTo(0, -32, 9, -20);
-      g.lineTo(18, 20);
-      g.lineTo(6, 15);
-      g.lineTo(0, 24);
-      g.lineTo(-8, 16);
-      g.lineTo(-18, 22);
-      g.closePath();
-      g.fill();
-      skull(g, 0, -14, 0.72, "#9ef0b1");
-      for (const sx of [-1, 1])
-        line(
-          g,
-          [
-            [sx * 7, -5],
-            [sx * 18, 0],
-            [sx * 24, -7],
-          ],
-          "#5e9e75",
-          2,
-        );
+  function fingers(g, x, y, side, spread = 1, color = "#b8bea1") {
+    oval(g, x, y, 4, 5, "#45594a");
+    for (let i = 0; i < 4; i++)
       line(
         g,
         [
-          [0, -4],
-          [0, 14],
+          [x + (i - 1.5) * 1.8, y],
+          [x + (i - 1.5) * 2.5 * spread, y + side * 7],
+          [x + (i - 1.5) * 2.7 * spread - 1, y + side * 10],
         ],
-        "#315f4b",
-        1,
+        color,
+        0.9,
       );
-    }
-    if (time - (p.demonSkillAt ?? -10) < 0.5) {
-      g.strokeStyle = kind === "imp" ? "#c26d48" : "#7cbc7b";
-      g.lineWidth = 1;
+  }
+  function joint(g, p, color, w) {
+    line(g, p, "#11271e", w + 2);
+    line(g, p, color, w);
+    for (const q of p.slice(1, -1)) oval(g, ...q, w * 0.7, w * 0.6, "#a5ae89");
+  }
+  function demon(g, p, time) {
+    const born = clamp((time - (p.enterAt || 0)) / 0.5, 0, 1),
+      fade = clamp((p.until - time) / 0.5, 0, 1),
+      walk = Math.sin((p.progress || 0) * 0.13),
+      recoil = clamp(((p.recoilUntil || 0) - time) / 0.2, 0, 1),
+      skill = clamp(1 - (time - (p.demonSkillAt ?? -10)) / 0.65, 0, 1),
+      side = Math.cos(p.angle || 0) < 0 ? -1 : 1;
+    g.save();
+    g.globalAlpha *= born * fade;
+    g.translate(0, (1 - born) * 9);
+    g.scale(side, 1);
+    const kind = p.demonKind;
+    if (kind === "brute") {
+      g.translate(skill * 2, -Math.abs(walk) * 1.8 + skill * 3);
+      for (const s of [-1, 1]) {
+        const stride = walk * s;
+        joint(
+          g,
+          [
+            [s * 8, 3],
+            [s * 12 + stride * 2, 12 - stride * 2],
+            [s * 14 - stride * 3, 21],
+          ],
+          "#71836b",
+          5,
+        );
+        poly(
+          g,
+          [
+            [s * 14 - stride * 3 - 5, 19],
+            [s * 14 - stride * 3 + 6, 20],
+            [s * 14 - stride * 3 + 8, 24],
+            [s * 14 - stride * 3 - 5, 24],
+          ],
+          "#3e5140",
+        );
+      }
+      g.fillStyle = gradient(g, 0, -9, 19, 22, "#745247", "#142a20");
       g.beginPath();
-      g.ellipse(0, 8, 24, 9, 0, 0, TAU);
+      g.moveTo(-11, 8);
+      g.bezierCurveTo(-23, -1, -24, -24, -10, -29);
+      g.quadraticCurveTo(4, -36, 18, -22);
+      g.bezierCurveTo(23, -3, 18, 5, 10, 8);
+      g.closePath();
+      g.fill();
+      for (const s of [-1, 1]) {
+        oval(
+          g,
+          s * 17,
+          -20,
+          10,
+          8,
+          gradient(g, s * 17, -20, 10, 8, "#a4ad8a", "#3a4c3c"),
+          s * 0.4,
+        );
+        for (let j = 0; j < 3; j++)
+          poly(
+            g,
+            [
+              [s * (15 + j * 3), -22 - j],
+              [s * (16 + j * 4), -35 - j * 2],
+              [s * (19 + j * 3), -21 - j],
+            ],
+            "#b2b998",
+          );
+        const reach = (s === 1 ? recoil : 0) * 13 + skill * 6,
+          elbow = [s * (26 + reach * 0.4), -4 - skill * 9],
+          hand = [s * (25 + reach), 9 - skill * 14 + walk * s];
+        joint(g, [[s * 17, -17], elbow, hand], "#64785d", 7);
+        fingers(g, ...hand, 1, 1 + skill * 0.4);
+        for (let i = 0; i < 4; i++)
+          line(
+            g,
+            [
+              [s * 3, -21 + i * 6],
+              [s * 12, -24 + i * 6],
+              [s * 16, -18 + i * 6],
+            ],
+            "#9f9f7d",
+            1.5,
+          );
+      }
+      oval(g, 0, -17, 3, 8, "#bf5d42");
+      skull(g, 2, -31, 1.05, "#f0a46b");
+      for (const s of [-1, 1]) {
+        line(
+          g,
+          [
+            [s * 5, -37],
+            [s * 14, -46],
+            [s * 17, -56],
+          ],
+          "#bdc4a0",
+          3.5,
+        );
+        line(
+          g,
+          [
+            [s * 7, -35],
+            [s * 12, -40],
+          ],
+          "#efddae",
+          1,
+        );
+      }
+      if (skill) {
+        g.globalAlpha *= skill;
+        g.strokeStyle = "#c47d4c";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(
+          0,
+          20,
+          20 + (1 - skill) * 38,
+          8 + (1 - skill) * 12,
+          0,
+          0,
+          TAU,
+        );
+        g.stroke();
+      }
+    } else if (kind === "imp") {
+      const flap = Math.sin(time * 14 + (p.id || 0)) * 0.28;
+      g.translate(0, Math.sin(time * 5) * 2 - 4);
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(s * 6, -13);
+        g.rotate(s * flap);
+        g.fillStyle = gradient(g, s * 14, -8, 20, 18, "#aa654d", "#402b25");
+        g.beginPath();
+        g.moveTo(0, 2);
+        g.lineTo(s * 31, -23);
+        g.quadraticCurveTo(s * 32, -4, s * 26, 8);
+        g.quadraticCurveTo(s * 17, -2, s * 15, 12);
+        g.quadraticCurveTo(s * 8, 4, 0, 9);
+        g.fill();
+        for (const end of [
+          [31, -23],
+          [26, 8],
+          [15, 12],
+        ])
+          line(
+            g,
+            [
+              [0, 2],
+              [s * end[0], end[1]],
+            ],
+            "#d6a073",
+            0.8,
+          );
+        g.restore();
+        joint(
+          g,
+          [
+            [s * 4, 7],
+            [s * 9, 13 + walk * s * 2],
+            [s * 6 + walk * s, 20],
+          ],
+          "#988569",
+          2.5,
+        );
+      }
+      g.strokeStyle = "#96805b";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(-3, 4);
+      g.bezierCurveTo(-26, 12, -23, -9, -34, -1 + walk * 2);
       g.stroke();
+      poly(
+        g,
+        [
+          [-35, -4 + walk * 2],
+          [-39, 2 + walk * 2],
+          [-30, 1 + walk * 2],
+        ],
+        "#d49159",
+      );
+      oval(g, 0, -3, 8, 13, gradient(g, 0, -3, 8, 13, "#9b6e45", "#293b29"));
+      for (let i = 0; i < 4; i++)
+        line(
+          g,
+          [
+            [-5, -9 + i * 4],
+            [0, -7 + i * 4],
+            [5, -9 + i * 4],
+          ],
+          "#c49a64",
+          1,
+        );
+      skull(g, 1, -18, 0.76, "#ffc17c");
+      for (const s of [-1, 1])
+        line(
+          g,
+          [
+            [s * 4, -24],
+            [s * 9, -34],
+            [s * 6, -38],
+          ],
+          "#bfa978",
+          2,
+        );
+      const reach = recoil * 10 + skill * 12;
+      joint(
+        g,
+        [
+          [5, -10],
+          [13 + reach * 0.35, -7 - reach * 0.3],
+          [19 + reach, -12],
+        ],
+        "#b99b69",
+        2,
+      );
+      fingers(g, 19 + reach, -12, -1, 0.6, "#e4c68b");
+      joint(
+        g,
+        [
+          [-5, -10],
+          [-12, -3],
+          [-7, 2],
+        ],
+        "#99764e",
+        2,
+      );
+      const orb = 3 + skill * 4 + recoil * 2;
+      oval(
+        g,
+        21 + reach,
+        -18,
+        orb,
+        orb,
+        gradient(g, 21 + reach, -18, orb, orb, "#ffe1a4", "#b55335"),
+      );
+      oval(g, 22 + reach, -19, orb * 0.45, orb * 0.6, "#fff0c5");
+    } else {
+      const float = Math.sin(time * 3.4 + (p.id || 0)) * 3;
+      g.translate(0, float - 4);
+      g.fillStyle = gradient(g, 0, -5, 19, 35, "#426e51", "#071e18");
+      g.beginPath();
+      g.moveTo(-9, -25);
+      g.bezierCurveTo(-18, -13, -10, 0, -22, 21);
+      for (let i = 0; i < 6; i++) {
+        const x = -22 + i * 8,
+          y = 21 + Math.sin(time * 4 + i) * 4;
+        g.quadraticCurveTo(x + 4, y - 10, x + 8, y + 3);
+      }
+      g.bezierCurveTo(11, -6, 18, -16, 8, -25);
+      g.quadraticCurveTo(0, -33, -9, -25);
+      g.fill();
+      oval(g, 0, -18, 8, 12, "#061712");
+      skull(g, 0, -19, 0.68, "#a3efb8");
+      for (let i = 0; i < 3; i++) {
+        g.strokeStyle = "#6d997466";
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.moveTo(-7 + i * 7, -5);
+        g.bezierCurveTo(-12 + i * 9, 5, 6 + i * 4, 9, -12 + i * 12, 20);
+        g.stroke();
+      }
+      for (const s of [-1, 1]) {
+        const reach = skill * 7 + recoil * 5;
+        joint(
+          g,
+          [
+            [s * 9, -10],
+            [s * (18 + reach * 0.4), -5],
+            [s * (24 + reach), -13 - reach * 0.6],
+          ],
+          "#75987a",
+          2.3,
+        );
+        fingers(g, s * (24 + reach), -13 - reach * 0.6, -1, 0.9);
+      }
+      if (skill) {
+        g.strokeStyle = "#a4d8a1";
+        g.lineWidth = 1.2;
+        for (const s of [-1, 1]) {
+          g.beginPath();
+          g.ellipse(
+            s * 29,
+            -19,
+            7 + skill * 6,
+            12 + skill * 3,
+            s * 0.6,
+            0,
+            TAU,
+          );
+          g.stroke();
+        }
+      }
     }
     g.restore();
   }
   function monster(g, m, time) {
+    const emerge = clamp((time - m.start) / 0.65, 0, 1),
+      fade = clamp((m.until - time) / 0.8, 0, 1),
+      attack = clamp(1 - (time - (m.attackAt ?? -10)) / 0.55, 0, 1);
     g.save();
     g.translate(m.x, m.y);
-    const fade =
-      clamp((time - m.start) / 0.5, 0, 1) * clamp((m.until - time) / 0.6, 0, 1);
-    g.globalAlpha *= fade;
-    g.scale(0.8 + fade * 0.2, 0.8 + fade * 0.2);
-    oval(g, 0, 12, 22, 7, "#06170d88");
+    g.globalAlpha *= emerge * fade;
+    g.scale(0.8 + emerge * 0.2, 0.2 + emerge * 0.8);
+    oval(g, 0, 12, 23, 8, "#06170daa");
     if (m.variant === 0) {
-      g.fillStyle = gradient(g, 0, -10, 20, 25, "#36543a", "#071710");
-      g.beginPath();
-      g.moveTo(-19, 12);
-      g.bezierCurveTo(-23, -13, -11, -35, 0, -38);
-      g.bezierCurveTo(13, -34, 24, -8, 20, 12);
-      g.closePath();
-      g.fill();
-      oval(g, 0, -10, 14, 19, "#08180e");
-      for (let i = 0; i < 5; i++) {
-        const xx = -10 + i * 5;
-        poly(
-          g,
-          [
-            [xx, -25],
-            [xx + 3, -13],
-            [xx + 6, -25],
-          ],
-          "#c5c5a1",
+      const opening = attack * 9 + Math.sin(time * 1.8) * 1.5;
+      for (const s of [-1, 1]) {
+        g.fillStyle = gradient(g, s * 8, -9, 15, 28, "#6a6750", "#172f20");
+        g.beginPath();
+        g.moveTo(0, 13);
+        g.bezierCurveTo(
+          s * 28,
+          13,
+          s * (24 + opening),
+          -21,
+          s * (10 + opening * 0.7),
+          -39,
         );
-        poly(
-          g,
-          [
-            [xx, 5],
-            [xx + 3, -5],
-            [xx + 6, 5],
-          ],
-          "#b5c49c",
-        );
+        g.quadraticCurveTo(s * 8, -15, 0, 13);
+        g.fill();
+        for (let i = 0; i < 6; i++) {
+          const y = -29 + i * 6;
+          line(
+            g,
+            [
+              [s * (11 + opening * 0.5), y],
+              [s * (18 + opening * 0.5), y + 4],
+            ],
+            "#9b9d7e",
+            1.4,
+          );
+          poly(
+            g,
+            [
+              [s * (9 + opening * 0.55), y],
+              [s * 2, y + 3],
+              [s * (8 + opening * 0.4), y + 6],
+            ],
+            "#d6cfaa",
+          );
+        }
+        for (let i = 0; i < 3; i++) {
+          g.strokeStyle = "#4b7050";
+          g.lineWidth = 3;
+          g.beginPath();
+          g.moveTo(s * 8, 7);
+          g.bezierCurveTo(
+            s * (30 + i * 5),
+            -2,
+            s * (29 + i * 6),
+            20,
+            s * (40 + i * 6),
+            7,
+          );
+          g.stroke();
+        }
       }
-      oval(g, 0, -27, 4, 2, "#c9765f");
+      oval(g, 0, -28, 4, 3, "#dd8555");
+      if (attack) {
+        g.strokeStyle = "#a9ce98";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(
+          0,
+          7,
+          20 + (1 - attack) * 24,
+          8 + (1 - attack) * 8,
+          0,
+          0,
+          TAU,
+        );
+        g.stroke();
+      }
     } else if (m.variant === 1) {
-      reaper(g, 6, 0, time, { necromancer: true }, true);
-      g.strokeStyle = "#ab4d43";
+      const side = Math.cos(m.angle || 0) < 0 ? -1 : 1;
+      g.scale(side, 1);
+      const pull = clamp(1 - (m.fireAt - time) / 0.35, 0, 1) * (1 - attack) * 8;
+      joint(
+        g,
+        [
+          [-5, 1],
+          [-12, 12],
+          [-18, 18],
+        ],
+        "#9eaa8c",
+        3,
+      );
+      joint(
+        g,
+        [
+          [5, 1],
+          [12, 9],
+          [14, 18],
+        ],
+        "#b4b99a",
+        3,
+      );
+      line(
+        g,
+        [
+          [0, -24],
+          [0, 4],
+        ],
+        "#acb79a",
+        3,
+      );
+      for (let i = 0; i < 5; i++)
+        for (const s of [-1, 1]) {
+          g.strokeStyle = "#b4ba9d";
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(0, -19 + i * 4);
+          g.quadraticCurveTo(s * 13, -24 + i * 4, s * 8, -13 + i * 4);
+          g.stroke();
+        }
+      skull(g, 1, -31, 0.86);
+      poly(
+        g,
+        [
+          [-9, -39],
+          [1, -48],
+          [10, -38],
+          [6, -30],
+          [1, -37],
+          [-7, -30],
+        ],
+        "#2a4636",
+      );
+      joint(
+        g,
+        [
+          [7, -22],
+          [17, -15],
+          [25, -18],
+        ],
+        "#b9c0a0",
+        2,
+      );
+      joint(
+        g,
+        [
+          [-7, -22],
+          [-12 - pull, -18],
+          [6 - pull, -17],
+        ],
+        "#a4b295",
+        2,
+      );
+      g.strokeStyle = "#9e7f5e";
       g.lineWidth = 2;
       g.beginPath();
-      g.arc(21, -11, 22, -1.5, 1.3);
+      g.arc(18, -18, 19, -1.25, 1.25);
       g.stroke();
       line(
         g,
         [
-          [22, -32],
-          [22, 10],
+          [24, -36],
+          [10 - pull, -18],
+          [24, 0],
         ],
-        "#bdba8d",
-        0.8,
+        "#b1d3a0",
+        0.7,
+      );
+      line(
+        g,
+        [
+          [7 - pull, -18],
+          [33, -18],
+        ],
+        "#b9dfaa",
+        1.3,
+      );
+      poly(
+        g,
+        [
+          [34, -18],
+          [28, -21],
+          [28, -15],
+        ],
+        "#d2e5b5",
       );
     } else {
-      for (let i = 0; i < 4; i++) {
-        g.strokeStyle = "#416e4b";
+      const sway = Math.sin(time * 2.5) * 2;
+      for (let i = 0; i < 5; i++) {
+        const x = -14 + i * 7;
+        g.strokeStyle = i % 2 ? "#72926a" : "#344c35";
         g.lineWidth = 3;
         g.beginPath();
-        g.moveTo(-12 + i * 8, -3);
-        g.bezierCurveTo(-20 + i * 14, 8, -14 + i * 7, 19, -23 + i * 14, 15);
+        g.moveTo(x, -3);
+        g.bezierCurveTo(x * 2 + sway, 10, x * 1.6 - sway, 20, x * 2.2, 11);
         g.stroke();
       }
+      g.translate(0, -3 - attack * 3);
       oval(
         g,
         0,
-        -16,
-        19,
-        17,
-        gradient(g, 0, -16, 19, 17, "#496449", "#0a1e16"),
+        -17,
+        20,
+        18,
+        gradient(g, 0, -17, 20, 18, "#6f8059", "#0c2217"),
       );
-      oval(g, 0, -16, 13, 9, "#b6b690");
-      oval(g, 0, -16, 7, 8, "#4e7c45");
-      oval(g, 0, -16, 2, 7, "#ad4b3a");
-      oval(g, 2, -20, 2, 2, "#d2e3b2");
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI + (i * Math.PI) / 4;
+        line(
+          g,
+          [
+            [Math.cos(a) * 16, -17 + Math.sin(a) * 15],
+            [Math.cos(a) * 23, -17 + Math.sin(a) * 22],
+          ],
+          "#8b9b72",
+          2,
+        );
+      }
+      const dx = Math.cos(m.angle || 0) * 3,
+        dy = Math.sin(m.angle || 0) * 2;
+      oval(g, 0, -17, 14, 10 * (1 - attack * 0.25), "#c9c198");
+      oval(g, dx, -17 + dy, 7 + attack * 2, 9, "#618754");
+      oval(g, dx, -17 + dy, 1.5, 7, "#9e493c");
+      oval(g, dx + 2, -21 + dy, 2, 2, "#dee7bd");
+      line(
+        g,
+        [
+          [-16, -24],
+          [-8, -29],
+          [5, -30],
+          [17, -24],
+        ],
+        "#a1ab7d",
+        1.5,
+      );
     }
     g.restore();
   }
@@ -1022,15 +1353,65 @@
         const f = (game.time - p.start) / 0.35;
         g.save();
         g.globalAlpha = 1 - f;
-        line(
-          g,
-          [
-            [p.x, p.y - 14],
-            [p.toX, p.toY],
-          ],
-          p.variant === 2 ? "#bb765b" : "#94cf8b",
-          p.variant === 0 ? 5 : 2,
-        );
+        if (p.variant === 0) {
+          g.strokeStyle = "#a8c88f";
+          g.lineWidth = 3 * (1 - f) + 0.5;
+          g.beginPath();
+          g.ellipse(p.toX, p.toY, 8 + f * 33, 4 + f * 16, 0, 0, TAU);
+          g.stroke();
+        } else if (p.variant === 1) {
+          const x = p.x + (p.toX - p.x) * f,
+            y = p.y - 14 + (p.toY - p.y + 14) * f;
+          g.translate(x, y);
+          g.rotate(Math.atan2(p.toY - p.y + 14, p.toX - p.x));
+          line(
+            g,
+            [
+              [-13, 0],
+              [7, 0],
+            ],
+            "#e0dfb2",
+            1.3,
+          );
+          poly(
+            g,
+            [
+              [9, 0],
+              [3, -3],
+              [3, 3],
+            ],
+            "#b4e0a4",
+          );
+          line(
+            g,
+            [
+              [-13, -2],
+              [-9, 0],
+              [-13, 2],
+            ],
+            "#729b72",
+            1,
+          );
+        } else {
+          line(
+            g,
+            [
+              [p.x, p.y - 14],
+              [p.toX, p.toY],
+            ],
+            "#5b9c7566",
+            7 * (1 - f) + 1,
+          );
+          line(
+            g,
+            [
+              [p.x, p.y - 14],
+              [p.toX, p.toY],
+            ],
+            "#d3e9b7",
+            1.2,
+          );
+        }
         g.restore();
       }
     }
@@ -1158,49 +1539,74 @@
         g.stroke();
       }
   }
-  function evolution(canvas, scene, now) {
-    const g = canvas.getContext("2d"),
-      w = canvas.width,
-      h = canvas.height,
-      total = scene.total || 6,
-      f = clamp(1 - scene.remaining / total, 0, 1),
+  function castBackdrop(g, game, scene, now) {
+    if (!scene) return;
+    const t = game.towers.find((t) => t.id === scene.towerId);
+    if (!t) return;
+    const p = root.GridCasting.pose(scene),
       time = now / 1000;
-    g.clearRect(0, 0, w, h);
     g.save();
-    g.translate(w / 2, h * 0.5);
-    const reveal = clamp((f - 0.12) / 0.35, 0, 1);
+    g.translate(t.x, t.y);
+    const glow = g.createRadialGradient(0, -20, 4, 0, -20, 112);
+    glow.addColorStop(0, "#73d79b40");
+    glow.addColorStop(1, "#091c1600");
+    g.fillStyle = glow;
+    g.fillRect(-112, -132, 224, 224);
     g.save();
-    g.translate(0, 0);
-    g.scale(1.7, 1.7);
-    boneBeast(g, time, reveal * (1 - clamp((f - 0.84) / 0.16, 0, 0.5)));
+    g.translate(0, -62);
+    g.scale(0.53, 0.53);
+    boneBeast(
+      g,
+      time,
+      p.reveal * (1 - clamp((p.progress - 0.87) / 0.13, 0, 0.8)),
+    );
     g.restore();
-    for (let i = 0; i < 16; i++) {
-      const a = (i * TAU) / 16 + f * 0.3,
-        r = 230 * (1 - clamp((f - 0.2) / 0.65, 0, 1)) + 30;
-      g.strokeStyle = i % 3 ? "#73ac7b77" : "#a6785b66";
-      g.lineWidth = 1.3;
+    for (let i = 0; i < 3; i++) {
+      g.strokeStyle = i === 1 ? "#92cc9b99" : "#486f5677";
+      g.lineWidth = 1.2;
       g.beginPath();
-      g.ellipse(0, 100, r, r * 0.23, a * 0.1, 0, TAU);
-      if (i % 4 === 0) g.stroke();
-    }
-    if (f > 0.45) {
-      const burst = clamp((f - 0.45) * 3, 0, 1);
-      g.strokeStyle = "#a8dfa477";
-      g.lineWidth = 6 * (1 - burst) + 1;
-      g.beginPath();
-      g.ellipse(0, 100, 40 + burst * 450, 15 + burst * 120, 0, 0, TAU);
+      g.ellipse(0, 10, 29 + i * 12 + p.charge * 9, 11 + i * 5, 0, 0, TAU);
       g.stroke();
     }
-    g.save();
-    g.translate(0, 120 - (f > 0.45 ? Math.sin((f - 0.45) * Math.PI) * 12 : 0));
-    g.scale(2.5 + f, 2.5 + f);
-    reaper(g, 6, 0, time, { necromancer: f > 0.42 }, f > 0.42);
     g.restore();
-    if (scene.kind === "domain") {
-      g.strokeStyle = "#a85a4277";
+  }
+  function castForeground(g, game, scene, now) {
+    if (!scene) return;
+    const t = game.towers.find((t) => t.id === scene.towerId);
+    if (!t) return;
+    const p = root.GridCasting.pose(scene),
+      time = now / 1000;
+    g.save();
+    g.translate(t.x, t.y);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * TAU) / 12 + time * 0.35,
+        r = 65 * (1 - p.charge) + 17;
+      g.strokeStyle = i % 3 ? "#92d5a7bb" : "#c1815b99";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * r, -18 + Math.sin(a) * r * 0.8);
+      g.quadraticCurveTo(
+        Math.cos(a + 0.5) * r * 0.6,
+        -35 + Math.sin(a + 0.5) * r * 0.5,
+        0,
+        -24 - p.lift,
+      );
+      g.stroke();
+    }
+    if (p.release) {
+      g.globalAlpha = (1 - p.release) * 0.8;
+      g.strokeStyle = "#c5e9b6";
       g.lineWidth = 3;
       g.beginPath();
-      g.arc(0, 20, 40 + f * 420, Math.PI, TAU);
+      g.ellipse(0, 9, 25 + p.release * 130, 10 + p.release * 48, 0, 0, TAU);
+      g.stroke();
+    }
+    if (scene.kind === "domain") {
+      g.globalAlpha = 0.4 * (1 - p.release);
+      g.strokeStyle = "#a95a45";
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.ellipse(0, 0, 30 + p.charge * 85, 35 + p.charge * 75, 0, Math.PI, TAU);
       g.stroke();
     }
     g.restore();
@@ -1211,13 +1617,14 @@
     necromancer,
     boneBeast,
     demon,
+    monster,
     domainGround,
     domainSky,
     draw,
-    evolution,
+    castBackdrop,
+    castForeground,
   };
   root.GridNecroArt = api;
   root.GridProgressionArt.reaper = reaper;
   root.GridProgressionArt.necromancer = necromancer;
-  root.GridProgressionArt.evolution = evolution;
 })(globalThis);

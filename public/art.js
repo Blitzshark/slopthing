@@ -1645,6 +1645,10 @@
           }
           return;
         }
+        if (t.evolving || t.domainCharging) {
+          icon(g, t.x, t.y, t.kind, 43, t.level, t.angle, game.time, 0, t);
+          return;
+        }
         // Cache detailed tower bodies independently of the 60 Hz simulation,
         // projectiles and screen movement. Angles invalidate immediately.
         const d = DEF[t.kind],
@@ -1656,7 +1660,9 @@
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            ["reaper", "driller", "boxer", "hydra", "glassblower"].includes(
+              t.kind,
+            ) ||
             root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
@@ -1681,7 +1687,9 @@
             ":" +
             frame +
             ":" +
-            A.ready;
+            A.ready +
+            ":" +
+            Math.floor((t.castPose ?? -1) * 90);
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
@@ -1696,6 +1704,7 @@
               : [
                     "cannon",
                     "reaper",
+                    "glassblower",
                     "boxer",
                     "hydra",
                     ...root.GridWorkshop.ids,
@@ -3580,6 +3589,7 @@
           root.GridOddityArt.draw(g, game, low);
           root.GridProgressionArt.draw(g, game, low);
           root.GridNecroArt.draw(g, game, low);
+          root.GridGlassArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);

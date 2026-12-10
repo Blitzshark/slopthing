@@ -127,6 +127,7 @@
       },
       completeNecromancer(t) {
         t.evolving = false;
+        delete t.castPose;
         t.necromancer = true;
         t.evolvedAt = this.time;
         t.abilityReady = this.time;
@@ -228,6 +229,7 @@
       },
       activateNecroDomain(t) {
         t.domainCharging = false;
+        delete t.castPose;
         const m = this.arena;
         this.necroDomain = {
           id: ++this.serial,

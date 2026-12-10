@@ -1,6 +1,6 @@
 # Grid Defense
 
-A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **28 towers**, with a random map and seeded enemy waves and bosses.
+A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **29 towers**, with a random map and seeded enemy waves and bosses.
 
 ## Play
 
@@ -50,7 +50,13 @@ Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Pr
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
 
-## Version 4.33 changes
+## Version 4.34 changes
+
+- Necromancer transformation and domain charge now animate on the battlefield. The camera eases toward the casting tower and returns to the same view; no full-screen cutscene or title card covers the game. The same animation plays inside Reaper's almanac preview. Combat still freezes during the cast.
+- Rebuilt the domain minions: heavy brutes with articulated limbs and stomps, winged fire-throwing imps, floating curse-casting wraiths, biting maws, drawing skeletal archers and tracking eye creatures. Movement, attack and emergence animations are separate.
+- **Glassblower** is a new epic ground tower. Molten glass beads coat enemies; incoming damage fills each shell until it shatters locally. Shatter damage cannot trigger other shells. Hidden detection arrives at level 3, air targeting at level 4. Its max-level **Crystal Canopy** spreads stronger shells for 12 seconds, with a 50-second cooldown. The base card is included in new-game random drafts and the almanac.
+
+### Version 4.33 changes
 
 - Detailed Queen Bee and Reaper models, a frozen bone-creature transformation, character-view Necromancer previews, charged soul slashes and a full-map domain ultimate.
 
@@ -74,7 +80,7 @@ Equip Necromancer separately for each player in the almanac's evolution shop: **
 
 A placed Reaper must reach **level 6** and earn **50 of its own ordinary-enemy kills**. Bosses and minibosses do not count. Press **G (P1)** or **Numpad + (P2)**, or use its evolution button. Mimics cannot evolve. Earlier checkpoints retain evolved towers; unknown historical kills are not credited toward the new minion requirement.
 
-The six-second transformation freezes combat for both players while a massive skeletal creature emerges and channels green energy into Reaper. Reaper and Queen Bee have more detailed illustrated anatomy, layered materials and animation; the game remains entirely 2D.
+The six-second transformation freezes combat for both players while the camera zooms toward Reaper on the map. A massive skeletal creature emerges behind the tower and channels green energy into it; the camera then returns smoothly. There is no full-screen overlay. Reaper and Queen Bee have more detailed illustrated anatomy, layered materials and animation; the game remains entirely 2D.
 
 Necromancer's automatic attack charges a broad green soul slash. It hits multiple targets in a finite cone, penetrates armor and slows survivors. Each hit increases the next slash's damage multiplier exponentially, up to **one 50× strike**, then resets. This absorbs damage power and **does not heal the base**. Ordinary max-level Reaper retains its original kill-healing passive.
 

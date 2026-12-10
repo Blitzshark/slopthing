@@ -854,8 +854,11 @@
   };
   function drawPreview(dt, now) {
     const p = towerPreview,
-      g = p.game,
-      c = previewCtx,
+      g = p.game;
+    const wantedHeight = g.evolutionScene ? 360 : 260;
+    if (previewCanvas.height !== wantedHeight)
+      previewCanvas.height = wantedHeight;
+    const c = previewCtx,
       w = previewCanvas.width,
       h = previewCanvas.height;
     if (!previewPaused && !suspended) {
@@ -976,11 +979,27 @@
         Math.cos(a * 59) * 3 * (1 - a),
       );
     }
-    c.translate(
-      reinforcement ? 0 : w / 2 - focusX * scale,
-      p.kind === "drone" ? h / 2 - droneFocus.y * scale : 5,
+    const baseFrame = {
+      x: reinforcement ? g.arena.w / 2 : focusX,
+      y: p.kind === "drone" ? droneFocus.y : (h / 2 - 5) / scale,
+      z: scale,
+    };
+    const castFrame = root.GridCasting.frame(
+      g.evolutionScene,
+      p.tower,
+      { w, h },
+      baseFrame,
     );
-    c.scale(scale, scale);
+    const oldFrame = g._previewCastCamera || baseFrame,
+      ease = 1 - Math.exp(-9 * dt);
+    const frame = (g._previewCastCamera = {
+      x: oldFrame.x + (castFrame.x - oldFrame.x) * ease,
+      y: oldFrame.y + (castFrame.y - oldFrame.y) * ease,
+      z: oldFrame.z + (castFrame.z - oldFrame.z) * ease,
+    });
+    c.translate(w / 2, h / 2);
+    c.scale(frame.z, frame.z);
+    c.translate(-frame.x, -frame.y);
     c.strokeStyle = "#39535b55";
     c.lineWidth = 1;
     for (let x = 0; x < g.arena.w; x += C) {
@@ -1025,13 +1044,15 @@
       c.fillText("HIGH GROUND", 4 * C + 5, C - 5);
     }
     c.globalAlpha = 0.25;
-    previewArt.range(p.tower, g);
+    if (!g.evolutionScene) previewArt.range(p.tower, g);
     c.globalAlpha = 1;
     if (g.necroDomain) root.GridNecroArt.domainGround(c, g);
     previewArt.groundChanges(g);
     previewArt.voidGround(g);
     previewArt.bearTraps(g);
+    root.GridNecroArt.castBackdrop(c, g, g.evolutionScene, now);
     for (const t of g.towers) previewArt.tower(t, g);
+    root.GridNecroArt.castForeground(c, g, g.evolutionScene, now);
     for (const e of g.enemies)
       previewArt.enemy(e, g, g.frameAlpha, $("low-effects").checked);
     previewArt.sniperScopes(g);
@@ -1440,6 +1461,7 @@
           [
             t.id,
             t.level,
+            !!t.necromancer,
             Math.ceil(t.abilityReady - game.time),
             t.stunUntil > game.time,
             t.activeUntil > game.time,
@@ -1521,11 +1543,13 @@
             (ready.length ? " ready" : "") +
             (abilityMenus[p.id]?.kind === kind ? " ability-selected" : "");
           button.dataset.kind = kind;
-          button.title = d.abilityText;
+          button.title = t.necromancer
+            ? "Creates a 30-second domain, summons demons and empowers nearby towers."
+            : d.abilityText;
           icon.width = 42;
           icon.height = 42;
           towerIcon(icon, kind, t.level);
-          name.textContent = d.ability;
+          name.textContent = t.necromancer ? "Dread Dominion" : d.ability;
           state.textContent = t.railTunnelUsed
             ? "TUNNEL PLACED"
             : game.phase !== "playing"
@@ -1561,7 +1585,14 @@
                               (towers.length > 1 ? "S" : "");
           copy.append(name, state);
           fill.style.width =
-            clamp(1 - (t.abilityReady - game.time) / d.cooldown, 0, 1) * 100 +
+            clamp(
+              1 -
+                (t.abilityReady - game.time) /
+                  (t.necromancer ? 90 : d.cooldown),
+              0,
+              1,
+            ) *
+              100 +
             "%";
           button.append(icon, copy, fill);
           button.disabled = game.phase !== "playing" || !ready.length;
@@ -1993,7 +2024,10 @@
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
       return;
-    if (!$("evolution-cinema").hidden) {
+    if (
+      (inGame && game?.evolutionScene) ||
+      (!$("armory").hidden && towerPreview.game.evolutionScene)
+    ) {
       e.preventDefault();
       return;
     }
@@ -2602,7 +2636,9 @@
             " copy · " +
             Math.ceil(t.mimicUntil - game.elapsed) +
             " combat seconds left. Uses unlocked abilities automatically; no upgrades."
-          : d.desc;
+          : t?.necromancer
+            ? "Charged soul slashes slow enemies and steal damage power up to a 50× strike. Dread Dominion summons demons, transforms the map and strengthens nearby towers."
+            : d.desc;
       const stats = t
           ? game.stats(t)
           : { damage: d.damage, rate: d.rate, range: d.range * C },
@@ -3470,6 +3506,15 @@
             : clamp(y, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
       };
     } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
+    const caster = g.towers.find((t) => t.id === g.evolutionScene?.towerId);
+    if (caster) {
+      const focus = root.GridCasting.frame(g.evolutionScene, caster, v, {
+        ...goal,
+        z: desired,
+      });
+      goal = { x: focus.x, y: focus.y };
+      desired = focus.z;
+    }
     camera.z +=
       (desired - camera.z) *
       (1 - Math.exp(-(desired < camera.z ? 12 : 6) * dt));
@@ -3510,7 +3555,7 @@
     if (g.necroDomain) root.GridNecroArt.domainGround(ctx, g);
     art.pathIndicators(g);
     art.base(g, g.time);
-    if (inGame)
+    if (inGame && !g.evolutionScene)
       for (const p of tracked) {
         if (g.airstrikeFor(p.id)) continue;
         const t = g.towerAt(p.c, p.r);
@@ -3532,7 +3577,9 @@
     art.groundChanges(g);
     art.voidGround(g);
     art.bearTraps(g);
+    root.GridNecroArt.castBackdrop(ctx, g, g.evolutionScene, now);
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
+    root.GridNecroArt.castForeground(ctx, g, g.evolutionScene, now);
     for (const e of g.enemies
       .filter((e) =>
         visible(
@@ -3563,7 +3610,7 @@
     art.bossProjectiles(g);
     art.atmosphere(g, $("low-effects").checked);
     root.GridNecroArt.domainSky(ctx, g, $("low-effects").checked);
-    if (inGame)
+    if (inGame && !g.evolutionScene)
       for (const p of g.players)
         if (!g.airstrikeFor(p.id))
           art.cursor(
@@ -3623,11 +3670,6 @@
           ? towerPreview.game
           : null;
     const scene = sceneGame?.evolutionScene;
-    $("evolution-cinema").querySelector("h2").textContent =
-      scene?.kind === "domain" ? "DREAD DOMINION" : "NECROMANCER";
-    $("evolution-cinema").querySelector("p").textContent =
-      scene?.kind === "domain" ? "THE DOMAIN OPENS" : "REAPER ASCENDANT";
-    $("evolution-cinema").hidden = !scene;
     if (scene) {
       if (!suspended && (sceneGame !== game || !paused)) {
         scene.remaining = Math.max(0, scene.remaining - dt);
@@ -3638,7 +3680,12 @@
           saveRun();
         }
       }
-      root.GridProgressionArt.evolution($("evolution-model"), scene, now);
+      const caster = sceneGame.towers.find((t) => t.id === scene.towerId);
+      if (caster) {
+        if (sceneGame.evolutionScene === scene)
+          caster.castPose = root.GridCasting.progress(scene);
+        else delete caster.castPose;
+      }
     }
     const canTick =
       !scene &&

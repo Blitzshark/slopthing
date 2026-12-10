@@ -350,45 +350,5 @@
       }
     }
   }
-  function evolution(canvas, scene, now) {
-    const g = canvas.getContext("2d"),
-      w = canvas.width,
-      h = canvas.height,
-      f = 1 - scene.remaining / 4.2;
-    g.clearRect(0, 0, w, h);
-    g.save();
-    g.translate(w / 2, h * 0.55);
-    const rise = Math.min(1, f * 2);
-    g.scale(3 + rise, 3 + rise);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * TAU) / 12 + f * 0.8,
-        r = 90 * (1 - Math.min(1, f * 1.8)) + 35;
-      line(
-        g,
-        [
-          [Math.cos(a) * r, Math.sin(a) * r * 0.4],
-          [Math.cos(a) * (r + 12), Math.sin(a) * (r + 12) * 0.4],
-        ],
-        "#9bd6b27a",
-        1,
-      );
-    }
-    if (f < 0.32) {
-      g.globalAlpha = 1 - f / 0.4;
-      root.GridSpecialArt.reaper(g, 6, 0, now / 1000, {});
-    } else {
-      const burst = Math.max(0, 1 - Math.abs(f - 0.45) * 6);
-      g.save();
-      g.globalAlpha = burst * 0.8;
-      g.strokeStyle = "#b8f4d0";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.ellipse(0, 10, 35 + burst * 45, 15 + burst * 20, 0, 0, TAU);
-      g.stroke();
-      g.restore();
-      necromancer(g, 6, 0, now / 1000, {});
-    }
-    g.restore();
-  }
-  root.GridProgressionArt = { draw, necromancer, skeleton, evolution };
+  root.GridProgressionArt = { draw, necromancer, skeleton };
 })(globalThis);

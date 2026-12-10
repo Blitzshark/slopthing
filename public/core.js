@@ -154,6 +154,11 @@
       c < m.cols &&
       r < m.rows &&
       !m.roads.has(c + "," + r) &&
+      !(
+        m.start &&
+        Math.abs(c - m.start.c) <= 1 &&
+        Math.abs(r - m.start.r) <= 1
+      ) &&
       !water(m, c, r);
     for (const path of m.paths)
       for (let i = 1; i < path.cells.length - 1; i += 5) {
@@ -433,6 +438,11 @@
     typeof module !== "undefined" && module.exports
       ? require("./biomes.js")
       : root.GridBiomes;
+  const FUN =
+    typeof module !== "undefined" && module.exports
+      ? require("./fun-towers.js")
+      : root.GridFunTowers;
+  TOWERS.push(...FUN.definitions);
   TOWERS.push(...ODDWORKS.definitions);
   TOWERS.push(...WORKSHOP.definitions);
   TOWERS.push(...COLLECTION.definitions);
@@ -1238,6 +1248,8 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
+    "vacuum-works": 3,
+    "jack-in-the-box": 2,
     sandcastle: 3,
     "paint-mixer": 3,
     photocopier: 3,
@@ -1808,7 +1820,8 @@
         layoutId < MAP_VARIANTS.length
           ? layoutId
           : null;
-      this.speed = [1, 2, 3].includes(speed) ? speed : 1;
+      this.speed =
+        Number.isInteger(speed) && speed >= 1 && speed <= 20 ? speed : 1;
       this.routeRevision = 2;
       this.balanceRevision = 2;
       this.towerBalanceRevision = 1;
@@ -1820,6 +1833,7 @@
       this.balance427Revision = 1;
       this.release428Revision = 1;
       this.release430Revision = 1;
+      this.siege431Revision = 1;
       this.themeOverride = null;
       this.bossHazards = [];
       this.bossShots = [];
@@ -1937,7 +1951,7 @@
       return this._arena;
     }
     setSpeed(value) {
-      if (![1, 2, 3].includes(value)) return false;
+      if (!Number.isInteger(value) || value < 1 || value > 20) return false;
       this.speed = value;
       return true;
     }
@@ -1946,12 +1960,13 @@
     }
     advance(realSeconds, beforeStep = () => {}) {
       if (["won", "over"].includes(this.phase)) return 0;
+      const maxSteps = Math.max(18, this.speed * 6);
       this._accumulator = Math.min(
-        0.3,
+        maxSteps * DT,
         (this._accumulator || 0) + clamp(realSeconds, 0, 0.1) * this.speed,
       );
       let steps = 0;
-      while (this._accumulator + 1e-10 >= DT && steps < 18) {
+      while (this._accumulator + 1e-10 >= DT && steps < maxSteps) {
         beforeStep();
         this.step(DT);
         this._accumulator = Math.max(0, this._accumulator - DT);
@@ -2383,6 +2398,11 @@
           ok: false,
           reason: "High ground only. Choose a raised stone shelf.",
         };
+      if (def.id !== "mimic" && !HIGH_TOWERS.has(def.id) && highGround(m, c, r))
+        return {
+          ok: false,
+          reason: "Low ground only. Choose ordinary land, not a stone shelf.",
+        };
       if (def.id === "mimic") {
         if (this.towers.filter((t) => t.mimic && t.owner === id).length >= 2)
           return { ok: false, reason: "Mimic limit: two per player." };
@@ -2692,6 +2712,7 @@
             factor *
             (this.count === 2 ? 1.3 : 1) *
             MODES[this.mode].hp *
+            (kind === "boss" && this.mode === "siege" ? 0.9 : 1) *
             ENEMY_HEALTH_MULTIPLIER *
             threatHealth(kind) *
             endlessThreat(this.wave, this.mode, this.endless).hp,
@@ -2728,6 +2749,7 @@
           def.speed *
           (this.difficulty === "veteran" ? 1.07 : 1) *
           MODES[this.mode].speed *
+          (kind === "boss" && this.mode === "siege" ? 1.12 : 1) *
           1.1 *
           endlessThreat(this.wave, this.mode, this.endless).speed,
         slow: 1,
@@ -4817,6 +4839,7 @@
       return { ok: true };
     }
     fire(t) {
+      if (FUN.ids.includes(t.kind)) return this.fireFun(t);
       if (WORKSHOP.ids.includes(t.kind)) return this.fireWorkshop(t);
       if (COLLECTION.ids.includes(t.kind)) return this.fireCollection(t);
       if (ODDWORKS.ids.includes(t.kind)) return this.fireOddworks(t);
@@ -5416,12 +5439,15 @@
     finishWave() {
       if (this.baseUpgrades.medbay)
         this.baseHp = Math.min(this.baseMax, this.baseHp + 5);
-      if (this.randomized) this.initializeDraft();
       this.airstrikes = [];
       this.droneOrders = [];
       this.railOrders = [];
       this.railTrains = [];
       for (const t of this.towers) {
+        if (FUN.ids.includes(t.kind)) {
+          t.funWindup = null;
+          t.funPops = [];
+        }
         t.streaming = false;
         t.swingAt = 0;
         t.reapCutAt = 0;
@@ -5595,6 +5621,7 @@
         if (WORKSHOP.ids.includes(t.kind)) this.updateWorkshop(t, dt);
         if (COLLECTION.ids.includes(t.kind)) this.updateCollection(t, dt);
         if (ODDWORKS.ids.includes(t.kind)) this.updateOddworks(t, dt);
+        if (FUN.ids.includes(t.kind)) this.updateFun(t);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -5950,6 +5977,7 @@
             WORKSHOP.validState(t) &&
             COLLECTION.validState(t) &&
             ODDWORKS.validState(t) &&
+            FUN.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6076,7 +6104,11 @@
       for (const key of Object.keys(g))
         if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
           g[key] = d[key];
-      g.speed = [1, 2, 3].includes(g.speed) ? g.speed : 1;
+      g._draftInitialized = !!g.randomized;
+      g.speed =
+        Number.isInteger(g.speed) && g.speed >= 1 && g.speed <= 20
+          ? g.speed
+          : 1;
       for (const p of g.players) {
         if (p.firstPerson || Number.isFinite(p.fpX)) {
           p.x = p.px = (p.c + 0.5) * CELL;
@@ -6361,6 +6393,16 @@
             g.addCash(t.spent, t.owner, false, false);
         g.release430Revision = 1;
       }
+      if (!d.siege431Revision) {
+        if (g.mode === "siege")
+          for (const e of g.enemies)
+            if (e.kind === "boss") {
+              for (const key of ["hp", "maxHp", "shield", "maxShield"])
+                if (Number.isFinite(e[key])) e[key] *= 0.9;
+              e.speed *= 1.12;
+            }
+        g.siege431Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6474,6 +6516,7 @@
   ODDWORKS.install(Game, api);
   ENEMY_ROSTER.install(Game, api);
   EXPEDITION.install(Game, api);
+  FUN.install(Game, api);
   COLLECTION.install(Game, api);
 
   root.GridDefense = api;

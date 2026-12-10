@@ -29,6 +29,8 @@ test("the roster contains only the originals without Beacon, the retained rework
       "mortar",
       "drone",
       "prism",
+      "vacuum-works",
+      "jack-in-the-box",
       "domino-depot",
       "gravity-press",
       "pressure-chef",

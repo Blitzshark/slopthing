@@ -17,7 +17,7 @@
         </h1>
         <p class="intro">Draw your defense. Hold the line.</p>
         <p class="description">
-          Five random towers each wave. Build on the grid,<br />upgrade your
+          Five random towers each game. Build on the grid,<br />upgrade your
           defenses and protect the base.
         </p>
         <div class="random-expedition">
@@ -88,13 +88,13 @@
         </div>
         <hr />
         <p>
-          Towers are drawn from the full roster.<br />Placed defenses stay when
-          the next draft arrives.
+          Towers are drawn from the full roster.<br />Your five towers stay for
+          the whole game. Redraw once before wave one.
         </p>
-        <footer>37 TOWERS · 144 LAYOUTS · 4 MODES</footer>
+        <footer>39 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.30 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.31 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -128,10 +128,23 @@
         <div class="wave-progress"><i id="wave-progress-fill"></i></div>
         <small id="wave-remaining">PLACE A TOWER TO START</small>
       </div>
-      <div id="speed-controls" aria-label="Game speed">
+      <div
+        id="speed-controls"
+        aria-label="Game speed"
+        title="Scroll here or use [ / ] to change speed, up to 20×"
+      >
         <span>GAME SPEED</span><button data-speed="1">1×</button
-        ><button data-speed="2">2×</button><button data-speed="3">3×</button
-        ><kbd>[ / ]</kbd>
+        ><button data-speed="5">5×</button><button data-speed="20">20×</button>
+        <input
+          id="speed-range"
+          type="range"
+          min="1"
+          max="20"
+          step="1"
+          value="1"
+          aria-label="Game speed, 1 to 20 times"
+        />
+        <output id="speed-value" for="speed-range">1×</output><kbd>[ / ]</kbd>
       </div>
       <button id="auto-wave-toggle" aria-pressed="false">
         O · AUTO WAVES OFF
@@ -141,12 +154,6 @@
         ><small id="boss-phase">PHASE 1</small><strong id="boss-hp"></strong
         ><i><b id="boss-fill"></b></i>
       </div>
-      <button id="field-notes-toggle">L · FIELD NOTES</button>
-      <aside id="field-notes" hidden>
-        <strong id="field-notes-title"></strong>
-        <p id="field-notes-body"></p>
-        <small>L · CLOSE</small>
-      </aside>
       <div id="ability-rails" aria-label="Remote tower abilities"></div>
       <aside id="inspector">
         <div class="inspect-top">
@@ -220,7 +227,7 @@
       <div id="draft-controls" hidden>
         <button id="redraw-0">C · P1 REDRAW</button
         ><button id="redraw-1">RCTRL · P2 REDRAW</button
-        ><small>One free redraw per player · Placed towers remain</small>
+        ><small>One free redraw per player · Before wave one only</small>
       </div>
       <div id="notices"></div>
       <div id="hotbars"></div>
@@ -257,7 +264,7 @@
         </div>
         <div id="loadout-slots"></div>
         <p class="small-copy" id="replace-hint">
-          New expeditions draw five towers per player each wave. Test any tower
+          New expeditions draw five towers per player each game. Test any tower
           here.
         </p>
         <div class="catalog-filters">
@@ -423,7 +430,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.30</span>
+        <span class="version">GRID DEFENSE · 4.31</span>
       </div>
     </section>
     <section
@@ -480,6 +487,7 @@
     <script defer src="oddworks.js"></script>
     <script defer src="enemy-roster.js"></script>
     <script defer src="expedition.js"></script>
+    <script defer src="fun-towers.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="hardware.js"></script>

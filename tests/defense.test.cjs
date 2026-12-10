@@ -20,6 +20,9 @@ const advance = (g, seconds) => {
 function fixture(kind = "scout", shared = true) {
   const loadout = [kind, ...STARTERS.filter((k) => k !== kind)].slice(0, 5),
     g = new Game({ count: 2, shared, seed: 17, loadouts: [loadout, STARTERS] });
+  g.arena.highGround = new Set(
+    ["sniper", "mortar", "ranger"].includes(kind) ? ["4,7", "5,7"] : [],
+  );
   g.cash = 1e6;
   g.players.forEach((p) => (p.cash = 1e6));
   g.select(0, 0);

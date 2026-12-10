@@ -42,7 +42,6 @@
   $("base-inspector").after(p2Base);
   $("base-inspector").dataset.player = "0";
   p2Base.dataset.player = "1";
-  let loreOpen = false;
   let draftSignature = "",
     armoryWasPaused = false;
   let prefs = {};
@@ -352,7 +351,10 @@
         ...randomBattlefield(
           (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0,
         ),
-        speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
+        speed:
+          Number.isInteger(prefs.speed) && prefs.speed >= 1 && prefs.speed <= 20
+            ? prefs.speed
+            : 1,
         mode: gameMode,
         shared: $("shared-cash").checked,
         difficulty: $("difficulty").value,
@@ -1238,7 +1240,11 @@
       head.append(icon, copy);
       desc.textContent =
         d.desc +
-        (root.GridDefense.HIGH_TOWERS.has(d.id) ? " HIGH GROUND ONLY." : "");
+        (root.GridDefense.HIGH_TOWERS.has(d.id)
+          ? " HIGH GROUND ONLY."
+          : d.id === "mimic"
+            ? " MATCHES ITS SOURCE'S TERRAIN."
+            : " LOW GROUND ONLY.");
       ability.textContent = d.passiveText
         ? d.passiveText
         : d.id === "mirror"
@@ -1580,15 +1586,40 @@
     saveRun();
   }
   for (const id of [0, 1]) $("redraw-" + id).onclick = () => redrawDraft(id);
+  let speedSaveTimer;
   function setSpeed(value) {
-    if (!game || !game.setSpeed(value)) return;
+    if (!game || game.speed === value || !game.setSpeed(value)) return;
     prefs.speed = value;
     savePrefs();
-    saveRun();
+    clearTimeout(speedSaveTimer);
+    speedSaveTimer = setTimeout(saveRun, 250);
     ui();
   }
   for (const button of $("speed-controls").querySelectorAll("button"))
     button.onclick = () => setSpeed(+button.dataset.speed);
+  $("speed-range").oninput = () => setSpeed(+$("speed-range").value);
+  $("speed-range").addEventListener("keydown", (e) => {
+    if (
+      [
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+      ].includes(e.code)
+    )
+      e.stopPropagation();
+  });
+  $("speed-controls").addEventListener(
+    "wheel",
+    (e) => {
+      if (!inGame || !game || !e.deltaY) return;
+      e.preventDefault();
+      setSpeed(clamp(game.speed + (e.deltaY < 0 ? 1 : -1), 1, 20));
+    },
+    { passive: false },
+  );
   function toggleAutoWaves() {
     if (!inGame || !game) return;
     game.auto = !game.auto;
@@ -1631,10 +1662,6 @@
         priority: "NumpadDecimal",
       },
     ];
-  $("field-notes-toggle").onclick = () => {
-    loreOpen = !loreOpen;
-    ui();
-  };
   function armoryKeyboard(e) {
     if (towerPreview?.game.railOrderFor(0)) {
       const g = towerPreview.game;
@@ -1923,6 +1950,7 @@
       inGame &&
       game.randomized &&
       game.phase === "build" &&
+      game.wave === 0 &&
       ["KeyC", "ControlRight"].includes(e.code)
     ) {
       e.preventDefault();
@@ -2022,14 +2050,6 @@
         return;
       }
     }
-    if (e.code === "KeyL") {
-      e.preventDefault();
-      if (!e.repeat) {
-        loreOpen = !loreOpen;
-        ui();
-      }
-      return;
-    }
     const known =
       e.code === "Tab" ||
       e.code === "Space" ||
@@ -2058,7 +2078,7 @@
       return;
     }
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
-      setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
+      setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 20));
       return;
     }
     if (e.code === "KeyO") {
@@ -2440,8 +2460,11 @@
           ? "Relay Mirror"
           : d.name;
       $("inspect-kind").textContent =
-        (root.GridDefense.HIGH_TOWERS.has(d.id) ? "HIGH GROUND · " : "") +
-        d.tag;
+        (root.GridDefense.HIGH_TOWERS.has(d.id)
+          ? "HIGH GROUND · "
+          : d.id === "mimic"
+            ? "SOURCE TERRAIN · "
+            : "LOW GROUND · ") + d.tag;
       $("inspect-kind").title = $("inspect-kind").textContent;
       $("inspect-name").title = $("inspect-name").textContent;
       towerIcon(
@@ -2678,11 +2701,13 @@
       buildHotbars();
       inspectKey = "";
     }
-    $("draft-controls").hidden = !game.randomized || game.phase !== "build";
+    const canRedraw =
+      game.randomized && game.phase === "build" && game.wave === 0;
+    $("draft-controls").hidden = !canRedraw;
     for (const id of [0, 1]) {
       const b = $("redraw-" + id);
       b.hidden = id >= game.count;
-      b.disabled = !!game.draftRolls[id];
+      b.disabled = !canRedraw || !!game.draftRolls[id];
       b.textContent =
         (id ? "RCTRL" : "C") +
         " · P" +
@@ -2836,10 +2861,6 @@
             (game.arena.paths[b.lane].total - b.progress),
         ),
       b = bosses[0] || game.enemies.find((e) => !e.dead && e.miniboss);
-    const notes = root.GridBiomes.faction(game.arena.theme);
-    $("field-notes").hidden = !loreOpen;
-    $("field-notes-title").textContent = notes.name.toUpperCase();
-    $("field-notes-body").textContent = notes.lore;
     $("boss-panel").hidden = !b;
     $("hud").classList.toggle("has-boss", !!b);
     $("boss-panel").dataset.rank = b?.kind === "boss" ? "boss" : "miniboss";
@@ -2895,6 +2916,12 @@
         String(+button.dataset.speed === game.speed),
       );
     }
+    $("speed-range").value = game.speed;
+    $("speed-value").textContent = game.speed + "×";
+    $("speed-range").setAttribute(
+      "aria-valuetext",
+      game.speed + " times normal speed",
+    );
     $("auto-wave-toggle").textContent =
       "O · AUTO WAVES " + (game.auto ? "ON" : "OFF");
     $("auto-wave-toggle").setAttribute("aria-pressed", String(game.auto));

@@ -10,6 +10,7 @@ function fixture(stage = 1, count = 1) {
       seed: 414,
       loadouts: [loadout, loadout],
     });
+  g.arena.highGround = new Set();
   g.cash = 1e6;
   g.players.forEach((p) => (p.cash = 1e6));
   g.setCursor(0, 4, 7);

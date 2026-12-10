@@ -95,7 +95,11 @@
         roads: new Set(cells.map((p) => p.c + "," + p.r)),
         paths: [{ cells, total: C * 16 }],
         start: { c: 5, r: 1 },
-        highGround: new Set(Array.from({ length: 17 }, (_, c) => c + ",1")),
+        highGround: new Set(
+          core.HIGH_TOWERS.has(this.kind)
+            ? Array.from({ length: 17 }, (_, c) => c + ",1")
+            : [],
+        ),
       };
       g._previewUnlimitedAbilities = true;
       g.cash = 1e8;

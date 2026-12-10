@@ -1,6 +1,6 @@
 # Grid Defense — offline tower defense
 
-Build a defense alone or together on one keyboard. Adapt to five randomly drafted towers from a pool of 37, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
+Build a defense alone or together on one keyboard. Adapt to five randomly drafted towers from a pool of 39, then defend a freshly generated battlefield. No Railway, account, internet connection or software installation is needed to play.
 
 ## Play from a website with automatic updates
 
@@ -40,13 +40,21 @@ Subsequent updates to `main` publish automatically. Reload the game after deploy
 
 **Space** starts the next wave. **O** toggles automatic waves, with a matching HUD button and saved setting. Hold **Tab** to see the whole map, scroll to zoom, and use **Escape** to pause. Click a grid cell to move the active builder there; double-click empty land to build. Each co-op player has a separate compact inspector on their side of the screen, including independent build, upgrade, targeting, selling and selected-tower ability controls. Clicking a player's hotbar selects that player for mouse placement.
 
-**Game speed:** use the **1× / 2× / 3×** buttons at the bottom left or **[ / ]** to slow down or speed up the simulation. Combat, enemy movement, waves, income timing and cooldowns accelerate together through the same fixed simulation steps. Builder movement, camera smoothing and sell-hold timing stay on real time. Pausing or changing tabs suspends the simulation at every speed. The selected speed is saved with the defense and remembered for new games.
+**Game speed:** scroll over the speed controls, drag the speed slider, or press **[ / ]** to select any whole-number speed from **1× to 20×**. Preset buttons select 1×, 5× or 20×. Scrolling over the battlefield still zooms the camera. Combat, enemy movement, waves, income timing and cooldowns accelerate together through the same fixed simulation steps. Builder movement, camera smoothing and sell-hold timing stay on real time. Pausing or changing tabs suspends the simulation at every speed. The selected speed is saved with the defense and remembered for new games.
 
-**Random drafts:** every preparation deals each player five different base towers. Press **C (P1)** or **Right Ctrl (P2)** for one free redraw before the next wave. Existing towers stay on the map. Early drafts guarantee an affordable attacker and an affordable anti-air option. All 37 towers are in the draft pool; permanent unlocks are not required. More expensive towers enter after wave five.
+**Random drafts:** each new game deals five different base towers to each player. This hand stays fixed for the entire game. Press **C (P1)** or **Right Ctrl (P2)** for one free redraw during the initial preparation, before wave one starts. Redraws never return between waves. Every hand includes an affordable attacker and anti-air option. All 39 towers can appear from the start; permanent unlocks are not required.
 
 Both builders move independently. Shared view follows both players. Enable **Split Screen** in the lobby or Settings, or press **V**, for two side-by-side cameras. Each camera follows its own builder at a steady zoom, with that player's loadout, upgrades and abilities on their side. The simulation, base and waves remain shared. **Tab** shows a full-map overview in each pane; releasing it returns to the player. The split-screen preference is remembered, and solo always uses one camera. Leaving the window pauses the game; returning resumes without a popup.
 
+## New towers
+
+**Vacuum Works** fires compressed air slugs. Its intake catches a nearby boss projectile every few seconds, storing up to three charges for a stronger shot. It cannot catch ground hazards. Upgrades improve capture speed and damage. Hidden detection starts at level 3; it can target aircraft from the start.
+
+**Jack-in-the-Box** winds a spring, then pops up to hit a small area. From level 4 every third pop has a larger impact and deals 50% extra damage. Maximum level adds a second pop at half damage. Ordinary enemies can be nudged back a quarter tile, with a two-second immunity; bosses and minibosses are not pushed. Hidden detection starts at level 2. It targets ground enemies only. Both new towers use automatic passives and require low ground.
+
 ## Field guide and checkpoints
+
+Boss Siege bosses have 10% less health and move 12% faster. Other enemies and modes retain their balance. Models have connected chassis, weapon mounts and distinct boss silhouettes, with subtle tread, leg, engine, recoil and pressure-gauge animation.
 
 Press **H** for the field guide with all 26 enemy roles and their counters. New enemies include Bracer (reactive armor), Signal Bugler (movement buffs), Husk (a second form), Afterburner (accelerates at half health), Nullifier (cleanses damage-over-time) and Scavenger (collects nearby scrap). Each role enters gradually. Bosses are drawn from shuffled bags of eight, including Boss Siege.
 
@@ -54,7 +62,7 @@ The game saves every 15 seconds, on pause and when leaving the page. Press **K**
 
 ## Towers, money and drafts
 
-Each player receives **five random base tower types** at the start and after each wave. Combat towers start at **level 1**; upgraded tiers cannot be equipped as starting towers. After a Mirror cannon reaches stage 3, further Mirror placements become relay panels. The Scout costs **$155** to deploy. You can place multiple copies: up to 18 towers per player, including at most three Farms. Towers must be built on unoccupied land, off the enemy road and water.
+Each player receives **five random base tower types** once at the start of the game. Combat towers start at **level 1**; upgraded tiers cannot be equipped as starting towers. After a Mirror cannon reaches stage 3, further Mirror placements become relay panels. The Scout costs **$155** to deploy. You can place multiple copies: up to 18 towers per player, including at most three Farms. Ground towers require low ground. Sniper, Mortar and Ranger require raised shelves. Mimic must match the terrain requirement of the tower it copies. Towers must be built on unoccupied land, off the enemy road and water.
 
 Choose **shared cash** for one team wallet with a 10% co-op income bonus, or separate cash for personal wallets. After the 1.5× cash increase, crawlers pay $30, armored enemies $60 and bosses $540; shared co-op pays $33, $66 and $594. Summoned enemies grant no farming cash. Rewards split evenly in separate mode. Farms pay their owner. Either player can pay to upgrade a teammate's tower in either wallet mode. Shared cash also permits teammate ability activation; selling remains owner-only.
 
@@ -94,7 +102,7 @@ The Mortar uses an open steel tube on a bipod and base plate, with reinforced la
 
 The original towers have **six levels** (Mirror has **three stages**), from Deployed to Mastery. Damage progresses from 1× to 1.65×, 3.2×, 5.2×, 9× and 16× base damage, with faster fire, longer range and larger upgrade costs. Specialist upgrades add mechanics such as a second firing lane, extra bounces, wider explosions, longer burns or additional drones. Each player's inspector previews the next upgrade's name and cost, current and next-stage models, separate damage / interval / range comparisons, and its mechanic before you pay. Scout, Sniper and the other original towers have named upgrade tracks; specialist disciplines have hardware-specific stages. Stronger tiers add reinforced chassis, extra barrels, armor panels and command modules. A brief assembly sweep marks an upgrade without moving the camera. Tower silhouettes retain the existing style, with added armor struts, tier details, vents, firing flashes and mastery accents.
 
-**Scout, Farm, Flamethrower, Freezer, Prism and Boxer have no active abilities.** Their regular attacks, income and existing passives remain. Sniper retains its automatic Execution passive. Other ordinary abilities require **level 5 and wave 8**; mythic abilities, Reaper’s Grave Rift and Magician’s hat require **level 6 and wave 12**. Ability controls stay hidden until that tower meets both unlock requirements. Unlocked abilities automatically appear in their owner's side panel; the other player's panel stays hidden until they unlock their own. Click an ability there to activate a ready tower of that type without moving your builder. Multiple copies are grouped with a ready count and cooldown. With multiple unlocked ability types, **F** (P1) or **/** (P2) opens that player’s expanded ability list. Use **W/S** (P1) or **Up/Down** (P2) to choose, then press the same ability key again to use it. **Escape** cancels the list without pausing. A cooldown choice never casts a different ability. A single unlocked type remains a one-key action. The selecting builder stays put while their teammate can continue moving; both players can choose independently. Direct attacks retain their own range; Military Base’s guided missile can reach any position on the map. Cooldowns and disruption still apply. The five offered tower types stay fixed during a wave; preparation deals the next draft.
+**Scout, Farm, Flamethrower, Freezer, Prism and Boxer have no active abilities.** Their regular attacks, income and existing passives remain. Sniper retains its automatic Execution passive. Other ordinary abilities require **level 5 and wave 8**; mythic abilities, Reaper’s Grave Rift and Magician’s hat require **level 6 and wave 12**. Ability controls stay hidden until that tower meets both unlock requirements. Unlocked abilities automatically appear in their owner's side panel; the other player's panel stays hidden until they unlock their own. Click an ability there to activate a ready tower of that type without moving your builder. Multiple copies are grouped with a ready count and cooldown. With multiple unlocked ability types, **F** (P1) or **/** (P2) opens that player’s expanded ability list. Use **W/S** (P1) or **Up/Down** (P2) to choose, then press the same ability key again to use it. **Escape** cancels the list without pausing. A cooldown choice never casts a different ability. A single unlocked type remains a one-key action. The selecting builder stays put while their teammate can continue moving; both players can choose independently. Direct attacks retain their own range; Military Base’s guided missile can reach any position on the map. Cooldowns and disruption still apply. The five offered tower types stay fixed for the whole game, including all later preparations and endless waves.
 
 ## Maps and waves
 
@@ -151,7 +159,7 @@ Mirror's base pulse deals **16 damage**. Stage 2 deals **10 per 0.18-second tick
 
 Military Base's airstrike uses a **first-person missile camera** in matches and the almanac. Steer with WASD (P1) or arrows (P2); solo and almanac accept either set. **E (P1) or Enter (P2)** boosts descent and steering; F / Slash detonates. Forward double taps only steer. The unboosted flight lasts nine real seconds regardless of game speed. In co-op, missile flight temporarily splits the screen so the other player keeps building; the original view returns after impact.
 
-Open base upgrades with **B (P1)** or **N (P2)**. Each preparation offers two random upgrades that have not already been installed. **E / Enter** buys the first offer and **R / Right Shift** buys the second. The pool includes Saw Launcher ($650; rolling blade every 30 combat seconds), Reinforced Walls ($450; +20 max HP and 20% reduced leak damage), Repair Crew ($600; heal 5 HP after each wave), Salvage Contract ($700; +12% kill cash), Cold Perimeter ($750; slow enemies in the last three road tiles) and Reserve Plating ($500; +35 max HP and heal 20). Purchases are team-wide and permanent for that defense. Earlier saved runs retain their original fixed upgrades.
+Open base upgrades with **B (P1)** or **N (P2)**. Each game offers two randomly selected base upgrades. These offers stay fixed for the whole game, including after purchase. **E / Enter** buys the first offer and **R / Right Shift** buys the second. The pool includes Saw Launcher ($650; rolling blade every 30 combat seconds), Reinforced Walls ($450; +20 max HP and 20% reduced leak damage), Repair Crew ($600; heal 5 HP after each wave), Salvage Contract ($700; +12% kill cash), Cold Perimeter ($750; slow enemies in the last three road tiles) and Reserve Plating ($500; +35 max HP and heal 20). Purchases are team-wide and permanent for that defense. Earlier saved runs retain their original fixed upgrades.
 
 A boss reaching the base now deals **60 damage**, reduced to 48 with Reinforcement. Ordinary enemy leak damage is unchanged before armor.
 
@@ -254,7 +262,7 @@ Formations cap ordinary scheduled units at 48, with a hard cap of 56 live enemie
 
 ## Version 4.27
 
-The roster has **37 towers**. Bonsai, Pufferfish, Juggler, Kite Keeper, Scarecrow, Bonewright and Survey Saucer are removed. Saved placements receive their full recorded spending back once, with loadouts normalized to available towers.
+The roster has **39 towers**. Bonsai, Pufferfish, Juggler, Kite Keeper, Scarecrow, Bonewright and Survey Saucer are removed. Saved placements receive their full recorded spending back once, with loadouts normalized to available towers.
 
 - **Magician and Mimic:** new Magician character artwork; Mimic is restored to its previous published appearance and keeps the copied tower’s complete normal silhouette, washed out in grey and white. Military Base has a detailed vehicle bay, communications equipment and revised infantry, cars, carriers, tanks and rocket trucks.
 - **Photocopier — Boss Edition:** at maximum tier, a fourth scan of a boss prints its identity and silhouette as a friendly paper unit. Copies have at most 60 health, a maximum 25-second life and strongly capped damage. Two copies maximum. Earlier tiers print ordinary paper units.
@@ -264,7 +272,7 @@ The roster has **37 towers**. Bonsai, Pufferfish, Juggler, Kite Keeper, Scarecro
 - **Domino Depot (Epic):** lays an upright row of dominoes along the road. Physical contact starts a timed cascade; each slab lands once and the last slab releases a wider impact. Upgrades add tiles, weight and impact coverage.
 - **Gravity Press (Legendary):** lifts ordinary ground enemies and drops them into a localized pressure impact. Upgrades lift more enemies and crack armor. Bosses resist lifting and receive pressure damage.
 
-**24 new layouts:** twelve Underbloom fungal routes and twelve Relay Circuit ruins. A circuit follows one finite lap, then exits; it cannot loop forever. Both environments have dedicated terrain, scenery, enemy details, boss names and colors. All biomes have short background lore accessible with **L · Field Notes**, alongside the existing gameplay. Older map IDs retain their geometry.
+**24 new layouts:** twelve Underbloom fungal routes and twelve Relay Circuit ruins. A circuit follows one finite lap, then exits; it cannot loop forever. Both environments have dedicated terrain, scenery, enemy details, boss names and colors. Field Notes and its L shortcut have been removed. Older map IDs retain their geometry.
 
 ## Version 4.26
 

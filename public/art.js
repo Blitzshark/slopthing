@@ -1651,12 +1651,13 @@
           animated =
             t.mimic ||
             t.kind === "ember-kiln" ||
-            t.kind === "tesla" ||
+            ["tesla", "freezer", "flame", "prism", "drone"].includes(t.kind) ||
             (t.kind === "scout" && t.barrelAngles?.length > 1) ||
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
             root.GridWorkshop.ids.includes(t.kind) ||
@@ -1686,7 +1687,8 @@
           const canvas = document.createElement("canvas");
           const extent = t.mimic
             ? 128
-            : root.GridOddworks.ids.includes(t.kind) ||
+            : root.GridFunTowers.ids.includes(t.kind) ||
+                root.GridOddworks.ids.includes(t.kind) ||
                 root.GridCollection.ids.includes(t.kind) ||
                 root.GridRelics.ids.includes(t.kind) ||
                 root.GridWorkshop.ids.includes(t.kind)
@@ -1942,87 +1944,7 @@
         }
         if (e.kind === "boss") {
           if (e.burrowUntil > t) g.globalAlpha = 0.3;
-          if (e.bossType === 1) {
-            sprite(g, "tdBase", 0, 0, 62, 77, heading);
-            sprite(g, "tdCannon", 0, 0, 72, 72, aim + Math.PI / 2);
-            for (const sign of [-1, 1]) {
-              g.save();
-              g.rotate(heading);
-              g.fillStyle = "#435d62";
-              round(g, -27, sign * 27 - 7, 54, 14, 4);
-              g.fill();
-              g.restore();
-            }
-          } else if (e.bossType === 2) {
-            sprite(g, "tdJet", 0, 0, 94, 94, heading);
-            for (const sign of [-1, 1])
-              sprite(g, "tdTesla", sign * 27, 0, 27, 27, t * 0.5);
-          } else if (e.bossType === 3) {
-            sprite(g, "tdHex", 0, 0, 74);
-            for (let i = 0; i < 3; i++) {
-              const a = (i * TAU) / 3 + t * 0.18;
-              sprite(g, "gem", Math.cos(a) * 19, Math.sin(a) * 19, 34);
-            }
-          } else if (e.bossType === 4) {
-            sprite(g, "tdBase", 0, 0, 94, 80, heading);
-            sprite(g, "tdArmor", 0, 0, 70, 70, heading);
-            for (const side of [-1, 1]) {
-              sprite(g, "tdSquare", side * 33, 0, 30);
-              sprite(g, "tdCannon", side * 31, -4, 35, 35, aim + Math.PI / 2);
-            }
-            g.strokeStyle = "#ced4b9";
-            g.lineWidth = 4;
-            g.beginPath();
-            g.arc(0, 0, 48, t * 0.2, t * 0.2 + Math.PI * 1.6);
-            g.stroke();
-          } else if (e.bossType === 5) {
-            sprite(g, "tdDiamond", 0, 0, 80);
-            for (let i = 0; i < 6; i++) {
-              const a = (i * TAU) / 6 + t * 0.15;
-              sprite(g, "gem", Math.cos(a) * 27, Math.sin(a) * 27, 25, 35, a);
-            }
-            sprite(g, "tdFreezer", 0, 0, 43);
-            g.strokeStyle = "#a8dfe8";
-            g.lineWidth = 2;
-            g.beginPath();
-            g.arc(0, 0, 43, 0, TAU);
-            g.stroke();
-          } else if (e.bossType === 6) {
-            g.save();
-            g.rotate(heading);
-            for (let i = 3; i >= 0; i--) {
-              sprite(g, "tdHex", -i * 20, Math.sin(t * 2 + i) * 4, 40 - i * 3);
-              sprite(
-                g,
-                "tdArmor",
-                -i * 20,
-                Math.sin(t * 2 + i) * 4,
-                32 - i * 2,
-              );
-            }
-            sprite(g, "tdCannon", 12, 0, 44, 44, aim - heading + Math.PI / 2);
-            g.restore();
-          } else if (e.bossType === 7) {
-            sprite(g, "tdDiamond", 0, 0, 78);
-            for (let i = 0; i < 4; i++) {
-              const a = (i * TAU) / 4 + t * 0.3;
-              sprite(
-                g,
-                "tdFlame",
-                Math.cos(a) * 27,
-                Math.sin(a) * 27,
-                34,
-                34,
-                a + Math.PI / 2,
-              );
-            }
-            sprite(g, "tdMortar", 0, 0, 42);
-            sprite(g, "tdFire", 0, -5, 27, 38);
-          } else {
-            sprite(g, "tdArmor", 0, 0, 86, 86, heading);
-            sprite(g, "tdMortar", 0, 0, 66, 66, aim + Math.PI / 2);
-            sprite(g, "tdTesla", 0, 0, 35, 35, t * 0.6);
-          }
+          root.GridEnemyArt.boss(g, e, heading, aim, t, low);
           g.globalAlpha = 1;
           if (t - (e.lastShotAt ?? -10) < 0.13) {
             g.save();
@@ -2038,18 +1960,6 @@
             g.restore();
           }
           const bossColor = BOSSES[e.bossType]?.color || "#e9c389";
-          g.strokeStyle = bossColor + "aa";
-          g.lineWidth = 2.5;
-          g.beginPath();
-          g.arc(0, 0, 43, 0, TAU);
-          g.stroke();
-          if (e.phase === 2) {
-            g.fillStyle = bossColor;
-            for (let i = 0; i < 4; i++) {
-              const a = t * 0.6 + (i * TAU) / 4;
-              g.fillRect(Math.cos(a) * 45 - 2, Math.sin(a) * 45 - 2, 4, 4);
-            }
-          }
           if (e.burrowUntil > t) {
             g.strokeStyle = "#d6bd8d88";
             g.lineWidth = 3;
@@ -2938,9 +2848,7 @@
             g.textAlign = "center";
             g.textBaseline = "middle";
             g.fillText(
-              { hearts: "♥", clubs: "♣", diamonds: "♦", spades: "♠" }[
-                s.suit
-              ],
+              { hearts: "♥", clubs: "♣", diamonds: "♦", spades: "♠" }[s.suit],
               0,
               0,
             );
@@ -3645,6 +3553,7 @@
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
+          root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
           root.GridRelicArt.draw(g, game, low);

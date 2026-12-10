@@ -58,6 +58,7 @@ test("removed Railgun and Storm Relay loadouts, placed towers and shots migrate 
       ["scout", "cannon", "freezer", "tesla", "farm"],
     ],
   });
+  g.arena.highGround = new Set(["4,7"]);
   g.cash = 1e8;
   g.place(0);
   g.setCursor(0, 4, 9);

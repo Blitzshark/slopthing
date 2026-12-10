@@ -36,6 +36,24 @@
     g.strokeStyle = "#9daea244";
     g.lineWidth = 1;
     g.stroke();
+    line(
+      g,
+      [
+        [-w / 2 + 5, -h / 2 + 2],
+        [w / 2 - 5, -h / 2 + 2],
+      ],
+      "#c4d0bd66",
+      1,
+    );
+    line(
+      g,
+      [
+        [-w / 2 + 5, h / 2 - 2],
+        [w / 2 - 5, h / 2 - 2],
+      ],
+      "#223c47",
+      2,
+    );
     for (const x of [-w / 2 + 4, w / 2 - 4])
       for (const y of [-h / 2 + 4, h / 2 - 4]) disk(g, x, y, 1.2, "#bdc9b9");
   }
@@ -468,7 +486,9 @@
     )
       return false;
     g.save();
-    if (root.GridOddworks.ids.includes(d.id)) {
+    if (root.GridFunTowers.ids.includes(d.id)) {
+      root.GridFunTowers.tower(g, d, level, angle, time, state || {});
+    } else if (root.GridOddworks.ids.includes(d.id)) {
       root.GridReworkArt.oddTower(g, d, level, angle, time, state);
     } else if (root.GridCollection.ids.includes(d.id)) {
       root.GridCollectionArt.tower(g, d, level, angle, time, state);
@@ -927,7 +947,17 @@
         "#b9c7b6",
         1.6,
       );
-      disk(g, 24, -27, 2, c);
+      disk(g, 24, -27, 2, Math.sin(time * 2.5) > -0.4 ? "#b9dfc7" : "#5c7f7d");
+      const scan = (Math.sin(time * 0.8) + 1) * 3;
+      line(
+        g,
+        [
+          [20, -11 + scan],
+          [26, -11 + scan],
+        ],
+        "#afdad1",
+        1,
+      );
       if (!state) {
         const count = master ? 3 : elite ? 2 : 1;
         for (let i = 0; i < count; i++) {
@@ -1071,6 +1101,20 @@
         "#839382",
         1,
       );
+      // Pressure gauge sits on the hose manifold; the needle moves without moving the chassis.
+      disk(g, -9, 14, 5, "#2b424d");
+      disk(g, -9, 14, 3.5, "#d4dbc4");
+      const needle =
+        -1.1 + Math.sin(time * 1.8) * 0.12 + (state?.streaming ? 0.5 : 0);
+      line(
+        g,
+        [
+          [-9, 14],
+          [-9 + Math.cos(needle) * 2.8, 14 + Math.sin(needle) * 2.8],
+        ],
+        "#4e6a70",
+        1,
+      );
       g.save();
       g.rotate(angle + Math.PI / 2);
       disk(g, 0, 1, 10, "#3e5d61");
@@ -1078,7 +1122,7 @@
       for (let i = 0; i < 4; i++) box(g, -3, -23 + i * 5, 6, 2, "#253c44", 1);
       if (fire) {
         box(g, 5, -28, 3, 10, "#c5ac7b", 1);
-        disk(g, 6, -28, 1.6, "#f4c987");
+        disk(g, 6, -28, 1.7 + Math.sin(time * 5) * 0.2, "#f4c987");
       } else {
         disk(g, 0, -30, 4, c);
         if (advanced) for (const x of [-8, 8]) barrel(g, x, -24, 4, 20, m, c);
@@ -1159,7 +1203,41 @@
         box(g, side * 17 - 4, -14, 8, 28, m, 3);
         vents(g, side * 17 - 3, -4, 3);
       }
-      if (f === "seismic") {
+      if (d.id === "prism") {
+        // A mounted focusing lens replaces detached orbiting ornaments.
+        g.save();
+        g.rotate(angle + Math.PI / 2);
+        box(g, -12, -14, 24, 30, "#425f6b", 4);
+        box(g, -8, -11, 16, 24, "#9eb9b4", 3);
+        disk(g, 0, -2, 10, "#243f50");
+        disk(g, 0, -2, 7 + Math.sin(time * 1.6) * 0.35, c);
+        line(
+          g,
+          [
+            [-5, -6],
+            [1, -8],
+            [5, -3],
+          ],
+          "#e3f3e5",
+          1.5,
+        );
+        box(g, -7, -24, 14, 11, "#67868b", 2);
+        box(g, -5, -26, 10, 4, "#b6e4db", 1);
+        if (elite)
+          for (const side of [-1, 1])
+            line(
+              g,
+              [
+                [side * 9, 7],
+                [side * 14, -3],
+                [side * 9, -17],
+              ],
+              "#b0c6ba",
+              2,
+            );
+        if (master) box(g, -3, 13, 6, 5, "#dfd6a6", 1);
+        g.restore();
+      } else if (f === "seismic") {
         box(g, -11, -18, 22, 35, "#2d444d", 3);
         box(g, -7, -15, 14, 26, m, 2);
         box(g, -12, -4, 24, 7, c, 1);
@@ -1247,7 +1325,17 @@
         );
         g.restore();
       }
-      box(g, -11, -7, 22, 19, "#718d8e", 3);
+      box(g, -12, -7 + recoil * 2, 24, 20, "#5e7b80", 3);
+      line(
+        g,
+        [
+          [-9, -5 + recoil * 2],
+          [9, -5 + recoil * 2],
+        ],
+        "#bdcebd",
+        1.2,
+      );
+      box(g, -7, 12, 14, 4, "#2c4651", 1);
       box(g, -7, -4, 14, 12, m, 2);
       if (sniper) {
         barrel(g, 0, -14, 11, 18, "#354f5b", c);

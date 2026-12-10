@@ -384,7 +384,7 @@
             !t.mirrorPanel &&
             !t.drillJourney &&
             Math.max(Math.abs(t.c - c), Math.abs(t.r - r)) <= 1 &&
-            (!api.HIGH_TOWERS.has(t.kind) || api.highGround(this.arena, c, r)),
+            api.HIGH_TOWERS.has(t.kind) === api.highGround(this.arena, c, r),
         );
       },
       expireMimic(t) {

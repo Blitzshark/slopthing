@@ -39,6 +39,7 @@ test("all combat towers gain hidden detection; every ranged tower has an explici
         "stitchwitch",
         "wrecking-ball",
         "mycelium",
+        "jack-in-the-box",
       ].includes(d.id)
     )
       assert.equal(g.stats(t).air, true, d.id);

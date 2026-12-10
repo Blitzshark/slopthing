@@ -36,8 +36,8 @@ function store(initial = {}) {
     data,
   };
 }
-test("latest three towers are removed, leaving 37 and refunding recorded spend once for either wallet mode", () => {
-  assert.equal(TOWERS.length, 37);
+test("latest three towers are removed, leaving 39 and refunding recorded spend once for either wallet mode", () => {
+  assert.equal(TOWERS.length, 39);
   for (const k of ["harpoon-winch", "storm-umbrella", "switchboard"])
     assert.equal(DEF[k], undefined);
   for (const shared of [true, false]) {

@@ -32,40 +32,56 @@ test("random drafts are reproducible, varied, unique, affordable, and cover airc
       assert.ok(ids.some((k) => DEF[k].damage > 0 && DEF[k].price <= 500));
       assert.ok(ids.some((k) => DEF[k].air && DEF[k].price <= 1600));
       opening.add(ids.join(","));
-      draft(TOWERS, seed, owner, 12).forEach((k) => seen.add(k));
+      assert.deepEqual(ids, draft(TOWERS, seed, owner, 12));
+      ids.forEach((k) => seen.add(k));
     }
   assert.ok(opening.size > 250);
   assert.deepEqual([...seen].sort(), TOWERS.map((d) => d.id).sort());
 });
-test("one redraw per preparation; next wave redraws without changing placed towers", () => {
+test("one opening redraw per player; towers, offers and redraw limits remain fixed across waves", () => {
   const g = new Game({ count: 2, randomized: true, seed: 429 });
-  const original = g.players[0].loadout.slice();
   const t = placed(g, "scout");
+  const original = g.players[0].loadout.slice();
   assert.equal(g.rerollDraft(0).ok, true);
   assert.notDeepEqual(g.players[0].loadout, original);
   assert.equal(g.rerollDraft(0).ok, false);
-  assert.equal(g.rerollDraft(1).ok, true);
+  const hands = g.players.map((p) => p.loadout.slice()),
+    offers = g.baseOffers.slice();
   g.phase = "playing";
-  assert.equal(g.rerollDraft(0).ok, false);
-  g.wave = 1;
-  g.finishWave();
-  assert.deepEqual(g.draftRolls, [0, 0]);
-  assert.equal(g.towers[0], t);
-  assert.deepEqual(g.players[0].loadout, draft(TOWERS, g.seed, 0, 1));
+  assert.equal(g.rerollDraft(1).ok, false);
+  for (let wave = 1; wave <= 10; wave++) {
+    g.wave = wave;
+    g.finishWave();
+    assert.deepEqual(
+      g.players.map((p) => p.loadout),
+      hands,
+    );
+    assert.deepEqual(g.baseOffers, offers);
+    assert.deepEqual(g.draftRolls, [1, 0]);
+    assert.equal(g.towers[0], t);
+    assert.equal(g.rerollDraft(1).ok, false);
+    g.initializeDraft();
+    assert.deepEqual(
+      g.players.map((p) => p.loadout),
+      hands,
+    );
+  }
 });
-test("random base offers are unique, vary by seed and exclude purchased upgrades", () => {
+test("base offers are drawn once per game and remain fixed after purchase", () => {
   const found = new Set();
   for (let seed = 0; seed < 40; seed++) {
     const g = new Game({ count: 1, randomized: true, seed });
-    g.players[0].cash = 1e6;
     g.cash = 1e6;
-    assert.equal(new Set(g.baseOffers).size, 2);
-    g.baseOffers.forEach((k) => found.add(k));
-    const purchased = g.baseOffers[0];
+    g.players[0].cash = 1e6;
+    const offers = g.baseOffers.slice();
+    assert.equal(new Set(offers).size, 2);
+    offers.forEach((k) => found.add(k));
     assert.equal(g.buyBaseUpgrade(0, "saw").ok, true);
     assert.equal(g.buyBaseUpgrade(0, "saw").ok, false);
+    g.wave = 8;
     g.refreshBaseOffers();
-    assert.ok(!g.baseOffers.includes(purchased));
+    g.finishWave();
+    assert.deepEqual(g.baseOffers, offers);
   }
   assert.deepEqual([...found].sort(), Object.keys(upgrades).sort());
 });
@@ -82,6 +98,26 @@ test("drafts, base offers and redraw limits survive saving and cannot accept mal
     g.players.map((p) => p.loadout),
   );
   assert.equal(r.rerollDraft(1).ok, false);
+  const hands = r.players.map((p) => p.loadout.slice());
+  r.initializeDraft();
+  assert.deepEqual(
+    r.players.map((p) => p.loadout),
+    hands,
+  );
+  r.wave = 1;
+  r.finishWave();
+  assert.deepEqual(
+    r.players.map((p) => p.loadout),
+    hands,
+  );
+  assert.equal(r.rerollDraft(0).ok, false);
+  const continued = Game.restore(JSON.parse(JSON.stringify(r.serialize())));
+  assert.ok(continued);
+  assert.deepEqual(
+    continued.players.map((p) => p.loadout),
+    hands,
+  );
+  assert.equal(continued.rerollDraft(0).ok, false);
   save.data.baseOffers = ["unknown"];
   assert.equal(Game.restore(save), null);
 });

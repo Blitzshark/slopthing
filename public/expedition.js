@@ -42,14 +42,14 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  function draft(towers, seed, owner, wave, roll = 0) {
+  function draft(towers, seed, owner, _wave, roll = 0) {
     const random = rng(
         seed ^
           Math.imul(owner + 1, 73519) ^
-          Math.imul(wave + 1, 19391) ^
+          19391 ^
           Math.imul(roll + 1, 114067),
       ),
-      pool = towers.filter((d) => wave >= 5 || d.price <= 2500),
+      pool = towers,
       selected = [];
     const pick = (choices) => {
       const list = choices.filter((d) => !selected.includes(d.id));
@@ -71,6 +71,8 @@
       originalCost = Game.prototype.baseUpgradeCost;
     Object.assign(Game.prototype, {
       initializeDraft() {
+        if (this._draftInitialized) return;
+        this._draftInitialized = true;
         this.draftRolls = [0, 0];
         for (const p of this.players)
           p.loadout = draft(api.TOWERS, this.seed, p.id, this.wave, 0);
@@ -82,12 +84,12 @@
             ok: false,
             reason: "Random drafts are available in new expeditions.",
           };
-        if (this.phase !== "build")
-          return { ok: false, reason: "Redraw during preparation." };
+        if (this.phase !== "build" || this.wave !== 0)
+          return { ok: false, reason: "Redraw only before wave one." };
         if (this.draftRolls[id])
           return {
             ok: false,
-            reason: "Your free redraw is used for this wave.",
+            reason: "Your free redraw is used for this game.",
           };
         this.draftRolls[id] = 1;
         this.players[id].loadout = draft(
@@ -100,7 +102,8 @@
         return { ok: true };
       },
       refreshBaseOffers() {
-        const random = rng(this.seed ^ Math.imul(this.wave + 1, 64187)),
+        if (this.baseOffers.length) return;
+        const random = rng(this.seed ^ 64187),
           choices = Object.keys(upgrades).filter((k) => !this.baseUpgrades[k]);
         this.baseOffers = [];
         while (choices.length && this.baseOffers.length < 2) {

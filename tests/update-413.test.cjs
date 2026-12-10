@@ -75,7 +75,12 @@ test("enemy speed is ten percent higher and only bosses receive the large health
         assert.ok(
           Math.abs(
             boss.maxHp -
-              oldBossHp * 0.3 * 1.2 * 3.4375 * endlessThreat(10, mode).hp,
+              oldBossHp *
+                0.3 *
+                1.2 *
+                3.4375 *
+                endlessThreat(10, mode).hp *
+                (mode === "siege" ? 0.9 : 1),
           ) < 1e-8,
         );
         const normalHp =

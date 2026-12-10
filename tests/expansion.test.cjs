@@ -26,6 +26,9 @@ function fixture(kind, level = 1) {
       STARTERS,
     ],
   });
+  g.arena.highGround = new Set(
+    ["sniper", "mortar", "ranger"].includes(kind) ? ["4,7", "5,7"] : [],
+  );
   g.cash = 1e8;
   g.setCursor(
     0,
@@ -47,9 +50,9 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("37 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 37);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 37);
+test("39 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 39);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 39);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);

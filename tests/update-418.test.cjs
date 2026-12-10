@@ -31,6 +31,9 @@ function setup(kind = "scout", level = 6) {
     seed: 418,
     loadouts: [[kind, "mimic", "scout", "freezer", "tesla"]],
   });
+  g.arena.highGround = new Set(
+    ["sniper", "mortar", "ranger"].includes(kind) ? ["4,7", "5,7"] : [],
+  );
   g.cash = 1e8;
   g.setCursor(0, 4, 7);
   const t = g.place(0).tower;

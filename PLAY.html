@@ -2081,6 +2081,21 @@ h1 {
   background: var(--amber);
   border-color: var(--amber);
 }
+#speed-range {
+  width: 66px;
+  min-width: 0;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  accent-color: var(--amber);
+  background: transparent;
+}
+#speed-value {
+  font-size: 10px;
+  min-width: 25px;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
 #speed-controls kbd {
   font-size: 7px;
   color: #9db8bf;
@@ -2642,7 +2657,7 @@ h1 {
 }
 #auto-wave-toggle {
   position: absolute;
-  left: 320px;
+  left: 420px;
   bottom: 12px;
   padding: 7px 9px;
   font-size: 7px;
@@ -2655,7 +2670,7 @@ h1 {
 }
 @media (max-width: 900px) {
   #auto-wave-toggle {
-    left: 235px;
+    left: 360px;
     font-size: 6px;
     padding: 6px;
   }
@@ -2663,8 +2678,8 @@ h1 {
 @media (max-width: 600px) {
   #auto-wave-toggle {
     left: auto;
-    right: 95px;
-    bottom: 10px;
+    right: 15px;
+    bottom: 48px;
   }
 }
 
@@ -3032,48 +3047,6 @@ h1 {
   }
 }
 
-#field-notes-toggle {
-  position: absolute;
-  bottom: 16px;
-  right: 140px;
-  padding: 9px 13px;
-  font-size: 9px;
-  pointer-events: auto;
-  background: #16333edf;
-  color: #d5d5b7;
-  border: 1px solid #758c82;
-  border-radius: 5px;
-}
-#field-notes {
-  position: absolute;
-  left: 50%;
-  top: 38%;
-  transform: translateX(-50%);
-  width: min(390px, 75vw);
-  padding: 24px;
-  background: #122d38f5;
-  border: 1px solid #a5b29a;
-  border-radius: 8px;
-  box-shadow: 0 12px 50px #071b2799;
-  z-index: 10;
-  color: #d9ddc7;
-  pointer-events: auto;
-}
-#field-notes strong {
-  color: #e1cca0;
-  letter-spacing: 2px;
-  font-size: 12px;
-}
-#field-notes p {
-  font-size: 13px;
-  line-height: 1.8;
-  margin: 16px 0;
-}
-#field-notes small {
-  font-size: 9px;
-  color: #9bb8b3;
-}
-
 .wave-progress {
   height: 3px;
   background: #18353e;
@@ -3295,7 +3268,7 @@ label:has(#owned-filter) {
         </h1>
         <p class="intro">Draw your defense. Hold the line.</p>
         <p class="description">
-          Five random towers each wave. Build on the grid,<br />upgrade your
+          Five random towers each game. Build on the grid,<br />upgrade your
           defenses and protect the base.
         </p>
         <div class="random-expedition">
@@ -3366,13 +3339,13 @@ label:has(#owned-filter) {
         </div>
         <hr />
         <p>
-          Towers are drawn from the full roster.<br />Placed defenses stay when
-          the next draft arrives.
+          Towers are drawn from the full roster.<br />Your five towers stay for
+          the whole game. Redraw once before wave one.
         </p>
-        <footer>37 TOWERS · 144 LAYOUTS · 4 MODES</footer>
+        <footer>39 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.30 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.31 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3406,10 +3379,23 @@ label:has(#owned-filter) {
         <div class="wave-progress"><i id="wave-progress-fill"></i></div>
         <small id="wave-remaining">PLACE A TOWER TO START</small>
       </div>
-      <div id="speed-controls" aria-label="Game speed">
+      <div
+        id="speed-controls"
+        aria-label="Game speed"
+        title="Scroll here or use [ / ] to change speed, up to 20×"
+      >
         <span>GAME SPEED</span><button data-speed="1">1×</button
-        ><button data-speed="2">2×</button><button data-speed="3">3×</button
-        ><kbd>[ / ]</kbd>
+        ><button data-speed="5">5×</button><button data-speed="20">20×</button>
+        <input
+          id="speed-range"
+          type="range"
+          min="1"
+          max="20"
+          step="1"
+          value="1"
+          aria-label="Game speed, 1 to 20 times"
+        />
+        <output id="speed-value" for="speed-range">1×</output><kbd>[ / ]</kbd>
       </div>
       <button id="auto-wave-toggle" aria-pressed="false">
         O · AUTO WAVES OFF
@@ -3419,12 +3405,6 @@ label:has(#owned-filter) {
         ><small id="boss-phase">PHASE 1</small><strong id="boss-hp"></strong
         ><i><b id="boss-fill"></b></i>
       </div>
-      <button id="field-notes-toggle">L · FIELD NOTES</button>
-      <aside id="field-notes" hidden>
-        <strong id="field-notes-title"></strong>
-        <p id="field-notes-body"></p>
-        <small>L · CLOSE</small>
-      </aside>
       <div id="ability-rails" aria-label="Remote tower abilities"></div>
       <aside id="inspector">
         <div class="inspect-top">
@@ -3498,7 +3478,7 @@ label:has(#owned-filter) {
       <div id="draft-controls" hidden>
         <button id="redraw-0">C · P1 REDRAW</button
         ><button id="redraw-1">RCTRL · P2 REDRAW</button
-        ><small>One free redraw per player · Placed towers remain</small>
+        ><small>One free redraw per player · Before wave one only</small>
       </div>
       <div id="notices"></div>
       <div id="hotbars"></div>
@@ -3535,7 +3515,7 @@ label:has(#owned-filter) {
         </div>
         <div id="loadout-slots"></div>
         <p class="small-copy" id="replace-hint">
-          New expeditions draw five towers per player each wave. Test any tower
+          New expeditions draw five towers per player each game. Test any tower
           here.
         </p>
         <div class="catalog-filters">
@@ -3701,7 +3681,7 @@ label:has(#owned-filter) {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.30</span>
+        <span class="version">GRID DEFENSE · 4.31</span>
       </div>
     </section>
     <section
@@ -4933,7 +4913,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             !t.mirrorPanel &&
             !t.drillJourney &&
             Math.max(Math.abs(t.c - c), Math.abs(t.r - r)) <= 1 &&
-            (!api.HIGH_TOWERS.has(t.kind) || api.highGround(this.arena, c, r)),
+            api.HIGH_TOWERS.has(t.kind) === api.highGround(this.arena, c, r),
         );
       },
       expireMimic(t) {
@@ -9614,14 +9594,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  function draft(towers, seed, owner, wave, roll = 0) {
+  function draft(towers, seed, owner, _wave, roll = 0) {
     const random = rng(
         seed ^
           Math.imul(owner + 1, 73519) ^
-          Math.imul(wave + 1, 19391) ^
+          19391 ^
           Math.imul(roll + 1, 114067),
       ),
-      pool = towers.filter((d) => wave >= 5 || d.price <= 2500),
+      pool = towers,
       selected = [];
     const pick = (choices) => {
       const list = choices.filter((d) => !selected.includes(d.id));
@@ -9643,6 +9623,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       originalCost = Game.prototype.baseUpgradeCost;
     Object.assign(Game.prototype, {
       initializeDraft() {
+        if (this._draftInitialized) return;
+        this._draftInitialized = true;
         this.draftRolls = [0, 0];
         for (const p of this.players)
           p.loadout = draft(api.TOWERS, this.seed, p.id, this.wave, 0);
@@ -9654,12 +9636,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             ok: false,
             reason: "Random drafts are available in new expeditions.",
           };
-        if (this.phase !== "build")
-          return { ok: false, reason: "Redraw during preparation." };
+        if (this.phase !== "build" || this.wave !== 0)
+          return { ok: false, reason: "Redraw only before wave one." };
         if (this.draftRolls[id])
           return {
             ok: false,
-            reason: "Your free redraw is used for this wave.",
+            reason: "Your free redraw is used for this game.",
           };
         this.draftRolls[id] = 1;
         this.players[id].loadout = draft(
@@ -9672,7 +9654,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return { ok: true };
       },
       refreshBaseOffers() {
-        const random = rng(this.seed ^ Math.imul(this.wave + 1, 64187)),
+        if (this.baseOffers.length) return;
+        const random = rng(this.seed ^ 64187),
           choices = Object.keys(upgrades).filter((k) => !this.baseUpgrades[k]);
         this.baseOffers = [];
         while (choices.length && this.baseOffers.length < 2) {
@@ -9725,6 +9708,515 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   const api = { upgrades, draft, rng, install };
   root.GridExpedition = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const C = 48,
+    TAU = Math.PI * 2;
+  const definitions = [
+    {
+      id: "vacuum-works",
+      name: "Vacuum Works",
+      price: 630,
+      unlock: 240,
+      damage: 36,
+      rate: 1.8,
+      range: 3.5,
+      air: true,
+      color: "#91bdba",
+      tag: "PROJECTILE RECOVERY",
+      rarity: "epic",
+      names: [
+        "Air Pump",
+        "Intake Filter",
+        "Pressure Vessel",
+        "Recovery Hose",
+        "Turbo Impeller",
+        "Closed Circuit",
+      ],
+      desc: "Fires compressed air slugs. Its intake catches nearby boss projectiles, storing up to three charges to strengthen its next shot. Cannot catch ground hazards.",
+    },
+    {
+      id: "jack-in-the-box",
+      name: "Jack-in-the-Box",
+      price: 360,
+      unlock: 160,
+      damage: 65,
+      rate: 3.1,
+      range: 2.9,
+      air: false,
+      color: "#c9a1a0",
+      tag: "WIND UP / AREA",
+      rarity: "rare",
+      names: [
+        "Spring Box",
+        "Heavy Spring",
+        "Wide Surprise",
+        "Counterweight",
+        "Fast Crank",
+        "Encore",
+      ],
+      desc: "Cranks a spring, then pops up to strike a small area. From level 4, every third pop is stronger. Mastery adds a second, smaller pop. Ground enemies only.",
+    },
+  ].map(({ names, ...d }) => ({
+    ...d,
+    family: d.id,
+    variant: 0,
+    base: "tdPlate",
+    gun: "tdScout",
+    passive: false,
+    activeAbility: false,
+    ability: d.tag,
+    passiveText: "PASSIVE · " + d.tag,
+    abilityLevel: 6,
+    abilityWave: 12,
+    cooldown: 35,
+    upgrades: names.map((name, i) => ({
+      name,
+      note:
+        d.id === "vacuum-works"
+          ? "More pressure, faster recovery and stronger air slugs."
+          : i === 3
+            ? "Every third pop has a wider impact and deals 50% more damage."
+            : i === 5
+              ? "Every pop triggers a second impact at half damage."
+              : "A stronger spring, wider impact and shorter crank time.",
+    })),
+  }));
+  const ids = definitions.map((d) => d.id);
+  function install(Game, api) {
+    Object.assign(Game.prototype, {
+      fireFun(t) {
+        if (t.stunUntil > this.time || t.disabledUntil > this.time) return;
+        const s = this.stats(t),
+          e = this.targets(t, s)[0];
+        if (!e) {
+          t.fireAt = this.time + 0.15;
+          return;
+        }
+        t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+        t.fireAt = this.time + s.rate;
+        if (t.kind === "vacuum-works") {
+          const charges = t.vacuumCharges || 0;
+          t.vacuumCharges = 0;
+          t.vacuumShotAt = this.time;
+          const shot = this.specialShot(
+            t,
+            e,
+            { ...s, damage: s.damage * (1 + charges * 0.65) },
+            1,
+            0.12 + api.dist(t, e) / 1250,
+          );
+          if (shot) {
+            shot.color = "#b9e3d5";
+            shot.family = "air-slug";
+          }
+        } else if (!t.funWindup) {
+          t.jackCount = (t.jackCount || 0) + 1;
+          const strong = t.level >= 4 && t.jackCount % 3 === 0,
+            delay = t.level >= 5 ? 0.38 : 0.55,
+            at = api.position(
+              this.arena,
+              e.lane,
+              Math.min(
+                this.arena.paths[e.lane].total,
+                e.progress + this.enemyVelocity(e) * delay,
+              ),
+            );
+          t.funWindup = {
+            x: at.x,
+            y: at.y,
+            start: this.time,
+            at: this.time + delay,
+            damage: s.damage * (strong ? 1.5 : 1),
+            r: C * (strong ? 1.7 : 1.2),
+            strong,
+            echo: false,
+          };
+        }
+      },
+      updateFun(t) {
+        t.funPops = (t.funPops || []).filter((q) => q.until > this.time);
+        if (t.stunUntil > this.time || t.disabledUntil > this.time) {
+          if (t.funWindup) {
+            t.funWindup = null;
+            t.fireAt = Math.max(t.fireAt, this.time + 0.5);
+          }
+          return;
+        }
+        const s = this.stats(t);
+        if (t.kind === "vacuum-works") {
+          if ((t.vacuumCharges || 0) >= 3 || (t.vacuumCatchAt || 0) > this.time)
+            return;
+          const shot = this.bossShots.find((q) => {
+            if (
+              q.done ||
+              q.born > this.time ||
+              q.at <= this.time ||
+              q.form === "quake"
+            )
+              return false;
+            const f = api.clamp((this.time - q.born) / (q.at - q.born), 0, 1),
+              x = q.fromX + (q.toX - q.fromX) * f,
+              y = q.fromY + (q.toY - q.fromY) * f;
+            return (
+              Math.hypot(x - t.x, y - t.y) <
+              Math.min(s.range, C * (1.8 + t.level * 0.12))
+            );
+          });
+          if (shot) {
+            const f = api.clamp(
+              (this.time - shot.born) / (shot.at - shot.born),
+              0,
+              1,
+            );
+            t.vacuumCaught = {
+              x: shot.fromX + (shot.toX - shot.fromX) * f,
+              y: shot.fromY + (shot.toY - shot.fromY) * f,
+              start: this.time,
+              until: this.time + 0.32,
+            };
+            this.bossShots = this.bossShots.filter((q) => q !== shot);
+            t.vacuumCharges = (t.vacuumCharges || 0) + 1;
+            t.vacuumCatchAt = this.time + Math.max(1.2, 3 - t.level * 0.25);
+          }
+          return;
+        }
+        const q = t.funWindup;
+        if (!q || q.at > this.time) return;
+        t.funPops.push({ ...q, start: this.time, until: this.time + 0.45 });
+        t.funPops = t.funPops.slice(-4);
+        t.jackPopAt = this.time;
+        for (const e of this.enemies)
+          if (this.visibleTo(e, s) && api.dist(e, q) < q.r) {
+            this.hit(e, q.damage, t.owner, s.pierce, t);
+            if (
+              !e.dead &&
+              !q.echo &&
+              !e.miniboss &&
+              e.kind !== "boss" &&
+              (e.jackImmuneUntil || 0) <= this.time
+            ) {
+              e.progress = Math.max(0, e.progress - C * 0.25);
+              Object.assign(e, api.position(this.arena, e.lane, e.progress));
+              e.px = e.x;
+              e.py = e.y;
+              e.jackImmuneUntil = this.time + 2;
+            }
+          }
+        this.emit("impact", {
+          x: q.x,
+          y: q.y,
+          color: "#dfc6a2",
+          family: "spring-pop",
+        });
+        t.funWindup =
+          t.level >= 6 && !q.echo
+            ? {
+                ...q,
+                start: this.time,
+                at: this.time + 0.35,
+                damage: q.damage * 0.5,
+                r: q.r * 0.9,
+                echo: true,
+              }
+            : null;
+      },
+    });
+  }
+  function box(g, x, y, w, h, c, r = 3) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fill();
+  }
+  function disk(g, x, y, r, c) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(x, y, Math.max(0.1, r), 0, TAU);
+    g.fill();
+  }
+  function line(g, p, c, w = 2) {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    p.forEach((a, i) => (i ? g.lineTo(...a) : g.moveTo(...a)));
+    g.stroke();
+  }
+  function tower(g, d, level, angle, time, t = {}) {
+    g.save();
+    if (d.id === "vacuum-works") {
+      box(g, -27, -19, 54, 40, "#526f77");
+      box(g, -24, -16, 48, 33, "#9aaea0");
+      for (const side of [-1, 1]) {
+        box(g, side * 19 - 5, -14, 10, 27, "#3e5963");
+        for (let i = 0; i < 4; i++)
+          box(g, side * 19 - 3, -10 + i * 5, 6, 2, "#8fa99d", 1);
+      }
+      box(g, -12, -14, 24, 29, "#3c5763");
+      disk(g, 0, 0, 10, "#93b7b4");
+      const spin = time * (4 + (t.vacuumCharges || 0));
+      for (let i = 0; i < 3; i++) {
+        const a = spin + (i * TAU) / 3;
+        line(
+          g,
+          [
+            [0, 0],
+            [Math.cos(a) * 7, Math.sin(a) * 7],
+          ],
+          "#36535e",
+          3,
+        );
+      }
+      disk(g, 0, 0, 2, "#d6dac0");
+      line(
+        g,
+        [
+          [-17, 14],
+          [-18, 23],
+          [9, 23],
+          [15, 9],
+        ],
+        "#243f4b",
+        6,
+      );
+      line(
+        g,
+        [
+          [-17, 14],
+          [-18, 23],
+          [9, 23],
+          [15, 9],
+        ],
+        "#90a69e",
+        2,
+      );
+      for (let i = 0; i < 3; i++)
+        disk(
+          g,
+          -8 + i * 8,
+          -18,
+          2.2,
+          i < (t.vacuumCharges || 0) ? "#cce9c8" : "#4d6e74",
+        );
+      g.save();
+      g.rotate(angle);
+      box(g, 8, -8, 22 + level, 16, "#738e90");
+      box(g, 27 + level, -12, 8, 24, "#b4c4b1");
+      box(g, 31 + level, -9, 5, 18, "#2e4b59", 2);
+      line(
+        g,
+        [
+          [32 + level, -7],
+          [32 + level, 7],
+        ],
+        "#9cc7bd",
+        1.5,
+      );
+      g.restore();
+      if (level >= 4) {
+        box(g, -31, -11, 7, 22, "#b7baa3", 2);
+        box(g, -30, -7, 5, 4, "#d9ca94", 1);
+      }
+    } else {
+      const wind =
+          t.funWindup && !t.funWindup.echo && t.funWindup.at > time
+            ? Math.min(
+                1,
+                (time - t.funWindup.start) /
+                  (t.funWindup.at - t.funWindup.start),
+              )
+            : 0,
+        pop = Math.max(0, 1 - (time - (t.jackPopAt ?? -10)) / 0.55),
+        lift = Math.sin(pop * Math.PI) * 24;
+      box(g, -22, -12, 44, 37, "#364e5e");
+      box(g, -19, -9, 38, 31, "#af8f8c");
+      for (const x of [-17, 15]) box(g, x, -7, 3, 27, "#d3c199", 1);
+      box(g, -13, -3, 26, 20, "#4d6470");
+      g.strokeStyle = "#e5cba0";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(0, 7, 6, -Math.PI / 2, -Math.PI / 2 + Math.max(0.1, wind) * TAU);
+      g.stroke();
+      line(
+        g,
+        [
+          [22, 9],
+          [29, 9],
+          [29, 16],
+        ],
+        "#b9bca4",
+        3,
+      );
+      disk(g, 29, 16, 3, "#d7bc89");
+      const lidY = -15 - wind * 3 - pop * 4;
+      box(g, -25, lidY, 50, 7, "#d0ba8f", 2);
+      line(
+        g,
+        [
+          [-21, lidY + 1],
+          [21, lidY + 1],
+        ],
+        "#e9dac0",
+        1,
+      );
+      if (pop > 0) {
+        const headY = -13 - lift;
+        line(
+          g,
+          [
+            [-5, -11],
+            [6, headY + 13],
+            [-5, headY + 9],
+            [4, headY + 5],
+          ],
+          "#b5c5b5",
+          3,
+        );
+        disk(g, 0, headY, 10, "#e2d1af");
+        disk(g, -3.5, headY - 2, 1.3, "#304752");
+        disk(g, 3.5, headY - 2, 1.3, "#304752");
+        disk(g, 0, headY + 1, 2.5, "#b87573");
+        line(
+          g,
+          [
+            [-3, headY + 5],
+            [0, headY + 6],
+            [3, headY + 5],
+          ],
+          "#5a5960",
+          1.2,
+        );
+        box(g, -12, headY - 12, 24, 5, "#6d8690", 2);
+        box(g, -7, headY - 20, 14, 9, "#5a7480", 2);
+        for (const side of [-1, 1]) {
+          line(
+            g,
+            [
+              [side * 4, headY + 11],
+              [side * 16, headY + 7],
+            ],
+            "#adbca8",
+            3,
+          );
+          disk(g, side * 17, headY + 6, 4, "#e1d7ba");
+        }
+      }
+      if (level >= 4)
+        for (const side of [-1, 1])
+          box(g, side * 23 - 2, -3, 4, 20, "#b9bfa7", 1);
+    }
+    g.restore();
+  }
+  function draw(g, game, low) {
+    for (const t of game.towers) {
+      if (t.kind === "vacuum-works" && t.vacuumCaught?.until > game.time) {
+        const q = t.vacuumCaught,
+          f = (game.time - q.start) / 0.32;
+        const x = q.x + (t.x - q.x) * f,
+          y = q.y + (t.y - q.y) * f;
+        line(
+          g,
+          [
+            [x + (q.x - t.x) * 0.08, y + (q.y - t.y) * 0.08],
+            [x, y],
+          ],
+          "#b7e3d7",
+          2,
+        );
+        disk(g, x, y, 3 * (1 - f) + 1, "#d8f0df");
+      }
+      if (t.kind !== "jack-in-the-box") continue;
+      if (t.funWindup && t.funWindup.at > game.time) {
+        const q = t.funWindup,
+          f = (game.time - q.start) / (q.at - q.start);
+        g.save();
+        g.globalAlpha = 0.25 + 0.4 * f;
+        g.strokeStyle = "#cbaaaa";
+        g.lineWidth = 1.5;
+        g.setLineDash([4, 5]);
+        g.beginPath();
+        g.ellipse(q.x, q.y, q.r, q.r * 0.65, 0, 0, TAU);
+        g.stroke();
+        g.restore();
+      }
+      for (const q of t.funPops || []) {
+        const f = Math.min(1, (game.time - q.start) / 0.45);
+        g.save();
+        g.globalAlpha = (1 - f) * 0.75;
+        g.strokeStyle = q.strong ? "#e7cf9e" : "#d3b5b0";
+        g.lineWidth = 3 * (1 - f) + 0.5;
+        g.beginPath();
+        g.ellipse(q.x, q.y, q.r * f, q.r * f * 0.65, 0, 0, TAU);
+        g.stroke();
+        if (!low)
+          for (let i = 0; i < 8; i++) {
+            const a = (i * TAU) / 8;
+            box(
+              g,
+              q.x + Math.cos(a) * q.r * f,
+              q.y + Math.sin(a) * q.r * f * 0.65 - f * 12,
+              3,
+              3,
+              i % 2 ? "#a8c8bb" : "#d6b29c",
+              0,
+            );
+          }
+        g.restore();
+      }
+    }
+  }
+  function validState(t) {
+    for (const k of [
+      "vacuumCharges",
+      "vacuumCatchAt",
+      "vacuumShotAt",
+      "jackCount",
+      "jackPopAt",
+    ])
+      if (t[k] !== undefined && !Number.isFinite(t[k])) return false;
+    if (
+      t.vacuumCharges !== undefined &&
+      (!Number.isInteger(t.vacuumCharges) ||
+        t.vacuumCharges < 0 ||
+        t.vacuumCharges > 3)
+    )
+      return false;
+    const valid = (q) =>
+      q &&
+      ["x", "y", "start", "damage", "r"].every((k) => Number.isFinite(q[k])) &&
+      q.damage >= 0 &&
+      q.r > 0 &&
+      q.r < C * 4;
+    if (
+      t.funWindup &&
+      (!valid(t.funWindup) ||
+        !Number.isFinite(t.funWindup.at) ||
+        t.funWindup.at < t.funWindup.start)
+    )
+      return false;
+    if (
+      t.funPops &&
+      (!Array.isArray(t.funPops) ||
+        t.funPops.length > 4 ||
+        !t.funPops.every((q) => valid(q) && Number.isFinite(q.until)))
+    )
+      return false;
+    if (
+      t.vacuumCaught &&
+      !["x", "y", "start", "until"].every((k) =>
+        Number.isFinite(t.vacuumCaught[k]),
+      )
+    )
+      return false;
+    return true;
+  }
+  const api = { definitions, ids, install, tower, draw, validState };
+  root.GridFunTowers = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
 </script>
@@ -9884,6 +10376,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       c < m.cols &&
       r < m.rows &&
       !m.roads.has(c + "," + r) &&
+      !(
+        m.start &&
+        Math.abs(c - m.start.c) <= 1 &&
+        Math.abs(r - m.start.r) <= 1
+      ) &&
       !water(m, c, r);
     for (const path of m.paths)
       for (let i = 1; i < path.cells.length - 1; i += 5) {
@@ -10163,6 +10660,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     typeof module !== "undefined" && module.exports
       ? require("./biomes.js")
       : root.GridBiomes;
+  const FUN =
+    typeof module !== "undefined" && module.exports
+      ? require("./fun-towers.js")
+      : root.GridFunTowers;
+  TOWERS.push(...FUN.definitions);
   TOWERS.push(...ODDWORKS.definitions);
   TOWERS.push(...WORKSHOP.definitions);
   TOWERS.push(...COLLECTION.definitions);
@@ -10968,6 +11470,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
+    "vacuum-works": 3,
+    "jack-in-the-box": 2,
     sandcastle: 3,
     "paint-mixer": 3,
     photocopier: 3,
@@ -11538,7 +12042,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         layoutId < MAP_VARIANTS.length
           ? layoutId
           : null;
-      this.speed = [1, 2, 3].includes(speed) ? speed : 1;
+      this.speed =
+        Number.isInteger(speed) && speed >= 1 && speed <= 20 ? speed : 1;
       this.routeRevision = 2;
       this.balanceRevision = 2;
       this.towerBalanceRevision = 1;
@@ -11550,6 +12055,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       this.balance427Revision = 1;
       this.release428Revision = 1;
       this.release430Revision = 1;
+      this.siege431Revision = 1;
       this.themeOverride = null;
       this.bossHazards = [];
       this.bossShots = [];
@@ -11667,7 +12173,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return this._arena;
     }
     setSpeed(value) {
-      if (![1, 2, 3].includes(value)) return false;
+      if (!Number.isInteger(value) || value < 1 || value > 20) return false;
       this.speed = value;
       return true;
     }
@@ -11676,12 +12182,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     advance(realSeconds, beforeStep = () => {}) {
       if (["won", "over"].includes(this.phase)) return 0;
+      const maxSteps = Math.max(18, this.speed * 6);
       this._accumulator = Math.min(
-        0.3,
+        maxSteps * DT,
         (this._accumulator || 0) + clamp(realSeconds, 0, 0.1) * this.speed,
       );
       let steps = 0;
-      while (this._accumulator + 1e-10 >= DT && steps < 18) {
+      while (this._accumulator + 1e-10 >= DT && steps < maxSteps) {
         beforeStep();
         this.step(DT);
         this._accumulator = Math.max(0, this._accumulator - DT);
@@ -12113,6 +12620,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           ok: false,
           reason: "High ground only. Choose a raised stone shelf.",
         };
+      if (def.id !== "mimic" && !HIGH_TOWERS.has(def.id) && highGround(m, c, r))
+        return {
+          ok: false,
+          reason: "Low ground only. Choose ordinary land, not a stone shelf.",
+        };
       if (def.id === "mimic") {
         if (this.towers.filter((t) => t.mimic && t.owner === id).length >= 2)
           return { ok: false, reason: "Mimic limit: two per player." };
@@ -12422,6 +12934,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             factor *
             (this.count === 2 ? 1.3 : 1) *
             MODES[this.mode].hp *
+            (kind === "boss" && this.mode === "siege" ? 0.9 : 1) *
             ENEMY_HEALTH_MULTIPLIER *
             threatHealth(kind) *
             endlessThreat(this.wave, this.mode, this.endless).hp,
@@ -12458,6 +12971,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           def.speed *
           (this.difficulty === "veteran" ? 1.07 : 1) *
           MODES[this.mode].speed *
+          (kind === "boss" && this.mode === "siege" ? 1.12 : 1) *
           1.1 *
           endlessThreat(this.wave, this.mode, this.endless).speed,
         slow: 1,
@@ -14547,6 +15061,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return { ok: true };
     }
     fire(t) {
+      if (FUN.ids.includes(t.kind)) return this.fireFun(t);
       if (WORKSHOP.ids.includes(t.kind)) return this.fireWorkshop(t);
       if (COLLECTION.ids.includes(t.kind)) return this.fireCollection(t);
       if (ODDWORKS.ids.includes(t.kind)) return this.fireOddworks(t);
@@ -15146,12 +15661,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     finishWave() {
       if (this.baseUpgrades.medbay)
         this.baseHp = Math.min(this.baseMax, this.baseHp + 5);
-      if (this.randomized) this.initializeDraft();
       this.airstrikes = [];
       this.droneOrders = [];
       this.railOrders = [];
       this.railTrains = [];
       for (const t of this.towers) {
+        if (FUN.ids.includes(t.kind)) {
+          t.funWindup = null;
+          t.funPops = [];
+        }
         t.streaming = false;
         t.swingAt = 0;
         t.reapCutAt = 0;
@@ -15325,6 +15843,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         if (WORKSHOP.ids.includes(t.kind)) this.updateWorkshop(t, dt);
         if (COLLECTION.ids.includes(t.kind)) this.updateCollection(t, dt);
         if (ODDWORKS.ids.includes(t.kind)) this.updateOddworks(t, dt);
+        if (FUN.ids.includes(t.kind)) this.updateFun(t);
         if (t.kind === "boxer") this.updateBoxer(t);
         if (t.mimic) {
           this.updateMimic(t);
@@ -15680,6 +16199,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             WORKSHOP.validState(t) &&
             COLLECTION.validState(t) &&
             ODDWORKS.validState(t) &&
+            FUN.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -15806,7 +16326,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       for (const key of Object.keys(g))
         if (key !== "events" && !key.startsWith("_") && Object.hasOwn(d, key))
           g[key] = d[key];
-      g.speed = [1, 2, 3].includes(g.speed) ? g.speed : 1;
+      g._draftInitialized = !!g.randomized;
+      g.speed =
+        Number.isInteger(g.speed) && g.speed >= 1 && g.speed <= 20
+          ? g.speed
+          : 1;
       for (const p of g.players) {
         if (p.firstPerson || Number.isFinite(p.fpX)) {
           p.x = p.px = (p.c + 0.5) * CELL;
@@ -16091,6 +16615,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.addCash(t.spent, t.owner, false, false);
         g.release430Revision = 1;
       }
+      if (!d.siege431Revision) {
+        if (g.mode === "siege")
+          for (const e of g.enemies)
+            if (e.kind === "boss") {
+              for (const key of ["hp", "maxHp", "shield", "maxShield"])
+                if (Number.isFinite(e[key])) e[key] *= 0.9;
+              e.speed *= 1.12;
+            }
+        g.siege431Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -16204,6 +16738,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   ODDWORKS.install(Game, api);
   ENEMY_ROSTER.install(Game, api);
   EXPEDITION.install(Game, api);
+  FUN.install(Game, api);
   COLLECTION.install(Game, api);
 
   root.GridDefense = api;
@@ -16366,6 +16901,24 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.strokeStyle = "#9daea244";
     g.lineWidth = 1;
     g.stroke();
+    line(
+      g,
+      [
+        [-w / 2 + 5, -h / 2 + 2],
+        [w / 2 - 5, -h / 2 + 2],
+      ],
+      "#c4d0bd66",
+      1,
+    );
+    line(
+      g,
+      [
+        [-w / 2 + 5, h / 2 - 2],
+        [w / 2 - 5, h / 2 - 2],
+      ],
+      "#223c47",
+      2,
+    );
     for (const x of [-w / 2 + 4, w / 2 - 4])
       for (const y of [-h / 2 + 4, h / 2 - 4]) disk(g, x, y, 1.2, "#bdc9b9");
   }
@@ -16798,7 +17351,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     )
       return false;
     g.save();
-    if (root.GridOddworks.ids.includes(d.id)) {
+    if (root.GridFunTowers.ids.includes(d.id)) {
+      root.GridFunTowers.tower(g, d, level, angle, time, state || {});
+    } else if (root.GridOddworks.ids.includes(d.id)) {
       root.GridReworkArt.oddTower(g, d, level, angle, time, state);
     } else if (root.GridCollection.ids.includes(d.id)) {
       root.GridCollectionArt.tower(g, d, level, angle, time, state);
@@ -17257,7 +17812,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "#b9c7b6",
         1.6,
       );
-      disk(g, 24, -27, 2, c);
+      disk(g, 24, -27, 2, Math.sin(time * 2.5) > -0.4 ? "#b9dfc7" : "#5c7f7d");
+      const scan = (Math.sin(time * 0.8) + 1) * 3;
+      line(
+        g,
+        [
+          [20, -11 + scan],
+          [26, -11 + scan],
+        ],
+        "#afdad1",
+        1,
+      );
       if (!state) {
         const count = master ? 3 : elite ? 2 : 1;
         for (let i = 0; i < count; i++) {
@@ -17401,6 +17966,20 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         "#839382",
         1,
       );
+      // Pressure gauge sits on the hose manifold; the needle moves without moving the chassis.
+      disk(g, -9, 14, 5, "#2b424d");
+      disk(g, -9, 14, 3.5, "#d4dbc4");
+      const needle =
+        -1.1 + Math.sin(time * 1.8) * 0.12 + (state?.streaming ? 0.5 : 0);
+      line(
+        g,
+        [
+          [-9, 14],
+          [-9 + Math.cos(needle) * 2.8, 14 + Math.sin(needle) * 2.8],
+        ],
+        "#4e6a70",
+        1,
+      );
       g.save();
       g.rotate(angle + Math.PI / 2);
       disk(g, 0, 1, 10, "#3e5d61");
@@ -17408,7 +17987,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       for (let i = 0; i < 4; i++) box(g, -3, -23 + i * 5, 6, 2, "#253c44", 1);
       if (fire) {
         box(g, 5, -28, 3, 10, "#c5ac7b", 1);
-        disk(g, 6, -28, 1.6, "#f4c987");
+        disk(g, 6, -28, 1.7 + Math.sin(time * 5) * 0.2, "#f4c987");
       } else {
         disk(g, 0, -30, 4, c);
         if (advanced) for (const x of [-8, 8]) barrel(g, x, -24, 4, 20, m, c);
@@ -17489,7 +18068,41 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         box(g, side * 17 - 4, -14, 8, 28, m, 3);
         vents(g, side * 17 - 3, -4, 3);
       }
-      if (f === "seismic") {
+      if (d.id === "prism") {
+        // A mounted focusing lens replaces detached orbiting ornaments.
+        g.save();
+        g.rotate(angle + Math.PI / 2);
+        box(g, -12, -14, 24, 30, "#425f6b", 4);
+        box(g, -8, -11, 16, 24, "#9eb9b4", 3);
+        disk(g, 0, -2, 10, "#243f50");
+        disk(g, 0, -2, 7 + Math.sin(time * 1.6) * 0.35, c);
+        line(
+          g,
+          [
+            [-5, -6],
+            [1, -8],
+            [5, -3],
+          ],
+          "#e3f3e5",
+          1.5,
+        );
+        box(g, -7, -24, 14, 11, "#67868b", 2);
+        box(g, -5, -26, 10, 4, "#b6e4db", 1);
+        if (elite)
+          for (const side of [-1, 1])
+            line(
+              g,
+              [
+                [side * 9, 7],
+                [side * 14, -3],
+                [side * 9, -17],
+              ],
+              "#b0c6ba",
+              2,
+            );
+        if (master) box(g, -3, 13, 6, 5, "#dfd6a6", 1);
+        g.restore();
+      } else if (f === "seismic") {
         box(g, -11, -18, 22, 35, "#2d444d", 3);
         box(g, -7, -15, 14, 26, m, 2);
         box(g, -12, -4, 24, 7, c, 1);
@@ -17577,7 +18190,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         );
         g.restore();
       }
-      box(g, -11, -7, 22, 19, "#718d8e", 3);
+      box(g, -12, -7 + recoil * 2, 24, 20, "#5e7b80", 3);
+      line(
+        g,
+        [
+          [-9, -5 + recoil * 2],
+          [9, -5 + recoil * 2],
+        ],
+        "#bdcebd",
+        1.2,
+      );
+      box(g, -7, 12, 14, 4, "#2c4651", 1);
       box(g, -7, -4, 14, 12, m, 2);
       if (sniper) {
         barrel(g, 0, -14, 11, 18, "#354f5b", c);
@@ -22577,13 +23200,19 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       for (const y of [-h, h]) disk(g, x, y, 1.1, "#c5c9ad");
   }
   function body(g, e, d, heading, aim, time, low) {
+    if (e.kind === "boss") {
+      boss(g, e, heading, aim, time, low);
+      return;
+    }
     if (root.GridEnemyRoster.ids.includes(e.kind)) {
       root.GridEnemyRosterArt.body(g, e, d, heading, aim, time, low);
       return;
     }
     const c = e.look?.accent || d.color || "#9eaea1",
       scale = e.look?.scale || 1,
-      phase = e.progress * 0.12;
+      phase = e.progress * 0.12,
+      shotAge = time - (e.lastShotAt ?? -10),
+      kick = Math.max(0, 1 - shotAge / 0.18) * 3;
     g.save();
     g.rotate(heading);
     g.scale(scale, scale);
@@ -22923,6 +23552,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       } else {
         g.save();
         g.rotate(aim - heading);
+        g.translate(-kick, 0);
         disk(g, 0, 0, heavy ? 12 : 9, "#8d9c8b");
         box(g, -8, -7, 19, 14, "#455f62", 4);
         box(g, 6, -3, heavy ? 23 : 18, 6, "#b4bdaa", 1);
@@ -22963,31 +23593,409 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       );
     g.restore();
   }
-  function bossDetail(g, e, heading, time) {
+  function boss(g, e, heading, aim, time, low = false) {
+    const type = e.bossType || 0,
+      accent =
+        e.look?.accent || root.GridDefense?.BOSSES[type]?.color || "#c6b68b",
+      hot = e.phase === 2,
+      age = time - (e.lastShotAt ?? -10),
+      recoil = Math.max(0, 1 - age / 0.22) * 4;
     g.save();
     g.rotate(heading);
-    const c = e.phase === 2 ? "#f2ac81" : "#cbbf97";
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i++)
-        disk(g, -21 + i * 14, side * 22, 1.6, "#c8d1b8");
-      box(g, -28, side * 14 - 4, 8, 8, "#253e49", 2);
-      box(g, -30, side * 14 - 2, 3, 4, c, 1);
-    }
-    if (e.phase === 2)
+    const gun = (x, y, width, length, color = accent) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(aim - heading);
+      disk(g, 0, 0, width + 4, "#2c414a");
+      plate(g, -width, -width + 1, width * 2 + 3, width * 2 - 2, color);
+      box(g, 3 - recoil, -width * 0.42, length, width * 0.84, "#bac5b4", 2);
+      box(g, length - recoil, -width * 0.6, 6, width * 1.2, "#304953", 1);
+      box(
+        g,
+        length + 4 - recoil,
+        -width * 0.35,
+        2,
+        width * 0.7,
+        "#132c36",
+        0.5,
+      );
       line(
         g,
         [
-          [16, -9],
-          [23, -5],
-          [18, 1],
-          [26, 9],
+          [7 - recoil, -width * 0.2],
+          [length - 2 - recoil, -width * 0.2],
         ],
-        "#e5b49b99",
-        1.3,
+        "#e7e6c9",
+        1,
+      );
+      g.restore();
+    };
+    const engine = (x, y, large = false) => {
+      box(g, x - 5, y - 5, 15, 10, "#2b414b", 3);
+      box(g, x - 8, y - 3, 5, 6, hot ? "#f1a66c" : "#d9b88b", 1);
+      if (!low) {
+        const f = (((time * 2.2 + y * 0.13) % 1) + 1) % 1;
+        g.save();
+        g.globalAlpha *= (1 - f) * 0.2;
+        disk(
+          g,
+          x - 11 - f * 8,
+          y - f * 3,
+          2 + f * 3,
+          large ? "#e1c1a2" : "#a9c1bd",
+        );
+        g.restore();
+      }
+    };
+    const leg = (x, side, size, phase) => {
+      const step = Math.sin(e.progress * 0.08 + phase) * 2.5;
+      line(
+        g,
+        [
+          [x, side * 12],
+          [x - 8 + step, side * (size - 5)],
+          [x + 3 + step, side * size],
+        ],
+        "#263e48",
+        6,
+      );
+      line(
+        g,
+        [
+          [x, side * 12],
+          [x - 8 + step, side * (size - 5)],
+          [x + 3 + step, side * size],
+        ],
+        "#849a91",
+        2.5,
+      );
+      box(g, x + step - 1, side * size - 3, 10, 6, "#b5bca4", 2);
+    };
+    if (type === 2) {
+      // Carrier: one fuselage, swept wings, fixed engine nacelles and missile bays.
+      poly(
+        g,
+        [
+          [-38, -5],
+          [-40, -38],
+          [-10, -20],
+          [37, -8],
+          [49, 0],
+          [37, 8],
+          [-10, 20],
+          [-40, 38],
+          [-38, 5],
+        ],
+        "#647f83",
+      );
+      for (const side of [-1, 1]) {
+        poly(
+          g,
+          [
+            [-34, side * 30],
+            [-13, side * 16],
+            [30, side * 5],
+            [-9, side * 10],
+          ],
+          accent,
+        );
+        plate(g, -31, side * 22 - 6, 33, 12, "#7e9692");
+        engine(-33, side * 22, true);
+        for (let i = 0; i < 3; i++)
+          box(g, -5 + i * 8, side * 13 - 3, 6, 6, "#d5c8a0", 1);
+        disk(
+          g,
+          -26,
+          side * 33,
+          1.6,
+          Math.sin(time * 3 + side) > 0 ? "#b5ddcb" : "#577874",
+        );
+      }
+      plate(g, -30, -8, 66, 16, "#9aada5");
+      poly(
+        g,
+        [
+          [28, -7],
+          [46, 0],
+          [28, 7],
+        ],
+        "#b7c8bb",
+      );
+      box(g, 18, -5, 12, 10, "#274657", 4);
+      line(
+        g,
+        [
+          [21, -3],
+          [27, -3],
+        ],
+        "#9dd1cf",
+        1.5,
+      );
+      gun(-3, 0, 7, 20);
+    } else if (type === 3) {
+      // Brood: walking nursery with three protected crystal growth chambers.
+      for (const side of [-1, 1])
+        for (let i = 0; i < 3; i++) leg(-22 + i * 20, side, 32, i + side);
+      poly(
+        g,
+        [
+          [-36, -15],
+          [-23, -26],
+          [21, -23],
+          [33, 0],
+          [21, 23],
+          [-23, 26],
+          [-36, 15],
+        ],
+        "#455968",
+      );
+      plate(g, -28, -17, 54, 34, "#8a91a0");
+      for (const [x, y, s] of [
+        [-17, -10, 10],
+        [-17, 10, 10],
+        [5, 0, 15],
+      ]) {
+        disk(g, x, y, s + 3, "#354b58");
+        poly(
+          g,
+          [
+            [x - s * 0.8, y],
+            [x - s * 0.3, y - s],
+            [x + s * 0.5, y - s * 0.65],
+            [x + s * 0.85, y],
+            [x + s * 0.3, y + s],
+            [x - s * 0.55, y + s * 0.6],
+          ],
+          accent,
+        );
+        line(
+          g,
+          [
+            [x - s * 0.3, y - s],
+            [x, y],
+            [x + s * 0.3, y + s],
+          ],
+          "#eee4e9",
+          1.2,
+        );
+        poly(
+          g,
+          [
+            [x - s * 0.3, y - s],
+            [x + s * 0.5, y - s * 0.65],
+            [x, y],
+          ],
+          "#e0d7e0",
+        );
+      }
+      gun(23, 0, 6, 15, "#c5b7cf");
+    } else if (type === 5) {
+      // Sentinel: stable four-legged cryogenic platform; crystals attach to the armor.
+      for (const side of [-1, 1])
+        for (const x of [-22, 20]) leg(x, side, 31, x * 0.1 + side);
+      poly(
+        g,
+        [
+          [-29, -13],
+          [-14, -25],
+          [19, -22],
+          [31, 0],
+          [19, 22],
+          [-14, 25],
+          [-29, 13],
+        ],
+        "#6f8e9a",
+      );
+      plate(g, -23, -15, 46, 30, "#a5bfc0");
+      for (const side of [-1, 1])
+        for (const x of [-17, 1, 17]) {
+          poly(
+            g,
+            [
+              [x - 6, side * 13],
+              [x - 2, side * 27],
+              [x + 5, side * 23],
+              [x + 7, side * 13],
+            ],
+            "#b1d5d7",
+          );
+          line(
+            g,
+            [
+              [x - 2, side * 27],
+              [x + 1, side * 17],
+            ],
+            "#e5f3e8",
+            1.4,
+          );
+        }
+      disk(g, -11, 0, 8, "#264857");
+      disk(g, -11, 0, 4 + Math.sin(time * 2) * 0.5, "#a9e3dc");
+      gun(9, 0, 9, 27, "#c2d5cb");
+    } else if (type === 6) {
+      // Leviathan: connected armored segments with a jointed shovel jaw.
+      for (let i = 4; i >= 0; i--) {
+        const x = -i * 16,
+          y = Math.sin(time * 2.2 - i * 0.7) * 1.6,
+          w = 26 - i * 2;
+        if (i) box(g, x + 9, y - 5, 12, 10, "#263d46", 3);
+        for (const side of [-1, 1]) {
+          const sweep = Math.sin(e.progress * 0.08 + i) * 2;
+          line(
+            g,
+            [
+              [x, y + side * w * 0.4],
+              [x - 5 + sweep, y + side * w * 0.75],
+            ],
+            "#6b786a",
+            4,
+          );
+          box(g, x - 8 + sweep, y + side * w * 0.75 - 2, 8, 4, "#c2b58d", 1);
+        }
+        plate(g, x - 11, y - w * 0.5, 25, w, i ? "#a59676" : accent);
+        line(
+          g,
+          [
+            [x - 7, y - w * 0.5 + 3],
+            [x + 8, y - w * 0.5 + 3],
+          ],
+          "#d3c8a7",
+          1,
+        );
+      }
+      const jaw =
+        2 + Math.sin(time * 2) * 1 + (e.skillWarnUntil > time ? 3 : 0);
+      for (const side of [-1, 1])
+        poly(
+          g,
+          [
+            [11, side * 4],
+            [34, side * (9 + jaw)],
+            [29, side * 2],
+          ],
+          "#b8b6a0",
+        );
+      box(g, 11, -3, 12, 6, "#344d56", 2);
+      disk(g, 11, -7, 2, "#e5c88b");
+      disk(g, 11, 7, 2, "#e5c88b");
+    } else if (type === 7) {
+      // Regent: furnace carrier with anchored heat exchangers and one forward nozzle.
+      tracks(g, 56, 25, e.progress);
+      plate(g, -29, -21, 58, 42, "#817264");
+      for (const side of [-1, 1]) {
+        plate(g, -26, side * 15 - 5, 44, 10, "#ad9074");
+        for (let x = -20; x < 16; x += 7)
+          box(g, x, side * 15 - 3, 3, 6, "#3d4b4c", 1);
+        engine(-30, side * 13, true);
+      }
+      plate(g, -17, -14, 31, 28, "#495b5b");
+      box(g, -12, -10, 18, 20, "#352e2b", 3);
+      const glow = 0.65 + Math.sin(time * 6) * 0.12;
+      g.save();
+      g.globalAlpha *= glow;
+      box(g, -10, -8, 14, 16, "#e6a570", 2);
+      g.restore();
+      for (let y = -7; y <= 7; y += 5) box(g, -13, y, 20, 2, "#647168", 1);
+      gun(14, 0, 10, 28, "#bda58a");
+    } else {
+      const heavy = type === 1 || type === 4;
+      tracks(g, heavy ? 62 : 54, heavy ? 25 : 21, e.progress);
+      plate(
+        g,
+        heavy ? -32 : -27,
+        heavy ? -21 : -18,
+        heavy ? 64 : 54,
+        heavy ? 42 : 36,
+        type === 1 ? "#9b8068" : accent,
+      );
+      for (const side of [-1, 1]) {
+        plate(g, -26, side * (heavy ? 18 : 15) - 4, 45, 8, "#89998a");
+        engine(-29, side * 12, type === 1);
+      }
+      plate(g, -21, -13, 40, 26, "#546f73");
+      if (type === 4) {
+        // Bastion's forward shield is physically braced to its chassis.
+        line(
+          g,
+          [
+            [15, -13],
+            [29, -23],
+          ],
+          "#607b7b",
+          5,
+        );
+        line(
+          g,
+          [
+            [15, 13],
+            [29, 23],
+          ],
+          "#607b7b",
+          5,
+        );
+        plate(g, 27, -28, 10, 56, "#b6ae8e");
+        for (const side of [-1, 1]) gun(1, side * 15, 6, 23);
+        box(g, -17, -7, 13, 14, "#344d54", 3);
+      } else if (type === 1) {
+        for (const side of [-1, 1])
+          plate(g, -11, side * 16 - 5, 25, 10, "#a99a80");
+        gun(5, 0, 14, 38, "#b4a184");
+        line(
+          g,
+          [
+            [-22, -8],
+            [-18, 0],
+            [-22, 8],
+          ],
+          "#dbc49a",
+          2,
+        );
+      } else {
+        gun(4, 0, 11, 31);
+        box(g, -23, -11, 12, 22, "#7d9691", 2);
+        disk(g, -17, 0, 7, "#2c4854");
+        line(
+          g,
+          [
+            [-22, 0],
+            [-12, 0],
+          ],
+          "#c2d0b6",
+          2,
+        );
+        line(
+          g,
+          [
+            [-17, 0],
+            [-17 + Math.cos(time * 0.8) * 5, Math.sin(time * 0.8) * 5],
+          ],
+          "#acc6c1",
+          1.3,
+        );
+        box(g, -20, 13, 15, 4, "#d4be86", 1);
+      }
+    }
+    g.restore();
+  }
+  function bossDetail(g, e, heading, time) {
+    if (e.phase !== 2) return;
+    g.save();
+    g.rotate(heading);
+    const c = e.bossType === 5 ? "#c8edf0" : "#e7b590";
+    for (const side of [-1, 1])
+      line(
+        g,
+        [
+          [-22, side * 8],
+          [-18, side * 5],
+          [-13, side * 7],
+        ],
+        c,
+        1.2,
       );
     g.restore();
   }
-  root.GridEnemyArt = { body, bossDetail };
+  root.GridEnemyArt = { body, boss, bossDetail };
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -26602,12 +27610,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           animated =
             t.mimic ||
             t.kind === "ember-kiln" ||
-            t.kind === "tesla" ||
+            ["tesla", "freezer", "flame", "prism", "drone"].includes(t.kind) ||
             (t.kind === "scout" && t.barrelAngles?.length > 1) ||
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
             ["reaper", "driller", "boxer", "hydra"].includes(t.kind) ||
+            root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
             root.GridWorkshop.ids.includes(t.kind) ||
@@ -26637,7 +27646,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           const canvas = document.createElement("canvas");
           const extent = t.mimic
             ? 128
-            : root.GridOddworks.ids.includes(t.kind) ||
+            : root.GridFunTowers.ids.includes(t.kind) ||
+                root.GridOddworks.ids.includes(t.kind) ||
                 root.GridCollection.ids.includes(t.kind) ||
                 root.GridRelics.ids.includes(t.kind) ||
                 root.GridWorkshop.ids.includes(t.kind)
@@ -26893,87 +27903,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         }
         if (e.kind === "boss") {
           if (e.burrowUntil > t) g.globalAlpha = 0.3;
-          if (e.bossType === 1) {
-            sprite(g, "tdBase", 0, 0, 62, 77, heading);
-            sprite(g, "tdCannon", 0, 0, 72, 72, aim + Math.PI / 2);
-            for (const sign of [-1, 1]) {
-              g.save();
-              g.rotate(heading);
-              g.fillStyle = "#435d62";
-              round(g, -27, sign * 27 - 7, 54, 14, 4);
-              g.fill();
-              g.restore();
-            }
-          } else if (e.bossType === 2) {
-            sprite(g, "tdJet", 0, 0, 94, 94, heading);
-            for (const sign of [-1, 1])
-              sprite(g, "tdTesla", sign * 27, 0, 27, 27, t * 0.5);
-          } else if (e.bossType === 3) {
-            sprite(g, "tdHex", 0, 0, 74);
-            for (let i = 0; i < 3; i++) {
-              const a = (i * TAU) / 3 + t * 0.18;
-              sprite(g, "gem", Math.cos(a) * 19, Math.sin(a) * 19, 34);
-            }
-          } else if (e.bossType === 4) {
-            sprite(g, "tdBase", 0, 0, 94, 80, heading);
-            sprite(g, "tdArmor", 0, 0, 70, 70, heading);
-            for (const side of [-1, 1]) {
-              sprite(g, "tdSquare", side * 33, 0, 30);
-              sprite(g, "tdCannon", side * 31, -4, 35, 35, aim + Math.PI / 2);
-            }
-            g.strokeStyle = "#ced4b9";
-            g.lineWidth = 4;
-            g.beginPath();
-            g.arc(0, 0, 48, t * 0.2, t * 0.2 + Math.PI * 1.6);
-            g.stroke();
-          } else if (e.bossType === 5) {
-            sprite(g, "tdDiamond", 0, 0, 80);
-            for (let i = 0; i < 6; i++) {
-              const a = (i * TAU) / 6 + t * 0.15;
-              sprite(g, "gem", Math.cos(a) * 27, Math.sin(a) * 27, 25, 35, a);
-            }
-            sprite(g, "tdFreezer", 0, 0, 43);
-            g.strokeStyle = "#a8dfe8";
-            g.lineWidth = 2;
-            g.beginPath();
-            g.arc(0, 0, 43, 0, TAU);
-            g.stroke();
-          } else if (e.bossType === 6) {
-            g.save();
-            g.rotate(heading);
-            for (let i = 3; i >= 0; i--) {
-              sprite(g, "tdHex", -i * 20, Math.sin(t * 2 + i) * 4, 40 - i * 3);
-              sprite(
-                g,
-                "tdArmor",
-                -i * 20,
-                Math.sin(t * 2 + i) * 4,
-                32 - i * 2,
-              );
-            }
-            sprite(g, "tdCannon", 12, 0, 44, 44, aim - heading + Math.PI / 2);
-            g.restore();
-          } else if (e.bossType === 7) {
-            sprite(g, "tdDiamond", 0, 0, 78);
-            for (let i = 0; i < 4; i++) {
-              const a = (i * TAU) / 4 + t * 0.3;
-              sprite(
-                g,
-                "tdFlame",
-                Math.cos(a) * 27,
-                Math.sin(a) * 27,
-                34,
-                34,
-                a + Math.PI / 2,
-              );
-            }
-            sprite(g, "tdMortar", 0, 0, 42);
-            sprite(g, "tdFire", 0, -5, 27, 38);
-          } else {
-            sprite(g, "tdArmor", 0, 0, 86, 86, heading);
-            sprite(g, "tdMortar", 0, 0, 66, 66, aim + Math.PI / 2);
-            sprite(g, "tdTesla", 0, 0, 35, 35, t * 0.6);
-          }
+          root.GridEnemyArt.boss(g, e, heading, aim, t, low);
           g.globalAlpha = 1;
           if (t - (e.lastShotAt ?? -10) < 0.13) {
             g.save();
@@ -26989,18 +27919,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.restore();
           }
           const bossColor = BOSSES[e.bossType]?.color || "#e9c389";
-          g.strokeStyle = bossColor + "aa";
-          g.lineWidth = 2.5;
-          g.beginPath();
-          g.arc(0, 0, 43, 0, TAU);
-          g.stroke();
-          if (e.phase === 2) {
-            g.fillStyle = bossColor;
-            for (let i = 0; i < 4; i++) {
-              const a = t * 0.6 + (i * TAU) / 4;
-              g.fillRect(Math.cos(a) * 45 - 2, Math.sin(a) * 45 - 2, 4, 4);
-            }
-          }
           if (e.burrowUntil > t) {
             g.strokeStyle = "#d6bd8d88";
             g.lineWidth = 3;
@@ -27889,9 +28807,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             g.textAlign = "center";
             g.textBaseline = "middle";
             g.fillText(
-              { hearts: "♥", clubs: "♣", diamonds: "♦", spades: "♠" }[
-                s.suit
-              ],
+              { hearts: "♥", clubs: "♣", diamonds: "♦", spades: "♠" }[s.suit],
               0,
               0,
             );
@@ -28596,6 +29512,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
+          root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
           root.GridRelicArt.draw(g, game, low);
@@ -28720,7 +29637,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         roads: new Set(cells.map((p) => p.c + "," + p.r)),
         paths: [{ cells, total: C * 16 }],
         start: { c: 5, r: 1 },
-        highGround: new Set(Array.from({ length: 17 }, (_, c) => c + ",1")),
+        highGround: new Set(
+          core.HIGH_TOWERS.has(this.kind)
+            ? Array.from({ length: 17 }, (_, c) => c + ",1")
+            : [],
+        ),
       };
       g._previewUnlimitedAbilities = true;
       g.cash = 1e8;
@@ -29552,7 +30473,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   $("base-inspector").after(p2Base);
   $("base-inspector").dataset.player = "0";
   p2Base.dataset.player = "1";
-  let loreOpen = false;
   let draftSignature = "",
     armoryWasPaused = false;
   let prefs = {};
@@ -29862,7 +30782,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         ...randomBattlefield(
           (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0,
         ),
-        speed: [1, 2, 3].includes(prefs.speed) ? prefs.speed : 1,
+        speed:
+          Number.isInteger(prefs.speed) && prefs.speed >= 1 && prefs.speed <= 20
+            ? prefs.speed
+            : 1,
         mode: gameMode,
         shared: $("shared-cash").checked,
         difficulty: $("difficulty").value,
@@ -30748,7 +31671,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       head.append(icon, copy);
       desc.textContent =
         d.desc +
-        (root.GridDefense.HIGH_TOWERS.has(d.id) ? " HIGH GROUND ONLY." : "");
+        (root.GridDefense.HIGH_TOWERS.has(d.id)
+          ? " HIGH GROUND ONLY."
+          : d.id === "mimic"
+            ? " MATCHES ITS SOURCE'S TERRAIN."
+            : " LOW GROUND ONLY.");
       ability.textContent = d.passiveText
         ? d.passiveText
         : d.id === "mirror"
@@ -31090,15 +32017,40 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     saveRun();
   }
   for (const id of [0, 1]) $("redraw-" + id).onclick = () => redrawDraft(id);
+  let speedSaveTimer;
   function setSpeed(value) {
-    if (!game || !game.setSpeed(value)) return;
+    if (!game || game.speed === value || !game.setSpeed(value)) return;
     prefs.speed = value;
     savePrefs();
-    saveRun();
+    clearTimeout(speedSaveTimer);
+    speedSaveTimer = setTimeout(saveRun, 250);
     ui();
   }
   for (const button of $("speed-controls").querySelectorAll("button"))
     button.onclick = () => setSpeed(+button.dataset.speed);
+  $("speed-range").oninput = () => setSpeed(+$("speed-range").value);
+  $("speed-range").addEventListener("keydown", (e) => {
+    if (
+      [
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+      ].includes(e.code)
+    )
+      e.stopPropagation();
+  });
+  $("speed-controls").addEventListener(
+    "wheel",
+    (e) => {
+      if (!inGame || !game || !e.deltaY) return;
+      e.preventDefault();
+      setSpeed(clamp(game.speed + (e.deltaY < 0 ? 1 : -1), 1, 20));
+    },
+    { passive: false },
+  );
   function toggleAutoWaves() {
     if (!inGame || !game) return;
     game.auto = !game.auto;
@@ -31141,10 +32093,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         priority: "NumpadDecimal",
       },
     ];
-  $("field-notes-toggle").onclick = () => {
-    loreOpen = !loreOpen;
-    ui();
-  };
   function armoryKeyboard(e) {
     if (towerPreview?.game.railOrderFor(0)) {
       const g = towerPreview.game;
@@ -31433,6 +32381,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       inGame &&
       game.randomized &&
       game.phase === "build" &&
+      game.wave === 0 &&
       ["KeyC", "ControlRight"].includes(e.code)
     ) {
       e.preventDefault();
@@ -31532,14 +32481,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return;
       }
     }
-    if (e.code === "KeyL") {
-      e.preventDefault();
-      if (!e.repeat) {
-        loreOpen = !loreOpen;
-        ui();
-      }
-      return;
-    }
     const known =
       e.code === "Tab" ||
       e.code === "Space" ||
@@ -31568,7 +32509,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       return;
     }
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
-      setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 3));
+      setSpeed(clamp(game.speed + (e.code === "BracketRight" ? 1 : -1), 1, 20));
       return;
     }
     if (e.code === "KeyO") {
@@ -31950,8 +32891,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           ? "Relay Mirror"
           : d.name;
       $("inspect-kind").textContent =
-        (root.GridDefense.HIGH_TOWERS.has(d.id) ? "HIGH GROUND · " : "") +
-        d.tag;
+        (root.GridDefense.HIGH_TOWERS.has(d.id)
+          ? "HIGH GROUND · "
+          : d.id === "mimic"
+            ? "SOURCE TERRAIN · "
+            : "LOW GROUND · ") + d.tag;
       $("inspect-kind").title = $("inspect-kind").textContent;
       $("inspect-name").title = $("inspect-name").textContent;
       towerIcon(
@@ -32188,11 +33132,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       buildHotbars();
       inspectKey = "";
     }
-    $("draft-controls").hidden = !game.randomized || game.phase !== "build";
+    const canRedraw =
+      game.randomized && game.phase === "build" && game.wave === 0;
+    $("draft-controls").hidden = !canRedraw;
     for (const id of [0, 1]) {
       const b = $("redraw-" + id);
       b.hidden = id >= game.count;
-      b.disabled = !!game.draftRolls[id];
+      b.disabled = !canRedraw || !!game.draftRolls[id];
       b.textContent =
         (id ? "RCTRL" : "C") +
         " · P" +
@@ -32346,10 +33292,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             (game.arena.paths[b.lane].total - b.progress),
         ),
       b = bosses[0] || game.enemies.find((e) => !e.dead && e.miniboss);
-    const notes = root.GridBiomes.faction(game.arena.theme);
-    $("field-notes").hidden = !loreOpen;
-    $("field-notes-title").textContent = notes.name.toUpperCase();
-    $("field-notes-body").textContent = notes.lore;
     $("boss-panel").hidden = !b;
     $("hud").classList.toggle("has-boss", !!b);
     $("boss-panel").dataset.rank = b?.kind === "boss" ? "boss" : "miniboss";
@@ -32405,6 +33347,12 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         String(+button.dataset.speed === game.speed),
       );
     }
+    $("speed-range").value = game.speed;
+    $("speed-value").textContent = game.speed + "×";
+    $("speed-range").setAttribute(
+      "aria-valuetext",
+      game.speed + " times normal speed",
+    );
     $("auto-wave-toggle").textContent =
       "O · AUTO WAVES " + (game.auto ? "ON" : "OFF");
     $("auto-wave-toggle").setAttribute("aria-pressed", String(game.auto));

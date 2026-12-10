@@ -24,8 +24,8 @@ function fixture() {
   g.nextSpawn = 1e8;
   return [g, t];
 }
-test("1x, 2x and 3x advance the same fixed-step simulation at the selected wall-clock rate", () => {
-  for (const speed of [1, 2, 3]) {
+test("1x through 20x advance the same fixed-step simulation at the selected wall-clock rate", () => {
+  for (const speed of [1, 2, 3, 5, 10, 20]) {
     const [g, t] = fixture();
     t.fireAt = 1e8;
     g.setSpeed(speed);
@@ -36,7 +36,8 @@ test("1x, 2x and 3x advance the same fixed-step simulation at the selected wall-
     assert.ok(Math.abs(e.progress - start - e.speed * 2 * speed) < 1e-5);
   }
   const [g] = fixture();
-  assert.equal(g.setSpeed(9), false);
+  for (const speed of [0, 21, -1, NaN, 1.5, "20"])
+    assert.equal(g.setSpeed(speed), false);
   assert.equal(g.speed, 1);
   g.advance(DT / 2);
   g.resetFrameClock();

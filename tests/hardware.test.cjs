@@ -43,6 +43,15 @@ test("active towers expose usable preview abilities; Sniper retains its automati
       p.game.fire(p.tower);
       p.game.time += 0.4;
     }
+    if (d.id === "beekeeper")
+      p.tower.hives = [
+        {
+          x: p.tower.x,
+          y: p.tower.y,
+          start: p.game.time,
+          pulseAt: p.game.time,
+        },
+      ];
     const result = p.useAbility();
     assert.equal(result.ok, d.activeAbility !== false, d.id);
     assert.equal(p.tower.abilityReady, p.game.time, d.id);

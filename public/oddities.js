@@ -166,6 +166,9 @@
       upgrades: names.map((name, i) => ({ name, note: notes[i] })),
     }),
   );
+  for (let i = definitions.length - 1; i >= 0; i--)
+    if (["paperwright", "mycelium"].includes(definitions[i].id))
+      definitions.splice(i, 1);
   const ids = definitions.map((d) => d.id);
   function install(Game, api) {
     const { dist } = api;

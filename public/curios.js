@@ -173,6 +173,9 @@
     cooldown: 30,
     ...d,
   }));
+  for (let i = definitions.length - 1; i >= 0; i--)
+    if (["pinball", "stitchwitch"].includes(definitions[i].id))
+      definitions.splice(i, 1);
   const ids = definitions.map((d) => d.id);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   function swingPose(t, time) {
@@ -189,7 +192,7 @@
     if (!s) return { ...rest, angle: restAngle, f: 0, striking: false };
     const f = clamp((time - s.start) / (s.end - s.start), 0, 1);
     const v = s.settle ? clamp((f - 0.18) / 0.6, 0, 1) : f;
-    const ease = v * v * (3 - 2 * v),
+    const ease = v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2,
       angle = s.angle + (ease - 0.5) * s.arc;
     const arc = {
       x: t.x + Math.cos(angle) * s.reach,
@@ -384,7 +387,7 @@
           start: this.time,
           end: this.time + (t.level >= 5 ? 1.05 : 1.3),
           angle,
-          arc: 2.6,
+          arc: 3.1,
           reach: clamp(dist(t, e), C, s.range),
           damage: s.damage * (1 + momentum * 0.7),
           full: false,
@@ -602,15 +605,19 @@
                 this.visibleTo(e, s) &&
                 !swing.hitIds.includes(e.id) &&
                 segmentDistance(e, { x: swing.px, y: swing.py }, at) <
-                  (t.level >= 5 ? 31 : 25)
+                  (t.level >= 5 ? 44 : 33)
               ) {
                 swing.hitIds.push(e.id);
                 swing.hitAt = this.time;
                 this.hit(e, swing.damage, t.owner, s.pierce, t);
-                if (!e.dead && !(e.wreckPushReady > this.time)) {
+                if (
+                  !e.dead &&
+                  t.level >= 4 &&
+                  !(e.wreckPushReady > this.time)
+                ) {
                   e.wreckPushLeft = Math.min(
                     e.progress,
-                    e.kind === "boss" ? 2 : e.miniboss ? 5 : 11,
+                    e.kind === "boss" ? 3 : e.miniboss ? 7 : 16,
                   );
                   e.wreckPushReady = this.time + 6;
                 }

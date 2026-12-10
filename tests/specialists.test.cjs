@@ -112,10 +112,10 @@ test("Boxer varies contact damage and misses out-of-range enemies; five-second f
   move(g, e, 5 * C);
   g.time = t.flurryAt;
   g.updateBoxer(t);
-  assert.equal(t.flurryLeft, 18);
+  assert.equal(t.flurryLeft, 44);
   g.fire(t);
   assert.ok(t.punchFlurry);
-  assert.equal(t.flurryLeft, 17);
+  assert.equal(t.flurryLeft, 43);
   assert.equal(g.shots.length, 0);
 });
 test("Tesla Discharge causes massive radial damage but is completely disabled for ten seconds, including preview", () => {
@@ -164,7 +164,7 @@ test("Mirror keeps the same live beam across kills, deals heavy damage and must 
   const hp = e.hp;
   tick(g, 1);
   assert.equal(e.hp, hp);
-  tick(g, 4);
+  tick(g, 8);
   assert.ok(e.hp < hp);
 });
 test("new aircraft/weapon states save exactly, and old Echo Forge defenses migrate to Tesla without corrupting profiles", () => {

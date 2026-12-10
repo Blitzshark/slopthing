@@ -68,7 +68,7 @@ test("Mirror pulses match Scout level 2-3 damage and reflected beams are much st
   g.fire(p.tower);
   const b = p.tower.mirrorBeam;
   assert.ok(b && b.nodes.length > 0);
-  assert.equal(b.damage, 30 * (1 + 0.35 * b.nodes.length));
+  assert.equal(b.damage, 30 * (1 + 0.6 * b.nodes.length));
   const m = g.towers.find((t) => t.id === b.nodes.at(-1)),
     e = g.enemies.find((e) => e.id === b.target);
   g.updateMirror(p.tower);

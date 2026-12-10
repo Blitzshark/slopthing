@@ -64,25 +64,27 @@
       ],
     },
   ];
-  const definitions = specs.map(({ names, notes, ...d }) => ({
-      ...d,
-      family: d.id,
-      variant: 0,
-      base: "tdPlate",
-      gun: "tdScout",
-      passive: false,
-      activeAbility: d.id === "rail-marshal",
-      passiveText: "PASSIVE · " + d.tag,
-      ability: d.id === "rail-marshal" ? "Tunnel Entrance" : d.tag,
-      abilityText:
-        d.id === "rail-marshal"
-          ? "Once per tower from level 4: choose a boundary wall and rotate a tunnel. A fast train leaves it every six seconds, damaging and ramming enemies backward."
-          : d.desc,
-      abilityLevel: d.id === "rail-marshal" ? 4 : 6,
-      abilityWave: d.id === "rail-marshal" ? 0 : 12,
-      cooldown: 40,
-      upgrades: names.map((name, i) => ({ name, note: notes[i] })),
-    })),
+  const definitions = specs
+      .map(({ names, notes, ...d }) => ({
+        ...d,
+        family: d.id,
+        variant: 0,
+        base: "tdPlate",
+        gun: "tdScout",
+        passive: false,
+        activeAbility: d.id === "rail-marshal",
+        passiveText: "PASSIVE · " + d.tag,
+        ability: d.id === "rail-marshal" ? "Tunnel Entrance" : d.tag,
+        abilityText:
+          d.id === "rail-marshal"
+            ? "Once per tower from level 4: choose a boundary wall and rotate a tunnel. A fast train leaves it every six seconds, damaging and ramming enemies backward."
+            : d.desc,
+        abilityLevel: d.id === "rail-marshal" ? 4 : 6,
+        abilityWave: d.id === "rail-marshal" ? 0 : 12,
+        cooldown: 40,
+        upgrades: names.map((name, i) => ({ name, note: notes[i] })),
+      }))
+      .filter((d) => d.id !== "pressure-chef"),
     ids = definitions.map((d) => d.id);
   function trainPose(q, time, index = 0) {
     const delay = q.stagger ?? 0.65,

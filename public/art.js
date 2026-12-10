@@ -1823,7 +1823,7 @@
         }
       }
       function enemy(e, game, alpha, low = false) {
-        if (e.electroUntil > game.time) return;
+        if (e.electroUntil > game.time || e.magnetLiftUntil > game.time) return;
         const d = ENEMIES[e.kind],
           x = e.px + (e.x - e.px) * alpha,
           y = e.py + (e.y - e.py) * alpha,
@@ -2682,13 +2682,30 @@
             const a = points[i],
               z = points[i + 1],
               hot = i > 0,
-              color = hot ? "#e8bc76" : "#a8edff",
-              width = hot ? 5 : 3;
+              strength = b.nodes.length,
+              color = hot
+                ? ["#a8edff", "#eac47e", "#f6ab60", "#ff8557", "#ff5749"][
+                    strength
+                  ]
+                : "#a8edff",
+              width = hot ? 3 + strength * 1.25 : 3;
+            const begin = b.segmentAt?.[i] ?? b.start,
+              end = b.segmentEnd?.[i] ?? b.hitAt;
+            if (game.time < begin) continue;
+            const fill = clamp(
+              (game.time - begin) / Math.max(0.01, end - begin),
+              0,
+              1,
+            );
+            const tip = {
+              x: a.x + (z.x - a.x) * fill,
+              y: a.y + (z.y - a.y) * fill,
+            };
             g.beginPath();
             g.moveTo(a.x, a.y);
-            g.lineTo(z.x, z.y);
+            g.lineTo(tip.x, tip.y);
             if (!low) {
-              g.strokeStyle = hot ? "#e8bc7618" : "#a7e8ff18";
+              g.strokeStyle = hot ? color + "30" : "#a7e8ff18";
               g.lineWidth = width * 3.5;
               g.stroke();
             }
@@ -2701,9 +2718,15 @@
             const f = (game.time * 1.8 - i * 0.17) % 1;
             g.fillStyle = "#fff8df";
             g.beginPath();
-            g.arc(a.x + (z.x - a.x) * f, a.y + (z.y - a.y) * f, 2.1, 0, TAU);
+            g.arc(
+              a.x + (tip.x - a.x) * f,
+              a.y + (tip.y - a.y) * f,
+              1.7 + strength * 0.3,
+              0,
+              TAU,
+            );
             g.fill();
-            if (i < points.length - 2) {
+            if (i < points.length - 2 && fill >= 1) {
               g.fillStyle = "#fff0ce";
               g.beginPath();
               g.arc(z.x, z.y, 3.5, 0, TAU);
@@ -3183,7 +3206,9 @@
           g.beginPath();
           g.ellipse(3, 6, p.form === "saw" ? 17 : 19, 8, 0, 0, TAU);
           g.fill();
-          if (p.form === "saw") {
+          if (p.necro) {
+            root.GridProgressionArt.skeleton(g, p, game.time);
+          } else if (p.form === "saw") {
             g.rotate(game.time * 14);
             g.fillStyle = "#c2c8b4";
             g.strokeStyle = "#364e50";
@@ -3553,6 +3578,7 @@
           root.GridHydraArt.draw(g, game, low);
           root.GridCurioArt.draw(g, game, low);
           root.GridOddityArt.draw(g, game, low);
+          root.GridProgressionArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);

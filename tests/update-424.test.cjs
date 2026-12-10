@@ -62,7 +62,7 @@ test("a Mirror network with a remote tail still visits every relay and damages e
   assert.ok(e.hp < hp);
   assert.equal(t.mirrorBeam, b);
   assert.equal(b.idle, false);
-  assert.equal(b.damage, g.stats(t).damage * (1 + 0.35 * 3));
+  assert.equal(b.damage, g.stats(t).damage * (1 + 0.6 * 3));
 });
 test("Mirror follows enemies from the tail back to the cannon without restarting all charged relays or losing heat", () => {
   const { g, t } = setup(),
@@ -90,7 +90,7 @@ test("Mirror follows enemies from the tail back to the cannon without restarting
   }
   assert.ok(e.hp < hp);
   assert.equal(b.start, start);
-  assert.equal(b.damage, g.stats(t).damage * (1 + 0.35 * 3));
+  assert.equal(b.damage, g.stats(t).damage * (1 + 0.6 * 3));
   const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.ok(r);
   assert.deepEqual(r.towers[0].mirrorBeam, b);
@@ -171,90 +171,12 @@ test("Mirror branch walks stay bounded and do not count returning through a rela
     const b = t.mirrorBeam;
     assert.ok(b);
     assert.ok(b.nodes.length <= 18);
-    const connected = new Set(g.towers.map((q) => q.id));
+    const connected = new Set([t.id, ...g.mirrorMembers(t).map((q) => q.id)]);
     for (const id of connected)
       if (id !== t.id) assert.ok(b.nodes.includes(id));
     assert.equal(
       b.damage,
-      g.stats(t).damage * (1 + 0.35 * (connected.size - 1)),
+      g.stats(t).damage * (1 + 0.6 * (connected.size - 1)),
     );
   }
-});
-test("Jackpot is max-level only, replaces Multiball with one giant shot, and pays once on contact", () => {
-  const { g, t } = setup("pinball", 5),
-    e = foe(g, 5 * C);
-  g.towerRandom = () => 0;
-  g.fireCurio(t);
-  for (const ball of t.balls || []) ball.fortuneAt = g.time;
-  t.fortunes = [];
-  assert.ok(t.balls.every((b) => !b.jackpot));
-  t.balls = [];
-  t.level = 6;
-  t.launches = 2;
-  const cash = g.balance(0);
-  g.fireCurio(t);
-  for (const ball of t.balls || []) ball.fortuneAt = g.time;
-  t.fortunes = [];
-  assert.equal(t.balls.length, 1);
-  const b = t.balls[0];
-  assert.equal(b.jackpot, true);
-  assert.equal(b.damage, g.stats(t).damage * 40);
-  assert.equal(g.balance(0), cash);
-  const hp = e.hp;
-  tickCurio(g, t, 1);
-  assert.ok(Math.abs(hp - e.hp - g.stats(t).damage * 40) < 1e-5);
-  const expected = (250 + g.wave * 15) * CASH_MULTIPLIER;
-  assert.equal(g.balance(0), cash + expected);
-  assert.equal(t.jackpotEffects.length, 1);
-  assert.equal(t.balls.length, 0);
-  tickCurio(g, t, 2);
-  assert.equal(g.balance(0), cash + expected);
-  assert.equal(t.jackpotEffects.length, 0);
-});
-test("Jackpot splash is local, uses detection, and cash is not granted when a launched ball never hits", () => {
-  const { g, t } = setup("pinball", 6),
-    e = foe(g, 5 * C),
-    near = foe(g, 5.3 * C),
-    far = foe(g, 15 * C),
-    hidden = foe(g, 5.2 * C);
-  hidden.hidden = true;
-  hidden.revealedUntil = 0;
-  // Hidden detection is present at max level, but underground enemies remain protected.
-  hidden.burrowUntil = 10;
-  g.towerRandom = () => 0;
-  g.fireCurio(t);
-  for (const ball of t.balls || []) ball.fortuneAt = g.time;
-  t.fortunes = [];
-  tickCurio(g, t, 1);
-  assert.ok(near.hp < near.maxHp);
-  assert.equal(far.hp, far.maxHp);
-  assert.equal(hidden.hp, hidden.maxHp);
-  const cash = g.balance(0);
-  g.fireCurio(t);
-  for (const ball of t.balls || []) ball.fortuneAt = g.time;
-  t.fortunes = [];
-  g.enemies = [];
-  tickCurio(g, t, 2);
-  assert.equal(g.balance(0), cash);
-});
-test("a giant 8-ball and its eventual payout resume exactly after saving mid-flight", () => {
-  const { g, t } = setup("pinball", 6);
-  foe(g, 5 * C);
-  g.towerRandom = () => 0;
-  g.fireCurio(t);
-  for (const ball of t.balls || []) ball.fortuneAt = g.time;
-  t.fortunes = [];
-  delete g.towerRandom;
-  tickCurio(g, t, 0.05);
-  const restored = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
-  assert.ok(restored);
-  const copy = restored.towers[0];
-  for (let i = 0; i < 120; i++) {
-    g.time += DT;
-    restored.time += DT;
-    g.updateCurio(t, DT);
-    restored.updateCurio(copy, DT);
-  }
-  assert.deepEqual(restored.serialize(), g.serialize());
-  assert.equal(copy.jackpots, 1);
 });

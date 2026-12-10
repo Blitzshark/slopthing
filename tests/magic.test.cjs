@@ -110,7 +110,7 @@ test("Rabbit ability unlocks at mastery, emerges from a thrown hat, tramples and
   assert.equal(p.useAbility().ok, false);
   p.setLevel(6);
   g._previewUnlimitedAbilities = false;
-  const boss = g.spawn("boss", 0, g.arena.paths[0].total - 20, false);
+  const boss = g.spawn("boss", 0, 6 * CELL, false);
   boss.hp = boss.maxHp = 1e7;
   boss.speed = 0;
   t.abilityReady = g.time;
@@ -126,7 +126,7 @@ test("Rabbit ability unlocks at mastery, emerges from a thrown hat, tramples and
   assert.ok(rabbit.speed < 0);
   const hp = boss.hp,
     progress = boss.progress;
-  g.updateDevices(DT);
+  for (let i = 0; i < 70; i++) g.updateDevices(DT);
   assert.ok(boss.hp < hp);
   assert.ok(boss.progress < progress);
   assert.ok(t.abilityReady > g.time);

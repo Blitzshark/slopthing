@@ -33,19 +33,52 @@
         );
       },
       mirrorMembers(t) {
-        return t.level >= 3 && !t.mimic
-          ? this.towers
-              .filter(
-                (m) =>
-                  m !== t &&
-                  m.kind === "mirror" &&
-                  m.owner === t.owner &&
-                  !m.mimic &&
-                  m.stunUntil <= this.time &&
-                  !(m.disabledUntil > this.time),
-              )
-              .slice(0, 4)
-          : [];
+        if (t.level < 3 || t.mimic) return [];
+        const available = this.towers
+            .filter(
+              (m) =>
+                m !== t &&
+                m.kind === "mirror" &&
+                m.owner === t.owner &&
+                !m.mimic &&
+                m.stunUntil <= this.time &&
+                !(m.disabledUntil > this.time),
+            )
+            .slice(0, 4),
+          connected = [],
+          frontier = [t];
+        while (frontier.length) {
+          const from = frontier.shift();
+          for (const m of available)
+            if (!connected.includes(m) && dist(from, m) <= api.CELL * 6) {
+              connected.push(m);
+              frontier.push(m);
+            }
+        }
+        return connected;
+      },
+      chargeMirror(t, beam) {
+        beam.start = this.time;
+        let at = this.time + 0.2,
+          previous = t;
+        beam.segmentAt = [];
+        beam.segmentEnd = [];
+        const points = [
+          ...beam.nodes.map((id) => this.towers.find((m) => m.id === id)),
+          this.enemies.find((e) => e.id === beam.target),
+        ].filter(Boolean);
+        for (let i = 0; i < points.length; i++) {
+          beam.segmentAt.push(at);
+          at +=
+            0.18 +
+            dist(previous, points[i]) / 900 +
+            (i < beam.nodes.length ? 0.22 : 0);
+          beam.segmentEnd.push(at);
+          previous = points[i];
+        }
+        beam.hitAt = at;
+        beam.pulseAt = at;
+        beam.until = at + 8;
       },
       mirrorNetwork(t) {
         return this.mirrorMembers(t)
@@ -111,12 +144,8 @@
         if (!route || route.nodes.join(",") === beam.nodes.join(",")) return;
         beam.nodes = route.nodes;
         beam.network = this.mirrorNetwork(t);
-        // Relinking a hot chain keeps it hot; only a genuinely new cold start winds up.
-        if (beam.hitAt > this.time)
-          beam.hitAt = Math.min(beam.hitAt, this.time + 0.18);
-        beam.segmentAt = Array(beam.nodes.length + 1).fill(
-          Math.min(beam.start, this.time - 0.2),
-        );
+        this.acquireMirrorTarget(t, beam);
+        this.chargeMirror(t, beam);
       },
       acquireMirrorTarget(t, beam, s = this.stats(t)) {
         const e = this.mirrorFindTarget(t, beam, s);
@@ -139,7 +168,10 @@
         for (let i = 0; i < nodes.length; i++) {
           const m = nodes[i];
           m.mirrorDriver = t.id;
-          m.mirrorLitUntil = this.time + 0.08;
+          m.mirrorLitUntil =
+            this.time >= (beam.segmentEnd?.[i] ?? beam.hitAt)
+              ? this.time + 0.08
+              : 0;
           m.angle = m.mirrorPanel
             ? normal(points[i], m, points[i + 2])
             : Math.atan2(points[i + 2].y - m.y, points[i + 2].x - m.x);
@@ -166,7 +198,7 @@
           t.fireAt = this.time + s.rate;
           return;
         }
-        const warmup = 0.12 + route.nodes.length * 0.08;
+        const warmup = 0.2;
         t.mirrorBeam = {
           nodes: route.nodes,
           target: e.id,
@@ -177,10 +209,11 @@
           hitAt: this.time + warmup,
           pulseAt: this.time + warmup,
           until: this.time + warmup + 8,
-          damage: s.damage * (1 + 0.35 * route.nodes.length),
+          damage: s.damage * (1 + 0.6 * route.nodes.length),
           network: this.mirrorNetwork(t),
           segmentAt: Array(route.nodes.length + 1).fill(this.time),
         };
+        this.chargeMirror(t, t.mirrorBeam);
         t.fireAt = this.time;
         this.orientMirrorChain(t, t.mirrorBeam, e);
       },
@@ -218,7 +251,7 @@
           return;
         }
         this.orientMirrorChain(t, beam, e);
-        beam.damage = s.damage * (1 + 0.35 * beam.nodes.length);
+        beam.damage = s.damage * (1 + 0.6 * beam.nodes.length);
         if (this.time >= beam.hitAt) {
           t.mirrorHeat = (t.mirrorHeat || 0) + dt;
           if (this.time + 1e-9 >= beam.pulseAt) {

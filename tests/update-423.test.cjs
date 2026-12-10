@@ -74,7 +74,7 @@ test("base Bubbleworks releases victims after 0.85 seconds while upgraded bubble
   }
 });
 test("Bell is cheaper and its Grand Peal winds up before stunning and slowing enemies", () => {
-  assert.equal(DEF["cathedral-bell"].price, 11000);
+  assert.equal(DEF["cathedral-bell"].price, 9900);
   assert.equal(DEF["cathedral-bell"].damage, 55);
   const { g, t } = setup("cathedral-bell", 5);
   assert.equal(g.abilityUnlocked(t), false);
@@ -147,25 +147,7 @@ test("Rook sweeps weak enemies off path but deals bounded damage to bosses; Quee
   tick(g, t, 0.1);
   assert.ok(boss.hp < hp);
 });
-test("Paper Cut deals bleeding after a physical hit, expires, and can resume from a save", () => {
-  const { g, t } = setup("paperwright"),
-    e = foe(g);
-  g.fireOddity(t);
-  tick(g, t, 0.7, "updateOddity");
-  assert.ok(t.paperCuts.length > 0);
-  assert.ok(e.paperCutUntil > g.time);
-  t.paperFlights = [];
-  const hp = e.hp;
-  tick(g, t, 0.5, "updateOddity");
-  assert.ok(e.hp < hp);
-  const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
-  assert.ok(r);
-  assert.deepEqual(r.towers[0].paperCuts, t.paperCuts);
-  tick(g, t, 4, "updateOddity");
-  const done = e.hp;
-  tick(g, t, 1, "updateOddity");
-  assert.equal(e.hp, done);
-});
+
 test("scrap orbits before launch and a high-speed plate pierces three collinear enemies without tunneling", () => {
   const { g, t } = setup("scrap-magnet"),
     e = foe(g);

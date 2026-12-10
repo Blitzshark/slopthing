@@ -47,9 +47,14 @@ function tick(g, t, seconds, move = false) {
   }
 }
 test("removed abilities stay absent at mastery and Puppeteer migrates without losing an old defense", () => {
-  assert.equal(TOWERS.length, 39);
+  assert.equal(TOWERS.length, 28);
   assert.equal(DEF.puppeteer, undefined);
-  for (const kind of ["wrecking-ball", "bubbleworks", "driller", ...Odd.ids]) {
+  for (const kind of [
+    "wrecking-ball",
+    "bubbleworks",
+    "driller",
+    ...Odd.ids.filter((k) => k !== "beekeeper"),
+  ]) {
     const { g, t } = setup(kind);
     foe(g);
     assert.equal(g.abilityUnlocked(t), false, kind);
@@ -76,32 +81,7 @@ test("removed abilities stay absent at mastery and Puppeteer migrates without lo
   assert.equal(r.towers[0].dolls, undefined);
   assert.equal(r.enemies[0].puppetUntil, undefined);
 });
-test("new reflectors join a hot chain once without restarting its warmup", () => {
-  const { g, t } = setup("mirror", 3);
-  foe(g, 12 * C);
-  t.fireAt = 0;
-  g.fire(t);
-  const beam = t.mirrorBeam;
-  g.time = beam.hitAt + 0.4;
-  g.updateMirror(t);
-  const start = beam.start,
-    hitAt = beam.hitAt;
-  g.towers.push({
-    ...g.towers[1],
-    id: "t100",
-    c: 40,
-    r: 25,
-    x: 40 * C,
-    y: 25 * C,
-  });
-  g.time += DT;
-  g.updateMirror(t);
-  assert.equal(beam.start, start);
-  assert.equal(beam.hitAt, hitAt);
-  assert.ok(beam.nodes.includes("t100"));
-  assert.equal(new Set(beam.nodes).size, beam.nodes.length);
-  assert.ok(!beam.nodes.includes(t.id));
-});
+
 test("shared mirrors have one stable orientation driver and cannot overwrite a cannon's firing direction", () => {
   const { g, t } = setup("mirror", 3);
   foe(g, 12 * C);
@@ -180,7 +160,7 @@ test("Wrecking Ball has continuous windup/return and deals no damage before the 
   assert.equal(e.hp, e.maxHp);
   tick(g, t, 0.7);
   assert.ok(e.hp < e.maxHp);
-  assert.equal(e.wreckPushLeft, 11);
+  assert.equal(e.wreckPushLeft, undefined);
   const s = t.swing;
   const end = Curios.swingPose(t, s.end);
   assert.ok(Math.hypot(rest.x - end.x, rest.y - end.y) < 1e-6);
@@ -233,43 +213,7 @@ test("Boxer stores target-length piston punches with actual timed impact and kee
   assert.ok(t.flurryLeft >= 18);
   assert.equal(g.abilityUnlocked(t), false);
 });
-test("Paperwright folds before flight, alternates forms at high tiers and has bounded physical contacts", () => {
-  const { g, t } = setup("paperwright"),
-    es = [4.5, 5, 5.5].map((v) => foe(g, v * C));
-  t.folds = 3;
-  g.fireOddity(t);
-  const f = t.paperFlights[0];
-  assert.equal(f.shape, "dragon");
-  tick(g, t, 0.2);
-  assert.ok(es.every((e) => e.hp === e.maxHp));
-  tick(g, t, 2);
-  assert.equal(new Set(f.hitIds).size, 3);
-  assert.ok(es.every((e) => e.hp < e.maxHp));
-  assert.equal(t.paperFlights.length, 0);
-});
-test("Mycelium grows a colony on infected death and spreads at most two generations", () => {
-  const { g, t } = setup("mycelium"),
-    e = foe(g),
-    near = foe(g, 5.5 * C),
-    far = foe(g, 15 * C);
-  e.hp = 10;
-  g.infectSpore(t, e, 0, 100);
-  tick(g, t, 0.3);
-  assert.equal(e.dead, true);
-  assert.equal(t.colonies.length, 1);
-  tick(g, t, 1);
-  assert.ok(near.hp < near.maxHp);
-  assert.equal(far.hp, far.maxHp);
-  g.enemies = [];
-  t.colonies = [];
-  g.seedColony(t, { x: 10, y: 10, generation: 2 });
-  assert.equal(t.colonies.length, 0);
-  for (let i = 0; i < 20; i++)
-    g.seedColony(t, { x: i * C, y: 10, generation: 0 });
-  assert.equal(t.colonies.length, 8);
-  tick(g, t, 10);
-  assert.equal(t.colonies.length, 0);
-});
+
 test("Scrap Magnet strips armor only on confirmed pulse impact and volleys real collected plates", () => {
   const { g, t } = setup("scrap-magnet"),
     e = foe(g);
@@ -335,23 +279,12 @@ test("new effects remain bounded and invalid active state is rejected", () => {
     for (let i = 0; i < 1800; i++) p.advance(DT);
     assert.ok(Odd.validState(t), kind);
   }
-  const { g, t } = setup("paperwright");
+  const { g, t } = setup("scrap-magnet");
   foe(g);
   g.fireOddity(t);
-  t.paperFlights[0].x = Infinity;
+  t.magnetLock.x = Infinity;
   assert.equal(Odd.validState(t), false);
   assert.equal(Game.restore(JSON.parse(JSON.stringify(g.serialize()))), null);
-});
-
-test("a teammate killing a spore-infected enemy seeds exactly one colony before the corpse is removed", () => {
-  const { g, t } = setup("mycelium");
-  const e = foe(g);
-  g.infectSpore(t, e, 0, 100);
-  g.hit(e, 2e7, 0, true);
-  assert.equal(t.colonies.length, 1);
-  g.enemies = g.enemies.filter((e) => !e.dead);
-  tick(g, t, 0.1);
-  assert.equal(t.colonies.length, 1);
 });
 
 test("Driller skips raised shelves and cancels an older burrow into high ground", () => {

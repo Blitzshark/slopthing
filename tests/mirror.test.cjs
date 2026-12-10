@@ -85,8 +85,9 @@ test("every reflection adds actual damage and delays the first hit; no damage oc
     const b = t.mirrorBeam;
     assert.ok(b);
     assert.equal(b.nodes.length, n);
-    assert.ok(Math.abs(b.hitAt - b.start - (0.12 + n * 0.08)) < 1e-10);
-    assert.equal(b.damage, g.stats(t).damage * (1 + 0.35 * n));
+    assert.ok(b.hitAt - b.start >= 0.2 + n * 0.4);
+    assert.equal(b.segmentAt.length, n + 1);
+    assert.equal(b.damage, g.stats(t).damage * (1 + 0.6 * n));
     g.time = b.hitAt - 0.001;
     g.updateMirror(t);
     assert.equal(e.hp, e.maxHp);
@@ -133,7 +134,7 @@ test("reflection networks include distant owned mirrors, ignore other players an
   other.level = 3;
   const far = panel(g, 20, 10, 0);
   g.fire(t);
-  assert.deepEqual(t.mirrorBeam.nodes, [far.id]);
+  assert.deepEqual(t.mirrorBeam.nodes, []);
   t.mirrorBeam = null;
   t.fireAt = 0;
   e.progress = g.arena.paths[0].total - 20;

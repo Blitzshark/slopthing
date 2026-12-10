@@ -35,75 +35,7 @@ function tick(g, t, seconds, enemies = false) {
     g.updateCurio(t, DT);
   }
 }
-test("Pinball contacts are physical, accelerate and grow damage, never hit the same enemy twice and expire", () => {
-  const { g, t } = fixture("pinball", 1),
-    es = [4.5, 5, 5.5].map((p) => foe(g, p * C));
-  const far = foe(g, 15 * C);
-  g.fireCurio(t);
-  const b = t.balls[0];
-  assert.ok(es.every((e) => e.hp === e.maxHp));
-  tick(g, t, 2.5);
-  const damages = es.map((e) => e.maxHp - e.hp).sort((a, b) => a - b);
-  assert.ok(damages.every((n) => n > 0));
-  assert.ok(Math.abs(damages[1] / damages[0] - 1.25) < 1e-5);
-  assert.ok(Math.abs(damages[2] / damages[1] - 1.25) < 1e-5);
-  assert.equal(new Set(b.hitIds).size, 3);
-  assert.ok(b.speed > 280);
-  assert.equal(far.hp, far.maxHp);
-  assert.ok(b.trail.length <= 8);
-  tick(g, t, 6);
-  assert.equal(t.balls.length, 0);
-  assert.equal(g.shots.length, 0);
-});
-test("Pinball Multiball is an automatic tier unlock and can be copied by Mimic", () => {
-  const { g, t } = fixture("pinball", 3);
-  foe(g);
-  t.launches = 3;
-  g.fireCurio(t);
-  assert.equal(t.balls.length, 3);
-  assert.equal(g.abilityUnlocked(t), false);
-  t.level = 6;
-  g.towerRandom = () => 0.9; // Exercise regular multiball separately from Jackpot.
-  t.launches = 2;
-  t.balls = [];
-  g.fireCurio(t);
-  assert.equal(t.balls.length, 3);
-  assert.ok(t.balls.every((b) => b.maxHits === 7));
-});
-test("Stitchwitch threads arm after the needle arrives, hit each crossing only once, and expire", () => {
-  const { g, t } = fixture("stitchwitch", 1),
-    e = foe(g);
-  g.fireCurio(t);
-  const q = t.stitches[0];
-  e.progress = q.progress;
-  Object.assign(e, position(g.arena, 0, e.progress));
-  g.updateCurio(t, DT);
-  assert.equal(e.hp, e.maxHp);
-  tick(g, t, 0.4);
-  assert.ok(e.hp < e.maxHp);
-  const hp = e.hp;
-  tick(g, t, 1);
-  assert.equal(e.hp, hp);
-  assert.equal(q.hitIds.length, 1);
-  assert.ok(e.slowUntil > 0);
-  tick(g, t, 7);
-  assert.equal(t.stitches.length, 0);
-});
-test("Seam Ripper needs laid threads and respects a two-hit cap across overlapping seams", () => {
-  const { g, t } = fixture("stitchwitch", 5),
-    e = foe(g);
-  assert.equal(g.ability(0, t).ok, false);
-  g.fireCurio(t);
-  const q = t.stitches[0];
-  g.time = q.ready + 0.01;
-  t.stitches = Array.from({ length: 6 }, () => ({ ...q, hitIds: [] }));
-  const before = e.hp;
-  assert.ok(g.ability(0, t).ok);
-  assert.ok(Math.abs(before - e.hp - g.stats(t).damage * 7) < 1e-6);
-  assert.equal(t.stitches.length, 0);
-  assert.equal(t.ripped.length, 6);
-  assert.equal(g.ability(0, t).ok, false);
-});
+
 test("Bubbleworks lifts an enemy, drifts it backward, pops with splash and cannot chain-lift it forever", () => {
   const { g, t } = fixture("bubbleworks", 3),
     e = foe(g, 5 * C),
@@ -181,10 +113,10 @@ test("corrupt saved effect arrays are rejected and live state is bounded in sust
     for (let i = 0; i < 2400; i++) p.advance(DT);
     assert.ok(Curios.validState(t), kind);
   }
-  const { g, t } = fixture("stitchwitch");
+  const { g, t } = fixture("wrecking-ball");
   foe(g);
   g.fireCurio(t);
-  t.stitches[0].x = Infinity;
+  t.swing.damage = Infinity;
   assert.equal(Curios.validState(t), false);
   assert.equal(Game.restore(JSON.parse(JSON.stringify(g.serialize()))), null);
 });

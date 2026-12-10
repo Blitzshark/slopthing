@@ -245,6 +245,8 @@ test("all tower abilities require late upgrades and waves, have effects and resp
       shots: g.shots.length,
       fields: g.fields.length,
     };
+    if (def.id === "beekeeper")
+      t.hives = [{ x: t.x, y: t.y, start: g.time, pulseAt: g.time }];
     const result = g.ability(0, t);
     assert.equal(result.ok, true, def.id);
     if (def.id === "drone") {

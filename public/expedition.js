@@ -101,9 +101,11 @@
         );
         return { ok: true };
       },
-      refreshBaseOffers() {
-        if (this.baseOffers.length) return;
-        const random = rng(this.seed ^ 64187),
+      refreshBaseOffers(force = false) {
+        if (this.baseOffers.length && !force) return;
+        const random = rng(
+            this.seed ^ 64187 ^ Math.imul(Math.floor(this.wave / 5), 73519),
+          ),
           choices = Object.keys(upgrades).filter((k) => !this.baseUpgrades[k]);
         this.baseOffers = [];
         while (choices.length && this.baseOffers.length < 2) {

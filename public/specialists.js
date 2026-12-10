@@ -341,10 +341,11 @@
         t.boxerStrike = {
           target: e.id,
           at: this.time + (flurry ? 0.045 : 0.085),
-          damage: damage * (flurry ? 0.18 : 1),
+          damage: damage * (flurry ? 0.22 : 1),
+          flurry,
         };
         if (flurry) t.flurryLeft--;
-        t.fireAt = this.time + (flurry ? 0.11 : s.rate);
+        t.fireAt = this.time + (flurry ? 0.045 : s.rate);
         this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       },
       updateBoxer(t) {
@@ -362,7 +363,10 @@
                 this.visibleTo(e, s) &&
                 dist(e, t) < s.range * 1.08,
             );
-          if (e) {
+          if (b.flurry) {
+            for (const q of this.targets(t, s))
+              this.hit(q, b.damage, t.owner, s.pierce, t);
+          } else if (e) {
             this.hit(e, b.damage, t.owner, s.pierce, t);
             t.punchImpact = { x: e.x, y: e.y, time: this.time };
           }
@@ -371,8 +375,8 @@
         t.flurryAt ??= this.time + 5;
         if (this.time >= t.flurryAt && this.targets(t, s).length) {
           t.flurryAt = this.time + 5;
-          t.flurryLeft = t.level >= 5 ? 22 : 18;
-          t.flurryUntil = this.time + (t.level >= 5 ? 2.42 : 1.98);
+          t.flurryLeft = t.level >= 5 ? 52 : 44;
+          t.flurryUntil = this.time + (t.level >= 5 ? 2.34 : 1.98);
           t.flurryStarted = this.time;
           t.fireAt = Math.min(t.fireAt, this.time);
         }

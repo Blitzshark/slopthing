@@ -158,6 +158,9 @@
       ],
     },
   ];
+  for (let i = definitions.length - 1; i >= 0; i--)
+    if (["sandcastle", "paint-mixer"].includes(definitions[i].id))
+      definitions.splice(i, 1);
   const ids = definitions.map((d) => d.id);
   function segment(p, a, b) {
     let dx = b.x - a.x,

@@ -58,6 +58,7 @@
     p.coins = Number.isFinite(old.coins)
       ? Math.max(0, Math.floor(old.coins))
       : 250;
+    p.necromancer = !!old.necromancer;
     p.unlocked = [
       ...new Set(
         [
@@ -360,6 +361,7 @@
         difficulty: $("difficulty").value,
         auto: $("auto-waves").checked,
         randomized: true,
+        evolutions: prefs.profiles.map((p) => !!p.necromancer),
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
     inGame = true;
@@ -590,9 +592,10 @@
       t = p.tower,
       d = DEF[p.kind],
       s = p.stats;
-    $("preview-name").textContent = d.name;
-    $("preview-tier").textContent =
-      "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
+    $("preview-name").textContent = t.necromancer ? "Necromancer" : d.name;
+    $("preview-tier").textContent = t.necromancer
+      ? "ULTRA EVOLUTION · MAX LEVEL"
+      : "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
     const income = g.income(t),
       helper = g.towers.find((q) => q !== t),
       values = income
@@ -623,8 +626,11 @@
         return span;
       }),
     );
-    $("preview-mechanic").textContent =
-      p.level === 1 ? d.desc : g.upgradeNote({ ...t, level: p.level - 1 });
+    $("preview-mechanic").textContent = t.necromancer
+      ? "Soul bolts, armor penetration and a capped local undead army. Army of the Dead summons reinforcements and blasts nearby enemies."
+      : p.level === 1
+        ? d.desc
+        : g.upgradeNote({ ...t, level: p.level - 1 });
     $("preview-down").disabled = p.level === 1;
     $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
@@ -634,7 +640,7 @@
         ? "Copies the adjacent Scout at its current tier. Dissolves after 30 combat seconds; preview repeats."
         : p.kind === "mirror"
           ? p.level >= 3
-            ? "A steady beam links up to five mirrors per player. Each relay adds 35% base damage."
+            ? "A steady beam links up to five mirrors per player. Each relay adds 60% base damage."
             : "Upgrade to Long Exposure for a slowing beam; Reflect unlocks at stage 3."
           : p.kind === "warden" && p.game.airstrikeFor(0)
             ? "MISSILE CAMERA · WASD / arrows · E / Enter boost · F strike."
@@ -677,7 +683,7 @@
               Math.max(0, 8 - (t.mirrorHeat || 0)).toFixed(1) +
               "s until overheat."
             : t.level >= 2
-              ? "Laser pauses without targets. Eight seconds of firing, then four seconds of cooling."
+              ? "Light charges through each mirror in order. More mirrors add damage, reach and charge time; eight seconds of firing, then four of cooling."
               : "Upgrade for a sustained laser; Reflect links the spaced mirrors.";
     }
     if (root.GridCurios.ids.includes(t.kind)) {
@@ -711,7 +717,9 @@
             : t.kind === "beekeeper"
               ? "NECTAR · " +
                 (t.nectar || 0) +
-                " / 5 · Returning bees fuel a royal swarm."
+                " / 5 · HIVES " +
+                (t.hives?.length || 0) +
+                "/4 · Max level F summons Queen Bee and consumes the hives."
               : "SCRAP · " +
                 (t.scrapCharge || 0) +
                 " / 3 · Orbiting plates launch a piercing volley.";
@@ -781,6 +789,15 @@
           : "DRONES ON MISSION / REARMING";
       return;
     }
+    if (t.kind === "photocopier")
+      $("preview-note").textContent =
+        "INK " +
+        (t.ink ?? g.inkCapacity(t)) +
+        "/" +
+        g.inkCapacity(t) +
+        (t.inkRefillUntil > g.time
+          ? " · REFILLING " + (t.inkRefillUntil - g.time).toFixed(1) + "s"
+          : " · Empty cartridges refill automatically in three seconds.");
     const cooling =
       t.disabledUntil > g.time ||
       t.hydraDigestUntil > g.time ||
@@ -803,7 +820,9 @@
         "s"
       : g.airstrikeFor(0)
         ? "F · STRIKE · E BOOST"
-        : "F · " + d.ability.toUpperCase() + " · NO COOLDOWN";
+        : "F · " +
+          (t.necromancer ? "ARMY OF THE DEAD" : d.ability.toUpperCase()) +
+          " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
     if (previewPaused || DEF[towerPreview.kind].activeAbility === false) return;
@@ -1121,6 +1140,7 @@
     armory();
   };
   function armory() {
+    evolutionShop();
     const p = prefs.profiles[armoryPlayer],
       key =
         armoryFocus +
@@ -1296,6 +1316,54 @@
       armoryKey = "";
       armory();
     });
+  function evolutionShop() {
+    for (const id of [0, 1]) {
+      const b = $("equip-necro-" + id),
+        equipped = !!prefs.profiles[id].necromancer;
+      b.textContent =
+        (id ? "N" : "M") +
+        " · P" +
+        (id + 1) +
+        (equipped ? " EQUIPPED" : " EQUIP NECROMANCER");
+      b.setAttribute("aria-pressed", String(equipped));
+    }
+  }
+  function equipEvolution(id) {
+    prefs.profiles[id].necromancer = !prefs.profiles[id].necromancer;
+    if (game) game.evolutionEquipped[id] = prefs.profiles[id].necromancer;
+    savePrefs();
+    saveRun();
+    evolutionShop();
+    inspectKey = "";
+  }
+  for (const id of [0, 1])
+    $("equip-necro-" + id).onclick = () => equipEvolution(id);
+  $("preview-necro").onclick = () => {
+    towerPreview.select("reaper");
+    towerPreview.setLevel(6);
+    const g = towerPreview.game,
+      t = towerPreview.tower;
+    g.evolutionEquipped[0] = true;
+    t.towerKills = 30;
+    g.evolve(0, t);
+    g.finishEvolution();
+    previewUi();
+  };
+  function towerService(id, kind) {
+    if (!game || paused || suspended || id >= game.count) return;
+    const t = game.towerAt(game.players[id].c, game.players[id].r);
+    resultAction(
+      kind === "evolve" ? game.evolve(id, t) : game.refillInk(id, t),
+    );
+    inspectKey = "";
+    ui();
+    saveRun();
+  }
+  for (const id of [0, 1]) {
+    const suffix = id ? "-p2" : "";
+    $("evolve-button" + suffix).onclick = () => towerService(id, "evolve");
+    $("service-button" + suffix).onclick = () => towerService(id, "ink");
+  }
   function abilityKinds(id) {
     return [...new Set(game.abilities(id).map((t) => t.kind))];
   }
@@ -1663,6 +1731,17 @@
       },
     ];
   function armoryKeyboard(e) {
+    if (e.code === "KeyO") {
+      e.preventDefault();
+      if (!e.repeat) $("preview-necro").click();
+      return;
+    }
+    if (["KeyM", "KeyN"].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) equipEvolution(e.code === "KeyN" ? 1 : 0);
+      return;
+    }
+
     if (towerPreview?.game.railOrderFor(0)) {
       const g = towerPreview.game;
       if (
@@ -1892,6 +1971,10 @@
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
       return;
+    if (inGame && game?.evolutionScene) {
+      e.preventDefault();
+      return;
+    }
     if (!$("armory").hidden) {
       armoryKeyboard(e);
       return;
@@ -1955,6 +2038,18 @@
     ) {
       e.preventDefault();
       if (!e.repeat) redrawDraft(e.code === "KeyC" ? 0 : 1);
+      return;
+    }
+    if (
+      inGame &&
+      ["KeyG", "NumpadAdd", "KeyJ", "NumpadSubtract"].includes(e.code)
+    ) {
+      e.preventDefault();
+      if (!e.repeat)
+        towerService(
+          ["NumpadAdd", "NumpadSubtract"].includes(e.code) ? 1 : 0,
+          ["KeyG", "NumpadAdd"].includes(e.code) ? "evolve" : "ink",
+        );
       return;
     }
     if (e.code === "KeyK" && inGame) {
@@ -2394,10 +2489,12 @@
         : "ALL UPGRADES INSTALLED";
       button.querySelector("span").textContent = data
         ? data.note
-        : "More offers appear after the wave.";
+        : "New offers appear every five waves.";
     }
     $("base-status" + suffix).textContent =
-      "INSTALLED: " +
+      "NEXT OFFERS: AFTER WAVE " +
+      (Math.floor(game.wave / 5) + 1) * 5 +
+      " · INSTALLED: " +
       Object.keys(root.GridExpedition.upgrades)
         .filter((k) => game.baseUpgrades[k])
         .map((k) => root.GridExpedition.upgrades[k].name)
@@ -2454,11 +2551,13 @@
         " · " +
         (p.r + 1);
       $("inspector").classList.toggle("empty", !t);
-      $("inspect-name").textContent = t?.mimic
-        ? "Mimic · " + d.name
-        : relay
-          ? "Relay Mirror"
-          : d.name;
+      $("inspect-name").textContent = t?.necromancer
+        ? "Necromancer"
+        : t?.mimic
+          ? "Mimic · " + d.name
+          : relay
+            ? "Relay Mirror"
+            : d.name;
       $("inspect-kind").textContent =
         (root.GridDefense.HIGH_TOWERS.has(d.id)
           ? "HIGH GROUND · "
@@ -2474,7 +2573,7 @@
         relay ? { mirrorPanel: true } : t,
       );
       $("inspect-desc").textContent = relay
-        ? "The oldest Reflect cannon powers one ray through every owned reflector exactly once. Each relay adds 35% base damage; the network shares an eight-second firing cycle and four-second cooldown."
+        ? "The oldest Reflect cannon powers one ray through every owned reflector exactly once. Each relay adds 60% base damage and extends range through connected mirrors. The beam charges along every link before reaching an enemy."
         : t?.mimic
           ? "Temporary " +
             d.name +
@@ -2488,7 +2587,7 @@
         data = relay
           ? [
               ["ROLE", "RELAY"],
-              ["DAMAGE", "+35%"],
+              ["DAMAGE", "+60%"],
               ["LINK", "AUTO"],
               ["PATH", "ONCE"],
               ["LIMIT", "5 / P"],
@@ -2620,8 +2719,12 @@
       $("build-key").textContent = id ? "ENTER" : "E";
       $("upgrade-key").textContent = id ? "RSHIFT" : "R";
       $("ability-key").textContent = id ? "/" : "F";
-      $("ability-name").textContent = d.ability.toUpperCase();
-      $("ability-desc").textContent = d.abilityText;
+      $("ability-name").textContent = t?.necromancer
+        ? "ARMY OF THE DEAD"
+        : d.ability.toUpperCase();
+      $("ability-desc").textContent = t?.necromancer
+        ? "Summons a local undead army and releases a powerful soul blast in range."
+        : d.abilityText;
       $("build-button").disabled = !game.placement(id).ok;
       if (t) {
         $("upgrade-label").textContent = t.mimic
@@ -2661,6 +2764,31 @@
           ? "Select a tile, then place your tower."
           : game.placement(id).reason;
     }
+    $("evolve-button").hidden =
+      !t || t.kind !== "reaper" || !!t.mimic || !!t.necromancer;
+    $("evolve-button").disabled = !game.canEvolve(id, t);
+    $("evolve-button").textContent =
+      "NECROMANCER · " +
+      (t?.towerKills ?? t?.harvested ?? 0) +
+      "/30 KILLS · " +
+      (id ? "NUM +" : "G");
+    $("evolve-button").title =
+      "Equip in the almanac, reach level 6 and 30 tower kills.";
+    $("service-button").hidden = !t || t.kind !== "photocopier";
+    if (t?.kind === "photocopier") {
+      const left = Math.max(0, (t.inkRefillUntil || 0) - game.time);
+      $("service-button").disabled =
+        left > 0 || (t.ink ?? game.inkCapacity(t)) >= game.inkCapacity(t);
+      $("service-button").textContent =
+        left > 0
+          ? "REFILLING · " + left.toFixed(1) + "s"
+          : "INK " +
+            (t.ink ?? game.inkCapacity(t)) +
+            "/" +
+            game.inkCapacity(t) +
+            " · REFILL " +
+            (id ? "NUM −" : "J");
+    }
     const cooldown = t ? Math.max(0, t.abilityReady - game.time) : 0,
       activeLeft = t ? Math.max(0, t.activeUntil - game.time) : 0,
       stunned = t && t.stunUntil > game.time,
@@ -2690,7 +2818,7 @@
                   : "READY";
     $("ability-fill").style.width =
       (t && game.abilityUnlocked(t)
-        ? clamp(1 - cooldown / d.cooldown, 0, 1) * 100
+        ? clamp(1 - cooldown / (t.necromancer ? 40 : d.cooldown), 0, 1) * 100
         : 0) + "%";
   }
   function ui() {
@@ -3464,7 +3592,21 @@
   function draw(now) {
     const dt = Math.min(0.08, (now - previous) / 1000);
     previous = now;
+    const scene = inGame && game?.evolutionScene;
+    $("evolution-cinema").hidden = !scene;
+    if (scene) {
+      if (!suspended && !paused) {
+        scene.remaining = Math.max(0, scene.remaining - dt);
+        if (scene.remaining <= 0) {
+          game.finishEvolution();
+          inspectKey = "";
+          saveRun();
+        }
+      }
+      root.GridProgressionArt.evolution($("evolution-model"), scene, now);
+    }
     const canTick =
+      !scene &&
       inGame &&
       !paused &&
       !suspended &&

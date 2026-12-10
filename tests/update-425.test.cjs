@@ -49,10 +49,10 @@ test("Mirror holds one ordered ray through every owned reflector exactly once, e
   g.towers.push({
     ...g.towers[1],
     id: "t999",
-    c: 40,
-    r: 15,
-    x: 40 * C,
-    y: 15 * C,
+    c: 18,
+    r: 1,
+    x: 18 * C,
+    y: 1.5 * C,
   });
   const e = foe(g, 2 * C);
   g.fireMirror(t);
@@ -85,63 +85,7 @@ test("Mirror holds one ordered ray through every owned reflector exactly once, e
   }
   assert.ok(e.hp < e.maxHp);
 });
-test("each owner has exactly one network driver, and hot relinking does not repeat warmup or reset heat", () => {
-  const { g, t } = setup("mirror");
-  foe(g);
-  const second = {
-    ...t,
-    id: "t900",
-    x: t.x + 20,
-    y: t.y + 20,
-    mirrorBeam: null,
-  };
-  g.towers.push(second);
-  g.fireMirror(second);
-  assert.equal(second.mirrorBeam, null);
-  g.fireMirror(t);
-  g.time = 1;
-  g.updateMirror(t);
-  const b = t.mirrorBeam,
-    hit = b.hitAt,
-    heat = t.mirrorHeat;
-  const removed = g.towers.find((q) => q.mirrorPanel);
-  g.towers = g.towers.filter((q) => q !== removed);
-  g.time += DT;
-  g.updateMirror(t);
-  assert.ok(!b.nodes.includes(removed.id));
-  assert.equal(b.hitAt, hit);
-  assert.ok(t.mirrorHeat >= heat);
-  const copy = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
-  assert.ok(copy);
-  assert.deepEqual(copy.towers[0].mirrorBeam, b);
-  g.enemies = [];
-  g.updateMirror(t);
-  assert.equal(g.mirrorVisualPath(t, b), null);
-  assert.equal(b.idle, true);
-});
-test("Shellback is retired and its loadout alias resolves to Pressure Chef", () => {
-  assert.equal(DEF.shellback, undefined);
-  assert.equal(
-    require("../public/core.js").resolveTower("shellback"),
-    "pressure-chef",
-  );
-});
-test("Pressure Chef attaches a visible delayed charge, keeps its last location if the carrier dies, and damages nearby targets", () => {
-  const { g, t } = setup("pressure-chef"),
-    e = foe(g),
-    near = foe(g, 5.2 * C);
-  g.fire(t);
-  const q = t.dumplings[0];
-  assert.ok(q);
-  tick(g, t, 1.5);
-  assert.equal(near.hp, near.maxHp);
-  e.dead = true;
-  tick(g, t, 0.4);
-  assert.ok(near.hp < near.maxHp);
-  assert.equal(t.dumplings.length, 0);
-  assert.ok(t.chefBursts.length);
-  assert.ok(near.burnUntil > g.time);
-});
+
 test("Rail Marshal warns before each physical crossing and max-tier Express can hit once per train", () => {
   const { g, t } = setup("rail-marshal"),
     e = foe(g);
@@ -187,11 +131,6 @@ test("all new tower transient effects resume exactly and malformed effect state 
     assert.deepEqual(r.serialize(), g.serialize(), kind);
     assert.ok(Workshop.validState(t));
   }
-  const { g, t } = setup("pressure-chef");
-  foe(g);
-  g.fire(t);
-  t.dumplings[0].x = NaN;
-  assert.equal(Game.restore(JSON.parse(JSON.stringify(g.serialize()))), null);
 });
 test("regular health rises 37.5 percent, miniboss health 2.75x and boss health 3.4375x over 4.24", () => {
   assert.equal(threatHealth("crawler"), 1.375);

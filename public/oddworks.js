@@ -80,6 +80,7 @@
             ][i],
     })),
   }));
+  definitions.length = 0;
   const ids = definitions.map((d) => d.id);
   function install(Game, api) {
     const { dist, position, DEF, CASH_MULTIPLIER } = api;

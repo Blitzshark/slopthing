@@ -56,9 +56,9 @@ function site(g, id = 0) {
   throw Error("No tunnel site");
 }
 test("retained Collection towers have distinct six-stage upgrade sets and no Shellback or commander dependencies", () => {
-  assert.equal(Collection.ids.length, 3);
-  assert.equal(new Set(Collection.ids).size, 3);
-  assert.equal(TOWERS.length, 39);
+  assert.equal(Collection.ids.length, 1);
+  assert.equal(new Set(Collection.ids).size, 1);
+  assert.equal(TOWERS.length, 28);
   assert.equal(DEF.shellback, undefined);
   for (const d of Collection.definitions) {
     assert.equal(d.upgrades.length, 6);
@@ -66,40 +66,7 @@ test("retained Collection towers have distinct six-stage upgrade sets and no She
     assert.ok(DEF[d.id].hiddenLevel);
   }
 });
-test("Sandcastle raises a contact wall with brief stagger, then crumbles without permanent path blocking", () => {
-  const { g, t } = preview("sandcastle"),
-    e = foe(g);
-  g.fire(t);
-  tick(g, t, 0.7);
-  assert.ok(e.stunUntil > g.time);
-  const stagger = e.stunUntil;
-  tick(g, t, 0.4);
-  assert.equal(e.stunUntil, stagger);
-  tick(g, t, 2.3);
-  assert.ok(e.hp < e.maxHp);
-  tick(g, t, 1);
-  assert.equal(t.collectionCasts.length, 0);
-});
-test("Paint Mixer combinations produce armor break, burning and green poison with slow", () => {
-  for (const [previous, current] of [
-    [0, 1],
-    [0, 2],
-    [1, 2],
-  ]) {
-    const { g, t } = preview("paint-mixer"),
-      e = foe(g);
-    e.paintInkColor = previous;
-    e.paintInkUntil = g.time + 5;
-    e.armor = 0.3;
-    t.collectionSerial = current === 0 ? 2 : current - 1;
-    g.fire(t);
-    tick(g, t, 0.4);
-    assert.ok(e.hp < e.maxHp);
-    if (current === 1) assert.ok(e.armor < 0.3);
-    else if (previous === 0) assert.ok(e.burn > 0);
-    else assert.ok(e.poison > 0 && e.slow < 1);
-  }
-});
+
 test("Photocopier prints at most two fragile paper copies from the base with capped HP", () => {
   const { g, t } = preview("photocopier");
   foe(g);

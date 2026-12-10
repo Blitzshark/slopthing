@@ -72,6 +72,7 @@
               : "A stronger spring, wider impact and shorter crank time.",
     })),
   }));
+  definitions.length = 0;
   const ids = definitions.map((d) => d.id);
   function install(Game, api) {
     Object.assign(Game.prototype, {

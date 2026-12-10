@@ -53,8 +53,8 @@ function tick(g, t, method, seconds) {
     g[method](t, DT);
   }
 }
-test("seven removals leave 39 towers and refund saved placements once while normalizing loadouts", () => {
-  assert.equal(TOWERS.length, 39);
+test("seven removals leave 28 towers and refund saved placements once while normalizing loadouts", () => {
+  assert.equal(TOWERS.length, 28);
   for (const k of removed) assert.equal(DEF[k], undefined);
   const g = new Game({ count: 1 });
   g.cash = 1000;
@@ -111,46 +111,7 @@ test("Photocopier copies real boss identity only at max tier, with bounded healt
     } else assert.equal(d.hp, 8);
   }
 });
-test("Paint Mixer chooses a pigment, rewards dominant matching coats and never stacks the team damage multiplier", () => {
-  const { g, t } = fixture("paint-mixer"),
-    e = foe(g);
-  g.updateCollection(t, DT);
-  assert.equal(t.chosenPaint, 0);
-  e.paintCoats = [4, 1, 2];
-  e.paintCoatUntil = g.time + 8;
-  g.updateCollection(t, DT);
-  assert.ok(e.paintVulnerableUntil > g.time);
-  const hp = e.hp;
-  g.hit(e, 100, 0, true);
-  assert.ok(Math.abs(hp - e.hp - 135) < 1e-6);
-  const another = { ...t, id: "tcopy" };
-  g.towers.push(another);
-  g.updateCollection(another, DT);
-  const before = e.hp;
-  g.hit(e, 100, 0, true);
-  assert.ok(Math.abs(before - e.hp - 135) < 1e-6);
-  g.time += 8.1;
-  g.updateCollection(t, DT);
-  assert.equal(t.chosenPaint, 1);
-  assert.ok(!(e.paintVulnerableUntil > g.time));
-});
-test("ground coatings expire, chosen paint does not affect uncoated enemies and lower levels do not choose pigments", () => {
-  const { g, t } = fixture("paint-mixer", 5),
-    e = foe(g);
-  g.updateCollection(t, DT);
-  assert.equal(t.chosenPaint, undefined);
-  const hp = e.hp;
-  g.hit(e, 100, 0, true);
-  assert.equal(hp - e.hp, 100);
-  t.level = 6;
-  e.paintCoats = [9, 0, 0];
-  e.paintCoatUntil = -1;
-  t.collectionSerial = 0;
-  g.fire(t);
-  tick(g, t, "updateCollection", 0.4);
-  assert.equal(e.paintCoats[0], 0);
-  assert.equal(e.paintCoats[1], 1);
-});
+
 test("Rail tunnels must dock at a wall and face inward, cancellation is free and normal demo trains stop during placement", () => {
   const { g, t } = fixture("rail-marshal", 4);
   foe(g);
@@ -211,115 +172,7 @@ test("corner rotation stays inward and old floating tunnels migrate to walls wit
   g.rotateRailTunnel(0);
   assert.equal(g.railOrderFor(0).direction, 0);
 });
-test("Domino Depot waits for physical contact then topples each tile once in path order", () => {
-  const { g, t } = fixture("domino-depot"),
-    e = foe(g);
-  g.fire(t);
-  const q = t.oddworkCasts[0];
-  assert.equal(q.cells.length, 7);
-  tick(g, t, "updateOddworks", 0.4);
-  assert.equal(e.hp, e.maxHp);
-  tick(g, t, "updateOddworks", 0.3);
-  assert.ok(q.triggeredAt > 0);
-  assert.equal(q.cells[0].hit, true);
-  assert.equal(q.cells.at(-1).hit, false);
-  tick(g, t, "updateOddworks", 1.1);
-  assert.ok(q.cells.every((c) => c.hit));
-  assert.ok(e.hp < e.maxHp);
-  const hp = e.hp;
-  tick(g, t, "updateOddworks", 0.4);
-  assert.equal(e.hp, hp);
-});
-test("Gravity Press lifts ordinary enemies, bosses resist lifting and its impact remains local", () => {
-  const { g, t } = fixture("gravity-press"),
-    e = foe(g),
-    boss = foe(g, "boss", 5.1 * C),
-    far = foe(g, "armored", 14 * C);
-  g.fire(t);
-  assert.ok(e.pressLiftUntil > g.time);
-  assert.ok(!boss.pressLiftUntil);
-  tick(g, t, "updateOddworks", 0.9);
-  assert.equal(e.hp, e.maxHp);
-  tick(g, t, "updateOddworks", 0.4);
-  assert.ok(e.hp < e.maxHp && boss.hp < boss.maxHp);
-  assert.equal(far.hp, far.maxHp);
-});
-test("Jackpot foretells an enemy defeat, waits three seconds, then performs it and pays cash once", () => {
-  const { g, t } = fixture("pinball"),
-    e = foe(g);
-  const b = {};
-  const q = g.beginFortune(t, b, "death"),
-    cash = g.balance(0);
-  assert.equal(q.target, e.id);
-  assert.equal(b.fortuneType, "death");
-  g.time = q.at - 0.01;
-  g.updateFortunes(t);
-  assert.equal(e.dead, false);
-  assert.equal(g.balance(0), cash);
-  g.time = q.at;
-  g.updateFortunes(t);
-  assert.equal(e.dead, true);
-  assert.ok(g.balance(0) > cash);
-  const paid = g.balance(0);
-  g.updateFortunes(t);
-  assert.equal(g.balance(0), paid);
-});
-test("foretold upgrade really advances its chosen tower without consuming the owner wallet", () => {
-  const { g, t } = fixture("pinball");
-  const source = {
-    ...t,
-    id: "upgrade",
-    kind: "scout",
-    level: 2,
-    spent: 300,
-    mimic: false,
-  };
-  g.towers.push(source);
-  foe(g);
-  const b = {},
-    q = g.beginFortune(t, b, "upgrade"),
-    cash = g.balance(0);
-  assert.equal(q.target, source.id);
-  assert.equal(q.level, 3);
-  g.time = q.at;
-  g.updateFortunes(t);
-  assert.equal(source.level, 3);
-  assert.ok(g.balance(0) >= cash + q.payout);
-});
-test("foretold terrain changes preserve path coordinates, tower sites and damage stats", () => {
-  const { g, t } = fixture("pinball");
-  const path = JSON.stringify(g.arena.paths);
-  foe(g);
-  const q = g.beginFortune(t, {}, "terrain");
-  const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
-  assert.ok(r);
-  g.time = q.at;
-  g.updateFortunes(t);
-  assert.equal(g.arena.theme, q.theme);
-  assert.equal(JSON.stringify(g.arena.paths), path);
-  assert.ok(g.enemies.every((e) => e.look.environment === q.theme));
-  assert.equal(g.towers[0].kind, "pinball");
-});
-test("Jackpot ball rolls slowly during its future window and then accelerates; forecast survives saving", () => {
-  const { g, t } = fixture("pinball");
-  foe(g);
-  g.towerRandom = () => 0.99;
-  g.fireCurio(t);
-  t.balls = [];
-  g.towerRandom = () => 0;
-  g.fireCurio(t);
-  delete g.towerRandom;
-  const b = t.balls[0];
-  assert.ok(b.jackpot && b.fortuneAt > g.time);
-  const x = b.x,
-    y = b.y;
-  tick(g, t, "updateCurio", 1);
-  assert.ok(Math.hypot(b.x - x, b.y - y) < 13);
-  const r = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
-  assert.ok(r);
-  assert.equal(r.towers[0].fortunes[0].at, t.fortunes[0].at);
-  assert.equal(r.towers[0].balls[0].fortuneType, b.fortuneType);
-});
+
 test("all 24 new map variants have valid finite routes, biome lore and explicit single-lap circuits", () => {
   assert.equal(MAP_VARIANTS.length, 144);
   for (let id = 120; id < 144; id++) {
@@ -356,36 +209,5 @@ test("enemies and bosses match map faction and preserve their role health, with 
     assert.ok(s);
     assert.deepEqual(s.enemies[0].look, e.look);
     assert.deepEqual(s.arena.paths, m.paths);
-  }
-});
-test("both new mechanisms resume mid-attack exactly and malformed active effects are rejected", () => {
-  for (const kind of ["domino-depot", "gravity-press"]) {
-    const g = new Game({
-      count: 1,
-      seed: 427,
-      loadouts: [[kind, "scout", "tesla", "cannon", "farm"]],
-    });
-    g.cash = 1e9;
-    g.setCursor(0, 4, 6);
-    const t = g.place(0).tower;
-    t.level = 6;
-    g.phase = "playing";
-    g.wave = 12;
-    g.queue = ["crawler"];
-    g.nextSpawn = 1e9;
-    foe(g, "armored", 4 * C);
-    g.fire(t);
-    const saved = JSON.parse(JSON.stringify(g.serialize())),
-      r = Game.restore(saved);
-    assert.ok(r);
-    g.events = [];
-    for (let i = 0; i < 90; i++) {
-      g.step();
-      r.step();
-    }
-    assert.deepEqual(r.serialize(), g.serialize());
-    const bad = JSON.parse(JSON.stringify(saved));
-    bad.data.towers[0].oddworkCasts[0].damage = null;
-    assert.equal(Game.restore(bad), null);
   }
 });

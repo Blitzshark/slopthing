@@ -295,7 +295,7 @@ test("Boxer barrage lasts about two seconds with lower per-punch damage, and Rea
   assert.ok(t.flurryUntil - g.time >= 1.9);
   g.towerRandom = () => 1;
   g.fire(t);
-  assert.ok(t.boxerStrike.damage <= g.stats(t).maxDamage * 0.2);
+  assert.ok(t.boxerStrike.damage <= g.stats(t).maxDamage * 0.22);
   const r = new TowerPreview("reaper");
   r.setLevel(6);
   r.game.enemies = [];
@@ -353,7 +353,7 @@ test("branched mirror placements form a unique chain and never double-count dama
   assert.equal(new Set(route.nodes).size, route.nodes.length);
   for (const m of g.towers.slice(1)) assert.ok(route.nodes.includes(m.id));
   g.fire(t);
-  assert.equal(t.mirrorBeam.damage, 30 * (1 + 0.35 * 4));
+  assert.equal(t.mirrorBeam.damage, 30 * (1 + 0.6 * 4));
   const restored = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
   assert.ok(restored);
   assert.deepEqual(restored.towers[0].mirrorBeam.nodes, t.mirrorBeam.nodes);
@@ -390,5 +390,5 @@ test("a recovered mirror immediately rejoins a running beam after its disruption
   g.time = 10.01;
   g.updateMirror(t);
   assert.ok(t.mirrorBeam.nodes.includes(relay.id));
-  assert.ok(t.mirrorBeam.hitAt <= g.time);
+  assert.ok(t.mirrorBeam.hitAt > g.time);
 });

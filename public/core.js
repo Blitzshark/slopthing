@@ -479,7 +479,7 @@
     abilityWave: 0,
     cooldown: 1,
     abilityText:
-      "One beam visits every owned reflector once. Each adds 35% base damage. The oldest Reflect cannon powers the network; it holds the beam for eight seconds before cooling for four.",
+      "One beam visits every owned reflector once. Each adds 60% base damage. The oldest Reflect cannon powers the network; it holds the beam for eight seconds before cooling for four.",
     desc: "A $40 light cannon flanked by two mirrors. Long Exposure sustains a powerful slowing beam, switching targets until it overheats. Reflect turns new placements into large relay mirrors. Limit: 5 per player, including relays.",
     upgrades: [
       {
@@ -492,7 +492,7 @@
       },
       {
         name: "Reflect",
-        note: "Unlocks relay-mirror placements. Each reflector adds 35% damage; a single stable ray passes through the whole network. Reflected beams glow steady amber.",
+        note: "Unlocks relay-mirror placements. Each reflector adds 60% damage; a single stable ray passes through the whole network. Reflected beams grow wider and shift from gold to red as the chain grows.",
       },
     ],
   });
@@ -517,6 +517,11 @@
       cooldown: 55,
     },
   );
+  const PROGRESSION =
+    typeof module !== "undefined" && module.exports
+      ? require("./progression.js")
+      : root.GridProgression;
+  PROGRESSION.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
   for (const d of TOWERS) {
     d.upgradePrice = d.price;
@@ -527,6 +532,7 @@
     Object.fromEntries(
       Object.entries({
         ...(EXTRA.retired || root.GridRetired || {}),
+        ...Object.fromEntries(PROGRESSION.removed.map((k) => [k, "scout"])),
         "harpoon-winch": "scout",
         "storm-umbrella": "tesla",
         switchboard: "prism",
@@ -1300,6 +1306,7 @@
   }
   for (const [kind, level] of Object.entries(HIDDEN_LEVELS)) {
     const d = DEF[kind];
+    if (!d) continue;
     if (
       d.upgrades?.[level - 1] &&
       !["ranger", "magician", "mirror"].includes(kind)
@@ -1800,11 +1807,15 @@
       seed = Date.now(),
       procedural = false,
       randomized = false,
+      evolutions = [false, false],
       mode = "defense",
       layoutId = null,
       speed = 1,
     } = {}) {
       this.randomized = !!randomized;
+      this.evolutionEquipped = [!!evolutions[0], !!evolutions[1]];
+      this.evolutionScene = null;
+      this.release432Revision = 1;
       this.draftRolls = [0, 0];
       this.baseOffers = [];
       this.count = count === 1 ? 1 : 2;
@@ -1959,7 +1970,7 @@
       this._accumulator = 0;
     }
     advance(realSeconds, beforeStep = () => {}) {
-      if (["won", "over"].includes(this.phase)) return 0;
+      if (["won", "over"].includes(this.phase) || this.evolutionScene) return 0;
       const maxSteps = Math.max(18, this.speed * 6);
       this._accumulator = Math.min(
         maxSteps * DT,
@@ -2835,6 +2846,8 @@
       }
       if (e.hp <= 0) {
         e.dead = true;
+        if (source && this.towers.includes(source))
+          source.towerKills = (source.towerKills ?? source.harvested ?? 0) + 1;
         this.reinforceScavengers(e);
         this.onSporeDeath(e);
         this.kills++;
@@ -3995,6 +4008,7 @@
       const path = this.arena.paths[lane],
         p = position(this.arena, lane, clamp(progress, 0, path.total)),
         s = this.stats(t);
+      if (dist(p, t) > s.range) return null;
       const trap = {
         id: ++this.serial,
         sourceId: t.id,
@@ -4393,6 +4407,10 @@
           p.enterAt > this.time
         )
           continue;
+        if (p.necro && Math.hypot(p.x - p.leashX, p.y - p.leashY) > p.leash) {
+          p.until = this.time;
+          continue;
+        }
         p.px = p.x;
         p.py = p.y;
         const movement = p.speed * dt;
@@ -4485,6 +4503,17 @@
               (p.hitIds[e.id] || 0) <= this.time
             ) {
               this.hit(e, p.damage, p.owner, p.pierce);
+              if (p.vehicle === "stag") {
+                e.animalBleed = Math.max(e.animalBleed || 0, p.damage * 0.3);
+                e.animalBleedUntil = this.time + 4;
+                e.animalBleedOwner = p.owner;
+                e.impaledAt = this.time;
+              }
+              if (p.vehicle === "bear") {
+                this.hit(e, p.damage * 0.5, p.owner, true);
+                e.mauledAt = this.time;
+                this.slowEnemy(e, 0.55, 0.8);
+              }
               if (p.form === "animal") {
                 this.slowEnemy(e, 0.35, 0.5);
                 if (p.vehicle === "rabbit") {
@@ -4568,11 +4597,12 @@
         s = this.stats(t),
         targets = this.targets(t, {
           ...s,
-          range: ["magician", "warden", "ranger"].includes(t.kind)
-            ? 1e9
-            : t.kind === "reaper"
-              ? CELL * 3.5
-              : s.range * 1.2,
+          range:
+            t.kind === "warden"
+              ? 1e9
+              : t.kind === "reaper"
+                ? CELL * 3.5
+                : s.range,
           air: s.air,
         }),
         e = targets[0];
@@ -4609,7 +4639,7 @@
           this.throwBearTrap(
             t,
             e.lane,
-            e.progress + CELL * (0.5 + i * 0.7),
+            e.progress + CELL * ((i - 2) * 0.55),
             i * 0.1,
           );
       } else if (t.kind === "reaper") {
@@ -4956,6 +4986,8 @@
         return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
+      if (t.kind === "beekeeper" || t.necromancer)
+        return this.signatureAbility(id, t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
       if (t.kind === "drone") return this.beginDroneOrder(id, t);
@@ -5437,6 +5469,8 @@
       );
     }
     finishWave() {
+      if (this.randomized && this.wave > 0 && this.wave % 5 === 0)
+        this.refreshBaseOffers(true);
       if (this.baseUpgrades.medbay)
         this.baseHp = Math.min(this.baseMax, this.baseHp + 5);
       this.airstrikes = [];
@@ -5444,6 +5478,8 @@
       this.railOrders = [];
       this.railTrains = [];
       for (const t of this.towers) {
+        t.queen = null;
+        t.magnetToss = null;
         if (FUN.ids.includes(t.kind)) {
           t.funWindup = null;
           t.funPops = [];
@@ -5519,7 +5555,7 @@
     }
     step(dt = DT) {
       dt = clamp(dt, 0, 0.05);
-      if (["over", "won"].includes(this.phase)) return;
+      if (["over", "won"].includes(this.phase) || this.evolutionScene) return;
       this.time += dt;
       for (const t of this.towers)
         if (t.fortunes?.length) this.updateFortunes(t);
@@ -5563,6 +5599,15 @@
         p.y += ((p.r + 0.5) * CELL - p.y) * (1 - Math.exp(-22 * dt));
       }
       if (this.phase === "build") {
+        for (const t of this.towers)
+          if (
+            t.kind === "photocopier" &&
+            t.inkRefillUntil &&
+            t.inkRefillUntil <= this.time
+          ) {
+            t.ink = this.inkCapacity(t);
+            t.inkRefillUntil = 0;
+          }
         for (const t of this.towers)
           if (t.kind === "mirror")
             t.mirrorHeat = Math.max(0, (t.mirrorHeat || 0) - dt);
@@ -5610,6 +5655,7 @@
       this.updateBearTraps();
       this.updateRailTunnels(dt);
       for (const t of this.towers) {
+        this.updateProgression(t, dt);
         if (t.kind === "magician") this.updateMagician(t);
         if (t.kind === "sniper") this.updateSniper(t);
         if (t.kind === "flame") this.updateFlamethrower(t, dt);
@@ -5900,6 +5946,7 @@
                     .filter(
                       (t) =>
                         ![
+                          ...PROGRESSION.removed,
                           "gatling",
                           "firework-stand",
                           "flare-lantern",
@@ -5915,6 +5962,7 @@
                           "survey-saucer",
                         ].includes(t.kind) &&
                         ![
+                          ...PROGRESSION.removed,
                           "gatling",
                           "firework-stand",
                           "flare-lantern",
@@ -5944,6 +5992,15 @@
       if (
         !d ||
         d.mode === "campaign" ||
+        (d.evolutionEquipped !== undefined &&
+          (!Array.isArray(d.evolutionEquipped) ||
+            d.evolutionEquipped.length !== 2 ||
+            !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
+        (d.evolutionScene &&
+          (!Number.isFinite(d.evolutionScene.remaining) ||
+            d.evolutionScene.remaining < 0 ||
+            d.evolutionScene.remaining > 4.2 ||
+            typeof d.evolutionScene.towerId !== "string")) ||
         (d.randomized !== undefined && typeof d.randomized !== "boolean") ||
         (d.baseOffers !== undefined &&
           (!Array.isArray(d.baseOffers) ||
@@ -5978,6 +6035,7 @@
             COLLECTION.validState(t) &&
             ODDWORKS.validState(t) &&
             FUN.validState(t) &&
+            PROGRESSION.validState(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6403,6 +6461,31 @@
             }
         g.siege431Revision = 1;
       }
+      if (!d.release432Revision) {
+        for (const t of raw.towers || [])
+          if (PROGRESSION.removed.includes(t.kind) && Number.isFinite(t.spent))
+            g.addCash(t.spent, t.owner, false, false);
+        for (const t of g.towers) {
+          if (t.kind === "mirror") {
+            t.mirrorBeam = null;
+            t.mirrorHeat = 0;
+            t.mirrorCoolUntil = 0;
+          }
+          if (t.kind === "photocopier") t.ink = g.inkCapacity(t);
+        }
+        g.devices = g.devices.filter(
+          (p) => !PROGRESSION.removed.includes(p.sourceKind),
+        );
+        g.bearTraps = g.bearTraps.filter((trap) => {
+          const source = g.towers.find((t) => t.id === trap.sourceId);
+          return (
+            source &&
+            Math.hypot(trap.x - source.x, trap.y - source.y) <=
+              g.stats(source).range
+          );
+        });
+        g.release432Revision = 1;
+      }
       // Apply balance changes to saves from earlier versions as well.
       for (const t of g.towers)
         if (t.kind === "magician" && Number.isFinite(t.deckAt))
@@ -6518,6 +6601,7 @@
   EXPEDITION.install(Game, api);
   FUN.install(Game, api);
   COLLECTION.install(Game, api);
+  PROGRESSION.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

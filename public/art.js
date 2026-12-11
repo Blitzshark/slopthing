@@ -1666,6 +1666,7 @@
               "boxer",
               "hydra",
               ...root.GridFinale.ids,
+              ...root.GridSpectacle.ids,
             ].includes(t.kind) ||
             root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
@@ -1709,6 +1710,7 @@
                     "cannon",
                     "reaper",
                     ...root.GridFinale.ids,
+                    ...root.GridSpectacle.ids,
                     "boxer",
                     "hydra",
                     ...root.GridWorkshop.ids,
@@ -3595,6 +3597,7 @@
           root.GridProgressionArt.draw(g, game, low);
           root.GridNecroArt.draw(g, game, low);
           root.GridFinalArt.draw(g, game, low);
+          root.GridSpectacleArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);

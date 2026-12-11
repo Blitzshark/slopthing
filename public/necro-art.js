@@ -149,11 +149,18 @@
   }
   function reaper(g, level, angle, time, t = {}, evolved = false) {
     t = t || {};
-    evolved = evolved || !!t.necromancer || (t.evolving && t.castPose > 0.45);
+    evolved = evolved || !!t.necromancer || (t.evolving && t.castPose > 0.8);
+    const ritual = t.evolving
+        ? root.GridCasting.necroPose(t.castPose || 0)
+        : null,
+      raised = ritual ? ritual.seal * (1 - ritual.release) : 0;
     g.save();
     if (t.evolving || t.domainCharging) {
       time += (t.castPose || 0) * 9;
-      g.translate(0, -Math.sin((t.castPose || 0) * Math.PI) * 4);
+      g.translate(
+        0,
+        t.evolving ? -ritual.lift : -Math.sin((t.castPose || 0) * Math.PI) * 4,
+      );
     }
     const sway = Math.sin(time * 1.4) * 1.2,
       green = evolved ? "#76c78f" : "#a3b1a2",
@@ -224,8 +231,8 @@
         g,
         [
           [side * 13, -4],
-          [side * 23, 4],
-          [side * 23, -8],
+          [side * 23, 4 - raised * 6],
+          [side * 23, -8 - raised * 14],
         ],
         "#97a58a",
         3.8,
@@ -234,7 +241,7 @@
         g,
         [
           [side * 13, -4],
-          [side * 23, 4],
+          [side * 23, 4 - raised * 6],
         ],
         "#d2d0b0",
         1.2,
@@ -243,8 +250,8 @@
         line(
           g,
           [
-            [side * 23, -8 + i * 2],
-            [side * (26 + i * 0.8), -9 + i * 2],
+            [side * 23, -8 - raised * 14 + i * 2],
+            [side * (26 + i * 0.8), -9 - raised * 14 + i * 2],
           ],
           "#c8c6a4",
           0.9,
@@ -296,9 +303,10 @@
       2,
     );
     g.save();
-    g.translate(-24, 2);
+    g.translate(-24, 2 - raised * 14);
     g.rotate(
       -0.18 -
+        raised * 0.42 -
         charge * 0.7 +
         Math.max(0, 1 - (time - (t.soulSlash?.start ?? -10)) / 0.45) * 0.8,
     );
@@ -1488,6 +1496,35 @@
           g.beginPath();
           g.arc(0, 0, r + width * 0.4, -1.13, 1.13);
           g.stroke();
+          for (let layer = 0; layer < 3; layer++) {
+            g.strokeStyle = ["#0b301caa", "#7bdc9daa", "#efffd4"][layer];
+            g.lineWidth = [width * 0.7, 2.5, 0.8][layer];
+            g.beginPath();
+            g.arc(
+              0,
+              0,
+              Math.max(1, r - width * (1.4 + layer * 0.45)),
+              -1.04 + f * 0.2,
+              1.04 - f * 0.1,
+            );
+            g.stroke();
+          }
+          for (let i = 0; i < (low ? 4 : 10); i++) {
+            const a = -1.1 + (i * 2.2) / (low ? 3 : 9),
+              rr = r + (1 - f) * 12;
+            poly(
+              g,
+              [
+                [Math.cos(a) * rr, Math.sin(a) * rr],
+                [Math.cos(a + 0.03) * (rr + 7), Math.sin(a + 0.03) * (rr + 7)],
+                [
+                  Math.cos(a + 0.09) * (rr - 12),
+                  Math.sin(a + 0.09) * (rr - 12),
+                ],
+              ],
+              "#caeebaaa",
+            );
+          }
           if (!low)
             for (let i = 0; i < 8; i++) {
               const a = -1.1 + i * 0.31;
@@ -1539,6 +1576,177 @@
         g.stroke();
       }
   }
+  function boneAscension(g, p, time) {
+    const dissolve = 1 - p.absorb;
+    g.save();
+    g.translate(0, -58 - p.lift * 0.4);
+    g.scale(0.62 * (1 - p.absorb * 0.38), 0.62 * (1 - p.absorb * 0.55));
+    g.globalAlpha *= dissolve;
+    // Vertebrae rise individually; the rib cage closes around a soul furnace.
+    for (let i = 0; i < 12; i++) {
+      const f = clamp(p.spine * 1.9 - i * 0.07, 0, 1),
+        y = -53 + i * 10;
+      g.globalAlpha = dissolve * f;
+      oval(
+        g,
+        Math.sin(i * 2) * (1 - f) * 30,
+        y + (1 - f) * 85,
+        5,
+        3,
+        "#c1c4a1",
+      );
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const f = p.ribs[i],
+          y = -44 + i * 11;
+        g.save();
+        g.globalAlpha = dissolve * f;
+        g.translate(side * (1 - f) * 55, (1 - f) * 20);
+        g.rotate(side * (1 - f) * 0.9);
+        g.strokeStyle = gradient(g, side * 22, y, 30, 10, "#d4cfaa", "#586c55");
+        g.lineWidth = 4.8;
+        g.beginPath();
+        g.moveTo(side * 3, y);
+        g.bezierCurveTo(
+          side * (48 - i),
+          y - 11,
+          side * (54 - i * 3),
+          y + 11,
+          side * (7 + i),
+          y + 17,
+        );
+        g.stroke();
+        g.strokeStyle = "#e7dfba88";
+        g.lineWidth = 0.8;
+        g.stroke();
+        g.restore();
+      }
+      const f = p.arms;
+      g.save();
+      g.globalAlpha = dissolve * f;
+      g.translate(side * (1 - f) * 52, -(1 - f) * 35);
+      joint(
+        g,
+        [
+          [side * 13, -53],
+          [side * 50, -54],
+          [side * 73, -14],
+          [side * 66, 24],
+        ],
+        "#9fad8b",
+        9,
+      );
+      joint(
+        g,
+        [
+          [side * 66, 24],
+          [side * 82, 45],
+          [side * 75, 74],
+        ],
+        "#bdc6a1",
+        6,
+      );
+      for (let i = 0; i < 4; i++) {
+        const spread = 1 + p.absorb,
+          x = side * (70 + i * 4),
+          y = 72;
+        joint(
+          g,
+          [
+            [x, y],
+            [x + side * (i - 1) * spread * 4, y + 13],
+            [x + side * (i - 2) * spread * 5, y + 24],
+          ],
+          "#bec2a0",
+          2.2,
+        );
+      }
+      poly(
+        g,
+        [
+          [side * 52, -51],
+          [side * 55, -73],
+          [side * 63, -47],
+        ],
+        "#d6c8a4",
+      );
+      g.restore();
+    }
+    g.globalAlpha = dissolve * p.spine;
+    oval(g, 0, -4, 9, 27, "#061c15");
+    oval(g, 0, -4, 3.5 + Math.sin(time * 7) * 0.7, 20, "#9ff1a0");
+    if (p.skull) {
+      g.save();
+      g.globalAlpha = dissolve * p.skull;
+      g.translate(0, -78 - (1 - p.skull) * 45);
+      skull(g, 0, 0, 2.6, "#d8ffc1");
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [side * 14, -12],
+            [side * 29, -35],
+            [side * 37, -59],
+          ],
+          "#bcc3a0",
+          5,
+        );
+        line(
+          g,
+          [
+            [side * 27, -32],
+            [side * 44, -40],
+          ],
+          "#809b7d",
+          2.4,
+        );
+        line(
+          g,
+          [
+            [side * 16, -1],
+            [side * 27, 6],
+            [side * 18, 13],
+          ],
+          "#cfcba7",
+          2,
+        );
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+  function ritualSeal(g, p, time) {
+    const fade = p.seal * (1 - p.release);
+    g.save();
+    g.globalAlpha *= fade;
+    oval(g, 0, 11, 71, 27, "#031610a8");
+    for (let ring = 0; ring < 2; ring++) {
+      g.strokeStyle = ring ? "#73c08b99" : "#b65e5888";
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.ellipse(0, 11, 48 + ring * 20, 18 + ring * 8, 0, 0, TAU);
+      g.stroke();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * TAU) / 10 + time * 0.12 * (ring ? 1 : -1),
+          r = 48 + ring * 20;
+        const x = Math.cos(a) * r,
+          y = 11 + Math.sin(a) * r * 0.38;
+        line(
+          g,
+          [
+            [x - 2, y - 3],
+            [x + 3, y],
+            [x - 1, y + 3],
+            [x + 2, y + 5],
+          ],
+          ring ? "#bee3b3" : "#af6856",
+          0.9,
+        );
+      }
+    }
+    g.restore();
+  }
   function castBackdrop(g, game, scene, now) {
     if (["regent", "verdict"].includes(scene?.kind)) {
       root.GridFinalArt.castBackdrop(g, game, scene, now);
@@ -1547,30 +1755,37 @@
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
-    const p = root.GridCasting.pose(scene),
-      time = now / 1000;
+    const time = now / 1000,
+      p = root.GridCasting.necroPose(scene);
     g.save();
     g.translate(t.x, t.y);
-    const glow = g.createRadialGradient(0, -20, 4, 0, -20, 112);
-    glow.addColorStop(0, "#73d79b40");
-    glow.addColorStop(1, "#091c1600");
+    const glow = g.createRadialGradient(0, -30, 5, 0, -30, 125);
+    glow.addColorStop(0, "#7ae6a04a");
+    glow.addColorStop(1, "#09251b00");
     g.fillStyle = glow;
-    g.fillRect(-112, -132, 224, 224);
-    g.save();
-    g.translate(0, -62);
-    g.scale(0.53, 0.53);
-    boneBeast(
-      g,
-      time,
-      p.reveal * (1 - clamp((p.progress - 0.87) / 0.13, 0, 0.8)),
-    );
-    g.restore();
-    for (let i = 0; i < 3; i++) {
-      g.strokeStyle = i === 1 ? "#92cc9b99" : "#486f5677";
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.ellipse(0, 10, 29 + i * 12 + p.charge * 9, 11 + i * 5, 0, 0, TAU);
-      g.stroke();
+    g.fillRect(-125, -155, 250, 250);
+    ritualSeal(g, p, time);
+    if (scene.kind === "evolution") boneAscension(g, p, time);
+    else {
+      // The domain opens behind the caster; it does not replay the evolution.
+      g.save();
+      g.globalAlpha *= p.seal * (1 - p.release);
+      for (let i = 0; i < 5; i++) {
+        g.strokeStyle = i % 2 ? "#a0504c88" : "#71d49399";
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.ellipse(
+          0,
+          -14,
+          35 + i * 11,
+          46 + i * 13,
+          0,
+          Math.PI + time * 0.1,
+          TAU + time * 0.1,
+        );
+        g.stroke();
+      }
+      g.restore();
     }
     g.restore();
   }
@@ -1582,40 +1797,77 @@
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
-    const p = root.GridCasting.pose(scene),
+    const p = root.GridCasting.necroPose(scene),
       time = now / 1000;
     g.save();
     g.translate(t.x, t.y);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * TAU) / 12 + time * 0.35,
-        r = 65 * (1 - p.charge) + 17;
-      g.strokeStyle = i % 3 ? "#92d5a7bb" : "#c1815b99";
-      g.lineWidth = 1;
+    // Chains snap outward instead of fading the entire creature in at once.
+    if (scene.kind === "evolution" && p.chains > 0)
+      for (const side of [-1, 1]) {
+        g.save();
+        g.globalAlpha = p.seal * p.chains;
+        for (let i = 0; i < 7; i++) {
+          const f = i / 6,
+            x = side * (12 + f * 46 + (1 - p.chains) * 30),
+            y = -12 + f * 32;
+          g.strokeStyle = "#9b7872";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.ellipse(x, y, 3, 5, -side * 0.8, 0, TAU);
+          g.stroke();
+        }
+        g.restore();
+      }
+    const count = 16;
+    for (let i = 0; i < count; i++) {
+      const a = (i * TAU) / count + time * 0.48,
+        orbit = 68 * (1 - p.absorb) + 12,
+        x = Math.cos(a) * orbit,
+        y = -20 + Math.sin(a) * orbit * 0.56 - p.lift;
+      g.globalAlpha = p.seal * (1 - p.release) * (0.3 + p.absorb * 0.6);
+      g.strokeStyle = i % 4 ? "#9cdda5" : "#b56d5a";
+      g.lineWidth = i % 3 ? 1 : 2;
       g.beginPath();
-      g.moveTo(Math.cos(a) * r, -18 + Math.sin(a) * r * 0.8);
-      g.quadraticCurveTo(
-        Math.cos(a + 0.5) * r * 0.6,
-        -35 + Math.sin(a + 0.5) * r * 0.5,
+      g.moveTo(x, y);
+      g.bezierCurveTo(
+        x * 0.6,
+        y - 15,
+        Math.cos(a + 0.7) * 22,
+        -35,
         0,
-        -24 - p.lift,
+        -19 - p.lift,
       );
       g.stroke();
+      oval(g, x, y, 1.5, 2.5, i % 4 ? "#d4ebbe" : "#b8735d", a);
+    }
+    if (p.absorb > 0 && scene.kind === "evolution") {
+      g.save();
+      g.globalAlpha = Math.sin(p.absorb * Math.PI) * (1 - p.release);
+      for (const side of [-1, 1]) {
+        g.fillStyle = "#9be9a0";
+        g.beginPath();
+        g.moveTo(side * 28, -88);
+        g.bezierCurveTo(side * 70, -35, side * 38, 18, side * 5, -4);
+        g.quadraticCurveTo(side * 26, -12, side * 28, -88);
+        g.fill();
+      }
+      g.restore();
     }
     if (p.release) {
-      g.globalAlpha = (1 - p.release) * 0.8;
-      g.strokeStyle = "#c5e9b6";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.ellipse(0, 9, 25 + p.release * 130, 10 + p.release * 48, 0, 0, TAU);
-      g.stroke();
-    }
-    if (scene.kind === "domain") {
-      g.globalAlpha = 0.4 * (1 - p.release);
-      g.strokeStyle = "#a95a45";
-      g.lineWidth = 1.8;
-      g.beginPath();
-      g.ellipse(0, 0, 30 + p.charge * 85, 35 + p.charge * 75, 0, Math.PI, TAU);
-      g.stroke();
+      g.globalAlpha = (1 - p.release) * 0.85;
+      for (let i = 0; i < 14; i++) {
+        const a = (i * TAU) / 14,
+          r = 18 + p.release * 110;
+        line(
+          g,
+          [
+            [Math.cos(a) * r, -10 + Math.sin(a) * r * 0.6],
+            [Math.cos(a) * (r + 12), -10 + Math.sin(a) * (r + 12) * 0.6],
+          ],
+          i % 3 ? "#a9df9e" : "#ba715c",
+          1.5,
+        );
+      }
     }
     g.restore();
   }
@@ -1624,6 +1876,7 @@
     reaper,
     necromancer,
     boneBeast,
+    boneAscension,
     demon,
     monster,
     domainGround,

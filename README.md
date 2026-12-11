@@ -1,6 +1,6 @@
 # Grid Defense
 
-A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **29 towers**, with a random map and seeded enemy waves and bosses.
+A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **32 towers**, with a random map and seeded enemy waves and bosses.
 
 ## Play
 
@@ -46,9 +46,19 @@ E / Enter buys the first offer; R / Right Shift buys the second. Options include
 
 ## Current roster
 
-Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster and Mirror.
+Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster, Mirror, Gargoyle, Mantis, Stormglass and Rift Lantern.
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
+
+## Version 4.37 changes
+
+- The evolution banner above the catalog is removed. Equip controls appear only within Reaper's or Gargoyle's character view, with the same M / N keyboard bindings.
+- Necromancer's in-world transformation now has a staged ritual: chains snap, vertebrae rise, ribs assemble individually, arms unfold, and the horned skull appears. The creature dissolves into the caster's armor before the camera returns. Battle simulation freezes during the six-second ritual; saved camera positions are preserved.
+- Soul slashes have layered cutting wakes, blade fragments and sharper edges. Existing projectiles and impacts gain lightweight, bounded trail and spark accents; low graphics reduces their count.
+- **Mantis** is a mechanical close-range predator with alternating scythe arms. From level 3, every fourth pair sweeps several enemies with an armor-piercing crosscut. Its max-level **Guillotine** braces, charges, and cuts a broad local cone.
+- **Stormglass** holds a cloud inside a brass weather vessel. A moving cloud drops three hailstones per cast; from level 3 every fourth cast becomes forked lightning. Max-level **Cloudburst** rains repeated lightning over a chosen nearby area.
+- **Rift Lantern** fires phase lances through paired apertures. Higher tiers pierce a line of enemies and expose targets every third cast. Max-level **Event Horizon** anchors a slowing rift with orbiting stars, then collapses in a final burst.
+- All three towers have six visible upgrade stages, detection unlocks, keyboard-operated previews and abilities, randomized draft eligibility, and checkpoint support. Ground placement restrictions still apply.
 
 ## Version 4.36 changes
 

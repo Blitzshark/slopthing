@@ -112,6 +112,7 @@
           "boxer",
           "hydra",
           "wrecking-ball",
+          "mantis",
           "sandcastle",
           "domino-depot",
           "gravity-press",

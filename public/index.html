@@ -94,7 +94,7 @@
         <footer>28 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.36 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.37 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -251,18 +251,6 @@
             ×
           </button>
         </div>
-        <section class="evolution-shop">
-          <div>
-            <span class="eyebrow">ULTRA EVOLUTION · REAPER</span>
-            <h3>Necromancer</h3>
-            <p>
-              Equip this evolution, then reach level 6 and 50 minion kills.
-              Evolve with G (P1) or Numpad + (P2).
-            </p>
-          </div>
-          <button id="equip-necro-0">M · P1 EQUIP</button
-          ><button id="equip-necro-1">N · P2 EQUIP</button>
-        </section>
         <div class="armory-controls">
           <div class="segmented">
             <button id="armory-p1" class="selected">PLAYER 1</button
@@ -330,6 +318,13 @@
             >
               <button id="preview-necro">O · NECROMANCER VIEW</button
               ><button id="preview-transform">Y · TRANSFORMATION</button>
+            </div>
+            <div id="evolution-equip" class="preview-equip" hidden>
+              <small id="evolution-requirement"></small>
+              <div class="preview-secondary">
+                <button id="equip-necro-0">M · P1 EQUIP</button>
+                <button id="equip-necro-1">N · P2 EQUIP</button>
+              </div>
             </div>
             <div class="preview-secondary">
               <button id="preview-pause"><kbd>P</kbd> PAUSE</button
@@ -452,7 +447,7 @@
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.36</span>
+        <span class="version">GRID DEFENSE · 4.37</span>
       </div>
     </section>
     <section
@@ -513,6 +508,7 @@
     <script defer src="progression.js"></script>
     <script defer src="necro.js"></script>
     <script defer src="finale.js"></script>
+    <script defer src="spectacle.js"></script>
     <script defer src="core.js"></script>
     <script defer src="assets.js"></script>
     <script defer src="hardware.js"></script>
@@ -530,6 +526,7 @@
     <script defer src="casting.js"></script>
     <script defer src="necro-art.js"></script>
     <script defer src="finale-art.js"></script>
+    <script defer src="spectacle-art.js"></script>
     <script defer src="art.js"></script>
     <script defer src="almanac.js"></script>
     <script defer src="missile.js"></script>

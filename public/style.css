@@ -3250,34 +3250,6 @@ label:has(#owned-filter) {
   z-index: 4;
 }
 
-.evolution-shop {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  margin: 12px 0;
-  background: #203e45;
-  border: 1px solid #7d9d88;
-  border-radius: 7px;
-}
-.evolution-shop > div {
-  flex: 1;
-}
-.evolution-shop h3 {
-  margin: 5px 0;
-  color: #c4e0be;
-}
-.evolution-shop p {
-  font-size: 11px;
-  line-height: 1.5;
-  margin: 0;
-  color: #b8cdbf;
-}
-.evolution-shop button {
-  font-size: 9px;
-  padding: 11px;
-  max-width: 155px;
-}
 #evolve-button,
 #evolve-button-p2 {
   background: #355c50;
@@ -3290,29 +3262,23 @@ label:has(#owned-filter) {
   font-size: 10px;
   background: #294c55;
 }
-@media (max-width: 800px) {
-  .evolution-shop {
-    flex-wrap: wrap;
-  }
-  .evolution-shop > div {
-    flex-basis: 100%;
-  }
+/* Evolution equipment lives with its tower, never above the catalog. */
+.preview-equip {
+  border-top: 1px solid #49646b;
+  padding-top: 10px;
 }
-/* Keep the evolution shop clear of the sticky test-range column. */
-.evolution-shop {
-  width: calc(100% - 338px);
-  flex-wrap: wrap;
+.preview-equip > small {
+  display: block;
+  color: #aabebc;
+  font-size: 10px;
+  line-height: 1.5;
 }
-.evolution-shop > div {
-  flex-basis: 100%;
+.preview-equip button {
+  flex: 1;
+  font-size: 9px;
+  padding: 9px 5px;
 }
-@media (min-width: 661px) and (max-width: 1000px) {
-  .evolution-shop {
-    width: calc(100% - 282px);
-  }
-}
-@media (max-width: 660px) {
-  .evolution-shop {
-    width: 100%;
-  }
+.preview-equip button[aria-pressed="true"] {
+  border-color: #b3d59c;
+  background: #35584c;
 }

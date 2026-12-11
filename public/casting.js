@@ -37,7 +37,25 @@
       lift: Math.sin(smooth((f - 0.28) / 0.4) * Math.PI) * 5,
     };
   }
-  const api = { frame, progress, pose };
+  function necroPose(scene) {
+    const f = typeof scene === "number" ? clamp(scene, 0, 1) : progress(scene);
+    return {
+      progress: f,
+      seal: smooth(f / 0.18),
+      chains: 1 - smooth((f - 0.18) / 0.16),
+      spine: smooth((f - 0.17) / 0.2),
+      ribs: Array.from({ length: 7 }, (_, i) =>
+        smooth((f - 0.22 - i * 0.035) / 0.16),
+      ),
+      arms: smooth((f - 0.36) / 0.23),
+      skull: smooth((f - 0.48) / 0.18),
+      absorb: smooth((f - 0.72) / 0.19),
+      armor: smooth((f - 0.77) / 0.15),
+      release: smooth((f - 0.87) / 0.13),
+      lift: Math.sin(smooth((f - 0.2) / 0.6) * Math.PI) * 10,
+    };
+  }
+  const api = { frame, progress, pose, necroPose };
   root.GridCasting = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

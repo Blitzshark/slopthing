@@ -1390,13 +1390,11 @@
     const regent = towerPreview.kind === "gargoyle",
       key = regent ? "regent" : "necromancer",
       title = regent ? "Obsidian Regent" : "Necromancer",
-      box = document.querySelector(".evolution-shop");
-    box.querySelector("h3").textContent = title;
-    box.querySelector(".eyebrow").textContent =
-      "ULTRA EVOLUTION · " + (regent ? "GARGOYLE" : "REAPER");
-    box.querySelector("p").textContent = regent
-      ? "Equip this evolution, then reach level 6 and 25 dive hits. Evolve with G (P1) or Numpad + (P2)."
-      : "Equip this evolution, then reach level 6 and 50 minion kills. Evolve with G (P1) or Numpad + (P2).";
+      box = $("evolution-equip");
+    box.hidden = !["reaper", "gargoyle"].includes(towerPreview.kind);
+    $("evolution-requirement").textContent = regent
+      ? "Level 6 · 25 passive dive hits · G / Numpad + to evolve"
+      : "Level 6 · 50 minion kills · G / Numpad + to evolve";
     for (const id of [0, 1]) {
       const b = $("equip-necro-" + id),
         equipped = !!prefs.profiles[id][key];
@@ -1409,6 +1407,7 @@
     }
   }
   function equipEvolution(id) {
+    if (!["reaper", "gargoyle"].includes(towerPreview.kind)) return;
     const regent = towerPreview.kind === "gargoyle",
       key = regent ? "regent" : "necromancer";
     prefs.profiles[id][key] = !prefs.profiles[id][key];

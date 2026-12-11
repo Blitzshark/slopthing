@@ -529,7 +529,11 @@
     typeof module !== "undefined" && module.exports
       ? require("./finale.js")
       : root.GridFinale;
-  TOWERS.push(...FINALE.definitions);
+  const SPECTACLE =
+    typeof module !== "undefined" && module.exports
+      ? require("./spectacle.js")
+      : root.GridSpectacle;
+  TOWERS.push(...FINALE.definitions, ...SPECTACLE.definitions);
   PROGRESSION.configure(TOWERS);
   FINALE.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
@@ -1269,6 +1273,9 @@
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
     gargoyle: 2,
+    mantis: 3,
+    stormglass: 4,
+    "rift-lantern": 2,
 
     "vacuum-works": 3,
     "jack-in-the-box": 2,
@@ -1310,6 +1317,7 @@
     driller: 3,
   };
   const AIR_LEVELS = {
+    mantis: 5,
     cannon: 3,
     freezer: 4,
     flame: 4,
@@ -5043,7 +5051,10 @@
         return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
-      if (["beekeeper", ...FINALE.ids].includes(t.kind) || t.necromancer)
+      if (
+        ["beekeeper", ...FINALE.ids, ...SPECTACLE.ids].includes(t.kind) ||
+        t.necromancer
+      )
         return this.signatureAbility(id, t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
@@ -6104,6 +6115,7 @@
             PROGRESSION.validState(t) &&
             NECRO.validTower(t) &&
             FINALE.validTower(t) &&
+            SPECTACLE.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6684,6 +6696,7 @@
   PROGRESSION.install(Game, api);
   NECRO.install(Game, api);
   FINALE.install(Game, api);
+  SPECTACLE.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

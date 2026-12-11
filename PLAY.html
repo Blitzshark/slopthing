@@ -3257,34 +3257,6 @@ label:has(#owned-filter) {
   z-index: 4;
 }
 
-.evolution-shop {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  margin: 12px 0;
-  background: #203e45;
-  border: 1px solid #7d9d88;
-  border-radius: 7px;
-}
-.evolution-shop > div {
-  flex: 1;
-}
-.evolution-shop h3 {
-  margin: 5px 0;
-  color: #c4e0be;
-}
-.evolution-shop p {
-  font-size: 11px;
-  line-height: 1.5;
-  margin: 0;
-  color: #b8cdbf;
-}
-.evolution-shop button {
-  font-size: 9px;
-  padding: 11px;
-  max-width: 155px;
-}
 #evolve-button,
 #evolve-button-p2 {
   background: #355c50;
@@ -3297,31 +3269,25 @@ label:has(#owned-filter) {
   font-size: 10px;
   background: #294c55;
 }
-@media (max-width: 800px) {
-  .evolution-shop {
-    flex-wrap: wrap;
-  }
-  .evolution-shop > div {
-    flex-basis: 100%;
-  }
+/* Evolution equipment lives with its tower, never above the catalog. */
+.preview-equip {
+  border-top: 1px solid #49646b;
+  padding-top: 10px;
 }
-/* Keep the evolution shop clear of the sticky test-range column. */
-.evolution-shop {
-  width: calc(100% - 338px);
-  flex-wrap: wrap;
+.preview-equip > small {
+  display: block;
+  color: #aabebc;
+  font-size: 10px;
+  line-height: 1.5;
 }
-.evolution-shop > div {
-  flex-basis: 100%;
+.preview-equip button {
+  flex: 1;
+  font-size: 9px;
+  padding: 9px 5px;
 }
-@media (min-width: 661px) and (max-width: 1000px) {
-  .evolution-shop {
-    width: calc(100% - 282px);
-  }
-}
-@media (max-width: 660px) {
-  .evolution-shop {
-    width: 100%;
-  }
+.preview-equip button[aria-pressed="true"] {
+  border-color: #b3d59c;
+  background: #35584c;
 }
 </style>
   </head>
@@ -3412,7 +3378,7 @@ label:has(#owned-filter) {
         <footer>28 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.36 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.37 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3569,18 +3535,6 @@ label:has(#owned-filter) {
             ×
           </button>
         </div>
-        <section class="evolution-shop">
-          <div>
-            <span class="eyebrow">ULTRA EVOLUTION · REAPER</span>
-            <h3>Necromancer</h3>
-            <p>
-              Equip this evolution, then reach level 6 and 50 minion kills.
-              Evolve with G (P1) or Numpad + (P2).
-            </p>
-          </div>
-          <button id="equip-necro-0">M · P1 EQUIP</button
-          ><button id="equip-necro-1">N · P2 EQUIP</button>
-        </section>
         <div class="armory-controls">
           <div class="segmented">
             <button id="armory-p1" class="selected">PLAYER 1</button
@@ -3648,6 +3602,13 @@ label:has(#owned-filter) {
             >
               <button id="preview-necro">O · NECROMANCER VIEW</button
               ><button id="preview-transform">Y · TRANSFORMATION</button>
+            </div>
+            <div id="evolution-equip" class="preview-equip" hidden>
+              <small id="evolution-requirement"></small>
+              <div class="preview-secondary">
+                <button id="equip-necro-0">M · P1 EQUIP</button>
+                <button id="equip-necro-1">N · P2 EQUIP</button>
+              </div>
             </div>
             <div class="preview-secondary">
               <button id="preview-pause"><kbd>P</kbd> PAUSE</button
@@ -3770,7 +3731,7 @@ label:has(#owned-filter) {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.36</span>
+        <span class="version">GRID DEFENSE · 4.37</span>
       </div>
     </section>
     <section
@@ -12032,6 +11993,515 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
 </script>
     <script>(function (root) {
   "use strict";
+  const C = 48;
+  const make = (
+    id,
+    name,
+    price,
+    damage,
+    rate,
+    range,
+    air,
+    color,
+    rarity,
+    ability,
+    cooldown,
+    names,
+    notes,
+    desc,
+  ) => ({
+    id,
+    name,
+    price,
+    damage,
+    rate,
+    range,
+    air,
+    color,
+    rarity,
+    ability,
+    cooldown,
+    unlock: rarity === "mythic" ? 850 : rarity === "legendary" ? 650 : 380,
+    family: id,
+    variant: 0,
+    tag: notes[0].split(".")[0].toUpperCase(),
+    base: "tdPlate",
+    gun: "tdScout",
+    activeAbility: true,
+    passive: false,
+    abilityLevel: 6,
+    abilityWave: 12,
+    abilityText: notes[5],
+    upgrades: names.map((name, i) => ({ name, note: notes[i] })),
+    desc,
+  });
+  const definitions = [
+    make(
+      "mantis",
+      "Mantis",
+      650,
+      27,
+      1.45,
+      2.45,
+      false,
+      "#a7db9c",
+      "rare",
+      "Guillotine",
+      38,
+      [
+        "Hatchling",
+        "Honed Forearms",
+        "Predator Optics",
+        "Serrated Edge",
+        "Wing Servos",
+        "Emerald Executioner",
+      ],
+      [
+        "Paired close-range blade strikes.",
+        "Heavier blade edges increase damage.",
+        "Every fourth pair ends with a wide armor-piercing crosscut.",
+        "The crosscut hits several enemies in front of the Mantis.",
+        "Wing servos let the blades intercept flying enemies.",
+        "Guillotine: braces its legs, opens both blades, then shears through a large local cone.",
+      ],
+      "An articulated mechanical mantis. Two scythe forearms alternate their cuts; every fourth attack becomes a sweeping execution from level 3.",
+    ),
+    make(
+      "stormglass",
+      "Stormglass",
+      1500,
+      42,
+      2.35,
+      4.1,
+      true,
+      "#96d8ed",
+      "legendary",
+      "Cloudburst",
+      52,
+      [
+        "Weather Vessel",
+        "Cold Front",
+        "Charge Chamber",
+        "Storm Eye",
+        "Pressure Crown",
+        "Supercell",
+      ],
+      [
+        "A cloud follows a nearby target and drops three hailstones.",
+        "Denser hailstones hit harder.",
+        "Every fourth cast becomes a forked lightning strike with splash damage.",
+        "Storm optics detect hidden enemies.",
+        "Hail briefly slows enemies beneath the cloud.",
+        "Cloudburst: anchors a thunderhead above a nearby area, pelting it with rain and repeated lightning for six seconds.",
+      ],
+      "A brass weather vessel holds a rolling thundercloud. Hail and lightning fall from above; its cloud glides between targets instead of teleporting.",
+    ),
+    make(
+      "rift-lantern",
+      "Rift Lantern",
+      2400,
+      105,
+      2.15,
+      3.9,
+      true,
+      "#c3a6f2",
+      "mythic",
+      "Event Horizon",
+      65,
+      [
+        "Lost Beacon",
+        "Twin Apertures",
+        "Phase Lens",
+        "Broken Horizon",
+        "Star Chamber",
+        "Night Between Worlds",
+      ],
+      [
+        "Fires a phase lance through paired portals.",
+        "The phase lens detects hidden enemies.",
+        "Lances pierce enemies along their exit trajectory.",
+        "Every third lance exposes its targets to extra damage.",
+        "Wider exit apertures catch more enemies.",
+        "Event Horizon: opens a local rift that slows and damages enemies with orbiting stars, then collapses in a final burst.",
+      ],
+      "A suspended lantern framed by broken stone arches. It bends each shot through a second aperture, striking enemies from the far side.",
+    ),
+  ];
+  const ids = definitions.map((d) => d.id);
+  function install(Game, api) {
+    const fire = Game.prototype.fire,
+      update = Game.prototype.updateProgression,
+      ability = Game.prototype.signatureAbility,
+      finish = Game.prototype.finishWave;
+    Game.prototype.fire = function (t) {
+      if (!ids.includes(t.kind)) return fire.call(this, t);
+      const q = this.spectacleState(t),
+        s = this.stats(t),
+        e = this.targets(t, s)[0];
+      if (
+        !e ||
+        q.active ||
+        t.stunUntil > this.time ||
+        t.disabledUntil > this.time
+      ) {
+        t.fireAt = this.time + 0.15;
+        return;
+      }
+      t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      t.recoilUntil = this.time + 0.3;
+      q.cloudTarget = e.id;
+      q.casts++;
+      q.attackAt = this.time;
+      t.fireAt = this.time + s.rate;
+      if (t.kind === "mantis") {
+        const heavy = t.level >= 3 && q.casts % 4 === 0;
+        for (let i = 0; i < 2; i++)
+          this.spectacleEvent(t, {
+            type: "claw",
+            x: t.x,
+            y: t.y,
+            angle: t.angle,
+            target: e.id,
+            at: this.time + 0.12 + i * 0.19,
+            duration: 0.65,
+            side: i ? 1 : -1,
+            damage: s.damage * (heavy ? 1.05 : 0.6),
+            radius: s.range,
+            heavy,
+            area: heavy,
+          });
+      } else if (t.kind === "stormglass") {
+        const lightning = t.level >= 3 && q.casts % 4 === 0;
+        this.spectacleEvent(t, {
+          type: lightning ? "lightning" : "hail",
+          x: e.x,
+          y: e.y,
+          target: e.id,
+          at: this.time + (lightning ? 0.5 : 0.3),
+          duration: lightning ? 0.95 : 0.6,
+          damage: s.damage * (lightning ? 2 : 0.4),
+          radius: lightning ? C * 1.05 : C * 0.3,
+          area: lightning,
+        });
+        if (!lightning)
+          for (let i = 1; i < 3; i++)
+            this.spectacleEvent(t, {
+              type: "hail",
+              x: e.x,
+              y: e.y,
+              target: e.id,
+              at: this.time + 0.3 + i * 0.13,
+              duration: 0.6,
+              damage: s.damage * 0.4,
+              radius: C * 0.3,
+              area: false,
+            });
+      } else {
+        this.spectacleEvent(t, {
+          type: "lance",
+          x: e.x,
+          y: e.y,
+          target: e.id,
+          angle: t.angle + Math.PI / 2,
+          at: this.time + 0.6,
+          duration: 1,
+          damage: s.damage,
+          radius: C * (t.level >= 5 ? 0.65 : 0.4),
+          area: t.level >= 3,
+          heavy: t.level >= 4 && q.casts % 3 === 0,
+        });
+      }
+      this.emit("shot", { kind: t.kind, x: t.x, y: t.y });
+    };
+    Game.prototype.signatureAbility = function (id, t) {
+      if (!ids.includes(t.kind)) return ability.call(this, id, t);
+      const q = this.spectacleState(t),
+        s = this.stats(t),
+        e = this.targets(t, s)[0];
+      if (q.active)
+        return { ok: false, reason: "The ability is still active." };
+      if (!e) return { ok: false, reason: "No enemies in range." };
+      t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      q.active = {
+        start: this.time,
+        until:
+          this.time +
+          (t.kind === "mantis" ? 1.4 : t.kind === "stormglass" ? 6.5 : 7),
+        x: e.x,
+        y: e.y,
+        angle: t.angle,
+        pulseAt: this.time + 0.9,
+        damage: s.damage,
+        range: s.range,
+      };
+      if (t.kind === "mantis")
+        this.spectacleEvent(t, {
+          type: "guillotine",
+          x: t.x,
+          y: t.y,
+          target: e.id,
+          angle: t.angle,
+          at: this.time + 0.85,
+          duration: 1.4,
+          damage: s.damage * 7,
+          radius: s.range,
+          area: true,
+          heavy: true,
+        });
+      t.abilityReady = this.time + api.DEF[t.kind].cooldown;
+      this.emit("ability", { kind: t.kind, x: t.x, y: t.y });
+      return { ok: true };
+    };
+    Game.prototype.updateProgression = function (t, dt) {
+      update.call(this, t, dt);
+      if (ids.includes(t.kind)) this.updateSpectacle(t, dt);
+    };
+    Game.prototype.finishWave = function () {
+      const result = finish.call(this);
+      for (const t of this.towers)
+        if (t.spectacle) {
+          t.spectacle.events = [];
+          t.spectacle.active = null;
+        }
+      return result;
+    };
+    Object.assign(Game.prototype, {
+      spectacleState(t) {
+        return (t.spectacle ??= {
+          casts: 0,
+          attackAt: -10,
+          cloudX: t.x,
+          cloudY: t.y,
+          events: [],
+          active: null,
+        });
+      },
+      spectacleEvent(t, data) {
+        const q = this.spectacleState(t);
+        if (q.events.length >= 32) return;
+        q.events.push({
+          id: ++this.serial,
+          start: this.time,
+          until: this.time + data.duration,
+          hit: false,
+          side: 0,
+          angle: 0,
+          heavy: false,
+          ...data,
+        });
+      },
+      updateSpectacle(t, dt) {
+        const q = this.spectacleState(t),
+          s = this.stats(t),
+          stopped = t.stunUntil > this.time || t.disabledUntil > this.time;
+        const target =
+            t.kind === "stormglass"
+              ? this.enemies.find(
+                  (e) =>
+                    !e.dead &&
+                    e.id === q.cloudTarget &&
+                    this.visibleTo(e, s) &&
+                    api.dist(e, t) <= s.range,
+                ) ||
+                this.enemies.find(
+                  (e) => this.visibleTo(e, s) && api.dist(e, t) <= s.range,
+                )
+              : null,
+          a = q.active;
+        const cloud = a || target || t,
+          blend = 1 - Math.exp(-dt * 4);
+        q.cloudX += (cloud.x - q.cloudX) * blend;
+        q.cloudY += (cloud.y - q.cloudY) * blend;
+        if (stopped) {
+          q.active = null;
+          // A disruption cancels unresolved melee; already released hail and phase lances remain airborne.
+          q.events = q.events.filter(
+            (e) => !["claw", "guillotine"].includes(e.type) || e.hit,
+          );
+        }
+        for (const e of q.events) {
+          if (e.hit) continue;
+          const target = this.enemies.find((v) => v.id === e.target && !v.dead);
+          if (
+            target &&
+            e.type !== "guillotine" &&
+            e.type !== "claw" &&
+            e.at - this.time > 0.1 &&
+            api.dist(t, target) <= s.range
+          ) {
+            e.x = target.x;
+            e.y = target.y;
+          }
+          if (e.at > this.time) continue;
+          e.hit = true;
+          const local = this.enemies.filter(
+            (v) => this.visibleTo(v, s) && api.dist(v, t) <= s.range,
+          );
+          const victims = local.filter((v) => {
+            if (e.type === "claw" || e.type === "guillotine") {
+              const off = Math.atan2(v.y - t.y, v.x - t.x) - e.angle;
+              return (
+                (e.area || v === target) &&
+                Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 1.05
+              );
+            }
+            if (e.type === "lance") {
+              const dx = v.x - e.x,
+                dy = v.y - e.y,
+                along = dx * Math.cos(e.angle) + dy * Math.sin(e.angle),
+                across = Math.abs(
+                  -dx * Math.sin(e.angle) + dy * Math.cos(e.angle),
+                );
+              return (
+                v === target ||
+                (e.area && Math.abs(along) < C * 1.5 && across < e.radius)
+              );
+            }
+            return (e.area || v === target) && api.dist(v, e) <= e.radius;
+          });
+          for (const v of victims) {
+            this.hit(v, e.damage, t.owner, e.heavy || e.type === "lance", t);
+            if (v.dead) continue;
+            if (t.kind === "stormglass" && t.level >= 5)
+              this.slowEnemy(v, 0.75, 1.1);
+            if (e.type === "lance" && e.heavy)
+              v.exposedUntil = Math.max(v.exposedUntil || 0, this.time + 4);
+          }
+        }
+        q.events = q.events.filter((e) => e.until > this.time);
+        if (!q.active) return;
+        if (a.until <= this.time) {
+          if (t.kind === "rift-lantern") {
+            for (const e of this.enemies)
+              if (
+                this.visibleTo(e, s) &&
+                api.dist(e, t) <= a.range &&
+                api.dist(e, a) < C * 1.65
+              )
+                this.hit(e, a.damage * 4, t.owner, true, t);
+            this.spectacleEvent(t, {
+              type: "collapse",
+              x: a.x,
+              y: a.y,
+              target: "",
+              at: this.time,
+              duration: 0.9,
+              damage: 0,
+              radius: C * 1.65,
+              area: false,
+              hit: true,
+            });
+          }
+          q.active = null;
+          return;
+        }
+        if (a.pulseAt > this.time || t.kind === "mantis") return;
+        const storm = t.kind === "stormglass",
+          radius = C * (storm ? 1.5 : 1.65);
+        const victims = this.enemies.filter(
+          (e) =>
+            this.visibleTo(e, s) &&
+            api.dist(e, t) <= a.range &&
+            api.dist(e, a) < radius,
+        );
+        for (const e of victims) {
+          this.hit(e, a.damage * (storm ? 0.75 : 0.38), t.owner, true, t);
+          if (!e.dead) this.slowEnemy(e, storm ? 0.7 : 0.55, 1);
+        }
+        this.spectacleEvent(t, {
+          type: storm ? "storm" : "orbit",
+          x: a.x,
+          y: a.y,
+          target: "",
+          at: this.time,
+          duration: 0.65,
+          damage: 0,
+          radius,
+          area: false,
+          hit: true,
+        });
+        a.pulseAt = this.time + (storm ? 0.65 : 0.5);
+      },
+    });
+  }
+  function validTower(t) {
+    const q = t.spectacle;
+    if (q === undefined) return true;
+    if (
+      !q ||
+      !Number.isSafeInteger(q.casts) ||
+      q.casts < 0 ||
+      !["attackAt", "cloudX", "cloudY"].every((k) => Number.isFinite(q[k]))
+    )
+      return false;
+    if (q.cloudTarget !== undefined && typeof q.cloudTarget !== "string")
+      return false;
+    const a = q.active;
+    if (
+      a &&
+      (![
+        "start",
+        "until",
+        "x",
+        "y",
+        "angle",
+        "pulseAt",
+        "damage",
+        "range",
+      ].every((k) => Number.isFinite(a[k])) ||
+        a.until < a.start ||
+        a.until - a.start > 7.01 ||
+        a.range <= 0 ||
+        a.damage < 0)
+    )
+      return false;
+    return (
+      Array.isArray(q.events) &&
+      q.events.length <= 32 &&
+      q.events.every(
+        (e) =>
+          e &&
+          [
+            "claw",
+            "hail",
+            "lightning",
+            "lance",
+            "guillotine",
+            "storm",
+            "orbit",
+            "collapse",
+          ].includes(e.type) &&
+          [
+            "id",
+            "x",
+            "y",
+            "at",
+            "start",
+            "until",
+            "damage",
+            "radius",
+            "angle",
+            "side",
+          ].every((k) => Number.isFinite(e[k])) &&
+          typeof e.target === "string" &&
+          typeof e.hit === "boolean" &&
+          typeof e.heavy === "boolean" &&
+          typeof e.area === "boolean" &&
+          e.damage >= 0 &&
+          e.radius > 0 &&
+          e.until >= e.at &&
+          e.at >= e.start &&
+          e.until - e.start <= 1.41,
+      )
+    );
+  }
+  const api = { definitions, ids, install, validTower };
+  root.GridSpectacle = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
   const CELL = 48,
     DT = 1 / 60,
     clamp = (n, a, b) => Math.max(a, Math.min(b, n)),
@@ -12561,7 +13031,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     typeof module !== "undefined" && module.exports
       ? require("./finale.js")
       : root.GridFinale;
-  TOWERS.push(...FINALE.definitions);
+  const SPECTACLE =
+    typeof module !== "undefined" && module.exports
+      ? require("./spectacle.js")
+      : root.GridSpectacle;
+  TOWERS.push(...FINALE.definitions, ...SPECTACLE.definitions);
   PROGRESSION.configure(TOWERS);
   FINALE.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
@@ -13301,6 +13775,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
     gargoyle: 2,
+    mantis: 3,
+    stormglass: 4,
+    "rift-lantern": 2,
 
     "vacuum-works": 3,
     "jack-in-the-box": 2,
@@ -13342,6 +13819,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     driller: 3,
   };
   const AIR_LEVELS = {
+    mantis: 5,
     cannon: 3,
     freezer: 4,
     flame: 4,
@@ -17075,7 +17553,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
-      if (["beekeeper", ...FINALE.ids].includes(t.kind) || t.necromancer)
+      if (
+        ["beekeeper", ...FINALE.ids, ...SPECTACLE.ids].includes(t.kind) ||
+        t.necromancer
+      )
         return this.signatureAbility(id, t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
@@ -18136,6 +18617,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             PROGRESSION.validState(t) &&
             NECRO.validTower(t) &&
             FINALE.validTower(t) &&
+            SPECTACLE.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -18716,6 +19198,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   PROGRESSION.install(Game, api);
   NECRO.install(Game, api);
   FINALE.install(Game, api);
+  SPECTACLE.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -19327,7 +19810,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     )
       return false;
     g.save();
-    if (root.GridFunTowers.ids.includes(d.id)) {
+    if (root.GridSpectacle.ids.includes(d.id)) {
+      root.GridSpectacleArt.tower(g, d, level, angle, time, state || {});
+    } else if (root.GridFunTowers.ids.includes(d.id)) {
       root.GridFunTowers.tower(g, d, level, angle, time, state || {});
     } else if (root.GridOddworks.ids.includes(d.id)) {
       root.GridReworkArt.oddTower(g, d, level, angle, time, state);
@@ -28221,7 +28706,25 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       lift: Math.sin(smooth((f - 0.28) / 0.4) * Math.PI) * 5,
     };
   }
-  const api = { frame, progress, pose };
+  function necroPose(scene) {
+    const f = typeof scene === "number" ? clamp(scene, 0, 1) : progress(scene);
+    return {
+      progress: f,
+      seal: smooth(f / 0.18),
+      chains: 1 - smooth((f - 0.18) / 0.16),
+      spine: smooth((f - 0.17) / 0.2),
+      ribs: Array.from({ length: 7 }, (_, i) =>
+        smooth((f - 0.22 - i * 0.035) / 0.16),
+      ),
+      arms: smooth((f - 0.36) / 0.23),
+      skull: smooth((f - 0.48) / 0.18),
+      absorb: smooth((f - 0.72) / 0.19),
+      armor: smooth((f - 0.77) / 0.15),
+      release: smooth((f - 0.87) / 0.13),
+      lift: Math.sin(smooth((f - 0.2) / 0.6) * Math.PI) * 10,
+    };
+  }
+  const api = { frame, progress, pose, necroPose };
   root.GridCasting = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
@@ -28377,11 +28880,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   }
   function reaper(g, level, angle, time, t = {}, evolved = false) {
     t = t || {};
-    evolved = evolved || !!t.necromancer || (t.evolving && t.castPose > 0.45);
+    evolved = evolved || !!t.necromancer || (t.evolving && t.castPose > 0.8);
+    const ritual = t.evolving
+        ? root.GridCasting.necroPose(t.castPose || 0)
+        : null,
+      raised = ritual ? ritual.seal * (1 - ritual.release) : 0;
     g.save();
     if (t.evolving || t.domainCharging) {
       time += (t.castPose || 0) * 9;
-      g.translate(0, -Math.sin((t.castPose || 0) * Math.PI) * 4);
+      g.translate(
+        0,
+        t.evolving ? -ritual.lift : -Math.sin((t.castPose || 0) * Math.PI) * 4,
+      );
     }
     const sway = Math.sin(time * 1.4) * 1.2,
       green = evolved ? "#76c78f" : "#a3b1a2",
@@ -28452,8 +28962,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g,
         [
           [side * 13, -4],
-          [side * 23, 4],
-          [side * 23, -8],
+          [side * 23, 4 - raised * 6],
+          [side * 23, -8 - raised * 14],
         ],
         "#97a58a",
         3.8,
@@ -28462,7 +28972,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g,
         [
           [side * 13, -4],
-          [side * 23, 4],
+          [side * 23, 4 - raised * 6],
         ],
         "#d2d0b0",
         1.2,
@@ -28471,8 +28981,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         line(
           g,
           [
-            [side * 23, -8 + i * 2],
-            [side * (26 + i * 0.8), -9 + i * 2],
+            [side * 23, -8 - raised * 14 + i * 2],
+            [side * (26 + i * 0.8), -9 - raised * 14 + i * 2],
           ],
           "#c8c6a4",
           0.9,
@@ -28524,9 +29034,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       2,
     );
     g.save();
-    g.translate(-24, 2);
+    g.translate(-24, 2 - raised * 14);
     g.rotate(
       -0.18 -
+        raised * 0.42 -
         charge * 0.7 +
         Math.max(0, 1 - (time - (t.soulSlash?.start ?? -10)) / 0.45) * 0.8,
     );
@@ -29716,6 +30227,35 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           g.beginPath();
           g.arc(0, 0, r + width * 0.4, -1.13, 1.13);
           g.stroke();
+          for (let layer = 0; layer < 3; layer++) {
+            g.strokeStyle = ["#0b301caa", "#7bdc9daa", "#efffd4"][layer];
+            g.lineWidth = [width * 0.7, 2.5, 0.8][layer];
+            g.beginPath();
+            g.arc(
+              0,
+              0,
+              Math.max(1, r - width * (1.4 + layer * 0.45)),
+              -1.04 + f * 0.2,
+              1.04 - f * 0.1,
+            );
+            g.stroke();
+          }
+          for (let i = 0; i < (low ? 4 : 10); i++) {
+            const a = -1.1 + (i * 2.2) / (low ? 3 : 9),
+              rr = r + (1 - f) * 12;
+            poly(
+              g,
+              [
+                [Math.cos(a) * rr, Math.sin(a) * rr],
+                [Math.cos(a + 0.03) * (rr + 7), Math.sin(a + 0.03) * (rr + 7)],
+                [
+                  Math.cos(a + 0.09) * (rr - 12),
+                  Math.sin(a + 0.09) * (rr - 12),
+                ],
+              ],
+              "#caeebaaa",
+            );
+          }
           if (!low)
             for (let i = 0; i < 8; i++) {
               const a = -1.1 + i * 0.31;
@@ -29767,6 +30307,177 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         g.stroke();
       }
   }
+  function boneAscension(g, p, time) {
+    const dissolve = 1 - p.absorb;
+    g.save();
+    g.translate(0, -58 - p.lift * 0.4);
+    g.scale(0.62 * (1 - p.absorb * 0.38), 0.62 * (1 - p.absorb * 0.55));
+    g.globalAlpha *= dissolve;
+    // Vertebrae rise individually; the rib cage closes around a soul furnace.
+    for (let i = 0; i < 12; i++) {
+      const f = clamp(p.spine * 1.9 - i * 0.07, 0, 1),
+        y = -53 + i * 10;
+      g.globalAlpha = dissolve * f;
+      oval(
+        g,
+        Math.sin(i * 2) * (1 - f) * 30,
+        y + (1 - f) * 85,
+        5,
+        3,
+        "#c1c4a1",
+      );
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const f = p.ribs[i],
+          y = -44 + i * 11;
+        g.save();
+        g.globalAlpha = dissolve * f;
+        g.translate(side * (1 - f) * 55, (1 - f) * 20);
+        g.rotate(side * (1 - f) * 0.9);
+        g.strokeStyle = gradient(g, side * 22, y, 30, 10, "#d4cfaa", "#586c55");
+        g.lineWidth = 4.8;
+        g.beginPath();
+        g.moveTo(side * 3, y);
+        g.bezierCurveTo(
+          side * (48 - i),
+          y - 11,
+          side * (54 - i * 3),
+          y + 11,
+          side * (7 + i),
+          y + 17,
+        );
+        g.stroke();
+        g.strokeStyle = "#e7dfba88";
+        g.lineWidth = 0.8;
+        g.stroke();
+        g.restore();
+      }
+      const f = p.arms;
+      g.save();
+      g.globalAlpha = dissolve * f;
+      g.translate(side * (1 - f) * 52, -(1 - f) * 35);
+      joint(
+        g,
+        [
+          [side * 13, -53],
+          [side * 50, -54],
+          [side * 73, -14],
+          [side * 66, 24],
+        ],
+        "#9fad8b",
+        9,
+      );
+      joint(
+        g,
+        [
+          [side * 66, 24],
+          [side * 82, 45],
+          [side * 75, 74],
+        ],
+        "#bdc6a1",
+        6,
+      );
+      for (let i = 0; i < 4; i++) {
+        const spread = 1 + p.absorb,
+          x = side * (70 + i * 4),
+          y = 72;
+        joint(
+          g,
+          [
+            [x, y],
+            [x + side * (i - 1) * spread * 4, y + 13],
+            [x + side * (i - 2) * spread * 5, y + 24],
+          ],
+          "#bec2a0",
+          2.2,
+        );
+      }
+      poly(
+        g,
+        [
+          [side * 52, -51],
+          [side * 55, -73],
+          [side * 63, -47],
+        ],
+        "#d6c8a4",
+      );
+      g.restore();
+    }
+    g.globalAlpha = dissolve * p.spine;
+    oval(g, 0, -4, 9, 27, "#061c15");
+    oval(g, 0, -4, 3.5 + Math.sin(time * 7) * 0.7, 20, "#9ff1a0");
+    if (p.skull) {
+      g.save();
+      g.globalAlpha = dissolve * p.skull;
+      g.translate(0, -78 - (1 - p.skull) * 45);
+      skull(g, 0, 0, 2.6, "#d8ffc1");
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [side * 14, -12],
+            [side * 29, -35],
+            [side * 37, -59],
+          ],
+          "#bcc3a0",
+          5,
+        );
+        line(
+          g,
+          [
+            [side * 27, -32],
+            [side * 44, -40],
+          ],
+          "#809b7d",
+          2.4,
+        );
+        line(
+          g,
+          [
+            [side * 16, -1],
+            [side * 27, 6],
+            [side * 18, 13],
+          ],
+          "#cfcba7",
+          2,
+        );
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+  function ritualSeal(g, p, time) {
+    const fade = p.seal * (1 - p.release);
+    g.save();
+    g.globalAlpha *= fade;
+    oval(g, 0, 11, 71, 27, "#031610a8");
+    for (let ring = 0; ring < 2; ring++) {
+      g.strokeStyle = ring ? "#73c08b99" : "#b65e5888";
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.ellipse(0, 11, 48 + ring * 20, 18 + ring * 8, 0, 0, TAU);
+      g.stroke();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * TAU) / 10 + time * 0.12 * (ring ? 1 : -1),
+          r = 48 + ring * 20;
+        const x = Math.cos(a) * r,
+          y = 11 + Math.sin(a) * r * 0.38;
+        line(
+          g,
+          [
+            [x - 2, y - 3],
+            [x + 3, y],
+            [x - 1, y + 3],
+            [x + 2, y + 5],
+          ],
+          ring ? "#bee3b3" : "#af6856",
+          0.9,
+        );
+      }
+    }
+    g.restore();
+  }
   function castBackdrop(g, game, scene, now) {
     if (["regent", "verdict"].includes(scene?.kind)) {
       root.GridFinalArt.castBackdrop(g, game, scene, now);
@@ -29775,30 +30486,37 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
-    const p = root.GridCasting.pose(scene),
-      time = now / 1000;
+    const time = now / 1000,
+      p = root.GridCasting.necroPose(scene);
     g.save();
     g.translate(t.x, t.y);
-    const glow = g.createRadialGradient(0, -20, 4, 0, -20, 112);
-    glow.addColorStop(0, "#73d79b40");
-    glow.addColorStop(1, "#091c1600");
+    const glow = g.createRadialGradient(0, -30, 5, 0, -30, 125);
+    glow.addColorStop(0, "#7ae6a04a");
+    glow.addColorStop(1, "#09251b00");
     g.fillStyle = glow;
-    g.fillRect(-112, -132, 224, 224);
-    g.save();
-    g.translate(0, -62);
-    g.scale(0.53, 0.53);
-    boneBeast(
-      g,
-      time,
-      p.reveal * (1 - clamp((p.progress - 0.87) / 0.13, 0, 0.8)),
-    );
-    g.restore();
-    for (let i = 0; i < 3; i++) {
-      g.strokeStyle = i === 1 ? "#92cc9b99" : "#486f5677";
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.ellipse(0, 10, 29 + i * 12 + p.charge * 9, 11 + i * 5, 0, 0, TAU);
-      g.stroke();
+    g.fillRect(-125, -155, 250, 250);
+    ritualSeal(g, p, time);
+    if (scene.kind === "evolution") boneAscension(g, p, time);
+    else {
+      // The domain opens behind the caster; it does not replay the evolution.
+      g.save();
+      g.globalAlpha *= p.seal * (1 - p.release);
+      for (let i = 0; i < 5; i++) {
+        g.strokeStyle = i % 2 ? "#a0504c88" : "#71d49399";
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.ellipse(
+          0,
+          -14,
+          35 + i * 11,
+          46 + i * 13,
+          0,
+          Math.PI + time * 0.1,
+          TAU + time * 0.1,
+        );
+        g.stroke();
+      }
+      g.restore();
     }
     g.restore();
   }
@@ -29810,40 +30528,77 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
-    const p = root.GridCasting.pose(scene),
+    const p = root.GridCasting.necroPose(scene),
       time = now / 1000;
     g.save();
     g.translate(t.x, t.y);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * TAU) / 12 + time * 0.35,
-        r = 65 * (1 - p.charge) + 17;
-      g.strokeStyle = i % 3 ? "#92d5a7bb" : "#c1815b99";
-      g.lineWidth = 1;
+    // Chains snap outward instead of fading the entire creature in at once.
+    if (scene.kind === "evolution" && p.chains > 0)
+      for (const side of [-1, 1]) {
+        g.save();
+        g.globalAlpha = p.seal * p.chains;
+        for (let i = 0; i < 7; i++) {
+          const f = i / 6,
+            x = side * (12 + f * 46 + (1 - p.chains) * 30),
+            y = -12 + f * 32;
+          g.strokeStyle = "#9b7872";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.ellipse(x, y, 3, 5, -side * 0.8, 0, TAU);
+          g.stroke();
+        }
+        g.restore();
+      }
+    const count = 16;
+    for (let i = 0; i < count; i++) {
+      const a = (i * TAU) / count + time * 0.48,
+        orbit = 68 * (1 - p.absorb) + 12,
+        x = Math.cos(a) * orbit,
+        y = -20 + Math.sin(a) * orbit * 0.56 - p.lift;
+      g.globalAlpha = p.seal * (1 - p.release) * (0.3 + p.absorb * 0.6);
+      g.strokeStyle = i % 4 ? "#9cdda5" : "#b56d5a";
+      g.lineWidth = i % 3 ? 1 : 2;
       g.beginPath();
-      g.moveTo(Math.cos(a) * r, -18 + Math.sin(a) * r * 0.8);
-      g.quadraticCurveTo(
-        Math.cos(a + 0.5) * r * 0.6,
-        -35 + Math.sin(a + 0.5) * r * 0.5,
+      g.moveTo(x, y);
+      g.bezierCurveTo(
+        x * 0.6,
+        y - 15,
+        Math.cos(a + 0.7) * 22,
+        -35,
         0,
-        -24 - p.lift,
+        -19 - p.lift,
       );
       g.stroke();
+      oval(g, x, y, 1.5, 2.5, i % 4 ? "#d4ebbe" : "#b8735d", a);
+    }
+    if (p.absorb > 0 && scene.kind === "evolution") {
+      g.save();
+      g.globalAlpha = Math.sin(p.absorb * Math.PI) * (1 - p.release);
+      for (const side of [-1, 1]) {
+        g.fillStyle = "#9be9a0";
+        g.beginPath();
+        g.moveTo(side * 28, -88);
+        g.bezierCurveTo(side * 70, -35, side * 38, 18, side * 5, -4);
+        g.quadraticCurveTo(side * 26, -12, side * 28, -88);
+        g.fill();
+      }
+      g.restore();
     }
     if (p.release) {
-      g.globalAlpha = (1 - p.release) * 0.8;
-      g.strokeStyle = "#c5e9b6";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.ellipse(0, 9, 25 + p.release * 130, 10 + p.release * 48, 0, 0, TAU);
-      g.stroke();
-    }
-    if (scene.kind === "domain") {
-      g.globalAlpha = 0.4 * (1 - p.release);
-      g.strokeStyle = "#a95a45";
-      g.lineWidth = 1.8;
-      g.beginPath();
-      g.ellipse(0, 0, 30 + p.charge * 85, 35 + p.charge * 75, 0, Math.PI, TAU);
-      g.stroke();
+      g.globalAlpha = (1 - p.release) * 0.85;
+      for (let i = 0; i < 14; i++) {
+        const a = (i * TAU) / 14,
+          r = 18 + p.release * 110;
+        line(
+          g,
+          [
+            [Math.cos(a) * r, -10 + Math.sin(a) * r * 0.6],
+            [Math.cos(a) * (r + 12), -10 + Math.sin(a) * (r + 12) * 0.6],
+          ],
+          i % 3 ? "#a9df9e" : "#ba715c",
+          1.5,
+        );
+      }
     }
     g.restore();
   }
@@ -29852,6 +30607,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     reaper,
     necromancer,
     boneBeast,
+    boneAscension,
     demon,
     monster,
     domainGround,
@@ -31281,6 +32037,1107 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     castForeground,
   };
   root.GridFinalArt = api;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  const TAU = Math.PI * 2,
+    C = 48,
+    clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  function line(g, points, color, width = 1) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    points.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
+    g.stroke();
+  }
+  function oval(g, x, y, rx, ry, color, rotation = 0) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rotation, 0, TAU);
+    g.fill();
+  }
+  function poly(g, points, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    points.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
+    g.closePath();
+    g.fill();
+  }
+  function gradient(g, x, y, w, h, a, b) {
+    const v = g.createLinearGradient(x - w, y - h, x + w, y + h);
+    v.addColorStop(0, a);
+    v.addColorStop(1, b);
+    return v;
+  }
+  function glow(g, x, y, r, color) {
+    const c = g.createRadialGradient(x, y, 0, x, y, r);
+    c.addColorStop(0, color);
+    c.addColorStop(1, color.slice(0, 7) + "00");
+    g.fillStyle = c;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function plate(g) {
+    oval(g, 0, 13, 25, 13, "#0b1e29aa");
+    poly(
+      g,
+      [
+        [-23, 5],
+        [0, -5],
+        [23, 5],
+        [23, 12],
+        [0, 22],
+        [-23, 12],
+      ],
+      "#243b48",
+    );
+    line(
+      g,
+      [
+        [-23, 5],
+        [0, 15],
+        [23, 5],
+      ],
+      "#8b9b9d",
+      1.1,
+    );
+  }
+  function mantis(g, l, a, time, t) {
+    plate(g);
+    g.save();
+    g.rotate(a + Math.PI / 2);
+    const q = t.spectacle,
+      attack = clamp(1 - (time - (q?.attackAt ?? -10)) / 0.55),
+      brace = q?.active
+        ? Math.sin(clamp((time - q.active.start) / 1.4) * Math.PI)
+        : 0,
+      metal = gradient(g, 0, -6, 20, 32, "#b4caaa", "#354b46");
+    for (const side of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const sway = Math.sin(time * 2 + i) * 1.2,
+          base = -2 + i * 9;
+        line(
+          g,
+          [
+            [side * 8, base],
+            [side * (21 + i * 2), base - 8],
+            [side * (29 + i), base + 6 + sway],
+          ],
+          "#14272d",
+          5,
+        );
+        line(
+          g,
+          [
+            [side * 8, base],
+            [side * (21 + i * 2), base - 8],
+            [side * (29 + i), base + 6 + sway],
+          ],
+          metal,
+          2.8,
+        );
+        oval(g, side * (21 + i * 2), base - 8, 2.8, 2.8, "#d0d6ad");
+        line(
+          g,
+          [
+            [side * (29 + i), base + 6 + sway],
+            [side * (31 + i), base + 9 + sway],
+          ],
+          "#88a788",
+          1.6,
+        );
+      }
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(side * 7, -8);
+      g.rotate(side * (0.18 + Math.sin(time * 1.5) * 0.03));
+      poly(
+        g,
+        [
+          [0, 0],
+          [side * 9, -13],
+          [side * 15, 17],
+          [side * 5, 26],
+        ],
+        gradient(
+          g,
+          side * 7,
+          4,
+          12,
+          30,
+          l >= 5 ? "#b3e3a1aa" : "#778b6d",
+          "#1e3f3d",
+        ),
+      );
+      line(
+        g,
+        [
+          [side * 4, 0],
+          [side * 9, 18],
+          [side * 5, 26],
+        ],
+        "#d6e1bd77",
+        0.8,
+      );
+      g.restore();
+    }
+    if (l >= 2)
+      for (const side of [-1, 1]) {
+        poly(
+          g,
+          [
+            [side * 9, -7],
+            [side * 17, 0],
+            [side * 16, 16],
+            [side * 8, 21],
+          ],
+          gradient(g, side * 12, 5, 9, 16, "#7f9e8a", "#273e3e"),
+        );
+        for (let i = 0; i < 3; i++)
+          line(
+            g,
+            [
+              [side * 11, 3 + i * 4],
+              [side * 15, 5 + i * 4],
+            ],
+            "#bed0ad",
+            0.6,
+          );
+      }
+    if (l >= 6)
+      for (const side of [-1, 1]) {
+        g.save();
+        g.translate(side * 8, -8);
+        g.rotate(side * (0.3 + Math.sin(time * 1.4) * 0.06));
+        poly(
+          g,
+          [
+            [0, 0],
+            [side * 16, -5],
+            [side * 26, 28],
+            [side * 10, 23],
+          ],
+          gradient(g, side * 12, 12, 18, 25, "#a2d5a688", "#264d4c33"),
+        );
+        for (let i = 0; i < 4; i++)
+          line(
+            g,
+            [
+              [side * 3, 1],
+              [side * (10 + i * 4), 18 + i * 3],
+            ],
+            "#c4e6bb88",
+            0.6,
+          );
+        g.restore();
+      }
+    oval(g, 0, 5, 9, 19, metal);
+    for (let i = 0; i < 5; i++)
+      line(
+        g,
+        [
+          [-7, 1 + i * 5],
+          [0, 4 + i * 5],
+          [7, 1 + i * 5],
+        ],
+        "#223e3e",
+        1.1,
+      );
+    poly(
+      g,
+      [
+        [-8, -15],
+        [0, -22],
+        [8, -15],
+        [6, 4],
+        [0, 9],
+        [-6, 4],
+      ],
+      gradient(g, 0, -6, 8, 17, "#c8dcba", "#5c8667"),
+    );
+    if (l >= 4) {
+      poly(
+        g,
+        [
+          [-8, -9],
+          [0, -17],
+          [8, -9],
+          [6, 5],
+          [0, 11],
+          [-6, 5],
+        ],
+        gradient(g, 0, -5, 8, 18, "#e0d7a3", "#506c58"),
+      );
+      poly(
+        g,
+        [
+          [-3, -8],
+          [0, -12],
+          [3, -8],
+          [0, 4],
+        ],
+        l >= 6 ? "#d6ffd5" : "#9ac99c",
+      );
+      for (const side of [-1, 1])
+        line(
+          g,
+          [
+            [side * 2, -2],
+            [side * 5, 2],
+            [side * 4, 5],
+          ],
+          "#182f2b",
+          0.7,
+        );
+    }
+    for (const side of [-1, 1]) {
+      const phase = attack * (side < 0 ? 1 : 0.7),
+        reach = phase * 13 + brace * 9;
+      line(
+        g,
+        [
+          [side * 6, -12],
+          [side * (20 + brace * 7), -21],
+          [side * (17 - phase * 6), -35 - reach],
+        ],
+        "#1c3135",
+        6,
+      );
+      line(
+        g,
+        [
+          [side * 6, -12],
+          [side * (20 + brace * 7), -21],
+          [side * (17 - phase * 6), -35 - reach],
+        ],
+        metal,
+        3.8,
+      );
+      oval(g, side * (20 + brace * 7), -21, 3.3, 3.3, "#dfd8a8");
+      g.save();
+      g.translate(side * (17 - phase * 6), -35 - reach);
+      g.rotate(side * (0.22 + brace * 0.6 - phase * 0.9));
+      g.fillStyle = gradient(
+        g,
+        0,
+        -7,
+        10,
+        24,
+        "#e7edce",
+        l >= 4 ? "#5dba8c" : "#698c79",
+      );
+      g.beginPath();
+      g.moveTo(-side * 3, 4);
+      g.quadraticCurveTo(-side * 16, -12, -side * 1, -28);
+      g.quadraticCurveTo(-side * 7, -10, side * 4, 1);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [0, -26],
+          [-side * 7, -13],
+          [-side * 4, 1],
+        ],
+        "#f5f6da",
+        0.9,
+      );
+      if (l >= 3)
+        for (let i = 0; i < 4; i++)
+          poly(
+            g,
+            [
+              [-side * 5, -4 - i * 4],
+              [-side * 11, -6 - i * 4],
+              [-side * 6, -9 - i * 4],
+            ],
+            "#99bd8c",
+          );
+      g.restore();
+    }
+    poly(
+      g,
+      [
+        [-10, -22],
+        [0, -29],
+        [10, -22],
+        [5, -15],
+        [-5, -15],
+      ],
+      metal,
+    );
+    for (const side of [-1, 1]) {
+      oval(
+        g,
+        side * 7,
+        -23,
+        4,
+        2.2,
+        l >= 3 ? "#e6faad" : "#a3cfa1",
+        side * 0.2,
+      );
+      line(
+        g,
+        [
+          [side * 4, -28],
+          [side * 9, -38],
+          [side * 7, -43],
+        ],
+        "#b2c7a3",
+        1,
+      );
+    }
+    g.restore();
+  }
+  function cloud(g, x, y, size, time, storm = false) {
+    g.save();
+    g.translate(x, y);
+    g.scale(size, size);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4,
+        xx = Math.cos(a) * (16 + (i % 3) * 4),
+        yy = Math.sin(a) * 7;
+      oval(
+        g,
+        xx,
+        yy + Math.sin(time * 2 + i) * 1.6,
+        15 + (i % 2) * 4,
+        9 + (i % 3),
+        gradient(
+          g,
+          xx,
+          yy,
+          15,
+          9,
+          storm ? "#8a9db7" : "#c5dbe0",
+          storm ? "#263c58" : "#516b80",
+        ),
+      );
+    }
+    line(
+      g,
+      [
+        [-25, 5],
+        [-14, 9],
+        [1, 10],
+        [16, 8],
+        [29, 3],
+      ],
+      "#c5dfed66",
+      0.8,
+    );
+    if (storm) {
+      glow(g, 1, 4, 24, "#b0cafa50");
+      line(
+        g,
+        [
+          [-10, 0],
+          [-3, 5],
+          [3, 1],
+          [14, 5],
+        ],
+        "#d4e7ff",
+        1,
+      );
+    }
+    g.restore();
+  }
+  function stormglass(g, l, a, time, t) {
+    plate(g);
+    const metal = gradient(g, 0, -6, 22, 35, "#d5bc84", "#655848");
+    for (const side of [-1, 1]) {
+      line(
+        g,
+        [
+          [side * 19, 11],
+          [side * 20, -20],
+          [side * 11, -33],
+        ],
+        metal,
+        4,
+      );
+      oval(g, side * 19, 9, 4, 2, "#bba877");
+    }
+    oval(g, 0, 10, 17, 7, metal);
+    g.fillStyle = gradient(g, 0, -8, 14, 24, "#9dd6e36a", "#182f4766");
+    g.beginPath();
+    g.moveTo(-12, 8);
+    g.bezierCurveTo(-17, -10, -13, -27, 0, -28);
+    g.bezierCurveTo(13, -27, 17, -10, 12, 8);
+    g.closePath();
+    g.fill();
+    g.save();
+    g.beginPath();
+    g.ellipse(0, -9, 12, 20, 0, 0, TAU);
+    g.clip();
+    cloud(g, 0, -10, 0.42, time, l >= 3);
+    g.restore();
+    line(
+      g,
+      [
+        [-8, -21],
+        [-10, -10],
+        [-9, -1],
+      ],
+      "#deeff4aa",
+      1.2,
+    );
+    for (const side of [-1, 1])
+      line(
+        g,
+        [
+          [side * 5, -29],
+          [side * 8, -38],
+          [side * 13, -39],
+        ],
+        metal,
+        2.3,
+      );
+    if (l >= 2)
+      for (const side of [-1, 1]) {
+        oval(
+          g,
+          side * 17,
+          -5,
+          4,
+          11,
+          gradient(g, side * 17, -5, 5, 12, "#bccacf", "#405771"),
+        );
+        for (let i = 0; i < 4; i++)
+          line(
+            g,
+            [
+              [side * 14, -12 + i * 4],
+              [side * 20, -12 + i * 4],
+            ],
+            "#d8c59a",
+            1.3,
+          );
+      }
+    if (l >= 4) {
+      g.save();
+      g.translate(0, -10);
+      g.rotate(Math.sin(time) * 0.25);
+      g.strokeStyle = "#c5aa76";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(0, 0, 21, 11, -0.55, 0, TAU);
+      g.stroke();
+      for (const side of [-1, 1])
+        oval(g, side * 17, -side * 6, 2.5, 2.5, "#e3f5f4");
+      g.restore();
+    }
+    if (l >= 6) {
+      for (const side of [-1, 1]) {
+        poly(
+          g,
+          [
+            [side * 20, -15],
+            [side * 28, -22],
+            [side * 30, 4],
+            [side * 22, 9],
+          ],
+          gradient(g, side * 25, -8, 8, 20, "#b4aa82", "#425466"),
+        );
+        line(
+          g,
+          [
+            [side * 24, -14],
+            [side * 26, -3],
+            [side * 23, 3],
+          ],
+          "#b7eeff",
+          1.1,
+        );
+      }
+      glow(g, 0, -10, 17, "#90cbe733");
+    }
+    oval(g, 0, -29, 13, 3, metal);
+    if (l >= 3) {
+      oval(g, 0, -38, 17, 3, metal);
+      line(
+        g,
+        [
+          [-17, -38],
+          [-17, -33],
+        ],
+        "#b6dae3",
+        1,
+      );
+      line(
+        g,
+        [
+          [17, -38],
+          [17, -33],
+        ],
+        "#b6dae3",
+        1,
+      );
+    }
+    if (l >= 5)
+      for (let i = 0; i < 5; i++) {
+        const x = -12 + i * 6;
+        line(
+          g,
+          [
+            [x, -40],
+            [x, -47 - (i % 2) * 5],
+          ],
+          "#b5c6cd",
+          1.6,
+        );
+        oval(g, x, -47 - (i % 2) * 5, 1.7, 1.7, "#dcf5ee");
+      }
+    if (t.spectacle?.active) glow(g, 0, -10, 23, "#add8ff88");
+    line(
+      g,
+      [
+        [-8, 5],
+        [0, 8],
+        [8, 5],
+      ],
+      "#e4d6a4",
+      1.5,
+    );
+  }
+  function portal(g, x, y, r, time, color = "#b8a0ef", open = 1) {
+    g.save();
+    g.translate(x, y);
+    g.scale(Math.max(0.01, open), Math.max(0.01, open));
+    oval(g, 0, 0, r * 0.5, r, "#0b122bda");
+    for (let i = 0; i < 3; i++) {
+      g.strokeStyle = [color + "33", color + "88", "#f0e3ff"][i];
+      g.lineWidth = [7, 3, 1][i];
+      g.beginPath();
+      g.ellipse(0, 0, r * 0.5, r, 0, time * 0.3, time * 0.3 + TAU * 0.91);
+      g.stroke();
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = (i * TAU) / 7 + time;
+      oval(g, Math.cos(a) * r * 0.55, Math.sin(a) * r * 1.05, 1, 1.6, color, a);
+    }
+    g.restore();
+  }
+  function riftLantern(g, l, a, time, t) {
+    plate(g);
+    for (const side of [-1, 1])
+      for (let i = 0; i < (l >= 4 ? 4 : 3); i++) {
+        const y = 9 - i * 15,
+          xx = side * (22 - Math.max(0, i - 1) * 5),
+          sway = Math.sin(time * 1.2 + i) * 1.2;
+        poly(
+          g,
+          [
+            [xx - side * 5, y - 5 + sway],
+            [xx + side * 4, y - 9 + sway],
+            [xx + side * 7, y + 4 + sway],
+            [xx - side * 4, y + 7 + sway],
+          ],
+          gradient(g, xx, y, 8, 9, "#a7a3ba", "#36364b"),
+        );
+        line(
+          g,
+          [
+            [xx - side * 3, y - 4 + sway],
+            [xx + side * 3, y - 6 + sway],
+          ],
+          "#ded5d1",
+          0.7,
+        );
+        line(
+          g,
+          [
+            [xx, y - 2],
+            [xx - side * 2, y + 2],
+            [xx + side * 1, y + 4],
+          ],
+          "#bc99ec",
+          0.9,
+        );
+      }
+    if (l >= 2)
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [side * 12, -17],
+            [side * 9, -32],
+            [side * 4, -38],
+          ],
+          "#ad967a",
+          1,
+        );
+        oval(g, side * 9, -30, 1.4, 2, "#ead1ff");
+      }
+    if (l >= 4)
+      for (const side of [-1, 1]) {
+        poly(
+          g,
+          [
+            [side * 7, -47],
+            [side * 12, -55],
+            [side * 15, -42],
+          ],
+          gradient(g, side * 12, -47, 6, 9, "#d1bedb", "#605576"),
+        );
+        line(
+          g,
+          [
+            [side * 10, -48],
+            [side * 13, -44],
+          ],
+          "#f4dcff",
+          0.7,
+        );
+      }
+    if (l >= 6) {
+      for (let i = 0; i < 6; i++) {
+        const phase = time * 0.6 + (i * TAU) / 6,
+          x = Math.cos(phase) * 29,
+          y = -9 + Math.sin(phase) * 10;
+        poly(
+          g,
+          [
+            [x - 2, y],
+            [x, y - 5],
+            [x + 3, y],
+            [x, y + 4],
+          ],
+          gradient(g, x, y, 3, 5, "#eee2fe", "#8569bb"),
+        );
+      }
+      glow(g, 0, -14, 24, "#bb9bea22");
+    }
+    g.save();
+    g.translate(0, -15 + Math.sin(time * 2) * 2);
+    for (const side of [-1, 1])
+      line(
+        g,
+        [
+          [side * 6, -18],
+          [side * 5, -6],
+        ],
+        "#b6a483",
+        1.2,
+      );
+    oval(
+      g,
+      0,
+      -2,
+      12,
+      15,
+      gradient(g, 0, -2, 12, 15, "#bf9ee277", "#34284999"),
+    );
+    portal(g, 0, -3, 9, time, "#d2a9f8");
+    for (let i = 0; i < 4; i++) {
+      const a = (i * TAU) / 4 + time * 0.6;
+      oval(g, Math.cos(a) * 16, -3 + Math.sin(a) * 7, 1.6, 1.6, "#ebe3ff");
+    }
+    for (const y of [-19, 12]) {
+      poly(
+        g,
+        [
+          [-14, y],
+          [0, y - 4],
+          [14, y],
+          [8, y + 4],
+          [-8, y + 4],
+        ],
+        gradient(g, 0, y, 14, 4, "#cdbfa0", "#5b5364"),
+      );
+    }
+    if (l >= 3) {
+      poly(
+        g,
+        [
+          [-7, -24],
+          [0, -34],
+          [7, -24],
+          [0, -20],
+        ],
+        "#b8a6d5",
+      );
+      line(
+        g,
+        [
+          [0, -33],
+          [0, -22],
+        ],
+        "#ece0ff",
+        1,
+      );
+    }
+    if (l >= 5) {
+      for (const side of [-1, 1])
+        line(
+          g,
+          [
+            [side * 9, 9],
+            [side * 16, 15],
+            [side * 12, 20],
+          ],
+          "#e3c8ac",
+          1.2,
+        );
+    }
+    g.restore();
+  }
+  function tower(g, d, l, a, time, t = {}) {
+    if (d.id === "mantis") mantis(g, l, a, time, t);
+    else if (d.id === "stormglass") stormglass(g, l, a, time, t);
+    else riftLantern(g, l, a, time, t);
+  }
+  function bolt(g, x, y, height, time, width = 2) {
+    const points = [];
+    for (let i = 0; i <= 7; i++) {
+      const f = i / 7;
+      points.push([
+        x +
+          (i === 0 || i === 7
+            ? 0
+            : Math.sin(i * 19 + time * 55) * 10 * (1 - f * 0.5)),
+        y - height + height * f,
+      ]);
+    }
+    line(g, points, "#7ca2ff44", width * 5);
+    line(g, points, "#b4dcff", width * 2);
+    line(g, points, "#f4fcff", width * 0.65);
+  }
+  function slash(g, t, e, now) {
+    const hit = now >= e.at,
+      progress = clamp((now - e.start) / (e.at - e.start)),
+      fade = hit ? clamp(1 - (now - e.at) / (e.until - e.at)) : 1;
+    g.save();
+    g.translate(t.x, t.y);
+    g.rotate(e.angle);
+    g.globalAlpha = fade;
+    if (!hit) {
+      const reach = e.type === "guillotine" ? e.radius : Math.min(e.radius, 65);
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [15, side * 20],
+            [reach * 0.7, side * (8 + progress * 25)],
+            [reach, side * 5],
+          ],
+          "#bbefb5" + (e.type === "guillotine" ? "aa" : "44"),
+          1.5,
+        );
+      }
+    } else {
+      const r = e.radius * (0.55 + (1 - fade) * 0.45),
+        span = e.type === "guillotine" ? 1.05 : 0.7;
+      for (const side of e.type === "guillotine" ? [-1, 1] : [e.side]) {
+        g.save();
+        g.scale(1, side);
+        g.strokeStyle = "#224e4288";
+        g.lineWidth = e.heavy ? 16 : 8;
+        g.beginPath();
+        g.arc(0, 0, r, -span, span);
+        g.stroke();
+        g.strokeStyle = e.heavy ? "#deffb8" : "#a7e6c0";
+        g.lineWidth = e.heavy ? 3 : 1.7;
+        g.stroke();
+        g.restore();
+      }
+      for (let i = 0; i < 6; i++)
+        line(
+          g,
+          [
+            [r * 0.8, -12 + i * 5],
+            [r + 15 + (1 - fade) * 22, -18 + i * 7],
+          ],
+          "#d8f1c0aa",
+          1,
+        );
+    }
+    g.restore();
+  }
+  function draw(g, game, low) {
+    const now = game.time;
+    sharedEffects(g, game, low);
+    let budget = low ? 65 : 150;
+    for (const t of game.towers) {
+      const q = t.spectacle;
+      if (!q) continue;
+      if (t.kind === "stormglass") {
+        const charging = !!q.active;
+        cloud(
+          g,
+          q.cloudX,
+          q.cloudY - 68,
+          charging ? 1.3 : 0.73,
+          now,
+          charging || t.level >= 3,
+        );
+        if (charging) {
+          const a = q.active,
+            fade = clamp((a.until - now) / 0.6) * clamp((now - a.start) / 0.5);
+          g.save();
+          g.globalAlpha = fade * 0.7;
+          for (let i = 0; i < (low ? 10 : 25); i++) {
+            const phase = (now * 2.5 + i * 0.14) % 1,
+              x = a.x - 55 + ((i * 37) % 110),
+              y = a.y - 64 + phase * 70;
+            line(
+              g,
+              [
+                [x, y],
+                [x - 2, y + 9],
+              ],
+              "#9bbfdd",
+              0.8,
+            );
+          }
+          g.restore();
+        }
+      }
+      const a = q.active;
+      if (t.kind === "rift-lantern" && a) {
+        const f = clamp((now - a.start) / 0.7) * clamp((a.until - now) / 0.6),
+          r = C * 1.65;
+        g.save();
+        g.globalAlpha = f;
+        oval(g, a.x, a.y, r, r * 0.38, "#191c3ca0");
+        for (let i = 0; i < 3; i++) {
+          const phase = now * 1.8 + (i * TAU) / 3,
+            x = a.x + Math.cos(phase) * r,
+            y = a.y + Math.sin(phase) * r * 0.4;
+          portal(g, x, y - 7, 11, now + i, "#c6a2f5", f);
+          line(
+            g,
+            [
+              [x, y],
+              [a.x, a.y],
+            ],
+            "#c4a4ef33",
+            2,
+          );
+        }
+        g.restore();
+      }
+      for (const e of q.events) {
+        if (--budget < 0) break;
+        const f = clamp((now - e.start) / (e.at - e.start || 0.1)),
+          hit = now >= e.at,
+          fade = hit
+            ? clamp((e.until - now) / Math.max(0.01, e.until - e.at))
+            : 1;
+        g.save();
+        if (e.type === "claw" || e.type === "guillotine") slash(g, t, e, now);
+        else if (e.type === "hail") {
+          if (!hit) {
+            const y = e.y - 65 * (1 - f),
+              x = e.x + Math.sin(e.id) * 12 * (1 - f);
+            line(
+              g,
+              [
+                [x - 4, y - 14],
+                [x, y],
+              ],
+              "#c4edff66",
+              3,
+            );
+            poly(
+              g,
+              [
+                [x, y - 5],
+                [x + 4, y],
+                [x, y + 5],
+                [x - 3, y],
+              ],
+              "#e4f4f7",
+            );
+          } else {
+            g.globalAlpha = fade;
+            for (let i = 0; i < 4; i++) {
+              const a = (i * TAU) / 4 + e.id,
+                r = (1 - fade) * 17;
+              oval(
+                g,
+                e.x + Math.cos(a) * r,
+                e.y + Math.sin(a) * r,
+                2,
+                1,
+                "#bddfe7",
+                a,
+              );
+            }
+          }
+        } else if (e.type === "lightning" || e.type === "storm") {
+          g.globalAlpha = fade;
+          if (hit) {
+            bolt(g, e.x, e.y, e.type === "storm" ? 88 : 66, now, 2.1);
+            glow(g, e.x, e.y, 30, "#b8ddff77");
+            for (let i = 0; i < 5; i++) {
+              const a = (i * TAU) / 5;
+              line(
+                g,
+                [
+                  [e.x, e.y],
+                  [e.x + Math.cos(a) * 18, e.y + Math.sin(a) * 12],
+                  [e.x + Math.cos(a + 0.2) * 35, e.y + Math.sin(a + 0.2) * 20],
+                ],
+                "#c2dfff",
+                1,
+              );
+            }
+          } else {
+            oval(g, e.x, e.y, 14, 6, "#a1c3e455");
+          }
+        } else if (e.type === "lance") {
+          const open = hit ? fade : Math.sin((f * Math.PI) / 2),
+            side = { x: Math.cos(e.angle), y: Math.sin(e.angle) };
+          portal(
+            g,
+            t.x + Math.cos(t.angle) * 20,
+            t.y + Math.sin(t.angle) * 20 - 8,
+            11,
+            now,
+            "#a58dd9",
+            open,
+          );
+          portal(
+            g,
+            e.x - side.x * 42,
+            e.y - side.y * 42,
+            16,
+            now + 0.5,
+            e.heavy ? "#f0b6dd" : "#b9a3ec",
+            open,
+          );
+          if (hit) {
+            g.globalAlpha = fade;
+            const from = [e.x - side.x * 42, e.y - side.y * 42],
+              to = [e.x + side.x * 70, e.y + side.y * 70];
+            line(g, [from, to], "#ad85e74a", 13);
+            line(g, [from, to], e.heavy ? "#f0b5ea" : "#c3a5fa", 4);
+            line(g, [from, to], "#faf1ff", 1.2);
+            for (let i = 0; i < 6; i++) {
+              const x = e.x + Math.cos(i * 6 + now) * 22 * (1 - fade),
+                y = e.y + Math.sin(i * 6 + now) * 22 * (1 - fade);
+              oval(g, x, y, 1.4, 1.4, "#edddff");
+            }
+          }
+        } else if (e.type === "orbit") {
+          g.globalAlpha = fade;
+          for (let i = 0; i < 4; i++) {
+            const a = now * 5 + (i * TAU) / 4;
+            line(
+              g,
+              [
+                [
+                  e.x + Math.cos(a) * e.radius,
+                  e.y + Math.sin(a) * e.radius * 0.38,
+                ],
+                [e.x, e.y],
+              ],
+              "#b59ae888",
+              1.8,
+            );
+          }
+        } else if (e.type === "collapse") {
+          g.globalAlpha = fade;
+          const r = e.radius * (1 - fade);
+          glow(g, e.x, e.y, r + 10, "#b495e977");
+          for (let i = 0; i < 9; i++) {
+            const a = (i * TAU) / 9;
+            line(
+              g,
+              [
+                [e.x + Math.cos(a) * r * 0.4, e.y + Math.sin(a) * r * 0.4],
+                [e.x + Math.cos(a) * r, e.y + Math.sin(a) * r],
+              ],
+              "#e8d8ff",
+              1.6,
+            );
+          }
+        }
+        g.restore();
+      }
+    }
+  }
+  // Shared accents are bounded and generated from existing simulation events. No new particle simulation.
+  function sharedEffects(g, game, low) {
+    let count = 0;
+    const now = game.time;
+    for (const p of game.shots) {
+      if (++count > (low ? 24 : 70)) break;
+      if (
+        ![p.fromX, p.fromY, p.toX, p.toY, p.born, p.at].every(
+          Number.isFinite,
+        ) ||
+        p.at <= p.born
+      )
+        continue;
+      const f = clamp((now - p.born) / (p.at - p.born));
+      if (f <= 0 || f >= 1) continue;
+      const dx = p.toX - p.fromX,
+        dy = p.toY - p.fromY,
+        len = Math.hypot(dx, dy) || 1,
+        lift =
+          p.kind === "mortar"
+            ? Math.sin(f * Math.PI) * 70
+            : p.kind === "cannon"
+              ? Math.sin(f * Math.PI) * 20
+              : 0,
+        x = p.fromX + dx * f,
+        y = p.fromY + dy * f - lift,
+        color = game.stats ? root.GridDefense.DEF[p.kind]?.color : "#bedbdd";
+      if (!color) continue;
+      g.save();
+      line(
+        g,
+        [
+          [x - (dx / len) * 10, y - (dy / len) * 10],
+          [x, y],
+        ],
+        color + "55",
+        3,
+      );
+      if (p.kind === "mortar" || p.kind === "cannon" || p.kind === "magician")
+        glow(g, x, y, 8, color + "55");
+      g.restore();
+    }
+    count = 0;
+    for (let i = game.events.length - 1; i >= 0; i--) {
+      if (++count > (low ? 22 : 65)) break;
+      const e = game.events[i],
+        age = now - e.t;
+      if (age > 0.5) break;
+      if (age < 0 || ![e.x, e.y].every(Number.isFinite)) continue;
+      if (!["destroy", "upgrade", "blast"].includes(e.type)) continue;
+      const fade = 1 - age / 0.5,
+        n = e.type === "upgrade" ? 8 : 5,
+        r = 5 + age * (e.type === "blast" ? 100 : 45);
+      g.save();
+      g.globalAlpha = fade * 0.65;
+      for (let j = 0; j < n; j++) {
+        const a = (j * TAU) / n + e.id * 0.7,
+          x = e.x + Math.cos(a) * r,
+          y = e.y + Math.sin(a) * r * 0.65 - age * 12;
+        line(
+          g,
+          [
+            [x, y],
+            [x + Math.cos(a) * 4, y + Math.sin(a) * 4],
+          ],
+          e.type === "upgrade"
+            ? "#d6e6b4"
+            : e.type === "blast"
+              ? "#f4c18c"
+              : "#b1c2ba",
+          1.2,
+        );
+      }
+      g.restore();
+    }
+  }
+  const api = { tower, draw, mantis, stormglass, riftLantern };
+  root.GridSpectacleArt = api;
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -32951,6 +34808,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               "boxer",
               "hydra",
               ...root.GridFinale.ids,
+              ...root.GridSpectacle.ids,
             ].includes(t.kind) ||
             root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
@@ -32994,6 +34852,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                     "cannon",
                     "reaper",
                     ...root.GridFinale.ids,
+                    ...root.GridSpectacle.ids,
                     "boxer",
                     "hydra",
                     ...root.GridWorkshop.ids,
@@ -34880,6 +36739,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           root.GridProgressionArt.draw(g, game, low);
           root.GridNecroArt.draw(g, game, low);
           root.GridFinalArt.draw(g, game, low);
+          root.GridSpectacleArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
@@ -35022,6 +36882,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           "boxer",
           "hydra",
           "wrecking-ball",
+          "mantis",
           "sandcastle",
           "domino-depot",
           "gravity-press",
@@ -37189,13 +39050,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     const regent = towerPreview.kind === "gargoyle",
       key = regent ? "regent" : "necromancer",
       title = regent ? "Obsidian Regent" : "Necromancer",
-      box = document.querySelector(".evolution-shop");
-    box.querySelector("h3").textContent = title;
-    box.querySelector(".eyebrow").textContent =
-      "ULTRA EVOLUTION · " + (regent ? "GARGOYLE" : "REAPER");
-    box.querySelector("p").textContent = regent
-      ? "Equip this evolution, then reach level 6 and 25 dive hits. Evolve with G (P1) or Numpad + (P2)."
-      : "Equip this evolution, then reach level 6 and 50 minion kills. Evolve with G (P1) or Numpad + (P2).";
+      box = $("evolution-equip");
+    box.hidden = !["reaper", "gargoyle"].includes(towerPreview.kind);
+    $("evolution-requirement").textContent = regent
+      ? "Level 6 · 25 passive dive hits · G / Numpad + to evolve"
+      : "Level 6 · 50 minion kills · G / Numpad + to evolve";
     for (const id of [0, 1]) {
       const b = $("equip-necro-" + id),
         equipped = !!prefs.profiles[id][key];
@@ -37208,6 +39067,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
   }
   function equipEvolution(id) {
+    if (!["reaper", "gargoyle"].includes(towerPreview.kind)) return;
     const regent = towerPreview.kind === "gargoyle",
       key = regent ? "regent" : "necromancer";
     prefs.profiles[id][key] = !prefs.profiles[id][key];

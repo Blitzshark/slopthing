@@ -48,11 +48,17 @@ function tick(g, t, seconds) {
   }
 }
 test("placement costs rise modestly for every tower while upgrade ladders and historical spending remain intact", () => {
-  assert.equal(TOWERS.length, 29);
+  assert.equal(TOWERS.length, 31);
   for (const d of TOWERS) {
-    assert.equal(d.price, Math.ceil((d.upgradePrice * 110) / 500) * 5);
+    assert.equal(
+      d.price,
+      d.id === "boxer" ? 250 : Math.ceil((d.upgradePrice * 110) / 500) * 5,
+    );
     assert.ok(d.price > d.upgradePrice);
-    assert.ok(d.price <= d.upgradePrice * 1.15, d.id);
+    assert.ok(
+      d.price <= d.upgradePrice * (d.id === "boxer" ? 1.2 : 1.15),
+      d.id,
+    );
   }
   assert.equal(DEF.scout.price, 155);
   assert.equal(DEF.mirror.price, 40);

@@ -602,8 +602,8 @@
       root.GridHydraArt.tower(g, d, level, angle, time, state);
     } else if (["mimic", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
-    } else if (d.id === "glassblower") {
-      root.GridGlassArt.tower(g, level, angle, time, state || {});
+    } else if (root.GridFinale.ids.includes(d.id)) {
+      root.GridFinalArt.tower(g, d, level, angle, time, state || {});
     } else if (d.id === "reaper") {
       root.GridProgressionArt.reaper(g, level, angle, time, state);
     } else if (d.id === "driller") {

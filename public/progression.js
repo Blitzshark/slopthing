@@ -19,19 +19,18 @@
       if (removed.includes(towers[i].id)) towers.splice(i, 1);
     const find = (k) => towers.find((d) => d.id === k);
     find("cathedral-bell").price *= 0.9;
-    find("boxer").damage *= 1.25;
+    find("boxer").damage *= 1.25 * 0.96;
     find("boxer").rate *= 0.8;
     find("ranger").range *= 1.1;
     find("ranger").desc +=
       " Stags cause bleeding impales; bears add a heavy maul.";
-    find("boxer").desc +=
-      " Flurries strike every enemy in reach. Periodic KO stuns ordinary enemies for 3–5 seconds.";
+    find("boxer").desc += " Flurries strike every enemy in reach.";
     find("boxer").upgrades[0].note =
-      "Fast punches deal 11–29 damage before later upgrades.";
+      "Fast punches deal 11–28 damage before later upgrades.";
     find("scrap-magnet").desc =
-      "Strips armor and launches high-speed piercing metal. From level 5, occasionally lifts and throws a normal ground enemy, instantly killing it on impact. Bosses and minibosses cannot be grabbed.";
+      "Strips armor and launches high-speed piercing metal. At max level, each collection check has a 20% chance to lift and orbit a normal ground enemy, then throw it. Bosses and minibosses cannot be grabbed.";
     find("scrap-magnet").upgrades[4].note =
-      "Occasionally captures and throws an ordinary enemy, with a long recovery between captures.";
+      "More powerful piercing scrap. Max level unlocks a 20% chance to collect a whole ground enemy.";
     find("beekeeper").desc +=
       " From level 4, grows small damaging hives. Mastery unlocks Queen Bee, which consumes those hives for a giant royal attack.";
     find("beekeeper").passiveText =
@@ -242,20 +241,6 @@
           if (t.ink <= 0 && !t.inkRefillUntil) this.refillInk(t.owner, t);
         }
         if (stopped) return;
-        if (t.kind === "boxer") {
-          t.koAt ??= this.time + 14;
-          if (t.koAt <= this.time && this.targets(t, s).length) {
-            t.koAt = this.time + 16;
-            t.koFlashAt = this.time;
-            for (const e of this.targets(t, s))
-              if (e.kind !== "boss" && !e.miniboss) {
-                const duration = 3 + this.towerRandom(t) * 2;
-                e.koUntil = this.time + duration;
-                e.stunUntil = Math.max(e.stunUntil, e.koUntil);
-                e.koStart = this.time;
-              }
-          }
-        }
         if (t.kind === "beekeeper" && t.level >= 4) {
           t.hives ??= [];
           t.hiveAt ??= this.time + 6;
@@ -313,15 +298,14 @@
             if (q.until <= this.time) t.queen = null;
           }
         }
-        if (t.kind === "scrap-magnet" && t.level >= 5) {
+        if (t.kind === "scrap-magnet" && t.level >= 6) {
           t.enemyMagnetAt ??= this.time + 24;
           if (t.magnetToss) {
             const q = t.magnetToss,
               e = this.enemies.find((e) => e.id === q.id && !e.dead);
             if (this.time >= q.at && !q.done) {
               q.done = true;
-              if (e && api.dist(e, t) < s.range)
-                this.hit(e, e.hp + e.shield + 1, t.owner, true, t, true);
+              if (e) this.hit(e, e.hp + e.shield + 1, t.owner, true, t, true);
               for (const v of this.targets(t, s))
                 if (v !== e && api.dist(v, q) < C)
                   this.hit(v, s.damage * 2, t.owner, true, t);
@@ -332,21 +316,22 @@
             const e = this.targets(t, s).find(
               (e) => e.kind !== "boss" && !e.miniboss && !e.air,
             );
-            if (e) {
+            if (e) t.enemyMagnetAt = this.time + 26 + this.towerRandom(t) * 8;
+            if (e && this.towerRandom(t) < 0.2) {
               t.magnetToss = {
                 id: e.id,
                 kind: e.kind,
                 look: e.look,
+                enemy: { ...e },
                 x: e.x,
                 y: e.y,
                 start: this.time,
-                at: this.time + 1.2,
-                until: this.time + 1.7,
+                at: this.time + 2.1,
+                until: this.time + 2.55,
                 done: false,
               };
-              e.stunUntil = Math.max(e.stunUntil, this.time + 1.3);
-              e.magnetLiftUntil = this.time + 1.2;
-              t.enemyMagnetAt = this.time + 26 + this.towerRandom(t) * 8;
+              e.stunUntil = Math.max(e.stunUntil, this.time + 2.2);
+              e.magnetLiftUntil = this.time + 2.1;
             }
           }
         }

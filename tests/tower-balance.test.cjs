@@ -46,10 +46,10 @@ test("all combat towers gain hidden detection; every ranged tower has an explici
     else assert.equal(d.airLevel, null, d.id);
   }
   for (const [kind, level] of [
-    ["cannon", 4],
-    ["mortar", 5],
-    ["flame", 5],
-    ["freezer", 5],
+    ["cannon", 3],
+    ["mortar", 4],
+    ["flame", 4],
+    ["freezer", 4],
   ]) {
     const { g, t } = fixture(kind, level - 1);
     assert.equal(g.stats(t).air, false);

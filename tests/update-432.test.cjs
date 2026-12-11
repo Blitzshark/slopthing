@@ -32,8 +32,8 @@ function enemy(g, kind = "armored", progress = C * 5) {
   e.jamAt = e.attackAt = e.skillAt = 1e9;
   return e;
 }
-test("eleven removals leave 29 towers and refund all removed placements only once without changing drafts into invalid cards", () => {
-  assert.equal(TOWERS.length, 29);
+test("eleven removals leave 31 towers and refund all removed placements only once without changing drafts into invalid cards", () => {
+  assert.equal(TOWERS.length, 31);
   assert.equal(P.removed.length, 11);
   for (const kind of P.removed) assert.equal(DEF[kind], undefined);
   for (const shared of [true, false]) {
@@ -125,7 +125,7 @@ test("disconnected mirrors cannot grant global range, and a connected chain reac
   g.fire(t);
   assert.equal(t.mirrorBeam, null);
 });
-test("Boxer flurry hits multiple targets rapidly and KO stuns only ordinary enemies for 3–5 seconds", () => {
+test("Boxer flurry hits multiple targets rapidly without the removed KO passive", () => {
   const { g, t } = fixture("boxer");
   const a = enemy(g),
     b = enemy(g, "crawler", C * 5.1),
@@ -143,8 +143,7 @@ test("Boxer flurry hits multiple targets rapidly and KO stuns only ordinary enem
   assert.ok(a.hp < a.maxHp && b.hp < b.maxHp);
   t.koAt = 0;
   g.updateProgression(t, DT);
-  for (const e of [a, b])
-    assert.ok(e.koUntil - g.time >= 3 && e.koUntil - g.time <= 5);
+  for (const e of [a, b]) assert.ok(!e.koUntil);
   assert.ok(!boss.koUntil && !mini.koUntil);
 });
 test("Stag applies a real bleeding impale and Bear adds a damaging maul while animals move against traffic", () => {
@@ -231,6 +230,7 @@ test("high-level magnet rarely lifts and instantly destroys an ordinary enemy, n
     boss = enemy(g, "boss"),
     mini = enemy(g, "bulwark");
   t.enemyMagnetAt = 0;
+  g.towerRandom = () => 0;
   g.updateProgression(t, DT);
   assert.equal(t.magnetToss.id, e.id);
   assert.ok(!e.dead);

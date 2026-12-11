@@ -438,7 +438,7 @@
     if (
       scene &&
       ((scene.kind !== undefined &&
-        !["domain", "evolution"].includes(scene.kind)) ||
+        !["domain", "evolution", "regent"].includes(scene.kind)) ||
         (scene.total !== undefined &&
           (!Number.isFinite(scene.total) ||
             scene.total <= 0 ||

@@ -240,27 +240,7 @@
       if (!t?.boxerWorld)
         boxerGloves(g, { ...t, x: 0, y: 0, angle: a, level: l }, time);
     } else if (d.id === "mimic") {
-      const mist = g.createRadialGradient(0, 0, 3, 0, 0, 25);
-      mist.addColorStop(0, "#f3f6f5");
-      mist.addColorStop(1, "#829597");
-      g.fillStyle = mist;
-      g.beginPath();
-      g.moveTo(-19, 15);
-      g.bezierCurveTo(-27, -4, -13, -24, 2, -20);
-      g.bezierCurveTo(22, -27, 29, 1, 18, 17);
-      g.quadraticCurveTo(1, 10, -19, 15);
-      g.fill();
-      disk(g, -7, -5, 3, "#3c535b");
-      disk(g, 7, -5, 3, "#3c535b");
-      line(
-        g,
-        [
-          [-6, 5],
-          [6, 5],
-        ],
-        "#536970",
-        2,
-      );
+      root.GridFinalArt.mimic(g, time);
     }
     g.restore();
   }

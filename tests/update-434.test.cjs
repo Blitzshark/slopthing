@@ -74,149 +74,27 @@ test("both split views frame the caster safely and the shop preview receives its
   }
   assert.ok(Casting.pose(scene).reveal === 1);
 });
-test("Glassblower is one new base card, with hidden and air detection introduced on separate upgrades", () => {
-  assert.equal(TOWERS.length, 29);
-  assert.ok(DEF.glassblower);
-  assert.equal(TOWERS.filter((t) => t.id === "glassblower").length, 1);
-  const { g, t } = fixture(1);
-  assert.equal(g.stats(t).hidden, false);
-  assert.equal(g.stats(t).air, false);
-  t.level = 3;
-  assert.equal(g.stats(t).hidden, true);
-  assert.equal(g.stats(t).air, false);
-  t.level = 4;
-  assert.equal(g.stats(t).air, true);
-  assert.equal(g.maxLevel(t), 6);
-});
-test("glass beads travel before coating, then allied damage pressurizes a shell into a local burst", () => {
-  const { g, t } = fixture(1),
-    a = enemy(g, t),
-    b = enemy(g, t, 85, 10),
-    far = enemy(g, t, 600);
-  const hp = a.hp;
-  g.fire(t);
-  assert.equal(a.hp, hp);
-  assert.equal(a.glassShell, undefined);
-  assert.equal(t.glassBeads.length, 1);
-  g.time = t.glassBeads[0].at;
-  g.updateProgression(t, DT);
-  assert.ok(a.glassShell);
-  assert.ok(a.hp < hp);
-  const pressure = a.glassShell.pressure,
-    threshold = a.glassShell.threshold,
-    before = b.hp;
-  assert.ok(pressure > 0 && pressure < threshold);
-  g.hit(a, threshold, 0, true);
-  assert.equal(a.glassShell, null);
-  assert.ok(b.hp < before);
-  assert.equal(far.hp, far.maxHp);
-  assert.equal(t.glassBursts.length, 1);
-});
-test("glass shatters cannot chain into other shells and cannot coat hidden or flying enemies too early", () => {
-  const { g, t } = fixture(1),
-    a = enemy(g, t),
-    b = enemy(g, t, 80, 0);
-  g.coatGlass(a, t, 50);
-  g.coatGlass(b, t, 50);
-  const shell = b.glassShell;
-  g.hit(a, 1000, 0, true);
-  assert.equal(b.glassShell, shell);
-  assert.equal(shell.pressure, 0);
-  assert.equal(g._glassBurst, false);
-  const invisible = enemy(g, t, 60, 0, "stalker"),
-    air = enemy(g, t, 40, 0, "air");
-  g.enemies = [invisible, air];
-  g.fire(t);
-  assert.equal(t.glassBeads?.length || 0, 0);
-});
-test("Crystal Canopy is late, bounded, disrupted by stuns and respects its cooldown", () => {
-  const { g, t } = fixture(5),
-    e = enemy(g, t);
-  assert.equal(g.ability(0, t).ok, false);
-  t.level = 6;
-  t.abilityReady = 0;
-  assert.equal(g.ability(0, t).ok, true);
-  assert.equal(t.glassCanopy.until - g.time, 12);
-  assert.equal(t.abilityReady - g.time, 50);
-  assert.equal(g.ability(0, t).ok, false);
-  g.updateProgression(t, DT);
-  assert.ok(e.glassShell);
-  assert.equal(e.glassShell.damage, g.stats(t).damage * 1.5);
-  e.glassShell = null;
-  g.time += 2;
-  t.stunUntil = g.time + 2;
-  g.updateProgression(t, DT);
-  assert.equal(e.glassShell, null);
-  t.stunUntil = 0;
-  g.time = t.glassCanopy.until + 0.1;
-  g.updateProgression(t, DT);
-  assert.equal(e.glassShell, null);
-});
-test("expired, sold-source and invulnerable shells never create unwanted bursts", () => {
-  const { g, t } = fixture(),
-    e = enemy(g, t);
-  g.coatGlass(e, t, 100);
-  g.time = 7;
-  g.hit(e, 1e6, 0, true);
-  assert.equal(t.glassBursts, undefined);
-  g.coatGlass(e, t, 100);
-  e.burrowUntil = g.time + 3;
-  const pressure = e.glassShell.pressure;
-  g.hit(e, 1e6, 0, true);
-  assert.equal(e.glassShell.pressure, pressure);
-  g.towers = [];
-  g.shatterGlass(e, e.glassShell);
-  assert.equal(t.glassBursts, undefined);
-});
-test("glass resources and delayed hits restore deterministically during 20x combat", () => {
-  const g = new Game({
-    count: 1,
-    seed: 434,
-    speed: 20,
-    loadouts: [["glassblower", "scout", "cannon", "freezer", "sniper"]],
-  });
-  g.cash = 1e9;
-  let t;
-  for (let r = 0; r < g.arena.rows && !t; r++)
-    for (let c = 0; c < g.arena.cols; c++) {
-      g.setCursor(0, c, r);
-      if (g.placement(0).ok) {
-        t = g.place(0).tower;
-        break;
-      }
-    }
-  t.level = 6;
-  g.phase = "playing";
-  g.wave = 12;
-  g.queue = ["crawler"];
-  g.nextSpawn = 1e9;
-  for (let i = 0; i < 8; i++) {
-    const e = g.spawn("armored", 0, C * (4 + i * 0.2));
-    e.hp = e.maxHp = 1e8;
-    e.speed = 1;
-    e.skillAt = e.attackAt = e.jamAt = 1e9;
-  }
-  g.coatGlass(g.enemies[0], t, g.stats(t).damage);
-  g.fire(t);
-  const r = Game.restore(snapshot(g));
-  assert.ok(r);
-  for (let i = 0; i < 30; i++) {
-    g.advance(DT);
-    r.advance(DT);
-  }
-  assert.deepEqual(r.serialize(), g.serialize());
-  assert.ok((t.glassBeads || []).length <= 8);
-  assert.ok((t.glassBursts || []).length <= 16);
-  const bad = snapshot(g);
-  bad.data.enemies[0].glassShell = {
-    sourceId: t.id,
+test("removed Glassblower saves refund placements once and clear obsolete shells", () => {
+  const g = new Game({ count: 1, seed: 435 });
+  const s = snapshot(g);
+  delete s.data.release435Revision;
+  s.data.towers.push({
+    id: "retired",
+    kind: "glassblower",
+    level: 6,
     owner: 0,
-    start: 0,
-    until: 10,
-    pressure: Infinity,
-    threshold: 5,
-    damage: 1,
-    radius: 3,
-  };
-  assert.equal(Game.restore(bad), null);
+    c: 5,
+    r: 2,
+    x: 264,
+    y: 120,
+    spent: 1234,
+  });
+  s.data.players[0].loadout[0] = "glassblower";
+  const r = Game.restore(s);
+  assert.ok(r);
+  assert.equal(DEF.glassblower, undefined);
+  assert.equal(r.towers.length, 0);
+  assert.equal(r.balance(0), g.balance(0) + 1234);
+  assert.ok(r.players[0].loadout.every((k) => DEF[k]));
+  assert.equal(Game.restore(snapshot(r)).balance(0), r.balance(0));
 });

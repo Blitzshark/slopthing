@@ -59,6 +59,7 @@
       ? Math.max(0, Math.floor(old.coins))
       : 250;
     p.necromancer = !!old.necromancer;
+    p.regent = !!old.regent;
     p.unlocked = [
       ...new Set(
         [
@@ -362,6 +363,7 @@
         auto: $("auto-waves").checked,
         randomized: true,
         evolutions: prefs.profiles.map((p) => !!p.necromancer),
+        regents: prefs.profiles.map((p) => !!p.regent),
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
     inGame = true;
@@ -587,19 +589,32 @@
     return values;
   }
   function previewUi() {
-    $("preview-evolution-controls").hidden = towerPreview.kind !== "reaper";
-    $("preview-necro").textContent = towerPreview.tower.necromancer
-      ? "O · REAPER VIEW"
-      : "O · NECROMANCER VIEW";
+    evolutionShop();
+    $("preview-evolution-controls").hidden = !["reaper", "gargoyle"].includes(
+      towerPreview.kind,
+    );
+    $("preview-necro").textContent =
+      towerPreview.kind === "gargoyle"
+        ? towerPreview.tower.regent
+          ? "O · GARGOYLE VIEW"
+          : "O · OBSIDIAN REGENT VIEW"
+        : towerPreview.tower.necromancer
+          ? "O · REAPER VIEW"
+          : "O · NECROMANCER VIEW";
     const p = towerPreview,
       g = p.game,
       t = p.tower,
       d = DEF[p.kind],
       s = p.stats;
-    $("preview-name").textContent = t.necromancer ? "Necromancer" : d.name;
-    $("preview-tier").textContent = t.necromancer
-      ? "ULTRA EVOLUTION · MAX LEVEL"
-      : "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
+    $("preview-name").textContent = t.regent
+      ? "Obsidian Regent"
+      : t.necromancer
+        ? "Necromancer"
+        : d.name;
+    $("preview-tier").textContent =
+      t.necromancer || t.regent
+        ? "ULTRA EVOLUTION · MAX LEVEL"
+        : "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
     const income = g.income(t),
       helper = g.towers.find((q) => q !== t),
       values = income
@@ -630,12 +645,14 @@
         return span;
       }),
     );
-    $("preview-mechanic").textContent = t.necromancer
-      ? "Charged soul slashes slow enemies and steal damage power, growing exponentially to a 50× strike. Dread Dominion transforms the whole map for 30 combat seconds."
-      : p.level === 1
-        ? d.desc
-        : g.upgradeNote({ ...t, level: p.level - 1 });
-    $("preview-down").disabled = p.level === 1 || !!t.necromancer;
+    $("preview-mechanic").textContent = t.regent
+      ? "Obsidian Regent casts three razors per volley and dives more often. Nightfall Descent strikes a wide local area."
+      : t.necromancer
+        ? "Charged soul slashes slow enemies and steal damage power, growing exponentially to a 50× strike. Dread Dominion transforms the whole map for 30 combat seconds."
+        : p.level === 1
+          ? d.desc
+          : g.upgradeNote({ ...t, level: p.level - 1 });
+    $("preview-down").disabled = p.level === 1 || !!t.necromancer || !!t.regent;
     $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
@@ -747,6 +764,17 @@
             ["RED", "BLUE", "YELLOW"][t.chosenPaint ?? 0] +
             " · Matching dominant coats take +35% defense damage."
           : "Mix paint hits into burning orange, poisonous green or armor-breaking purple.";
+    if (t.kind === "ferrofluid")
+      $("preview-note").textContent =
+        "MASS " +
+        Math.round(t.fluidMass ?? 100) +
+        "/100 · LANCES COST 20 · BLACK TIDE COSTS 60";
+    if (t.kind === "gargoyle")
+      $("preview-note").textContent = t.regent
+        ? "OBSIDIAN REGENT · F: NIGHTFALL DESCENT · Y: TRANSFORMATION"
+        : "DIVE HITS " +
+          (t.diveHits || 0) +
+          "/25 · O: ULTRA PREVIEW · Y: TRANSFORMATION";
     if (t.necromancer)
       $("preview-note").textContent =
         "NEXT SLASH ×" +
@@ -830,7 +858,11 @@
       : g.airstrikeFor(0)
         ? "F · STRIKE · E BOOST"
         : "F · " +
-          (t.necromancer ? "DREAD DOMINION" : d.ability.toUpperCase()) +
+          (t.regent
+            ? "NIGHTFALL DESCENT"
+            : t.necromancer
+              ? "DREAD DOMINION"
+              : d.ability.toUpperCase()) +
           " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
@@ -952,6 +984,7 @@
     }
     const reinforcement =
         !!p.tower.necromancer ||
+        p.kind === "gargoyle" ||
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13),
@@ -1350,20 +1383,34 @@
       armory();
     });
   function evolutionShop() {
+    const regent = towerPreview.kind === "gargoyle",
+      key = regent ? "regent" : "necromancer",
+      title = regent ? "Obsidian Regent" : "Necromancer",
+      box = document.querySelector(".evolution-shop");
+    box.querySelector("h3").textContent = title;
+    box.querySelector(".eyebrow").textContent =
+      "ULTRA EVOLUTION · " + (regent ? "GARGOYLE" : "REAPER");
+    box.querySelector("p").textContent = regent
+      ? "Equip this evolution, then reach level 6 and 25 dive hits. Evolve with G (P1) or Numpad + (P2)."
+      : "Equip this evolution, then reach level 6 and 50 minion kills. Evolve with G (P1) or Numpad + (P2).";
     for (const id of [0, 1]) {
       const b = $("equip-necro-" + id),
-        equipped = !!prefs.profiles[id].necromancer;
+        equipped = !!prefs.profiles[id][key];
       b.textContent =
         (id ? "N" : "M") +
         " · P" +
         (id + 1) +
-        (equipped ? " EQUIPPED" : " EQUIP NECROMANCER");
+        (equipped ? " EQUIPPED" : " EQUIP " + title.toUpperCase());
       b.setAttribute("aria-pressed", String(equipped));
     }
   }
   function equipEvolution(id) {
-    prefs.profiles[id].necromancer = !prefs.profiles[id].necromancer;
-    if (game) game.evolutionEquipped[id] = prefs.profiles[id].necromancer;
+    const regent = towerPreview.kind === "gargoyle",
+      key = regent ? "regent" : "necromancer";
+    prefs.profiles[id][key] = !prefs.profiles[id][key];
+    if (game)
+      (regent ? game.regentEquipped : game.evolutionEquipped)[id] =
+        prefs.profiles[id][key];
     savePrefs();
     saveRun();
     evolutionShop();
@@ -1372,18 +1419,22 @@
   for (const id of [0, 1])
     $("equip-necro-" + id).onclick = () => equipEvolution(id);
   $("preview-necro").onclick = () => {
-    if (towerPreview.kind !== "reaper") return;
-    if (towerPreview.tower.necromancer) towerPreview.restart();
+    const p = towerPreview;
+    if (!["reaper", "gargoyle"].includes(p.kind)) return;
+    if (p.tower.necromancer || p.tower.regent) p.restart();
     else {
-      towerPreview.setLevel(6);
-      towerPreview.game.previewNecromancer(towerPreview.tower);
+      p.setLevel(6);
+      if (p.kind === "gargoyle") p.game.previewRegent(p.tower);
+      else p.game.previewNecromancer(p.tower);
     }
     previewUi();
   };
   $("preview-transform").onclick = () => {
-    if (towerPreview.kind !== "reaper") return;
-    towerPreview.setLevel(6);
-    towerPreview.game.previewNecromancer(towerPreview.tower, true);
+    const p = towerPreview;
+    if (!["reaper", "gargoyle"].includes(p.kind)) return;
+    p.setLevel(6);
+    if (p.kind === "gargoyle") p.game.previewRegent(p.tower, true);
+    else p.game.previewNecromancer(p.tower, true);
     previewUi();
   };
   function towerService(id, kind) {
@@ -1462,6 +1513,7 @@
             t.id,
             t.level,
             !!t.necromancer,
+            !!t.regent,
             Math.ceil(t.abilityReady - game.time),
             t.stunUntil > game.time,
             t.activeUntil > game.time,
@@ -1549,7 +1601,11 @@
           icon.width = 42;
           icon.height = 42;
           towerIcon(icon, kind, t.level);
-          name.textContent = t.necromancer ? "Dread Dominion" : d.ability;
+          name.textContent = t.regent
+            ? "Nightfall Descent"
+            : t.necromancer
+              ? "Dread Dominion"
+              : d.ability;
           state.textContent = t.railTunnelUsed
             ? "TUNNEL PLACED"
             : game.phase !== "playing"
@@ -1588,7 +1644,7 @@
             clamp(
               1 -
                 (t.abilityReady - game.time) /
-                  (t.necromancer ? 90 : d.cooldown),
+                  (t.regent ? 65 : t.necromancer ? 90 : d.cooldown),
               0,
               1,
             ) *
@@ -2607,13 +2663,15 @@
         " · " +
         (p.r + 1);
       $("inspector").classList.toggle("empty", !t);
-      $("inspect-name").textContent = t?.necromancer
-        ? "Necromancer"
-        : t?.mimic
-          ? "Mimic · " + d.name
-          : relay
-            ? "Relay Mirror"
-            : d.name;
+      $("inspect-name").textContent = t?.regent
+        ? "Obsidian Regent"
+        : t?.necromancer
+          ? "Necromancer"
+          : t?.mimic
+            ? "Mimic · " + d.name
+            : relay
+              ? "Relay Mirror"
+              : d.name;
       $("inspect-kind").textContent =
         (root.GridDefense.HIGH_TOWERS.has(d.id)
           ? "HIGH GROUND · "
@@ -2636,9 +2694,11 @@
             " copy · " +
             Math.ceil(t.mimicUntil - game.elapsed) +
             " combat seconds left. Uses unlocked abilities automatically; no upgrades."
-          : t?.necromancer
-            ? "Charged soul slashes slow enemies and steal damage power up to a 50× strike. Dread Dominion summons demons, transforms the map and strengthens nearby towers."
-            : d.desc;
+          : t?.regent
+            ? "An evolved winged guardian. Casts three piercing razor feathers per volley, dives every seven seconds and unleashes Nightfall Descent."
+            : t?.necromancer
+              ? "Charged soul slashes slow enemies and steal damage power up to a 50× strike. Dread Dominion summons demons, transforms the map and strengthens nearby towers."
+              : d.desc;
       const stats = t
           ? game.stats(t)
           : { damage: d.damage, rate: d.rate, range: d.range * C },
@@ -2777,12 +2837,16 @@
       $("build-key").textContent = id ? "ENTER" : "E";
       $("upgrade-key").textContent = id ? "RSHIFT" : "R";
       $("ability-key").textContent = id ? "/" : "F";
-      $("ability-name").textContent = t?.necromancer
-        ? "DREAD DOMINION"
-        : d.ability.toUpperCase();
-      $("ability-desc").textContent = t?.necromancer
-        ? "Creates a full-map domain for 30 seconds: slows enemies, empowers nearby towers and spawns demons and temporary monster towers."
-        : d.abilityText;
+      $("ability-name").textContent = t?.regent
+        ? "NIGHTFALL DESCENT"
+        : t?.necromancer
+          ? "DREAD DOMINION"
+          : d.ability.toUpperCase();
+      $("ability-desc").textContent = t?.regent
+        ? "Nightfall Descent: a charged dive with an enormous local wing strike and obsidian shock fragments."
+        : t?.necromancer
+          ? "Creates a full-map domain for 30 seconds: slows enemies, empowers nearby towers and spawns demons and temporary monster towers."
+          : d.abilityText;
       $("build-button").disabled = !game.placement(id).ok;
       if (t) {
         $("upgrade-label").textContent = t.mimic
@@ -2823,15 +2887,22 @@
           : game.placement(id).reason;
     }
     $("evolve-button").hidden =
-      !t || t.kind !== "reaper" || !!t.mimic || !!t.necromancer;
+      !t ||
+      !["reaper", "gargoyle"].includes(t.kind) ||
+      !!t.mimic ||
+      !!t.necromancer ||
+      !!t.regent;
     $("evolve-button").disabled = !game.canEvolve(id, t);
+    const regent = t?.kind === "gargoyle";
     $("evolve-button").textContent =
-      "NECROMANCER · " +
-      (t?.minionKills || 0) +
-      "/50 MINIONS · " +
+      (regent
+        ? "OBSIDIAN REGENT · " + (t?.diveHits || 0) + "/25 DIVE HITS"
+        : "NECROMANCER · " + (t?.minionKills || 0) + "/50 MINIONS") +
+      " · " +
       (id ? "NUM +" : "G");
-    $("evolve-button").title =
-      "Equip in the almanac, reach level 6 and 50 minion kills.";
+    $("evolve-button").title = regent
+      ? "Equip Obsidian Regent, reach level 6 and 25 dive hits."
+      : "Equip Necromancer, reach level 6 and 50 minion kills.";
     $("service-button").hidden = !t || t.kind !== "photocopier";
     if (t?.kind === "photocopier") {
       const left = Math.max(0, (t.inkRefillUntil || 0) - game.time);
@@ -2876,7 +2947,11 @@
                   : "READY";
     $("ability-fill").style.width =
       (t && game.abilityUnlocked(t)
-        ? clamp(1 - cooldown / (t.necromancer ? 90 : d.cooldown), 0, 1) * 100
+        ? clamp(
+            1 - cooldown / (t.regent ? 65 : t.necromancer ? 90 : d.cooldown),
+            0,
+            1,
+          ) * 100
         : 0) + "%";
   }
   function ui() {

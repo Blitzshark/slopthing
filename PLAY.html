@@ -3412,7 +3412,7 @@ label:has(#owned-filter) {
         <footer>28 TOWERS · 144 LAYOUTS · 4 MODES</footer>
       </aside>
       <footer class="menu-caption">
-        <span>GRID DEFENSE 4.34 · SHARED KEYBOARD</span
+        <span>GRID DEFENSE 4.35 · SHARED KEYBOARD</span
         ><span>B / N · P1 / P2 ARMORY · ENTER TO PLAY</span>
       </footer>
     </main>
@@ -3770,7 +3770,7 @@ label:has(#owned-filter) {
           Gameplay, map layouts, interface and visual effects are original.
           Everything needed to play is embedded in PLAY.html.
         </p>
-        <span class="version">GRID DEFENSE · 4.34</span>
+        <span class="version">GRID DEFENSE · 4.35</span>
       </div>
     </section>
     <section
@@ -10386,19 +10386,18 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (removed.includes(towers[i].id)) towers.splice(i, 1);
     const find = (k) => towers.find((d) => d.id === k);
     find("cathedral-bell").price *= 0.9;
-    find("boxer").damage *= 1.25;
+    find("boxer").damage *= 1.25 * 0.96;
     find("boxer").rate *= 0.8;
     find("ranger").range *= 1.1;
     find("ranger").desc +=
       " Stags cause bleeding impales; bears add a heavy maul.";
-    find("boxer").desc +=
-      " Flurries strike every enemy in reach. Periodic KO stuns ordinary enemies for 3–5 seconds.";
+    find("boxer").desc += " Flurries strike every enemy in reach.";
     find("boxer").upgrades[0].note =
-      "Fast punches deal 11–29 damage before later upgrades.";
+      "Fast punches deal 11–28 damage before later upgrades.";
     find("scrap-magnet").desc =
-      "Strips armor and launches high-speed piercing metal. From level 5, occasionally lifts and throws a normal ground enemy, instantly killing it on impact. Bosses and minibosses cannot be grabbed.";
+      "Strips armor and launches high-speed piercing metal. At max level, each collection check has a 20% chance to lift and orbit a normal ground enemy, then throw it. Bosses and minibosses cannot be grabbed.";
     find("scrap-magnet").upgrades[4].note =
-      "Occasionally captures and throws an ordinary enemy, with a long recovery between captures.";
+      "More powerful piercing scrap. Max level unlocks a 20% chance to collect a whole ground enemy.";
     find("beekeeper").desc +=
       " From level 4, grows small damaging hives. Mastery unlocks Queen Bee, which consumes those hives for a giant royal attack.";
     find("beekeeper").passiveText =
@@ -10609,20 +10608,6 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           if (t.ink <= 0 && !t.inkRefillUntil) this.refillInk(t.owner, t);
         }
         if (stopped) return;
-        if (t.kind === "boxer") {
-          t.koAt ??= this.time + 14;
-          if (t.koAt <= this.time && this.targets(t, s).length) {
-            t.koAt = this.time + 16;
-            t.koFlashAt = this.time;
-            for (const e of this.targets(t, s))
-              if (e.kind !== "boss" && !e.miniboss) {
-                const duration = 3 + this.towerRandom(t) * 2;
-                e.koUntil = this.time + duration;
-                e.stunUntil = Math.max(e.stunUntil, e.koUntil);
-                e.koStart = this.time;
-              }
-          }
-        }
         if (t.kind === "beekeeper" && t.level >= 4) {
           t.hives ??= [];
           t.hiveAt ??= this.time + 6;
@@ -10680,15 +10665,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             if (q.until <= this.time) t.queen = null;
           }
         }
-        if (t.kind === "scrap-magnet" && t.level >= 5) {
+        if (t.kind === "scrap-magnet" && t.level >= 6) {
           t.enemyMagnetAt ??= this.time + 24;
           if (t.magnetToss) {
             const q = t.magnetToss,
               e = this.enemies.find((e) => e.id === q.id && !e.dead);
             if (this.time >= q.at && !q.done) {
               q.done = true;
-              if (e && api.dist(e, t) < s.range)
-                this.hit(e, e.hp + e.shield + 1, t.owner, true, t, true);
+              if (e) this.hit(e, e.hp + e.shield + 1, t.owner, true, t, true);
               for (const v of this.targets(t, s))
                 if (v !== e && api.dist(v, q) < C)
                   this.hit(v, s.damage * 2, t.owner, true, t);
@@ -10699,21 +10683,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             const e = this.targets(t, s).find(
               (e) => e.kind !== "boss" && !e.miniboss && !e.air,
             );
-            if (e) {
+            if (e) t.enemyMagnetAt = this.time + 26 + this.towerRandom(t) * 8;
+            if (e && this.towerRandom(t) < 0.2) {
               t.magnetToss = {
                 id: e.id,
                 kind: e.kind,
                 look: e.look,
+                enemy: { ...e },
                 x: e.x,
                 y: e.y,
                 start: this.time,
-                at: this.time + 1.2,
-                until: this.time + 1.7,
+                at: this.time + 2.1,
+                until: this.time + 2.55,
                 done: false,
               };
-              e.stunUntil = Math.max(e.stunUntil, this.time + 1.3);
-              e.magnetLiftUntil = this.time + 1.2;
-              t.enemyMagnetAt = this.time + 26 + this.towerRandom(t) * 8;
+              e.stunUntil = Math.max(e.stunUntil, this.time + 2.2);
+              e.magnetLiftUntil = this.time + 2.1;
             }
           }
         }
@@ -11208,7 +11193,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if (
       scene &&
       ((scene.kind !== undefined &&
-        !["domain", "evolution"].includes(scene.kind)) ||
+        !["domain", "evolution", "regent"].includes(scene.kind)) ||
         (scene.total !== undefined &&
           (!Number.isFinite(scene.total) ||
             scene.total <= 0 ||
@@ -11294,273 +11279,666 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     <script>(function (root) {
   "use strict";
   const C = 48;
-  const definition = {
-    id: "glassblower",
-    name: "Glassblower",
-    family: "glass",
+  const base = (
+    id,
+    name,
+    price,
+    damage,
+    rate,
+    range,
+    air,
+    color,
+    rarity,
+    tag,
+    ability,
+    names,
+    notes,
+    desc,
+  ) => ({
+    id,
+    name,
+    price,
+    upgradePrice: price,
+    unlock: rarity === "legendary" ? 650 : 380,
+    damage,
+    rate,
+    range,
+    air,
+    color,
+    rarity,
+    tag,
+    family: id,
     variant: 0,
-    price: 1300,
-    unlock: 450,
-    damage: 42,
-    rate: 1.65,
-    range: 3.2,
-    air: false,
-    color: "#b8ddcf",
     base: "tdPlate",
     gun: "tdScout",
-    rarity: "epic",
-    tag: "PRESSURE / SHATTER",
-    passive: false,
     activeAbility: true,
-    ability: "Crystal Canopy",
-    abilityText:
-      "For twelve seconds, hangs a glass canopy over its range. Repeatedly coats nearby enemies in reinforced shells with stronger shatter damage.",
+    passive: false,
+    ability,
     abilityLevel: 6,
     abilityWave: 12,
-    cooldown: 50,
-    desc: "Blows molten glass onto enemies. Their shells collect damage from your towers, then burst into nearby enemies. Shatter damage cannot trigger other shells. Ground placement only.",
-    upgrades: [
-      {
-        name: "Molten Workshop",
-        note: "Glass beads coat enemies for six seconds. Incoming damage builds pressure; full shells shatter locally.",
-      },
-      {
-        name: "Annealing Furnace",
-        note: "More molten glass, stronger shards and faster firing.",
-      },
-      { name: "Silvered Lens", note: "More range and hidden detection." },
-      {
-        name: "Floating Glass",
-        note: "Coats flying enemies as well as ground targets.",
-      },
-      {
-        name: "Tempered Vessel",
-        note: "Heavier pressure bursts and faster glass production.",
-      },
-      {
-        name: "Crystal Canopy",
-        note: "Unlocks Crystal Canopy: stronger shells spread across enemies in range for twelve seconds.",
-      },
-    ],
-  };
+    cooldown: 55,
+    abilityText: notes[5],
+    upgrades: names.map((name, i) => ({ name, note: notes[i] })),
+    desc,
+  });
+  const definitions = [
+    base(
+      "gargoyle",
+      "Gargoyle",
+      1500,
+      88,
+      2.05,
+      3.6,
+      true,
+      "#bd9e8a",
+      "legendary",
+      "PERCH / FEATHERS / DIVE",
+      "Stone Descent",
+      [
+        "Watchstone",
+        "Razor Plumes",
+        "Living Wings",
+        "Obsidian Talons",
+        "Dread Roost",
+        "Midnight Sentinel",
+      ],
+      [
+        "Casts heavy stone feathers from its perch.",
+        "Sharper feathers and hidden detection.",
+        "Every ten seconds, swoops onto a local cluster, then returns.",
+        "More dive damage and wider wing strikes.",
+        "Faster dives and a second feather per volley.",
+        "Stone Descent sends the Gargoyle diving for heavy local damage. Equip Obsidian Regent, then reach 25 successful dive hits to ultra evolve.",
+      ],
+      "A winged stone guardian launches carved feathers. From level 3, periodically dives into enemies within its home range, then returns to its perch. Can ultra evolve into Obsidian Regent.",
+    ),
+    base(
+      "dreamcatcher",
+      "Dreamcatcher",
+      950,
+      31,
+      1.25,
+      3.5,
+      true,
+      "#c5b3d9",
+      "epic",
+      "MOTHS / SLEEP / WAKE",
+      "Lullaby",
+      [
+        "Woven Hoop",
+        "Silken Wings",
+        "Moonlace",
+        "Twin Dreams",
+        "Lucid Weave",
+        "Lullaby",
+      ],
+      [
+        "Dream moths add a stack of drowsiness. Three stacks briefly sleep normal enemies. The next allied hit wakes them for bonus damage.",
+        "Stronger moths and a larger catching hoop.",
+        "A second moth joins each attack.",
+        "Longer sleep and stronger wake damage.",
+        "Faster moths and three targets per volley.",
+        "Sends a spiraling storm of moths at up to eight nearby enemies. Bosses are slowed rather than put to sleep.",
+      ],
+      "An ornate dream hoop sends living moths to enemies. Three moth hits cause a short sleep; a different tower wakes the target for extra damage. Reveals hidden enemies through dream sight.",
+    ),
+    base(
+      "ferrofluid",
+      "Ferrofluid",
+      2100,
+      115,
+      1.1,
+      3.3,
+      false,
+      "#8bbec8",
+      "legendary",
+      "MASS / SHAPESHIFT / PIERCE",
+      "Black Tide",
+      [
+        "Containment Vessel",
+        "Reactive Spines",
+        "Flux Chamber",
+        "Spectral Sensors",
+        "Skyward Spires",
+        "Black Tide",
+      ],
+      [
+        "Spends 20 mass on a liquid-metal lance that pierces a local line of enemies. Mass steadily regenerates.",
+        "More damage and sharper fluid lances.",
+        "A larger mass reservoir regenerates faster.",
+        "Spectral sensors unlock hidden detection.",
+        "Spines reach flying targets; faster mass recovery.",
+        "Spends 60 mass to flood nearby enemies with an eight-second tide of sharp metal, slowing and weakening them.",
+      ],
+      "A living pool of black metal grows and retracts articulated spines. Its piercing lances consume mass, then the creature reforms. Strong volleys alternate with visible recovery.",
+    ),
+  ];
+  const ids = definitions.map((d) => d.id);
+  function configure(towers) {
+    const find = (k) => towers.find((t) => t.id === k);
+    find("driller").damage *= 1.08;
+    find("bubbleworks").damage *= 1.22;
+    find("bubbleworks").desc +=
+      " From level 2, periodically spits a fast spurt of small damaging bubbles.";
+    find("bubbleworks").upgrades[1].note +=
+      " Unlocks a spurt of five small damaging bubbles every six seconds.";
+  }
   function install(Game, api) {
-    const oldFire = Game.prototype.fire,
+    const oldUnlock = Game.prototype.abilityUnlocked,
+      oldFire = Game.prototype.fire,
       oldUpdate = Game.prototype.updateProgression,
+      oldAbility = Game.prototype.signatureAbility,
+      oldStats = Game.prototype.stats,
       oldHit = Game.prototype.hit,
-      oldAbility = Game.prototype.signatureAbility;
+      oldCan = Game.prototype.canEvolve,
+      oldEvolve = Game.prototype.evolve,
+      oldFinish = Game.prototype.finishEvolution;
+    Game.prototype.abilityUnlocked = function (t) {
+      return !!t?.regent || oldUnlock.call(this, t);
+    };
+    Game.prototype.stats = function (t, ...args) {
+      const s = oldStats.call(this, t, ...args);
+      if (t.regent) {
+        s.damage *= 2.1;
+        s.rate *= 0.8;
+        s.range *= 1.2;
+        s.hidden = true;
+        s.air = true;
+        s.pierce = true;
+      }
+      return s;
+    };
     Game.prototype.fire = function (t) {
-      if (t.kind !== "glassblower") return oldFire.call(this, t);
-      if (t.stunUntil > this.time || t.disabledUntil > this.time) return;
+      if (!ids.includes(t.kind)) return oldFire.call(this, t);
+      if (
+        t.evolving ||
+        t.dive ||
+        t.stunUntil > this.time ||
+        t.disabledUntil > this.time
+      )
+        return;
       const s = this.stats(t),
         targets = this.targets(t, s),
-        e =
-          targets.find((e) => !(e.glassShell?.until > this.time)) || targets[0];
+        e = targets[0];
       if (!e) {
         t.fireAt = this.time + 0.15;
         return;
       }
+      if (t.kind === "ferrofluid" && (t.fluidMass ?? 100) < 20) {
+        t.fireAt = this.time + 0.2;
+        return;
+      }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
+      t.finaleAttackAt = this.time;
       t.fireAt = this.time + s.rate;
-      t.glassBlownAt = this.time;
-      this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
-      t.glassBeads ??= [];
-      if (t.glassBeads.length < 8)
-        t.glassBeads.push({
-          id: ++this.serial,
-          target: e.id,
-          fromX: t.x,
-          fromY: t.y,
-          toX: e.x,
-          toY: e.y,
-          start: this.time,
-          at: this.time + 0.18 + api.dist(t, e) / 1400,
-          damage: s.damage,
-          air: s.air,
-          hidden: s.hidden,
-        });
+      t.recoilUntil = this.time + 0.2;
+      if (t.kind === "gargoyle")
+        for (const v of targets.slice(0, t.regent ? 3 : t.level >= 5 ? 2 : 1))
+          this.finaleShot(t, v, s.damage, "feather", 0.26, s);
+      if (t.kind === "dreamcatcher")
+        for (const v of targets.slice(
+          0,
+          t.level >= 5 ? 3 : t.level >= 3 ? 2 : 1,
+        ))
+          this.finaleShot(t, v, s.damage, "moth", 0.4, s);
+      if (t.kind === "ferrofluid") {
+        t.fluidMass ??= 100;
+        if (t.fluidMass < 20) {
+          t.fireAt = this.time + 0.2;
+          return;
+        }
+        t.fluidMass -= 20;
+        this.finaleShot(t, e, s.damage, "lance", 0.2, s);
+      }
     };
     Game.prototype.updateProgression = function (t, dt) {
       oldUpdate.call(this, t, dt);
-      if (t.kind !== "glassblower") return;
-      for (const bead of t.glassBeads || [])
-        if (bead.at <= this.time) {
-          const e = this.enemies.find(
-            (e) => e.id === bead.target && this.visibleTo(e, bead),
-          );
-          if (e) {
-            this.coatGlass(e, t, bead.damage);
-            this.hit(e, bead.damage, t.owner, t.level >= 4, t);
-          }
-        }
-      t.glassBeads = (t.glassBeads || []).filter((q) => q.at > this.time);
-      if (
-        t.glassCanopy?.until > this.time &&
-        !(t.stunUntil > this.time) &&
-        !(t.disabledUntil > this.time) &&
-        t.glassCanopy.pulseAt <= this.time
-      ) {
-        const s = this.stats(t);
-        for (const e of this.targets(t, s).slice(0, 4))
-          this.coatGlass(e, t, s.damage * 1.5, true);
-        t.glassCanopy.pulseAt = this.time + 1.2;
-      }
+      this.updateFinale(t, dt);
     };
-    Game.prototype.hit = function (e, ...args) {
-      const shell = e?.glassShell,
-        before = e ? Math.max(0, e.hp) + Math.max(0, e.shield || 0) : 0,
-        result = oldHit.call(this, e, ...args);
-      if (shell && !this._glassBurst && shell.until > this.time) {
-        const actual = Math.max(
-          0,
-          before - Math.max(0, e.hp) - Math.max(0, e.shield || 0),
-        );
-        shell.pressure = Math.min(shell.threshold, shell.pressure + actual);
-        if (actual > 0 && (e.dead || shell.pressure >= shell.threshold))
-          this.shatterGlass(e, shell);
+    Game.prototype.hit = function (e, damage, owner, ignore, source, ...rest) {
+      if (
+        e?.dreamWake?.until > this.time &&
+        source?.kind !== "dreamcatcher" &&
+        damage > 0 &&
+        !(e.burrowUntil > this.time)
+      ) {
+        damage *= e.kind === "boss" || e.miniboss ? 1.12 : 1.35;
+        e.dreamWake = null;
+        e.wakeFlashAt = this.time;
+        if (e.stunUntil <= e.dreamSleepUntil) e.stunUntil = this.time;
       }
-      return result;
+      return oldHit.call(this, e, damage, owner, ignore, source, ...rest);
     };
     Game.prototype.signatureAbility = function (id, t) {
-      if (t.kind !== "glassblower") return oldAbility.call(this, id, t);
-      if (!this.targets(t, this.stats(t)).length)
-        return { ok: false, reason: "No enemies in glass range." };
-      t.glassCanopy = {
-        start: this.time,
-        until: this.time + 12,
-        pulseAt: this.time,
-      };
-      t.abilityReady = this.time + 50;
-      this.emit("ability", { x: t.x, y: t.y, kind: t.kind });
+      if (!ids.includes(t.kind)) return oldAbility.call(this, id, t);
+      if (this.evolutionScene)
+        return { ok: false, reason: "Wait for the transformation." };
+      const s = this.stats(t),
+        targets = this.targets(t, s);
+      if (!targets.length) return { ok: false, reason: "No enemies in range." };
+      if (t.kind === "gargoyle") {
+        if (t.dive)
+          return {
+            ok: false,
+            reason: "The guardian is returning to its perch.",
+          };
+        this.beginStoneDive(t, targets[0], true);
+      }
+      if (t.kind === "dreamcatcher") {
+        for (const e of targets.slice(0, 8))
+          for (let i = 0; i < 3; i++)
+            this.finaleShot(t, e, s.damage * 0.8, "moth", 0.45 + i * 0.16, s);
+        t.lullabyUntil = this.time + 1.6;
+      }
+      if (t.kind === "ferrofluid") {
+        if (this._previewUnlimitedAbilities) t.fluidMass = 100;
+        if ((t.fluidMass ?? 100) < 60)
+          return {
+            ok: false,
+            reason: "Needs 60 mass. Let the creature recover.",
+          };
+        t.fluidMass = (t.fluidMass ?? 100) - 60;
+        t.blackTide = {
+          start: this.time,
+          until: this.time + 8,
+          pulseAt: this.time,
+        };
+      }
+      t.abilityReady = this.time + (t.regent ? 65 : 55);
+      this.emit("ability", { kind: t.kind, x: t.x, y: t.y });
       return { ok: true };
     };
-    Object.assign(Game.prototype, {
-      coatGlass(e, t, damage, tempered = false) {
-        if (e.dead) return;
-        const existing = e.glassShell;
-        if (existing?.until > this.time) {
-          existing.until = this.time + 6;
-          if (damage > existing.damage) {
-            existing.damage = damage;
-            existing.sourceId = t.id;
-            existing.owner = t.owner;
-          }
-          return;
-        }
-        e.glassShell = {
-          sourceId: t.id,
-          owner: t.owner,
-          start: this.time,
-          until: this.time + 6,
-          pressure: 0,
-          threshold: damage * (tempered ? 1.8 : 2.8),
-          damage,
-          radius: C * (t.level >= 5 ? 1.35 : 0.95),
-          air: this.stats(t).air,
-          hidden: this.stats(t).hidden,
+    Game.prototype.canEvolve = function (id, t) {
+      if (t?.kind !== "gargoyle") return oldCan.call(this, id, t);
+      return !!(
+        !t.mimic &&
+        !t.regent &&
+        !t.evolving &&
+        !t.dive &&
+        t.level >= 6 &&
+        this.regentEquipped?.[t.owner] &&
+        this.canControl(id, t) &&
+        !this.evolutionScene &&
+        (this._previewUnlimitedAbilities || (t.diveHits || 0) >= 25)
+      );
+    };
+    Game.prototype.evolve = function (id, t) {
+      if (t?.kind !== "gargoyle") return oldEvolve.call(this, id, t);
+      if (!this.canEvolve(id, t))
+        return {
+          ok: false,
+          reason: "Equip Obsidian Regent, reach level 6 and land 25 dive hits.",
         };
-        this.slowEnemy(e, 0.87, 1.2);
+      t.evolving = true;
+      this.evolutionScene = {
+        towerId: t.id,
+        owner: t.owner,
+        kind: "regent",
+        total: 5.2,
+        remaining: 5.2,
+      };
+      return { ok: true };
+    };
+    Game.prototype.finishEvolution = function () {
+      if (this.evolutionScene?.kind !== "regent") return oldFinish.call(this);
+      const t = this.towers.find((t) => t.id === this.evolutionScene.towerId);
+      if (t) this.completeRegent(t);
+      this.evolutionScene = null;
+    };
+    Object.assign(Game.prototype, {
+      completeRegent(t) {
+        t.regent = true;
+        t.evolving = false;
+        delete t.castPose;
+        t.abilityReady = this.time;
+        t.diveAt = this.time + 2;
       },
-      shatterGlass(e, shell) {
-        e.glassShell = null;
-        const t = this.towers.find((t) => t.id === shell.sourceId);
-        if (!t) return;
-        const burst = {
+      previewRegent(t, cinematic = false) {
+        if (!this._previewUnlimitedAbilities || t?.kind !== "gargoyle")
+          return {
+            ok: false,
+            reason: "Only available in the character preview.",
+          };
+        t.level = 6;
+        t.diveHits = 0;
+        t.dive = null;
+        if (cinematic) {
+          t.regent = false;
+          t.evolving = true;
+          this.evolutionScene = {
+            towerId: t.id,
+            owner: t.owner,
+            kind: "regent",
+            total: 5.2,
+            remaining: 5.2,
+          };
+        } else this.completeRegent(t);
+        return { ok: true };
+      },
+      finaleShot(t, e, damage, type, delay, s = this.stats(t)) {
+        t.finaleShots ??= [];
+        if (t.finaleShots.length >= 40) return;
+        const direction = Math.atan2(e.y - t.y, e.x - t.x),
+          length = type === "lance" ? s.range : api.dist(t, e);
+        t.finaleShots.push({
+          id: ++this.serial,
+          target: e.id,
+          type,
+          damage,
+          fromX: t.x,
+          fromY: t.y,
+          toX: type === "lance" ? t.x + Math.cos(direction) * length : e.x,
+          toY: type === "lance" ? t.y + Math.sin(direction) * length : e.y,
+          start: this.time,
+          at: this.time + delay + length / 1500,
+          air: s.air,
+          hidden: s.hidden,
+          pierce: s.pierce,
+          demonic: !!s.demonic,
+        });
+      },
+      finaleBurst(t, x, y, type, radius) {
+        t.finaleBursts ??= [];
+        t.finaleBursts.push({
+          x,
+          y,
+          type,
+          radius,
+          start: this.time,
+          until: this.time + 0.7,
+        });
+        t.finaleBursts = t.finaleBursts
+          .filter((q) => q.until > this.time)
+          .slice(-20);
+      },
+      beginStoneDive(t, e, active = false) {
+        if (t.dive) return;
+        const s = this.stats(t);
+        if (api.dist(t, e) > s.range) return;
+        t.dive = {
           x: e.x,
           y: e.y,
           start: this.time,
-          until: this.time + 0.55,
-          radius: shell.radius,
-          seed: this.serial++,
+          impactAt: this.time + (active ? 1 : 0.65),
+          until: this.time + (active ? 2.1 : 1.8),
+          active,
+          hit: false,
+          damage: s.damage * (active ? (t.regent ? 7 : 4) : 1.7),
+          radius: C * (active ? (t.regent ? 2.2 : 1.55) : 1.05),
         };
-        t.glassBursts ??= [];
-        t.glassBursts.push(burst);
-        t.glassBursts = t.glassBursts
-          .filter((q) => q.until > this.time)
-          .slice(-16);
-        this._glassBurst = true;
-        try {
-          for (const q of this.enemies)
-            if (this.visibleTo(q, shell) && api.dist(q, e) <= shell.radius)
-              this.hit(
-                q,
-                shell.damage * (0.6 + (0.9 * shell.pressure) / shell.threshold),
-                shell.owner,
-                true,
-                t,
-              );
-        } finally {
-          this._glassBurst = false;
+        t.diveAt = this.time + (t.regent ? 7 : t.level >= 5 ? 8 : 10);
+      },
+      updateFinale(t, dt) {
+        if (!ids.includes(t.kind) && t.kind !== "bubbleworks") return;
+        const stopped = t.stunUntil > this.time || t.disabledUntil > this.time;
+        if (t.kind === "bubbleworks" && t.level >= 2 && !stopped) {
+          t.spurtAt ??= this.time + 3;
+          if (t.spurtAt <= this.time) {
+            const s = this.stats(t),
+              targets = this.targets(t, s);
+            if (targets.length) {
+              for (let i = 0; i < 5; i++)
+                this.finaleShot(
+                  t,
+                  targets[i % targets.length],
+                  s.damage * 0.18,
+                  "suds",
+                  0.16 + i * 0.065,
+                  s,
+                );
+              t.spurtAt = this.time + 6;
+              t.spurtFlashAt = this.time;
+            }
+          }
         }
+        if (t.kind === "ferrofluid") {
+          t.fluidMass = Math.min(
+            100,
+            (t.fluidMass ?? 100) +
+              dt * (t.level >= 5 ? 20 : t.level >= 3 ? 16 : 12),
+          );
+          if (
+            t.blackTide?.until > this.time &&
+            !stopped &&
+            t.blackTide.pulseAt <= this.time
+          ) {
+            const s = this.stats(t);
+            for (const e of this.targets(t, s)) {
+              this.hit(e, s.damage * 0.32, t.owner, true, t);
+              if (!e.dead) {
+                this.slowEnemy(e, 0.7, 0.9);
+                e.exposedUntil = Math.max(e.exposedUntil || 0, this.time + 1.2);
+              }
+            }
+            t.blackTide.pulseAt = this.time + 0.6;
+          }
+        }
+        if (t.kind === "gargoyle" && t.level >= 3 && !t.evolving) {
+          t.diveAt ??= this.time + 10;
+          if (!t.dive && !stopped && t.diveAt <= this.time) {
+            const e = this.targets(t, this.stats(t))[0];
+            if (e) this.beginStoneDive(t, e);
+          }
+          if (t.dive) {
+            const q = t.dive;
+            if (stopped && !q.hit) {
+              t.dive = null;
+              t.diveAt = this.time + 3;
+            } else if (!q.hit && q.impactAt <= this.time) {
+              q.hit = true;
+              const s = this.stats(t);
+              let hits = 0;
+              for (const e of this.enemies)
+                if (this.visibleTo(e, s) && api.dist(e, q) <= q.radius) {
+                  this.hit(e, q.damage, t.owner, true, t);
+                  hits++;
+                  if (!e.dead) this.slowEnemy(e, 0.6, 1.2);
+                }
+              t.diveHits = (t.diveHits || 0) + hits;
+              this.finaleBurst(
+                t,
+                q.x,
+                q.y,
+                t.regent ? "obsidian" : "stone",
+                q.radius,
+              );
+            }
+            if (t.dive?.until <= this.time) t.dive = null;
+          }
+        }
+        const flights = t.finaleShots || [];
+        for (const q of flights) {
+          const e = this.enemies.find((e) => e.id === q.target && !e.dead);
+          if (e && q.type !== "lance") {
+            q.toX = e.x;
+            q.toY = e.y;
+          }
+          if (q.at > this.time || !e || !this.visibleTo(e, q)) continue;
+          if (q.type === "lance") {
+            const dx = q.toX - q.fromX,
+              dy = q.toY - q.fromY,
+              l2 = dx * dx + dy * dy,
+              s = this.stats(t);
+            let hits = 0;
+            for (const v of this.enemies) {
+              const f = l2
+                ? ((v.x - q.fromX) * dx + (v.y - q.fromY) * dy) / l2
+                : 0;
+              if (
+                f >= 0 &&
+                f <= 1.15 &&
+                api.dist(v, t) <= s.range + 16 &&
+                this.visibleTo(v, q) &&
+                Math.hypot(v.x - (q.fromX + dx * f), v.y - (q.fromY + dy * f)) <
+                  17 &&
+                hits++ < 4
+              )
+                this.hit(v, q.damage, t.owner, true, t);
+            }
+            this.finaleBurst(t, q.toX, q.toY, "metal", 22);
+          } else {
+            this.hit(e, q.damage, t.owner, q.pierce, t);
+            if (q.type === "moth" && !e.dead) {
+              const count =
+                (e.dreamStackUntil > this.time ? e.dreamStacks || 0 : 0) + 1;
+              e.dreamStacks = count % 3;
+              e.dreamStackUntil = this.time + 4;
+              if (count >= 3) {
+                const hard = e.kind === "boss" || e.miniboss;
+                e.dreamSleepUntil =
+                  this.time + (hard ? 0.2 : t.level >= 4 ? 1.4 : 0.9);
+                if (!hard)
+                  e.stunUntil = Math.max(e.stunUntil, e.dreamSleepUntil);
+                else this.slowEnemy(e, 0.8, 1.2);
+                e.dreamWake = { sourceId: t.id, until: this.time + 3 };
+                this.finaleBurst(t, e.x, e.y, "dream", 22);
+              }
+            } else if (q.type === "feather") {
+              if (t.regent)
+                for (const v of this.enemies)
+                  if (
+                    v !== e &&
+                    this.visibleTo(v, q) &&
+                    api.dist(v, e) < C * 0.8
+                  )
+                    this.hit(v, q.damage * 0.45, t.owner, true, t);
+              this.finaleBurst(
+                t,
+                e.x,
+                e.y,
+                t.regent ? "obsidian" : "feather",
+                16,
+              );
+            } else if (q.type === "suds")
+              this.finaleBurst(t, e.x, e.y, "suds", 9);
+          }
+        }
+        t.finaleShots = flights.filter((q) => q.at > this.time);
+        if (t.finaleBursts)
+          t.finaleBursts = t.finaleBursts.filter((q) => q.until > this.time);
       },
     });
   }
+  function migrate(g, raw) {
+    g.regentEquipped ??= [false, false];
+    if (raw.release435Revision) return;
+    for (const t of raw.towers || [])
+      if (t.kind === "glassblower" && Number.isFinite(t.spent))
+        g.addCash(t.spent, t.owner, false, false);
+    for (const e of g.enemies) {
+      delete e.glassShell;
+      if (e.koUntil > g.time && e.stunUntil === e.koUntil) e.stunUntil = g.time;
+      delete e.koUntil;
+    }
+    for (const t of g.towers) {
+      delete t.koAt;
+      delete t.koFlashAt;
+    }
+    g.release435Revision = 1;
+  }
+  function magnetPose(t, time) {
+    const q = t.magnetToss;
+    if (!q) return null;
+    const f = Math.max(0, Math.min(1, (time - q.start) / (q.at - q.start))),
+      angle =
+        -Math.PI / 2 + (Math.max(0, Math.min(0.8, f)) - 0.22) * Math.PI * 4,
+      orbit = {
+        x: t.x + Math.cos(angle) * 34,
+        y: t.y - 18 + Math.sin(angle) * 18,
+      };
+    if (f < 0.22) {
+      const n = f / 0.22,
+        e = n * n * (3 - 2 * n),
+        a = -Math.PI / 2;
+      return {
+        x: q.x + (t.x + Math.cos(a) * 34 - q.x) * e,
+        y: q.y + (t.y - 18 + Math.sin(a) * 18 - q.y) * e,
+        phase: "pull",
+      };
+    }
+    if (f < 0.8) return { ...orbit, phase: "orbit" };
+    const a = -Math.PI / 2 + (0.8 - 0.22) * Math.PI * 4,
+      from = { x: t.x + Math.cos(a) * 34, y: t.y - 18 + Math.sin(a) * 18 },
+      n = (f - 0.8) / 0.2;
+    return {
+      x: from.x + (q.x - from.x) * n,
+      y: from.y + (q.y - from.y) * n,
+      phase: "throw",
+    };
+  }
   function validTower(t) {
+    if (t.regent !== undefined && typeof t.regent !== "boolean") return false;
     if (
-      t.glassBeads !== undefined &&
-      (!Array.isArray(t.glassBeads) ||
-        t.glassBeads.length > 8 ||
-        !t.glassBeads.every(
-          (q) =>
-            [
-              "id",
-              "fromX",
-              "fromY",
-              "toX",
-              "toY",
-              "start",
-              "at",
-              "damage",
-            ].every((k) => Number.isFinite(q[k])) &&
-            q.damage >= 0 &&
-            q.at >= q.start &&
-            typeof q.target === "string",
-        ))
+      t.diveHits !== undefined &&
+      (!Number.isSafeInteger(t.diveHits) || t.diveHits < 0)
     )
       return false;
     if (
-      t.glassBursts !== undefined &&
-      (!Array.isArray(t.glassBursts) ||
-        t.glassBursts.length > 16 ||
-        !t.glassBursts.every((q) =>
-          ["x", "y", "start", "until", "radius", "seed"].every((k) =>
-            Number.isFinite(q[k]),
-          ),
-        ))
+      t.fluidMass !== undefined &&
+      (!Number.isFinite(t.fluidMass) ||
+        t.fluidMass < 0 ||
+        t.fluidMass > 100.001)
+    )
+      return false;
+    for (const [key, max, fields] of [
+      [
+        "finaleShots",
+        40,
+        ["id", "damage", "fromX", "fromY", "toX", "toY", "start", "at"],
+      ],
+      ["finaleBursts", 20, ["x", "y", "radius", "start", "until"]],
+    ])
+      if (
+        t[key] !== undefined &&
+        (!Array.isArray(t[key]) ||
+          t[key].length > max ||
+          !t[key].every((q) => fields.every((k) => Number.isFinite(q[k]))))
+      )
+        return false;
+    if (
+      t.dive &&
+      !["x", "y", "start", "impactAt", "until", "damage", "radius"].every((k) =>
+        Number.isFinite(t.dive[k]),
+      )
     )
       return false;
     return (
-      !t.glassCanopy ||
+      !t.blackTide ||
       (["start", "until", "pulseAt"].every((k) =>
-        Number.isFinite(t.glassCanopy[k]),
+        Number.isFinite(t.blackTide[k]),
       ) &&
-        t.glassCanopy.until - t.glassCanopy.start <= 12.01)
+        t.blackTide.until - t.blackTide.start <= 8.01)
     );
   }
   function validSave(d) {
+    if (
+      d.regentEquipped !== undefined &&
+      (!Array.isArray(d.regentEquipped) ||
+        d.regentEquipped.length !== 2 ||
+        !d.regentEquipped.every((x) => typeof x === "boolean"))
+    )
+      return false;
     return (
       !Array.isArray(d.enemies) ||
       d.enemies.every(
         (e) =>
-          !e.glassShell ||
-          ([
-            "start",
-            "until",
-            "pressure",
-            "threshold",
-            "damage",
-            "radius",
-          ].every((k) => Number.isFinite(e.glassShell[k])) &&
-            e.glassShell.pressure >= 0 &&
-            e.glassShell.threshold > 0 &&
-            e.glassShell.pressure <= e.glassShell.threshold &&
-            e.glassShell.damage >= 0 &&
-            typeof e.glassShell.sourceId === "string" &&
-            [0, 1].includes(e.glassShell.owner)),
+          !e.dreamWake ||
+          (typeof e.dreamWake.sourceId === "string" &&
+            Number.isFinite(e.dreamWake.until)),
       )
     );
   }
-  const api = { definition, install, validTower, validSave };
-  root.GridGlassblower = api;
+  const api = {
+    definitions,
+    ids,
+    configure,
+    install,
+    migrate,
+    validTower,
+    validSave,
+    magnetPose,
+  };
+  root.GridFinale = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
 </script>
@@ -12091,23 +12469,26 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     typeof module !== "undefined" && module.exports
       ? require("./necro.js")
       : root.GridNecro;
-  const GLASS =
+  const FINALE =
     typeof module !== "undefined" && module.exports
-      ? require("./glassblower.js")
-      : root.GridGlassblower;
-  TOWERS.push(GLASS.definition);
+      ? require("./finale.js")
+      : root.GridFinale;
+  TOWERS.push(...FINALE.definitions);
   PROGRESSION.configure(TOWERS);
+  FINALE.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
   for (const d of TOWERS) {
     d.upgradePrice = d.price;
     d.price = Math.ceil((d.price * 110) / 500) * 5;
   }
   TOWERS.find((d) => d.id === "drone").damage *= 0.7;
+  TOWERS.find((d) => d.id === "boxer").price = 250;
   const RETIRED_TOWERS = Object.freeze(
     Object.fromEntries(
       Object.entries({
         ...(EXTRA.retired || root.GridRetired || {}),
         ...Object.fromEntries(PROGRESSION.removed.map((k) => [k, "scout"])),
+        glassblower: "scout",
         "harpoon-winch": "scout",
         "storm-umbrella": "tesla",
         switchboard: "prism",
@@ -12829,7 +13210,9 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
-    glassblower: 3,
+    gargoyle: 2,
+    dreamcatcher: 1,
+    ferrofluid: 4,
     "vacuum-works": 3,
     "jack-in-the-box": 2,
     sandcastle: 3,
@@ -12851,35 +13234,43 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     bubbleworks: 3,
     "wrecking-ball": 4,
     mirror: 2,
-    scout: 3,
+    scout: 2,
     cannon: 4,
-    flame: 4,
-    freezer: 4,
+    flame: 3,
+    freezer: 3,
     mortar: 4,
     sniper: 2,
     ranger: 2,
-    drone: 4,
+    drone: 3,
     tesla: 4,
-    prism: 3,
+    prism: 2,
     magician: 2,
     "domino-depot": 3,
     "gravity-press": 3,
     chronologist: 3,
-    warden: 4,
+    warden: 3,
     reaper: 2,
     driller: 3,
   };
   const AIR_LEVELS = {
-    glassblower: 4,
-    cannon: 4,
-    freezer: 5,
-    flame: 5,
-    mortar: 5,
+    ferrofluid: 5,
+    cannon: 3,
+    freezer: 4,
+    flame: 4,
+    mortar: 4,
     "pressure-chef": 5,
   };
   for (const d of TOWERS) {
     d.hiddenLevel = HIDDEN_LEVELS[d.id] || null;
     d.airLevel = d.air ? 1 : AIR_LEVELS[d.id] || null;
+  }
+  for (const [kind, level] of Object.entries(AIR_LEVELS)) {
+    const d = DEF[kind];
+    if (d && !d.air) {
+      d.desc += " Air targeting at level " + level + ".";
+      if (d.upgrades?.[level - 1])
+        d.upgrades[level - 1].note += " Unlocks air targeting.";
+    }
   }
   for (const [kind, level] of Object.entries(HIDDEN_LEVELS)) {
     const d = DEF[kind];
@@ -13159,7 +13550,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         kind = "runner";
       if (wave >= 3 && r >= 0.24 && r < 0.4) kind = "armored";
       if (wave >= 4 && r >= 0.4 && r < 0.5) kind = "shield";
-      if (wave >= 6 && r >= 0.5 && r < 0.65) kind = "air";
+      if (wave >= 6 && r >= 0.5 && r < 0.58) kind = "air";
       if (wave >= 7 && r >= 0.65 && r < 0.75) kind = "healer";
       if (wave >= 8 && r >= 0.75 && r < 0.86) kind = "splitter";
       if (wave >= 9 && r >= 0.86 && r < 0.93) kind = "sapper";
@@ -13195,6 +13586,25 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     if (wave === 8) units[units.length - 1] = "splitter";
     if (wave === 9) units[units.length - 1] = "sapper";
     ENEMY_ROSTER.waveMix(units, wave, random);
+    // Replace some optional flyers with grounded counterparts; retain introductions.
+    for (let i = 0; i < units.length; i++)
+      if (
+        (units[i] === "air" || ENEMIES[units[i]]?.air) &&
+        !(wave === 6 && i === units.length - 1) &&
+        !(ENEMY_ROSTER.info[units[i]]?.[0] === wave) &&
+        !(units[i] === "specter" && wave === 14) &&
+        random() < 0.6
+      )
+        units[i] =
+          units[i] === "specter"
+            ? "stalker"
+            : units[i] === "afterburner"
+              ? "runner"
+              : units[i] === "bomber"
+                ? "sapper"
+                : units[i] === "aegis"
+                  ? "shield"
+                  : "armored";
     if (wave % 5 === 0) units.push("boss");
     if (mode === "rush")
       for (let i = 0; i < Math.floor(wave * 0.6); i++)
@@ -13385,12 +13795,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       procedural = false,
       randomized = false,
       evolutions = [false, false],
+      regents = [false, false],
       mode = "defense",
       layoutId = null,
       speed = 1,
     } = {}) {
       this.randomized = !!randomized;
       this.evolutionEquipped = [!!evolutions[0], !!evolutions[1]];
+      this.regentEquipped = [!!regents[0], !!regents[1]];
+      this.release435Revision = 1;
       this.evolutionScene = null;
       this.necroDomain = null;
       this.release433Revision = 1;
@@ -16573,7 +16986,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
-      if (["beekeeper", "glassblower"].includes(t.kind) || t.necromancer)
+      if (["beekeeper", ...FINALE.ids].includes(t.kind) || t.necromancer)
         return this.signatureAbility(id, t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
@@ -17535,6 +17948,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                       (t) =>
                         ![
                           ...PROGRESSION.removed,
+                          "glassblower",
                           "gatling",
                           "firework-stand",
                           "flare-lantern",
@@ -17551,6 +17965,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                         ].includes(t.kind) &&
                         ![
                           ...PROGRESSION.removed,
+                          "glassblower",
                           "gatling",
                           "firework-stand",
                           "flare-lantern",
@@ -17585,7 +18000,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             d.evolutionEquipped.length !== 2 ||
             !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
         !NECRO.validSave(d) ||
-        !GLASS.validSave(d) ||
+        !FINALE.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
             d.evolutionScene.remaining < 0 ||
@@ -17627,7 +18042,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             FUN.validState(t) &&
             PROGRESSION.validState(t) &&
             NECRO.validTower(t) &&
-            GLASS.validTower(t) &&
+            FINALE.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -18078,6 +18493,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         });
         g.release432Revision = 1;
       }
+      FINALE.migrate(g, raw);
       if (!d.release433Revision) {
         for (const t of g.towers) {
           t.minionKills ??= 0;
@@ -18206,7 +18622,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   COLLECTION.install(Game, api);
   PROGRESSION.install(Game, api);
   NECRO.install(Game, api);
-  GLASS.install(Game, api);
+  FINALE.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -18934,8 +19350,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       root.GridHydraArt.tower(g, d, level, angle, time, state);
     } else if (["mimic", "boxer"].includes(d.id)) {
       root.GridSpecialArt.tower(g, d, level, angle, time, state);
-    } else if (d.id === "glassblower") {
-      root.GridGlassArt.tower(g, level, angle, time, state || {});
+    } else if (root.GridFinale.ids.includes(d.id)) {
+      root.GridFinalArt.tower(g, d, level, angle, time, state || {});
     } else if (d.id === "reaper") {
       root.GridProgressionArt.reaper(g, level, angle, time, state);
     } else if (d.id === "driller") {
@@ -20740,27 +21156,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (!t?.boxerWorld)
         boxerGloves(g, { ...t, x: 0, y: 0, angle: a, level: l }, time);
     } else if (d.id === "mimic") {
-      const mist = g.createRadialGradient(0, 0, 3, 0, 0, 25);
-      mist.addColorStop(0, "#f3f6f5");
-      mist.addColorStop(1, "#829597");
-      g.fillStyle = mist;
-      g.beginPath();
-      g.moveTo(-19, 15);
-      g.bezierCurveTo(-27, -4, -13, -24, 2, -20);
-      g.bezierCurveTo(22, -27, 29, 1, 18, 17);
-      g.quadraticCurveTo(1, 10, -19, 15);
-      g.fill();
-      disk(g, -7, -5, 3, "#3c535b");
-      disk(g, 7, -5, 3, "#3c535b");
-      line(
-        g,
-        [
-          [-6, 5],
-          [6, 5],
-        ],
-        "#536970",
-        2,
-      );
+      root.GridFinalArt.mimic(g, time);
     }
     g.restore();
   }
@@ -23956,97 +24352,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       if (!root.GridRelics.ids.includes(t.kind)) continue;
       g.save();
       if (t.mimic) g.filter = "grayscale(1) brightness(1.35)";
-      if (t.grandPeal) {
-        const q = t.grandPeal,
-          wind = time < q.releaseAt,
-          f = wind
-            ? clamp((time - q.start) / 2, 0, 1)
-            : clamp((time - q.releaseAt) / (q.until - q.releaseAt), 0, 1);
-        g.save();
-        g.globalAlpha = wind ? 0.25 + f * 0.65 : 1 - f;
-        g.strokeStyle = wind ? "#d1ad77" : "#ffe2a6";
-        g.lineWidth = wind ? 2 + f * 3 : 7 * (1 - f) + 2;
-        for (let i = 0; i < (low ? 1 : 3); i++) {
-          const r = wind
-            ? 20 + (1 - f) * (q.maxRadius * 0.7) + i * 14
-            : Math.max(0, q.radius - i * 13);
-          g.beginPath();
-          g.arc(t.x, t.y, r, 0, TAU);
-          g.stroke();
-        }
-        if (wind)
-          for (let i = 0; i < 8; i++) {
-            const a = (i * TAU) / 8 + f * 0.4,
-              r = 30 + (1 - f) * q.maxRadius * 0.65;
-            line(
-              g,
-              [
-                [t.x + Math.cos(a) * r, t.y + Math.sin(a) * r],
-                [t.x + Math.cos(a) * (r + 18), t.y + Math.sin(a) * (r + 18)],
-              ],
-              "#f4d69c",
-              3,
-            );
-          }
-        g.restore();
-      }
-      for (const w of t.bellWaves || []) {
-        if (time < w.born) continue;
-        const f = clamp(w.radius / w.maxRadius, 0, 1);
-        for (let i = 0; i < (low ? 1 : 3); i++) {
-          const radius = w.radius - i * 7;
-          if (radius < 1) continue;
-          g.strokeStyle = i ? "#dfbc7a44" : "#efd6a5";
-          g.lineWidth = i ? 1.1 : 2.4;
-          g.globalAlpha = 1 - f * 0.65;
-          g.beginPath();
-          g.arc(t.x, t.y, radius, 0, TAU);
-          g.stroke();
-        }
-        g.globalAlpha = 1;
-      }
-      for (const q of t.bellMarks || []) {
-        const e = game.enemies.find((e) => e.id === q.id && !e.dead);
-        if (!e || !q.count) continue;
-        for (let i = 0; i < q.count; i++) {
-          g.strokeStyle = "#e2c58d";
-          g.lineWidth = 1.2;
-          g.beginPath();
-          g.arc(e.x, e.y - 12 - i * 5, 7 + i * 3, Math.PI * 1.1, Math.PI * 1.9);
-          g.stroke();
-        }
-      }
-      for (const q of t.bellBursts || []) {
-        const f = clamp((time - q.start) / 0.65, 0, 1);
-        g.globalAlpha = (1 - f) ** 1.5;
-        for (let i = 0; i < (low ? 5 : 9); i++) {
-          const a = (i * TAU) / 9,
-            r = q.radius * f;
-          line(
-            g,
-            [
-              [q.x + Math.cos(a) * 5, q.y + Math.sin(a) * 5],
-              [
-                q.x + Math.cos(a + 0.11) * r * 0.5,
-                q.y + Math.sin(a + 0.11) * r * 0.5,
-              ],
-              [q.x + Math.cos(a) * r, q.y + Math.sin(a) * r],
-            ],
-            "#ead8ad",
-            1.5,
-          );
-          poly(
-            g,
-            [
-              [q.x + Math.cos(a) * r, q.y + Math.sin(a) * r],
-              [q.x + Math.cos(a) * r + 4, q.y + Math.sin(a) * r - 5],
-              [q.x + Math.cos(a) * r + 7, q.y + Math.sin(a) * r + 3],
-            ],
-            i % 2 ? "#cab486" : "#f5e6bf",
-          );
-        }
-        g.globalAlpha = 1;
-      }
+      if (t.kind === "cathedral-bell")
+        root.GridFinalArt.bellEffects(g, t, game, low);
       for (const cast of t.chessCasts || []) {
         const p = root.GridRelics.chessPose(t, cast, time),
           age = time - cast.activeAt,
@@ -27743,24 +28050,25 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
       if (t.magnetToss) {
         const q = t.magnetToss,
-          f = Math.max(0, Math.min(1, (game.time - q.start) / 1.2)),
-          pull = Math.min(1, f / 0.45);
-        let x = q.x + (t.x - q.x) * pull,
-          y = q.y + (t.y - q.y) * pull - 40 * Math.sin((pull * Math.PI) / 2);
-        if (f > 0.45) {
-          const launch = (f - 0.45) / 0.55;
-          x = t.x + (q.x - t.x) * launch;
-          y = t.y + (q.y - t.y) * launch - 40 * (1 - launch);
-        }
+          pose = root.GridFinale.magnetPose(t, game.time);
+        if (q.done || !pose) continue;
+        const { x, y } = pose;
         g.save();
         g.translate(x, y);
-        g.scale(0.8, 0.8);
+        g.rotate(Math.sin(game.time * 9) * 0.055);
         root.GridEnemyArt.body(
           g,
-          { kind: q.kind, look: q.look, progress: 0 },
+          q.enemy || { kind: q.kind, look: q.look, progress: 0 },
           root.GridDefense.ENEMIES[q.kind],
-          f * 5,
-          f * 5,
+          q.enemy?.angle || 0,
+          q.enemy?.angle || 0,
+          game.time,
+          low,
+        );
+        root.GridReworkArt.dressing(
+          g,
+          q.enemy || { kind: q.kind, look: q.look },
+          q.enemy?.angle || 0,
           game.time,
           low,
         );
@@ -29367,6 +29675,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       }
   }
   function castBackdrop(g, game, scene, now) {
+    if (scene?.kind === "regent") {
+      root.GridFinalArt.castBackdrop(g, game, scene, now);
+      return;
+    }
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
@@ -29398,6 +29710,10 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     g.restore();
   }
   function castForeground(g, game, scene, now) {
+    if (scene?.kind === "regent") {
+      root.GridFinalArt.castForeground(g, game, scene, now);
+      return;
+    }
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
@@ -29459,13 +29775,8 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     <script>(function (root) {
   "use strict";
   const TAU = Math.PI * 2,
-    clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-  function oval(g, x, y, rx, ry, c, a = 0) {
-    g.fillStyle = c;
-    g.beginPath();
-    g.ellipse(x, y, rx, ry, a, 0, TAU);
-    g.fill();
-  }
+    C = 48,
+    clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   function line(g, p, c, w = 1) {
     g.strokeStyle = c;
     g.lineWidth = w;
@@ -29475,354 +29786,1214 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q)));
     g.stroke();
   }
+  function oval(g, x, y, rx, ry, c, a = 0) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), a, 0, TAU);
+    g.fill();
+  }
+  function poly(g, p, c) {
+    g.fillStyle = c;
+    g.beginPath();
+    p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q)));
+    g.closePath();
+    g.fill();
+  }
   function grad(g, x, y, w, h, a, b) {
     const q = g.createLinearGradient(x - w, y - h, x + w, y + h);
     q.addColorStop(0, a);
     q.addColorStop(1, b);
     return q;
   }
-  function shard(g, x, y, size, a, color) {
+  function shard(g, x, y, a, size, color) {
     g.save();
     g.translate(x, y);
     g.rotate(a);
-    g.fillStyle = color;
-    g.beginPath();
-    g.moveTo(0, -size);
-    g.lineTo(size * 0.48, size * 0.3);
-    g.lineTo(-size * 0.4, size * 0.8);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = "#e4f4d3aa";
-    g.lineWidth = 0.6;
-    g.stroke();
+    poly(
+      g,
+      [
+        [0, -size],
+        [size * 0.4, 0],
+        [0, size * 0.7],
+        [-size * 0.3, 0],
+      ],
+      color,
+    );
+    line(
+      g,
+      [
+        [0, -size],
+        [0, size * 0.4],
+      ],
+      "#e8e7d2",
+      0.65,
+    );
     g.restore();
   }
-  function tower(g, level, angle, time, t) {
-    const work = clamp(1 - (time - (t.glassBlownAt ?? -10)) / 0.5, 0, 1);
+  function feather(g, x, y, a, size, color) {
     g.save();
-    oval(g, 0, 18, 28, 9, "#142a2466");
-    g.fillStyle = "#344b47";
-    g.fillRect(-24, -5, 48, 26);
-    g.fillStyle = "#7f9583";
-    g.fillRect(-24, -8, 48, 5);
-    for (const x of [-23, 23]) {
-      oval(g, x, 17, 6, 9, "#253d38");
-      oval(g, x, 17, 3, 5, "#9ca98c");
-    }
-    g.fillStyle = grad(g, -5, -9, 19, 21, "#c2aa79", "#634e3a");
+    g.translate(x, y);
+    g.rotate(a);
+    g.scale(size, size);
+    g.fillStyle = color;
     g.beginPath();
-    g.moveTo(-21, 10);
-    g.lineTo(-21, -17);
-    g.quadraticCurveTo(-21, -30, -6, -30);
-    g.quadraticCurveTo(9, -30, 10, -17);
-    g.lineTo(10, 10);
-    g.closePath();
+    g.moveTo(-14, 0);
+    g.bezierCurveTo(-4, -7, 7, -6, 15, 0);
+    g.bezierCurveTo(4, 6, -5, 5, -14, 0);
     g.fill();
-    g.fillStyle = "#263b35";
-    g.beginPath();
-    g.arc(-6, -9, 11, Math.PI, TAU);
-    g.lineTo(5, 5);
-    g.lineTo(-17, 5);
-    g.closePath();
-    g.fill();
-    const heat = grad(g, -6, -3, 10, 12, "#f9dc9a", "#ac6c45");
-    oval(g, -6, -3, 8, 10, heat);
-    for (let i = 0; i < 4; i++) {
-      const y = 3 - i * 3.5;
-      g.strokeStyle = i % 2 ? "#f4c382" : "#ffdfa6";
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.moveTo(-14, y);
-      g.quadraticCurveTo(-6, y - 4 + Math.sin(time * 3 + i) * 2, 2, y);
-      g.stroke();
-    }
     line(
       g,
       [
-        [-21, 10],
-        [10, 10],
+        [-16, 0],
+        [12, 0],
       ],
-      "#d2ba88",
+      "#e6d4ba",
+      0.8,
+    );
+    for (let i = 0; i < 4; i++) {
+      const xx = -8 + i * 5;
+      line(
+        g,
+        [
+          [xx, 0],
+          [xx + 3, -3],
+        ],
+        "#78877a",
+        0.5,
+      );
+    }
+    g.restore();
+  }
+  function wing(g, side, time, open, level, regent) {
+    g.save();
+    g.scale(side, 1);
+    g.translate(8, -21);
+    g.rotate(-0.14 - open * 0.22 + Math.sin(time * 1.5) * 0.035);
+    const reach = 34 + level * 2;
+    g.fillStyle = grad(
+      g,
+      reach * 0.5,
+      -7,
+      reach,
+      25,
+      regent ? "#443b48" : "#758079",
+      regent ? "#100e1c" : "#303d3b",
+    );
+    g.beginPath();
+    g.moveTo(0, 7);
+    g.quadraticCurveTo(12, -20, reach, -33);
+    g.lineTo(reach - 5, -11);
+    g.quadraticCurveTo(reach * 0.65, -15, reach * 0.7, 7);
+    g.quadraticCurveTo(15, -7, 14, 17);
+    g.quadraticCurveTo(4, 8, 0, 7);
+    g.fill();
+    line(
+      g,
+      [
+        [0, 6],
+        [12, -10],
+        [reach, -33],
+      ],
+      regent ? "#c3a48f" : "#bdc1a8",
       2,
     );
-    for (const x of [-19, 8])
-      for (const y of [-17, 8]) oval(g, x, y, 1.3, 1.3, "#e0d2aa");
-    line(
-      g,
-      [
-        [3, -23],
-        [17, -31],
-        [25, -28],
-        [25, -12],
-      ],
-      "#414f45",
-      6,
-    );
-    line(
-      g,
-      [
-        [3, -24],
-        [17, -32],
-        [25, -29],
-      ],
-      "#d1c5a1",
-      1.6,
-    );
-    g.save();
-    g.translate(25, -13);
-    g.rotate(Math.sin(time * 0.9) * 0.08);
-    oval(
-      g,
-      0,
-      -7,
-      6 + level * 0.5,
-      10 + level * 0.7,
-      grad(g, 0, -7, 9, 15, "#cee2bb88", "#6ab5ae33"),
-    );
-    line(
-      g,
-      [
-        [-3, -15],
-        [-4, -5],
-        [-2, 1],
-      ],
-      "#e7f0d8bb",
-      1,
-    );
-    g.restore();
-    g.save();
-    g.translate(0, -11);
-    g.rotate(angle);
-    line(
-      g,
-      [
-        [5, 0],
-        [29 + work * 3, 0],
-      ],
-      "#a6aa8b",
-      3.5,
-    );
-    line(
-      g,
-      [
-        [8, -1],
-        [28 + work * 3, -1],
-      ],
-      "#ddd9ae",
-      0.9,
-    );
-    oval(
-      g,
-      31 + work * 3,
-      0,
-      3 + work * 4,
-      3 + work * 4,
-      work ? "#f4dfaf" : "#9fb8a0",
-    );
-    g.restore();
-    for (let i = 0; i < Math.min(5, level); i++) {
-      const x = -18 + i * 8;
-      g.fillStyle = ["#89b6aa", "#b3b5c2", "#bdbb81"][i % 3];
-      g.fillRect(x, 12, 5, 5);
-      line(
+    for (const p of [
+      [reach - 5, -11],
+      [reach * 0.7, 7],
+      [14, 17],
+    ])
+      line(g, [[12, -10], p], regent ? "#7d5362" : "#586861", 1);
+    for (let i = 0; i < (level >= 4 ? 5 : 3); i++) {
+      const x = reach - 8 - i * 6;
+      poly(
         g,
         [
-          [x + 1, 12],
-          [x + 3, 12],
+          [x, -24 + i * 4],
+          [x + 5, -36 + i * 3],
+          [x + 3, -17 + i * 4],
         ],
-        "#e1ebd1",
-        0.6,
+        regent ? "#aaa6ab" : "#a4ae9b",
       );
     }
-    if (level >= 3) {
-      line(
-        g,
-        [
-          [-13, -28],
-          [-13, -41],
-          [-5, -44],
-          [2, -40],
-          [2, -29],
-        ],
-        "#8f9f8b",
-        2,
-      );
-      oval(g, -5, -37, 5, 5, "#a2ccbc88");
-      line(
-        g,
-        [
-          [-7, -40],
-          [-8, -36],
-        ],
-        "#e8ebd2",
-        1,
-      );
-    }
-    if (level >= 5) {
-      g.strokeStyle = "#c5c5a3";
-      g.lineWidth = 1.5;
+    if (regent) {
+      g.strokeStyle = "#c46d6288";
+      g.lineWidth = 1;
       g.beginPath();
-      g.arc(-6, -13, 25, Math.PI, TAU);
+      g.moveTo(9, -7);
+      g.quadraticCurveTo(22, -12, reach - 7, -25);
       g.stroke();
-      for (const s of [-1, 1])
+    }
+    g.restore();
+  }
+  function guardian(g, level, time, t = {}, flying = false) {
+    const regent = !!t.regent || (t.evolving && (t.castPose || 0) > 0.52),
+      open = flying ? 1 : t.evolving ? t.castPose || 0 : 0.15,
+      breath = Math.sin(time * 1.3) * 0.6;
+    g.save();
+    g.translate(0, breath - (flying ? 8 : 0));
+    for (const side of [-1, 1]) wing(g, side, time, open, level, regent);
+    if (regent)
+      for (const side of [-1, 1]) {
+        g.save();
+        g.translate(0, 9);
+        g.scale(0.65, 0.65);
+        wing(g, side, time + 2, open + 0.5, level, true);
+        g.restore();
+      }
+    for (const side of [-1, 1]) {
+      line(
+        g,
+        [
+          [side * 7, 1],
+          [side * 14, 10],
+          [side * 12, 20],
+        ],
+        "#45534b",
+        6,
+      );
+      line(
+        g,
+        [
+          [side * 12, 20],
+          [side * 20, 21],
+        ],
+        regent ? "#c4b7ae" : "#b2b99f",
+        3,
+      );
+      for (let i = 0; i < 3; i++)
         line(
           g,
           [
-            [s * 24 - 6, -13],
-            [s * 24 - 6, 6],
+            [side * (10 + i * 4), 20],
+            [side * (11 + i * 4), 24],
           ],
-          "#a5bba7",
+          "#d3ccb0",
           1.4,
         );
     }
-    if (level === 6) {
-      shard(g, -6, -51, 7, 0, "#b9dbcc");
-      for (let i = 0; i < 3; i++) oval(g, -17 + i * 11, -31, 1, 1, "#efdfb2");
-    }
-    g.restore();
-  }
-  function draw(g, game, low) {
-    for (const e of game.enemies) {
-      const s = e.glassShell;
-      if (!s || s.until <= game.time || e.dead) continue;
-      const radius = e.kind === "boss" ? 27 : e.miniboss ? 22 : 16,
-        f = clamp((game.time - s.start) / 0.3, 0, 1),
-        pressure = s.pressure / s.threshold;
-      g.save();
-      g.translate(e.x, e.y - 4);
-      g.globalAlpha = f * clamp((s.until - game.time) / 0.4, 0, 1);
-      g.fillStyle = grad(g, 0, 0, radius, radius, "#c5ead91f", "#9dbbc733");
-      g.strokeStyle = pressure > 0.7 ? "#f1d5a0bb" : "#b6dcd6bb";
-      g.lineWidth = 1.2;
-      g.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a = (i * TAU) / 8 - Math.PI / 8,
-          x = Math.cos(a) * radius,
-          y = Math.sin(a) * radius * 1.15;
-        i ? g.lineTo(x, y) : g.moveTo(x, y);
-      }
-      g.closePath();
-      g.fill();
-      g.stroke();
+    g.fillStyle = grad(
+      g,
+      0,
+      -12,
+      18,
+      24,
+      regent ? "#6b5864" : "#9a9f88",
+      regent ? "#17131f" : "#33433c",
+    );
+    g.beginPath();
+    g.moveTo(-10, 8);
+    g.bezierCurveTo(-17, -2, -19, -17, -9, -30);
+    g.quadraticCurveTo(0, -36, 11, -28);
+    g.bezierCurveTo(20, -15, 17, 0, 10, 8);
+    g.closePath();
+    g.fill();
+    for (let i = 0; i < 4; i++)
       line(
         g,
         [
-          [-radius * 0.7, -radius * 0.5],
-          [-radius * 0.8, radius * 0.25],
+          [-10, -18 + i * 6],
+          [0, -13 + i * 6],
+          [10, -18 + i * 6],
         ],
-        "#ecf2d7aa",
-        1.4,
+        regent ? "#ba8c7c" : "#6c7a64",
+        1.5,
       );
-      for (let i = 0; i < Math.ceil(pressure * 5); i++) {
-        const a = i * 2.4 + (s.start % 4),
-          x = Math.cos(a) * radius * 0.8,
-          y = Math.sin(a) * radius * 0.8;
+    line(
+      g,
+      [
+        [0, -25],
+        [0, 5],
+      ],
+      regent ? "#bd6e5c" : "#c0c0a2",
+      1.2,
+    );
+    for (const side of [-1, 1]) {
+      const reach = flying ? 5 : 0;
+      line(
+        g,
+        [
+          [side * 12, -21],
+          [side * (22 + reach), -6],
+          [side * (17 + reach), 4],
+        ],
+        "#596657",
+        4,
+      );
+      for (let i = 0; i < 3; i++)
         line(
           g,
           [
-            [x, y],
-            [x * 0.35 + 3, y * 0.4],
-            [x * 0.2 - 3, y * 0.2 + 5],
+            [side * (17 + reach), 2],
+            [side * (17 + reach + i * 2), 9],
           ],
-          "#e2ddbaaa",
+          "#bdbda1",
+          1.2,
+        );
+    }
+    g.fillStyle = grad(
+      g,
+      0,
+      -35,
+      12,
+      12,
+      regent ? "#958e8e" : "#acb39b",
+      "#35443b",
+    );
+    g.beginPath();
+    g.moveTo(-11, -39);
+    g.lineTo(-10, -29);
+    g.quadraticCurveTo(0, -16, 10, -29);
+    g.lineTo(11, -39);
+    g.lineTo(0, -45);
+    g.closePath();
+    g.fill();
+    for (const side of [-1, 1]) {
+      poly(
+        g,
+        [
+          [side * 2, -35],
+          [side * 9, -37],
+          [side * 7, -31],
+          [side * 3, -31],
+        ],
+        "#101f19",
+      );
+      line(
+        g,
+        [
+          [side * 4, -34],
+          [side * 7, -34],
+        ],
+        regent ? "#efaa81" : "#c3dcaa",
+        1.3,
+      );
+      line(
+        g,
+        [
+          [side * 8, -40],
+          [side * 14, -48],
+          [side * 13, -56],
+        ],
+        "#b0b49b",
+        3,
+      );
+    }
+    poly(
+      g,
+      [
+        [0, -34],
+        [-3, -27],
+        [3, -27],
+      ],
+      "#62765d",
+    );
+    line(
+      g,
+      [
+        [-5, -25],
+        [0, -23],
+        [5, -25],
+      ],
+      "#18291f",
+      1.2,
+    );
+    for (const side of [-1, 1])
+      poly(
+        g,
+        [
+          [side * 3, -25],
+          [side * 4, -20],
+          [side * 6, -26],
+        ],
+        "#dbd4b6",
+      );
+    if (regent) {
+      for (let i = 0; i < 5; i++)
+        shard(
+          g,
+          -16 + i * 8,
+          -55 - Math.sin((i * Math.PI) / 4) * 8,
+          0.05 * i,
+          5,
+          i % 2 ? "#b38473" : "#ded0ae",
+        );
+      oval(g, 0, -10, 2, 5, "#e3b389");
+    }
+    g.restore();
+  }
+  function moth(g, x, y, a, size, time, color) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.scale(size, size);
+    const flap = 0.45 + Math.abs(Math.sin(time * 23)) * 0.6;
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(1, side * flap);
+      g.fillStyle = grad(g, 0, -4, 8, 7, "#e6d5dc", color);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(-13, -8, -8, -16, 2, -10);
+      g.quadraticCurveTo(11, -8, 0, 0);
+      g.fill();
+      line(
+        g,
+        [
+          [0, 0],
+          [-5, -9],
+        ],
+        "#b9a0bb",
+        0.6,
+      );
+      g.restore();
+    }
+    line(
+      g,
+      [
+        [-3, 0],
+        [4, 0],
+      ],
+      "#dfd2bb",
+      1.8,
+    );
+    g.restore();
+  }
+  function dreamcatcher(g, level, time, t) {
+    g.save();
+    oval(g, 0, 21, 24, 7, "#0b222655");
+    for (const s of [-1, 1])
+      line(
+        g,
+        [
+          [s * 5, 8],
+          [s * 16, 23],
+          [s * 23, 25],
+        ],
+        "#7b6857",
+        3,
+      );
+    line(
+      g,
+      [
+        [0, 22],
+        [0, -26],
+      ],
+      "#b49c7f",
+      4,
+    );
+    const radius = 18 + level * 0.8;
+    g.save();
+    g.translate(0, -18);
+    g.rotate(Math.sin(time * 0.7) * 0.025);
+    g.strokeStyle = "#6c5148";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.ellipse(0, 0, radius, radius * 1.12, 0, 0, TAU);
+    g.stroke();
+    g.strokeStyle = "#c6ae8e";
+    g.lineWidth = 1.3;
+    g.stroke();
+    for (let i = 0; i < 9; i++) {
+      const a = (i * TAU) / 9,
+        b = a + (TAU * 4) / 9;
+      line(
+        g,
+        [
+          [Math.cos(a) * radius, Math.sin(a) * radius * 1.12],
+          [Math.cos(b) * radius, Math.sin(b) * radius * 1.12],
+        ],
+        "#c8b8bf88",
+        0.65,
+      );
+      oval(
+        g,
+        Math.cos(a) * radius,
+        Math.sin(a) * radius * 1.12,
+        1.5,
+        1.5,
+        i % 2 ? "#d0bacd" : "#d6bf96",
+      );
+    }
+    oval(
+      g,
+      0,
+      0,
+      4 + Math.sin(time * 2) * 0.5,
+      5,
+      grad(g, 0, 0, 5, 5, "#f2dbe0", "#8f759c"),
+    );
+    if (level >= 4) {
+      g.strokeStyle = "#a897bd77";
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.arc(0, 0, 12, 0, TAU);
+      g.stroke();
+    }
+    for (const s of [-1, 0, 1]) {
+      const xx = s * 14,
+        yy = radius * 0.8 + 8,
+        sway = Math.sin(time * 1.8 + s) * 2;
+      line(
+        g,
+        [
+          [xx, yy - 8],
+          [xx + sway, yy + 9],
+        ],
+        "#dac9af",
+        0.8,
+      );
+      g.save();
+      g.translate(xx + sway, yy + 13);
+      g.rotate(Math.PI / 2 + sway * 0.05);
+      feather(g, 0, 0, 0, 0.65, s === 0 ? "#c7a5bc" : "#a8b9c9");
+      g.restore();
+    }
+    g.restore();
+    if (level >= 5)
+      for (const s of [-1, 1])
+        moth(
+          g,
+          s * 24,
+          -30 + Math.sin(time * 2 + s) * 4,
+          s,
+          0.45,
+          time,
+          "#a797c1",
+        );
+    g.restore();
+  }
+  function fluid(g, level, time, t) {
+    const mass = (t.fluidMass ?? 100) / 100,
+      work = clamp(1 - (time - (t.finaleAttackAt ?? -10)) / 0.35, 0, 1);
+    g.save();
+    oval(g, 0, 20, 27, 9, "#12232988");
+    g.fillStyle = "#374a4c";
+    g.fillRect(-23, 12, 46, 10);
+    line(
+      g,
+      [
+        [-23, 12],
+        [23, 12],
+      ],
+      "#b4bfb2",
+      2,
+    );
+    for (const x of [-19, 19]) {
+      g.fillStyle = "#c5ceba";
+      g.fillRect(x - 2, 14, 4, 5);
+    }
+    g.fillStyle = grad(g, 0, -5, 25, 30, "#70818a", "#09121b");
+    g.beginPath();
+    for (let i = 0; i <= 18; i++) {
+      const a = (i * TAU) / 18,
+        r = 18 + Math.sin(a * 4 + time * 2) * 3 + mass * 4,
+        x = Math.cos(a) * r,
+        y = Math.sin(a) * r * (0.6 + mass * 0.65) - 5;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.closePath();
+    g.fill();
+    for (let i = 0; i < 5 + Math.floor(level / 2); i++) {
+      const a = -Math.PI + (i * Math.PI) / (4 + Math.floor(level / 2)),
+        dx = Math.cos(a),
+        dy = Math.sin(a),
+        height = (11 + mass * 13) * (1 + 0.15 * Math.sin(time * 1.6 + i));
+      g.fillStyle = grad(g, dx * 17, dy * 15, 8, 20, "#7c9aa2", "#0a1721");
+      g.beginPath();
+      g.moveTo(dx * 14 - 4, dy * 12 - 3);
+      g.quadraticCurveTo(
+        dx * 22,
+        dy * 25 - height * 0.3,
+        dx * 24,
+        dy * 23 - height,
+      );
+      g.quadraticCurveTo(dx * 22 + 3, dy * 13, dx * 14 + 5, dy * 12 + 4);
+      g.closePath();
+      g.fill();
+      line(
+        g,
+        [
+          [dx * 16, dy * 12],
+          [dx * 24, dy * 23 - height],
+        ],
+        "#c2dde088",
+        0.65,
+      );
+    }
+    g.strokeStyle = "#a5c8cd99";
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(-16, -3);
+    g.bezierCurveTo(-18, -20, -4, -27, 6, -20);
+    g.stroke();
+    oval(g, -7, -13, 4, 2, "#d4e8df88", -0.5);
+    oval(g, 5, -6, 2, 2, "#8fb8bd");
+    if (work) {
+      g.save();
+      g.rotate(t.angle || 0);
+      poly(
+        g,
+        [
+          [8, -7],
+          [27 + work * 12, 0],
+          [7, 7],
+        ],
+        grad(g, 20, 0, 20, 8, "#a7c5ca", "#101d29"),
+      );
+      line(
+        g,
+        [
+          [12, -3],
+          [32 + work * 9, 0],
+        ],
+        "#d9eee4",
+        0.8,
+      );
+      g.restore();
+    }
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle = i < mass * 5 ? "#9bd3d5" : "#213c43";
+      g.fillRect(-17 + i * 7, 17, 4, 2);
+    }
+    g.restore();
+  }
+  function mimic(g, time) {
+    g.save();
+    const bob = Math.sin(time * 1.6) * 1.2;
+    oval(g, 0, 20, 24, 7, "#132b2f55");
+    for (const side of [-1, 1]) {
+      line(
+        g,
+        [
+          [side * 11, 13],
+          [side * 23, 4],
+          [side * 17, -8],
+        ],
+        "#718489",
+        4,
+      );
+      line(
+        g,
+        [
+          [side * 11, 13],
+          [side * 23, 4],
+        ],
+        "#d4ddda",
+        1.2,
+      );
+      for (let i = 0; i < 3; i++)
+        line(
+          g,
+          [
+            [side * 17, -8],
+            [side * (12 + i * 3), -11],
+          ],
+          "#dbe2dc",
+          1,
+        );
+    }
+    g.translate(0, bob);
+    g.fillStyle = grad(g, 0, 0, 18, 25, "#f1f1e7", "#849697");
+    g.beginPath();
+    g.moveTo(-17, -18);
+    g.quadraticCurveTo(0, -30, 17, -18);
+    g.lineTo(14, 6);
+    g.quadraticCurveTo(0, 22, -14, 6);
+    g.closePath();
+    g.fill();
+    line(
+      g,
+      [
+        [-15, -17],
+        [-3, -11],
+        [-6, 4],
+        [0, 10],
+        [6, 4],
+        [3, -11],
+        [15, -17],
+      ],
+      "#b9c7c2",
+      1,
+    );
+    for (const side of [-1, 1]) {
+      poly(
+        g,
+        [
+          [side * 3, -8],
+          [side * 12, -11],
+          [side * 10, -3],
+          [side * 4, -2],
+        ],
+        "#354c51",
+      );
+      line(
+        g,
+        [
+          [side * 5, -6],
+          [side * 9, -7],
+        ],
+        "#e4eeeb",
+        1,
+      );
+    }
+    line(
+      g,
+      [
+        [-5, 9],
+        [0, 7],
+        [5, 9],
+      ],
+      "#657c7c",
+      1.3,
+    );
+    line(
+      g,
+      [
+        [-16, -21],
+        [-10, -27],
+        [0, -24],
+        [10, -27],
+        [16, -21],
+      ],
+      "#d2dbd3",
+      1.7,
+    );
+    oval(g, 0, -22, 2, 3, "#667f84");
+    g.restore();
+  }
+  function tower(g, d, level, angle, time, t) {
+    if (d.id === "gargoyle") {
+      g.save();
+      oval(g, 0, 24, 27, 8, "#19302f77");
+      g.fillStyle = "#52605a";
+      g.fillRect(-19, 7, 38, 20);
+      g.fillStyle = "#a4aa94";
+      g.fillRect(-23, 5, 46, 5);
+      for (const x of [-13, 0, 13])
+        line(
+          g,
+          [
+            [x, 10],
+            [x, 24],
+          ],
+          "#3c5148",
+          1,
+        );
+      if (!t.dive) guardian(g, level, time, t);
+      g.restore();
+    }
+    if (d.id === "dreamcatcher") dreamcatcher(g, level, time, t);
+    if (d.id === "ferrofluid") fluid(g, level, time, t);
+  }
+  function resonance(g, x, y, r, strength, time, seed = 0, low = false) {
+    const n = low ? 7 : 14;
+    g.save();
+    g.translate(x, y);
+    for (let i = 0; i < n; i++) {
+      const a = (i * TAU) / n + seed * 0.1,
+        span = 0.1 + 0.03 * Math.sin(i + seed),
+        rr = Math.max(6, r + Math.sin(i * 2 + seed) * 3);
+      g.save();
+      g.rotate(a);
+      g.globalAlpha = strength * (0.55 + (i % 3) * 0.2);
+      g.strokeStyle = i % 3 ? "#f5ebcc" : "#94bcc3";
+      g.lineWidth = 1.2 + strength * 1.8;
+      g.beginPath();
+      g.moveTo(Math.cos(-span) * rr, Math.sin(-span) * rr);
+      g.bezierCurveTo(
+        rr + 8,
+        -rr * span * 0.4,
+        rr + 8,
+        rr * span * 0.4,
+        Math.cos(span) * rr,
+        Math.sin(span) * rr,
+      );
+      g.stroke();
+      g.strokeStyle = "#d2ac7188";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(rr - 7, -rr * span * 0.7);
+      g.quadraticCurveTo(rr + 1, 0, rr - 7, rr * span * 0.7);
+      g.stroke();
+      if (!low) {
+        line(
+          g,
+          [
+            [rr + 4, 0],
+            [rr + 9 + strength * 7, 0],
+          ],
+          "#f3dfb6",
           0.8,
+        );
+        shard(g, rr - 9, 0, Math.PI / 2, 2 + strength * 3, "#d7c5a5");
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+  function bellEffects(g, t, game, low) {
+    const time = game.time;
+    for (const w of t.bellWaves || []) {
+      if (time < w.born) continue;
+      const f = clamp(w.radius / w.maxRadius, 0, 1);
+      resonance(g, t.x, t.y, w.radius, 1 - f * 0.7, time, w.born, low);
+      const strike = clamp(1 - (time - w.born) / 0.35, 0, 1);
+      if (strike) {
+        g.save();
+        g.globalAlpha = strike;
+        for (const side of [-1, 1]) {
+          g.strokeStyle = "#f2e8c8";
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(t.x + side * 8, t.y - 24);
+          g.bezierCurveTo(
+            t.x + side * 35,
+            t.y - 38,
+            t.x + side * 48,
+            t.y - 4,
+            t.x + side * 27,
+            t.y + 12,
+          );
+          g.stroke();
+        }
+        g.restore();
+      }
+    }
+    const q = t.grandPeal;
+    if (q) {
+      const wind = time < q.releaseAt,
+        f = wind
+          ? clamp((time - q.start) / (q.releaseAt - q.start), 0, 1)
+          : clamp((time - q.releaseAt) / (q.until - q.releaseAt), 0, 1);
+      g.save();
+      if (wind) {
+        g.globalAlpha = 0.3 + f * 0.65;
+        for (let i = 0; i < (low ? 5 : 10); i++) {
+          const a = (i * TAU) / 10 + f * 0.4,
+            r = 22 + (1 - f) * 60;
+          shard(
+            g,
+            t.x + Math.cos(a) * r,
+            t.y - 24 + Math.sin(a) * r * 0.5,
+            a + Math.PI / 2,
+            3 + f * 4,
+            i % 2 ? "#d9ad71" : "#e9e2c3",
+          );
+        }
+        for (const side of [-1, 1]) {
+          g.strokeStyle = "#d1c49d";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(t.x + side * 16, t.y);
+          g.bezierCurveTo(
+            t.x + side * (30 + f * 20),
+            t.y - 26,
+            t.x + side * 24,
+            t.y - 65 - f * 15,
+            t.x,
+            t.y - 68 - f * 15,
+          );
+          g.stroke();
+        }
+        oval(g, t.x, t.y - 28, 3 + f * 4, 4 + f * 7, "#f1dfb9");
+      } else {
+        resonance(g, t.x, t.y, q.radius, 1 - f * 0.6, time, 17, low);
+        resonance(
+          g,
+          t.x,
+          t.y,
+          Math.max(6, q.radius - 18),
+          0.5 * (1 - f),
+          time,
+          19,
+          low,
+        );
+        g.globalAlpha = (1 - f) ** 2;
+        for (let i = 0; i < 12; i++) {
+          const a = (i * TAU) / 12;
+          g.strokeStyle = i % 2 ? "#d8c18c" : "#e6f2e4";
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.moveTo(t.x + Math.cos(a) * 18, t.y + Math.sin(a) * 18);
+          g.quadraticCurveTo(
+            t.x + Math.cos(a + 0.3) * q.radius * 0.55,
+            t.y + Math.sin(a + 0.3) * q.radius * 0.55,
+            t.x + Math.cos(a) * q.radius,
+            t.y + Math.sin(a) * q.radius,
+          );
+          g.stroke();
+        }
+      }
+      g.restore();
+    }
+    for (const m of t.bellMarks || []) {
+      const e = game.enemies.find((e) => e.id === m.id && !e.dead);
+      if (!e) continue;
+      for (let i = 0; i < m.count; i++) {
+        line(
+          g,
+          [
+            [e.x - 7 + i * 7, e.y - 24],
+            [e.x - 5 + i * 7, e.y - 14],
+          ],
+          "#ecd7ad",
+          1.5,
+        );
+        oval(g, e.x - 6 + i * 7, e.y - 24, 1.5, 2, "#fff0c9");
+      }
+    }
+    for (const b of t.bellBursts || []) {
+      const f = (time - b.start) / 0.65;
+      g.save();
+      g.globalAlpha = 1 - f;
+      for (let i = 0; i < (low ? 5 : 10); i++) {
+        const a = (i * TAU) / 10,
+          r = f * b.radius;
+        shard(
+          g,
+          b.x + Math.cos(a) * r,
+          b.y + Math.sin(a) * r - Math.sin(f * Math.PI) * 12,
+          a + f,
+          4 * (1 - f) + 1,
+          i % 2 ? "#d5ba8d" : "#e5f1de",
         );
       }
       g.restore();
     }
+  }
+  function divePosition(t, time) {
+    const q = t.dive;
+    if (!q) return { x: t.x, y: t.y };
+    const out = clamp((time - q.start) / (q.impactAt - q.start), 0, 1),
+      back = clamp((time - q.impactAt) / (q.until - q.impactAt), 0, 1),
+      f = time <= q.impactAt ? out : 1 - back;
+    return {
+      x: t.x + (q.x - t.x) * f,
+      y: t.y + (q.y - t.y) * f - Math.sin(f * Math.PI) * 48,
+    };
+  }
+  function draw(g, game, low) {
+    const time = game.time,
+      tideSeen = new Set();
+    let shotBudget = low ? 80 : 200,
+      burstBudget = low ? 12 : 36;
     for (const t of game.towers) {
-      if (t.kind !== "glassblower") continue;
-      for (const q of t.glassBeads || []) {
-        const f = clamp((game.time - q.start) / (q.at - q.start), 0, 1),
-          x = q.fromX + (q.toX - q.fromX) * f,
-          y = q.fromY + (q.toY - q.fromY) * f - Math.sin(f * Math.PI) * 14;
-        line(
-          g,
-          [
-            [x - (q.toX - q.fromX) * 0.07, y - (q.toY - q.fromY) * 0.07],
-            [x, y],
-          ],
-          "#e0bc8388",
-          3,
-        );
-        oval(g, x, y, 5, 6, grad(g, x, y, 5, 6, "#fff0c3", "#ba9671"));
-        line(
-          g,
-          [
-            [x - 2, y - 3],
-            [x - 2, y],
-          ],
-          "#f4f7df",
-          0.7,
-        );
-      }
-      for (const q of t.glassBursts || []) {
-        if (q.until <= game.time) continue;
-        const f = (game.time - q.start) / 0.55;
+      if (t.kind === "gargoyle" && t.dive) {
+        const p = divePosition(t, time);
+        oval(g, p.x, p.y + 35, 18, 6, "#18222c44");
         g.save();
-        g.globalAlpha = (1 - f) * 0.85;
-        const count = low ? 7 : 14;
-        for (let i = 0; i < count; i++) {
-          const a = (i * TAU) / count + q.seed * 0.3,
-            r = f * q.radius;
-          shard(
+        g.translate(p.x, p.y);
+        guardian(g, t.level, time * 2, t, true);
+        g.restore();
+      }
+      for (const q of t.finaleShots || []) {
+        if (shotBudget-- <= 0) continue;
+        const f = clamp((time - q.start) / (q.at - q.start), 0, 1),
+          a = Math.atan2(q.toY - q.fromY, q.toX - q.fromX),
+          x = q.fromX + (q.toX - q.fromX) * f,
+          y = q.fromY + (q.toY - q.fromY) * f;
+        if (q.type === "feather") {
+          const lift = Math.sin(f * Math.PI) * 12;
+          line(
             g,
-            q.x + Math.cos(a) * r,
-            q.y + Math.sin(a) * r - Math.sin(f * Math.PI) * 12,
-            4 * (1 - f) + 1,
-            a + f * 4,
-            i % 3 ? "#b8dfcf" : "#e5c6a0",
+            [
+              [x - Math.cos(a) * 20, y - lift - Math.sin(a) * 20],
+              [x, y - lift],
+            ],
+            t.regent ? "#ba766a77" : "#cfceb388",
+            2,
+          );
+          feather(g, x, y - lift, a, 0.7, t.regent ? "#7e6575" : "#aeb79c");
+        }
+        if (q.type === "moth") {
+          const sway = Math.sin(f * Math.PI * 3 + q.id) * 8;
+          g.save();
+          g.strokeStyle = "#b7a1c64d";
+          g.lineWidth = 1.4;
+          g.beginPath();
+          g.moveTo(q.fromX, q.fromY - 15);
+          g.quadraticCurveTo(
+            (q.fromX + x) / 2,
+            (q.fromY + y) / 2 - 15,
+            x + Math.cos(a + Math.PI / 2) * sway,
+            y + Math.sin(a + Math.PI / 2) * sway,
+          );
+          g.stroke();
+          moth(
+            g,
+            x + Math.cos(a + Math.PI / 2) * sway,
+            y + Math.sin(a + Math.PI / 2) * sway,
+            a,
+            0.65,
+            time + q.id,
+            "#b0a0c1",
+          );
+          g.restore();
+        }
+        if (q.type === "lance") {
+          g.save();
+          g.translate(x, y);
+          g.rotate(a);
+          poly(
+            g,
+            [
+              [-30, -3],
+              [18, 0],
+              [-30, 6],
+              [-16, 0],
+            ],
+            grad(g, 0, 0, 25, 6, "#d4e8e0", "#162c3c"),
+          );
+          line(
+            g,
+            [
+              [-28, -1],
+              [16, 0],
+            ],
+            "#d7f0e5",
+            1,
+          );
+          if (!low)
+            line(
+              g,
+              [
+                [-55, 2],
+                [-24, 2],
+              ],
+              "#89b1be66",
+              2,
+            );
+          g.restore();
+        }
+        if (q.type === "suds") {
+          const lift = Math.sin(f * Math.PI) * 6;
+          for (let i = 0; i < 2; i++) {
+            const xx = x + Math.sin(q.id + i) * 4,
+              yy = y - lift + i * 3;
+            oval(g, xx, yy, 3 + i, 3 + i, "#acd4d933");
+            g.strokeStyle = "#c8eeea";
+            g.lineWidth = 0.8;
+            g.beginPath();
+            g.arc(xx, yy, 3 + i, 0, TAU);
+            g.stroke();
+            oval(g, xx - 1, yy - 1, 1, 1, "#f0f6db");
+          }
+        }
+      }
+      for (const b of t.finaleBursts || []) {
+        if (burstBudget-- <= 0) continue;
+        const f = (time - b.start) / 0.7;
+        g.save();
+        g.globalAlpha = 1 - f;
+        if (b.type === "stone" || b.type === "obsidian") {
+          for (let i = 0; i < (low ? 7 : 14); i++) {
+            const a = (i * TAU) / 14,
+              r = f * b.radius;
+            shard(
+              g,
+              b.x + Math.cos(a) * r,
+              b.y + Math.sin(a) * r - Math.sin(f * Math.PI) * 15,
+              a + f,
+              6 * (1 - f) + 2,
+              b.type === "obsidian" ? "#9d757b" : "#bfc0a1",
+            );
+          }
+          for (let i = 0; i < 6; i++) {
+            const a = (i * TAU) / 6;
+            line(
+              g,
+              [
+                [b.x + Math.cos(a) * 8, b.y + Math.sin(a) * 8],
+                [
+                  b.x + Math.cos(a + 0.1) * b.radius * 0.5,
+                  b.y + Math.sin(a + 0.1) * b.radius * 0.5,
+                ],
+                [b.x + Math.cos(a) * b.radius, b.y + Math.sin(a) * b.radius],
+              ],
+              b.type === "obsidian" ? "#c17a6b" : "#d5d1b7",
+              1.4,
+            );
+          }
+        } else if (b.type === "dream") {
+          for (let i = 0; i < 5; i++) {
+            const a = (i * TAU) / 5;
+            feather(
+              g,
+              b.x + Math.cos(a) * f * b.radius,
+              b.y + Math.sin(a) * f * b.radius,
+              a + f,
+              0.25,
+              "#b5a2ca",
+            );
+          }
+        } else if (b.type === "metal") {
+          for (let i = 0; i < 4; i++)
+            shard(
+              g,
+              b.x + (i - 1.5) * f * 9,
+              b.y - f * 12,
+              f + i,
+              5 * (1 - f) + 1,
+              "#bfd8d9",
+            );
+        } else if (b.type === "suds") {
+          for (let i = 0; i < 4; i++) {
+            const a = (i * TAU) / 4;
+            oval(
+              g,
+              b.x + Math.cos(a) * f * 12,
+              b.y + Math.sin(a) * f * 12,
+              1.6,
+              1.6,
+              "#c7e8e0",
+            );
+          }
+        } else {
+          line(
+            g,
+            [
+              [b.x - 4, b.y - 2],
+              [b.x + 5, b.y + 2],
+            ],
+            "#d2bfa3",
+            1.5,
           );
         }
         g.restore();
       }
-      const c = t.glassCanopy;
-      if (c?.until > game.time) {
-        const radius = game.stats(t).range,
-          fade = Math.min(
-            1,
-            (game.time - c.start) / 0.6,
-            (c.until - game.time) / 0.8,
+      if (t.kind === "dreamcatcher" && t.lullabyUntil > time) {
+        const f = (t.lullabyUntil - time) / 1.6;
+        for (let i = 0; i < (low ? 4 : 8); i++) {
+          const a = time + (i * TAU) / 8;
+          moth(
+            g,
+            t.x + Math.cos(a) * (25 + (1 - f) * 45),
+            t.y - 15 + Math.sin(a) * (17 + (1 - f) * 30),
+            a + 0.5,
+            0.4,
+            time + i,
+            "#c5a6c1",
           );
-        g.save();
-        g.translate(t.x, t.y);
-        g.globalAlpha = Math.max(0, fade) * 0.6;
-        g.strokeStyle = "#c5dac3";
-        g.lineWidth = 1.1;
-        for (const side of [-1, 0, 1]) {
-          g.beginPath();
-          g.ellipse(
-            0,
-            -10,
-            radius * (side === 0 ? 1 : 0.55),
-            radius * 0.6,
-            side * 0.6,
-            Math.PI,
-            TAU,
-          );
-          g.stroke();
         }
-        g.strokeStyle = "#d0bfa1";
-        g.beginPath();
-        g.ellipse(0, 8, radius, radius * 0.35, 0, 0, TAU);
-        g.stroke();
-        if (!low)
-          for (let i = 0; i < 8; i++) {
-            const a = (i * TAU) / 8;
-            shard(
-              g,
-              Math.cos(a) * radius * 0.8,
-              -18 + Math.sin(a) * radius * 0.4,
-              5,
-              game.time * 0.4 + a,
-              "#accdc288",
-            );
+      }
+      if (t.kind === "ferrofluid" && t.blackTide?.until > time) {
+        const range = game.stats(t).range;
+        for (const e of game.enemies)
+          if (
+            !e.dead &&
+            !tideSeen.has(e.id) &&
+            tideSeen.size < (low ? 20 : 40) &&
+            Math.hypot(e.x - t.x, e.y - t.y) < range
+          ) {
+            tideSeen.add(e.id);
+            const surge = (time - t.blackTide.start) % 0.6;
+            g.save();
+            g.translate(e.x, e.y + 8);
+            g.fillStyle = "#152832bb";
+            g.beginPath();
+            g.ellipse(0, 0, 25, 9, 0, 0, TAU);
+            g.fill();
+            for (let i = 0; i < 3; i++) {
+              const x = -13 + i * 12,
+                h = 10 + Math.sin((surge / 0.6) * Math.PI) * 20;
+              poly(
+                g,
+                [
+                  [x - 4, 0],
+                  [x + 3, -h],
+                  [x + 6, 0],
+                ],
+                grad(g, x, -h * 0.5, 5, h * 0.5, "#a3c6c8", "#1b303c"),
+              );
+            }
+            g.restore();
           }
+      }
+      if (t.mimic) {
+        g.save();
+        g.translate(t.x, t.y - 5);
+        g.scale(0.33, 0.33);
+        mimic(g, time);
         g.restore();
       }
     }
+    for (const e of game.enemies) {
+      if (e.dreamStackUntil > time)
+        for (let i = 0; i < (e.dreamStacks || 0); i++) {
+          oval(g, e.x - 4 + i * 7, e.y - 24, 2, 3, "#c5accf");
+        }
+      if (e.dreamWake?.until > time) {
+        g.save();
+        g.strokeStyle = "#d1b9cf99";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.ellipse(e.x, e.y - 4, 21, 14, Math.sin(time) * 0.1, 0, TAU);
+        g.stroke();
+        g.restore();
+      }
+      if (time - (e.wakeFlashAt ?? -10) < 0.25)
+        shard(g, e.x, e.y - 12, Math.PI / 2, 12, "#e2d8e4");
+    }
   }
-  root.GridGlassArt = { tower, draw };
+  function castBackdrop(g, game, scene, now) {
+    const t = game.towers.find((t) => t.id === scene.towerId);
+    if (!t) return;
+    const f = root.GridCasting.progress(scene),
+      reveal = clamp((f - 0.15) / 0.35, 0, 1);
+    g.save();
+    g.translate(t.x, t.y);
+    g.globalAlpha = reveal * 0.35 * (1 - clamp((f - 0.8) / 0.2, 0, 1));
+    g.translate(0, -7);
+    g.scale(1.3, 1.3);
+    for (const side of [-1, 1]) wing(g, side, now / 1000, 1, 6, true);
+    g.restore();
+  }
+  function castForeground(g, game, scene, now) {
+    const t = game.towers.find((t) => t.id === scene.towerId);
+    if (!t) return;
+    const f = root.GridCasting.progress(scene);
+    g.save();
+    g.translate(t.x, t.y);
+    for (let i = 0; i < 14; i++) {
+      const a = (i * TAU) / 14 + f * 0.8,
+        r = 45 * (1 - clamp((f - 0.25) / 0.45, 0, 1)) + 16;
+      shard(
+        g,
+        Math.cos(a) * r,
+        -30 + Math.sin(a) * r * 0.8,
+        a + f * 3,
+        4 + f * 2,
+        i % 3 ? "#bca7ad" : "#dcbea0",
+      );
+    }
+    const burst = clamp((f - 0.65) / 0.25, 0, 1);
+    if (burst) {
+      g.globalAlpha = 1 - burst;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * TAU) / 8;
+        feather(
+          g,
+          Math.cos(a) * burst * 100,
+          Math.sin(a) * burst * 65,
+          a,
+          0.6,
+          "#c6a19f",
+        );
+      }
+    }
+    g.restore();
+  }
+  const api = {
+    tower,
+    guardian,
+    mimic,
+    bellEffects,
+    draw,
+    divePosition,
+    castBackdrop,
+    castForeground,
+  };
+  root.GridFinalArt = api;
 })(globalThis);
 </script>
     <script>(function (root) {
@@ -31487,9 +32658,13 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer", "hydra", "glassblower"].includes(
-              t.kind,
-            ) ||
+            [
+              "reaper",
+              "driller",
+              "boxer",
+              "hydra",
+              ...root.GridFinale.ids,
+            ].includes(t.kind) ||
             root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
@@ -31531,7 +32706,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
               : [
                     "cannon",
                     "reaper",
-                    "glassblower",
+                    ...root.GridFinale.ids,
                     "boxer",
                     "hydra",
                     ...root.GridWorkshop.ids,
@@ -33416,7 +34591,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           root.GridOddityArt.draw(g, game, low);
           root.GridProgressionArt.draw(g, game, low);
           root.GridNecroArt.draw(g, game, low);
-          root.GridGlassArt.draw(g, game, low);
+          root.GridFinalArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);
@@ -34395,6 +35570,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       ? Math.max(0, Math.floor(old.coins))
       : 250;
     p.necromancer = !!old.necromancer;
+    p.regent = !!old.regent;
     p.unlocked = [
       ...new Set(
         [
@@ -34698,6 +35874,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         auto: $("auto-waves").checked,
         randomized: true,
         evolutions: prefs.profiles.map((p) => !!p.necromancer),
+        regents: prefs.profiles.map((p) => !!p.regent),
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
     inGame = true;
@@ -34923,19 +36100,32 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     return values;
   }
   function previewUi() {
-    $("preview-evolution-controls").hidden = towerPreview.kind !== "reaper";
-    $("preview-necro").textContent = towerPreview.tower.necromancer
-      ? "O · REAPER VIEW"
-      : "O · NECROMANCER VIEW";
+    evolutionShop();
+    $("preview-evolution-controls").hidden = !["reaper", "gargoyle"].includes(
+      towerPreview.kind,
+    );
+    $("preview-necro").textContent =
+      towerPreview.kind === "gargoyle"
+        ? towerPreview.tower.regent
+          ? "O · GARGOYLE VIEW"
+          : "O · OBSIDIAN REGENT VIEW"
+        : towerPreview.tower.necromancer
+          ? "O · REAPER VIEW"
+          : "O · NECROMANCER VIEW";
     const p = towerPreview,
       g = p.game,
       t = p.tower,
       d = DEF[p.kind],
       s = p.stats;
-    $("preview-name").textContent = t.necromancer ? "Necromancer" : d.name;
-    $("preview-tier").textContent = t.necromancer
-      ? "ULTRA EVOLUTION · MAX LEVEL"
-      : "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
+    $("preview-name").textContent = t.regent
+      ? "Obsidian Regent"
+      : t.necromancer
+        ? "Necromancer"
+        : d.name;
+    $("preview-tier").textContent =
+      t.necromancer || t.regent
+        ? "ULTRA EVOLUTION · MAX LEVEL"
+        : "LEVEL " + p.level + " · " + g.upgradeName(p.kind, p.level);
     const income = g.income(t),
       helper = g.towers.find((q) => q !== t),
       values = income
@@ -34966,12 +36156,14 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         return span;
       }),
     );
-    $("preview-mechanic").textContent = t.necromancer
-      ? "Charged soul slashes slow enemies and steal damage power, growing exponentially to a 50× strike. Dread Dominion transforms the whole map for 30 combat seconds."
-      : p.level === 1
-        ? d.desc
-        : g.upgradeNote({ ...t, level: p.level - 1 });
-    $("preview-down").disabled = p.level === 1 || !!t.necromancer;
+    $("preview-mechanic").textContent = t.regent
+      ? "Obsidian Regent casts three razors per volley and dives more often. Nightfall Descent strikes a wide local area."
+      : t.necromancer
+        ? "Charged soul slashes slow enemies and steal damage power, growing exponentially to a 50× strike. Dread Dominion transforms the whole map for 30 combat seconds."
+        : p.level === 1
+          ? d.desc
+          : g.upgradeNote({ ...t, level: p.level - 1 });
+    $("preview-down").disabled = p.level === 1 || !!t.necromancer || !!t.regent;
     $("preview-up").disabled = p.level >= g.maxLevel(p.kind);
     $("preview-pause").innerHTML =
       "<kbd>P</kbd> " + (previewPaused ? "PLAY" : "PAUSE");
@@ -35083,6 +36275,17 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             ["RED", "BLUE", "YELLOW"][t.chosenPaint ?? 0] +
             " · Matching dominant coats take +35% defense damage."
           : "Mix paint hits into burning orange, poisonous green or armor-breaking purple.";
+    if (t.kind === "ferrofluid")
+      $("preview-note").textContent =
+        "MASS " +
+        Math.round(t.fluidMass ?? 100) +
+        "/100 · LANCES COST 20 · BLACK TIDE COSTS 60";
+    if (t.kind === "gargoyle")
+      $("preview-note").textContent = t.regent
+        ? "OBSIDIAN REGENT · F: NIGHTFALL DESCENT · Y: TRANSFORMATION"
+        : "DIVE HITS " +
+          (t.diveHits || 0) +
+          "/25 · O: ULTRA PREVIEW · Y: TRANSFORMATION";
     if (t.necromancer)
       $("preview-note").textContent =
         "NEXT SLASH ×" +
@@ -35166,7 +36369,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       : g.airstrikeFor(0)
         ? "F · STRIKE · E BOOST"
         : "F · " +
-          (t.necromancer ? "DREAD DOMINION" : d.ability.toUpperCase()) +
+          (t.regent
+            ? "NIGHTFALL DESCENT"
+            : t.necromancer
+              ? "DREAD DOMINION"
+              : d.ability.toUpperCase()) +
           " · NO COOLDOWN";
   }
   $("preview-ability").onclick = () => {
@@ -35288,6 +36495,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
     }
     const reinforcement =
         !!p.tower.necromancer ||
+        p.kind === "gargoyle" ||
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
       scale = reinforcement ? w / g.arena.w : w / (C * 13),
@@ -35686,20 +36894,34 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       armory();
     });
   function evolutionShop() {
+    const regent = towerPreview.kind === "gargoyle",
+      key = regent ? "regent" : "necromancer",
+      title = regent ? "Obsidian Regent" : "Necromancer",
+      box = document.querySelector(".evolution-shop");
+    box.querySelector("h3").textContent = title;
+    box.querySelector(".eyebrow").textContent =
+      "ULTRA EVOLUTION · " + (regent ? "GARGOYLE" : "REAPER");
+    box.querySelector("p").textContent = regent
+      ? "Equip this evolution, then reach level 6 and 25 dive hits. Evolve with G (P1) or Numpad + (P2)."
+      : "Equip this evolution, then reach level 6 and 50 minion kills. Evolve with G (P1) or Numpad + (P2).";
     for (const id of [0, 1]) {
       const b = $("equip-necro-" + id),
-        equipped = !!prefs.profiles[id].necromancer;
+        equipped = !!prefs.profiles[id][key];
       b.textContent =
         (id ? "N" : "M") +
         " · P" +
         (id + 1) +
-        (equipped ? " EQUIPPED" : " EQUIP NECROMANCER");
+        (equipped ? " EQUIPPED" : " EQUIP " + title.toUpperCase());
       b.setAttribute("aria-pressed", String(equipped));
     }
   }
   function equipEvolution(id) {
-    prefs.profiles[id].necromancer = !prefs.profiles[id].necromancer;
-    if (game) game.evolutionEquipped[id] = prefs.profiles[id].necromancer;
+    const regent = towerPreview.kind === "gargoyle",
+      key = regent ? "regent" : "necromancer";
+    prefs.profiles[id][key] = !prefs.profiles[id][key];
+    if (game)
+      (regent ? game.regentEquipped : game.evolutionEquipped)[id] =
+        prefs.profiles[id][key];
     savePrefs();
     saveRun();
     evolutionShop();
@@ -35708,18 +36930,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
   for (const id of [0, 1])
     $("equip-necro-" + id).onclick = () => equipEvolution(id);
   $("preview-necro").onclick = () => {
-    if (towerPreview.kind !== "reaper") return;
-    if (towerPreview.tower.necromancer) towerPreview.restart();
+    const p = towerPreview;
+    if (!["reaper", "gargoyle"].includes(p.kind)) return;
+    if (p.tower.necromancer || p.tower.regent) p.restart();
     else {
-      towerPreview.setLevel(6);
-      towerPreview.game.previewNecromancer(towerPreview.tower);
+      p.setLevel(6);
+      if (p.kind === "gargoyle") p.game.previewRegent(p.tower);
+      else p.game.previewNecromancer(p.tower);
     }
     previewUi();
   };
   $("preview-transform").onclick = () => {
-    if (towerPreview.kind !== "reaper") return;
-    towerPreview.setLevel(6);
-    towerPreview.game.previewNecromancer(towerPreview.tower, true);
+    const p = towerPreview;
+    if (!["reaper", "gargoyle"].includes(p.kind)) return;
+    p.setLevel(6);
+    if (p.kind === "gargoyle") p.game.previewRegent(p.tower, true);
+    else p.game.previewNecromancer(p.tower, true);
     previewUi();
   };
   function towerService(id, kind) {
@@ -35798,6 +37024,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             t.id,
             t.level,
             !!t.necromancer,
+            !!t.regent,
             Math.ceil(t.abilityReady - game.time),
             t.stunUntil > game.time,
             t.activeUntil > game.time,
@@ -35885,7 +37112,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           icon.width = 42;
           icon.height = 42;
           towerIcon(icon, kind, t.level);
-          name.textContent = t.necromancer ? "Dread Dominion" : d.ability;
+          name.textContent = t.regent
+            ? "Nightfall Descent"
+            : t.necromancer
+              ? "Dread Dominion"
+              : d.ability;
           state.textContent = t.railTunnelUsed
             ? "TUNNEL PLACED"
             : game.phase !== "playing"
@@ -35924,7 +37155,7 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             clamp(
               1 -
                 (t.abilityReady - game.time) /
-                  (t.necromancer ? 90 : d.cooldown),
+                  (t.regent ? 65 : t.necromancer ? 90 : d.cooldown),
               0,
               1,
             ) *
@@ -36943,13 +38174,15 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
         " · " +
         (p.r + 1);
       $("inspector").classList.toggle("empty", !t);
-      $("inspect-name").textContent = t?.necromancer
-        ? "Necromancer"
-        : t?.mimic
-          ? "Mimic · " + d.name
-          : relay
-            ? "Relay Mirror"
-            : d.name;
+      $("inspect-name").textContent = t?.regent
+        ? "Obsidian Regent"
+        : t?.necromancer
+          ? "Necromancer"
+          : t?.mimic
+            ? "Mimic · " + d.name
+            : relay
+              ? "Relay Mirror"
+              : d.name;
       $("inspect-kind").textContent =
         (root.GridDefense.HIGH_TOWERS.has(d.id)
           ? "HIGH GROUND · "
@@ -36972,9 +38205,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
             " copy · " +
             Math.ceil(t.mimicUntil - game.elapsed) +
             " combat seconds left. Uses unlocked abilities automatically; no upgrades."
-          : t?.necromancer
-            ? "Charged soul slashes slow enemies and steal damage power up to a 50× strike. Dread Dominion summons demons, transforms the map and strengthens nearby towers."
-            : d.desc;
+          : t?.regent
+            ? "An evolved winged guardian. Casts three piercing razor feathers per volley, dives every seven seconds and unleashes Nightfall Descent."
+            : t?.necromancer
+              ? "Charged soul slashes slow enemies and steal damage power up to a 50× strike. Dread Dominion summons demons, transforms the map and strengthens nearby towers."
+              : d.desc;
       const stats = t
           ? game.stats(t)
           : { damage: d.damage, rate: d.rate, range: d.range * C },
@@ -37113,12 +38348,16 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
       $("build-key").textContent = id ? "ENTER" : "E";
       $("upgrade-key").textContent = id ? "RSHIFT" : "R";
       $("ability-key").textContent = id ? "/" : "F";
-      $("ability-name").textContent = t?.necromancer
-        ? "DREAD DOMINION"
-        : d.ability.toUpperCase();
-      $("ability-desc").textContent = t?.necromancer
-        ? "Creates a full-map domain for 30 seconds: slows enemies, empowers nearby towers and spawns demons and temporary monster towers."
-        : d.abilityText;
+      $("ability-name").textContent = t?.regent
+        ? "NIGHTFALL DESCENT"
+        : t?.necromancer
+          ? "DREAD DOMINION"
+          : d.ability.toUpperCase();
+      $("ability-desc").textContent = t?.regent
+        ? "Nightfall Descent: a charged dive with an enormous local wing strike and obsidian shock fragments."
+        : t?.necromancer
+          ? "Creates a full-map domain for 30 seconds: slows enemies, empowers nearby towers and spawns demons and temporary monster towers."
+          : d.abilityText;
       $("build-button").disabled = !game.placement(id).ok;
       if (t) {
         $("upgrade-label").textContent = t.mimic
@@ -37159,15 +38398,22 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
           : game.placement(id).reason;
     }
     $("evolve-button").hidden =
-      !t || t.kind !== "reaper" || !!t.mimic || !!t.necromancer;
+      !t ||
+      !["reaper", "gargoyle"].includes(t.kind) ||
+      !!t.mimic ||
+      !!t.necromancer ||
+      !!t.regent;
     $("evolve-button").disabled = !game.canEvolve(id, t);
+    const regent = t?.kind === "gargoyle";
     $("evolve-button").textContent =
-      "NECROMANCER · " +
-      (t?.minionKills || 0) +
-      "/50 MINIONS · " +
+      (regent
+        ? "OBSIDIAN REGENT · " + (t?.diveHits || 0) + "/25 DIVE HITS"
+        : "NECROMANCER · " + (t?.minionKills || 0) + "/50 MINIONS") +
+      " · " +
       (id ? "NUM +" : "G");
-    $("evolve-button").title =
-      "Equip in the almanac, reach level 6 and 50 minion kills.";
+    $("evolve-button").title = regent
+      ? "Equip Obsidian Regent, reach level 6 and 25 dive hits."
+      : "Equip Necromancer, reach level 6 and 50 minion kills.";
     $("service-button").hidden = !t || t.kind !== "photocopier";
     if (t?.kind === "photocopier") {
       const left = Math.max(0, (t.inkRefillUntil || 0) - game.time);
@@ -37212,7 +38458,11 @@ Titan Forge|2200|150|3.8|6.8|meteor|Titan's Hammer|An enormous shell announces i
                   : "READY";
     $("ability-fill").style.width =
       (t && game.abilityUnlocked(t)
-        ? clamp(1 - cooldown / (t.necromancer ? 90 : d.cooldown), 0, 1) * 100
+        ? clamp(
+            1 - cooldown / (t.regent ? 65 : t.necromancer ? 90 : d.cooldown),
+            0,
+            1,
+          ) * 100
         : 0) + "%";
   }
   function ui() {

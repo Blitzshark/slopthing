@@ -1540,6 +1540,10 @@
       }
   }
   function castBackdrop(g, game, scene, now) {
+    if (scene?.kind === "regent") {
+      root.GridFinalArt.castBackdrop(g, game, scene, now);
+      return;
+    }
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
@@ -1571,6 +1575,10 @@
     g.restore();
   }
   function castForeground(g, game, scene, now) {
+    if (scene?.kind === "regent") {
+      root.GridFinalArt.castForeground(g, game, scene, now);
+      return;
+    }
     if (!scene) return;
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;

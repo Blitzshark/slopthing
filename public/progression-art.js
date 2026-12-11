@@ -315,24 +315,25 @@
       }
       if (t.magnetToss) {
         const q = t.magnetToss,
-          f = Math.max(0, Math.min(1, (game.time - q.start) / 1.2)),
-          pull = Math.min(1, f / 0.45);
-        let x = q.x + (t.x - q.x) * pull,
-          y = q.y + (t.y - q.y) * pull - 40 * Math.sin((pull * Math.PI) / 2);
-        if (f > 0.45) {
-          const launch = (f - 0.45) / 0.55;
-          x = t.x + (q.x - t.x) * launch;
-          y = t.y + (q.y - t.y) * launch - 40 * (1 - launch);
-        }
+          pose = root.GridFinale.magnetPose(t, game.time);
+        if (q.done || !pose) continue;
+        const { x, y } = pose;
         g.save();
         g.translate(x, y);
-        g.scale(0.8, 0.8);
+        g.rotate(Math.sin(game.time * 9) * 0.055);
         root.GridEnemyArt.body(
           g,
-          { kind: q.kind, look: q.look, progress: 0 },
+          q.enemy || { kind: q.kind, look: q.look, progress: 0 },
           root.GridDefense.ENEMIES[q.kind],
-          f * 5,
-          f * 5,
+          q.enemy?.angle || 0,
+          q.enemy?.angle || 0,
+          game.time,
+          low,
+        );
+        root.GridReworkArt.dressing(
+          g,
+          q.enemy || { kind: q.kind, look: q.look },
+          q.enemy?.angle || 0,
           game.time,
           low,
         );

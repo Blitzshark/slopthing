@@ -1,6 +1,6 @@
 # Grid Defense
 
-A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **29 towers**, with a random map and seeded enemy waves and bosses.
+A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **31 towers**, with a random map and seeded enemy waves and bosses.
 
 ## Play
 
@@ -21,7 +21,7 @@ For automatic website updates, enable **Settings → Pages → Source: GitHub Ac
 | Sell                     | Hold X   | Hold Backspace   |
 | Base upgrades            | B        | N                |
 | Opening redraw           | C        | Right Ctrl       |
-| Evolve eligible Reaper   | G        | Numpad +         |
+| Evolve eligible tower   | G        | Numpad +         |
 | Refill Photocopier early | J        | Numpad −         |
 
 **Space** starts a wave. **Escape** pauses. **O** toggles automatic waves. **V** switches shared/split screen. Hold **Tab** for the whole map. **I** opens the almanac during a defense, pausing combat. **H** opens the enemy guide. **K** saves a checkpoint. Scroll the battlefield to zoom.
@@ -50,11 +50,26 @@ Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Pr
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
 
-## Version 4.34 changes
+## Version 4.35 changes
 
-- Necromancer transformation and domain charge now animate on the battlefield. The camera eases toward the casting tower and returns to the same view; no full-screen cutscene or title card covers the game. The same animation plays inside Reaper's almanac preview. Combat still freezes during the cast.
-- Rebuilt the domain minions: heavy brutes with articulated limbs and stomps, winged fire-throwing imps, floating curse-casting wraiths, biting maws, drawing skeletal archers and tracking eye creatures. Movement, attack and emergence animations are separate.
-- **Glassblower** is a new epic ground tower. Molten glass beads coat enemies; incoming damage fills each shell until it shatters locally. Shatter damage cannot trigger other shells. Hidden detection arrives at level 3, air targeting at level 4. Its max-level **Crystal Canopy** spreads stronger shells for 12 seconds, with a 50-second cooldown. The base card is included in new-game random drafts and the almanac.
+- Driller damage +8%, Bubbleworks damage +22%. Bubbleworks gains a five-bubble damaging spurt every six seconds from level 2. Its short base bubble duration is unchanged.
+- Boxer now costs exactly **$250**. Damage is reduced 4%; its multi-target flurry stays, and the KO passive is removed.
+- Fewer optional flying enemies appear in waves. Aircraft introductions remain, while optional flyers often become appropriate ground enemies. Cannon gains air targeting at level 3; Freezer, Flamethrower and Mortar gain it at level 4. Scout, Drone Bay, Military Base, Freezer, Flamethrower and Prism get earlier hidden detection. Grounded melee towers retain their ground-only roles.
+- Scrap Magnet's full-enemy capture is max-level only, with **one 20% roll per eligible collection check** and a cooldown even if the roll fails. Captured ordinary ground enemies orbit at their normal model size before being thrown. Bosses, minibosses and flyers cannot be captured.
+- Cathedral Bell now releases segmented pressure crests, bright bronze-white chime fragments and refractive sound ribbons. Grand Peal has a converging charge and layered pressure release. Mimic has a new neutral porcelain mask and articulated frame; temporary copies retain their white-grey appearance.
+- Glassblower is removed from play and random drafts. Existing placements are fully refunded once when loading an older save, obsolete glass shells are cleared, and affected loadouts are repaired.
+
+### Three new towers
+
+**Gargoyle** casts carved stone feathers and periodically dives at local clusters before returning to its stone perch. At max level it gains Stone Descent. Equip **Obsidian Regent** in Gargoyle's character view using **M / N**, reach level 6 and **25 dive hits**, then use **G / Numpad +** to ultra evolve. The in-world camera sequence assembles an obsidian crown and unfolds a second pair of wings. Regent throws three razors per volley, dives more frequently and gains Nightfall Descent. **O** previews its evolved form and **Y** replays the transformation without any hit requirement.
+
+**Dreamcatcher** sends living moths from a woven hoop. Three moth hits briefly put ordinary enemies to sleep; another tower's hit wakes them for 35% bonus damage. Bosses get a slow and a smaller 12% wake bonus instead of hard sleep. Its max-level Lullaby releases a local storm of moths.
+
+**Ferrofluid** is a living metal creature with 100 mass. Each piercing lance spends 20 mass, and recovery speeds up through upgrades. Lances pierce up to four enemies along a finite line. Its max-level Black Tide spends 60 mass to flood nearby enemies for eight seconds, slowing and exposing them. The reservoir, spines and lance shapes animate with available mass.
+
+### Version 4.34 changes
+
+Casting animations now happen on the battlefield with a smooth zoom toward the tower and return to the player's previous view. The same animation plays inside the character preview; combat freezes during the cast. Domain minions have separate walking, flying, casting, biting and emergence animations.
 
 ### Version 4.33 changes
 

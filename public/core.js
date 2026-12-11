@@ -525,23 +525,26 @@
     typeof module !== "undefined" && module.exports
       ? require("./necro.js")
       : root.GridNecro;
-  const GLASS =
+  const FINALE =
     typeof module !== "undefined" && module.exports
-      ? require("./glassblower.js")
-      : root.GridGlassblower;
-  TOWERS.push(GLASS.definition);
+      ? require("./finale.js")
+      : root.GridFinale;
+  TOWERS.push(...FINALE.definitions);
   PROGRESSION.configure(TOWERS);
+  FINALE.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
   for (const d of TOWERS) {
     d.upgradePrice = d.price;
     d.price = Math.ceil((d.price * 110) / 500) * 5;
   }
   TOWERS.find((d) => d.id === "drone").damage *= 0.7;
+  TOWERS.find((d) => d.id === "boxer").price = 250;
   const RETIRED_TOWERS = Object.freeze(
     Object.fromEntries(
       Object.entries({
         ...(EXTRA.retired || root.GridRetired || {}),
         ...Object.fromEntries(PROGRESSION.removed.map((k) => [k, "scout"])),
+        glassblower: "scout",
         "harpoon-winch": "scout",
         "storm-umbrella": "tesla",
         switchboard: "prism",
@@ -1263,7 +1266,9 @@
   const DEF = Object.fromEntries(TOWERS.map((t) => [t.id, t])),
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
-    glassblower: 3,
+    gargoyle: 2,
+    dreamcatcher: 1,
+    ferrofluid: 4,
     "vacuum-works": 3,
     "jack-in-the-box": 2,
     sandcastle: 3,
@@ -1285,35 +1290,43 @@
     bubbleworks: 3,
     "wrecking-ball": 4,
     mirror: 2,
-    scout: 3,
+    scout: 2,
     cannon: 4,
-    flame: 4,
-    freezer: 4,
+    flame: 3,
+    freezer: 3,
     mortar: 4,
     sniper: 2,
     ranger: 2,
-    drone: 4,
+    drone: 3,
     tesla: 4,
-    prism: 3,
+    prism: 2,
     magician: 2,
     "domino-depot": 3,
     "gravity-press": 3,
     chronologist: 3,
-    warden: 4,
+    warden: 3,
     reaper: 2,
     driller: 3,
   };
   const AIR_LEVELS = {
-    glassblower: 4,
-    cannon: 4,
-    freezer: 5,
-    flame: 5,
-    mortar: 5,
+    ferrofluid: 5,
+    cannon: 3,
+    freezer: 4,
+    flame: 4,
+    mortar: 4,
     "pressure-chef": 5,
   };
   for (const d of TOWERS) {
     d.hiddenLevel = HIDDEN_LEVELS[d.id] || null;
     d.airLevel = d.air ? 1 : AIR_LEVELS[d.id] || null;
+  }
+  for (const [kind, level] of Object.entries(AIR_LEVELS)) {
+    const d = DEF[kind];
+    if (d && !d.air) {
+      d.desc += " Air targeting at level " + level + ".";
+      if (d.upgrades?.[level - 1])
+        d.upgrades[level - 1].note += " Unlocks air targeting.";
+    }
   }
   for (const [kind, level] of Object.entries(HIDDEN_LEVELS)) {
     const d = DEF[kind];
@@ -1593,7 +1606,7 @@
         kind = "runner";
       if (wave >= 3 && r >= 0.24 && r < 0.4) kind = "armored";
       if (wave >= 4 && r >= 0.4 && r < 0.5) kind = "shield";
-      if (wave >= 6 && r >= 0.5 && r < 0.65) kind = "air";
+      if (wave >= 6 && r >= 0.5 && r < 0.58) kind = "air";
       if (wave >= 7 && r >= 0.65 && r < 0.75) kind = "healer";
       if (wave >= 8 && r >= 0.75 && r < 0.86) kind = "splitter";
       if (wave >= 9 && r >= 0.86 && r < 0.93) kind = "sapper";
@@ -1629,6 +1642,25 @@
     if (wave === 8) units[units.length - 1] = "splitter";
     if (wave === 9) units[units.length - 1] = "sapper";
     ENEMY_ROSTER.waveMix(units, wave, random);
+    // Replace some optional flyers with grounded counterparts; retain introductions.
+    for (let i = 0; i < units.length; i++)
+      if (
+        (units[i] === "air" || ENEMIES[units[i]]?.air) &&
+        !(wave === 6 && i === units.length - 1) &&
+        !(ENEMY_ROSTER.info[units[i]]?.[0] === wave) &&
+        !(units[i] === "specter" && wave === 14) &&
+        random() < 0.6
+      )
+        units[i] =
+          units[i] === "specter"
+            ? "stalker"
+            : units[i] === "afterburner"
+              ? "runner"
+              : units[i] === "bomber"
+                ? "sapper"
+                : units[i] === "aegis"
+                  ? "shield"
+                  : "armored";
     if (wave % 5 === 0) units.push("boss");
     if (mode === "rush")
       for (let i = 0; i < Math.floor(wave * 0.6); i++)
@@ -1819,12 +1851,15 @@
       procedural = false,
       randomized = false,
       evolutions = [false, false],
+      regents = [false, false],
       mode = "defense",
       layoutId = null,
       speed = 1,
     } = {}) {
       this.randomized = !!randomized;
       this.evolutionEquipped = [!!evolutions[0], !!evolutions[1]];
+      this.regentEquipped = [!!regents[0], !!regents[1]];
+      this.release435Revision = 1;
       this.evolutionScene = null;
       this.necroDomain = null;
       this.release433Revision = 1;
@@ -5007,7 +5042,7 @@
         return { ok: false, reason: "Tower is cooling down." };
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
-      if (["beekeeper", "glassblower"].includes(t.kind) || t.necromancer)
+      if (["beekeeper", ...FINALE.ids].includes(t.kind) || t.necromancer)
         return this.signatureAbility(id, t);
       if (CURIO.ids.includes(t.kind)) return this.curioAbility(t);
       if (t.kind === "hydra") return this.beginHydraFeed(t);
@@ -5969,6 +6004,7 @@
                       (t) =>
                         ![
                           ...PROGRESSION.removed,
+                          "glassblower",
                           "gatling",
                           "firework-stand",
                           "flare-lantern",
@@ -5985,6 +6021,7 @@
                         ].includes(t.kind) &&
                         ![
                           ...PROGRESSION.removed,
+                          "glassblower",
                           "gatling",
                           "firework-stand",
                           "flare-lantern",
@@ -6019,7 +6056,7 @@
             d.evolutionEquipped.length !== 2 ||
             !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
         !NECRO.validSave(d) ||
-        !GLASS.validSave(d) ||
+        !FINALE.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
             d.evolutionScene.remaining < 0 ||
@@ -6061,7 +6098,7 @@
             FUN.validState(t) &&
             PROGRESSION.validState(t) &&
             NECRO.validTower(t) &&
-            GLASS.validTower(t) &&
+            FINALE.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6512,6 +6549,7 @@
         });
         g.release432Revision = 1;
       }
+      FINALE.migrate(g, raw);
       if (!d.release433Revision) {
         for (const t of g.towers) {
           t.minionKills ??= 0;
@@ -6640,7 +6678,7 @@
   COLLECTION.install(Game, api);
   PROGRESSION.install(Game, api);
   NECRO.install(Game, api);
-  GLASS.install(Game, api);
+  FINALE.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

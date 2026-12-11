@@ -1660,9 +1660,13 @@
             t.kind === "magician" ||
             (t.kind === "mirror" &&
               (t.mirrorBeam || t.mirrorLitUntil > game.time)) ||
-            ["reaper", "driller", "boxer", "hydra", "glassblower"].includes(
-              t.kind,
-            ) ||
+            [
+              "reaper",
+              "driller",
+              "boxer",
+              "hydra",
+              ...root.GridFinale.ids,
+            ].includes(t.kind) ||
             root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
             root.GridCollection.ids.includes(t.kind) ||
@@ -1704,7 +1708,7 @@
               : [
                     "cannon",
                     "reaper",
-                    "glassblower",
+                    ...root.GridFinale.ids,
                     "boxer",
                     "hydra",
                     ...root.GridWorkshop.ids,
@@ -3589,7 +3593,7 @@
           root.GridOddityArt.draw(g, game, low);
           root.GridProgressionArt.draw(g, game, low);
           root.GridNecroArt.draw(g, game, low);
-          root.GridGlassArt.draw(g, game, low);
+          root.GridFinalArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);

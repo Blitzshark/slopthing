@@ -65,7 +65,7 @@ The almanac lets you inspect every tower, change preview tiers with Z/X, and tes
 
 **Dreamcatcher** sends living moths from a woven hoop. Three moth hits briefly put ordinary enemies to sleep; another tower's hit wakes them for 35% bonus damage. Bosses get a slow and a smaller 12% wake bonus instead of hard sleep. Its max-level Lullaby releases a local storm of moths.
 
-**Ferrofluid** is a living metal creature with 100 mass. Each piercing lance spends 20 mass, and recovery speeds up through upgrades. Lances pierce up to four enemies along a finite line. Its max-level Black Tide spends 60 mass to flood nearby enemies for eight seconds, slowing and exposing them. The reservoir, spines and lance shapes animate with available mass.
+**Ferrofluid** is a living metal creature with 100 mass. Each piercing lance spends 20 mass, and recovery speeds up through upgrades. Lances pierce up to four enemies along a finite line. Its max-level Black Tide spends 60 mass to flood nearby enemies for eight seconds, slowing and exposing them. The reservoir, spines and lance shapes animate with available mass. Wave preparation restores its mass, clears late projectiles and returns Gargoyles to their perches.
 
 ### Version 4.34 changes
 

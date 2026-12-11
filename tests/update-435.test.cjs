@@ -309,3 +309,27 @@ test("all three towers have working remote abilities and retain finite, determin
     assert.equal(Game.restore(bad), null);
   }
 });
+
+test("wave preparation returns the guardian to its perch, clears late projectiles and reforms fluid mass", () => {
+  for (const kind of ["gargoyle", "ferrofluid"]) {
+    const { g, t } = fixture(kind);
+    const e = enemy(g, t);
+    if (kind === "gargoyle") g.beginStoneDive(t, e);
+    else {
+      t.fluidMass = 5;
+      t.blackTide = { start: 0, until: 8, pulseAt: 0 };
+    }
+    g.finaleShot(t, e, 10, "feather", 0.2);
+    g.enemies = [];
+    g.queue = [];
+    g.finishWave();
+    assert.equal(g.phase, "build");
+    assert.equal(t.finaleShots.length, 0);
+    if (kind === "gargoyle") assert.equal(t.dive, null);
+    else {
+      assert.equal(t.fluidMass, 100);
+      assert.equal(t.blackTide, null);
+    }
+    assert.ok(Game.restore(saved(g)));
+  }
+});

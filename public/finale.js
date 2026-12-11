@@ -154,7 +154,20 @@
       oldHit = Game.prototype.hit,
       oldCan = Game.prototype.canEvolve,
       oldEvolve = Game.prototype.evolve,
-      oldFinish = Game.prototype.finishEvolution;
+      oldFinish = Game.prototype.finishEvolution,
+      oldFinishWave = Game.prototype.finishWave;
+    Game.prototype.finishWave = function () {
+      const result = oldFinishWave.call(this);
+      for (const t of this.towers) {
+        if (t.kind === "gargoyle") t.dive = null;
+        if (t.kind === "ferrofluid") {
+          t.fluidMass = 100;
+          t.blackTide = null;
+        }
+        if (t.finaleShots) t.finaleShots = [];
+      }
+      return result;
+    };
     Game.prototype.abilityUnlocked = function (t) {
       return !!t?.regent || oldUnlock.call(this, t);
     };

@@ -55,7 +55,7 @@
       "#bd9e8a",
       "legendary",
       "PERCH / FEATHERS / DIVE",
-      "Stone Descent",
+      "Petrifying Gaze",
       [
         "Watchstone",
         "Razor Plumes",
@@ -70,69 +70,9 @@
         "Every ten seconds, swoops onto a local cluster, then returns.",
         "More dive damage and wider wing strikes.",
         "Faster dives and a second feather per volley.",
-        "Stone Descent sends the Gargoyle diving for heavy local damage. Equip Obsidian Regent, then reach 25 successful dive hits to ultra evolve.",
+        "Petrifying Gaze channels a damaging cone that petrifies enemies. Equip Obsidian Regent and land 25 passive dive hits to ultra evolve.",
       ],
       "A winged stone guardian launches carved feathers. From level 3, periodically dives into enemies within its home range, then returns to its perch. Can ultra evolve into Obsidian Regent.",
-    ),
-    base(
-      "dreamcatcher",
-      "Dreamcatcher",
-      950,
-      31,
-      1.25,
-      3.5,
-      true,
-      "#c5b3d9",
-      "epic",
-      "MOTHS / SLEEP / WAKE",
-      "Lullaby",
-      [
-        "Woven Hoop",
-        "Silken Wings",
-        "Moonlace",
-        "Twin Dreams",
-        "Lucid Weave",
-        "Lullaby",
-      ],
-      [
-        "Dream moths add a stack of drowsiness. Three stacks briefly sleep normal enemies. The next allied hit wakes them for bonus damage.",
-        "Stronger moths and a larger catching hoop.",
-        "A second moth joins each attack.",
-        "Longer sleep and stronger wake damage.",
-        "Faster moths and three targets per volley.",
-        "Sends a spiraling storm of moths at up to eight nearby enemies. Bosses are slowed rather than put to sleep.",
-      ],
-      "An ornate dream hoop sends living moths to enemies. Three moth hits cause a short sleep; a different tower wakes the target for extra damage. Reveals hidden enemies through dream sight.",
-    ),
-    base(
-      "ferrofluid",
-      "Ferrofluid",
-      2100,
-      115,
-      1.1,
-      3.3,
-      false,
-      "#8bbec8",
-      "legendary",
-      "MASS / SHAPESHIFT / PIERCE",
-      "Black Tide",
-      [
-        "Containment Vessel",
-        "Reactive Spines",
-        "Flux Chamber",
-        "Spectral Sensors",
-        "Skyward Spires",
-        "Black Tide",
-      ],
-      [
-        "Spends 20 mass on a liquid-metal lance that pierces a local line of enemies. Mass steadily regenerates.",
-        "More damage and sharper fluid lances.",
-        "A larger mass reservoir regenerates faster.",
-        "Spectral sensors unlock hidden detection.",
-        "Spines reach flying targets; faster mass recovery.",
-        "Spends 60 mass to flood nearby enemies with an eight-second tide of sharp metal, slowing and weakening them.",
-      ],
-      "A living pool of black metal grows and retracts articulated spines. Its piercing lances consume mass, then the creature reforms. Strong volleys alternate with visible recovery.",
     ),
   ];
   const ids = definitions.map((d) => d.id);
@@ -151,7 +91,6 @@
       oldUpdate = Game.prototype.updateProgression,
       oldAbility = Game.prototype.signatureAbility,
       oldStats = Game.prototype.stats,
-      oldHit = Game.prototype.hit,
       oldCan = Game.prototype.canEvolve,
       oldEvolve = Game.prototype.evolve,
       oldFinish = Game.prototype.finishEvolution,
@@ -159,10 +98,10 @@
     Game.prototype.finishWave = function () {
       const result = oldFinishWave.call(this);
       for (const t of this.towers) {
-        if (t.kind === "gargoyle") t.dive = null;
-        if (t.kind === "ferrofluid") {
-          t.fluidMass = 100;
-          t.blackTide = null;
+        if (t.kind === "gargoyle") {
+          t.dive = null;
+          t.stoneGaze = null;
+          if (t.verdict) t.verdict.visualOnly = true;
         }
         if (t.finaleShots) t.finaleShots = [];
       }
@@ -184,10 +123,13 @@
       return s;
     };
     Game.prototype.fire = function (t) {
-      if (!ids.includes(t.kind)) return oldFire.call(this, t);
+      if (t.kind !== "gargoyle") return oldFire.call(this, t);
       if (
         t.evolving ||
         t.dive ||
+        t.verdictCharging ||
+        t.verdict?.until > this.time ||
+        t.stoneGaze?.until > this.time ||
         t.stunUntil > this.time ||
         t.disabledUntil > this.time
       )
@@ -199,84 +141,48 @@
         t.fireAt = this.time + 0.15;
         return;
       }
-      if (t.kind === "ferrofluid" && (t.fluidMass ?? 100) < 20) {
-        t.fireAt = this.time + 0.2;
-        return;
-      }
       t.angle = Math.atan2(e.y - t.y, e.x - t.x);
       t.finaleAttackAt = this.time;
       t.fireAt = this.time + s.rate;
       t.recoilUntil = this.time + 0.2;
-      if (t.kind === "gargoyle")
-        for (const v of targets.slice(0, t.regent ? 3 : t.level >= 5 ? 2 : 1))
-          this.finaleShot(t, v, s.damage, "feather", 0.26, s);
-      if (t.kind === "dreamcatcher")
-        for (const v of targets.slice(
-          0,
-          t.level >= 5 ? 3 : t.level >= 3 ? 2 : 1,
-        ))
-          this.finaleShot(t, v, s.damage, "moth", 0.4, s);
-      if (t.kind === "ferrofluid") {
-        t.fluidMass ??= 100;
-        if (t.fluidMass < 20) {
-          t.fireAt = this.time + 0.2;
-          return;
-        }
-        t.fluidMass -= 20;
-        this.finaleShot(t, e, s.damage, "lance", 0.2, s);
-      }
+      for (const v of targets.slice(0, t.regent ? 3 : t.level >= 5 ? 2 : 1))
+        this.finaleShot(t, v, s.damage, "feather", 0.26, s);
     };
     Game.prototype.updateProgression = function (t, dt) {
       oldUpdate.call(this, t, dt);
       this.updateFinale(t, dt);
     };
-    Game.prototype.hit = function (e, damage, owner, ignore, source, ...rest) {
-      if (
-        e?.dreamWake?.until > this.time &&
-        source?.kind !== "dreamcatcher" &&
-        damage > 0 &&
-        !(e.burrowUntil > this.time)
-      ) {
-        damage *= e.kind === "boss" || e.miniboss ? 1.12 : 1.35;
-        e.dreamWake = null;
-        e.wakeFlashAt = this.time;
-        if (e.stunUntil <= e.dreamSleepUntil) e.stunUntil = this.time;
-      }
-      return oldHit.call(this, e, damage, owner, ignore, source, ...rest);
-    };
     Game.prototype.signatureAbility = function (id, t) {
-      if (!ids.includes(t.kind)) return oldAbility.call(this, id, t);
+      if (t.kind !== "gargoyle") return oldAbility.call(this, id, t);
       if (this.evolutionScene)
-        return { ok: false, reason: "Wait for the transformation." };
+        return { ok: false, reason: "Wait for the current cast." };
+      if (t.dive)
+        return { ok: false, reason: "The guardian is returning to its perch." };
+      if (t.stoneGaze?.until > this.time || t.verdict?.until > this.time)
+        return { ok: false, reason: "The guardian is still channeling." };
       const s = this.stats(t),
         targets = this.targets(t, s);
       if (!targets.length) return { ok: false, reason: "No enemies in range." };
-      if (t.kind === "gargoyle") {
-        if (t.dive)
-          return {
-            ok: false,
-            reason: "The guardian is returning to its perch.",
-          };
-        this.beginStoneDive(t, targets[0], true);
-      }
-      if (t.kind === "dreamcatcher") {
-        for (const e of targets.slice(0, 8))
-          for (let i = 0; i < 3; i++)
-            this.finaleShot(t, e, s.damage * 0.8, "moth", 0.45 + i * 0.16, s);
-        t.lullabyUntil = this.time + 1.6;
-      }
-      if (t.kind === "ferrofluid") {
-        if (this._previewUnlimitedAbilities) t.fluidMass = 100;
-        if ((t.fluidMass ?? 100) < 60)
-          return {
-            ok: false,
-            reason: "Needs 60 mass. Let the creature recover.",
-          };
-        t.fluidMass = (t.fluidMass ?? 100) - 60;
-        t.blackTide = {
+      if (t.regent) {
+        t.verdictCharging = true;
+        this.evolutionScene = {
+          towerId: t.id,
+          owner: t.owner,
+          kind: "verdict",
+          total: 2.8,
+          remaining: 2.8,
+        };
+      } else {
+        t.angle = Math.atan2(targets[0].y - t.y, targets[0].x - t.x);
+        t.stoneGaze = {
           start: this.time,
-          until: this.time + 8,
-          pulseAt: this.time,
+          releaseAt: this.time + 0.65,
+          until: this.time + 2.8,
+          pulseAt: this.time + 0.65,
+          angle: t.angle,
+          range: s.range,
+          damage: s.damage * 0.55,
+          targets: [],
         };
       }
       t.abilityReady = this.time + (t.regent ? 65 : 55);
@@ -290,6 +196,7 @@
         !t.regent &&
         !t.evolving &&
         !t.dive &&
+        !(t.stoneGaze?.until > this.time) &&
         t.level >= 6 &&
         this.regentEquipped?.[t.owner] &&
         this.canControl(id, t) &&
@@ -302,28 +209,35 @@
       if (!this.canEvolve(id, t))
         return {
           ok: false,
-          reason: "Equip Obsidian Regent, reach level 6 and land 25 dive hits.",
+          reason:
+            "Equip Obsidian Regent, reach level 6 and land 25 passive dive hits.",
         };
       t.evolving = true;
       this.evolutionScene = {
         towerId: t.id,
         owner: t.owner,
         kind: "regent",
-        total: 5.2,
-        remaining: 5.2,
+        total: 6,
+        remaining: 6,
       };
       return { ok: true };
     };
     Game.prototype.finishEvolution = function () {
-      if (this.evolutionScene?.kind !== "regent") return oldFinish.call(this);
-      const t = this.towers.find((t) => t.id === this.evolutionScene.towerId);
-      if (t) this.completeRegent(t);
+      const scene = this.evolutionScene;
+      if (!["regent", "verdict"].includes(scene?.kind))
+        return oldFinish.call(this);
+      const t = this.towers.find((t) => t.id === scene.towerId);
+      if (t) {
+        if (scene.kind === "regent") this.completeRegent(t);
+        else this.releaseObsidianVerdict(t);
+      }
       this.evolutionScene = null;
     };
     Object.assign(Game.prototype, {
       completeRegent(t) {
         t.regent = true;
         t.evolving = false;
+        t.verdictCharging = false;
         delete t.castPose;
         t.abilityReady = this.time;
         t.diveAt = this.time + 2;
@@ -337,6 +251,9 @@
         t.level = 6;
         t.diveHits = 0;
         t.dive = null;
+        t.stoneGaze = null;
+        t.verdict = null;
+        t.verdictCharging = false;
         if (cinematic) {
           t.regent = false;
           t.evolving = true;
@@ -344,8 +261,8 @@
             towerId: t.id,
             owner: t.owner,
             kind: "regent",
-            total: 5.2,
-            remaining: 5.2,
+            total: 6,
+            remaining: 6,
           };
         } else this.completeRegent(t);
         return { ok: true };
@@ -353,8 +270,6 @@
       finaleShot(t, e, damage, type, delay, s = this.stats(t)) {
         t.finaleShots ??= [];
         if (t.finaleShots.length >= 40) return;
-        const direction = Math.atan2(e.y - t.y, e.x - t.x),
-          length = type === "lance" ? s.range : api.dist(t, e);
         t.finaleShots.push({
           id: ++this.serial,
           target: e.id,
@@ -362,10 +277,10 @@
           damage,
           fromX: t.x,
           fromY: t.y,
-          toX: type === "lance" ? t.x + Math.cos(direction) * length : e.x,
-          toY: type === "lance" ? t.y + Math.sin(direction) * length : e.y,
+          toX: e.x,
+          toY: e.y,
           start: this.time,
-          at: this.time + delay + length / 1500,
+          at: this.time + delay + api.dist(t, e) / 1500,
           air: s.air,
           hidden: s.hidden,
           pierce: s.pierce,
@@ -380,13 +295,13 @@
           type,
           radius,
           start: this.time,
-          until: this.time + 0.7,
+          until: this.time + (type === "verdict" ? 1.2 : 0.7),
         });
         t.finaleBursts = t.finaleBursts
           .filter((q) => q.until > this.time)
           .slice(-20);
       },
-      beginStoneDive(t, e, active = false) {
+      beginStoneDive(t, e) {
         if (t.dive) return;
         const s = this.stats(t);
         if (api.dist(t, e) > s.range) return;
@@ -394,17 +309,143 @@
           x: e.x,
           y: e.y,
           start: this.time,
-          impactAt: this.time + (active ? 1 : 0.65),
-          until: this.time + (active ? 2.1 : 1.8),
-          active,
+          impactAt: this.time + 0.65,
+          until: this.time + 1.8,
+          active: false,
           hit: false,
-          damage: s.damage * (active ? (t.regent ? 7 : 4) : 1.7),
-          radius: C * (active ? (t.regent ? 2.2 : 1.55) : 1.05),
+          damage: s.damage * 1.7,
+          radius: C * 1.05,
         };
         t.diveAt = this.time + (t.regent ? 7 : t.level >= 5 ? 8 : 10);
       },
+      releaseObsidianVerdict(t) {
+        t.verdictCharging = false;
+        delete t.castPose;
+        const s = this.stats(t),
+          targets = this.targets(t, s).sort((a, b) => b.hp - a.hp);
+        if (!targets.length) return;
+        const blades = [];
+        for (let i = 0; i < 4; i++) {
+          const e = targets[i % targets.length],
+            repeat = targets.length < 4,
+            offsetX = repeat ? Math.cos((i * Math.PI) / 2) * 22 : 0,
+            offsetY = repeat ? Math.sin((i * Math.PI) / 2) * 16 : 0,
+            at = this.time + 1.05 + i * 0.55;
+          blades.push({
+            id: ++this.serial,
+            target: e.id,
+            x: e.x + offsetX,
+            y: e.y + offsetY,
+            offsetX,
+            offsetY,
+            at,
+            hit: false,
+            final: false,
+            radius: C * 1.1,
+            damage: s.damage * 2.5,
+          });
+        }
+        const e = targets[0];
+        blades.push({
+          id: ++this.serial,
+          target: e.id,
+          x: e.x,
+          y: e.y,
+          offsetX: 0,
+          offsetY: 0,
+          at: this.time + 4.2,
+          hit: false,
+          final: true,
+          radius: C * 2.3,
+          damage: s.damage * 7,
+        });
+        t.verdict = {
+          start: this.time,
+          until: this.time + 5.4,
+          range: s.range,
+          blades,
+          visualOnly: false,
+        };
+      },
+      updateStoneGaze(t) {
+        const q = t.stoneGaze;
+        if (!q) return;
+        if (
+          q.until <= this.time ||
+          t.stunUntil > this.time ||
+          t.disabledUntil > this.time
+        ) {
+          t.stoneGaze = null;
+          return;
+        }
+        if (q.releaseAt > this.time) return;
+        const s = this.stats(t),
+          victims = this.enemies.filter((e) => {
+            if (!this.visibleTo(e, s) || api.dist(e, t) > q.range) return false;
+            const a = Math.atan2(e.y - t.y, e.x - t.x) - q.angle;
+            return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.72;
+          });
+        q.targets = victims.slice(0, 12).map((e) => e.id);
+        if (q.pulseAt > this.time) return;
+        q.pulseAt = this.time + 0.35;
+        for (const e of victims) {
+          this.hit(e, q.damage, t.owner, true, t);
+          if (e.dead) continue;
+          const duration = e.kind === "boss" ? 0.35 : e.miniboss ? 0.55 : 1;
+          e.petrifiedUntil = this.time + duration;
+          if (e.kind !== "boss")
+            e.stunUntil = Math.max(e.stunUntil, this.time + duration);
+          this.slowEnemy(e, e.kind === "boss" ? 0.8 : 0.55, 1.2);
+        }
+      },
+      updateObsidianVerdict(t) {
+        const v = t.verdict;
+        if (!v) return;
+        if (v.until <= this.time) {
+          t.verdict = null;
+          return;
+        }
+        if (v.visualOnly) return;
+        const s = this.stats(t);
+        for (const q of v.blades) {
+          if (q.hit) continue;
+          const target = this.enemies.find((e) => e.id === q.target && !e.dead);
+          if (target && api.dist(target, t) <= v.range) {
+            if (q.at - this.time > 0.16) {
+              q.x = target.x + q.offsetX;
+              q.y = target.y + q.offsetY;
+            }
+            this.slowEnemy(target, 0.65, 0.2);
+          }
+          if (q.at > this.time) continue;
+          q.hit = true;
+          for (const e of this.enemies)
+            if (
+              this.visibleTo(e, s) &&
+              api.dist(e, q) <= q.radius &&
+              api.dist(e, t) <= v.range + q.radius
+            ) {
+              this.hit(e, q.damage, t.owner, true, t);
+              if (!e.dead) {
+                e.verdictHitUntil = this.time + 0.45;
+                e.stunUntil = Math.max(
+                  e.stunUntil,
+                  this.time +
+                    (e.kind === "boss" ? 0.18 : e.miniboss ? 0.35 : 0.75),
+                );
+              }
+            }
+          this.finaleBurst(
+            t,
+            q.x,
+            q.y,
+            q.final ? "verdict" : "judgement",
+            q.radius,
+          );
+        }
+      },
       updateFinale(t, dt) {
-        if (!ids.includes(t.kind) && t.kind !== "bubbleworks") return;
+        if (t.kind !== "gargoyle" && t.kind !== "bubbleworks") return;
         const stopped = t.stunUntil > this.time || t.disabledUntil > this.time;
         if (t.kind === "bubbleworks" && t.level >= 2 && !stopped) {
           t.spurtAt ??= this.time + 3;
@@ -426,33 +467,20 @@
             }
           }
         }
-        if (t.kind === "ferrofluid") {
-          t.fluidMass = Math.min(
-            100,
-            (t.fluidMass ?? 100) +
-              dt * (t.level >= 5 ? 20 : t.level >= 3 ? 16 : 12),
-          );
-          if (
-            t.blackTide?.until > this.time &&
-            !stopped &&
-            t.blackTide.pulseAt <= this.time
-          ) {
-            const s = this.stats(t);
-            for (const e of this.targets(t, s)) {
-              this.hit(e, s.damage * 0.32, t.owner, true, t);
-              if (!e.dead) {
-                this.slowEnemy(e, 0.7, 0.9);
-                e.exposedUntil = Math.max(e.exposedUntil || 0, this.time + 1.2);
-              }
+        if (t.kind === "gargoyle") {
+          this.updateStoneGaze(t);
+          this.updateObsidianVerdict(t);
+          const channeling =
+            t.evolving ||
+            t.verdictCharging ||
+            t.stoneGaze?.until > this.time ||
+            t.verdict?.until > this.time;
+          if (t.level >= 3 && !channeling) {
+            t.diveAt ??= this.time + 10;
+            if (!t.dive && !stopped && t.diveAt <= this.time) {
+              const e = this.targets(t, this.stats(t))[0];
+              if (e) this.beginStoneDive(t, e);
             }
-            t.blackTide.pulseAt = this.time + 0.6;
-          }
-        }
-        if (t.kind === "gargoyle" && t.level >= 3 && !t.evolving) {
-          t.diveAt ??= this.time + 10;
-          if (!t.dive && !stopped && t.diveAt <= this.time) {
-            const e = this.targets(t, this.stats(t))[0];
-            if (e) this.beginStoneDive(t, e);
           }
           if (t.dive) {
             const q = t.dive;
@@ -484,69 +512,26 @@
         const flights = t.finaleShots || [];
         for (const q of flights) {
           const e = this.enemies.find((e) => e.id === q.target && !e.dead);
-          if (e && q.type !== "lance") {
+          if (e) {
             q.toX = e.x;
             q.toY = e.y;
           }
           if (q.at > this.time || !e || !this.visibleTo(e, q)) continue;
-          if (q.type === "lance") {
-            const dx = q.toX - q.fromX,
-              dy = q.toY - q.fromY,
-              l2 = dx * dx + dy * dy,
-              s = this.stats(t);
-            let hits = 0;
-            for (const v of this.enemies) {
-              const f = l2
-                ? ((v.x - q.fromX) * dx + (v.y - q.fromY) * dy) / l2
-                : 0;
-              if (
-                f >= 0 &&
-                f <= 1.15 &&
-                api.dist(v, t) <= s.range + 16 &&
-                this.visibleTo(v, q) &&
-                Math.hypot(v.x - (q.fromX + dx * f), v.y - (q.fromY + dy * f)) <
-                  17 &&
-                hits++ < 4
-              )
-                this.hit(v, q.damage, t.owner, true, t);
-            }
-            this.finaleBurst(t, q.toX, q.toY, "metal", 22);
-          } else {
-            this.hit(e, q.damage, t.owner, q.pierce, t);
-            if (q.type === "moth" && !e.dead) {
-              const count =
-                (e.dreamStackUntil > this.time ? e.dreamStacks || 0 : 0) + 1;
-              e.dreamStacks = count % 3;
-              e.dreamStackUntil = this.time + 4;
-              if (count >= 3) {
-                const hard = e.kind === "boss" || e.miniboss;
-                e.dreamSleepUntil =
-                  this.time + (hard ? 0.2 : t.level >= 4 ? 1.4 : 0.9);
-                if (!hard)
-                  e.stunUntil = Math.max(e.stunUntil, e.dreamSleepUntil);
-                else this.slowEnemy(e, 0.8, 1.2);
-                e.dreamWake = { sourceId: t.id, until: this.time + 3 };
-                this.finaleBurst(t, e.x, e.y, "dream", 22);
-              }
-            } else if (q.type === "feather") {
-              if (t.regent)
-                for (const v of this.enemies)
-                  if (
-                    v !== e &&
-                    this.visibleTo(v, q) &&
-                    api.dist(v, e) < C * 0.8
-                  )
-                    this.hit(v, q.damage * 0.45, t.owner, true, t);
-              this.finaleBurst(
-                t,
-                e.x,
-                e.y,
-                t.regent ? "obsidian" : "feather",
-                16,
-              );
-            } else if (q.type === "suds")
-              this.finaleBurst(t, e.x, e.y, "suds", 9);
-          }
+          this.hit(e, q.damage, t.owner, q.pierce, t);
+          if (q.type === "feather") {
+            if (t.regent)
+              for (const v of this.enemies)
+                if (v !== e && this.visibleTo(v, q) && api.dist(v, e) < C * 0.8)
+                  this.hit(v, q.damage * 0.45, t.owner, true, t);
+            this.finaleBurst(
+              t,
+              e.x,
+              e.y,
+              t.regent ? "obsidian" : "feather",
+              16,
+            );
+          } else if (q.type === "suds")
+            this.finaleBurst(t, e.x, e.y, "suds", 9);
         }
         t.finaleShots = flights.filter((q) => q.at > this.time);
         if (t.finaleBursts)
@@ -556,20 +541,46 @@
   }
   function migrate(g, raw) {
     g.regentEquipped ??= [false, false];
-    if (raw.release435Revision) return;
-    for (const t of raw.towers || [])
-      if (t.kind === "glassblower" && Number.isFinite(t.spent))
-        g.addCash(t.spent, t.owner, false, false);
-    for (const e of g.enemies) {
-      delete e.glassShell;
-      if (e.koUntil > g.time && e.stunUntil === e.koUntil) e.stunUntil = g.time;
-      delete e.koUntil;
+    if (!raw.release435Revision) {
+      for (const t of raw.towers || [])
+        if (t.kind === "glassblower" && Number.isFinite(t.spent))
+          g.addCash(t.spent, t.owner, false, false);
+      for (const e of g.enemies) {
+        delete e.glassShell;
+        if (e.koUntil > g.time && e.stunUntil === e.koUntil)
+          e.stunUntil = g.time;
+        delete e.koUntil;
+      }
+      for (const t of g.towers) {
+        delete t.koAt;
+        delete t.koFlashAt;
+      }
+      g.release435Revision = 1;
     }
-    for (const t of g.towers) {
-      delete t.koAt;
-      delete t.koFlashAt;
+    if (!raw.release436Revision) {
+      for (const t of raw.towers || [])
+        if (
+          ["dreamcatcher", "ferrofluid"].includes(t.kind) &&
+          Number.isFinite(t.spent)
+        )
+          g.addCash(t.spent, t.owner, false, false);
+      for (const e of g.enemies) {
+        if (e.dreamSleepUntil > g.time && e.stunUntil === e.dreamSleepUntil)
+          e.stunUntil = g.time;
+        for (const k of [
+          "dreamWake",
+          "dreamStacks",
+          "dreamStackUntil",
+          "dreamSleepUntil",
+          "wakeFlashAt",
+        ])
+          delete e[k];
+      }
+      for (const t of g.towers) {
+        if (t.dive?.active) t.dive = null;
+      }
+      g.release436Revision = 1;
     }
-    g.release435Revision = 1;
   }
   function magnetPose(t, time) {
     const q = t.magnetToss;
@@ -601,18 +612,32 @@
       phase: "throw",
     };
   }
+  function transformationPose(progress) {
+    const f = Math.max(0, Math.min(1, progress)),
+      ease = (x) => {
+        x = Math.max(0, Math.min(1, x));
+        return x * x * (3 - 2 * x);
+      },
+      starts = [0.15, 0.3, 0.45, 0.6],
+      wings = starts.map((start) => ease((f - start) / 0.12)),
+      body = ease((f - 0.72) / 0.17);
+    return {
+      progress: f,
+      starts,
+      wings,
+      cracks: ease(f / 0.55),
+      body,
+      stone: 1 - body,
+      crown: ease((f - 0.79) / 0.13),
+      settle: 1 - 0.85 * ease((f - 0.88) / 0.12),
+    };
+  }
   function validTower(t) {
-    if (t.regent !== undefined && typeof t.regent !== "boolean") return false;
+    for (const key of ["regent", "verdictCharging"])
+      if (t[key] !== undefined && typeof t[key] !== "boolean") return false;
     if (
       t.diveHits !== undefined &&
       (!Number.isSafeInteger(t.diveHits) || t.diveHits < 0)
-    )
-      return false;
-    if (
-      t.fluidMass !== undefined &&
-      (!Number.isFinite(t.fluidMass) ||
-        t.fluidMass < 0 ||
-        t.fluidMass > 100.001)
     )
       return false;
     for (const [key, max, fields] of [
@@ -637,13 +662,63 @@
       )
     )
       return false;
-    return (
-      !t.blackTide ||
-      (["start", "until", "pulseAt"].every((k) =>
-        Number.isFinite(t.blackTide[k]),
-      ) &&
-        t.blackTide.until - t.blackTide.start <= 8.01)
-    );
+    const q = t.stoneGaze;
+    if (
+      q &&
+      (![
+        "start",
+        "releaseAt",
+        "until",
+        "pulseAt",
+        "angle",
+        "range",
+        "damage",
+      ].every((k) => Number.isFinite(q[k])) ||
+        q.until < q.releaseAt ||
+        q.releaseAt < q.start ||
+        q.until - q.start > 3 ||
+        q.range <= 0 ||
+        q.damage < 0 ||
+        !Array.isArray(q.targets) ||
+        q.targets.length > 12 ||
+        !q.targets.every((id) => typeof id === "string"))
+    )
+      return false;
+    const v = t.verdict;
+    if (
+      v &&
+      (!["start", "until", "range"].every((k) => Number.isFinite(v[k])) ||
+        v.until < v.start ||
+        v.until - v.start > 5.41 ||
+        v.range <= 0 ||
+        typeof v.visualOnly !== "boolean" ||
+        !Array.isArray(v.blades) ||
+        v.blades.length < 1 ||
+        v.blades.length > 5 ||
+        !v.blades.every(
+          (b) =>
+            [
+              "id",
+              "x",
+              "y",
+              "offsetX",
+              "offsetY",
+              "at",
+              "radius",
+              "damage",
+            ].every((k) => Number.isFinite(b[k])) &&
+            typeof b.target === "string" &&
+            typeof b.hit === "boolean" &&
+            typeof b.final === "boolean" &&
+            b.at >= v.start &&
+            b.at <= v.until &&
+            b.damage >= 0 &&
+            b.radius > 0 &&
+            b.radius <= C * 2.4,
+        ))
+    )
+      return false;
+    return true;
   }
   function validSave(d) {
     if (
@@ -655,11 +730,10 @@
       return false;
     return (
       !Array.isArray(d.enemies) ||
-      d.enemies.every(
-        (e) =>
-          !e.dreamWake ||
-          (typeof e.dreamWake.sourceId === "string" &&
-            Number.isFinite(e.dreamWake.until)),
+      d.enemies.every((e) =>
+        ["petrifiedUntil", "verdictHitUntil"].every(
+          (k) => e[k] === undefined || Number.isFinite(e[k]),
+        ),
       )
     );
   }
@@ -672,6 +746,7 @@
     validTower,
     validSave,
     magnetPose,
+    transformationPose,
   };
   root.GridFinale = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

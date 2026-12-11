@@ -35,8 +35,8 @@ function enemy(g, t, dx = 40, dy = 0, kind = "armored") {
   return e;
 }
 const saved = (g) => JSON.parse(JSON.stringify(g.serialize()));
-test("three original towers replace Glassblower, and the small balance changes preserve their roles", () => {
-  assert.equal(TOWERS.length, 31);
+test("Gargoyle remains alongside the retained tower balance changes", () => {
+  assert.equal(TOWERS.length, 29);
   assert.equal(DEF.glassblower, undefined);
   for (const k of F.ids) assert.ok(DEF[k]);
   assert.equal(DEF.boxer.price, 250);
@@ -58,8 +58,6 @@ test("detectors follow logical upgrades while grounded melee stays grounded", ()
     ["flame", 3],
     ["prism", 2],
     ["gargoyle", 2],
-    ["dreamcatcher", 1],
-    ["ferrofluid", 4],
   ]) {
     const { g, t } = fixture(k, level);
     assert.ok(g.stats(t).hidden, k);
@@ -73,7 +71,6 @@ test("detectors follow logical upgrades while grounded melee stays grounded", ()
     ["freezer", 4],
     ["flame", 4],
     ["mortar", 4],
-    ["ferrofluid", 5],
   ]) {
     const { g, t } = fixture(k, level);
     assert.equal(g.stats(t).air, true, k);
@@ -214,57 +211,8 @@ test("Obsidian Regent needs equipment, level six and 25 dive hits, with a frozen
   assert.equal(p.tower.diveHits, 0);
   assert.equal(p.tower.regent, true);
 });
-test("Dreamcatcher sleeps on the third moth, another tower wakes for bonus damage, bosses are never hard-stunned", () => {
-  const { g, t } = fixture("dreamcatcher");
-  const e = enemy(g, t),
-    boss = enemy(g, t, 50, 0, "boss");
-  for (let i = 0; i < 3; i++) {
-    g.finaleShot(t, e, 1, "moth", 0);
-    g.time = Math.max(...t.finaleShots.map((q) => q.at));
-    g.updateFinale(t, DT);
-  }
-  assert.ok(e.dreamWake && e.stunUntil > g.time);
-  const hp = e.hp;
-  g.hit(e, 100, 0, true, { kind: "scout" });
-  assert.ok(Math.abs(hp - e.hp - 135) < 1e-6);
-  assert.equal(e.dreamWake, null);
-  assert.equal(e.stunUntil, g.time);
-  for (let i = 0; i < 3; i++) {
-    g.finaleShot(t, boss, 1, "moth", 0);
-    g.time = Math.max(...t.finaleShots.map((q) => q.at));
-    g.updateFinale(t, DT);
-  }
-  assert.ok(boss.dreamWake);
-  assert.ok(!(boss.stunUntil > g.time));
-});
-test("Ferrofluid pierces only a nearby finite line, spends mass and has a recoverable tide cost", () => {
-  const { g, t } = fixture("ferrofluid");
-  g._previewUnlimitedAbilities = false;
-  const a = enemy(g, t, 50),
-    b = enemy(g, t, 90),
-    off = enemy(g, t, 60, 60),
-    far = enemy(g, t, 900);
-  t.fluidMass = 100;
-  g.fire(t);
-  assert.equal(t.fluidMass, 80);
-  g.time = t.finaleShots[0].at;
-  g.updateFinale(t, 0);
-  assert.ok(a.hp < a.maxHp && b.hp < b.maxHp);
-  assert.equal(off.hp, off.maxHp);
-  assert.equal(far.hp, far.maxHp);
-  t.fluidMass = 0;
-  g.updateFinale(t, 1);
-  assert.ok(t.fluidMass > 0 && t.fluidMass <= 100);
-  assert.equal(g.ability(0, t).ok, false);
-  t.fluidMass = 100;
-  assert.equal(g.ability(0, t).ok, true);
-  assert.equal(t.fluidMass, 40);
-  assert.equal(t.blackTide.until - g.time, 8);
-  const hp = a.hp;
-  g.updateFinale(t, 0);
-  assert.ok(a.hp < hp && a.slowUntil > g.time);
-});
-test("all three towers have working remote abilities and retain finite, deterministic state at 20x after a checkpoint", () => {
+
+test("Gargoyle retains finite, deterministic state at 20x after a checkpoint", () => {
   for (const kind of F.ids) {
     const g = new Game({
       count: 1,
@@ -305,31 +253,22 @@ test("all three towers have working remote abilities and retain finite, determin
     assert.ok((t.finaleShots || []).length <= 40);
     assert.ok((t.finaleBursts || []).length <= 20);
     const bad = saved(g);
-    bad.data.towers[0].fluidMass = Infinity;
+    bad.data.towers[0].verdictCharging = "invalid";
     assert.equal(Game.restore(bad), null);
   }
 });
 
-test("wave preparation returns the guardian to its perch, clears late projectiles and reforms fluid mass", () => {
-  for (const kind of ["gargoyle", "ferrofluid"]) {
-    const { g, t } = fixture(kind);
-    const e = enemy(g, t);
-    if (kind === "gargoyle") g.beginStoneDive(t, e);
-    else {
-      t.fluidMass = 5;
-      t.blackTide = { start: 0, until: 8, pulseAt: 0 };
-    }
-    g.finaleShot(t, e, 10, "feather", 0.2);
-    g.enemies = [];
-    g.queue = [];
-    g.finishWave();
-    assert.equal(g.phase, "build");
-    assert.equal(t.finaleShots.length, 0);
-    if (kind === "gargoyle") assert.equal(t.dive, null);
-    else {
-      assert.equal(t.fluidMass, 100);
-      assert.equal(t.blackTide, null);
-    }
-    assert.ok(Game.restore(saved(g)));
-  }
+test("wave preparation returns the guardian to its perch and clears channels and late projectiles", () => {
+  const { g, t } = fixture("gargoyle");
+  const e = enemy(g, t);
+  g.beginStoneDive(t, e);
+  g.finaleShot(t, e, 10, "feather", 0.2);
+  g.enemies = [];
+  g.queue = [];
+  g.finishWave();
+  assert.equal(g.phase, "build");
+  assert.equal(t.dive, null);
+  assert.equal(t.stoneGaze, null);
+  assert.equal(t.finaleShots.length, 0);
+  assert.ok(Game.restore(saved(g)));
 });

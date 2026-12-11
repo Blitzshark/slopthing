@@ -48,8 +48,6 @@ test("the roster contains only the originals without Beacon, the retained rework
       "grandmaster",
       "mirror",
       "gargoyle",
-      "dreamcatcher",
-      "ferrofluid",
     ],
   );
   for (const d of TOWERS) assert.notEqual(d.family, "ricochet");

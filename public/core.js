@@ -545,6 +545,8 @@
         ...(EXTRA.retired || root.GridRetired || {}),
         ...Object.fromEntries(PROGRESSION.removed.map((k) => [k, "scout"])),
         glassblower: "scout",
+        dreamcatcher: "scout",
+        ferrofluid: "scout",
         "harpoon-winch": "scout",
         "storm-umbrella": "tesla",
         switchboard: "prism",
@@ -1267,8 +1269,7 @@
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
     gargoyle: 2,
-    dreamcatcher: 1,
-    ferrofluid: 4,
+
     "vacuum-works": 3,
     "jack-in-the-box": 2,
     sandcastle: 3,
@@ -1309,7 +1310,6 @@
     driller: 3,
   };
   const AIR_LEVELS = {
-    ferrofluid: 5,
     cannon: 3,
     freezer: 4,
     flame: 4,
@@ -1860,6 +1860,7 @@
       this.evolutionEquipped = [!!evolutions[0], !!evolutions[1]];
       this.regentEquipped = [!!regents[0], !!regents[1]];
       this.release435Revision = 1;
+      this.release436Revision = 1;
       this.evolutionScene = null;
       this.necroDomain = null;
       this.release433Revision = 1;
@@ -6005,6 +6006,8 @@
                         ![
                           ...PROGRESSION.removed,
                           "glassblower",
+                          "dreamcatcher",
+                          "ferrofluid",
                           "gatling",
                           "firework-stand",
                           "flare-lantern",
@@ -6022,6 +6025,8 @@
                         ![
                           ...PROGRESSION.removed,
                           "glassblower",
+                          "dreamcatcher",
+                          "ferrofluid",
                           "gatling",
                           "firework-stand",
                           "flare-lantern",

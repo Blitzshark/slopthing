@@ -53,8 +53,8 @@ function tick(g, t, method, seconds) {
     g[method](t, DT);
   }
 }
-test("seven removals leave 31 towers and refund saved placements once while normalizing loadouts", () => {
-  assert.equal(TOWERS.length, 31);
+test("seven removals leave 29 towers and refund saved placements once while normalizing loadouts", () => {
+  assert.equal(TOWERS.length, 29);
   for (const k of removed) assert.equal(DEF[k], undefined);
   const g = new Game({ count: 1 });
   g.cash = 1000;

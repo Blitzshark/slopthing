@@ -1540,7 +1540,7 @@
       }
   }
   function castBackdrop(g, game, scene, now) {
-    if (scene?.kind === "regent") {
+    if (["regent", "verdict"].includes(scene?.kind)) {
       root.GridFinalArt.castBackdrop(g, game, scene, now);
       return;
     }
@@ -1575,7 +1575,7 @@
     g.restore();
   }
   function castForeground(g, game, scene, now) {
-    if (scene?.kind === "regent") {
+    if (["regent", "verdict"].includes(scene?.kind)) {
       root.GridFinalArt.castForeground(g, game, scene, now);
       return;
     }

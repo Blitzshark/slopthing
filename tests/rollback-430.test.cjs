@@ -3,7 +3,7 @@ const test = require("node:test"),
 const { Game, DEF, TOWERS } = require("../public/core.js");
 const removed = ["gatling", "firework-stand", "flare-lantern"];
 test("removed towers leave the roster and all randomized drafts", () => {
-  assert.equal(TOWERS.length, 31);
+  assert.equal(TOWERS.length, 29);
   for (const k of removed) assert.equal(DEF[k], undefined);
   for (let seed = 0; seed < 100; seed++) {
     const g = new Game({ count: 2, randomized: true, seed });

@@ -151,21 +151,500 @@
     }
     g.restore();
   }
-  function guardian(g, level, time, t = {}, flying = false) {
-    const regent = !!t.regent || (t.evolving && (t.castPose || 0) > 0.52),
-      open = flying ? 1 : t.evolving ? t.castPose || 0 : 0.15,
-      breath = Math.sin(time * 1.3) * 0.6;
+  function crack(g, points, progress, width = 1) {
+    const f = clamp(progress, 0, 1) * (points.length - 1),
+      count = Math.floor(f),
+      p = points.slice(0, count + 1);
+    if (count < points.length - 1) {
+      const a = points[count],
+        b = points[count + 1],
+        t = f - count;
+      p.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+    if (p.length < 2) return;
+    line(g, p, "#281b23", width + 1.6);
+    line(g, p, "#e2b47d", width * 0.55);
+  }
+  function stoneWing(g, side, level, fracture, release) {
     g.save();
-    g.translate(0, breath - (flying ? 8 : 0));
-    for (const side of [-1, 1]) wing(g, side, time, open, level, regent);
-    if (regent)
-      for (const side of [-1, 1]) {
-        g.save();
+    g.globalAlpha *= 1 - release;
+    g.scale(side, 1);
+    g.translate(8 + release * 13, -21 - release * 9);
+    g.rotate(-0.16 - release * 0.2);
+    const r = 34 + level * 2;
+    g.fillStyle = grad(g, r * 0.5, -10, r, 26, "#a9ab99", "#505b56");
+    g.beginPath();
+    g.moveTo(0, 8);
+    g.quadraticCurveTo(8, -24, r + 1, -34);
+    g.lineTo(r - 4, -10);
+    g.lineTo(r * 0.7, 9);
+    g.lineTo(14, 18);
+    g.closePath();
+    g.fill();
+    line(
+      g,
+      [
+        [2, 7],
+        [12, -13],
+        [r - 2, -32],
+      ],
+      "#d2d0b9",
+      1.7,
+    );
+    line(
+      g,
+      [
+        [12, -13],
+        [r - 5, -10],
+        [r * 0.7, 9],
+      ],
+      "#6a7366",
+      1.1,
+    );
+    for (let i = 0; i < 4; i++) {
+      const x = 11 + i * 7;
+      line(
+        g,
+        [
+          [x, -17 + i * 2],
+          [x + 4, -19 + i * 2],
+        ],
+        "#75807288",
+        0.6,
+      );
+    }
+    crack(
+      g,
+      [
+        [7, 3],
+        [15, -7],
+        [20, -5],
+        [25, -17],
+        [32, -16],
+        [41, -30],
+      ],
+      fracture,
+      1.2,
+    );
+    crack(
+      g,
+      [
+        [20, -5],
+        [27, 0],
+        [31, 8],
+      ],
+      fracture * 0.9,
+      0.7,
+    );
+    g.restore();
+  }
+  function transformingWings(g, level, time, pose) {
+    pose.wings.forEach((r, i) => {
+      const side = i % 2 === 0 ? -1 : 1;
+      g.save();
+      if (i >= 2) {
         g.translate(0, 9);
         g.scale(0.65, 0.65);
-        wing(g, side, time + 2, open + 0.5, level, true);
-        g.restore();
       }
+      const rest = i >= 2 ? 0.65 : 0.15;
+      if (r > 0)
+        wing(
+          g,
+          side,
+          time,
+          rest + (r * (1 - rest) * (pose.settle - 0.15)) / 0.85,
+          level,
+          true,
+        );
+      const fracture = clamp(
+        (pose.progress - (pose.starts[i] - 0.12)) / 0.12,
+        0,
+        1,
+      );
+      if (r < 1) stoneWing(g, side, level, fracture, r);
+      g.restore();
+    });
+  }
+  function stoneShell(g, pose) {
+    if (pose.stone <= 0) return;
+    g.save();
+    g.globalAlpha *= pose.stone;
+    poly(
+      g,
+      [
+        [-11, -28],
+        [-16, -15],
+        [-12, 6],
+        [0, 11],
+        [12, 6],
+        [16, -15],
+        [10, -28],
+      ],
+      grad(g, 0, -9, 17, 23, "#9c9f8b", "#4b5a51"),
+    );
+    poly(
+      g,
+      [
+        [-11, -40],
+        [-10, -28],
+        [0, -21],
+        [10, -28],
+        [11, -40],
+        [0, -46],
+      ],
+      grad(g, 0, -34, 13, 13, "#b4b49b", "#58675b"),
+    );
+    for (const side of [-1, 1])
+      line(
+        g,
+        [
+          [side * 3, -35],
+          [side * 8, -36],
+        ],
+        "#47544c",
+        1.5,
+      );
+    crack(
+      g,
+      [
+        [0, -42],
+        [2, -34],
+        [-3, -28],
+        [1, -21],
+        [-2, -12],
+        [4, -6],
+        [1, 5],
+      ],
+      pose.cracks,
+      1.1,
+    );
+    crack(
+      g,
+      [
+        [1, -21],
+        [-7, -20],
+        [-13, -12],
+      ],
+      pose.cracks * 0.85,
+      0.8,
+    );
+    crack(
+      g,
+      [
+        [-2, -12],
+        [7, -15],
+        [14, -8],
+      ],
+      pose.cracks,
+      0.9,
+    );
+    g.restore();
+  }
+  function bladeMesh(g, x, y, size = 1, tilt = 0, alpha = 1) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(tilt);
+    g.scale(size, size);
+    g.globalAlpha *= alpha;
+    poly(
+      g,
+      [
+        [-7, -40],
+        [-10, -25],
+        [-7, 7],
+        [0, 33],
+        [7, 7],
+        [10, -25],
+        [7, -40],
+      ],
+      grad(g, 0, -5, 12, 44, "#74636b", "#0d111b"),
+    );
+    line(
+      g,
+      [
+        [-6, -37],
+        [-7, -23],
+        [-4, 5],
+        [0, 28],
+      ],
+      "#d4bd9f",
+      1.1,
+    );
+    line(
+      g,
+      [
+        [7, -37],
+        [7, -24],
+        [4, 6],
+        [0, 28],
+      ],
+      "#b47c76",
+      1,
+    );
+    crack(
+      g,
+      [
+        [1, -36],
+        [-2, -25],
+        [2, -15],
+        [-1, -3],
+        [1, 9],
+        [0, 24],
+      ],
+      1,
+      0.85,
+    );
+    for (const side of [-1, 1]) {
+      poly(
+        g,
+        [
+          [side * 3, -40],
+          [side * 23, -49],
+          [side * 16, -37],
+          [side * 4, -34],
+        ],
+        grad(g, side * 13, -43, 14, 8, "#b5a99a", "#3f3844"),
+      );
+      line(
+        g,
+        [
+          [side * 3, -38],
+          [side * 19, -45],
+        ],
+        "#d4c1a6",
+        0.8,
+      );
+    }
+    line(
+      g,
+      [
+        [0, -40],
+        [0, -66],
+      ],
+      "#4d3540",
+      4,
+    );
+    for (let i = 0; i < 5; i++)
+      line(
+        g,
+        [
+          [-2, -43 - i * 4],
+          [2, -45 - i * 4],
+        ],
+        "#b79f89",
+        0.7,
+      );
+    shard(g, 0, -71, 0, 6, "#cb957d");
+    g.restore();
+  }
+  function gazeEffects(g, t, game, low) {
+    const q = t.stoneGaze,
+      time = game.time;
+    if (!q || q.until <= time) return;
+    const wind = time < q.releaseAt,
+      charge = clamp((time - q.start) / (q.releaseAt - q.start), 0, 1),
+      fade = clamp((q.until - time) / 0.3, 0, 1);
+    g.save();
+    g.globalAlpha = fade;
+    for (const side of [-1, 1]) {
+      const x = t.x + side * 5,
+        y = t.y - 34;
+      oval(g, x, y, 2 + charge * 2, 1.7 + charge, "#f1d19b");
+      if (wind) {
+        for (let i = 0; i < 3; i++) {
+          const a = (i * TAU) / 3 + time,
+            r = 7 + (1 - charge) * 9;
+          line(
+            g,
+            [
+              [x + Math.cos(a) * r, y + Math.sin(a) * r],
+              [x, y],
+            ],
+            "#d6b78a99",
+            0.8,
+          );
+        }
+      }
+    }
+    if (!wind) {
+      g.fillStyle = "#d8c3a10c";
+      g.beginPath();
+      g.moveTo(t.x, t.y - 33);
+      g.arc(t.x, t.y, q.range, q.angle - 0.7, q.angle + 0.7);
+      g.closePath();
+      g.fill();
+      const targets = q.targets
+        .map((id) => game.enemies.find((e) => e.id === id && !e.dead))
+        .filter(Boolean)
+        .slice(0, low ? 5 : 10);
+      for (const e of targets)
+        for (const side of [-1, 1]) {
+          const x = t.x + side * 5,
+            y = t.y - 34;
+          g.strokeStyle = "#b6927066";
+          g.lineWidth = 4;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(
+            (x + e.x) / 2 + side * 4,
+            (y + e.y) / 2,
+            e.x,
+            e.y - 4,
+          );
+          g.stroke();
+          g.strokeStyle = "#f1e4c8bb";
+          g.lineWidth = 0.9;
+          g.stroke();
+        }
+    }
+    g.restore();
+  }
+  function verdictEffects(g, t, game, low) {
+    const v = t.verdict,
+      time = game.time;
+    if (!v || v.until <= time) return;
+    v.blades.forEach((q, i) => {
+      const appear = q.final ? v.start + 2.55 : v.start + i * 0.1,
+        age = time - q.at;
+      if (time < appear || age > 1.05) return;
+      const material = clamp((time - appear) / 0.45, 0, 1),
+        fall = clamp((time - (q.at - 0.22)) / 0.22, 0, 1),
+        size = q.final ? 1.65 : 1,
+        lift = (q.final ? 128 : 87) * (1 - fall),
+        fade = age > 0 ? clamp(1 - age / 1.05, 0, 1) : 1;
+      g.save();
+      g.globalAlpha = material * fade;
+      oval(g, q.x, q.y + 5, q.final ? 38 : 23, q.final ? 12 : 7, "#120f2055");
+      if (age < 0) {
+        const a = time * 0.3 + i;
+        g.strokeStyle = q.final ? "#c7958377" : "#ad839155";
+        g.lineWidth = q.final ? 1.6 : 0.8;
+        g.beginPath();
+        g.moveTo(q.x - 20, q.y);
+        g.quadraticCurveTo(
+          q.x - 20 - Math.sin(a) * 8,
+          q.y - lift * 0.5,
+          q.x,
+          q.y - lift,
+        );
+        g.stroke();
+        g.beginPath();
+        g.moveTo(q.x + 20, q.y);
+        g.quadraticCurveTo(
+          q.x + 20 + Math.sin(a) * 8,
+          q.y - lift * 0.5,
+          q.x,
+          q.y - lift,
+        );
+        g.stroke();
+        if (!low)
+          for (let j = 0; j < 5; j++) {
+            const ang = (j * TAU) / 5;
+            shard(
+              g,
+              q.x + Math.cos(ang) * 25,
+              q.y + Math.sin(ang) * 8,
+              ang,
+              2.5,
+              "#b89786",
+            );
+          }
+      }
+      bladeMesh(
+        g,
+        q.x,
+        q.y - 33 * size - lift + Math.max(0, age) * 9,
+        size,
+        age < 0 ? Math.sin(time + i) * 0.025 : 0,
+        1,
+      );
+      g.restore();
+    });
+  }
+  function verdictImpact(g, b, time, low) {
+    const f = clamp((time - b.start) / (b.until - b.start), 0, 1),
+      final = b.type === "verdict";
+    g.save();
+    g.translate(b.x, b.y);
+    g.globalAlpha = 1 - f;
+    if (final) {
+      const flare = Math.max(0, 1 - f * 4),
+        glow = g.createLinearGradient(0, -190, 0, 16);
+      glow.addColorStop(0, "#b0666900");
+      glow.addColorStop(0.5, "#e1bba866");
+      glow.addColorStop(1, "#eed4a8bb");
+      g.fillStyle = glow;
+      g.beginPath();
+      g.moveTo(-7, 15);
+      g.lineTo(-14 * flare, -180);
+      g.lineTo(14 * flare, -180);
+      g.lineTo(7, 15);
+      g.fill();
+    }
+    for (let i = 0; i < (low ? 7 : 15); i++) {
+      const a = (i * TAU) / 15,
+        r = Math.sqrt(f) * b.radius;
+      shard(
+        g,
+        Math.cos(a) * r,
+        Math.sin(a) * r - Math.sin(f * Math.PI) * (final ? 35 : 18),
+        a + f,
+        (final ? 8 : 5) * (1 - f) + 1,
+        i % 3 ? "#917280" : "#e2bea0",
+      );
+    }
+    for (let i = 0; i < (final ? 9 : 6); i++) {
+      const a = (i * TAU) / (final ? 9 : 6),
+        r = b.radius * (0.4 + f * 0.6);
+      line(
+        g,
+        [
+          [Math.cos(a) * 5, Math.sin(a) * 5],
+          [Math.cos(a + 0.1) * r * 0.5, Math.sin(a + 0.1) * r * 0.5],
+          [Math.cos(a) * r, Math.sin(a) * r],
+        ],
+        "#301e2c",
+        3.2,
+      );
+      line(
+        g,
+        [
+          [Math.cos(a) * 5, Math.sin(a) * 5],
+          [Math.cos(a + 0.1) * r * 0.5, Math.sin(a + 0.1) * r * 0.5],
+          [Math.cos(a) * r, Math.sin(a) * r],
+        ],
+        final ? "#e6ba99" : "#b77d7f",
+        0.8,
+      );
+    }
+    g.restore();
+  }
+
+  function guardian(g, level, time, t = {}, flying = false) {
+    const pose = t.evolving
+        ? root.GridFinale.transformationPose(t.castPose || 0)
+        : null,
+      regent = !!t.regent || !!(pose && pose.body > 0.12),
+      open = flying
+        ? 1
+        : t.verdictCharging
+          ? 0.15 + (t.castPose || 0) * 0.85
+          : 0.15,
+      breath = t.evolving ? 0 : Math.sin(time * 1.3) * 0.6;
+    g.save();
+    g.translate(0, breath - (flying ? 8 : 0));
+    if (pose) transformingWings(g, level, time, pose);
+    else {
+      for (const side of [-1, 1]) wing(g, side, time, open, level, regent);
+      if (regent)
+        for (const side of [-1, 1]) {
+          g.save();
+          g.translate(0, 9);
+          g.scale(0.65, 0.65);
+          wing(g, side, time + 2, open + 0.5, level, true);
+          g.restore();
+        }
+    }
     for (const side of [-1, 1]) {
       line(
         g,
@@ -333,7 +812,9 @@
         ],
         "#dbd4b6",
       );
-    if (regent) {
+    if (regent && (!pose || pose.crown > 0)) {
+      g.save();
+      if (pose) g.globalAlpha *= pose.crown;
       for (let i = 0; i < 5; i++)
         shard(
           g,
@@ -344,245 +825,12 @@
           i % 2 ? "#b38473" : "#ded0ae",
         );
       oval(g, 0, -10, 2, 5, "#e3b389");
-    }
-    g.restore();
-  }
-  function moth(g, x, y, a, size, time, color) {
-    g.save();
-    g.translate(x, y);
-    g.rotate(a);
-    g.scale(size, size);
-    const flap = 0.45 + Math.abs(Math.sin(time * 23)) * 0.6;
-    for (const side of [-1, 1]) {
-      g.save();
-      g.scale(1, side * flap);
-      g.fillStyle = grad(g, 0, -4, 8, 7, "#e6d5dc", color);
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.bezierCurveTo(-13, -8, -8, -16, 2, -10);
-      g.quadraticCurveTo(11, -8, 0, 0);
-      g.fill();
-      line(
-        g,
-        [
-          [0, 0],
-          [-5, -9],
-        ],
-        "#b9a0bb",
-        0.6,
-      );
       g.restore();
     }
-    line(
-      g,
-      [
-        [-3, 0],
-        [4, 0],
-      ],
-      "#dfd2bb",
-      1.8,
-    );
+    if (pose) stoneShell(g, pose);
     g.restore();
   }
-  function dreamcatcher(g, level, time, t) {
-    g.save();
-    oval(g, 0, 21, 24, 7, "#0b222655");
-    for (const s of [-1, 1])
-      line(
-        g,
-        [
-          [s * 5, 8],
-          [s * 16, 23],
-          [s * 23, 25],
-        ],
-        "#7b6857",
-        3,
-      );
-    line(
-      g,
-      [
-        [0, 22],
-        [0, -26],
-      ],
-      "#b49c7f",
-      4,
-    );
-    const radius = 18 + level * 0.8;
-    g.save();
-    g.translate(0, -18);
-    g.rotate(Math.sin(time * 0.7) * 0.025);
-    g.strokeStyle = "#6c5148";
-    g.lineWidth = 4;
-    g.beginPath();
-    g.ellipse(0, 0, radius, radius * 1.12, 0, 0, TAU);
-    g.stroke();
-    g.strokeStyle = "#c6ae8e";
-    g.lineWidth = 1.3;
-    g.stroke();
-    for (let i = 0; i < 9; i++) {
-      const a = (i * TAU) / 9,
-        b = a + (TAU * 4) / 9;
-      line(
-        g,
-        [
-          [Math.cos(a) * radius, Math.sin(a) * radius * 1.12],
-          [Math.cos(b) * radius, Math.sin(b) * radius * 1.12],
-        ],
-        "#c8b8bf88",
-        0.65,
-      );
-      oval(
-        g,
-        Math.cos(a) * radius,
-        Math.sin(a) * radius * 1.12,
-        1.5,
-        1.5,
-        i % 2 ? "#d0bacd" : "#d6bf96",
-      );
-    }
-    oval(
-      g,
-      0,
-      0,
-      4 + Math.sin(time * 2) * 0.5,
-      5,
-      grad(g, 0, 0, 5, 5, "#f2dbe0", "#8f759c"),
-    );
-    if (level >= 4) {
-      g.strokeStyle = "#a897bd77";
-      g.lineWidth = 0.8;
-      g.beginPath();
-      g.arc(0, 0, 12, 0, TAU);
-      g.stroke();
-    }
-    for (const s of [-1, 0, 1]) {
-      const xx = s * 14,
-        yy = radius * 0.8 + 8,
-        sway = Math.sin(time * 1.8 + s) * 2;
-      line(
-        g,
-        [
-          [xx, yy - 8],
-          [xx + sway, yy + 9],
-        ],
-        "#dac9af",
-        0.8,
-      );
-      g.save();
-      g.translate(xx + sway, yy + 13);
-      g.rotate(Math.PI / 2 + sway * 0.05);
-      feather(g, 0, 0, 0, 0.65, s === 0 ? "#c7a5bc" : "#a8b9c9");
-      g.restore();
-    }
-    g.restore();
-    if (level >= 5)
-      for (const s of [-1, 1])
-        moth(
-          g,
-          s * 24,
-          -30 + Math.sin(time * 2 + s) * 4,
-          s,
-          0.45,
-          time,
-          "#a797c1",
-        );
-    g.restore();
-  }
-  function fluid(g, level, time, t) {
-    const mass = (t.fluidMass ?? 100) / 100,
-      work = clamp(1 - (time - (t.finaleAttackAt ?? -10)) / 0.35, 0, 1);
-    g.save();
-    oval(g, 0, 20, 27, 9, "#12232988");
-    g.fillStyle = "#374a4c";
-    g.fillRect(-23, 12, 46, 10);
-    line(
-      g,
-      [
-        [-23, 12],
-        [23, 12],
-      ],
-      "#b4bfb2",
-      2,
-    );
-    for (const x of [-19, 19]) {
-      g.fillStyle = "#c5ceba";
-      g.fillRect(x - 2, 14, 4, 5);
-    }
-    g.fillStyle = grad(g, 0, -5, 25, 30, "#70818a", "#09121b");
-    g.beginPath();
-    for (let i = 0; i <= 18; i++) {
-      const a = (i * TAU) / 18,
-        r = 18 + Math.sin(a * 4 + time * 2) * 3 + mass * 4,
-        x = Math.cos(a) * r,
-        y = Math.sin(a) * r * (0.6 + mass * 0.65) - 5;
-      i ? g.lineTo(x, y) : g.moveTo(x, y);
-    }
-    g.closePath();
-    g.fill();
-    for (let i = 0; i < 5 + Math.floor(level / 2); i++) {
-      const a = -Math.PI + (i * Math.PI) / (4 + Math.floor(level / 2)),
-        dx = Math.cos(a),
-        dy = Math.sin(a),
-        height = (11 + mass * 13) * (1 + 0.15 * Math.sin(time * 1.6 + i));
-      g.fillStyle = grad(g, dx * 17, dy * 15, 8, 20, "#7c9aa2", "#0a1721");
-      g.beginPath();
-      g.moveTo(dx * 14 - 4, dy * 12 - 3);
-      g.quadraticCurveTo(
-        dx * 22,
-        dy * 25 - height * 0.3,
-        dx * 24,
-        dy * 23 - height,
-      );
-      g.quadraticCurveTo(dx * 22 + 3, dy * 13, dx * 14 + 5, dy * 12 + 4);
-      g.closePath();
-      g.fill();
-      line(
-        g,
-        [
-          [dx * 16, dy * 12],
-          [dx * 24, dy * 23 - height],
-        ],
-        "#c2dde088",
-        0.65,
-      );
-    }
-    g.strokeStyle = "#a5c8cd99";
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(-16, -3);
-    g.bezierCurveTo(-18, -20, -4, -27, 6, -20);
-    g.stroke();
-    oval(g, -7, -13, 4, 2, "#d4e8df88", -0.5);
-    oval(g, 5, -6, 2, 2, "#8fb8bd");
-    if (work) {
-      g.save();
-      g.rotate(t.angle || 0);
-      poly(
-        g,
-        [
-          [8, -7],
-          [27 + work * 12, 0],
-          [7, 7],
-        ],
-        grad(g, 20, 0, 20, 8, "#a7c5ca", "#101d29"),
-      );
-      line(
-        g,
-        [
-          [12, -3],
-          [32 + work * 9, 0],
-        ],
-        "#d9eee4",
-        0.8,
-      );
-      g.restore();
-    }
-    for (let i = 0; i < 5; i++) {
-      g.fillStyle = i < mass * 5 ? "#9bd3d5" : "#213c43";
-      g.fillRect(-17 + i * 7, 17, 4, 2);
-    }
-    g.restore();
-  }
+
   function mimic(g, time) {
     g.save();
     const bob = Math.sin(time * 1.6) * 1.2;
@@ -708,8 +956,6 @@
       if (!t.dive) guardian(g, level, time, t);
       g.restore();
     }
-    if (d.id === "dreamcatcher") dreamcatcher(g, level, time, t);
-    if (d.id === "ferrofluid") fluid(g, level, time, t);
   }
   function resonance(g, x, y, r, strength, time, seed = 0, low = false) {
     const n = low ? 7 : 14;
@@ -899,8 +1145,7 @@
     };
   }
   function draw(g, game, low) {
-    const time = game.time,
-      tideSeen = new Set();
+    const time = game.time;
     let shotBudget = low ? 80 : 200,
       burstBudget = low ? 12 : 36;
     for (const t of game.towers) {
@@ -911,6 +1156,10 @@
         g.translate(p.x, p.y);
         guardian(g, t.level, time * 2, t, true);
         g.restore();
+      }
+      if (t.kind === "gargoyle") {
+        gazeEffects(g, t, game, low);
+        verdictEffects(g, t, game, low);
       }
       for (const q of t.finaleShots || []) {
         if (shotBudget-- <= 0) continue;
@@ -931,66 +1180,6 @@
           );
           feather(g, x, y - lift, a, 0.7, t.regent ? "#7e6575" : "#aeb79c");
         }
-        if (q.type === "moth") {
-          const sway = Math.sin(f * Math.PI * 3 + q.id) * 8;
-          g.save();
-          g.strokeStyle = "#b7a1c64d";
-          g.lineWidth = 1.4;
-          g.beginPath();
-          g.moveTo(q.fromX, q.fromY - 15);
-          g.quadraticCurveTo(
-            (q.fromX + x) / 2,
-            (q.fromY + y) / 2 - 15,
-            x + Math.cos(a + Math.PI / 2) * sway,
-            y + Math.sin(a + Math.PI / 2) * sway,
-          );
-          g.stroke();
-          moth(
-            g,
-            x + Math.cos(a + Math.PI / 2) * sway,
-            y + Math.sin(a + Math.PI / 2) * sway,
-            a,
-            0.65,
-            time + q.id,
-            "#b0a0c1",
-          );
-          g.restore();
-        }
-        if (q.type === "lance") {
-          g.save();
-          g.translate(x, y);
-          g.rotate(a);
-          poly(
-            g,
-            [
-              [-30, -3],
-              [18, 0],
-              [-30, 6],
-              [-16, 0],
-            ],
-            grad(g, 0, 0, 25, 6, "#d4e8e0", "#162c3c"),
-          );
-          line(
-            g,
-            [
-              [-28, -1],
-              [16, 0],
-            ],
-            "#d7f0e5",
-            1,
-          );
-          if (!low)
-            line(
-              g,
-              [
-                [-55, 2],
-                [-24, 2],
-              ],
-              "#89b1be66",
-              2,
-            );
-          g.restore();
-        }
         if (q.type === "suds") {
           const lift = Math.sin(f * Math.PI) * 6;
           for (let i = 0; i < 2; i++) {
@@ -1007,8 +1196,12 @@
         }
       }
       for (const b of t.finaleBursts || []) {
-        if (burstBudget-- <= 0) continue;
-        const f = (time - b.start) / 0.7;
+        if (b.until <= time || burstBudget-- <= 0) continue;
+        if (["judgement", "verdict"].includes(b.type)) {
+          verdictImpact(g, b, time, low);
+          continue;
+        }
+        const f = clamp((time - b.start) / (b.until - b.start), 0, 1);
         g.save();
         g.globalAlpha = 1 - f;
         if (b.type === "stone" || b.type === "obsidian") {
@@ -1040,28 +1233,6 @@
               1.4,
             );
           }
-        } else if (b.type === "dream") {
-          for (let i = 0; i < 5; i++) {
-            const a = (i * TAU) / 5;
-            feather(
-              g,
-              b.x + Math.cos(a) * f * b.radius,
-              b.y + Math.sin(a) * f * b.radius,
-              a + f,
-              0.25,
-              "#b5a2ca",
-            );
-          }
-        } else if (b.type === "metal") {
-          for (let i = 0; i < 4; i++)
-            shard(
-              g,
-              b.x + (i - 1.5) * f * 9,
-              b.y - f * 12,
-              f + i,
-              5 * (1 - f) + 1,
-              "#bfd8d9",
-            );
         } else if (b.type === "suds") {
           for (let i = 0; i < 4; i++) {
             const a = (i * TAU) / 4;
@@ -1074,7 +1245,7 @@
               "#c7e8e0",
             );
           }
-        } else {
+        } else
           line(
             g,
             [
@@ -1084,56 +1255,7 @@
             "#d2bfa3",
             1.5,
           );
-        }
         g.restore();
-      }
-      if (t.kind === "dreamcatcher" && t.lullabyUntil > time) {
-        const f = (t.lullabyUntil - time) / 1.6;
-        for (let i = 0; i < (low ? 4 : 8); i++) {
-          const a = time + (i * TAU) / 8;
-          moth(
-            g,
-            t.x + Math.cos(a) * (25 + (1 - f) * 45),
-            t.y - 15 + Math.sin(a) * (17 + (1 - f) * 30),
-            a + 0.5,
-            0.4,
-            time + i,
-            "#c5a6c1",
-          );
-        }
-      }
-      if (t.kind === "ferrofluid" && t.blackTide?.until > time) {
-        const range = game.stats(t).range;
-        for (const e of game.enemies)
-          if (
-            !e.dead &&
-            !tideSeen.has(e.id) &&
-            tideSeen.size < (low ? 20 : 40) &&
-            Math.hypot(e.x - t.x, e.y - t.y) < range
-          ) {
-            tideSeen.add(e.id);
-            const surge = (time - t.blackTide.start) % 0.6;
-            g.save();
-            g.translate(e.x, e.y + 8);
-            g.fillStyle = "#152832bb";
-            g.beginPath();
-            g.ellipse(0, 0, 25, 9, 0, 0, TAU);
-            g.fill();
-            for (let i = 0; i < 3; i++) {
-              const x = -13 + i * 12,
-                h = 10 + Math.sin((surge / 0.6) * Math.PI) * 20;
-              poly(
-                g,
-                [
-                  [x - 4, 0],
-                  [x + 3, -h],
-                  [x + 6, 0],
-                ],
-                grad(g, x, -h * 0.5, 5, h * 0.5, "#a3c6c8", "#1b303c"),
-              );
-            }
-            g.restore();
-          }
       }
       if (t.mimic) {
         g.save();
@@ -1144,34 +1266,68 @@
       }
     }
     for (const e of game.enemies) {
-      if (e.dreamStackUntil > time)
-        for (let i = 0; i < (e.dreamStacks || 0); i++) {
-          oval(g, e.x - 4 + i * 7, e.y - 24, 2, 3, "#c5accf");
-        }
-      if (e.dreamWake?.until > time) {
+      if (e.petrifiedUntil > time) {
         g.save();
-        g.strokeStyle = "#d1b9cf99";
-        g.lineWidth = 1;
-        g.beginPath();
-        g.ellipse(e.x, e.y - 4, 21, 14, Math.sin(time) * 0.1, 0, TAU);
-        g.stroke();
+        g.translate(e.x, e.y - 6);
+        g.globalAlpha = clamp((e.petrifiedUntil - time) / 0.2, 0, 1);
+        for (const side of [-1, 1]) {
+          shard(g, side * 14, 14, side * 0.2, 4, "#b8baa1");
+          crack(
+            g,
+            [
+              [side * 5, -11],
+              [side * 7, -4],
+              [side * 3, 3],
+              [side * 8, 9],
+            ],
+            1,
+            0.65,
+          );
+        }
         g.restore();
       }
-      if (time - (e.wakeFlashAt ?? -10) < 0.25)
-        shard(g, e.x, e.y - 12, Math.PI / 2, 12, "#e2d8e4");
+      if (e.verdictHitUntil > time)
+        shard(g, e.x, e.y - 18, Math.PI / 2, 10, "#e6bda2");
     }
   }
   function castBackdrop(g, game, scene, now) {
     const t = game.towers.find((t) => t.id === scene.towerId);
     if (!t) return;
-    const f = root.GridCasting.progress(scene),
-      reveal = clamp((f - 0.15) / 0.35, 0, 1);
+    const f = root.GridCasting.progress(scene);
     g.save();
     g.translate(t.x, t.y);
-    g.globalAlpha = reveal * 0.35 * (1 - clamp((f - 0.8) / 0.2, 0, 1));
-    g.translate(0, -7);
-    g.scale(1.3, 1.3);
-    for (const side of [-1, 1]) wing(g, side, now / 1000, 1, 6, true);
+    if (scene.kind === "verdict") {
+      const size = 20 + f * 27,
+        gradient = g.createRadialGradient(0, -38, 4, 0, -38, size + 12);
+      gradient.addColorStop(0, "#080c19");
+      gradient.addColorStop(0.72, "#211627");
+      gradient.addColorStop(1, "#bb7d6b00");
+      g.fillStyle = gradient;
+      g.beginPath();
+      g.arc(0, -38, size + 12, 0, TAU);
+      g.fill();
+      g.strokeStyle = "#c79c7c88";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(0, -38, size, Math.PI * 0.1 + f * 0.3, Math.PI * 1.65 + f * 0.3);
+      g.stroke();
+    } else {
+      const strength = Math.sin(f * Math.PI) * 0.4;
+      g.globalAlpha = strength;
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          [
+            [side * 42, 18],
+            [side * 45, -31],
+            [side * 23, -72],
+            [0, -84],
+          ],
+          "#9f7d7788",
+          2,
+        );
+      }
+    }
     g.restore();
   }
   function castForeground(g, game, scene, now) {
@@ -1180,38 +1336,76 @@
     const f = root.GridCasting.progress(scene);
     g.save();
     g.translate(t.x, t.y);
-    for (let i = 0; i < 14; i++) {
-      const a = (i * TAU) / 14 + f * 0.8,
-        r = 45 * (1 - clamp((f - 0.25) / 0.45, 0, 1)) + 16;
-      shard(
-        g,
-        Math.cos(a) * r,
-        -30 + Math.sin(a) * r * 0.8,
-        a + f * 3,
-        4 + f * 2,
-        i % 3 ? "#bca7ad" : "#dcbea0",
-      );
-    }
-    const burst = clamp((f - 0.65) / 0.25, 0, 1);
-    if (burst) {
-      g.globalAlpha = 1 - burst;
-      for (let i = 0; i < 8; i++) {
-        const a = (i * TAU) / 8;
-        feather(
+    if (scene.kind === "verdict") {
+      for (let i = 0; i < 5; i++) {
+        const a = (i - 2) * 0.28,
+          spread = 24 + f * 12;
+        g.save();
+        g.translate(Math.sin(a) * spread * 1.8, -48 - Math.cos(a) * 16);
+        bladeMesh(g, 0, 0, 0.3, a, clamp(f * 3 - i * 0.13, 0, 1));
+        g.restore();
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i * TAU) / 12,
+          r = 55 * (1 - f) + 14;
+        shard(
           g,
-          Math.cos(a) * burst * 100,
-          Math.sin(a) * burst * 65,
-          a,
-          0.6,
-          "#c6a19f",
+          Math.cos(a) * r,
+          -30 + Math.sin(a) * r * 0.7,
+          a + f * 2,
+          2 + f * 2,
+          i % 3 ? "#b28a8d" : "#d9b995",
         );
+      }
+    } else {
+      const pose = root.GridFinale.transformationPose(f);
+      pose.starts.forEach((start, i) => {
+        const age = (f - start) / 0.19;
+        if (age <= 0 || age >= 1) return;
+        const side = i % 2 === 0 ? -1 : 1,
+          lower = i >= 2,
+          x = side * (lower ? 23 : 36),
+          y = lower ? -17 : -35;
+        g.save();
+        g.globalAlpha = 1 - age;
+        for (let j = 0; j < 8; j++) {
+          const a = side < 0 ? Math.PI + (j - 4) * 0.24 : (j - 4) * 0.24,
+            travel = age * (20 + j * 2);
+          shard(
+            g,
+            x + Math.cos(a) * travel,
+            y + Math.sin(a) * travel - age * 15 + age * age * 28,
+            a + age * 3,
+            4 * (1 - age) + 1,
+            j % 3 ? "#899183" : "#c9c7af",
+          );
+        }
+        g.restore();
+      });
+      const peel = clamp((f - 0.72) / 0.2, 0, 1);
+      if (peel > 0 && peel < 1) {
+        g.globalAlpha = 1 - peel;
+        for (let i = 0; i < 12; i++) {
+          const a = (i * TAU) / 12,
+            r = 8 + peel * 38;
+          shard(
+            g,
+            Math.cos(a) * r,
+            -19 + Math.sin(a) * r + peel * peel * 12,
+            a + peel * 3,
+            3 * (1 - peel) + 1,
+            i % 2 ? "#858e80" : "#d0c5a7",
+          );
+        }
       }
     }
     g.restore();
   }
+
   const api = {
     tower,
     guardian,
+    bladeMesh,
     mimic,
     bellEffects,
     draw,

@@ -1645,7 +1645,7 @@
           }
           return;
         }
-        if (t.evolving || t.domainCharging) {
+        if (t.evolving || t.domainCharging || t.verdictCharging) {
           icon(g, t.x, t.y, t.kind, 43, t.level, t.angle, game.time, 0, t);
           return;
         }
@@ -1864,6 +1864,7 @@
               : heading;
         g.save();
         g.translate(x, y + (e.air ? -7 : 0));
+        if (e.petrifiedUntil > t) g.filter = "grayscale(1) brightness(1.12)";
         if (e.pressLiftUntil > t)
           g.translate(
             0,

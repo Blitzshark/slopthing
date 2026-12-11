@@ -646,7 +646,7 @@
       }),
     );
     $("preview-mechanic").textContent = t.regent
-      ? "Obsidian Regent casts three razors per volley and dives more often. Nightfall Descent strikes a wide local area."
+      ? "Obsidian Regent retains its passive dives. Obsidian Verdict summons four suspended blades, then a colossal finishing sword."
       : t.necromancer
         ? "Charged soul slashes slow enemies and steal damage power, growing exponentially to a 50× strike. Dread Dominion transforms the whole map for 30 combat seconds."
         : p.level === 1
@@ -764,14 +764,9 @@
             ["RED", "BLUE", "YELLOW"][t.chosenPaint ?? 0] +
             " · Matching dominant coats take +35% defense damage."
           : "Mix paint hits into burning orange, poisonous green or armor-breaking purple.";
-    if (t.kind === "ferrofluid")
-      $("preview-note").textContent =
-        "MASS " +
-        Math.round(t.fluidMass ?? 100) +
-        "/100 · LANCES COST 20 · BLACK TIDE COSTS 60";
     if (t.kind === "gargoyle")
       $("preview-note").textContent = t.regent
-        ? "OBSIDIAN REGENT · F: NIGHTFALL DESCENT · Y: TRANSFORMATION"
+        ? "OBSIDIAN REGENT · F: OBSIDIAN VERDICT · Y: TRANSFORMATION"
         : "DIVE HITS " +
           (t.diveHits || 0) +
           "/25 · O: ULTRA PREVIEW · Y: TRANSFORMATION";
@@ -859,7 +854,7 @@
         ? "F · STRIKE · E BOOST"
         : "F · " +
           (t.regent
-            ? "NIGHTFALL DESCENT"
+            ? "OBSIDIAN VERDICT"
             : t.necromancer
               ? "DREAD DOMINION"
               : d.ability.toUpperCase()) +
@@ -887,7 +882,11 @@
   function drawPreview(dt, now) {
     const p = towerPreview,
       g = p.game;
-    const wantedHeight = g.evolutionScene ? 360 : 260;
+    const wantedHeight = g.evolutionScene
+      ? 360
+      : p.tower.verdict?.until > g.time
+        ? 420
+        : 260;
     if (previewCanvas.height !== wantedHeight)
       previewCanvas.height = wantedHeight;
     const c = previewCtx,
@@ -1014,7 +1013,12 @@
     }
     const baseFrame = {
       x: reinforcement ? g.arena.w / 2 : focusX,
-      y: p.kind === "drone" ? droneFocus.y : (h / 2 - 5) / scale,
+      y:
+        p.tower.verdict?.until > g.time
+          ? 45
+          : p.kind === "drone"
+            ? droneFocus.y
+            : (h / 2 - 5) / scale,
       z: scale,
     };
     const castFrame = root.GridCasting.frame(
@@ -1595,14 +1599,16 @@
             (ready.length ? " ready" : "") +
             (abilityMenus[p.id]?.kind === kind ? " ability-selected" : "");
           button.dataset.kind = kind;
-          button.title = t.necromancer
-            ? "Creates a 30-second domain, summons demons and empowers nearby towers."
-            : d.abilityText;
+          button.title = t.regent
+            ? "Obsidian Verdict: suspended obsidian swords strike in sequence and finish with a colossal blade."
+            : t.necromancer
+              ? "Creates a 30-second domain, summons demons and empowers nearby towers."
+              : d.abilityText;
           icon.width = 42;
           icon.height = 42;
           towerIcon(icon, kind, t.level);
           name.textContent = t.regent
-            ? "Nightfall Descent"
+            ? "Obsidian Verdict"
             : t.necromancer
               ? "Dread Dominion"
               : d.ability;
@@ -2695,7 +2701,7 @@
             Math.ceil(t.mimicUntil - game.elapsed) +
             " combat seconds left. Uses unlocked abilities automatically; no upgrades."
           : t?.regent
-            ? "An evolved winged guardian. Casts three piercing razor feathers per volley, dives every seven seconds and unleashes Nightfall Descent."
+            ? "An evolved winged guardian. Casts three piercing razor feathers per volley, dives every seven seconds and unleashes Obsidian Verdict."
             : t?.necromancer
               ? "Charged soul slashes slow enemies and steal damage power up to a 50× strike. Dread Dominion summons demons, transforms the map and strengthens nearby towers."
               : d.desc;
@@ -2838,12 +2844,12 @@
       $("upgrade-key").textContent = id ? "RSHIFT" : "R";
       $("ability-key").textContent = id ? "/" : "F";
       $("ability-name").textContent = t?.regent
-        ? "NIGHTFALL DESCENT"
+        ? "OBSIDIAN VERDICT"
         : t?.necromancer
           ? "DREAD DOMINION"
           : d.ability.toUpperCase();
       $("ability-desc").textContent = t?.regent
-        ? "Nightfall Descent: a charged dive with an enormous local wing strike and obsidian shock fragments."
+        ? "Obsidian Verdict: summons four colossal obsidian blades and a larger finishing sword. The guardian channels from its perch; all strikes stay near the tower."
         : t?.necromancer
           ? "Creates a full-map domain for 30 seconds: slows enemies, empowers nearby towers and spawns demons and temporary monster towers."
           : d.abilityText;

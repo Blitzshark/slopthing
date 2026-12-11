@@ -1,6 +1,6 @@
 # Grid Defense
 
-A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **31 towers**, with a random map and seeded enemy waves and bosses.
+A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **29 towers**, with a random map and seeded enemy waves and bosses.
 
 ## Play
 
@@ -50,7 +50,20 @@ Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Pr
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
 
-## Version 4.35 changes
+## Version 4.36 changes
+
+- Dreamcatcher and Ferrofluid are removed from play, drafts and shop filters. Older placements receive a full, one-time refund; affected loadouts are repaired. Removed sleep and wake effects are cleared while unrelated stuns remain.
+- Gargoyle's six-second ultra transformation starts as a stone statue. Cracks spread through the shell, the upper-left, upper-right, lower-left and lower-right wings break free separately, then the body sheds its stone casing to reveal the existing Regent design. This happens on the battlefield with the current camera zoom, including the character-view demo.
+- **Petrifying Gaze** replaces the base active: a short eye-charge followed by a damaging cone that turns ordinary enemies to stone. Bosses resist hard control. It never triggers a dive.
+- **Obsidian Verdict** replaces the ultra active: a 2.8-second frozen charge assembles suspended swords. Combat then resumes as four colossal blades strike sequentially, followed by a larger finishing blade. Targets and splash stay near the guardian. The ability has its own damage timings and does not count as a passive dive.
+
+### Gargoyle and Obsidian Regent
+
+Gargoyle still casts stone feathers and makes periodic passive dives from level 3. Those dives remain available in both forms. At maximum level the base active is Petrifying Gaze. Equip **Obsidian Regent** in Gargoyle's character view with **M / N**, reach level 6 and **25 passive dive hits**, then press **G / Numpad +** to evolve. Regent retains its three-feather volley and faster passive dives, and gains Obsidian Verdict.
+
+In the character preview, **O** switches forms, **Y** plays the stone-shell transformation, and **F** demonstrates the selected form's active. The preview needs no dive hits.
+
+## Version 4.35 balance retained
 
 - Driller damage +8%, Bubbleworks damage +22%. Bubbleworks gains a five-bubble damaging spurt every six seconds from level 2. Its short base bubble duration is unchanged.
 - Boxer now costs exactly **$250**. Damage is reduced 4%; its multi-target flurry stays, and the KO passive is removed.
@@ -58,14 +71,6 @@ The almanac lets you inspect every tower, change preview tiers with Z/X, and tes
 - Scrap Magnet's full-enemy capture is max-level only, with **one 20% roll per eligible collection check** and a cooldown even if the roll fails. Captured ordinary ground enemies orbit at their normal model size before being thrown. Bosses, minibosses and flyers cannot be captured.
 - Cathedral Bell now releases segmented pressure crests, bright bronze-white chime fragments and refractive sound ribbons. Grand Peal has a converging charge and layered pressure release. Mimic has a new neutral porcelain mask and articulated frame; temporary copies retain their white-grey appearance.
 - Glassblower is removed from play and random drafts. Existing placements are fully refunded once when loading an older save, obsolete glass shells are cleared, and affected loadouts are repaired.
-
-### Three new towers
-
-**Gargoyle** casts carved stone feathers and periodically dives at local clusters before returning to its stone perch. At max level it gains Stone Descent. Equip **Obsidian Regent** in Gargoyle's character view using **M / N**, reach level 6 and **25 dive hits**, then use **G / Numpad +** to ultra evolve. The in-world camera sequence assembles an obsidian crown and unfolds a second pair of wings. Regent throws three razors per volley, dives more frequently and gains Nightfall Descent. **O** previews its evolved form and **Y** replays the transformation without any hit requirement.
-
-**Dreamcatcher** sends living moths from a woven hoop. Three moth hits briefly put ordinary enemies to sleep; another tower's hit wakes them for 35% bonus damage. Bosses get a slow and a smaller 12% wake bonus instead of hard sleep. Its max-level Lullaby releases a local storm of moths.
-
-**Ferrofluid** is a living metal creature with 100 mass. Each piercing lance spends 20 mass, and recovery speeds up through upgrades. Lances pierce up to four enemies along a finite line. Its max-level Black Tide spends 60 mass to flood nearby enemies for eight seconds, slowing and exposing them. The reservoir, spines and lance shapes animate with available mass. Wave preparation restores its mass, clears late projectiles and returns Gargoyles to their perches.
 
 ### Version 4.34 changes
 

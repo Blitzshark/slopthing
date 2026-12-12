@@ -1,6 +1,27 @@
 (function (root) {
   "use strict";
   const palettes = {
+    sky: {
+      name: "Skyward Isles",
+      accent: "#c1dfed",
+      dark: "#405c76",
+      boss: "The Stormbound Ark",
+      lore: "The last signal islands broke free of the earth. Their bridges still carry the old defense machines.",
+    },
+    tidal: {
+      name: "Sunken Causeway",
+      accent: "#7ed4c6",
+      dark: "#235a63",
+      boss: "The Drowned Admiral",
+      lore: "The sea claimed the outer district. Saltbound engines patrol the remaining causeways.",
+    },
+    volcanic: {
+      name: "Cinder Caldera",
+      accent: "#ef9f72",
+      dark: "#4b3438",
+      boss: "The Furnace Monarch",
+      lore: "A city-sized furnace fractured beneath the foundry. The evacuation road now crosses its molten heart.",
+    },
     grass: {
       name: "Pine Ridge",
       accent: "#9ab98d",
@@ -49,7 +70,108 @@
     style: i < 12 ? 10 : 11,
     region: i % 12,
   }));
+  for (let i = 0; i < 36; i++)
+    layouts.push({
+      id: 144 + i,
+      name:
+        ["Skyward Crossing", "Sunken Causeway", "Cinder Caldera"][
+          Math.floor(i / 12)
+        ] +
+        " " +
+        ((i % 12) + 1),
+      style: 12 + Math.floor(i / 12),
+      region: i % 12,
+    });
+  function frontierMap(index, seed, id, map) {
+    const theme = ["sky", "tidal", "volcanic"][Math.floor((id - 144) / 12)],
+      v = id % 12,
+      cols = 42 + index * 4 + (v % 3) * 2,
+      rows = 30 + index * 2 + Math.floor(v / 3) * 2,
+      mid = Math.floor(rows / 2),
+      top = 6 + (v % 3),
+      bottom = rows - 7;
+    const points =
+      theme === "sky"
+        ? [
+            [0, mid],
+            [8, mid],
+            [8, top],
+            [Math.floor(cols / 2), top],
+            [Math.floor(cols / 2), bottom],
+            [cols - 9, bottom],
+            [cols - 9, mid],
+            [cols - 1, mid],
+          ]
+        : theme === "tidal"
+          ? [
+              [0, top],
+              [9, top],
+              [9, mid],
+              [cols - 11, mid],
+              [cols - 11, bottom],
+              [cols - 1, bottom],
+            ]
+          : [
+              [0, mid],
+              [10, mid],
+              [10, bottom],
+              [Math.floor(cols * 0.55), bottom],
+              [Math.floor(cols * 0.55), top],
+              [cols - 8, top],
+              [cols - 8, mid],
+              [cols - 1, mid],
+            ];
+    if (seed % 2) for (const p of points) p[1] = rows - 1 - p[1];
+    const m = map(
+      palettes[theme].name.toUpperCase(),
+      cols,
+      rows,
+      theme,
+      [points],
+      [],
+      { c: 4, r: Math.max(1, points[0][1] - 2) },
+    );
+    if (theme === "sky") {
+      m.landCells = new Set(m.roads);
+      m.islands = points
+        .filter((_, i) => i !== 2 && i !== 4)
+        .map(([c, r], i) => ({
+          c,
+          r,
+          radius: i === 0 ? 5 : 5 + ((v + i) % 3),
+        }));
+      for (const island of m.islands)
+        for (let r = 0; r < rows; r++)
+          for (let c = 0; c < cols; c++)
+            if (Math.hypot((c - island.c) * 0.85, r - island.r) < island.radius)
+              m.landCells.add(c + "," + r);
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++)
+          m.landCells.add(m.start.c + dx + "," + (m.start.r + dy));
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const c = 5 + ((i * 7 + v) % Math.max(1, cols - 10)),
+          r = 3 + ((i * 11 + v) % Math.max(1, rows - 8));
+        m.water.push({ c, r, w: 3 + (v % 3), h: 3 + (i % 3) });
+      }
+    }
+    return Object.assign(m, {
+      seed: seed >>> 0,
+      layoutId: id,
+      layoutName: layouts[id - 120].name,
+      shape:
+        theme === "sky"
+          ? "ISLAND BRIDGES"
+          : theme === "tidal"
+            ? "FLOODED DISTRICT"
+            : "CALDERA CROSSING",
+      routeLoops: 0,
+      key: index + "-" + seed + "-438-" + id,
+      lore: palettes[theme].lore,
+    });
+  }
   function makeMap(index, seed, id, map) {
+    if (id >= 144) return frontierMap(index, seed, id, map);
     const v = id % 12,
       cols = 42 + index * 4 + (v % 3) * 2,
       rows = 30 + index * 2 + Math.floor(v / 4) * 2,

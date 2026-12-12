@@ -70,7 +70,7 @@
         "Every ten seconds, swoops onto a local cluster, then returns.",
         "More dive damage and wider wing strikes.",
         "Faster dives and a second feather per volley.",
-        "Petrifying Gaze channels a damaging cone that petrifies enemies. Equip Obsidian Regent and land 25 passive dive hits to ultra evolve.",
+        "Petrifying Gaze inflicts Fear: 40% slower movement and 25% increased damage taken for four seconds. Affect 50 different enemies with this tower’s Petrifying Gaze to ultra evolve.",
       ],
       "A winged stone guardian launches carved feathers. From level 3, periodically dives into enemies within its home range, then returns to its perch. Can ultra evolve into Obsidian Regent.",
     ),
@@ -101,6 +101,7 @@
         if (t.kind === "gargoyle") {
           t.dive = null;
           t.stoneGaze = null;
+          t.regentSlash = null;
           if (t.verdict) t.verdict.visualOnly = true;
         }
         if (t.finaleShots) t.finaleShots = [];
@@ -145,6 +146,18 @@
       t.finaleAttackAt = this.time;
       t.fireAt = this.time + s.rate;
       t.recoilUntil = this.time + 0.2;
+      if (t.regent && api.dist(t, e) <= C * 2.1) {
+        t.regentSlash = {
+          start: this.time,
+          at: this.time + 0.22,
+          until: this.time + 0.7,
+          angle: t.angle,
+          range: C * 2.1,
+          damage: s.damage * 1.35,
+          hit: false,
+        };
+        return;
+      }
       for (const v of targets.slice(0, t.regent ? 3 : t.level >= 5 ? 2 : 1))
         this.finaleShot(t, v, s.damage, "feather", 0.26, s);
     };
@@ -198,10 +211,9 @@
         !t.dive &&
         !(t.stoneGaze?.until > this.time) &&
         t.level >= 6 &&
-        this.regentEquipped?.[t.owner] &&
         this.canControl(id, t) &&
         !this.evolutionScene &&
-        (this._previewUnlimitedAbilities || (t.diveHits || 0) >= 25)
+        (this._previewUnlimitedAbilities || (t.petrifiedCount || 0) >= 50)
       );
     };
     Game.prototype.evolve = function (id, t) {
@@ -210,7 +222,7 @@
         return {
           ok: false,
           reason:
-            "Equip Obsidian Regent, reach level 6 and land 25 passive dive hits.",
+            "Reach level 6 and affect 50 different enemies with this tower’s Petrifying Gaze.",
         };
       t.evolving = true;
       this.evolutionScene = {
@@ -250,6 +262,7 @@
           };
         t.level = 6;
         t.diveHits = 0;
+        t.petrifiedCount = 0;
         t.dive = null;
         t.stoneGaze = null;
         t.verdict = null;
@@ -389,13 +402,15 @@
         if (q.pulseAt > this.time) return;
         q.pulseAt = this.time + 0.35;
         for (const e of victims) {
+          e.petrifiedBy ??= [];
+          if (!e.petrifiedBy.includes(t.id)) {
+            e.petrifiedBy.push(t.id);
+            t.petrifiedCount = (t.petrifiedCount || 0) + 1;
+          }
+          e.petrifiedUntil = this.time + 4;
+          e.fearUntil = this.time + 4;
+          this.slowEnemy(e, e.kind === "boss" ? 0.8 : 0.6, 4);
           this.hit(e, q.damage, t.owner, true, t);
-          if (e.dead) continue;
-          const duration = e.kind === "boss" ? 0.35 : e.miniboss ? 0.55 : 1;
-          e.petrifiedUntil = this.time + duration;
-          if (e.kind !== "boss")
-            e.stunUntil = Math.max(e.stunUntil, this.time + duration);
-          this.slowEnemy(e, e.kind === "boss" ? 0.8 : 0.55, 1.2);
         }
       },
       updateObsidianVerdict(t) {
@@ -468,6 +483,24 @@
           }
         }
         if (t.kind === "gargoyle") {
+          const q = t.regentSlash;
+          if (q) {
+            if (stopped && !q.hit) t.regentSlash = null;
+            else if (!q.hit && q.at <= this.time) {
+              q.hit = true;
+              const s = this.stats(t);
+              for (const e of this.enemies) {
+                const a = Math.atan2(e.y - t.y, e.x - t.x) - q.angle;
+                if (
+                  this.visibleTo(e, s) &&
+                  api.dist(e, t) <= q.range &&
+                  Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 1.05
+                )
+                  this.hit(e, q.damage, t.owner, true, t);
+              }
+            }
+            if (q.until <= this.time) t.regentSlash = null;
+          }
           this.updateStoneGaze(t);
           this.updateObsidianVerdict(t);
           const channeling =
@@ -582,6 +615,19 @@
       g.release436Revision = 1;
     }
   }
+  function migrate438(g, raw) {
+    if (raw.release438Revision) return;
+    for (const t of g.towers) {
+      if (t.kind === "gargoyle") t.petrifiedCount = 0;
+      if (t.kind === "boxer") {
+        t.flurryLeft = 0;
+        t.flurryUntil = 0;
+        t.boxerStrike = null;
+        t.flurryAt = g.time + 8;
+      }
+    }
+    g.release438Revision = 1;
+  }
   function magnetPose(t, time) {
     const q = t.magnetToss;
     if (!q) return null;
@@ -633,6 +679,52 @@
     };
   }
   function validTower(t) {
+    if (t.mirrorAfterglow) {
+      const b = t.mirrorAfterglow;
+      if (
+        !Array.isArray(b.nodes) ||
+        b.nodes.length > 4 ||
+        !b.nodes.every((id) => typeof id === "string") ||
+        !["start", "hitAt", "fadeAt", "fadeUntil"].every((k) =>
+          Number.isFinite(b[k]),
+        ) ||
+        b.idle !== true
+      )
+        return false;
+    }
+    for (const b of [t.mirrorBeam, t.mirrorAfterglow])
+      if (b) {
+        if (
+          b.visualPoints !== undefined &&
+          (!Array.isArray(b.visualPoints) ||
+            b.visualPoints.length > 6 ||
+            !b.visualPoints.every(
+              (p) => Number.isFinite(p.x) && Number.isFinite(p.y),
+            ))
+        )
+          return false;
+        for (const key of ["fadeAt", "fadeUntil"])
+          if (b[key] !== undefined && !Number.isFinite(b[key])) return false;
+      }
+
+    if (
+      t.petrifiedCount !== undefined &&
+      (!Number.isSafeInteger(t.petrifiedCount) || t.petrifiedCount < 0)
+    )
+      return false;
+    const slash = t.regentSlash;
+    if (
+      slash &&
+      (!["start", "at", "until", "angle", "range", "damage"].every((k) =>
+        Number.isFinite(slash[k]),
+      ) ||
+        typeof slash.hit !== "boolean" ||
+        slash.damage < 0 ||
+        slash.range < 0 ||
+        slash.until - slash.start > 1)
+    )
+      return false;
+
     for (const key of ["regent", "verdictCharging"])
       if (t[key] !== undefined && typeof t[key] !== "boolean") return false;
     if (
@@ -730,10 +822,15 @@
       return false;
     return (
       !Array.isArray(d.enemies) ||
-      d.enemies.every((e) =>
-        ["petrifiedUntil", "verdictHitUntil"].every(
-          (k) => e[k] === undefined || Number.isFinite(e[k]),
-        ),
+      d.enemies.every(
+        (e) =>
+          (e.petrifiedBy === undefined ||
+            (Array.isArray(e.petrifiedBy) &&
+              e.petrifiedBy.length <= 40 &&
+              e.petrifiedBy.every((id) => typeof id === "string"))) &&
+          ["petrifiedUntil", "verdictHitUntil", "fearUntil"].every(
+            (k) => e[k] === undefined || Number.isFinite(e[k]),
+          ),
       )
     );
   }
@@ -743,6 +840,7 @@
     configure,
     install,
     migrate,
+    migrate438,
     validTower,
     validSave,
     magnetPose,

@@ -34,6 +34,16 @@
       box(g, -21, y - 5, 42, 10, "#243b43", 4);
       for (let i = 0; i < 5; i++) {
         oval(g, -15 + i * 7, y, 3, 3, "#647b73");
+        const phase = e.progress * 0.18 + i;
+        line(
+          g,
+          [
+            [-15 + i * 7 - Math.cos(phase) * 2, y - Math.sin(phase) * 2],
+            [-15 + i * 7 + Math.cos(phase) * 2, y + Math.sin(phase) * 2],
+          ],
+          "#c5d3b6",
+          0.8,
+        );
         line(
           g,
           [

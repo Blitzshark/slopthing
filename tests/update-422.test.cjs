@@ -48,7 +48,7 @@ function tick(g, t, seconds) {
   }
 }
 test("placement costs rise modestly for every tower while upgrade ladders and historical spending remain intact", () => {
-  assert.equal(TOWERS.length, 32);
+  assert.equal(TOWERS.length, 34);
   for (const d of TOWERS) {
     assert.equal(
       d.price,
@@ -251,7 +251,7 @@ test("Grandmaster bishops cut diagonally while queens add straight lanes; all re
 });
 test("both expensive towers, their temporary copies and active effects resume exactly after saving", () => {
   for (const kind of Relics.ids) {
-    assert.ok(DEF[kind].price >= (kind === "cathedral-bell" ? 9900 : 33000));
+    assert.ok(DEF[kind].price >= (kind === "cathedral-bell" ? 9900 : 17000));
     assert.equal(DEF[kind].limit, 1);
     const g = new Game({
       count: 1,

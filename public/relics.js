@@ -38,7 +38,7 @@
       name: "Grandmaster",
       tag: "SPECTRAL CHESS",
       rarity: "mythic",
-      price: 45000,
+      price: 16000,
       unlock: 1800,
       damage: 650,
       rate: 3.6,

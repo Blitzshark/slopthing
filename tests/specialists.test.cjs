@@ -91,7 +91,7 @@ test("Drone groups are limited to ready aircraft, obey level/wave gates, and rea
   g.updateDrone(t);
   assert.equal(g.droneAvailable(t).length, 2);
 });
-test("Boxer varies contact damage and misses out-of-range enemies; five-second flurries have no active ability", () => {
+test("Boxer varies contact damage and misses out-of-range enemies; tier-scaled flurries have no active ability", () => {
   const { p, g, t } = fixture("boxer", 1),
     e = foe(g),
     s = g.stats(t);
@@ -100,22 +100,25 @@ test("Boxer varies contact damage and misses out-of-range enemies; five-second f
   g.towerRandom = () => 0;
   g.fire(t);
   assert.equal(e.hp, e.maxHp);
-  g.time = 0.09;
+  g.time = 0.13;
   g.updateBoxer(t);
   assert.equal(e.maxHp - e.hp, s.minDamage);
   g.fire(t);
   const hp = e.hp;
   move(g, e, 14 * C);
-  g.time += 0.1;
+  g.time += 0.13;
   g.updateBoxer(t);
   assert.equal(e.hp, hp);
   move(g, e, 5 * C);
+  assert.equal(t.flurryLeft || 0, 0);
+  t.level = 3;
+  t.flurryAt = g.time;
   g.time = t.flurryAt;
   g.updateBoxer(t);
-  assert.equal(t.flurryLeft, 44);
+  assert.equal(t.flurryLeft, 10);
   g.fire(t);
   assert.ok(t.punchFlurry);
-  assert.equal(t.flurryLeft, 43);
+  assert.equal(t.flurryLeft, 9);
   assert.equal(g.shots.length, 0);
 });
 test("Tesla Discharge causes massive radial damage but is completely disabled for ten seconds, including preview", () => {

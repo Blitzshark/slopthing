@@ -1,6 +1,58 @@
 (function (root) {
   "use strict";
   const definitions = {
+    bulldozer: {
+      name: "Siege Roller",
+      hp: 4.2,
+      speed: 0.64,
+      armor: 0.36,
+      leak: 5,
+      reward: 84,
+      sprite: "tdTank",
+      color: "#d9b27e",
+    },
+    wardweaver: {
+      name: "Wardweaver",
+      hp: 2.5,
+      speed: 0.76,
+      armor: 0.08,
+      leak: 3,
+      reward: 72,
+      sprite: "tdArmor",
+      color: "#97cbbf",
+    },
+    skimmer: {
+      name: "Storm Skimmer",
+      hp: 1.65,
+      speed: 1.45,
+      armor: 0.05,
+      leak: 3,
+      reward: 65,
+      sprite: "tdPlane",
+      color: "#a8cfe7",
+      air: true,
+    },
+    cinderling: {
+      name: "Cinderling",
+      hp: 1.3,
+      speed: 1.3,
+      armor: 0,
+      leak: 2,
+      reward: 46,
+      sprite: "tdRunner",
+      color: "#ec9d75",
+    },
+    wisp: {
+      name: "Phase Wisp",
+      hp: 1.8,
+      speed: 1.05,
+      armor: 0,
+      leak: 3,
+      reward: 68,
+      sprite: "tdSplitter",
+      color: "#c3afe8",
+      hidden: true,
+    },
     bracer: {
       name: "Bracer",
       hp: 2.3,
@@ -64,6 +116,36 @@
     },
   };
   const info = {
+    bulldozer: [
+      12,
+      "Heavy / Accelerates",
+      "Gains momentum slowly while moving. Slows break its charge.",
+      "Use slowing support before its armor reaches the exit.",
+    ],
+    wardweaver: [
+      16,
+      "Ground / Shield support",
+      "Periodically grants a small shield to nearby allies.",
+      "Focus the support walker or use area damage.",
+    ],
+    skimmer: [
+      20,
+      "Flying / Evasive",
+      "A fast winged glider with a visible banking animation.",
+      "Use fast-firing towers with air detection.",
+    ],
+    cinderling: [
+      10,
+      "Rush / Heat",
+      "An agile furnace runner. Below half health its final sprint accelerates.",
+      "Fast attacks stop its final dash.",
+    ],
+    wisp: [
+      26,
+      "Hidden / Phases",
+      "Alternates between a visible form and a hidden shroud.",
+      "Hidden detection keeps firing through its hidden phase.",
+    ],
     crawler: [
       1,
       "Ground",
@@ -237,6 +319,34 @@
     const { CELL: C, dist } = api;
     Object.assign(Game.prototype, {
       updateEnemyTraits(e, dt) {
+        if (e.kind === "bulldozer") {
+          const target = e.slowUntil > this.time ? 0 : 1;
+          e.momentum = Math.max(
+            0,
+            Math.min(1, (e.momentum || 0) + (target ? dt * 0.08 : -dt * 0.6)),
+          );
+          e.speedBase ??= e.speed;
+          e.speed = e.speedBase * (1 + e.momentum * 0.5);
+        }
+        if (e.kind === "cinderling" && e.hp < e.maxHp * 0.5 && !e.heatRush) {
+          e.heatRush = true;
+          e.speed *= 1.3;
+        }
+        if (e.kind === "wisp")
+          e.hidden = (this.time + (e.look?.variant || 0)) % 8 > 3;
+        if (e.kind === "wardweaver" && !(e.silencedUntil > this.time)) {
+          e.wardAt ??= this.time + 3;
+          if (e.wardAt <= this.time) {
+            e.wardAt = this.time + 7;
+            e.wardPulseAt = this.time;
+            for (const v of this.enemies)
+              if (!v.dead && v !== e && dist(v, e) < C * 2.1) {
+                v.shield = Math.max(v.shield, v.maxHp * 0.09);
+                v.maxShield = Math.max(v.maxShield || 0, v.shield);
+              }
+          }
+        }
+
         if (e.kind === "bracer" && this.time - e.hitAt > 1.8)
           e.armor = Math.max(0.12, e.armor - dt * 0.18);
         if (

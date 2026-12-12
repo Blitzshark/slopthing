@@ -258,6 +258,10 @@
     c.restore();
   }
   function menuState() {
+    $("menu").classList.toggle("enemy-lobby", gameMode === "enemy");
+    $("enemy-lobby-help").hidden = gameMode !== "enemy";
+    $("play").firstChild.textContent =
+      gameMode === "enemy" ? "START ASSAULT " : "START DEFENSE ";
     const allUnlocked = prefs.profiles.every((p) =>
       TOWERS.every((d) => p.unlocked.includes(d.id)),
     );
@@ -405,6 +409,9 @@
     $("inspector-p2").hidden = game.count === 1;
     $("hud").classList.toggle("two-player", game.count === 2);
     $("auto-waves").checked = game.auto;
+    for (const id of ["hotbars", "ability-rails"])
+      $(id).hidden = game.mode === "enemy";
+    $("enemy-command").hidden = game.mode !== "enemy";
     buildHotbars();
     savePrefs();
     saveRun();
@@ -589,7 +596,6 @@
     return values;
   }
   function previewUi() {
-    evolutionShop();
     $("preview-evolution-controls").hidden = !["reaper", "gargoyle"].includes(
       towerPreview.kind,
     );
@@ -767,9 +773,9 @@
     if (t.kind === "gargoyle")
       $("preview-note").textContent = t.regent
         ? "OBSIDIAN REGENT · F: OBSIDIAN VERDICT · Y: TRANSFORMATION"
-        : "DIVE HITS " +
-          (t.diveHits || 0) +
-          "/25 · O: ULTRA PREVIEW · Y: TRANSFORMATION";
+        : "PETRIFIED " +
+          (t.petrifiedCount || 0) +
+          "/50 · O: ULTRA PREVIEW · Y: TRANSFORMATION";
     if (t.necromancer)
       $("preview-note").textContent =
         "NEXT SLASH ×" +
@@ -1210,7 +1216,6 @@
     armory();
   };
   function armory() {
-    evolutionShop();
     const p = prefs.profiles[armoryPlayer],
       key =
         armoryFocus +
@@ -1386,41 +1391,6 @@
       armoryKey = "";
       armory();
     });
-  function evolutionShop() {
-    const regent = towerPreview.kind === "gargoyle",
-      key = regent ? "regent" : "necromancer",
-      title = regent ? "Obsidian Regent" : "Necromancer",
-      box = $("evolution-equip");
-    box.hidden = !["reaper", "gargoyle"].includes(towerPreview.kind);
-    $("evolution-requirement").textContent = regent
-      ? "Level 6 · 25 passive dive hits · G / Numpad + to evolve"
-      : "Level 6 · 50 minion kills · G / Numpad + to evolve";
-    for (const id of [0, 1]) {
-      const b = $("equip-necro-" + id),
-        equipped = !!prefs.profiles[id][key];
-      b.textContent =
-        (id ? "N" : "M") +
-        " · P" +
-        (id + 1) +
-        (equipped ? " EQUIPPED" : " EQUIP " + title.toUpperCase());
-      b.setAttribute("aria-pressed", String(equipped));
-    }
-  }
-  function equipEvolution(id) {
-    if (!["reaper", "gargoyle"].includes(towerPreview.kind)) return;
-    const regent = towerPreview.kind === "gargoyle",
-      key = regent ? "regent" : "necromancer";
-    prefs.profiles[id][key] = !prefs.profiles[id][key];
-    if (game)
-      (regent ? game.regentEquipped : game.evolutionEquipped)[id] =
-        prefs.profiles[id][key];
-    savePrefs();
-    saveRun();
-    evolutionShop();
-    inspectKey = "";
-  }
-  for (const id of [0, 1])
-    $("equip-necro-" + id).onclick = () => equipEvolution(id);
   $("preview-necro").onclick = () => {
     const p = towerPreview;
     if (!["reaper", "gargoyle"].includes(p.kind)) return;
@@ -1695,6 +1665,14 @@
       !["build", "playing"].includes(game.phase)
     )
       return;
+    if (game.mode === "enemy") {
+      if (name === "place") resultAction(game.deployEnemy(id));
+      else if (name === "upgrade") {
+        game.cycleEnemyCards(id);
+        enemyCommandUI();
+      }
+      return;
+    }
     active = id;
     const p = game.players[id];
     if (!p) return;
@@ -1859,11 +1837,6 @@
     if (e.code === "KeyO") {
       e.preventDefault();
       if (!e.repeat) $("preview-necro").click();
-      return;
-    }
-    if (["KeyM", "KeyN"].includes(e.code)) {
-      e.preventDefault();
-      if (!e.repeat) equipEvolution(e.code === "KeyN" ? 1 : 0);
       return;
     }
 
@@ -2217,6 +2190,7 @@
       ["over", "won"].includes(game.phase)
     )
       return;
+    if (game.mode === "enemy" && enemyCommandKey(e)) return;
     for (let id = 0; id < game.count; id++) {
       if (!abilityMenus[id]) continue;
       const up = id ? "ArrowUp" : "KeyW",
@@ -2477,6 +2451,10 @@
     { passive: false },
   );
   function buildHotbars() {
+    if (game.mode === "enemy") {
+      $("hotbars").replaceChildren();
+      return;
+    }
     const root = $("hotbars");
     root.classList.toggle("solo", game.count === 1);
     root.replaceChildren();
@@ -2700,7 +2678,7 @@
             Math.ceil(t.mimicUntil - game.elapsed) +
             " combat seconds left. Uses unlocked abilities automatically; no upgrades."
           : t?.regent
-            ? "An evolved winged guardian. Casts three piercing razor feathers per volley, dives every seven seconds and unleashes Obsidian Verdict."
+            ? "An evolved winged guardian. Claws nearby enemies, casts razor feathers at distant targets, dives every seven seconds and unleashes Obsidian Verdict."
             : t?.necromancer
               ? "Charged soul slashes slow enemies and steal damage power up to a 50× strike. Dread Dominion summons demons, transforms the map and strengthens nearby towers."
               : d.desc;
@@ -2901,13 +2879,13 @@
     const regent = t?.kind === "gargoyle";
     $("evolve-button").textContent =
       (regent
-        ? "OBSIDIAN REGENT · " + (t?.diveHits || 0) + "/25 DIVE HITS"
+        ? "OBSIDIAN REGENT · " + (t?.petrifiedCount || 0) + "/50 PETRIFIED"
         : "NECROMANCER · " + (t?.minionKills || 0) + "/50 MINIONS") +
       " · " +
       (id ? "NUM +" : "G");
     $("evolve-button").title = regent
-      ? "Equip Obsidian Regent, reach level 6 and 25 dive hits."
-      : "Equip Necromancer, reach level 6 and 50 minion kills.";
+      ? "Reach level 6 and petrify 50 distinct enemies with this tower."
+      : "Reach level 6 and defeat 50 minions with this tower.";
     $("service-button").hidden = !t || t.kind !== "photocopier";
     if (t?.kind === "photocopier") {
       const left = Math.max(0, (t.inkRefillUntil || 0) - game.time);
@@ -3043,6 +3021,12 @@
       }
       if (game.phase === "build") saveRun();
     }
+    if (game.mode === "enemy") {
+      enemyCommandUI();
+      return;
+    }
+    $("enemy-command").hidden = true;
+    $("auto-wave-toggle").hidden = false;
     for (const p of game.players) {
       const pre = "p" + (p.id + 1);
       $(pre + "-wallet").hidden = !!game.airstrikeFor(p.id);
@@ -3192,6 +3176,201 @@
       "O · AUTO WAVES " + (game.auto ? "ON" : "OFF");
     $("auto-wave-toggle").setAttribute("aria-pressed", String(game.auto));
     $("away").hidden = !suspended || !inGame;
+  }
+  function enemyCommandKey(e) {
+    const q = game.invasion;
+    for (let id = 0; id < game.count; id++) {
+      const digits = id
+          ? ["Digit6", "Digit7", "Digit8", "Digit9", "Digit0"]
+          : ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"],
+        slot = digits.indexOf(e.code);
+      if (slot >= 0) {
+        e.preventDefault();
+        if (!e.repeat) q.slots[id] = slot;
+        enemyCommandUI();
+        return true;
+      }
+      if (e.code === (id ? "Enter" : "KeyE")) {
+        e.preventDefault();
+        if (!e.repeat) resultAction(game.deployEnemy(id));
+        enemyCommandUI();
+        return true;
+      }
+      if (e.code === (id ? "ShiftRight" : "KeyR")) {
+        e.preventDefault();
+        if (!e.repeat) game.cycleEnemyCards(id);
+        enemyCommandUI();
+        return true;
+      }
+      if (e.code === (id ? "ControlRight" : "KeyQ")) {
+        e.preventDefault();
+        if (!e.repeat)
+          q.lanes[id] = (q.lanes[id] + 1) % game.arena.paths.length;
+        enemyCommandUI();
+        return true;
+      }
+    }
+    if (
+      [
+        "KeyB",
+        "KeyN",
+        "KeyG",
+        "NumpadAdd",
+        "KeyJ",
+        "NumpadSubtract",
+        "KeyF",
+        "Slash",
+        "KeyO",
+        "KeyC",
+      ].includes(e.code)
+    ) {
+      e.preventDefault();
+      return true;
+    }
+    return false;
+  }
+  function enemyCommandUI() {
+    const q = game.invasion;
+    $("enemy-command").hidden = false;
+    for (const id of [
+      "hotbars",
+      "inspector",
+      "inspector-p2",
+      "base-inspector",
+      "base-inspector-p2",
+      "ability-rails",
+      "draft-controls",
+      "auto-wave-toggle",
+      "boss-panel",
+    ])
+      $(id).hidden = true;
+    $("map-label").textContent = game.arena.name + " · ENEMY COMMAND";
+    $("wave-label").textContent =
+      game.phase === "build" ? "PLAN THE ASSAULT" : "DEFENSE TIER " + q.tier;
+    $("base-hp").textContent =
+      Math.max(0, Math.ceil(game.baseHp)) + " / " + game.baseMax + " · AI BASE";
+    $("base-fill").style.width =
+      Math.max(0, (game.baseHp / game.baseMax) * 100) + "%";
+    $("wave-remaining").textContent =
+      game.phase === "build"
+        ? "INSPECT THE DEFENSE · SPACE TO START"
+        : game.enemies.length +
+          " DEPLOYED · " +
+          Math.max(0, Math.ceil(240 - (game.time - q.started))) +
+          "s REMAIN";
+    $("clock").textContent = clock(game.elapsed);
+    $("wave-progress-fill").style.width =
+      (1 - game.baseHp / game.baseMax) * 100 + "%";
+    $("wave-action").hidden = game.phase !== "build";
+    $("start-wave").disabled = !game.canStart();
+    $("start-wave").firstChild.textContent = "BEGIN ASSAULT ";
+    $("away").hidden = !suspended;
+    for (const p of game.players) {
+      const pre = "p" + (p.id + 1);
+      $(pre + "-cash").textContent = money(game.balance(p.id));
+      $(pre + "-wallet-label").textContent = game.shared
+        ? "DEPLOYMENT RESERVES · SHARED"
+        : "DEPLOYMENT RESERVES";
+      $(pre + "-built").textContent = q.deployed[p.id] + " UNITS SENT";
+    }
+    const signature =
+      game.count +
+      ":" +
+      q.tier +
+      ":" +
+      q.pages.join() +
+      ":" +
+      q.slots.join() +
+      ":" +
+      Math.floor(game.balance(0)) +
+      ":" +
+      Math.floor(game.balance(1)) +
+      ":" +
+      game.phase;
+    const box = $("enemy-command");
+    if (box.dataset.signature !== signature) {
+      box.dataset.signature = signature;
+      box.replaceChildren();
+      for (const p of game.players) {
+        const row = document.createElement("section");
+        row.className = "enemy-deck";
+        const title = document.createElement("b");
+        title.textContent =
+          "P" +
+          (p.id + 1) +
+          " · " +
+          (p.id
+            ? "6–0 select · Enter deploy · RShift cards"
+            : "1–5 select · E deploy · R more cards");
+        row.append(title);
+        const slots = document.createElement("div");
+        slots.className = "enemy-cards";
+        game.enemyCards(p.id).forEach(([kind, cost], i) => {
+          const button = document.createElement("button"),
+            icon = document.createElement("canvas"),
+            label = document.createElement("span");
+          icon.width = 72;
+          icon.height = 48;
+          const c = icon.getContext("2d");
+          c.translate(36, 24);
+          root.GridEnemyArt.body(
+            c,
+            {
+              kind,
+              progress: 25,
+              look: { scale: 0.65 },
+              air: ENEMIES[kind].air,
+            },
+            ENEMIES[kind],
+            0,
+            0,
+            performance.now() / 1000,
+            true,
+          );
+          label.textContent =
+            (p.id ? [6, 7, 8, 9, 0][i] : i + 1) +
+            " · " +
+            ENEMIES[kind].name +
+            " · $" +
+            cost;
+          button.className = q.slots[p.id] === i ? "selected" : "";
+          button.classList.toggle("poor", game.balance(p.id) < cost);
+          button.title =
+            root.GridEnemyRoster.info[kind]?.[2] || ENEMIES[kind].name;
+          button.append(icon, label);
+          button.onclick = () => {
+            q.slots[p.id] = i;
+            enemyCommandUI();
+          };
+          slots.append(button);
+        });
+        row.append(slots);
+        const deploy = document.createElement("button");
+        deploy.textContent = (p.id ? "ENTER" : "E") + " · DEPLOY";
+        deploy.onclick = () => {
+          resultAction(game.deployEnemy(p.id));
+          enemyCommandUI();
+        };
+        const page = document.createElement("button");
+        page.textContent = (p.id ? "RSHIFT" : "R") + " · NEXT CARDS";
+        page.onclick = () => {
+          game.cycleEnemyCards(p.id);
+          enemyCommandUI();
+        };
+        row.append(deploy, page);
+        box.append(row);
+      }
+    }
+    $("speed-range").value = game.speed;
+    $("speed-value").textContent = game.speed + "×";
+    if (["won", "over"].includes(game.phase)) {
+      $("result-kicker").textContent =
+        game.phase === "won" ? "DEFENSE BREACHED" : "ASSAULT ENDED";
+      $("result-title").textContent =
+        game.phase === "won" ? "Your army broke through." : "The defense held.";
+      $("result-summary").textContent = q.reason;
+      $("endless").hidden = true;
+    }
   }
   function handleEvents(g, real) {
     for (const e of g.events) {
@@ -3635,7 +3814,7 @@
     if (g.necroDomain) root.GridNecroArt.domainGround(ctx, g);
     art.pathIndicators(g);
     art.base(g, g.time);
-    if (inGame && !g.evolutionScene)
+    if (inGame && g.mode !== "enemy" && !g.evolutionScene)
       for (const p of tracked) {
         if (g.airstrikeFor(p.id)) continue;
         const t = g.towerAt(p.c, p.r);
@@ -3690,7 +3869,7 @@
     art.bossProjectiles(g);
     art.atmosphere(g, $("low-effects").checked);
     root.GridNecroArt.domainSky(ctx, g, $("low-effects").checked);
-    if (inGame && !g.evolutionScene)
+    if (inGame && g.mode !== "enemy" && !g.evolutionScene)
       for (const p of g.players)
         if (!g.airstrikeFor(p.id))
           art.cursor(

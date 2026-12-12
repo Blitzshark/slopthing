@@ -50,9 +50,9 @@ function victim(g, progress = 4 * CELL) {
   return e;
 }
 
-test("32 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 32);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 32);
+test("34 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
+  assert.equal(TOWERS.length, 34);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 34);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);
@@ -144,7 +144,7 @@ test("game modes change enemy plans, speed, payouts, and victory conditions", ()
   assert.ok(wavePlan(2, 2, 44, "siege").includes("boss"));
   assert.ok(!wavePlan(2, 2, 44).includes("boss"));
   const values = {};
-  for (const mode of Object.keys(MODES)) {
+  for (const mode of Object.keys(MODES).filter((k) => k !== "enemy")) {
     const g = new Game({ mode });
     g.wave = 2;
     const e = g.spawn("crawler");

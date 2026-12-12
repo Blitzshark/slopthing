@@ -19,14 +19,13 @@
       if (removed.includes(towers[i].id)) towers.splice(i, 1);
     const find = (k) => towers.find((d) => d.id === k);
     find("cathedral-bell").price *= 0.9;
-    find("boxer").damage *= 1.25 * 0.96;
-    find("boxer").rate *= 0.8;
+    find("boxer").damage *= 0.96;
     find("ranger").range *= 1.1;
     find("ranger").desc +=
       " Stags cause bleeding impales; bears add a heavy maul.";
     find("boxer").desc += " Flurries strike every enemy in reach.";
     find("boxer").upgrades[0].note =
-      "Fast punches deal 11–28 damage before later upgrades.";
+      "Measured punches deal 6–17 damage. Flurry unlocks at level 3.";
     find("scrap-magnet").desc =
       "Strips armor and launches high-speed piercing metal. At max level, each collection check has a 20% chance to lift and orbit a normal ground enemy, then throw it. Bosses and minibosses cannot be grabbed.";
     find("scrap-magnet").upgrades[4].note =
@@ -166,7 +165,6 @@
           !t.evolving &&
           t.level >= 6 &&
           (this._previewUnlimitedAbilities || (t.minionKills || 0) >= 50) &&
-          this.evolutionEquipped?.[t.owner] &&
           this.canControl(id, t) &&
           !this.evolutionScene
         );
@@ -176,7 +174,7 @@
           return {
             ok: false,
             reason:
-              "Equip Necromancer in the almanac, then reach Reaper level 6 and 50 minion kills.",
+              "Reach Reaper level 6 and defeat 50 minions with this tower.",
           };
         t.evolving = true;
         this.evolutionScene = {

@@ -284,15 +284,16 @@ test("Mirror visits every connected mirror and returns from a distant tail to re
   assert.equal(g.stats({ kind: "mirror", level: 2 }).damage, 10);
 });
 test("Boxer barrage lasts about two seconds with lower per-punch damage, and Reaper hands persist through their fade", () => {
-  const p = new TowerPreview("boxer"),
-    g = p.game,
+  const p = new TowerPreview("boxer");
+  p.setLevel(6);
+  const g = p.game,
     t = p.tower;
   g.enemies = [];
   const e = foe(g);
   g.time = 5;
   t.flurryAt = 5;
   g.updateBoxer(t);
-  assert.ok(t.flurryUntil - g.time >= 1.9);
+  assert.ok(t.flurryUntil - g.time >= 1.7);
   g.towerRandom = () => 1;
   g.fire(t);
   assert.ok(t.boxerStrike.damage <= g.stats(t).maxDamage * 0.22);

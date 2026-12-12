@@ -37,7 +37,7 @@ function store(initial = {}) {
   };
 }
 test("latest three towers are removed, leaving 28 and refunding recorded spend once for either wallet mode", () => {
-  assert.equal(TOWERS.length, 32);
+  assert.equal(TOWERS.length, 34);
   for (const k of ["harpoon-winch", "storm-umbrella", "switchboard"])
     assert.equal(DEF[k], undefined);
   for (const shared of [true, false]) {
@@ -67,8 +67,8 @@ test("latest three towers are removed, leaving 28 and refunding recorded spend o
   }
 });
 test("new roles enter gradually without removing original introductions or exceeding wave caps", () => {
-  assert.equal(Roster.ids.length, 6);
-  assert.equal(Object.keys(ENEMIES).length, 26);
+  assert.equal(Roster.ids.length, 11);
+  assert.equal(Object.keys(ENEMIES).length, 31);
   for (const kind of Roster.ids) {
     const at = Roster.info[kind][0];
     for (let w = 1; w < at; w++) assert.ok(!wavePlan(w, 2, 428).includes(kind));

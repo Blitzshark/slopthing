@@ -1667,6 +1667,7 @@
               "hydra",
               ...root.GridFinale.ids,
               ...root.GridSpectacle.ids,
+              ...root.GridFrontier.ids,
             ].includes(t.kind) ||
             root.GridFunTowers.ids.includes(t.kind) ||
             root.GridOddworks.ids.includes(t.kind) ||
@@ -1711,6 +1712,7 @@
                     "reaper",
                     ...root.GridFinale.ids,
                     ...root.GridSpectacle.ids,
+                    ...root.GridFrontier.ids,
                     "boxer",
                     "hydra",
                     ...root.GridWorkshop.ids,
@@ -2679,10 +2681,13 @@
         }
       }
       function mirrorBeams(game, low = false) {
-        if (game.phase !== "playing") return;
+        if (!["playing", "build"].includes(game.phase)) return;
         for (const t of game.towers) {
           if (t.kind !== "mirror") continue;
-          const b = t.mirrorBeam,
+          const b =
+              game.phase === "playing"
+                ? t.mirrorBeam || t.mirrorAfterglow
+                : t.mirrorAfterglow,
             points = game.mirrorVisualPath(t, b);
           if (!points) continue;
           const ready = clamp(
@@ -2691,7 +2696,10 @@
             1,
           );
           g.save();
-          g.globalAlpha = 0.25 + 0.75 * ready;
+          const fade = b.idle
+            ? clamp((b.fadeUntil - game.time) / 0.9, 0, 1)
+            : 1;
+          g.globalAlpha = (0.25 + 0.75 * ready) * fade * fade;
           g.lineCap = "round";
           g.lineJoin = "round";
           for (let i = 0; i < points.length - 1; i++) {
@@ -2707,9 +2715,10 @@
               width = hot ? 3 + strength * 1.25 : 3;
             const begin = b.segmentAt?.[i] ?? b.start,
               end = b.segmentEnd?.[i] ?? b.hitAt;
-            if (game.time < begin) continue;
+            const drawTime = b.idle ? b.fadeAt : game.time;
+            if (drawTime < begin) continue;
             const fill = clamp(
-              (game.time - begin) / Math.max(0.01, end - begin),
+              (drawTime - begin) / Math.max(0.01, end - begin),
               0,
               1,
             );
@@ -3598,6 +3607,7 @@
           root.GridNecroArt.draw(g, game, low);
           root.GridFinalArt.draw(g, game, low);
           root.GridSpectacleArt.draw(g, game, low);
+          root.GridFrontierArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);

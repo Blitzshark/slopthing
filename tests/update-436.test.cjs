@@ -28,7 +28,7 @@ function enemy(g, t, dx = 60, dy = 0, kind = "armored") {
 }
 const save = (g) => JSON.parse(JSON.stringify(g.serialize()));
 test("both removed classes leave the pool and their placements refund exactly once for shared and separate wallets", () => {
-  assert.equal(TOWERS.length, 32);
+  assert.equal(TOWERS.length, 34);
   assert.equal(DEF.dreamcatcher, undefined);
   assert.equal(DEF.ferrofluid, undefined);
   for (const shared of [true, false]) {
@@ -123,7 +123,7 @@ test("the base active is a petrifying cone, not the passive dive, and leaves tar
   assert.ok(a.hp < hp && b.hp < b.maxHp);
   assert.equal(back.hp, back.maxHp);
   assert.equal(far.hp, far.maxHp);
-  assert.ok(a.petrifiedUntil > g.time && a.stunUntil > g.time);
+  assert.ok(a.petrifiedUntil > g.time && a.fearUntil > g.time && a.stunUntil <= g.time);
   assert.ok(!(boss.stunUntil > g.time));
   assert.equal(t.diveHits || 0, 0);
   assert.equal(g.ability(0, t).ok, false);
@@ -220,13 +220,13 @@ test("gaze, Verdict and transformation state survive saving; malformed blade arr
     assert.equal(Game.restore(bad), null);
   }
 });
-test("the evolution still needs equipment, max level and 25 passive dive hits, while the shop preview is unrestricted", () => {
+test("the evolution still needs equipment, max level and 50 petrified enemies, while the shop preview is unrestricted", () => {
   const { g, t } = fixture();
   g._previewUnlimitedAbilities = false;
   g.regentEquipped[0] = true;
-  t.diveHits = 24;
+  t.petrifiedCount = 49;
   assert.equal(g.evolve(0, t).ok, false);
-  t.diveHits = 25;
+  t.petrifiedCount = 50;
   assert.equal(g.evolve(0, t).ok, true);
   assert.equal(g.evolutionScene.total, 6);
   const r = Game.restore(save(g));

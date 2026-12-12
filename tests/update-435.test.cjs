@@ -36,11 +36,11 @@ function enemy(g, t, dx = 40, dy = 0, kind = "armored") {
 }
 const saved = (g) => JSON.parse(JSON.stringify(g.serialize()));
 test("Gargoyle remains alongside the retained tower balance changes", () => {
-  assert.equal(TOWERS.length, 32);
+  assert.equal(TOWERS.length, 34);
   assert.equal(DEF.glassblower, undefined);
   for (const k of F.ids) assert.ok(DEF[k]);
   assert.equal(DEF.boxer.price, 250);
-  assert.ok(Math.abs(DEF.boxer.damage - 19.2) < 1e-8);
+  assert.ok(Math.abs(DEF.boxer.damage - 11.52) < 1e-8);
   assert.ok(Math.abs(DEF.driller.damage - 5.5 * 0.92 * 1.08) < 1e-8);
   assert.ok(Math.abs(DEF.bubbleworks.damage - 38 * 1.22) < 1e-8);
   const { g, t } = fixture("boxer");
@@ -185,13 +185,13 @@ test("Gargoyle dives remain local, damage multiple enemies, return to the perch 
   g.updateFinale(t, DT);
   assert.equal(t.dive, null);
 });
-test("Obsidian Regent needs equipment, level six and 25 dive hits, with a frozen and restorable world transformation", () => {
+test("Obsidian Regent needs equipment, level six and 50 petrified enemies, with a frozen and restorable world transformation", () => {
   const { g, t } = fixture("gargoyle");
   g._previewUnlimitedAbilities = false;
   g.regentEquipped[0] = true;
-  t.diveHits = 24;
+  t.petrifiedCount = 49;
   assert.equal(g.evolve(0, t).ok, false);
-  t.diveHits = 25;
+  t.petrifiedCount = 50;
   assert.equal(g.evolve(0, t).ok, true);
   const time = g.time;
   g.advance(0.1);

@@ -53,8 +53,8 @@ function tick(g, t, method, seconds) {
     g[method](t, DT);
   }
 }
-test("seven removals leave 32 towers and refund saved placements once while normalizing loadouts", () => {
-  assert.equal(TOWERS.length, 32);
+test("seven removals leave 34 towers and refund saved placements once while normalizing loadouts", () => {
+  assert.equal(TOWERS.length, 34);
   for (const k of removed) assert.equal(DEF[k], undefined);
   const g = new Game({ count: 1 });
   g.cash = 1000;
@@ -174,7 +174,7 @@ test("corner rotation stays inward and old floating tunnels migrate to walls wit
 });
 
 test("all 24 new map variants have valid finite routes, biome lore and explicit single-lap circuits", () => {
-  assert.equal(MAP_VARIANTS.length, 144);
+  assert.equal(MAP_VARIANTS.length, 180);
   for (let id = 120; id < 144; id++) {
     const m = generateMap(0, 91, id);
     assert.equal(m.theme, id < 132 ? "fungal" : "ruins");

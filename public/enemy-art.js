@@ -51,6 +51,16 @@
       for (let i = 0; i < 5; i++) {
         const x = -length / 2 + 3 + (i * (length - 6)) / 4;
         disk(g, x, side * width, 2.7, "#687b76");
+        const phase = progress * 0.2 + i * 0.5;
+        line(
+          g,
+          [
+            [x - Math.cos(phase) * 2, side * width - Math.sin(phase) * 2],
+            [x + Math.cos(phase) * 2, side * width + Math.sin(phase) * 2],
+          ],
+          "#b8c8ad",
+          0.7,
+        );
       }
       for (let i = 0; i < 5; i++) {
         const x = -length / 2 + ((i * 7 + progress * 0.2) % length);
@@ -73,6 +83,10 @@
   function body(g, e, d, heading, aim, time, low) {
     if (e.kind === "boss") {
       boss(g, e, heading, aim, time, low);
+      return;
+    }
+    if (root.GridFrontierArt.enemyKinds.includes(e.kind)) {
+      root.GridFrontierArt.enemy(g, e, d, heading, aim, time, low);
       return;
     }
     if (root.GridEnemyRoster.ids.includes(e.kind)) {

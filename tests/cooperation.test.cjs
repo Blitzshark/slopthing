@@ -62,12 +62,12 @@ test("speed accelerates cooldowns and preserves the underlying fixed-step attack
   assert.ok(Math.abs(a.hp - b.hp) < 1e-8);
   assert.ok(fast.ability(0, t).ok);
 });
-test("all 144 route templates are distinct, deterministic, connected and in bounds in each biome", () => {
-  assert.equal(MAP_VARIANTS.length, 144);
-  assert.equal(new Set(MAP_VARIANTS.map((v) => v.name)).size, 144);
+test("all 180 route templates are distinct, deterministic, connected and in bounds in each biome", () => {
+  assert.equal(MAP_VARIANTS.length, 180);
+  assert.equal(new Set(MAP_VARIANTS.map((v) => v.name)).size, 180);
   for (let biome = 0; biome < 3; biome++) {
     const paths = new Set();
-    for (let id = 0; id < 144; id++) {
+    for (let id = 0; id < 180; id++) {
       const m = generateMap(biome, 923, id);
       paths.add(JSON.stringify(m.paths));
       assert.equal(m.layoutId, id);
@@ -108,12 +108,12 @@ test("all 144 route templates are distinct, deterministic, connected and in boun
             !water(m, p.c, p.r),
         );
     }
-    assert.equal(paths.size, 144);
+    assert.equal(paths.size, 180);
   }
   const selected = new Set(
     Array.from({ length: 1200 }, (_, seed) => chooseLayout(seed, 0)),
   );
-  assert.equal(selected.size, 144);
+  assert.equal(selected.size, 180);
 });
 test("layout IDs and speed restore exactly, including saves without layout metadata", () => {
   const g = new Game({

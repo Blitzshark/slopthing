@@ -53,7 +53,7 @@
       false,
       "#a7db9c",
       "rare",
-      "Guillotine",
+      "Emerald Swarm",
       38,
       [
         "Hatchling",
@@ -66,12 +66,12 @@
       [
         "Paired close-range blade strikes.",
         "Heavier blade edges increase damage.",
-        "Every fourth pair ends with a wide armor-piercing crosscut.",
-        "The crosscut hits several enemies in front of the Mantis.",
+        "Every third pair releases piercing razorwind that marks prey for stronger blade hits.",
+        "Razorwind cuts through a narrow cone and marks targets for three seconds.",
         "Wing servos let the blades intercept flying enemies.",
-        "Guillotine: braces its legs, opens both blades, then shears through a large local cone.",
+        "Emerald Swarm: releases six clockwork hunters that arc toward nearby enemies and burst into cutting wings.",
       ],
-      "An articulated mechanical mantis. Two scythe forearms alternate their cuts; every fourth attack becomes a sweeping execution from level 3.",
+      "An articulated mechanical mantis. Two scythe forearms alternate their cuts; every third attack releases prey-marking razorwind from level 3.",
     ),
     make(
       "stormglass",
@@ -161,7 +161,6 @@
       q.attackAt = this.time;
       t.fireAt = this.time + s.rate;
       if (t.kind === "mantis") {
-        const heavy = t.level >= 3 && q.casts % 4 === 0;
         for (let i = 0; i < 2; i++)
           this.spectacleEvent(t, {
             type: "claw",
@@ -172,10 +171,24 @@
             at: this.time + 0.12 + i * 0.19,
             duration: 0.65,
             side: i ? 1 : -1,
-            damage: s.damage * (heavy ? 1.05 : 0.6),
+            damage: s.damage * 0.6,
             radius: s.range,
-            heavy,
-            area: heavy,
+            heavy: false,
+            area: false,
+          });
+        if (t.level >= 3 && q.casts % 3 === 0)
+          this.spectacleEvent(t, {
+            type: "razor",
+            x: e.x,
+            y: e.y,
+            angle: t.angle,
+            target: e.id,
+            at: this.time + 0.45,
+            duration: 1.05,
+            damage: s.damage * 1.6,
+            radius: s.range,
+            area: true,
+            heavy: true,
           });
       } else if (t.kind === "stormglass") {
         const lightning = t.level >= 3 && q.casts % 4 === 0;
@@ -185,7 +198,7 @@
           y: e.y,
           target: e.id,
           at: this.time + (lightning ? 0.5 : 0.3),
-          duration: lightning ? 0.95 : 0.6,
+          duration: lightning ? 0.95 : 0.95,
           damage: s.damage * (lightning ? 2 : 0.4),
           radius: lightning ? C * 1.05 : C * 0.3,
           area: lightning,
@@ -198,7 +211,7 @@
               y: e.y,
               target: e.id,
               at: this.time + 0.3 + i * 0.13,
-              duration: 0.6,
+              duration: 0.95,
               damage: s.damage * 0.4,
               radius: C * 0.3,
               area: false,
@@ -242,19 +255,23 @@
         range: s.range,
       };
       if (t.kind === "mantis")
-        this.spectacleEvent(t, {
-          type: "guillotine",
-          x: t.x,
-          y: t.y,
-          target: e.id,
-          angle: t.angle,
-          at: this.time + 0.85,
-          duration: 1.4,
-          damage: s.damage * 7,
-          radius: s.range,
-          area: true,
-          heavy: true,
-        });
+        for (let i = 0; i < 6; i++) {
+          const v = this.targets(t, s)[i % this.targets(t, s).length];
+          this.spectacleEvent(t, {
+            type: "razorbug",
+            x: v.x,
+            y: v.y,
+            angle: t.angle,
+            target: v.id,
+            at: this.time + 0.5 + i * 0.13,
+            duration: 1.5,
+            damage: s.damage * 1.6,
+            radius: C * 0.75,
+            area: true,
+            heavy: true,
+            side: i,
+          });
+        }
       t.abilityReady = this.time + api.DEF[t.kind].cooldown;
       this.emit("ability", { kind: t.kind, x: t.x, y: t.y });
       return { ok: true };
@@ -352,6 +369,10 @@
                 Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 1.05
               );
             }
+            if (e.type === "razor") {
+              const a = Math.atan2(v.y - t.y, v.x - t.x) - e.angle;
+              return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.5;
+            }
             if (e.type === "lance") {
               const dx = v.x - e.x,
                 dy = v.y - e.y,
@@ -367,8 +388,21 @@
             return (e.area || v === target) && api.dist(v, e) <= e.radius;
           });
           for (const v of victims) {
-            this.hit(v, e.damage, t.owner, e.heavy || e.type === "lance", t);
+            this.hit(
+              v,
+              e.damage *
+                (e.type === "claw" && v.mantisMarkedUntil > this.time
+                  ? 1.2
+                  : 1),
+              t.owner,
+              e.heavy || e.type === "lance",
+              t,
+            );
             if (v.dead) continue;
+            if (e.type === "razor") {
+              v.mantisMarkedUntil = this.time + 3;
+              this.slowEnemy(v, 0.8, 1);
+            }
             if (t.kind === "stormglass" && t.level >= 5)
               this.slowEnemy(v, 0.75, 1.1);
             if (e.type === "lance" && e.heavy)
@@ -470,6 +504,8 @@
           e &&
           [
             "claw",
+            "razor",
+            "razorbug",
             "hail",
             "lightning",
             "lance",
@@ -498,7 +534,7 @@
           e.radius > 0 &&
           e.until >= e.at &&
           e.at >= e.start &&
-          e.until - e.start <= 1.41,
+          e.until - e.start <= 1.61,
       )
     );
   }

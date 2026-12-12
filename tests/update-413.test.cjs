@@ -58,7 +58,7 @@ test("version 4.12 saves migrate onto one road, retain progress and apply the bo
 });
 test("enemy speed is ten percent higher and only bosses receive the large health reduction", () => {
   for (const count of [1, 2])
-    for (const mode of Object.keys(MODES))
+    for (const mode of Object.keys(MODES).filter((k) => k !== "enemy"))
       for (const difficulty of ["relaxed", "standard", "veteran"]) {
         const g = new Game({ count, mode, difficulty });
         g.wave = 10;

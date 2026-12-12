@@ -140,7 +140,7 @@
     const { dist } = api;
     Object.assign(Game.prototype, {
       hydraBreathSeconds(t) {
-        return t.level >= 4 ? 3 : 2.4;
+        return t.level >= 4 ? 4 : 3.1;
       },
       hydraRecovery(t) {
         return t.level >= 5 ? 2.6 : 3.2;
@@ -312,13 +312,17 @@
           if (current)
             h.angle = Math.atan2(current.y - origin.y, current.x - origin.x);
           const damage = (s.damage / Math.max(0.12, s.rate)) * 0.55 * dt;
+          const ax = Math.cos(h.angle),
+            ay = Math.sin(h.angle),
+            cone = Math.cos(0.24);
           for (const e of this.enemies) {
+            if (!this.visibleTo(e, s) || e.hydraHeldUntil > this.time) continue;
+            const dx = e.x - origin.x,
+              dy = e.y - origin.y,
+              d2 = dx * dx + dy * dy;
             if (
-              !this.visibleTo(e, s) ||
-              e.hydraHeldUntil > this.time ||
-              dist(origin, e) > s.range ||
-              Math.cos(Math.atan2(e.y - origin.y, e.x - origin.x) - h.angle) <
-                Math.cos(0.24)
+              d2 > s.range * s.range ||
+              dx * ax + dy * ay < Math.sqrt(d2) * cone
             )
               continue;
             this.hit(e, damage, t.owner, s.pierce, t);

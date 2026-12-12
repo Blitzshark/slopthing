@@ -33,7 +33,7 @@ function tick(g, t, time) {
 }
 const save = (g) => JSON.parse(JSON.stringify(g.serialize()));
 test("three new towers are distinct, have six tiers, join random drafts and obey detection and placement rules", () => {
-  assert.equal(TOWERS.length, 32);
+  assert.equal(TOWERS.length, 34);
   assert.deepEqual(S.ids, ["mantis", "stormglass", "rift-lantern"]);
   for (const kind of S.ids) {
     const { g, t } = fixture(kind, 1);
@@ -53,48 +53,28 @@ test("three new towers are distinct, have six tiers, join random drafts and obey
   }
   for (const k of S.ids) assert.ok(seen.has(k));
 });
-test("Mantis alternates two hits; its fourth pair has an armor-piercing cone with finite range", () => {
+test("Mantis releases prey-marking razorwind every third pair and a six-hunter swarm as its active", () => {
   const { g, t } = fixture("mantis");
-  const a = enemy(g, t),
-    b = enemy(g, t, 65, 30),
-    back = enemy(g, t, -50),
+  const e = enemy(g, t),
+    near = enemy(g, t, 65, 10),
     far = enemy(g, t, 1000);
-  g.spectacleState(t).casts = 3;
+  g.spectacleState(t).casts = 2;
   g.fire(t);
-  assert.equal(t.spectacle.events.length, 2);
-  assert.ok(t.spectacle.events.every((e) => e.heavy));
-  const hp = a.hp;
-  tick(g, t, 0.13);
-  assert.ok(a.hp < hp && b.hp < hp);
-  assert.equal(back.hp, hp);
-  assert.equal(far.hp, hp);
-  const once = a.hp;
-  tick(g, t, 0.14);
-  assert.equal(a.hp, once);
-  tick(g, t, 0.32);
-  assert.ok(a.hp < once);
-});
-test("Mantis active has a windup and can be interrupted, without masquerading as its passive", () => {
-  const { g, t } = fixture("mantis");
-  const e = enemy(g, t);
+  assert.equal(t.spectacle.events.length, 3);
+  assert.ok(t.spectacle.events.some((e) => e.type === "razor"));
+  tick(g, t, 0.46);
+  assert.ok(e.mantisMarkedUntil > g.time && near.mantisMarkedUntil > g.time);
+  assert.equal(far.hp, far.maxHp);
   t.abilityReady = 0;
   assert.equal(g.ability(0, t).ok, true);
+  assert.equal(
+    t.spectacle.events.filter((e) => e.type === "razorbug").length,
+    6,
+  );
   const hp = e.hp;
-  tick(g, t, 0.5);
-  assert.equal(e.hp, hp);
-  assert.equal(t.spectacle.events[0].type, "guillotine");
-  tick(g, t, 0.86);
+  tick(g, t, 1.7);
   assert.ok(e.hp < hp);
-  const dealt = hp - e.hp;
-  assert.ok(Math.abs(dealt - g.stats(t).damage * 7) < 1e-5);
-  t.abilityReady = 0;
-  g.time = 2;
-  g.updateSpectacle(t, DT);
-  g.ability(0, t);
-  t.stunUntil = 4;
-  tick(g, t, 3);
-  assert.equal(t.spectacle.active, null);
-  assert.ok(!t.spectacle.events.some((e) => !e.hit));
+  assert.equal(far.hp, far.maxHp);
 });
 test("Stormglass cloud glides, produces three hail impacts and a fourth-cast lightning splash", () => {
   const { g, t } = fixture("stormglass");
@@ -206,13 +186,11 @@ test("Necromancer ritual has ordered assembly stages, absorption and armor revea
   assert.ok(t.necromancer);
   assert.equal(t.soulMultiplier, 1);
 });
-test("the removed evolution banner is replaced by contextual controls inside the character view", () => {
+test("ultra equipment banners and toggles are removed entirely", () => {
   const html = fs.readFileSync(require.resolve("../public/index.html"), "utf8");
   assert.ok(!html.includes('class="evolution-shop"'));
-  assert.ok(
-    html.indexOf('id="evolution-equip"') > html.indexOf('id="tower-preview"'),
-  );
-  assert.ok(html.includes('id="equip-necro-0"'));
+  assert.ok(!html.includes('id="evolution-equip"'));
+  assert.ok(!html.includes('id="equip-necro-0"'));
 });
 test("all three towers resume deterministically at 20x on the real map, including active effects", () => {
   for (const kind of S.ids) {

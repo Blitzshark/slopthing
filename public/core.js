@@ -533,7 +533,19 @@
     typeof module !== "undefined" && module.exports
       ? require("./spectacle.js")
       : root.GridSpectacle;
-  TOWERS.push(...FINALE.definitions, ...SPECTACLE.definitions);
+  const INVASION =
+    typeof module !== "undefined" && module.exports
+      ? require("./invasion.js")
+      : root.GridInvasion;
+  const FRONTIER =
+    typeof module !== "undefined" && module.exports
+      ? require("./frontier.js")
+      : root.GridFrontier;
+  TOWERS.push(
+    ...FINALE.definitions,
+    ...SPECTACLE.definitions,
+    ...FRONTIER.definitions,
+  );
   PROGRESSION.configure(TOWERS);
   FINALE.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
@@ -777,6 +789,15 @@
     { name: "MASTERY", damage: 16, rate: 0.64, range: 1.4, cost: 7.5 },
   ];
   const MODES = {
+    enemy: {
+      name: "Enemy Command",
+      waves: 1,
+      hp: 1,
+      speed: 1,
+      income: 1,
+      spawn: 1,
+      desc: "Deploy enemies with limited reserves. Break an AI-built defense before four minutes pass. Solo or two commanders.",
+    },
     defense: {
       name: "Defense",
       waves: 30,
@@ -1274,6 +1295,8 @@
   const HIDDEN_LEVELS = {
     gargoyle: 2,
     mantis: 3,
+    gearspider: 4,
+    "geode-heart": 3,
     stormglass: 4,
     "rift-lantern": 2,
 
@@ -1318,6 +1341,8 @@
   };
   const AIR_LEVELS = {
     mantis: 5,
+    gearspider: 6,
+    "geode-heart": 4,
     cannon: 3,
     freezer: 4,
     flame: 4,
@@ -1568,6 +1593,7 @@
   };
   Object.assign(ENEMIES, ENEMY_ROSTER.definitions);
   function water(m, c, r) {
+    if (m.landCells) return !m.landCells.has(c + "," + r);
     return (
       !m.roads.has(c + "," + r) &&
       m.water.some(
@@ -1869,6 +1895,7 @@
       this.regentEquipped = [!!regents[0], !!regents[1]];
       this.release435Revision = 1;
       this.release436Revision = 1;
+      this.release438Revision = 1;
       this.evolutionScene = null;
       this.necroDomain = null;
       this.release433Revision = 1;
@@ -2008,6 +2035,7 @@
       this.nextSpawn = 0;
       this.waveSpawns = 0;
       if (this.randomized) this.initializeDraft();
+      if (this.mode === "enemy") this.initializeInvasion();
     }
     get arena() {
       if (!this.procedural && !this.themeOverride) return MAPS[this.map];
@@ -2655,6 +2683,8 @@
         s.pierce = level >= 3;
       }
       if (CURIO.ids.includes(t.kind)) s.damage *= 0.72;
+      if (t.kind === "hydra")
+        s.damage *= t.level === 1 ? 0.88 : t.level === 2 ? 0.95 : 1;
       if (t.kind === "boxer")
         s.damage = d.damage * (1 + (LEVELS[t.level].damage - 1) * 0.48);
       if (t.kind === "reaper" && t.level === 6) s.damage *= 0.65;
@@ -2760,11 +2790,17 @@
       const def = ENEMIES[kind];
       if (!def) return null;
       const factor =
-          this.difficulty === "relaxed"
-            ? 0.78
-            : this.difficulty === "veteran"
-              ? 1.28
-              : 1,
+          this.mode === "enemy"
+            ? this.difficulty === "relaxed"
+              ? 1.25
+              : this.difficulty === "veteran"
+                ? 0.8
+                : 1
+            : this.difficulty === "relaxed"
+              ? 0.78
+              : this.difficulty === "veteran"
+                ? 1.28
+                : 1,
         base = (24 + this.wave * 4) * Math.pow(1.16, this.wave - 1),
         bossHp =
           this.wave <= 5
@@ -2884,6 +2920,7 @@
           (e.doomUntil > this.time
             ? 1 + Math.min(0.6, (e.doom || 0) * 0.04)
             : 1);
+      if (!absolute && e.fearUntil > this.time) actual *= 1.25;
       if (!absolute && e.paintVulnerableUntil > this.time) actual *= 1.35;
       const absorbed = absolute ? 0 : Math.min(e.shield, actual);
       e.shield -= absorbed;
@@ -2983,8 +3020,9 @@
           (e) =>
             this.visibleTo(e, s) &&
             !(t.kind === "reaper" && e.chasmPullUntil > this.time) &&
-            dist(t, e) < s.range &&
-            (t.kind !== "mortar" || dist(t, e) > CELL * 1.5),
+            (t.x - e.x) ** 2 + (t.y - e.y) ** 2 < s.range * s.range &&
+            (t.kind !== "mortar" ||
+              (t.x - e.x) ** 2 + (t.y - e.y) ** 2 > CELL * CELL * 2.25),
         )
         .sort((a, b) =>
           t.priority === "strong"
@@ -3847,8 +3885,17 @@
       for (const e of enemies.slice(0, 16)) {
         let best = null,
           score = -Infinity;
-        const ec = Math.floor(e.x / CELL),
-          er = Math.floor(e.y / CELL);
+        const travel = 0.6 + dist(t, e) / (CELL * 4),
+          lead = position(
+            m,
+            e.lane,
+            Math.min(
+              m.paths[e.lane].total - CELL * 0.5,
+              e.progress + Math.max(0, this.enemyVelocity(e)) * (travel + 1.1),
+            ),
+          ),
+          ec = Math.floor(lead.x / CELL),
+          er = Math.floor(lead.y / CELL);
         for (let dy = -2; dy <= 2; dy++)
           for (let dx = -2; dx <= 2; dx++) {
             const c = ec + dx,
@@ -3864,12 +3911,12 @@
               highGround(m, c, r) ||
               this.towerAt(c, r) ||
               this.drilledAt(c, r) ||
-              dist(p, e) > s.range * 0.95
+              dist(p, lead) > s.range * 0.88
             )
               continue;
             const coverage = enemies.filter((q) => dist(p, q) < s.range).length;
             const value =
-              coverage * CELL - dist(p, e) * 0.35 - dist(p, t) * 0.005;
+              coverage * CELL * 0.25 - dist(p, lead) * 0.9 - dist(p, t) * 0.003;
             if (value > score) {
               best = { c, r, ...p };
               score = value;
@@ -3908,6 +3955,7 @@
         this.scarGround(t.c, t.r);
         t.drillJourney = null;
         t.drillSurfaceAt = this.time;
+        t.drillMoveAt = this.time + 5 + this.towerRandom(t) * 5;
         t.fireAt = this.time + 0.12;
       }
       if (this.phase !== "playing" || t.level < 3 || t.stunUntil > this.time)
@@ -3938,7 +3986,7 @@
         toX: site.x,
         toY: site.y,
         start: this.time,
-        arriveAt: this.time + 1.6,
+        arriveAt: this.time + 0.6 + dist(site, t) / (CELL * 4),
       };
       t.c = site.c;
       t.r = site.r;
@@ -5052,7 +5100,12 @@
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
       if (
-        ["beekeeper", ...FINALE.ids, ...SPECTACLE.ids].includes(t.kind) ||
+        [
+          "beekeeper",
+          ...FINALE.ids,
+          ...SPECTACLE.ids,
+          ...FRONTIER.ids,
+        ].includes(t.kind) ||
         t.necromancer
       )
         return this.signatureAbility(id, t);
@@ -5244,7 +5297,7 @@
               else
                 t.stunUntil = Math.max(
                   t.stunUntil,
-                  this.time + (s.form === "arc" ? 0.55 : 0.8),
+                  this.time + (s.form === "arc" ? 0.2 : 0.3),
                 );
             }
           this.emit("bossimpact", {
@@ -5289,7 +5342,7 @@
                 (e.skillRadius || CELL * (e.phase === 2 ? 4 : 3.2)) &&
               !this.protected(t)
             )
-              t.stunUntil = Math.max(t.stunUntil, this.time + 1.8);
+              t.stunUntil = Math.max(t.stunUntil, this.time + 0.65);
         } else if (e.bossType === 2 || e.bossType === 3) {
           for (let i = 0; i < (e.phase === 2 ? 4 : 2); i++)
             if (
@@ -5340,7 +5393,7 @@
         e.skillTargets = [];
       }
       if (!e.skillWarnUntil && e.skillAt <= this.time) {
-        e.skillAt = this.time + (e.phase === 2 ? 14 : 17);
+        e.skillAt = this.time + (e.phase === 2 ? 23 : 28);
         e.skillWarnUntil = this.time + 1.3;
         e.skillRadius =
           CELL *
@@ -5402,7 +5455,7 @@
             if (!this.protected(t))
               t.stunUntil = Math.max(
                 t.stunUntil,
-                this.time + (e.kind === "boss" ? 2.2 : 1.6),
+                this.time + (e.kind === "boss" ? 0.65 : 1.6),
               );
         }
         e.warnUntil = 0;
@@ -5435,7 +5488,7 @@
         e.jamAt <= this.time &&
         !(e.silencedUntil > this.time)
       ) {
-        e.jamAt = this.time + (e.kind === "boss" ? 10 : 8);
+        e.jamAt = this.time + (e.kind === "boss" ? 20 : 8);
         const nearby = this.towers
           .filter(
             (t) =>
@@ -5444,7 +5497,7 @@
               !this.protected(t),
           )
           .sort((a, b) => dist(a, e) - dist(b, e))
-          .slice(0, e.kind === "boss" ? 3 : 1);
+          .slice(0, 1);
         if (nearby.length) {
           e.jamTargets = nearby.map((t) => t.id);
           e.warnUntil = this.time + 0.8;
@@ -6073,6 +6126,7 @@
             !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
         !NECRO.validSave(d) ||
         !FINALE.validSave(d) ||
+        !INVASION.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
             d.evolutionScene.remaining < 0 ||
@@ -6116,6 +6170,7 @@
             NECRO.validTower(t) &&
             FINALE.validTower(t) &&
             SPECTACLE.validTower(t) &&
+            FRONTIER.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6567,6 +6622,7 @@
         g.release432Revision = 1;
       }
       FINALE.migrate(g, raw);
+      FINALE.migrate438(g, raw);
       if (!d.release433Revision) {
         for (const t of g.towers) {
           t.minionKills ??= 0;
@@ -6697,6 +6753,8 @@
   NECRO.install(Game, api);
   FINALE.install(Game, api);
   SPECTACLE.install(Game, api);
+  INVASION.install(Game, api);
+  FRONTIER.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -12,8 +12,8 @@
       variant: 0,
       price: 210,
       unlock: 110,
-      damage: 16,
-      rate: 0.42,
+      damage: 12,
+      rate: 0.7,
       range: 1.5,
       air: false,
       color: "#e29a82",
@@ -22,14 +22,14 @@
       passive: false,
       activeAbility: false,
       passiveLevel: 1,
-      passiveText: "PASSIVE · FLURRY EVERY 5s",
+      passiveText: "PASSIVE · FLURRY FROM LEVEL 3",
       ability: "Flurry",
       abilityLevel: 5,
       abilityWave: 8,
       cooldown: 5,
       abilityText:
-        "Every five seconds, throws a two-second storm of weaker punches. Higher levels add extra punches. No active ability.",
-      desc: "A rotating glove machine punches with extending pistons and variable damage. Every five seconds, launches a storm of detached fists. Ground-only, short range; no active ability.",
+        "From level 3, every eight seconds throws a tier-scaled flurry of weaker punches. No active ability.",
+      desc: "A rotating glove machine punches with extending pistons and variable damage. From level 3, every eight seconds launches a tier-scaled storm of detached fists. Ground-only, short range; no active ability.",
       upgrades: tier(
         [
           "Piston Frame",
@@ -40,9 +40,9 @@
           "Impact Engine",
         ],
         [
-          "Fast punches deal 9–23 damage.",
+          "Measured punches deal 6–17 damage.",
           "Reinforced cylinders and hidden detection.",
-          "Longer piston reach and quicker combinations.",
+          "Longer reach and a 10-punch flurry.",
           "Heavy gloves pierce armor.",
           "Flurries gain two more punches.",
           "A reinforced close-range glove machine. No active ability.",
@@ -328,7 +328,7 @@
         const s = this.stats(t),
           e = this.targets(t, s)[0];
         if (!e) return;
-        const flurry = t.flurryLeft > 0,
+        const flurry = t.level >= 3 && t.flurryLeft > 0,
           damage = Math.round(
             s.minDamage + this.towerRandom(t) * (s.maxDamage - s.minDamage),
           );
@@ -340,15 +340,24 @@
         t.angle = Math.atan2(e.y - t.y, e.x - t.x);
         t.boxerStrike = {
           target: e.id,
-          at: this.time + (flurry ? 0.045 : 0.085),
-          damage: damage * (flurry ? 0.22 : 1),
+          at: this.time + (flurry ? this.boxerInterval(t) : 0.12),
+          damage: damage * (flurry ? 0.18 : 1),
           flurry,
         };
         if (flurry) t.flurryLeft--;
-        t.fireAt = this.time + (flurry ? 0.045 : s.rate);
+        t.fireAt = this.time + (flurry ? this.boxerInterval(t) : s.rate);
         this.emit("shot", { x: t.x, y: t.y, kind: t.kind });
       },
+      boxerInterval(t) {
+        return [0, 0, 0, 0.12, 0.1, 0.085, 0.065][t.level] || 0.12;
+      },
       updateBoxer(t) {
+        if (t.level < 3) {
+          t.flurryLeft = 0;
+          t.flurryUntil = 0;
+          if (t.boxerStrike?.flurry) t.boxerStrike = null;
+        }
+
         if (t.stunUntil > this.time) {
           t.boxerStrike = null;
           t.flurryLeft = 0;
@@ -372,11 +381,14 @@
           }
           t.boxerStrike = null;
         }
-        t.flurryAt ??= this.time + 5;
+        if (t.level < 3) return;
+        if (t.flurryUntil <= this.time) t.flurryLeft = 0;
+        t.flurryAt ??= this.time + 8;
         if (this.time >= t.flurryAt && this.targets(t, s).length) {
-          t.flurryAt = this.time + 5;
-          t.flurryLeft = t.level >= 5 ? 52 : 44;
-          t.flurryUntil = this.time + (t.level >= 5 ? 2.34 : 1.98);
+          t.flurryAt = this.time + 8;
+          t.flurryLeft = [0, 0, 0, 10, 14, 20, 26][t.level];
+          t.flurryUntil =
+            this.time + t.flurryLeft * this.boxerInterval(t) + 0.1;
           t.flurryStarted = this.time;
           t.fireAt = Math.min(t.fireAt, this.time);
         }

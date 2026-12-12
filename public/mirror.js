@@ -10,7 +10,26 @@
       : Math.atan2(next.y - mirror.y, next.x - mirror.x) + Math.PI / 2;
   }
   function install(Game, api) {
-    const { dist } = api;
+    const { dist } = api,
+      finish = Game.prototype.finishWave;
+    Game.prototype.finishWave = function () {
+      const fades = new Map();
+      for (const t of this.towers) {
+        const b = t.mirrorBeam;
+        if (b?.visualPoints && (!b.idle || b.fadeUntil > this.time))
+          fades.set(t.id, {
+            ...b,
+            idle: true,
+            fadeAt: b.fadeAt ?? this.time,
+            fadeUntil: b.fadeUntil ?? this.time + 0.9,
+            visualPoints: b.visualPoints.map((p) => ({ ...p })),
+          });
+      }
+      const result = finish.call(this);
+      for (const t of this.towers)
+        if (fades.has(t.id)) t.mirrorAfterglow = fades.get(t.id);
+      return result;
+    };
     Object.assign(Game.prototype, {
       mirrorLeader(t) {
         if (t.mimic) return t;
@@ -152,7 +171,13 @@
         beam.target = e?.id || null;
         t.target = beam.target;
         beam.idle = !e;
+        if (!e && beam.fadeAt === undefined && beam.visualPoints) {
+          beam.fadeAt = this.time;
+          beam.fadeUntil = this.time + 0.9;
+        }
         if (e) {
+          delete beam.fadeAt;
+          delete beam.fadeUntil;
           beam.aimX = e.x;
           beam.aimY = e.y;
         }
@@ -164,6 +189,7 @@
         );
         if (nodes.some((m) => !m)) return;
         const points = [t, ...nodes, e];
+        beam.visualPoints = points.map((p) => ({ x: p.x, y: p.y }));
         t.angle = Math.atan2(points[1].y - t.y, points[1].x - t.x);
         for (let i = 0; i < nodes.length; i++) {
           const m = nodes[i];
@@ -199,6 +225,7 @@
           return;
         }
         const warmup = 0.2;
+        t.mirrorAfterglow = null;
         t.mirrorBeam = {
           nodes: route.nodes,
           target: e.id,
@@ -286,6 +313,8 @@
           }
       },
       mirrorVisualPath(t, beam) {
+        if (beam?.idle && beam.fadeUntil > this.time && beam.visualPoints)
+          return beam.visualPoints;
         if (
           !beam ||
           beam.idle ||

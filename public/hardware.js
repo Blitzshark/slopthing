@@ -486,7 +486,9 @@
     )
       return false;
     g.save();
-    if (root.GridSpectacle.ids.includes(d.id)) {
+    if (root.GridFrontier.ids.includes(d.id)) {
+      root.GridFrontierArt.tower(g, d, level, angle, time, state || {});
+    } else if (root.GridSpectacle.ids.includes(d.id)) {
       root.GridSpectacleArt.tower(g, d, level, angle, time, state || {});
     } else if (root.GridFunTowers.ids.includes(d.id)) {
       root.GridFunTowers.tower(g, d, level, angle, time, state || {});

@@ -1,6 +1,6 @@
 # Grid Defense
 
-A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **32 towers**, with a random map and seeded enemy waves and bosses.
+A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **34 towers**, with a random map and seeded enemy waves and bosses.
 
 ## Play
 
@@ -46,9 +46,24 @@ E / Enter buys the first offer; R / Right Shift buys the second. Options include
 
 ## Current roster
 
-Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster, Mirror, Gargoyle, Mantis, Stormglass and Rift Lantern.
+Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster, Mirror, Gargoyle, Mantis, Stormglass, Rift Lantern, Gearspider and Geode Heart.
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
+
+## Version 4.38 changes
+
+- **Enemy Command** is a new solo or local co-op attack mode. Inspect a randomized AI defense, start with Space, then spend finite reserves to deploy enemies. P1 uses 1–5, E to deploy, R for the next card page; P2 uses 6–0, Enter and Right Shift. WASD/arrows move the view cursor; Tab shows the map. New cards unlock every 30 seconds. Breach the AI base before four minutes pass. The AI builds, upgrades and earns a separate defense budget. Checkpoints preserve both commanders and the AI exactly.
+- All ultras are available automatically on a drafted tower. There are no equipment toggles. Reaper needs level 6 and 50 minion kills; Gargoyle needs level 6 and 50 distinct enemies affected by its own Petrifying Gaze across the whole game. Repeated pulses on one enemy do not add progress. Use G / Numpad + once requirements are met. The character preview still supports O and Y without progress requirements.
+- Petrifying Gaze applies **Fear** for four seconds: slower movement and 25% increased damage taken, without a hard stun. Bosses resist the slow. Regent claws nearby enemies and throws feathers at distant ones.
+- Boxer has slower, lower-damage basic punches. Flurry unlocks at level 3 with 10 punches, grows to 26 at mastery, and has an eight-second interval. Older saved low-tier flurries are cleared. It still costs $250.
+- Driller travel time is distance-based at four tiles per second plus burrow/surface time. It predicts a point ahead of enemies and waits another 5–10 seconds after surfacing before considering a new journey. Raised ground and void remain forbidden.
+- Hydra's level-one damage is reduced 12%, level two by 5%; higher tiers keep their damage. Breath stamina rises to 3.1 seconds, or 4 seconds from level 4. Grandmaster's base price drops from $49,500 to $17,600. Boss stuns are shorter, affect fewer towers, and happen less frequently.
+- Mirror's last visible beam fades over 0.9 seconds after losing its target. It stops dealing damage immediately; the fading artwork cannot hit anything or restart without a target.
+- Five new enemy types: **Siege Roller** builds momentum; **Wardweaver** shields nearby allies; **Storm Skimmer** banks as it flies; **Cinderling** makes a final heat rush; **Phase Wisp** alternates visible and hidden forms. Tank wheels now have rotating spokes as well as moving track pads.
+- **36 new layouts** across Skyward Isles, Sunken Causeway and Cinder Caldera join the random map pool. Sky maps use disconnected floating islands joined by narrow bridges; open sky cannot hold towers. Routes remain connected and saved layouts stay fixed.
+- **Gearspider** shoots slowing silk and weaves local path traps. Its max active creates a six-second woven capture field. **Geode Heart** launches crystal splinters, erupts after five hits and grows six shattering crystal spires with its active. Both have six visible tiers and work in randomized drafts, previews and saves.
+- Mantis releases prey-marking razorwind every third blade pair. **Emerald Swarm** replaces Guillotine with six flying clockwork hunters. Stormglass hail has faceted ice, trails, debris and impact rings; Rift Lantern has layered apertures, orbiting fragments and braided energy lances.
+- Reused glow/cloud textures and cheaper range/cone checks reduce repeated rendering and targeting work. Combat remains fixed-step, supports 20× and preserves damage timings.
 
 ## Version 4.37 changes
 
@@ -69,7 +84,7 @@ The almanac lets you inspect every tower, change preview tiers with Z/X, and tes
 
 ### Gargoyle and Obsidian Regent
 
-Gargoyle still casts stone feathers and makes periodic passive dives from level 3. Those dives remain available in both forms. At maximum level the base active is Petrifying Gaze. Equip **Obsidian Regent** in Gargoyle's character view with **M / N**, reach level 6 and **25 passive dive hits**, then press **G / Numpad +** to evolve. Regent retains its three-feather volley and faster passive dives, and gains Obsidian Verdict.
+Gargoyle still casts stone feathers and makes periodic passive dives from level 3. Those dives remain available in both forms. At maximum level the base active is Petrifying Gaze. Reach level 6 and affect **50 distinct enemies** with that tower's Petrifying Gaze, then press **G / Numpad +** to evolve; no equipment setting is required. Regent retains its three-feather volley and faster passive dives, and gains Obsidian Verdict.
 
 In the character preview, **O** switches forms, **Y** plays the stone-shell transformation, and **F** demonstrates the selected form's active. The preview needs no dive hits.
 
@@ -106,7 +121,7 @@ Eleven towers have been removed: Sandcastle, Paperwright, Paint Mixer, Pressure 
 
 ## Necromancer ultra evolution
 
-Equip Necromancer separately for each player in the almanac's evolution shop: **M for P1, N for P2**. It does not consume a random tower slot or replace Reaper's starting card. Open **Reaper's character preview**, then press **O** to switch between Reaper and Necromancer, **Y** to replay the transformation, and **F** to demonstrate the domain. The preview requires no kills.
+Necromancer becomes available automatically on any drafted Reaper once that tower reaches level 6 and 50 minion kills. It does not consume a random tower slot or replace Reaper's starting card. Open **Reaper's character preview**, then press **O** to switch between Reaper and Necromancer, **Y** to replay the transformation, and **F** to demonstrate the domain. The preview requires no kills.
 
 A placed Reaper must reach **level 6** and earn **50 of its own ordinary-enemy kills**. Bosses and minibosses do not count. Press **G (P1)** or **Numpad + (P2)**, or use its evolution button. Mimics cannot evolve. Earlier checkpoints retain evolved towers; unknown historical kills are not credited toward the new minion requirement.
 

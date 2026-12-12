@@ -666,6 +666,7 @@
     g.restore();
   }
   function floorTheme(g, m) {
+    if(["sky","tidal","volcanic"].includes(m.theme)){root.GridFrontierArt.floor(g,m);return;}
     if (!["fungal", "ruins"].includes(m.theme)) return;
     const fungal = m.theme === "fungal";
     const bg = g.createLinearGradient(0, 0, m.w, m.h);

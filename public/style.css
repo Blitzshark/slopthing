@@ -3262,23 +3262,84 @@ label:has(#owned-filter) {
   font-size: 10px;
   background: #294c55;
 }
-/* Evolution equipment lives with its tower, never above the catalog. */
-.preview-equip {
-  border-top: 1px solid #49646b;
-  padding-top: 10px;
+#enemy-command {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1060px, 95vw);
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
 }
-.preview-equip > small {
-  display: block;
-  color: #aabebc;
-  font-size: 10px;
-  line-height: 1.5;
-}
-.preview-equip button {
+.enemy-deck {
   flex: 1;
-  font-size: 9px;
-  padding: 9px 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #a1908066;
+  background: #172e3af5;
+  border-radius: 9px;
 }
-.preview-equip button[aria-pressed="true"] {
-  border-color: #b3d59c;
-  background: #35584c;
+.enemy-deck > b {
+  font-size: 10px;
+  color: #d9c8af;
+  display: block;
+  margin-bottom: 7px;
+}
+.enemy-cards {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.enemy-cards > button {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  background: #29434d;
+}
+.enemy-cards canvas {
+  display: block;
+  width: 60px;
+  max-width: 100%;
+  height: 40px;
+  margin: auto;
+}
+.enemy-cards span {
+  font-size: 9px;
+  display: block;
+}
+.enemy-cards .selected {
+  border-color: #f4ce8e;
+  background: #4b534e;
+}
+.enemy-cards .poor {
+  opacity: 0.5;
+}
+.enemy-deck > button {
+  padding: 7px;
+  font-size: 9px;
+  margin-right: 6px;
+}
+@media (max-width: 760px) {
+  #enemy-command {
+    gap: 5px;
+  }
+  .enemy-deck {
+    padding: 5px;
+  }
+  .enemy-cards span {
+    font-size: 7px;
+  }
+}
+
+.enemy-lobby .side-note > :not(#enemy-lobby-help) {
+  display: none;
+}
+#enemy-lobby-help h2 {
+  font-size: 28px;
+}
+#enemy-lobby-help p {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 18px 0;
 }

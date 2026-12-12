@@ -31,12 +31,24 @@
     v.addColorStop(1, b);
     return v;
   }
+  const glowStamps = new Map(),
+    cloudStamps = new Map();
   function glow(g, x, y, r, color) {
-    const c = g.createRadialGradient(x, y, 0, x, y, r);
-    c.addColorStop(0, color);
-    c.addColorStop(1, color.slice(0, 7) + "00");
-    g.fillStyle = c;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
+    let stamp = glowStamps.get(color);
+    if (!stamp) {
+      stamp = document.createElement("canvas");
+      stamp.width = stamp.height = 64;
+      const c = stamp.getContext("2d"),
+        v = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      v.addColorStop(0, color);
+      v.addColorStop(1, color.slice(0, 7) + "00");
+      c.fillStyle = v;
+      c.fillRect(0, 0, 64, 64);
+      if (glowStamps.size >= 48)
+        glowStamps.delete(glowStamps.keys().next().value);
+      glowStamps.set(color, stamp);
+    }
+    g.drawImage(stamp, x - r, y - r, r * 2, r * 2);
   }
   function plate(g) {
     oval(g, 0, 13, 25, 13, "#0b1e29aa");
@@ -351,42 +363,52 @@
     g.restore();
   }
   function cloud(g, x, y, size, time, storm = false) {
-    g.save();
-    g.translate(x, y);
-    g.scale(size, size);
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.4,
-        xx = Math.cos(a) * (16 + (i % 3) * 4),
-        yy = Math.sin(a) * 7;
-      oval(
-        g,
-        xx,
-        yy + Math.sin(time * 2 + i) * 1.6,
-        15 + (i % 2) * 4,
-        9 + (i % 3),
-        gradient(
-          g,
+    let stamp = cloudStamps.get(storm);
+    if (!stamp) {
+      stamp = document.createElement("canvas");
+      stamp.width = 128;
+      stamp.height = 64;
+      const c = stamp.getContext("2d");
+      c.translate(64, 32);
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4,
+          xx = Math.cos(a) * (16 + (i % 3) * 4),
+          yy = Math.sin(a) * 7;
+        oval(
+          c,
           xx,
           yy,
-          15,
-          9,
-          storm ? "#8a9db7" : "#c5dbe0",
-          storm ? "#263c58" : "#516b80",
-        ),
+          15 + (i % 2) * 4,
+          9 + (i % 3),
+          gradient(
+            c,
+            xx,
+            yy,
+            15,
+            9,
+            storm ? "#8a9db7" : "#c5dbe0",
+            storm ? "#263c58" : "#516b80",
+          ),
+        );
+      }
+      line(
+        c,
+        [
+          [-25, 5],
+          [-14, 9],
+          [1, 10],
+          [16, 8],
+          [29, 3],
+        ],
+        "#c5dfed66",
+        0.8,
       );
+      cloudStamps.set(storm, stamp);
     }
-    line(
-      g,
-      [
-        [-25, 5],
-        [-14, 9],
-        [1, 10],
-        [16, 8],
-        [29, 3],
-      ],
-      "#c5dfed66",
-      0.8,
-    );
+    g.save();
+    g.translate(x, y);
+    g.scale(size * (1 + Math.sin(time * 1.7) * 0.018), size);
+    g.drawImage(stamp, -64, -32);
     if (storm) {
       glow(g, 1, 4, 24, "#b0cafa50");
       line(
@@ -565,18 +587,146 @@
     g.save();
     g.translate(x, y);
     g.scale(Math.max(0.01, open), Math.max(0.01, open));
-    oval(g, 0, 0, r * 0.5, r, "#0b122bda");
-    for (let i = 0; i < 3; i++) {
-      g.strokeStyle = [color + "33", color + "88", "#f0e3ff"][i];
-      g.lineWidth = [7, 3, 1][i];
+    glow(g, 0, 0, r * 1.4, color + "33");
+    oval(g, 0, 0, r * 0.53, r, "#100f28ee");
+    for (let i = 0; i < 4; i++) {
+      g.strokeStyle = [color + "22", color + "55", color, "#fff3fa"][i];
+      g.lineWidth = [9, 5, 2.2, 0.75][i];
       g.beginPath();
-      g.ellipse(0, 0, r * 0.5, r, 0, time * 0.3, time * 0.3 + TAU * 0.91);
+      g.ellipse(
+        0,
+        0,
+        r * (0.5 + i * 0.012),
+        r * (1 + i * 0.014),
+        0,
+        time * 0.6 + i * 0.15,
+        time * 0.6 + i * 0.15 + TAU * 0.94,
+      );
       g.stroke();
     }
-    for (let i = 0; i < 7; i++) {
-      const a = (i * TAU) / 7 + time;
-      oval(g, Math.cos(a) * r * 0.55, Math.sin(a) * r * 1.05, 1, 1.6, color, a);
+    g.save();
+    g.beginPath();
+    g.ellipse(0, 0, r * 0.48, r * 0.95, 0, 0, TAU);
+    g.clip();
+    for (let i = 0; i < 6; i++) {
+      const a = time * (i % 2 ? -0.7 : 0.5) + i * 2.4,
+        rad = r * (0.2 + (i % 3) * 0.24);
+      g.strokeStyle = color + "55";
+      g.lineWidth = 0.65;
+      g.beginPath();
+      g.ellipse(
+        Math.cos(a) * rad * 0.1,
+        Math.sin(a) * rad * 0.2,
+        rad * 0.45,
+        rad,
+        Math.sin(a) * 0.1,
+        a,
+        a + 3.6,
+      );
+      g.stroke();
+      oval(g, Math.cos(a) * rad * 0.42, Math.sin(a) * rad, 1, 1, "#f7e7ff");
     }
+    g.restore();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * TAU) / 8 + time * 0.8;
+      g.save();
+      g.translate(Math.cos(a) * r * 0.64, Math.sin(a) * r * 1.14);
+      g.rotate(a);
+      poly(
+        g,
+        [
+          [-1, -3],
+          [2, 0],
+          [-1, 3],
+        ],
+        i % 2 ? color : "#eae2fe",
+      );
+      g.restore();
+    }
+    g.restore();
+  }
+  function hailstone(g, x, y, size, spin) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(spin);
+    poly(
+      g,
+      [
+        [0, -size],
+        [-size * 0.7, -size * 0.3],
+        [-size * 0.55, size * 0.6],
+        [size * 0.25, size],
+        [size * 0.8, 0],
+      ],
+      "#c6e8f5",
+    );
+    poly(
+      g,
+      [
+        [0, -size],
+        [0, size * 0.25],
+        [-size * 0.55, size * 0.6],
+        [-size * 0.7, -size * 0.3],
+      ],
+      "#f2fbf5",
+    );
+    poly(
+      g,
+      [
+        [0, size * 0.25],
+        [size * 0.8, 0],
+        [size * 0.25, size],
+      ],
+      "#679ebb",
+    );
+    line(
+      g,
+      [
+        [0, -size],
+        [0, size * 0.25],
+        [size * 0.25, size],
+      ],
+      "#ffffffbb",
+      0.7,
+    );
+    g.restore();
+  }
+  function hunterBug(g, x, y, a, now, size = 1) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.scale(size, size);
+    for (const side of [-1, 1]) {
+      oval(
+        g,
+        -4,
+        side * 6,
+        8,
+        3,
+        "#bfe4b966",
+        side * (0.4 + Math.sin(now * 40) * 0.25),
+      );
+      line(
+        g,
+        [
+          [-2, side * 3],
+          [6, side * 8],
+          [11, side * 3],
+        ],
+        "#b6e5ba",
+        1,
+      );
+    }
+    oval(g, 0, 0, 7, 3, "#526c5c");
+    poly(
+      g,
+      [
+        [6, -3],
+        [12, 0],
+        [6, 3],
+      ],
+      "#eff8cc",
+    );
     g.restore();
   }
   function riftLantern(g, l, a, time, t) {
@@ -887,44 +1037,100 @@
             : 1;
         g.save();
         if (e.type === "claw" || e.type === "guillotine") slash(g, t, e, now);
-        else if (e.type === "hail") {
+        else if (e.type === "razorbug") {
           if (!hit) {
-            const y = e.y - 65 * (1 - f),
-              x = e.x + Math.sin(e.id) * 12 * (1 - f);
+            const x = t.x + (e.x - t.x) * f,
+              y =
+                t.y +
+                (e.y - t.y) * f -
+                Math.sin(f * Math.PI) * (40 + e.side * 5);
             line(
               g,
               [
-                [x - 4, y - 14],
+                [x - (e.x - t.x) * 0.12, y - (e.y - t.y) * 0.12],
                 [x, y],
               ],
-              "#c4edff66",
+              "#a5dca766",
               3,
             );
-            poly(
-              g,
-              [
-                [x, y - 5],
-                [x + 4, y],
-                [x, y + 5],
-                [x - 3, y],
-              ],
-              "#e4f4f7",
-            );
+            hunterBug(g, x, y, Math.atan2(e.y - t.y, e.x - t.x), now, 1.15);
           } else {
             g.globalAlpha = fade;
             for (let i = 0; i < 4; i++) {
-              const a = (i * TAU) / 4 + e.id,
-                r = (1 - fade) * 17;
-              oval(
+              const a = (i * TAU) / 4 + e.side;
+              line(
                 g,
-                e.x + Math.cos(a) * r,
-                e.y + Math.sin(a) * r,
-                2,
-                1,
-                "#bddfe7",
+                [
+                  [e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8],
+                  [
+                    e.x + Math.cos(a) * (15 + (1 - fade) * 35),
+                    e.y + Math.sin(a) * (15 + (1 - fade) * 35),
+                  ],
+                ],
+                "#e3f8c4",
+                1.8,
+              );
+            }
+          }
+        } else if (e.type === "razor") {
+          const progress = hit ? 1 : f,
+            x = t.x + (e.x - t.x) * progress,
+            y = t.y + (e.y - t.y) * progress;
+          g.save();
+          g.translate(x, y);
+          g.rotate(e.angle);
+          g.globalAlpha = fade;
+          for (let i = 0; i < 3; i++) {
+            g.strokeStyle = i === 1 ? "#eefbd4" : "#7fc29b99";
+            g.lineWidth = i === 1 ? 2 : 5;
+            g.beginPath();
+            g.arc(-8, 0, 14 + i * 5, -1.1, 1.1);
+            g.stroke();
+          }
+          g.restore();
+        } else if (e.type === "hail") {
+          if (!hit) {
+            const x = e.x + Math.sin(e.id) * 15 * (1 - f),
+              y = e.y - 78 * (1 - f);
+            line(
+              g,
+              [
+                [x - 2, y - 17],
+                [x, y],
+              ],
+              "#b4e0f177",
+              5,
+            );
+            line(
+              g,
+              [
+                [x, y - 12],
+                [x, y],
+              ],
+              "#e5f7ffcc",
+              1.1,
+            );
+            hailstone(g, x, y, 5.5, e.id + f * 1.5);
+          } else {
+            g.globalAlpha = fade;
+            const radius = 4 + (1 - fade) * 22;
+            for (let i = 0; i < (low ? 4 : 7); i++) {
+              const a = (i * TAU) / 7 + e.id;
+              hailstone(
+                g,
+                e.x + Math.cos(a) * radius,
+                e.y +
+                  Math.sin(a) * radius * 0.55 -
+                  Math.sin(fade * Math.PI) * 7,
+                1.5 + fade * 1.8,
                 a,
               );
             }
+            g.strokeStyle = "#c4e8f066";
+            g.lineWidth = 0.9;
+            g.beginPath();
+            g.ellipse(e.x, e.y, radius, radius * 0.35, 0, 0, TAU);
+            g.stroke();
           }
         } else if (e.type === "lightning" || e.type === "storm") {
           g.globalAlpha = fade;
@@ -975,6 +1181,20 @@
             line(g, [from, to], "#ad85e74a", 13);
             line(g, [from, to], e.heavy ? "#f0b5ea" : "#c3a5fa", 4);
             line(g, [from, to], "#faf1ff", 1.2);
+            glow(g, e.x, e.y, 18, "#c6a4f177");
+            for (const winding of [-1, 1]) {
+              const points = [];
+              for (let i = 0; i <= 10; i++) {
+                const n = i / 10,
+                  offset = Math.sin(n * TAU * 1.6 - now * 16) * 5 * winding;
+                points.push([
+                  from[0] + (to[0] - from[0]) * n - side.y * offset,
+                  from[1] + (to[1] - from[1]) * n + side.x * offset,
+                ]);
+              }
+              line(g, points, "#d3a7ed99", 1.2);
+            }
+
             for (let i = 0; i < 6; i++) {
               const x = e.x + Math.cos(i * 6 + now) * 22 * (1 - fade),
                 y = e.y + Math.sin(i * 6 + now) * 22 * (1 - fade);

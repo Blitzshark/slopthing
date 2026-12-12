@@ -153,7 +153,11 @@
     const ritual = t.evolving
         ? root.GridCasting.necroPose(t.castPose || 0)
         : null,
-      raised = ritual ? ritual.seal * (1 - ritual.release) : 0;
+      raised = ritual
+        ? ritual.seal * (1 - ritual.release)
+        : t.ritesCharge
+          ? Math.sin((t.castPose || 0) * Math.PI) * 0.9
+          : 0;
     g.save();
     if (t.evolving || t.domainCharging) {
       time += (t.castPose || 0) * 9;
@@ -304,8 +308,15 @@
     );
     g.save();
     g.translate(-24, 2 - raised * 14);
+    const strike =
+        t.graveStrike && !t.evolving && !t.necromancer ? t.graveStrike : null,
+      bladeSweep = strike
+        ? Math.sin(clamp((time - strike.start) / 0.7, 0, 1) * Math.PI) *
+          (strike.step === 1 ? -0.65 : 0.65)
+        : 0;
     g.rotate(
-      -0.18 -
+      -0.18 +
+        bladeSweep -
         raised * 0.42 -
         charge * 0.7 +
         Math.max(0, 1 - (time - (t.soulSlash?.start ?? -10)) / 0.45) * 0.8,
@@ -1748,6 +1759,10 @@
     g.restore();
   }
   function castBackdrop(g, game, scene, now) {
+    if (["singularity", "last-rites"].includes(scene?.kind)) {
+      root.GridAftermathArt.castBackdrop(g, game, scene, now);
+      return;
+    }
     if (["regent", "verdict"].includes(scene?.kind)) {
       root.GridFinalArt.castBackdrop(g, game, scene, now);
       return;
@@ -1790,6 +1805,10 @@
     g.restore();
   }
   function castForeground(g, game, scene, now) {
+    if (["singularity", "last-rites"].includes(scene?.kind)) {
+      root.GridAftermathArt.castForeground(g, game, scene, now);
+      return;
+    }
     if (["regent", "verdict"].includes(scene?.kind)) {
       root.GridFinalArt.castForeground(g, game, scene, now);
       return;

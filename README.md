@@ -1,6 +1,6 @@
 # Grid Defense
 
-A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **34 towers**, with a random map and seeded enemy waves and bosses.
+A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **32 towers**, with a random map and seeded enemy waves and bosses.
 
 ## Play
 
@@ -46,9 +46,19 @@ E / Enter buys the first offer; R / Right Shift buys the second. Options include
 
 ## Current roster
 
-Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster, Mirror, Gargoyle, Mantis, Stormglass, Rift Lantern, Gearspider and Geode Heart.
+Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster, Mirror, Gargoyle, Stormglass, Rift Lantern and Geode Heart.
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
+
+## Version 4.39 changes
+
+- Mantis and Gearspider are removed from play, random drafts, previews and saved loadouts. Existing placements receive a full one-time refund. Removed AI towers in Enemy Command refund the AI bank; saved AI decks are repaired. Old Reaper hand rifts and Mantis prey marks are cleared.
+- **Grave Cleave** is Reaper's basic melee combo: two measured cuts, then a wider, stronger finishing sweep. Damage lands on the blade impact, requires close range, and never creates a projectile. A long idle gap resets the combo; disruption cancels a pending swing.
+- **Last Rites** replaces Reaper's base ability. A short in-world formation raises a carved spectral guillotine. Chains slow a nearby pack, then the blade drops once for heavy local damage. Bosses resist binding and take finite damage. The frame fades after impact, including between waves. Necromancer retains its soul slashes, domain and automatic evolution requirements.
+- **Event Horizon** now creates a black hole. A 2.1-second formation sequence briefly focuses the camera at its target and freezes combat. A dark core, photon rim, accretion disk and curved light trails surround the horizon. Ordinary enemies are suspended and drawn toward it; minibosses and bosses resist the pull. Damage pulses lead to a powerful, once-only collapse after 5.2 combat seconds. The hole cannot reach across the map, and its remaining artwork cannot damage the next wave.
+- Gravity displaces enemies smoothly without rewinding their path progress. Pulling stops on expiry and the offset eases back to the path; other capture effects retain control of their targets. Camera preferences are preserved.
+- **Wrecking Ball** alternates swing directions and its chain sags at rest, then pulls tight during the sweep. From level 3, every third successful swing releases **Groundbreaker**: local bonus damage, a brief slow, ground fissures and flying debris. Misses do not earn charges. The actual moving ball still determines contact damage; shared knockback cooldowns still prevent loops. No active ability is added.
+- New casts, gravity, combo progress and Groundbreaker state persist in checkpoints and remain deterministic at 20×. Reusable glow artwork and per-step gravity-source filtering keep the new effects bounded.
 
 ## Version 4.38 changes
 

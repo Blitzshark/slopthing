@@ -343,7 +343,10 @@
       ) &&
       Array.isArray(q.pool) &&
       q.pool.length <= 8 &&
-      q.pool.every((k) => !!root.GridDefense?.DEF[k])
+      q.pool.every(
+        (k) =>
+          !!root.GridDefense?.DEF[k] || ["mantis", "gearspider"].includes(k),
+      )
     );
   }
   root.GridInvasion = { cards, install, validSave };

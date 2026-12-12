@@ -36,7 +36,7 @@ function enemy(g, t, dx = 40, dy = 0, kind = "armored") {
 }
 const saved = (g) => JSON.parse(JSON.stringify(g.serialize()));
 test("Gargoyle remains alongside the retained tower balance changes", () => {
-  assert.equal(TOWERS.length, 34);
+  assert.equal(TOWERS.length, 32);
   assert.equal(DEF.glassblower, undefined);
   for (const k of F.ids) assert.ok(DEF[k]);
   assert.equal(DEF.boxer.price, 250);

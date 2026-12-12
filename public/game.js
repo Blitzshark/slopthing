@@ -892,7 +892,11 @@
       ? 360
       : p.tower.verdict?.until > g.time
         ? 420
-        : 260;
+        : p.kind === "wrecking-ball" ||
+            p.tower.blackHole?.until > g.time ||
+            p.tower.lastRites?.until > g.time
+          ? 360
+          : 260;
     if (previewCanvas.height !== wantedHeight)
       previewCanvas.height = wantedHeight;
     const c = previewCtx,
@@ -992,7 +996,12 @@
         p.kind === "gargoyle" ||
         p.kind === "warden" ||
         (["ranger", "magician"].includes(p.kind) && p.level >= 6),
-      scale = reinforcement ? w / g.arena.w : w / (C * 13),
+      scale =
+        p.kind === "wrecking-ball"
+          ? Math.min(w / (C * 13), h / (g.stats(p.tower).range * 2 + 70))
+          : reinforcement
+            ? w / g.arena.w
+            : w / (C * 13),
       focusX =
         p.kind === "drone"
           ? droneFocus.x
@@ -1024,7 +1033,9 @@
           ? 45
           : p.kind === "drone"
             ? droneFocus.y
-            : (h / 2 - 5) / scale,
+            : p.kind === "wrecking-ball"
+              ? p.tower.y
+              : (h / 2 - 5) / scale,
       z: scale,
     };
     const castFrame = root.GridCasting.frame(
@@ -1095,9 +1106,14 @@
     previewArt.bearTraps(g);
     root.GridNecroArt.castBackdrop(c, g, g.evolutionScene, now);
     for (const t of g.towers) previewArt.tower(t, g);
-    root.GridNecroArt.castForeground(c, g, g.evolutionScene, now);
+    const lateCast = ["singularity", "last-rites"].includes(
+      g.evolutionScene?.kind,
+    );
+    if (!lateCast)
+      root.GridNecroArt.castForeground(c, g, g.evolutionScene, now);
     for (const e of g.enemies)
       previewArt.enemy(e, g, g.frameAlpha, $("low-effects").checked);
+    if (lateCast) root.GridNecroArt.castForeground(c, g, g.evolutionScene, now);
     previewArt.sniperScopes(g);
     previewArt.melee(g, $("low-effects").checked);
     previewArt.reaping(g, $("low-effects").checked);
@@ -3838,7 +3854,11 @@
     art.bearTraps(g);
     root.GridNecroArt.castBackdrop(ctx, g, g.evolutionScene, now);
     for (const t of g.towers) if (visible(t)) art.tower(t, g);
-    root.GridNecroArt.castForeground(ctx, g, g.evolutionScene, now);
+    const lateCast = ["singularity", "last-rites"].includes(
+      g.evolutionScene?.kind,
+    );
+    if (!lateCast)
+      root.GridNecroArt.castForeground(ctx, g, g.evolutionScene, now);
     for (const e of g.enemies
       .filter((e) =>
         visible(
@@ -3851,6 +3871,8 @@
       )
       .sort((a, b) => a.y - b.y))
       art.enemy(e, g, alpha, $("low-effects").checked);
+    if (lateCast)
+      root.GridNecroArt.castForeground(ctx, g, g.evolutionScene, now);
     art.sniperScopes(g);
     art.melee(g, $("low-effects").checked);
     art.reaping(g, $("low-effects").checked);

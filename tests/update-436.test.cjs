@@ -28,7 +28,7 @@ function enemy(g, t, dx = 60, dy = 0, kind = "armored") {
 }
 const save = (g) => JSON.parse(JSON.stringify(g.serialize()));
 test("both removed classes leave the pool and their placements refund exactly once for shared and separate wallets", () => {
-  assert.equal(TOWERS.length, 34);
+  assert.equal(TOWERS.length, 32);
   assert.equal(DEF.dreamcatcher, undefined);
   assert.equal(DEF.ferrofluid, undefined);
   for (const shared of [true, false]) {

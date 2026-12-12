@@ -62,59 +62,42 @@ test("max Reaper heals exactly once for its own kills, never for allied kills, a
   g.hit(enemy(g), 1e9, 0, true, t);
   assert.equal(g.baseHp, 50);
 });
-test("Grave Rift deals a moderate initial reap, then undead hands drag normal ground enemies under while elites resist", () => {
+test("Last Rites has a frozen formation and a separate heavy blade impact, with no old hand rift", () => {
   const { p, g, t } = fixture("reaper", 6),
     normal = enemy(g),
-    hidden = enemy(g, "stalker"),
-    air = enemy(g, "air"),
-    boss = enemy(g, "boss"),
-    mini = enemy(g, "bulwark"),
-    outside = enemy(g, "crawler", 14 * CELL);
+    outside = enemy(g, "crawler", 14 * CELL),
+    boss = enemy(g, "boss");
   boss.burrowUntil = 0;
   boss.air = false;
   assert.equal(p.useAbility().ok, true);
-  assert.equal(normal.dead, false);
-  g.time = 1.16;
+  assert.equal(g.evolutionScene.kind, "last-rites");
+  const hp = normal.hp;
+  g.advance(1);
+  assert.equal(normal.hp, hp);
+  g.finishEvolution();
+  g.time = t.lastRites.dropAt - 0.05;
   g.updateReaper(t);
-  assert.equal(g.chasms.length, 1);
-  assert.ok(normal.hp < normal.maxHp && !normal.dead);
-  const c = g.chasms[0];
-  g.time = c.openAt + 0.01;
-  g.updateChasms(DT);
-  assert.ok(c.grabs.length > 0);
-  assert.ok(normal.chasmPullUntil > g.time);
-  for (let i = 0; i < 200; i++) {
-    g.time += DT;
-    g.updateChasms(DT);
-  }
-  assert.ok(normal.dead && hidden.dead);
-  assert.equal(air.hp, air.maxHp);
+  assert.equal(normal.hp, hp);
+  g.time += 0.06;
+  g.updateReaper(t);
+  assert.ok(normal.hp < hp);
   assert.equal(outside.hp, outside.maxHp);
-  assert.ok(!boss.dead && boss.hp < boss.maxHp);
-  assert.ok(!mini.dead && mini.hp < mini.maxHp);
-  assert.equal(g.baseHp, 62);
+  assert.equal(g.chasms.length, 0);
+  assert.ok(!boss.dead);
 });
-test("Reaper windup, rift site, remaining cooldown and terrain survive saves; old saves need no terrain field", () => {
+test("Last Rites formation and remaining cooldown survive saves", () => {
   const { p, g, t } = fixture("reaper", 6);
   enemy(g);
   assert.equal(p.useAbility().ok, true);
   g.scarGround(1, 1);
-  const data = JSON.parse(JSON.stringify(g.serialize()));
-  const r = Game.restore(data);
+  const data = JSON.parse(JSON.stringify(g.serialize())),
+    r = Game.restore(data);
   assert.ok(r);
-  assert.deepEqual(r.towers[0].reapSite, t.reapSite);
-  assert.equal(r.towers[0].reapCutAt, t.reapCutAt);
+  assert.equal(r.evolutionScene.kind, "last-rites");
+  assert.deepEqual(r.towers[0].ritesCharge, t.ritesCharge);
+  r.finishEvolution();
+  assert.ok(r.towers[0].lastRites);
   assert.deepEqual(r.drilledGround, g.drilledGround);
-  r.time = 2;
-  r.updateReaper(r.towers[0]);
-  assert.equal(r.chasms.length, 1);
-  r.time = r.chasms[0].openAt + 0.01;
-  r.updateChasms(DT);
-  for (let i = 0; i < 150; i++) {
-    r.time += DT;
-    r.updateChasms(DT);
-  }
-  assert.equal(r.baseHp, 61);
   delete data.data.drilledGround;
   assert.deepEqual(Game.restore(data).drilledGround, []);
 });

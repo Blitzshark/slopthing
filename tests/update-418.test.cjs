@@ -283,7 +283,7 @@ test("Mirror visits every connected mirror and returns from a distant tail to re
   assert.equal(g.stats({ kind: "mirror", level: 1 }).damage, 16);
   assert.equal(g.stats({ kind: "mirror", level: 2 }).damage, 10);
 });
-test("Boxer barrage lasts about two seconds with lower per-punch damage, and Reaper hands persist through their fade", () => {
+test("Boxer barrage lasts about two seconds with lower per-punch damage, and Last Rites persists through its fade", () => {
   const p = new TowerPreview("boxer");
   p.setLevel(6);
   const g = p.game,
@@ -302,19 +302,17 @@ test("Boxer barrage lasts about two seconds with lower per-punch damage, and Rea
   r.game.enemies = [];
   const normal = foe(r.game);
   assert.ok(r.useAbility().ok);
-  r.game.time = 1.16;
+  r.game.finishEvolution();
+  r.game.time = r.tower.lastRites.dropAt + 0.01;
   r.game.updateReaper(r.tower);
-  const c = r.game.chasms[0];
-  r.game.time = c.openAt + 0.01;
-  r.game.updateChasms(DT);
-  const hand = c.grabs[0];
-  assert.ok(hand);
-  r.game.time = hand.end + 0.7;
-  r.game.updateChasms(DT);
-  assert.ok(c.grabs.includes(hand));
-  r.game.time = hand.end + 1.2;
-  r.game.updateChasms(DT);
-  assert.ok(!c.grabs.includes(hand));
+  assert.ok(r.tower.lastRites.dropped);
+  const rites = r.tower.lastRites;
+  r.game.time = rites.until - 0.01;
+  r.game.updateReaper(r.tower);
+  assert.equal(r.tower.lastRites, rites);
+  r.game.time = rites.until + 0.01;
+  r.game.updateReaper(r.tower);
+  assert.equal(r.tower.lastRites, null);
 });
 
 test("branched mirror placements form a unique chain and never double-count damage", () => {

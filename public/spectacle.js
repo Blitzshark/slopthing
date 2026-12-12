@@ -44,36 +44,6 @@
   });
   const definitions = [
     make(
-      "mantis",
-      "Mantis",
-      650,
-      27,
-      1.45,
-      2.45,
-      false,
-      "#a7db9c",
-      "rare",
-      "Emerald Swarm",
-      38,
-      [
-        "Hatchling",
-        "Honed Forearms",
-        "Predator Optics",
-        "Serrated Edge",
-        "Wing Servos",
-        "Emerald Executioner",
-      ],
-      [
-        "Paired close-range blade strikes.",
-        "Heavier blade edges increase damage.",
-        "Every third pair releases piercing razorwind that marks prey for stronger blade hits.",
-        "Razorwind cuts through a narrow cone and marks targets for three seconds.",
-        "Wing servos let the blades intercept flying enemies.",
-        "Emerald Swarm: releases six clockwork hunters that arc toward nearby enemies and burst into cutting wings.",
-      ],
-      "An articulated mechanical mantis. Two scythe forearms alternate their cuts; every third attack releases prey-marking razorwind from level 3.",
-    ),
-    make(
       "stormglass",
       "Stormglass",
       1500,

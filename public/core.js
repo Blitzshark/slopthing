@@ -546,8 +546,13 @@
     ...SPECTACLE.definitions,
     ...FRONTIER.definitions,
   );
+  const AFTERMATH =
+    typeof module !== "undefined" && module.exports
+      ? require("./aftermath.js")
+      : root.GridAftermath;
   PROGRESSION.configure(TOWERS);
   FINALE.configure(TOWERS);
+  AFTERMATH.configure(TOWERS);
   // Placement prices rise independently of the existing upgrade price ladder.
   for (const d of TOWERS) {
     d.upgradePrice = d.price;
@@ -562,6 +567,8 @@
         ...Object.fromEntries(PROGRESSION.removed.map((k) => [k, "scout"])),
         glassblower: "scout",
         dreamcatcher: "scout",
+        mantis: "scout",
+        gearspider: "scout",
         ferrofluid: "scout",
         "harpoon-winch": "scout",
         "storm-umbrella": "tesla",
@@ -1294,8 +1301,6 @@
     STARTERS = ["scout", "cannon", "freezer", "tesla", "farm"];
   const HIDDEN_LEVELS = {
     gargoyle: 2,
-    mantis: 3,
-    gearspider: 4,
     "geode-heart": 3,
     stormglass: 4,
     "rift-lantern": 2,
@@ -1340,8 +1345,6 @@
     driller: 3,
   };
   const AIR_LEVELS = {
-    mantis: 5,
-    gearspider: 6,
     "geode-heart": 4,
     cannon: 3,
     freezer: 4,
@@ -1896,6 +1899,7 @@
       this.release435Revision = 1;
       this.release436Revision = 1;
       this.release438Revision = 1;
+      this.release439Revision = 1;
       this.evolutionScene = null;
       this.necroDomain = null;
       this.release433Revision = 1;
@@ -6071,6 +6075,8 @@
                           ...PROGRESSION.removed,
                           "glassblower",
                           "dreamcatcher",
+                          "mantis",
+                          "gearspider",
                           "ferrofluid",
                           "gatling",
                           "firework-stand",
@@ -6090,6 +6096,8 @@
                           ...PROGRESSION.removed,
                           "glassblower",
                           "dreamcatcher",
+                          "mantis",
+                          "gearspider",
                           "ferrofluid",
                           "gatling",
                           "firework-stand",
@@ -6126,6 +6134,7 @@
             !d.evolutionEquipped.every((v) => typeof v === "boolean"))) ||
         !NECRO.validSave(d) ||
         !FINALE.validSave(d) ||
+        !AFTERMATH.validSave(d) ||
         !INVASION.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
@@ -6171,6 +6180,7 @@
             FINALE.validTower(t) &&
             SPECTACLE.validTower(t) &&
             FRONTIER.validTower(t) &&
+            AFTERMATH.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
                 t.mirrorBeam.nodes.length <= 23 &&
@@ -6623,6 +6633,7 @@
       }
       FINALE.migrate(g, raw);
       FINALE.migrate438(g, raw);
+      AFTERMATH.migrate(g, raw);
       if (!d.release433Revision) {
         for (const t of g.towers) {
           t.minionKills ??= 0;
@@ -6755,6 +6766,7 @@
   SPECTACLE.install(Game, api);
   INVASION.install(Game, api);
   FRONTIER.install(Game, api);
+  AFTERMATH.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

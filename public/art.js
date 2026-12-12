@@ -1645,7 +1645,13 @@
           }
           return;
         }
-        if (t.evolving || t.domainCharging || t.verdictCharging) {
+        if (
+          t.evolving ||
+          t.domainCharging ||
+          t.verdictCharging ||
+          t.ritesCharge ||
+          t.holeCharge
+        ) {
           icon(g, t.x, t.y, t.kind, 43, t.level, t.angle, game.time, 0, t);
           return;
         }
@@ -1699,27 +1705,30 @@
         let cached = towerFrames.get(t);
         if (!cached) {
           const canvas = document.createElement("canvas");
-          const extent = t.mimic
-            ? 128
-            : root.GridFunTowers.ids.includes(t.kind) ||
-                root.GridOddworks.ids.includes(t.kind) ||
-                root.GridCollection.ids.includes(t.kind) ||
-                root.GridRelics.ids.includes(t.kind) ||
-                root.GridWorkshop.ids.includes(t.kind)
+          const extent =
+            t.kind === "reaper"
               ? 160
-              : [
-                    "cannon",
-                    "reaper",
-                    ...root.GridFinale.ids,
-                    ...root.GridSpectacle.ids,
-                    ...root.GridFrontier.ids,
-                    "boxer",
-                    "hydra",
-                    ...root.GridWorkshop.ids,
-                    ...root.GridCurios.ids,
-                  ].includes(t.kind)
+              : t.mimic
                 ? 128
-                : 80;
+                : root.GridFunTowers.ids.includes(t.kind) ||
+                    root.GridOddworks.ids.includes(t.kind) ||
+                    root.GridCollection.ids.includes(t.kind) ||
+                    root.GridRelics.ids.includes(t.kind) ||
+                    root.GridWorkshop.ids.includes(t.kind)
+                  ? 160
+                  : [
+                        "cannon",
+                        "reaper",
+                        ...root.GridFinale.ids,
+                        ...root.GridSpectacle.ids,
+                        ...root.GridFrontier.ids,
+                        "boxer",
+                        "hydra",
+                        ...root.GridWorkshop.ids,
+                        ...root.GridCurios.ids,
+                      ].includes(t.kind)
+                    ? 128
+                    : 80;
           canvas.width = extent;
           canvas.height = extent;
           cached = { canvas, key: null };
@@ -1960,6 +1969,12 @@
               : Math.max(0.06, 1 - ((f - 0.76) / 0.24) * 0.94);
           g.scale(shrink, shrink);
         }
+        if (e.gravityActive && e.kind !== "boss" && !e.miniboss) {
+          g.save();
+          g.rotate(e.gravityAngle || 0);
+          g.scale(1.15, 0.86);
+          g.rotate(-(e.gravityAngle || 0));
+        }
         if (e.kind === "boss") {
           if (e.burrowUntil > t) g.globalAlpha = 0.3;
           root.GridEnemyArt.boss(g, e, heading, aim, t, low);
@@ -2049,6 +2064,7 @@
           g.restore();
         }
         g.save();
+        if (e.gravityActive && e.kind !== "boss" && !e.miniboss) g.restore();
         g.rotate(heading);
         if (e.hidden) {
           g.strokeStyle = "#baa5f0";
@@ -2251,7 +2267,7 @@
       }
       function melee(game, low = false) {
         for (const t of game.towers) {
-          if (t.kind === "reaper") {
+          if (t.kind === "reaper" && !t.graveStrike && !t.necromancer) {
             const age = game.time - (t.swingStartAt ?? -10);
             if (age >= 0 && age < 0.42) {
               const f = age / 0.42,
@@ -3608,6 +3624,7 @@
           root.GridFinalArt.draw(g, game, low);
           root.GridSpectacleArt.draw(g, game, low);
           root.GridFrontierArt.draw(g, game, low);
+          root.GridAftermathArt.draw(g, game, low);
           root.GridFunTowers.draw(g, game, low);
           root.GridReworkArt.draw(g, game, low);
           root.GridCollectionArt.draw(g, game, low);

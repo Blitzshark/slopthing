@@ -40,32 +40,6 @@
     });
   const definitions = [
     make(
-      "gearspider",
-      "Gearspider",
-      850,
-      23,
-      1.4,
-      3.3,
-      "#bcc8a0",
-      [
-        "Clockwork Brood",
-        "Silk Canister",
-        "Road Weaver",
-        "Eight Eyes",
-        "Anchor Legs",
-        "Silk Cathedral",
-      ],
-      [
-        "An articulated spider fires slowing silk bolts.",
-        "Stronger silk and longer reach.",
-        "Weaves up to three traps on nearby road tiles. Each trap catches one enemy.",
-        "Optics detect hidden enemies.",
-        "Faster silk weaving and tougher capture threads.",
-        "Silk Cathedral: casts a large woven field near the target, repeatedly binding and damaging enemies inside for six seconds.",
-      ],
-      "Silk Cathedral",
-    ),
-    make(
       "geode-heart",
       "Geode Heart",
       1750,

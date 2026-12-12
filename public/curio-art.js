@@ -322,6 +322,8 @@
         disk(g, 21, 6, 3, "#b3cbb8");
       }
     } else if (d.id === "wrecking-ball") {
+      const kick = Math.max(0, 1 - (time - (state.wreckKickAt ?? -10)) / 0.25);
+      if (kick) g.translate(Math.sin(time * 60) * kick * 0.9, 0);
       for (const side of [-1, 1]) {
         box(g, -25, side * 17 - 6, 50, 12, "#263b44", 5);
         for (let i = 0; i < 6; i++)
@@ -431,30 +433,45 @@
       x: t.x + Math.cos(a) * 22 + Math.sin(a) * 6,
       y: t.y + Math.sin(a) * 22 - Math.cos(a) * 6,
     };
-    line(
-      g,
-      [
-        [anchor.x, anchor.y],
-        [p.x, p.y],
-      ],
-      "#152d37",
-      4,
+    const sag = p.striking ? 1.3 : 7 + Math.sin(time * 1.6) * 1.3,
+      length = Math.hypot(p.x - anchor.x, p.y - anchor.y),
+      n = Math.max(1, Math.ceil(length / (low ? 10 : 7)));
+    g.strokeStyle = "#142b36";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(anchor.x, anchor.y);
+    g.quadraticCurveTo(
+      (anchor.x + p.x) / 2,
+      (anchor.y + p.y) / 2 + sag * 2,
+      p.x,
+      p.y,
     );
-    const length = Math.hypot(p.x - anchor.x, p.y - anchor.y),
-      n = Math.max(1, Math.ceil(length / 7));
+    g.stroke();
     for (let i = 0; i <= n; i++) {
       const f = i / n,
         x = anchor.x + (p.x - anchor.x) * f,
-        y = anchor.y + (p.y - anchor.y) * f;
+        y = anchor.y + (p.y - anchor.y) * f + 4 * f * (1 - f) * sag;
       g.save();
       g.translate(x, y);
-      g.rotate(Math.atan2(p.y - anchor.y, p.x - anchor.x));
+      g.rotate(
+        Math.atan2(p.y - anchor.y + 4 * (1 - 2 * f) * sag, p.x - anchor.x),
+      );
       g.strokeStyle = i % 2 ? "#c4c6b3" : "#7b9390";
       g.lineWidth = 1.1;
       g.beginPath();
       g.ellipse(0, 0, 3, i % 2 ? 1 : 2, 0, 0, TAU);
       g.stroke();
       g.restore();
+    }
+    if (t.level >= 3) {
+      for (let i = 0; i < 3; i++)
+        disk(
+          g,
+          anchor.x - 9 + i * 7,
+          anchor.y - 8,
+          1.7,
+          i < (t.wreckHits || 0) % 3 ? "#e7bf7c" : "#3c5257",
+        );
     }
     if (t.swing?.settle && p.striking && !low) {
       const s = t.swing;
@@ -467,8 +484,9 @@
         t.x,
         t.y,
         s.reach,
-        Math.max(s.angle - s.arc / 2, p.angle - 0.22),
+        p.angle - (s.direction || 1) * 0.23,
         p.angle,
+        s.direction === -1,
       );
       g.stroke();
       g.restore();

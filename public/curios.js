@@ -193,7 +193,7 @@
     const f = clamp((time - s.start) / (s.end - s.start), 0, 1);
     const v = s.settle ? clamp((f - 0.18) / 0.6, 0, 1) : f;
     const ease = v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2,
-      angle = s.angle + (ease - 0.5) * s.arc;
+      angle = s.angle + (ease - 0.5) * s.arc * (s.direction || 1);
     const arc = {
       x: t.x + Math.cos(angle) * s.reach,
       y: t.y + Math.sin(angle) * s.reach,

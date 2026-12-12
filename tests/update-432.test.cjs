@@ -32,8 +32,8 @@ function enemy(g, kind = "armored", progress = C * 5) {
   e.jamAt = e.attackAt = e.skillAt = 1e9;
   return e;
 }
-test("eleven removals leave 34 towers and refund all removed placements only once without changing drafts into invalid cards", () => {
-  assert.equal(TOWERS.length, 34);
+test("eleven removals leave 32 towers and refund all removed placements only once without changing drafts into invalid cards", () => {
+  assert.equal(TOWERS.length, 32);
   assert.equal(P.removed.length, 11);
   for (const kind of P.removed) assert.equal(DEF[kind], undefined);
   for (const shared of [true, false]) {

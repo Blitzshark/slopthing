@@ -212,16 +212,15 @@ test("new aircraft/weapon states save exactly, and old Echo Forge defenses migra
   save.data.towers[0].droneMissions[0].homeAt = "bad";
   assert.equal(Game.restore(save), null);
 });
-test("Reaper has a charged windup before the rift opens and remains compatible with saved casts", () => {
+test("Reaper's guillotine separates formation from the blade drop", () => {
   const { g, t } = fixture("reaper"),
     e = foe(g);
   assert.ok(g.ability(0, t).ok);
-  g.time = 1;
-  g.updateReaper(t);
+  assert.equal(g.evolutionScene.kind, "last-rites");
   assert.equal(e.hp, e.maxHp);
-  assert.equal(g.chasms.length, 0);
-  g.time = 1.16;
+  g.finishEvolution();
+  g.time = t.lastRites.dropAt + 0.01;
   g.updateReaper(t);
   assert.ok(e.hp < e.maxHp);
-  assert.equal(g.chasms.length, 1);
+  assert.equal(g.chasms.length, 0);
 });

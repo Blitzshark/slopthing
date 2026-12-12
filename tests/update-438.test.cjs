@@ -316,7 +316,7 @@ test("Enemy Command correctly wins on a breached base and loses when reserves an
   assert.equal(h.phase, "over");
 });
 test("two new towers have distinct six-stage mechanics and bounded, restorable active effects", () => {
-  assert.equal(TOWERS.length, 34);
+  assert.equal(TOWERS.length, 32);
   for (const kind of F.ids) {
     const { g, t, p } = setup(kind);
     g.procedural = false;

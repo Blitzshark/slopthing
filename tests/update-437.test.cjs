@@ -33,8 +33,8 @@ function tick(g, t, time) {
 }
 const save = (g) => JSON.parse(JSON.stringify(g.serialize()));
 test("three new towers are distinct, have six tiers, join random drafts and obey detection and placement rules", () => {
-  assert.equal(TOWERS.length, 34);
-  assert.deepEqual(S.ids, ["mantis", "stormglass", "rift-lantern"]);
+  assert.equal(TOWERS.length, 32);
+  assert.deepEqual(S.ids, ["stormglass", "rift-lantern"]);
   for (const kind of S.ids) {
     const { g, t } = fixture(kind, 1);
     assert.equal(DEF[kind].upgrades.length, 6);
@@ -53,28 +53,9 @@ test("three new towers are distinct, have six tiers, join random drafts and obey
   }
   for (const k of S.ids) assert.ok(seen.has(k));
 });
-test("Mantis releases prey-marking razorwind every third pair and a six-hunter swarm as its active", () => {
-  const { g, t } = fixture("mantis");
-  const e = enemy(g, t),
-    near = enemy(g, t, 65, 10),
-    far = enemy(g, t, 1000);
-  g.spectacleState(t).casts = 2;
-  g.fire(t);
-  assert.equal(t.spectacle.events.length, 3);
-  assert.ok(t.spectacle.events.some((e) => e.type === "razor"));
-  tick(g, t, 0.46);
-  assert.ok(e.mantisMarkedUntil > g.time && near.mantisMarkedUntil > g.time);
-  assert.equal(far.hp, far.maxHp);
-  t.abilityReady = 0;
-  assert.equal(g.ability(0, t).ok, true);
-  assert.equal(
-    t.spectacle.events.filter((e) => e.type === "razorbug").length,
-    6,
-  );
-  const hp = e.hp;
-  tick(g, t, 1.7);
-  assert.ok(e.hp < hp);
-  assert.equal(far.hp, far.maxHp);
+test("Mantis and Gearspider are removed from the playable pool", () => {
+  assert.equal(DEF.mantis, undefined);
+  assert.equal(DEF.gearspider, undefined);
 });
 test("Stormglass cloud glides, produces three hail impacts and a fourth-cast lightning splash", () => {
   const { g, t } = fixture("stormglass");
@@ -115,8 +96,8 @@ test("Rift lances travel through a transverse exit, pierce aligned enemies, expo
   assert.equal(far.hp, hp);
   assert.ok(e.exposedUntil > g.time);
 });
-test("Cloudburst and Event Horizon have bounded areas, repeated hits and once-only final collapse", () => {
-  for (const kind of ["stormglass", "rift-lantern"]) {
+test("Cloudburst has a bounded area and repeated hits", () => {
+  for (const kind of ["stormglass"]) {
     const { g, t } = fixture(kind);
     const a = enemy(g, t, 70),
       far = enemy(g, t, 1500);
@@ -142,13 +123,17 @@ test("new attacks and active abilities survive checkpoints, reject malformed sta
     g.fire(t);
     t.abilityReady = 0;
     g.ability(0, t);
+    if (g.evolutionScene) g.finishEvolution();
     const s = save(g),
       r = Game.restore(s);
     assert.ok(r);
     assert.deepEqual(r.towers[0].spectacle, t.spectacle);
     for (const bad of [
       (s) => s.data.towers[0].spectacle.events.push({}),
-      (s) => (s.data.towers[0].spectacle.active.until = 1e9),
+      (s) => {
+        if (s.data.towers[0].blackHole) s.data.towers[0].blackHole.until = 1e9;
+        else s.data.towers[0].spectacle.active.until = 1e9;
+      },
       (s) => (s.data.towers[0].spectacle.cloudX = Infinity),
     ]) {
       const b = save(g);
@@ -230,6 +215,7 @@ test("all three towers resume deterministically at 20x on the real map, includin
       e.attackAt = e.skillAt = e.jamAt = 1e9;
     }
     assert.equal(g.ability(0, t).ok, true);
+    if (g.evolutionScene) g.finishEvolution();
     g.advance(DT);
     const r = Game.restore(save(g));
     assert.ok(r);
@@ -262,7 +248,11 @@ test("hidden and flying enemies require detection for each new basic and active 
     g.time = 4;
     t.abilityReady = 0;
     assert.equal(g.ability(0, t).ok, true);
-    tick(g, t, 5);
+    if (g.evolutionScene) {
+      g.finishEvolution();
+      g.time = t.blackHole.start + 0.7;
+      g.updateBlackHole(t);
+    } else tick(g, t, 5);
     assert.ok(hidden.hp < hiddenBefore && air.hp < airBefore);
   }
 });

@@ -533,23 +533,19 @@
     typeof module !== "undefined" && module.exports
       ? require("./spectacle.js")
       : root.GridSpectacle;
-  const INVASION =
-    typeof module !== "undefined" && module.exports
-      ? require("./invasion.js")
-      : root.GridInvasion;
-  const FRONTIER =
-    typeof module !== "undefined" && module.exports
-      ? require("./frontier.js")
-      : root.GridFrontier;
-  TOWERS.push(
-    ...FINALE.definitions,
-    ...SPECTACLE.definitions,
-    ...FRONTIER.definitions,
-  );
+  TOWERS.push(...FINALE.definitions, ...SPECTACLE.definitions);
   const AFTERMATH =
     typeof module !== "undefined" && module.exports
       ? require("./aftermath.js")
       : root.GridAftermath;
+  const CAMPAIGN =
+    typeof module !== "undefined" && module.exports
+      ? require("./campaign.js")
+      : root.GridCampaign;
+  const ORDNANCE =
+    typeof module !== "undefined" && module.exports
+      ? require("./ordnance.js")
+      : root.GridOrdnance;
   PROGRESSION.configure(TOWERS);
   FINALE.configure(TOWERS);
   AFTERMATH.configure(TOWERS);
@@ -569,6 +565,7 @@
         dreamcatcher: "scout",
         mantis: "scout",
         gearspider: "scout",
+        "geode-heart": "scout",
         ferrofluid: "scout",
         "harpoon-winch": "scout",
         "storm-umbrella": "tesla",
@@ -796,14 +793,14 @@
     { name: "MASTERY", damage: 16, rate: 0.64, range: 1.4, cost: 7.5 },
   ];
   const MODES = {
-    enemy: {
-      name: "Enemy Command",
-      waves: 1,
+    campaign: {
+      name: "Campaign",
+      waves: 10,
       hp: 1,
       speed: 1,
-      income: 1,
+      income: 1.15,
       spawn: 1,
-      desc: "Deploy enemies with limited reserves. Break an AI-built defense before four minutes pass. Solo or two commanders.",
+      desc: "Four linked missions. Escort the evacuation, recover the relay and shut down the source. Animated story scenes; solo or local co-op.",
     },
     defense: {
       name: "Defense",
@@ -1890,6 +1887,7 @@
       evolutions = [false, false],
       regents = [false, false],
       mode = "defense",
+      campaignMission = 0,
       layoutId = null,
       speed = 1,
     } = {}) {
@@ -1900,6 +1898,7 @@
       this.release436Revision = 1;
       this.release438Revision = 1;
       this.release439Revision = 1;
+      this.release440Revision = 1;
       this.evolutionScene = null;
       this.necroDomain = null;
       this.release433Revision = 1;
@@ -1950,6 +1949,14 @@
       this.seed = seed >>> 0;
       this.procedural = !!procedural;
       this.mode = MODES[mode] ? mode : "defense";
+      this.campaign =
+        this.mode === "campaign" ? CAMPAIGN.create(campaignMission) : null;
+      if (this.campaign) {
+        const m = CAMPAIGN.missions[this.campaign.mission];
+        this.map = m.map;
+        this.layoutId = m.layout;
+        this.procedural = true;
+      }
       this.runId =
         this.seed +
         "-" +
@@ -1974,6 +1981,15 @@
         nextSawAt: 0,
       };
       this.baseSaws = [];
+      this.baseOrdnance = [];
+      this.baseBattery = {
+        mortar: 0,
+        arcrail: 0,
+        flamegate: 0,
+        mortarOwner: 0,
+        arcrailOwner: 0,
+        flamegateOwner: 0,
+      };
       this.cash = this.count * 500;
       this.players = Array.from({ length: this.count }, (_, id) => {
         const m = this.arena,
@@ -2039,7 +2055,6 @@
       this.nextSpawn = 0;
       this.waveSpawns = 0;
       if (this.randomized) this.initializeDraft();
-      if (this.mode === "enemy") this.initializeInvasion();
     }
     get arena() {
       if (!this.procedural && !this.themeOverride) return MAPS[this.map];
@@ -2059,7 +2074,12 @@
       this._accumulator = 0;
     }
     advance(realSeconds, beforeStep = () => {}) {
-      if (["won", "over"].includes(this.phase) || this.evolutionScene) return 0;
+      if (
+        ["won", "over"].includes(this.phase) ||
+        this.evolutionScene ||
+        this.campaign?.scene
+      )
+        return 0;
       const maxSteps = Math.max(18, this.speed * 6);
       this._accumulator = Math.min(
         maxSteps * DT,
@@ -2071,7 +2091,7 @@
         this.step(DT);
         this._accumulator = Math.max(0, this._accumulator - DT);
         steps++;
-        if (["won", "over"].includes(this.phase)) {
+        if (["won", "over"].includes(this.phase) || this.campaign?.scene) {
           this._accumulator = 0;
           break;
         }
@@ -5104,12 +5124,7 @@
       if (t.kind === "cathedral-bell") return this.beginGrandPeal(t);
       if (t.kind === "rail-marshal") return this.beginRailTunnel(id, t);
       if (
-        [
-          "beekeeper",
-          ...FINALE.ids,
-          ...SPECTACLE.ids,
-          ...FRONTIER.ids,
-        ].includes(t.kind) ||
+        ["beekeeper", ...FINALE.ids, ...SPECTACLE.ids].includes(t.kind) ||
         t.necromancer
       )
         return this.signatureAbility(id, t);
@@ -6077,6 +6092,7 @@
                           "dreamcatcher",
                           "mantis",
                           "gearspider",
+                          "geode-heart",
                           "ferrofluid",
                           "gatling",
                           "firework-stand",
@@ -6098,6 +6114,7 @@
                           "dreamcatcher",
                           "mantis",
                           "gearspider",
+                          "geode-heart",
                           "ferrofluid",
                           "gatling",
                           "firework-stand",
@@ -6127,7 +6144,9 @@
         : raw;
       if (
         !d ||
-        d.mode === "campaign" ||
+        d.mode === "enemy" ||
+        !CAMPAIGN.validSave(d) ||
+        !ORDNANCE.validSave(d) ||
         (d.evolutionEquipped !== undefined &&
           (!Array.isArray(d.evolutionEquipped) ||
             d.evolutionEquipped.length !== 2 ||
@@ -6135,7 +6154,6 @@
         !NECRO.validSave(d) ||
         !FINALE.validSave(d) ||
         !AFTERMATH.validSave(d) ||
-        !INVASION.validSave(d) ||
         (d.evolutionScene &&
           (!Number.isFinite(d.evolutionScene.remaining) ||
             d.evolutionScene.remaining < 0 ||
@@ -6179,7 +6197,6 @@
             NECRO.validTower(t) &&
             FINALE.validTower(t) &&
             SPECTACLE.validTower(t) &&
-            FRONTIER.validTower(t) &&
             AFTERMATH.validTower(t) &&
             (!t.mirrorBeam ||
               (Array.isArray(t.mirrorBeam.nodes) &&
@@ -6301,6 +6318,7 @@
         seed: d.seed,
         procedural: d.procedural,
         mode: d.mode,
+        campaignMission: d.campaign?.mission || 0,
         layoutId: d.layoutId,
         speed: d.speed,
       });
@@ -6634,6 +6652,7 @@
       FINALE.migrate(g, raw);
       FINALE.migrate438(g, raw);
       AFTERMATH.migrate(g, raw);
+      ORDNANCE.migrate(g, raw);
       if (!d.release433Revision) {
         for (const t of g.towers) {
           t.minionKills ??= 0;
@@ -6764,9 +6783,9 @@
   NECRO.install(Game, api);
   FINALE.install(Game, api);
   SPECTACLE.install(Game, api);
-  INVASION.install(Game, api);
-  FRONTIER.install(Game, api);
   AFTERMATH.install(Game, api);
+  ORDNANCE.install(Game, api);
+  CAMPAIGN.install(Game, api);
 
   root.GridDefense = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

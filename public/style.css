@@ -3262,84 +3262,125 @@ label:has(#owned-filter) {
   font-size: 10px;
   background: #294c55;
 }
-#enemy-command {
-  position: absolute;
-  bottom: 58px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(1060px, 95vw);
+/* Campaign navigation and in-world story controls. */
+#campaign-select {
+  margin: 14px 0 20px;
+  border: 1px solid #6c8c8577;
+  border-radius: 10px;
+  background: #0d252caa;
+  padding: 14px;
+}
+#campaign-select header {
   display: flex;
-  gap: 12px;
-  pointer-events: auto;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
 }
-.enemy-deck {
-  flex: 1;
-  min-width: 0;
-  padding: 10px;
-  border: 1px solid #a1908066;
-  background: #172e3af5;
-  border-radius: 9px;
-}
-.enemy-deck > b {
+#campaign-progress {
   font-size: 10px;
-  color: #d9c8af;
-  display: block;
-  margin-bottom: 7px;
+  color: #a1bcb4;
 }
-.enemy-cards {
+#campaign-missions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+#campaign-missions button {
+  padding: 11px;
+  text-align: left;
+  border: 1px solid #65807666;
+  border-radius: 6px;
+  background: #203d43;
+  color: #e4e9d5;
   display: flex;
+  flex-direction: column;
   gap: 5px;
-  margin-bottom: 7px;
 }
-.enemy-cards > button {
-  flex: 1;
-  min-width: 0;
-  padding: 4px;
-  background: #29434d;
+#campaign-missions button.selected {
+  border-color: #c0d497;
+  box-shadow: inset 3px 0 #c0d497;
+  background: #2b4c4d;
 }
-.enemy-cards canvas {
-  display: block;
-  width: 60px;
-  max-width: 100%;
-  height: 40px;
-  margin: auto;
+#campaign-missions button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
-.enemy-cards span {
+#campaign-missions small {
   font-size: 9px;
-  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #b8cbc3;
 }
-.enemy-cards .selected {
-  border-color: #f4ce8e;
-  background: #4b534e;
+#campaign-missions b {
+  font-size: 14px;
 }
-.enemy-cards .poor {
-  opacity: 0.5;
-}
-.enemy-deck > button {
-  padding: 7px;
+#campaign-missions span {
   font-size: 9px;
-  margin-right: 6px;
+  color: #b7cf9b;
+  letter-spacing: 0.08em;
 }
-@media (max-width: 760px) {
-  #enemy-command {
+#campaign-objective {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #b8cbc4;
+  margin: 12px 0 0;
+}
+#story-controls {
+  position: fixed;
+  left: 22px;
+  right: 22px;
+  top: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #cedace;
+  font-size: 11px;
+}
+#story-controls span {
+  margin-right: auto;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#story-controls button {
+  border: 1px solid #738c8766;
+  border-radius: 4px;
+  background: #10262bd9;
+  color: #d7e1d2;
+  padding: 7px 10px;
+  font-size: 10px;
+}
+#story-controls button:disabled {
+  opacity: 0.4;
+}
+body.story-active #hud,
+body.story-active #result {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 650px) {
+  #story-controls {
+    left: 10px;
+    right: 10px;
+    top: 9px;
     gap: 5px;
   }
-  .enemy-deck {
-    padding: 5px;
+  #story-controls span {
+    font-size: 9px;
   }
-  .enemy-cards span {
-    font-size: 7px;
+  #story-controls button {
+    font-size: 8px;
+    padding: 6px;
+  }
+  #campaign-missions b {
+    font-size: 12px;
   }
 }
 
-.enemy-lobby .side-note > :not(#enemy-lobby-help) {
+#menu {
+  align-items: safe center;
+}
+#menu.campaign-lobby .random-expedition {
   display: none;
-}
-#enemy-lobby-help h2 {
-  font-size: 28px;
-}
-#enemy-lobby-help p {
-  font-size: 12px;
-  line-height: 1.7;
-  margin: 18px 0;
 }

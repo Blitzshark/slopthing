@@ -41,7 +41,7 @@ function foe(g, t, dx = 60, dy = 0, kind = "armored") {
   return e;
 }
 test("Mantis and Gearspider leave all new drafts; old placements refund once and their loadouts normalize", () => {
-  assert.equal(TOWERS.length, 32);
+  assert.equal(TOWERS.length, 31);
   assert.equal(DEF.mantis, undefined);
   assert.equal(DEF.gearspider, undefined);
   for (const shared of [true, false]) {
@@ -91,22 +91,11 @@ test("Mantis and Gearspider leave all new drafts; old placements refund once and
     );
   }
 });
-test("old Enemy Command defenses refund removed AI towers into the AI bank and repair the AI deck", () => {
-  const g = new Game({ mode: "enemy", count: 1, seed: 439 }),
-    s = snapshot(g);
-  delete s.data.release439Revision;
-  const t = s.data.towers[0];
-  t.kind = "mantis";
-  t.spent = 800;
-  s.data.invasion.pool[2] = "gearspider";
-  const bank = s.data.invasion.bank,
-    money = g.cash;
-  const r = Game.restore(s);
-  assert.ok(r);
-  assert.equal(r.invasion.bank, bank + 800);
-  assert.equal(r.cash, money);
-  assert.ok(r.invasion.pool.every((k) => DEF[k]));
-  assert.equal(Game.restore(snapshot(r)).invasion.bank, r.invasion.bank);
+test("retired Enemy Command saves cannot revive the removed mode", () => {
+  const s = snapshot(new Game({ count: 1 }));
+  s.data.mode = "enemy";
+  s.data.invasion = { bank: 500 };
+  assert.equal(Game.restore(s), null);
 });
 test("Grave Cleave is an impact-timed three-swing combo; the finisher hits a wider cone with strictly finite melee reach", () => {
   const { g, t } = setup("reaper"),

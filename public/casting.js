@@ -11,14 +11,21 @@
   // A temporary view transform. Saved zoom and cursor positions are never changed.
   function frame(scene, t, view, base) {
     if (!scene || !t || scene.towerId !== t.id) return { ...base };
-    const focus =
+    let focus =
       scene.kind === "singularity"
         ? t.holeCharge || t.blackHole || t
         : scene.kind === "last-rites"
           ? t.ritesCharge || t.lastRites || t
           : t;
-    const f = progress(scene),
-      weight = smooth(f / 0.19) * (1 - smooth((f - 0.78) / 0.22));
+    const f = progress(scene);
+    if (scene.kind === "singularity") {
+      const pan = smooth((f - 0.08) / 0.35);
+      focus = {
+        x: t.x + (focus.x - t.x) * pan,
+        y: t.y + (focus.y - t.y) * pan,
+      };
+    }
+    const weight = smooth(f / 0.19) * (1 - smooth((f - 0.78) / 0.22));
     const target = Math.max(
       base.z,
       Math.min(

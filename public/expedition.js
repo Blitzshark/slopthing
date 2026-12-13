@@ -32,6 +32,31 @@
       note: "Adds 35 maximum base health and restores 20 health.",
     },
   };
+  const offered = [
+    "saw",
+    "mortar",
+    "arcrail",
+    "flamegate",
+    "medbay",
+    "salvage",
+  ];
+  Object.assign(upgrades, {
+    mortar: {
+      name: "Siege Mortar",
+      cost: 800,
+      note: "Base fires an arcing shell at the lead ground enemy every 18s. 280 area damage; ground targets only.",
+    },
+    arcrail: {
+      name: "Rail Battery",
+      cost: 950,
+      note: "Piercing rail shot from the base every 13s. 210 damage in a straight line, up to 9 tiles; hits aircraft.",
+    },
+    flamegate: {
+      name: "Flame Gate",
+      cost: 700,
+      note: "When enemies approach the last 6 road tiles, ignites a patch for 3 seconds. 95 damage every 0.3s; 22s recharge.",
+    },
+  });
   function rng(seed) {
     let x = seed >>> 0;
     return () => {
@@ -106,7 +131,7 @@
         const random = rng(
             this.seed ^ 64187 ^ Math.imul(Math.floor(this.wave / 5), 73519),
           ),
-          choices = Object.keys(upgrades).filter((k) => !this.baseUpgrades[k]);
+          choices = offered.filter((k) => !this.baseUpgrades[k]);
         this.baseOffers = [];
         while (choices.length && this.baseOffers.length < 2) {
           const at = Math.floor(random() * choices.length);
@@ -139,6 +164,19 @@
             reason: "Need $" + Math.ceil(d.cost - this.balance(id)) + " more.",
           };
         this.baseUpgrades[kind] = true;
+        if (["mortar", "arcrail", "flamegate"].includes(kind)) {
+          if (!this.baseBattery)
+            this.baseBattery = {
+              mortar: 0,
+              arcrail: 0,
+              flamegate: 0,
+              mortarOwner: 0,
+              arcrailOwner: 0,
+              flamegateOwner: 0,
+            };
+          this.baseBattery[kind + "Owner"] = id;
+          this.baseBattery[kind] = this.elapsed + 2;
+        }
         if (kind === "armor") {
           this.baseMax += 20;
           this.baseHp += 20;
@@ -156,7 +194,7 @@
       },
     });
   }
-  const api = { upgrades, draft, rng, install };
+  const api = { upgrades, offered, draft, rng, install };
   root.GridExpedition = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

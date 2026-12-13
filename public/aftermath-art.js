@@ -68,6 +68,58 @@
     g.stroke();
     g.restore();
   }
+  function gravityField(g, x, y, r, time, strength, low) {
+    g.save();
+    g.translate(x, y);
+    g.globalAlpha *= strength;
+    const shade = g.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 3.8);
+    shade.addColorStop(0, "#02040b00");
+    shade.addColorStop(0.35, "#04071688");
+    shade.addColorStop(1, "#04071600");
+    oval(g, 0, 0, r * 3.8, r * 3.3, shade);
+    // Nearby light bends toward the well, tracing a warped spatial grid.
+    if (!low)
+      for (let side = -3; side <= 3; side++)
+        for (const vertical of [false, true]) {
+          const offset = side * r * 0.47;
+          g.strokeStyle = "#afbbd322";
+          g.lineWidth = 0.65;
+          g.beginPath();
+          for (let i = 0; i <= 16; i++) {
+            const u = (i / 8 - 1) * r * 2.5,
+              d = Math.hypot(u, offset),
+              bend = 1 - 0.53 * Math.exp((-d * d) / (r * r * 2.7));
+            const x = vertical ? offset * bend : u,
+              y = vertical ? u : offset * bend;
+            i ? g.lineTo(x, y) : g.moveTo(x, y);
+          }
+          g.stroke();
+        }
+    for (let i = 0; i < (low ? 8 : 24); i++) {
+      const f = (time * 0.19 + i * 0.127) % 1,
+        a = i * 2.399 + f * 1.1,
+        rr = r * (2.8 - f * 1.6),
+        x = Math.cos(a) * rr,
+        y = Math.sin(a) * rr * 0.49;
+      g.save();
+      g.translate(x, y);
+      g.rotate(a + time * 0.3);
+      g.globalAlpha *= Math.sin(f * Math.PI) * 0.65;
+      poly(
+        g,
+        [
+          [-3, -1],
+          [-1, -4],
+          [4, -2],
+          [3, 3],
+          [-2, 3],
+        ],
+        i % 3 ? "#8c919a" : "#dec8ac",
+      );
+      g.restore();
+    }
+    g.restore();
+  }
   function blackHole(g, x, y, r, time, form = 1, collapse = 0, low = false) {
     g.save();
     g.translate(x, y);
@@ -76,6 +128,22 @@
     const scale = smooth(form) * (1 - smooth(collapse / 0.42)),
       radius = Math.max(0.05, r * scale);
     glow(g, 0, 0, r * 2.4, "#cb926b2a");
+    if (!low && scale > 0.05) {
+      // A split, Doppler-shifted halo gives the disk depth around its black silhouette.
+      g.save();
+      g.rotate(-0.19);
+      g.strokeStyle = "#96baff44";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.ellipse(0, 0, radius * 1.92, radius * 0.48, 0, Math.PI, TAU);
+      g.stroke();
+      g.strokeStyle = "#ffaf6e66";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(0, 0, radius * 1.92, radius * 0.48, 0, 0, Math.PI);
+      g.stroke();
+      g.restore();
+    }
     // Lensed starlight curves around the event horizon, with the back of the disk occluded by the sphere.
     for (let i = 0; i < (low ? 8 : 18); i++) {
       const a = i * 2.399 + time * (0.35 + (i % 3) * 0.15),
@@ -160,6 +228,34 @@
     }
     if (collapse > 0) {
       const f = clamp(collapse / 0.9);
+      g.strokeStyle = "#e6dbcc66";
+      g.lineWidth = 1 + 4 * (1 - f);
+      g.beginPath();
+      g.ellipse(0, 0, r * (0.4 + f * 3.1), r * (0.12 + f * 0.8), -0.19, 0, TAU);
+      g.stroke();
+      if (!low) {
+        g.save();
+        g.globalAlpha *= Math.exp(-collapse * 12);
+        line(
+          g,
+          [
+            [-r * 3.5, 0],
+            [r * 3.5, 0],
+          ],
+          "#fff6df",
+          2,
+        );
+        line(
+          g,
+          [
+            [0, -r * 1.8],
+            [0, r * 1.8],
+          ],
+          "#e6ecff",
+          1,
+        );
+        g.restore();
+      }
       g.globalAlpha *= 1 - f;
       const shock = r * (0.2 + f * 3.4);
       glow(g, 0, 0, r * (1 - f) + 6, "#ffe7c688");
@@ -478,7 +574,16 @@
     for (const t of game.towers) {
       if (t.blackHole?.until > now) {
         const q = t.blackHole;
-        const f = smooth((now - q.start) / 0.65);
+        const f = 1;
+        gravityField(
+          g,
+          q.x,
+          q.y,
+          42,
+          now,
+          q.collapsed ? clamp(1 - (now - q.collapseAt) / 0.8) : 0.8,
+          low,
+        );
         blackHole(
           g,
           q.x,
@@ -521,8 +626,31 @@
     const p = root.GridCasting.progress(scene),
       q = t.holeCharge || t.ritesCharge;
     if (!q) return;
-    if (scene.kind === "singularity") glow(g, q.x, q.y, 100, "#cb926b2a");
-    else {
+    if (scene.kind === "singularity") {
+      const f = smooth((p - 0.1) / 0.6),
+        low = !!game._lowEffects;
+      gravityField(g, q.x, q.y, 42, now / 1000, f, low);
+      glow(g, t.x, t.y, 75, "#a4c9ee44");
+      g.save();
+      g.globalAlpha = Math.sin(p * Math.PI) * 0.6;
+      for (let i = 0; i < (low ? 2 : 5); i++) {
+        const h = (p * 2 + i * 0.2) % 1,
+          x = t.x + (q.x - t.x) * h,
+          y = t.y + (q.y - t.y) * h - Math.sin(h * Math.PI) * (14 + i * 7);
+        line(
+          g,
+          [
+            [t.x, t.y],
+            [x, y],
+            [q.x, q.y],
+          ],
+          i % 2 ? "#d7c7b688" : "#acd0ee66",
+          0.8,
+        );
+        oval(g, x, y, 2, 2, "#fff2d7");
+      }
+      g.restore();
+    } else {
       const f = smooth(p / 0.82);
       guillotine(g, q.x, q.y, now / 1000, f, 0, 1);
       for (const e of game.enemies
@@ -556,10 +684,35 @@
         );
       return;
     }
-    blackHole(g, q.x, q.y, 42, now / 1000, smooth((p - 0.05) / 0.78), 0, false);
+    blackHole(
+      g,
+      q.x,
+      q.y,
+      42,
+      now / 1000,
+      smooth((p - 0.18) / 0.62),
+      0,
+      !!game._lowEffects,
+    );
+    if (p > 0.6) {
+      g.save();
+      g.globalAlpha = Math.sin(clamp((p - 0.6) / 0.4) * Math.PI) * 0.45;
+      line(
+        g,
+        [
+          [q.x - 140, q.y],
+          [q.x - 55, q.y],
+          [q.x + 55, q.y],
+          [q.x + 140, q.y],
+        ],
+        "#e8d9c355",
+        0.8,
+      );
+      g.restore();
+    }
     g.save();
     g.globalAlpha = Math.sin(p * Math.PI) * 0.6;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < (game._lowEffects ? 5 : 12); i++) {
       const a = (i * TAU) / 12 + now * 0.0002,
         r = 80 * (1 - p) + 25;
       line(

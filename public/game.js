@@ -83,6 +83,7 @@
     return p;
   }
   delete prefs.campaign;
+  prefs.campaignClear = root.GridCampaign.progress(prefs.campaignClear);
   prefs.profiles = [profile(prefs.profiles?.[0]), profile(prefs.profiles?.[1])];
   prefs.claimed =
     prefs.claimed && typeof prefs.claimed === "object" ? prefs.claimed : {};
@@ -91,6 +92,10 @@
   let count = prefs.count === 1 ? 1 : 2,
     splitScreen = !!prefs.splitScreen,
     gameMode = MODES[prefs.gameMode] ? prefs.gameMode : "defense",
+    campaignMission =
+      root.GridCampaign.missions.find(
+        (m) => !prefs.campaignClear.includes(m.id),
+      )?.id ?? 3,
     abilityKey = "",
     game = null,
     inGame = false,
@@ -258,10 +263,10 @@
     c.restore();
   }
   function menuState() {
-    $("menu").classList.toggle("enemy-lobby", gameMode === "enemy");
-    $("enemy-lobby-help").hidden = gameMode !== "enemy";
+    $("menu").classList.toggle("campaign-lobby", gameMode === "campaign");
     $("play").firstChild.textContent =
-      gameMode === "enemy" ? "START ASSAULT " : "START DEFENSE ";
+      gameMode === "campaign" ? "START MISSION " : "START DEFENSE ";
+    campaignMenu();
     const allUnlocked = prefs.profiles.every((p) =>
       TOWERS.every((d) => p.unlocked.includes(d.id)),
     );
@@ -362,6 +367,9 @@
             ? prefs.speed
             : 1,
         mode: gameMode,
+        ...(gameMode === "campaign"
+          ? root.GridCampaign.options(campaignMission, Date.now() >>> 0)
+          : {}),
         shared: $("shared-cash").checked,
         difficulty: $("difficulty").value,
         auto: $("auto-waves").checked,
@@ -370,6 +378,8 @@
         regents: prefs.profiles.map((p) => !!p.regent),
         loadouts: prefs.profiles.map((p) => p.loadout),
       });
+    gameMode = game.mode;
+    if (game.campaign) campaignMission = game.campaign.mission;
     inGame = true;
     paused = false;
     baseMenus = [false, false];
@@ -409,15 +419,60 @@
     $("inspector-p2").hidden = game.count === 1;
     $("hud").classList.toggle("two-player", game.count === 2);
     $("auto-waves").checked = game.auto;
-    for (const id of ["hotbars", "ability-rails"])
-      $(id).hidden = game.mode === "enemy";
-    $("enemy-command").hidden = game.mode !== "enemy";
+    for (const id of ["hotbars", "ability-rails"]) $(id).hidden = false;
     buildHotbars();
     savePrefs();
     saveRun();
     sound("click");
     ui();
   }
+  function campaignMenu() {
+    const c = root.GridCampaign,
+      cleared = prefs.campaignClear;
+    $("campaign-select").hidden = gameMode !== "campaign";
+    if (gameMode !== "campaign") return;
+    $("campaign-progress").textContent = cleared.length + " / 4 COMPLETE";
+    $("campaign-missions").replaceChildren(
+      ...c.missions.map((m) => {
+        const b = document.createElement("button"),
+          locked = m.id > 0 && !cleared.includes(m.id - 1);
+        b.disabled = locked;
+        b.className = m.id === campaignMission ? "selected" : "";
+        const n = document.createElement("small"),
+          t = document.createElement("b"),
+          state = document.createElement("span");
+        n.textContent = "0" + (m.id + 1) + " · " + m.place;
+        t.textContent = m.name;
+        state.textContent = locked
+          ? "LOCKED"
+          : cleared.includes(m.id)
+            ? "COMPLETE · REPLAY"
+            : m.waves + " WAVES";
+        b.append(n, t, state);
+        b.onclick = () => {
+          campaignMission = m.id;
+          menuState();
+        };
+        return b;
+      }),
+    );
+    $("campaign-objective").textContent =
+      c.missions[campaignMission].objective + "  ← / → choose mission.";
+  }
+  $("campaign-next").onclick = () => {
+    if (!game?.campaign?.completed) return;
+    campaignMission = Math.min(3, game.campaign.mission + 1);
+    gameMode = "campaign";
+    start();
+  };
+  $("story-skip").onclick = () => {
+    if (!paused && !suspended && game?.skipStory()) {
+      clearInput();
+      saveRun();
+      ui();
+    }
+  };
+  $("story-pause").onclick = () => pause();
   $("play").onclick = () => start();
   $("continue").onclick = () => {
     const saved = readRun();
@@ -427,7 +482,13 @@
       menuState();
     }
   };
-  $("again").onclick = () => start();
+  $("again").onclick = () => {
+    if (game?.campaign) {
+      gameMode = "campaign";
+      campaignMission = game.campaign.mission;
+    }
+    start();
+  };
   function menu() {
     saveRun();
     inGame = false;
@@ -460,7 +521,7 @@
   function pause() {
     if (
       !inGame ||
-      ["won", "over"].includes(game.phase) ||
+      (["won", "over"].includes(game.phase) && !game.campaign?.scene) ||
       !$("settings").hidden
     )
       return;
@@ -888,6 +949,7 @@
   function drawPreview(dt, now) {
     const p = towerPreview,
       g = p.game;
+    g._lowEffects = $("low-effects").checked;
     const wantedHeight = g.evolutionScene
       ? 360
       : p.tower.verdict?.until > g.time
@@ -1678,17 +1740,10 @@
       !game ||
       paused ||
       suspended ||
+      game.campaign?.scene ||
       !["build", "playing"].includes(game.phase)
     )
       return;
-    if (game.mode === "enemy") {
-      if (name === "place") resultAction(game.deployEnemy(id));
-      else if (name === "upgrade") {
-        game.cycleEnemyCards(id);
-        enemyCommandUI();
-      }
-      return;
-    }
     active = id;
     const p = game.players[id];
     if (!p) return;
@@ -2074,6 +2129,41 @@
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey && e.code !== "ControlRight") || e.metaKey || e.altKey)
       return;
+    if (inGame && game?.campaign?.scene) {
+      e.preventDefault();
+      if (e.code === "Escape" && !e.repeat) pause();
+      else if (
+        !paused &&
+        !suspended &&
+        ["Space", "Enter"].includes(e.code) &&
+        !e.repeat &&
+        game.skipStory()
+      ) {
+        clearInput();
+        saveRun();
+        ui();
+      }
+      return;
+    }
+    if (
+      !inGame &&
+      !$("menu").hidden &&
+      gameMode === "campaign" &&
+      ["ArrowLeft", "ArrowRight"].includes(e.code) &&
+      !document.activeElement?.matches("input,select")
+    ) {
+      e.preventDefault();
+      const next = clamp(
+        campaignMission + (e.code === "ArrowLeft" ? -1 : 1),
+        0,
+        3,
+      );
+      if (next === 0 || prefs.campaignClear.includes(next - 1)) {
+        campaignMission = next;
+        menuState();
+      }
+      return;
+    }
     if (
       (inGame && game?.evolutionScene) ||
       (!$("armory").hidden && towerPreview.game.evolutionScene)
@@ -2206,7 +2296,6 @@
       ["over", "won"].includes(game.phase)
     )
       return;
-    if (game.mode === "enemy" && enemyCommandKey(e)) return;
     for (let id = 0; id < game.count; id++) {
       if (!abilityMenus[id]) continue;
       const up = id ? "ArrowUp" : "KeyW",
@@ -2467,10 +2556,6 @@
     { passive: false },
   );
   function buildHotbars() {
-    if (game.mode === "enemy") {
-      $("hotbars").replaceChildren();
-      return;
-    }
     const root = $("hotbars");
     root.classList.toggle("solo", game.count === 1);
     root.replaceChildren();
@@ -2955,6 +3040,21 @@
   }
   function ui() {
     if (!game || !inGame) return;
+    if (game.campaign?.completed) {
+      const next = root.GridCampaign.progress(
+        prefs.campaignClear,
+        game.campaign.mission,
+      );
+      if (next.join() !== prefs.campaignClear.join()) {
+        prefs.campaignClear = next;
+        savePrefs();
+      }
+    }
+    if (game.campaign?.scene) {
+      $("hud").hidden = true;
+      $("result").hidden = true;
+      return;
+    }
     const signature = game.players.map((p) => p.loadout.join(",")).join("|");
     if (signature !== draftSignature) {
       draftSignature = signature;
@@ -3000,7 +3100,9 @@
           game.phase === "won" ? "BASE SECURED" : "DEFENSE ENDED";
         $("result-title").textContent =
           game.phase === "won"
-            ? "All " + MODES[game.mode].waves + " waves held."
+            ? game.campaign
+              ? game.campaignMission().name + " complete."
+              : "All " + MODES[game.mode].waves + " waves held."
             : "Base overrun.";
         $("result-wave").textContent = String(game.wave).padStart(2, "0");
         $("result-kills").textContent = game.kills;
@@ -3027,7 +3129,12 @@
             return row;
           }),
         );
-        $("endless").hidden = game.phase !== "won";
+        $("endless").hidden = game.phase !== "won" || !!game.campaign;
+        $("campaign-next").hidden =
+          game.phase !== "won" || !game.campaign || game.campaign.mission >= 3;
+        $("again").firstChild.textContent = game.campaign
+          ? "REPLAY MISSION "
+          : "NEW DEFENSE ";
         if (game.phase === "over")
           try {
             root.GridSafeStorage.clear(localStorage, SAVE);
@@ -3037,11 +3144,6 @@
       }
       if (game.phase === "build") saveRun();
     }
-    if (game.mode === "enemy") {
-      enemyCommandUI();
-      return;
-    }
-    $("enemy-command").hidden = true;
     $("auto-wave-toggle").hidden = false;
     for (const p of game.players) {
       const pre = "p" + (p.id + 1);
@@ -3056,13 +3158,19 @@
         game.towers.filter((t) => t.owner === p.id).length + " / 18 TOWERS";
     }
     $("map-label").textContent =
-      game.arena.name + " · " + MODES[game.mode].name.toUpperCase();
+      game.arena.name +
+      " · " +
+      (game.campaign
+        ? game.campaignMission().name.toUpperCase()
+        : MODES[game.mode].name.toUpperCase());
     $("wave-label").textContent =
       game.phase === "build"
         ? game.wave
           ? "WAVE " + (game.wave + 1) + " PREP"
           : "PREPARATION"
-        : "WAVE " + String(game.wave).padStart(2, "0");
+        : "WAVE " +
+          String(game.wave).padStart(2, "0") +
+          (game.campaign ? " / " + game.waveLimit() : "");
     $("base-hp").textContent = Math.ceil(game.baseHp) + " / " + game.baseMax;
     $("base-fill").style.width = (game.baseHp / game.baseMax) * 100 + "%";
     $("base-fill").style.background =
@@ -3083,7 +3191,9 @@
     $("start-wave").firstChild.textContent =
       "START WAVE " + (game.wave + 1) + " ";
     $("start-wave").disabled = !game.canStart();
-    const preview = wavePlan(game.wave + 1, game.count, game.seed, game.mode),
+    const preview = game.campaign
+        ? game.campaignWavePlan(game.wave + 1)
+        : wavePlan(game.wave + 1, game.count, game.seed, game.mode),
       intel = root.GridDefense.waveIntel(preview),
       attackers = game.towers.filter(
         (t) => !DEF[t.kind].passive && game.stats(t).damage > 0,
@@ -3192,201 +3302,6 @@
       "O · AUTO WAVES " + (game.auto ? "ON" : "OFF");
     $("auto-wave-toggle").setAttribute("aria-pressed", String(game.auto));
     $("away").hidden = !suspended || !inGame;
-  }
-  function enemyCommandKey(e) {
-    const q = game.invasion;
-    for (let id = 0; id < game.count; id++) {
-      const digits = id
-          ? ["Digit6", "Digit7", "Digit8", "Digit9", "Digit0"]
-          : ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"],
-        slot = digits.indexOf(e.code);
-      if (slot >= 0) {
-        e.preventDefault();
-        if (!e.repeat) q.slots[id] = slot;
-        enemyCommandUI();
-        return true;
-      }
-      if (e.code === (id ? "Enter" : "KeyE")) {
-        e.preventDefault();
-        if (!e.repeat) resultAction(game.deployEnemy(id));
-        enemyCommandUI();
-        return true;
-      }
-      if (e.code === (id ? "ShiftRight" : "KeyR")) {
-        e.preventDefault();
-        if (!e.repeat) game.cycleEnemyCards(id);
-        enemyCommandUI();
-        return true;
-      }
-      if (e.code === (id ? "ControlRight" : "KeyQ")) {
-        e.preventDefault();
-        if (!e.repeat)
-          q.lanes[id] = (q.lanes[id] + 1) % game.arena.paths.length;
-        enemyCommandUI();
-        return true;
-      }
-    }
-    if (
-      [
-        "KeyB",
-        "KeyN",
-        "KeyG",
-        "NumpadAdd",
-        "KeyJ",
-        "NumpadSubtract",
-        "KeyF",
-        "Slash",
-        "KeyO",
-        "KeyC",
-      ].includes(e.code)
-    ) {
-      e.preventDefault();
-      return true;
-    }
-    return false;
-  }
-  function enemyCommandUI() {
-    const q = game.invasion;
-    $("enemy-command").hidden = false;
-    for (const id of [
-      "hotbars",
-      "inspector",
-      "inspector-p2",
-      "base-inspector",
-      "base-inspector-p2",
-      "ability-rails",
-      "draft-controls",
-      "auto-wave-toggle",
-      "boss-panel",
-    ])
-      $(id).hidden = true;
-    $("map-label").textContent = game.arena.name + " · ENEMY COMMAND";
-    $("wave-label").textContent =
-      game.phase === "build" ? "PLAN THE ASSAULT" : "DEFENSE TIER " + q.tier;
-    $("base-hp").textContent =
-      Math.max(0, Math.ceil(game.baseHp)) + " / " + game.baseMax + " · AI BASE";
-    $("base-fill").style.width =
-      Math.max(0, (game.baseHp / game.baseMax) * 100) + "%";
-    $("wave-remaining").textContent =
-      game.phase === "build"
-        ? "INSPECT THE DEFENSE · SPACE TO START"
-        : game.enemies.length +
-          " DEPLOYED · " +
-          Math.max(0, Math.ceil(240 - (game.time - q.started))) +
-          "s REMAIN";
-    $("clock").textContent = clock(game.elapsed);
-    $("wave-progress-fill").style.width =
-      (1 - game.baseHp / game.baseMax) * 100 + "%";
-    $("wave-action").hidden = game.phase !== "build";
-    $("start-wave").disabled = !game.canStart();
-    $("start-wave").firstChild.textContent = "BEGIN ASSAULT ";
-    $("away").hidden = !suspended;
-    for (const p of game.players) {
-      const pre = "p" + (p.id + 1);
-      $(pre + "-cash").textContent = money(game.balance(p.id));
-      $(pre + "-wallet-label").textContent = game.shared
-        ? "DEPLOYMENT RESERVES · SHARED"
-        : "DEPLOYMENT RESERVES";
-      $(pre + "-built").textContent = q.deployed[p.id] + " UNITS SENT";
-    }
-    const signature =
-      game.count +
-      ":" +
-      q.tier +
-      ":" +
-      q.pages.join() +
-      ":" +
-      q.slots.join() +
-      ":" +
-      Math.floor(game.balance(0)) +
-      ":" +
-      Math.floor(game.balance(1)) +
-      ":" +
-      game.phase;
-    const box = $("enemy-command");
-    if (box.dataset.signature !== signature) {
-      box.dataset.signature = signature;
-      box.replaceChildren();
-      for (const p of game.players) {
-        const row = document.createElement("section");
-        row.className = "enemy-deck";
-        const title = document.createElement("b");
-        title.textContent =
-          "P" +
-          (p.id + 1) +
-          " · " +
-          (p.id
-            ? "6–0 select · Enter deploy · RShift cards"
-            : "1–5 select · E deploy · R more cards");
-        row.append(title);
-        const slots = document.createElement("div");
-        slots.className = "enemy-cards";
-        game.enemyCards(p.id).forEach(([kind, cost], i) => {
-          const button = document.createElement("button"),
-            icon = document.createElement("canvas"),
-            label = document.createElement("span");
-          icon.width = 72;
-          icon.height = 48;
-          const c = icon.getContext("2d");
-          c.translate(36, 24);
-          root.GridEnemyArt.body(
-            c,
-            {
-              kind,
-              progress: 25,
-              look: { scale: 0.65 },
-              air: ENEMIES[kind].air,
-            },
-            ENEMIES[kind],
-            0,
-            0,
-            performance.now() / 1000,
-            true,
-          );
-          label.textContent =
-            (p.id ? [6, 7, 8, 9, 0][i] : i + 1) +
-            " · " +
-            ENEMIES[kind].name +
-            " · $" +
-            cost;
-          button.className = q.slots[p.id] === i ? "selected" : "";
-          button.classList.toggle("poor", game.balance(p.id) < cost);
-          button.title =
-            root.GridEnemyRoster.info[kind]?.[2] || ENEMIES[kind].name;
-          button.append(icon, label);
-          button.onclick = () => {
-            q.slots[p.id] = i;
-            enemyCommandUI();
-          };
-          slots.append(button);
-        });
-        row.append(slots);
-        const deploy = document.createElement("button");
-        deploy.textContent = (p.id ? "ENTER" : "E") + " · DEPLOY";
-        deploy.onclick = () => {
-          resultAction(game.deployEnemy(p.id));
-          enemyCommandUI();
-        };
-        const page = document.createElement("button");
-        page.textContent = (p.id ? "RSHIFT" : "R") + " · NEXT CARDS";
-        page.onclick = () => {
-          game.cycleEnemyCards(p.id);
-          enemyCommandUI();
-        };
-        row.append(deploy, page);
-        box.append(row);
-      }
-    }
-    $("speed-range").value = game.speed;
-    $("speed-value").textContent = game.speed + "×";
-    if (["won", "over"].includes(game.phase)) {
-      $("result-kicker").textContent =
-        game.phase === "won" ? "DEFENSE BREACHED" : "ASSAULT ENDED";
-      $("result-title").textContent =
-        game.phase === "won" ? "Your army broke through." : "The defense held.";
-      $("result-summary").textContent = q.reason;
-      $("endless").hidden = true;
-    }
   }
   function handleEvents(g, real) {
     for (const e of g.events) {
@@ -3781,6 +3696,12 @@
             : clamp(y, v.usableH / desired / 2, m.h - v.usableH / desired / 2),
       };
     } else goal = { x: m.w * 0.65, y: m.h * 0.48 };
+    if (g.campaign?.scene) {
+      const focus = root.GridCampaignArt.frame(g, v, { ...goal, z: desired });
+      goal = { x: focus.x, y: focus.y };
+      desired = focus.z;
+    }
+    g._lowEffects = $("low-effects").checked;
     const caster = g.towers.find((t) => t.id === g.evolutionScene?.towerId);
     if (caster) {
       const focus = root.GridCasting.frame(g.evolutionScene, caster, v, {
@@ -3828,9 +3749,9 @@
     art.floor(g.arena);
     art.decor(g, visible);
     if (g.necroDomain) root.GridNecroArt.domainGround(ctx, g);
-    art.pathIndicators(g);
+    if (!g.campaign?.scene) art.pathIndicators(g);
     art.base(g, g.time);
-    if (inGame && g.mode !== "enemy" && !g.evolutionScene)
+    if (inGame && !g.campaign?.scene && !g.evolutionScene)
       for (const p of tracked) {
         if (g.airstrikeFor(p.id)) continue;
         const t = g.towerAt(p.c, p.r);
@@ -3890,8 +3811,9 @@
     art.bossHazards(g);
     art.bossProjectiles(g);
     art.atmosphere(g, $("low-effects").checked);
+    root.GridCampaignArt.world(ctx, g, $("low-effects").checked);
     root.GridNecroArt.domainSky(ctx, g, $("low-effects").checked);
-    if (inGame && g.mode !== "enemy" && !g.evolutionScene)
+    if (inGame && !g.campaign?.scene && !g.evolutionScene)
       for (const p of g.players)
         if (!g.airstrikeFor(p.id))
           art.cursor(
@@ -3968,7 +3890,24 @@
         else delete caster.castPose;
       }
     }
+    const story = inGame && game?.campaign?.scene;
+    document.body.classList.toggle("story-active", !!story);
+    $("story-controls").hidden = !story;
+    if (story) {
+      $("story-chapter").textContent =
+        "0" + (game.campaign.mission + 1) + " · " + game.campaignMission().name;
+      $("story-skip").disabled = story.time < 1 || paused || suspended;
+      if (!paused && !suspended && $("settings").hidden) {
+        if (game.advanceStory(dt)) {
+          clearInput();
+          phaseKey = "";
+          saveRun();
+          ui();
+        }
+      }
+    }
     const canTick =
+      !story &&
       !scene &&
       inGame &&
       !paused &&
@@ -4021,6 +3960,8 @@
     effects = effects.filter((e) => now - e.born < e.life);
     for (const v of views)
       renderView(g, v, split ? splitCameras[v.id] : camera, dt, now, alpha);
+    if (inGame && game.campaign?.scene)
+      root.GridCampaignArt.hud(ctx, game, w, h);
     if (inGame) {
       if (now - lastUI > 100) {
         ui();

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Game, TOWERS, DEF, bossFor, CELL: C } = require("../public/core.js");
-const { draft, upgrades } = require("../public/expedition.js");
+const { draft, upgrades, offered } = require("../public/expedition.js");
 function placed(g, kind, level = 1) {
   const p = g.players[0];
   p.loadout[0] = kind;
@@ -83,7 +83,7 @@ test("base offers are drawn once per game and remain fixed after purchase", () =
     g.finishWave();
     assert.deepEqual(g.baseOffers, offers);
   }
-  assert.deepEqual([...found].sort(), Object.keys(upgrades).sort());
+  assert.deepEqual([...found].sort(), offered.slice().sort());
 });
 test("drafts, base offers and redraw limits survive saving and cannot accept malformed state", () => {
   const g = new Game({ count: 2, randomized: true, seed: 429 });

@@ -51,8 +51,8 @@ function victim(g, progress = 4 * CELL) {
 }
 
 test("32 distinct tower designs have valid affordable tiers and unique mechanic combinations", () => {
-  assert.equal(TOWERS.length, 32);
-  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 32);
+  assert.equal(TOWERS.length, 31);
+  assert.equal(new Set(TOWERS.map((d) => d.id)).size, 31);
   const extra = TOWERS.filter((d) => d.trait);
   assert.equal(extra.length, 6);
   assert.equal(new Set(extra.map((d) => d.family + ":" + d.trait)).size, 6);
@@ -152,7 +152,7 @@ test("game modes change enemy plans, speed, payouts, and victory conditions", ()
     const cash = g.cash;
     g.finishWave();
     values[mode] = { speed: e.speed, payout: g.cash - cash };
-    g.wave = MODES[mode].waves === Infinity ? 40 : MODES[mode].waves;
+    g.wave = g.waveLimit() === Infinity ? 40 : g.waveLimit();
     g.finishWave();
     assert.equal(g.phase, mode === "endurance" ? "build" : "won");
   }

@@ -181,15 +181,9 @@ test("Endless compounds health exponentially, escalates escorts and spawn pressu
     assert.ok(g.enemies.length <= 56);
   }
 });
-test("campaign is absent and retired campaign saves do not reintroduce objectives", () => {
-  assert.equal(
-    fs.existsSync(
-      require.resolve("../public/core.js").replace("core.js", "campaign.js"),
-    ),
-    false,
-  );
-  const g = new Game();
-  const saved = JSON.parse(JSON.stringify(g.serialize()));
+test("the new campaign rejects obsolete campaign save formats", () => {
+  const g = new Game(),
+    saved = JSON.parse(JSON.stringify(g.serialize()));
   saved.data.mode = "campaign";
   saved.data.campaign = { id: "last-signal" };
   assert.equal(Game.restore(saved), null);

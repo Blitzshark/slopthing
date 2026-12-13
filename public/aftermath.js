@@ -117,10 +117,9 @@
       this.emit("shot", { kind: t.kind, x: t.x, y: t.y });
     };
     Game.prototype.signatureAbility = function (id, t) {
-      if (!(
-        (t.kind === "reaper" && !t.necromancer) ||
-        t.kind === "rift-lantern"
-      ))
+      if (
+        !((t.kind === "reaper" && !t.necromancer) || t.kind === "rift-lantern")
+      )
         return ability.call(this, id, t);
       if (this.evolutionScene)
         return { ok: false, reason: "Wait for the current cast." };
@@ -148,8 +147,8 @@
         towerId: t.id,
         owner: t.owner,
         kind: t.kind === "rift-lantern" ? "singularity" : "last-rites",
-        total: t.kind === "rift-lantern" ? 2.1 : 1.6,
-        remaining: t.kind === "rift-lantern" ? 2.1 : 1.6,
+        total: t.kind === "rift-lantern" ? 3.8 : 1.6,
+        remaining: t.kind === "rift-lantern" ? 3.8 : 1.6,
       };
       t.abilityReady = this.time + (t.kind === "rift-lantern" ? 65 : 55);
       this.emit("ability", { kind: t.kind, x: t.x, y: t.y });

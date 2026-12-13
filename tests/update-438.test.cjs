@@ -12,9 +12,7 @@ const {
   highGround,
   position,
 } = require("../public/core.js");
-const { TowerPreview } = require("../public/almanac.js"),
-  I = require("../public/invasion.js"),
-  F = require("../public/frontier.js");
+const { TowerPreview } = require("../public/almanac.js");
 const snapshot = (g) => JSON.parse(JSON.stringify(g.serialize()));
 function setup(kind, level = 6) {
   const p = new TowerPreview(kind);
@@ -245,100 +243,6 @@ test("all thirty-six new maps preserve connected paths, legal placement, void bo
     }
   }
   assert.equal(fingerprints.size, 36);
-});
-test("Enemy Command builds a randomized legal defense, spends deployment reserves and never spawns automatic player waves", () => {
-  const decks = new Set();
-  for (let seed = 1; seed < 6; seed++) {
-    const g = new Game({ count: 1, mode: "enemy", seed });
-    decks.add(g.invasion.pool.join());
-    assert.ok(g.towers.length >= 2);
-    assert.ok(g.towers.every((t) => t.aiControlled));
-    assert.ok(g.towers.every((t) => !g.arena.roads.has(t.c + "," + t.r)));
-  }
-  assert.ok(decks.size > 1);
-  const g = new Game({ count: 1, mode: "enemy", seed: 438 });
-  assert.equal(g.canStart(), true);
-  g.startWave();
-  const money = g.balance(0),
-    sent = g.deployEnemy(0);
-  assert.ok(sent.ok);
-  assert.equal(g.balance(0), money - 18);
-  assert.equal(g.deployEnemy(0).ok, false);
-  for (let i = 0; i < 120; i++) g.step(DT);
-  assert.equal(g.invasion.deployed[0], 1);
-  assert.ok(g.enemies.length <= 1);
-  assert.ok(g.towers.every((t) => !g.canControl(0, t)));
-  assert.equal(g.phase, "playing");
-});
-test("AI upgrades on its own budget, enemy command unlocks more cards, supports two commanders and saves deterministically at 20x", () => {
-  const g = new Game({
-    mode: "enemy",
-    count: 2,
-    shared: false,
-    seed: 439,
-    speed: 20,
-  });
-  g.startWave();
-  g.deployEnemy(0);
-  g.deployEnemy(1);
-  const p1 = g.balance(1);
-  g.time = 35;
-  g.invasionAI();
-  g.step(DT);
-  assert.equal(g.balance(1), p1);
-  assert.ok(g.invasion.tier >= 2);
-  g.cycleEnemyCards(0);
-  assert.ok(g.enemyCards(0).some((c) => c[2] === 2));
-  assert.equal(g.invasion.pages[1], 0);
-  const r = Game.restore(snapshot(g));
-  assert.ok(r);
-  g.events = [];
-  for (let i = 0; i < 100; i++) {
-    g.advance(DT);
-    r.advance(DT);
-  }
-  assert.deepEqual(r.serialize(), g.serialize());
-  const bad = snapshot(g);
-  bad.data.invasion.bank = Infinity;
-  assert.equal(Game.restore(bad), null);
-});
-test("Enemy Command correctly wins on a breached base and loses when reserves and deployed units are exhausted", () => {
-  const g = new Game({ count: 1, mode: "enemy", seed: 1 });
-  g.startWave();
-  g.baseHp = 0;
-  g.step(DT);
-  assert.equal(g.phase, "won");
-  const h = new Game({ count: 1, mode: "enemy", seed: 2 });
-  h.startWave();
-  h.cash = 0;
-  h.enemies = [];
-  for (let i = 0; i < 130; i++) h.step(DT);
-  assert.equal(h.phase, "over");
-});
-test("two new towers have distinct six-stage mechanics and bounded, restorable active effects", () => {
-  assert.equal(TOWERS.length, 32);
-  for (const kind of F.ids) {
-    const { g, t, p } = setup(kind);
-    g.procedural = false;
-    delete g._arena;
-    for (let i = 0; i < 4; i++) foe(g, t, 50 + i * 10);
-    assert.equal(DEF[kind].upgrades.length, 6);
-    const hp = g.enemies[0].hp;
-    g.fire(t);
-    g.time += 0.31;
-    g.updateFrontier(t, DT);
-    assert.ok(g.enemies[0].hp < hp);
-    assert.equal(p.useAbility().ok, true);
-    const r = Game.restore(snapshot(g));
-    assert.ok(r);
-    g.events = [];
-    for (let i = 0; i < 180; i++) {
-      g.step(DT);
-      r.step(DT);
-    }
-    assert.deepEqual(r.serialize(), g.serialize());
-    assert.ok(t.frontier.traps.length <= 3 && t.frontier.events.length <= 24);
-  }
 });
 test("boss disruption has shorter stuns and much longer cooldowns than the old repeated full shutdowns", () => {
   const { g, t } = setup("scout");

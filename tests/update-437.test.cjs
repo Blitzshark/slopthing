@@ -33,7 +33,7 @@ function tick(g, t, time) {
 }
 const save = (g) => JSON.parse(JSON.stringify(g.serialize()));
 test("three new towers are distinct, have six tiers, join random drafts and obey detection and placement rules", () => {
-  assert.equal(TOWERS.length, 32);
+  assert.equal(TOWERS.length, 31);
   assert.deepEqual(S.ids, ["stormglass", "rift-lantern"]);
   for (const kind of S.ids) {
     const { g, t } = fixture(kind, 1);

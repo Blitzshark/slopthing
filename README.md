@@ -1,6 +1,6 @@
 # Grid Defense
 
-A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **32 towers**, with a random map and seeded enemy waves and bosses.
+A fully offline 2D tower defense game for one player or two people sharing a keyboard. Each new game draws five towers per player from a pool of **31 towers**, with a random map and seeded enemy waves and bosses.
 
 ## Play
 
@@ -21,7 +21,7 @@ For automatic website updates, enable **Settings → Pages → Source: GitHub Ac
 | Sell                     | Hold X   | Hold Backspace   |
 | Base upgrades            | B        | N                |
 | Opening redraw           | C        | Right Ctrl       |
-| Evolve eligible tower   | G        | Numpad +         |
+| Evolve eligible tower    | G        | Numpad +         |
 | Refill Photocopier early | J        | Numpad −         |
 
 **Space** starts a wave. **Escape** pauses. **O** toggles automatic waves. **V** switches shared/split screen. Hold **Tab** for the whole map. **I** opens the almanac during a defense, pausing combat. **H** opens the enemy guide. **K** saves a checkpoint. Scroll the battlefield to zoom.
@@ -42,13 +42,21 @@ Shared cash has a 10% co-op income bonus. Separate wallets preserve personal bal
 
 Two random offers arrive at the start, then refresh **after waves 5, 10, 15, 20, …**. Installed upgrades remain active and cannot be offered again. Tower drafts never change at these milestones.
 
-E / Enter buys the first offer; R / Right Shift buys the second. Options include Saw Launcher, Reinforced Walls, Repair Crew, Salvage Contract, Cold Perimeter and Reserve Plating. Purchases and the current offer set persist in saves.
+E / Enter buys the first offer; R / Right Shift buys the second. Offers include Saw Launcher, Siege Mortar, Rail Battery, Flame Gate, Repair Crew and Salvage Contract. Previously installed defensive upgrades remain active. Purchases and the current offer set persist in saves.
 
 ## Current roster
 
-Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster, Mirror, Gargoyle, Stormglass, Rift Lantern and Geode Heart.
+Scout, Cannon, Freezer, Tesla, Farm, Sniper, Flamethrower, Mortar, Drone Bay, Prism, Rail Marshal, Photocopier, Ranger, Chrono, Military Base, Magician, Reaper, Driller, Boxer, Mimic, Hydra, Bubbleworks, Wrecking Ball, Scrap Magnet, Beekeeper, Cathedral Bell, Grandmaster, Mirror, Gargoyle, Stormglass and Rift Lantern.
 
 The almanac lets you inspect every tower, change preview tiers with Z/X, and test unlocked abilities with F. Preview upgrades preserve the fight; preview abilities have no cooldown, while resource requirements still apply.
+
+## Version 4.40 changes
+
+- **The Last Signal** is a four-mission campaign, playable solo or in local co-op. Convoys, recovery crews, hostile engines, failing bridges and the final furnace play out in animated scenes on the battlefield. Each mission has an opening, midpoint and ending sequence, its own themed map, enemy formations and named boss. Complete missions to unlock the next; completion and scene checkpoints stay on this device. Space or Enter skips a scene after the first second; Escape pauses. Story time stays at normal speed even at 20× combat speed.
+- Enemy Command and Geode Heart are removed. Previous Geode placements and copied Geodes are refunded once on load. Old Enemy Command checkpoints cannot be resumed. Standard defense saves keep their towers and purchases.
+- The new base-upgrade offer pool contains **Saw Launcher, Siege Mortar, Rail Battery, Flame Gate, Repair Crew and Salvage Contract**. Most offers are attacks. Mortar shells have travel time and area impact; the rail battery pierces a line and can hit aircraft; flame gates defend the base approach with sustained fire. Previously installed armor/perimeter upgrades still work.
+- Event Horizon has a longer staged formation: the camera moves from the caster to the target, debris falls into a warped light field, and the black silhouette forms inside a lensed accretion disk. A bright implosion and shock front finish the attack. Low-effects mode reduces particles and spatial distortion. Combat freezes only during formation; boss gravity resistance and existing damage limits are unchanged.
+- `PLAY.html` is rebuilt with the campaign and all new visuals embedded. It still runs offline without a server or downloads.
 
 ## Version 4.39 changes
 

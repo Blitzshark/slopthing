@@ -2,365 +2,268 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#173e45" />
-    <title>Low Tide — Island Life</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101618" />
+    <title>BREACH — Single-player raids</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <canvas
-      id="island"
-      aria-label="A three-dimensional island, settlements and surrounding ocean"
-    ></canvas>
-    <div id="underwater-wash"></div>
-    <div id="hurt-flash"></div>
+    <canvas id="world" aria-label="Raid shooter"></canvas>
+    <div id="vignette"></div>
+    <div id="damage-flash"></div>
     <main id="menu">
-      <div class="menu-copy">
-        <span class="eyebrow">A SMALL BEGINNING. AN ISLAND OF YOUR OWN.</span>
-        <h1>LOW<br /><em>TIDE.</em></h1>
-        <h2>ISLAND LIFE</h2>
-        <p>Make a home beyond the shore.</p>
-        <small
-          >Gather. Build. Dive. Trade.<br />Find your place among the
-          tides.</small
-        ><button id="play" class="primary" disabled>
-          Preparing the island… <span>→</span>
-        </button>
-        <div id="asset-progress"><i></i></div>
-        <p id="loading-copy">
-          Loading bundled models. No downloads or accounts needed.
-        </p>
-        <div class="menu-links">
-          <button id="menu-settings">Settings</button
-          ><button id="menu-credits">Models & credits</button>
-        </div>
-        <div class="menu-record">
-          <span id="menu-species">0 / 48 FISH DISCOVERED</span
-          ><span id="menu-state">A NEW SHORE</span>
-        </div>
+      <header class="brand">
+        <b>BREACH<span> / </span></b><span>FIELD OPERATIONS</span>
+        <div id="career-summary">LOCAL PROFILE</div>
+      </header>
+      <div class="menu-layout">
+        <section class="operation-panel">
+          <span class="eyebrow">SELECT OPERATION</span>
+          <h1>Get in.<br />Get out.</h1>
+          <p class="intro">
+            Recover the objective. Find cover.<br />Make it back with something
+            worth keeping.
+          </p>
+          <div id="contracts"></div>
+          <div class="difficulty-row">
+            <label for="difficulty">DIFFICULTY</label
+            ><select id="difficulty">
+              <option value="recruit">Recruit</option>
+              <option value="regular">Regular</option>
+              <option value="veteran">Veteran</option>
+            </select>
+          </div>
+        </section>
+        <section class="deploy-panel">
+          <div class="operation-detail">
+            <span class="eyebrow" id="op-area"></span>
+            <h2 id="op-name"></h2>
+            <p id="op-brief"></p>
+            <div class="intel">
+              <span id="op-type"></span><b id="op-reward"></b>
+            </div>
+          </div>
+          <div class="loadout-header">
+            <span class="eyebrow">LOADOUT</span
+            ><button class="text-button" id="armory-open">
+              Armory & upgrades →
+            </button>
+          </div>
+          <div id="loadout"></div>
+          <div class="deploy-actions">
+            <button class="primary" id="deploy" disabled>
+              <b>Preparing equipment</b><span>→</span>
+            </button>
+            <div class="progress"><i id="asset-fill"></i></div>
+            <small id="asset-copy">Preparing local assets…</small>
+          </div>
+        </section>
       </div>
       <footer>
-        <span>SINGLE PLAYER · OFFLINE · 3D</span
-        ><span>WASD MOVE · MOUSE LOOK · E INTERACT</span>
+        <div>
+          <button id="settings-open" class="text-button">
+            Settings & controls</button
+          ><button id="credits-open" class="text-button">Asset credits</button>
+        </div>
+        <span id="save-status">SINGLE PLAYER · OFFLINE</span>
       </footer>
     </main>
-    <div id="hud" hidden>
-      <header class="topbar">
-        <button id="pause-open" class="brand" aria-label="Pause">
-          LOW <em>TIDE.</em></button
-        ><span class="divider"></span>
-        <div class="location">
-          <b id="location">Lantern Isle</b><small id="rank">CASTAWAY</small>
+    <section id="hud" hidden>
+      <div class="hud-top">
+        <div class="mission-title">
+          <span id="raid-title"></span><small id="raid-time">00:00</small>
         </div>
-        <div id="clock" class="clock">DAY 01 · 08:00</div>
-        <div class="wealth">
-          <span>◈ <b id="coins">80</b></span
-          ><span>✦ <b id="rep">0</b> REP</span>
-        </div>
-        <div class="top-actions">
-          <button id="inventory-open">PACK <kbd>I</kbd></button
-          ><button id="build-open">BUILD <kbd>B</kbd></button
-          ><button id="map-open">MAP <kbd>M</kbd></button
-          ><button id="journal-open">JOURNAL <kbd>J</kbd></button>
-        </div>
-      </header>
-      <aside id="objective">
-        <span class="eyebrow">YOUR NEXT STEP</span
-        ><b id="quest-name">A place to start</b>
-        <p id="quest-copy">Gather 8 wood and 5 stone.</p>
-        <div>
-          <span id="quest-progress">0 / 13</span
-          ><span id="quest-reward">◈ 65</span>
-        </div>
-        <div class="quest-track"><i id="quest-fill"></i></div>
-      </aside>
-      <aside id="event-card" hidden>
-        <span class="eyebrow">ON THE ISLAND</span><b id="event-name"></b>
-        <p id="event-copy"></p>
-        <small id="event-time"></small>
-      </aside>
-      <div id="crosshair"><i></i><i></i></div>
-      <div id="look-hint" hidden>Click the island to look around.</div>
-      <div id="target-prompt">
-        <span id="target-title"></span><b id="target-action"></b>
+        <div id="compass"></div>
+        <button id="pause-open" class="tiny-button">ESC · PAUSE</button>
       </div>
-      <div id="build-status" hidden>
-        <span id="build-label">Shelter</span><b id="build-reason"></b>
-        <p id="build-cost"></p>
-        <small>LMB PLACE · R ROTATE · ESC CANCEL</small>
+      <div class="objective-box">
+        <span class="eyebrow" id="objective-label">OBJECTIVE</span
+        ><b id="objective-name"></b><small id="objective-extra"></small>
       </div>
-      <div id="air-panel" hidden>
-        <div><span>AIR SUPPLY</span><b id="air-count">55s</b></div>
-        <div class="air-track"><i id="air-fill"></i></div>
-        <small id="air-tip">Space ascend · C descend · F headlamp</small>
+      <div id="boss-panel" hidden>
+        <div><small>COMMANDER</small><b id="boss-phase">I</b></div>
+        <div class="boss-track"><i id="boss-fill"></i></div>
       </div>
-      <div id="reel-panel" hidden>
-        <h3>A steady hand.</h3>
-        <p>Hold Space / click to rise.<br />Release to lower.</p>
-        <div id="reel-track">
-          <div id="reel-window"></div>
-          <i id="reel-marker"></i>
-        </div>
-        <div class="reel-progress">
-          <span>LANDED <b id="reel-percent">16%</b></span>
-          <div><i id="reel-fill"></i></div>
-          <span>LINE <b id="line-percent">100%</b></span>
-          <div><i id="line-fill"></i></div>
-        </div>
-        <button id="cancel-fishing">E · Let it go</button>
+      <div id="world-markers"></div>
+      <div id="reticle"><i></i><i></i><i></i><i></i></div>
+      <div id="hit-marker" hidden>×</div>
+      <div id="kill-feed"></div>
+      <div id="look-hint" hidden>Click the scene to look around.</div>
+      <div id="interaction-prompt" hidden>
+        <kbd id="interact-key">E</kbd><span id="interact-name"></span>
       </div>
-      <article id="catch-card" hidden>
-        <span id="catch-tag">NEW DISCOVERY</span
-        ><canvas id="catch-art" width="260" height="145"></canvas>
-        <h2 id="catch-name"></h2>
-        <p id="catch-lore"></p>
-        <div><span id="catch-weight"></span><b id="catch-value"></b></div>
-        <small id="catch-perfect"></small>
-      </article>
-      <div id="notices" aria-live="polite"></div>
-      <div class="bottom-hud">
-        <div class="vitals">
-          <div>
-            <span>HEALTH</span><b id="health-number">100</b>
+      <div id="action-progress" hidden>
+        <span id="action-label"></span>
+        <div><i id="action-fill"></i></div>
+      </div>
+      <div id="extraction-ready" hidden>EXTRACTION AVAILABLE</div>
+      <div class="hud-bottom">
+        <div class="status-left">
+          <div class="health-row">
+            <b id="health-number">100</b><span>HEALTH</span>
             <div><i id="health-fill"></i></div>
           </div>
-          <div>
-            <span>FOOD</span><b id="food-number">100</b>
-            <div><i id="food-fill"></i></div>
+          <div class="armor-row">
+            <span id="armor-number">50</span><small>ARMOR</small>
+            <div><i id="armor-fill"></i></div>
           </div>
-          <div>
-            <span>WATER</span><b id="water-number">100</b>
-            <div><i id="water-fill"></i></div>
-          </div>
-          <div class="stamina">
-            <span>STAMINA</span><b id="stamina-number">100</b>
-            <div><i id="stamina-fill"></i></div>
+          <div class="stamina-track"><i id="stamina-fill"></i></div>
+          <div class="supplies">
+            <span id="meds"></span><span id="grenades"></span>
           </div>
         </div>
-        <div>
-          <div id="toolbelt"></div>
-          <p class="control-note">
-            LMB USE · RMB AIM · E INTERACT · V VIEW · SHIFT SPRINT · C DIVE /
-            CROUCH
-          </p>
-        </div>
-        <div class="weapon-panel">
-          <b id="equipped-name">Axe</b
-          ><span id="ammo-display">GATHERING TOOL</span
-          ><small id="weapon-tip">Hold LMB to gather.</small>
+        <div class="controls-line" id="controls-line"></div>
+        <div class="weapon-status">
+          <small id="weapon-name"></small>
+          <div>
+            <b id="ammo">30</b><span>/</span><span id="reserve">150</span>
+          </div>
+          <small id="reload-label"></small>
+          <div class="weapon-slots">
+            <span id="slot-one"></span><span id="slot-two"></span>
+          </div>
         </div>
       </div>
-      <div id="touch-controls">
+      <div id="touch-controls" hidden>
         <div id="touch-pad">
-          <button data-move="forward">↑</button
-          ><button data-move="left">←</button><button data-move="back">↓</button
-          ><button data-move="right">→</button>
+          <button data-move="forward">▲</button
+          ><button data-move="left">◀</button
+          ><button data-move="back">▼</button
+          ><button data-move="right">▶</button>
         </div>
-        <div>
-          <button id="touch-primary">USE</button
-          ><button id="touch-interact">E</button
-          ><button id="touch-up">↑ SWIM</button
-          ><button id="touch-down">↓ DIVE</button>
+        <div id="touch-actions">
+          <button id="touch-aim">AIM</button
+          ><button id="touch-fire">FIRE</button
+          ><button id="touch-use">USE</button
+          ><button id="touch-reload">R</button
+          ><button id="touch-jump">JUMP</button>
         </div>
       </div>
-    </div>
-    <dialog id="inventory" class="wide-dialog">
-      <div class="dialog-head">
-        <div>
-          <span class="eyebrow">WHAT YOU CARRY</span>
-          <h2>Your pack.</h2>
-        </div>
-        <button data-close="inventory" class="close" aria-label="Close pack">
-          ×
-        </button>
-      </div>
-      <p class="dialog-copy">
-        Eat, drink and keep enough supplies for the next expedition.
-      </p>
-      <div id="inventory-grid" class="item-grid"></div>
-      <h3 class="section-label">ROD CATCHES <span id="catch-count">0</span></h3>
-      <div id="catch-grid" class="fish-grid"></div>
-      <p class="dialog-note">
-        Sell rod catches at either town market. Supplies and catches are saved
-        on this device.
-      </p>
+    </section>
+    <div id="toast" hidden></div>
+    <dialog id="pause">
+      <span class="eyebrow">OPERATION PAUSED</span>
+      <h2>Take a breath.</h2>
+      <p id="pause-detail"></p>
+      <button class="primary" id="resume">
+        Resume operation <span>→</span></button
+      ><button class="secondary" id="pause-settings">Settings & controls</button
+      ><button class="text-button danger" id="abandon">Abandon raid</button
+      ><small class="muted"
+        >Career progression saves locally. Unfinished raids restart when the
+        game closes.</small
+      >
     </dialog>
-    <dialog id="build-menu" class="wide-dialog">
-      <div class="dialog-head">
+    <dialog id="settings">
+      <div class="dialog-heading">
         <div>
-          <span class="eyebrow">PUT DOWN ROOTS</span>
-          <h2>Build your camp.</h2>
-        </div>
-        <button data-close="build-menu" class="close">×</button>
-      </div>
-      <p class="dialog-copy">
-        Choose a blueprint, find flat ground outside town, then place it.
-      </p>
-      <div id="build-grid" class="card-grid"></div>
-    </dialog>
-    <dialog id="craft-menu" class="wide-dialog">
-      <div class="dialog-head">
-        <div>
-          <span id="craft-eyebrow" class="eyebrow">THE WORKSHOP</span>
-          <h2 id="craft-heading">Make something useful.</h2>
-        </div>
-        <button data-close="craft-menu" class="close">×</button>
-      </div>
-      <div id="craft-grid" class="card-grid"></div>
-      <p id="craft-status" class="dialog-note" role="status"></p>
-    </dialog>
-    <dialog id="npc-dialog" class="npc-dialog">
-      <div class="dialog-head">
-        <div>
-          <span id="npc-role" class="eyebrow">TOWN TRADER</span>
-          <h2 id="npc-name">Mara</h2>
-        </div>
-        <button data-close="npc-dialog" class="close">×</button>
-      </div>
-      <p id="npc-line" class="npc-line"></p>
-      <div class="shop-heading">
-        <div class="tabs">
-          <button id="tab-sell" data-shop="sell" class="selected">
-            Sell goods</button
-          ><button id="tab-buy" data-shop="buy">Buy supplies</button
-          ><button id="tab-contract" data-shop="contract">Contract</button>
-        </div>
-        <span class="coins">◈ <b id="shop-coins">80</b></span>
-      </div>
-      <div id="shop-list"></div>
-      <div id="npc-workshop" hidden>
-        <button id="npc-craft" class="secondary">
-          Use the town workbench <span>→</span>
-        </button>
-      </div>
-      <p id="shop-status" class="dialog-note" role="status"></p>
-    </dialog>
-    <dialog id="journal" class="journal-dialog">
-      <div class="dialog-head">
-        <div>
-          <span class="eyebrow">AN ISLAND WORTH KNOWING</span>
-          <h2>Your story so far.</h2>
-        </div>
-        <button data-close="journal" class="close">×</button>
-      </div>
-      <div class="tabs journal-tabs">
-        <button id="tab-goals" data-journal="goals" class="selected">
-          Island goals</button
-        ><button id="tab-fish" data-journal="fish">Field guide</button>
-      </div>
-      <div id="journal-content"></div>
-    </dialog>
-    <dialog id="map-dialog" class="map-dialog">
-      <div class="dialog-head">
-        <div>
-          <span class="eyebrow">THE ISLAND CHART</span>
-          <h2>Beyond the shore.</h2>
-        </div>
-        <button data-close="map-dialog" class="close">×</button>
-      </div>
-      <canvas
-        id="map-canvas"
-        width="760"
-        height="600"
-        aria-label="Chart showing towns, your camp, boat and underwater wrecks"
-      ></canvas>
-      <div class="map-key">
-        <span>▲ YOU</span><span>■ TOWNS</span><span>⌂ CAMP</span
-        ><span>× WRECKS</span>
-      </div>
-      <p class="dialog-note">
-        Tidehaven has a market, workshop and well. Reefwatch lies across the
-        northeast channel. Dive near marked wrecks for salvage.
-      </p>
-    </dialog>
-    <dialog id="pause" class="pause-dialog">
-      <span class="eyebrow">THE ISLAND CAN WAIT</span>
-      <h2>A little<br />breathing room.</h2>
-      <p id="pause-summary"></p>
-      <button id="resume" class="primary">
-        Back to the island <span>→</span></button
-      ><button id="save-menu" class="secondary">Save & return to menu</button
-      ><button id="pause-settings" class="text-button">Settings</button>
-    </dialog>
-    <dialog id="settings" class="settings-dialog">
-      <div class="dialog-head">
-        <div>
-          <span class="eyebrow">MAKE YOURSELF AT HOME</span>
-          <h2>Settings.</h2>
+          <span class="eyebrow">CONFIGURATION</span>
+          <h2>Settings & controls</h2>
         </div>
         <button data-close="settings" class="close">×</button>
       </div>
-      <label class="setting"
-        ><span
-          ><b>Graphics</b
-          ><small>Low reduces shadows and rendering resolution.</small></span
-        ><select id="quality">
-          <option value="high">High</option>
-          <option value="low">Low</option>
-        </select></label
-      ><label class="setting"
-        ><span><b>Mouse sensitivity</b></span
-        ><input
-          id="sensitivity"
-          type="range"
-          min=".4"
-          max="2"
-          step=".1"
-          value="1" /></label
-      ><label class="setting"
-        ><span><b>Sound effects</b></span
-        ><input id="sound" type="checkbox" checked /></label
-      ><label class="setting"
-        ><span><b>Ambient sound</b></span
-        ><input id="ambience" type="checkbox" checked /></label
-      ><label class="setting"
-        ><span><b>Reduced effects</b></span
-        ><input id="reduced" type="checkbox"
-      /></label>
-      <div class="settings-controls">
-        <p><b>MOVE</b> WASD / arrows · Shift sprint · Space jump / ascend</p>
-        <p><b>DIVE</b> C descend · look and swim with WASD</p>
-        <p><b>TOOLS</b> 1–6 equip · LMB use · RMB toggle aim · R reload</p>
-        <p><b>INTERACT</b> E · town, resources, structures and boat</p>
-        <p><b>MENUS</b> I pack · B build · M chart · J journal</p>
-        <p><b>CAMERA</b> V first / third person · F lantern · Escape pause</p>
-        <p>
-          <b>FISHING</b> Equip rod, face water, click to cast / hook. Hold Space
-          / click to raise the reel window.
-        </p>
+      <div class="settings-grid">
+        <label
+          >Graphics<select id="quality">
+            <option value="high">High · ambient occlusion & bloom</option>
+            <option value="balanced">Balanced · shadows & reflections</option>
+            <option value="low">Low · reduced effects</option>
+          </select></label
+        ><label
+          >Mouse sensitivity<input
+            id="sensitivity"
+            type="range"
+            min="0.3"
+            max="2"
+            step="0.05" /></label
+        ><label
+          >Field of view<input
+            id="fov"
+            type="range"
+            min="65"
+            max="95"
+            step="1" /></label
+        ><label class="check"
+          ><input id="sound" type="checkbox" /> Sound & ambience</label
+        ><label class="check"
+          ><input id="touch" type="checkbox" /> Touch controls</label
+        ><label class="check"
+          ><input id="markers" type="checkbox" /> Objective markers</label
+        >
       </div>
-      <p id="save-status" class="dialog-note">
-        Fully offline. Progress saves automatically on this device.
+      <div class="binding-heading">
+        <h3>Keybinds</h3>
+        <button id="reset-binds" class="text-button">Reset defaults</button>
+      </div>
+      <p class="muted">
+        Click a control, then press a key or mouse button. Escape cancels. Aim
+        is a toggle.
       </p>
-      <button id="credits-open" class="text-button">
-        Models, animations & licenses
+      <div id="bindings"></div>
+      <small class="muted"
+        >Weapons: 1 primary / 2 sidearm. Lean with Q and V. Crouch while
+        sprinting to slide. No walking camera shake.</small
+      >
+    </dialog>
+    <dialog id="armory">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">FIELD EQUIPMENT</span>
+          <h2>Armory</h2>
+        </div>
+        <button data-close="armory" class="close">×</button>
+      </div>
+      <p class="wallet">AVAILABLE <b id="credits-balance"></b></p>
+      <div id="armory-weapons" class="cards"></div>
+      <h3>Permanent upgrades</h3>
+      <div id="upgrades" class="cards"></div>
+      <p class="muted">
+        Equipment unlocks use credits earned by playing. Every loadout includes
+        a Glock 19.
+      </p>
+    </dialog>
+    <dialog id="map-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">TACTICAL OVERVIEW</span>
+          <h2>Battlefield</h2>
+        </div>
+        <button data-close="map-dialog" class="close">×</button>
+      </div>
+      <canvas id="map-canvas" width="1000" height="500"></canvas>
+      <p class="muted">
+        You · white arrow &nbsp; Objectives · amber &nbsp; Extraction · green.
+        Enemy positions are not revealed.
+      </p>
+    </dialog>
+    <dialog id="result">
+      <span class="eyebrow" id="result-tag"></span>
+      <h2 id="result-title"></h2>
+      <p id="result-copy"></p>
+      <div id="result-stats"></div>
+      <button class="primary" id="return-menu">
+        Return to operations <span>→</span>
       </button>
     </dialog>
-    <dialog id="credits" class="credits-dialog">
-      <div class="dialog-head">
+    <dialog id="credits">
+      <div class="dialog-heading">
         <div>
-          <span class="eyebrow">MADE WITH GENEROUSLY SHARED WORK</span>
-          <h2>Models & credits.</h2>
+          <span class="eyebrow">MODELS / ANIMATION / LIGHTING</span>
+          <h2>Asset credits</h2>
         </div>
         <button data-close="credits" class="close">×</button>
       </div>
-      <p class="dialog-copy">
-        All models are bundled locally. No asset account or network connection
-        is required to play.
+      <p class="muted">
+        Every required asset is included locally. Links below are optional
+        source references.
       </p>
       <div id="credits-content"></div>
     </dialog>
-    <div id="toast" role="status" hidden></div>
-    <script defer src="data.js"></script>
-    <script defer src="island-data.js"></script>
-    <script defer src="island-world.js"></script>
-    <script defer src="survival.js"></script>
-    <script defer src="fish-art.js"></script>
-    <script defer src="embedded-models.js"></script>
-    <script defer src="island-bundle.js"></script>
+    <script defer src="battlefield-data.js"></script>
+    <script defer src="raid-data.js"></script>
+    <script defer src="raid-core.js"></script>
+    <script defer src="packed-assets.js"></script>
+    <script defer src="engine.js"></script>
     <script defer src="audio.js"></script>
     <script defer src="app.js"></script>
   </body>

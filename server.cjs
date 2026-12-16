@@ -21,7 +21,7 @@ function createLocalServer() {
     if (pathname === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(
-        JSON.stringify({ ok: true, game: "Low Tide", offline: true }),
+        JSON.stringify({ ok: true, game: "BREACH", offline: true }),
       );
     }
     const file =
@@ -62,7 +62,7 @@ if (require.main === module) {
     process.env.HOST || (process.env.PORT ? "0.0.0.0" : "127.0.0.1"),
     () =>
       console.log(
-        "Low Tide: http://localhost:" +
+        "BREACH: http://localhost:" +
           s.address().port +
           " — or open PLAY.html directly",
       ),

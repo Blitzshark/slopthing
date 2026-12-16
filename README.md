@@ -1,87 +1,97 @@
-# Low Tide: Island Life
+# BREACH
 
-A single-player 3D island survival game. Gather materials, build a home, fish, dive for salvage, craft equipment and trade with two coastal towns. Random events bring supplies, better fishing, rain, visitors and fallen crystals. Work toward a self-sustaining camp and a thriving island business.
+A single-player 3D raid shooter for the browser. Choose an operation and loadout, recover or sabotage objectives, fight a commander, and reach extraction. Earn credits for equipment and permanent upgrades across three distinct battlefields.
 
-**No server, account, API key, subscription or runtime downloads.** All models, textures, sounds and code are bundled into PLAY.html. This version replaces the 2D fishing scene while keeping its 48-species fishing collection.
+**No account, API key, subscription, paid service or gameplay network connection is required.** Models, textures, code and licenses are bundled locally; sound is synthesized in the browser.
 
 ## Play
 
-Download [PLAY.html](https://github.com/Blitzshark/slopthing/blob/main/PLAY.html) using **Download raw file**, then open it in a recent Chrome, Edge or Firefox browser with WebGL 2 enabled. The file is about 8.4 MB. Initial model preparation takes a moment; the menu shows progress.
+Download [PLAY.html](https://github.com/Blitzshark/slopthing/blob/main/PLAY.html) using **Download raw file**, then open the roughly **21 MB** file in a recent Chrome, Edge or Firefox browser with WebGL 2 and hardware acceleration enabled. The menu shows progress while local assets prepare.
 
-Click **Set sail**, then click the world to capture the mouse. Escape releases the mouse. Opening a pack, map or other panel releases it automatically. Switching tabs stops the simulation without a resume popup.
+Choose an operation, difficulty and primary weapon, then deploy. Every loadout includes a Glock 19 sidearm. Click the scene to capture the mouse; Escape opens the pause menu. The simulation pauses while a panel is open or the browser tab is hidden. Mouse dragging and optional touch controls are also available.
 
-Start by cutting the nearby trees with your axe and mining rocks with your pickaxe. Equip tools using 1–6; aim at a resource and hold left click to work. Loose coconuts and fiber use E. Build a shelter outside town, then a workbench, garden, cooking fire and water collector. Nine goals provide coins, reputation and a route toward prosperity.
+| Operation     | Battlefield                                                                                 | Objective                                                            |
+| ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Broken Accord | **Forward Base Kestrel:** grass, daylight, sunken trenches, sandbags and bunkers            | Recover two intelligence drives, defeat the commander, then extract. |
+| Dead Circuit  | **Redstone Quarry:** sand and rock, dust, sunset, vehicle cover and warehouses              | Disable two power relays, defeat the commander, then extract.        |
+| Closing Time  | **Blackwater Terminal:** wet industrial ground, rain, night lighting, containers and cranes | Survive three security squads, defeat their commander, then extract. |
 
-Tidehaven lies uphill from the starting beach. Walk up to its residents and press E to trade or take repeatable delivery work. The village well refills drinking water, and Rana or the blacksmith workshop provides access to crafting before you have your own bench. Sell gathered resources and valuable catches; keep enough materials for construction and food for expeditions.
+Buildings have accessible ground-floor concrete interiors, doorways and roofs that block fire. Trucks, supply drums, barriers and terrain provide cover. The maps use separate layouts, routes, objective positions and extraction points.
 
 ## Controls
 
-| Action                                            | Control                                |
-| ------------------------------------------------- | -------------------------------------- |
-| Walk / swim                                       | WASD or arrow keys                     |
-| Look                                              | Mouse; click the world to capture it   |
-| Sprint / swim faster / boat boost                 | Shift                                  |
-| Jump / swim upward                                | Space                                  |
-| Crouch / dive downward                            | C                                      |
-| Gather / use / talk / board or leave boat         | E                                      |
-| Axe, pickaxe, rod, speargun, twin speargun, rifle | 1–6                                    |
-| Swing / shoot / cast / hook                       | Left mouse button                      |
-| Toggle weapon aim                                 | Right mouse button                     |
-| Reload                                            | R                                      |
-| Pack and food                                     | I or Tab                               |
-| Construction blueprints                           | B                                      |
-| Place blueprint / rotate / cancel                 | Left click / R / right click or Escape |
-| Map                                               | M                                      |
-| Goals and fish collection                         | J                                      |
-| First / third person                              | V                                      |
-| Headlamp                                          | F                                      |
-| Pause and settings                                | Escape                                 |
-| Boat steering                                     | W/S forward/reverse, A/D turn          |
+Most actions can be rebound to keys or mouse buttons in **Settings & controls**. Aim is a toggle.
 
-The camera stays steady while walking; there is no walking shake or sprint FOV pulsing. Crouching lowers the viewpoint smoothly. Toggle aim changes FOV smoothly. Touch devices have movement, look, use, interact and ascend/descend controls, though desktop is recommended for the 3D game.
+| Action                                           | Default control                      |
+| ------------------------------------------------ | ------------------------------------ |
+| Move                                             | WASD or arrow keys                   |
+| Look                                             | Mouse; click the scene to capture it |
+| Fire                                             | Left mouse button                    |
+| Toggle aim                                       | Right mouse button                   |
+| Sprint                                           | Shift                                |
+| Crouch / slide while sprinting                   | C                                    |
+| Jump                                             | Space                                |
+| Interact / collect / work on objective / extract | E                                    |
+| Reload                                           | R                                    |
+| Inspect weapon                                   | I                                    |
+| Throw grenade                                    | G                                    |
+| Use medkit                                       | H                                    |
+| Lean left / right                                | Q / V                                |
+| Toggle flashlight                                | F                                    |
+| Tactical map                                     | M                                    |
+| Primary / sidearm                                | 1 / 2                                |
+| Pause                                            | Escape                               |
 
-## Island life
+The camera stays steady while walking. Settings include graphics quality, sensitivity, field of view, sound, touch controls and objective markers. The tactical map shows objectives and extraction without revealing enemies.
 
-- **Three islands and two towns.** A large main island, a reef settlement across the channel and an isolated western island. The terrain and town layout stay consistent; resource distributions, animal patrols and event sequences use the save's seed. Houses provide scenery and collision; their interiors are not playable rooms.
-- **Real downloaded assets.** Animated KayKit settlers, detailed town buildings, trees, rocks and tools; Kenney gun models; a rigged first-person arm model. Idle, walk, run and interaction clips play on actual skeletons. Arms, recoil, tool swings and reload poses animate locally.
-- **Survival and construction.** Health, hunger, thirst, stamina and diving air. Six blueprints: shelter, cooking fire, workbench, garden, water collector and boat mooring. Gardens produce vegetables; water collectors fill over time and faster during rain. Crops do not advance while the game is paused or closed.
-- **Diving and guns.** Explore wrecks and salvage chests, recover iron and relics, and watch for sharks that circle before charging. Craft a speargun, rapid twin speargun and land-only survival rifle. Weapons use magazines, reloads and ammunition. Visible projectiles stop at terrain, buildings and standing resources. Spearguns work underwater; the rifle does not.
-- **Gear progression.** Craft ammunition, cook fish, improve your axe and fishing gear, fit better fins, and upgrade your air tank from 55 to 165 seconds. Use the boat for longer trips. The headlamp helps after dark and on deep dives.
-- **Fishing.** Face open water with your rod and click to cast. Wait for a bite, then click or press Space to hook. Hold Space, left click, W or Up to raise the reel window; release to lower it. Keep the fish inside. Perfect catches are worth 30% more. Sell catches or prepare them in your pack to turn them into food. The journal records all 48 species.
-- **Economy and goals.** Sell resources and rod catches, buy essentials, and complete repeatable resident contracts. Prosperity requires 70 reputation and 1,200 coins earned through trade. Goal rewards pay once. There are no real-money purchases.
-- **Random events.** Supply drift, rich tides, rain, a crystal fall, a visiting market and a stranded diver. Recent events do not repeat immediately. Crystal falls and rain have world effects; claimed supplies and rescue rewards cannot be collected twice.
-- **Time and consequences.** A full day lasts eight minutes of active play. Night changes lighting and makes the headlamp useful. Running out of health returns you home with your supplies intact and a rescue fee of up to 20 coins.
+## Raids and progression
+
+- **Three weapons:** automatic AKM, semi-automatic Glock 19 and unlockable Mossberg 590 pump shotgun. Magazines, reserve ammunition, recoil, reloads, headshots and shotgun range affect combat. The AKM and Glock retain the supplied skeletal animations; the shotgun uses its supplied mesh with locally animated pump and reload poses.
+- **Movement and supplies:** sprinting spends stamina, crouching during a sprint starts a slide, and leaning helps around cover. Armor absorbs damage. Medkits take time and damage interrupts healing. Grenades follow an arc; cover blocks blast damage. Find ammunition, armor and medkits during raids.
+- **Enemy behavior:** guards patrol and search, check line of sight and facing, react after a delay, hear nearby gunfire, fire finite bursts and reload. Navigation follows traversable paths; wounded or reloading enemies can seek nearby cover. Recruit, Regular and Veteran adjust enemy pressure and rewards.
+- **Commanders:** multi-phase encounters add reinforcements, armor, charges and telegraphed area attacks. Complete the operation requirements and defeat the commander to unlock extraction; remain at the extraction point to finish.
+- **Armory:** earned credits unlock the shotgun and buy capped armor, supply and weapon-handling upgrades. There are no real-money purchases.
 
 ## Saves and performance
 
-Progress saves on important actions and every twelve seconds, with a previous-valid backup. The save includes your camp, crops, materials, equipment, loot, position, discoveries and event history. The previous 2D fishing save migrates coins, collection, held catches and rod/line upgrades when available. An interrupted cast or reload restarts safely.
+The local browser profile stores career statistics, credits, unlocked equipment, upgrades, selected loadout, settings and keybinds, with a previous-save backup. **Active raids are not saved:** closing or reloading the game returns you to the menu, and a new deployment starts a fresh raid.
 
-Saves belong to the browser and file/site location. Keep using the same location when updating. If browser storage is disabled, the pause menu explains that progress lasts only for the current session. Back up browser data if you want to keep it. Opening the game through a different URL creates a separate save.
+Saves belong to the browser and file/site location. Keep using the same location when updating. If browser storage is unavailable, the menu reports that progress lasts for the session only.
 
-Choose **Low** graphics in Settings to disable shadows and reduce pixel resolution. Effects, projectiles and simulation catch-up are bounded. Distant NPCs and animals stop simulating. Models and textures never need a network request after opening PLAY.html; credits contain optional links that open only when clicked.
+High graphics adds ambient occlusion and bloom. Balanced uses shadows and environment reflections; Low reduces effects and rendering resolution. All gameplay assets are included in PLAY.html, so it works offline after download. Asset-credit links open external sources only when clicked.
 
-## Model credits and licenses
+## Assets and licenses
 
-The imported artwork is CC0. Full source URLs are recorded in [public/assets/manifest.json](public/assets/manifest.json); full licenses are in [public/assets/licenses](public/assets/licenses) and embedded in the in-game credits.
+Source URLs, licenses, adaptation notes and hashes are recorded in [public/assets/manifest.json](public/assets/manifest.json). Full notices are in [public/assets/licenses](public/assets/licenses) and embedded in the in-game credits.
 
-- **Kay Lousberg / KayKit:** [Adventurers](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) characters, animations and tools; [Medieval Hexagon](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) buildings and nature. CC0.
-- **Kenney:** weapon artwork from [Starter Kit FPS](https://github.com/KenneyNL/Starter-Kit-FPS). Artwork CC0; source repository MIT notice also preserved.
-- **para / MakeHuman:** [Rigged FPS arms](https://opengameart.org/content/fps-arms-rigged-only), adapted from the CC0 arms distributed by [zees-games](https://github.com/zees-games/zee-gs-weapons). CC0.
-- **Three.js:** rendering, glTF loading and skeletal animation. MIT.
+- **J-Toastie / owner-supplied FPS pack:** AKM and Glock 19 rigs, arms and authored animation clips, Mossberg 590 mesh, and M939 military truck. Supplied by the game owner and used under that authorization; an independent commercial license is not asserted. Original source files are preserved in repository history at `c37ee68`.
+- **Poly Haven / HDRI Haven:** scanned grass, dirt, sand, gravel and rock diffuse/normal textures, plus the [Venice Sunset](https://polyhaven.com/a/venice_sunset) lighting environment. The fir tree is extracted from the [Pine Forest](https://github.com/BabylonJS/Assets/tree/master/meshes/PineForest) scene, with geometry decoded and compressed textures converted for offline use. These assets are CC0; individual terrain and forest credits are preserved.
+- **Kammertonus / Babylon.js Assets:** modular building details. Babylon.js Assets contributors also supplied the barrel model. CC BY 4.0.
+- **Cesium:** [Cesium Man](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan) body rig and walk animation, CC BY 4.0. The source head and branded body material are replaced; cloth, tactical gear and combat poses are adapted for the game.
+- **Gary Hsu / glTF Sample Assets:** [Flight Helmet](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet), CC0. Textures resized, display stand removed, and helmet fitted to combat characters.
+- **Three.js and three-mesh-bvh:** rendering, animation, postprocessing and accelerated geometry queries. MIT.
 
-Terrain, water shader, sea creatures, boats, construction models, fish illustrations, UI and synthesized sound are built for the game. Models are intentionally stylized to work together and remain small enough for an offline browser game.
+Terrain geometry, trench layouts, tactical building shells, industrial structures, UI and synthesized audio are built for the game. All imported assets are packaged locally.
 
 ## Development
 
-Node 22 or newer is optional for development. Playing PLAY.html only requires a compatible browser.
+Node.js 22 or newer is needed for development. Playing PLAY.html only needs a compatible browser.
 
 ```sh
 npm ci
-npm run build    # Bundle Three.js and embed every GLB, texture, script, style and license
-npm test         # Survival, world, collision, crafting, building, fishing, saves and packaging
+npm run build    # Bundle rendering code, assets, styles and licenses into PLAY.html
+npm test         # Raid mechanics, collision, progression, offline packaging and static server
 npm start        # Optional static server at http://localhost:3000
 ```
 
-To reproduce the imported asset files from the documented CC0 sources, run `node scripts/import-assets.mjs` with network access and curl installed. The committed models are already optimized and self-contained, so normal builds do not download them. The importer strips unused character clips and embeds external textures.
+Normal builds use the committed assets and do not download models. To reproduce imports, use a checkout containing the referenced historical commits, install dependencies, and run these scripts in order with network access and `curl` available:
 
-The GitHub Pages workflow installs build tools, runs tests and publishes `public/` on pushes to main when Pages is enabled. Offline PLAY.html and the hosted page use the same source. No backend or paid AI integration is present.
+```sh
+node scripts/import-raid-assets.mjs
+node scripts/import-battlefields.mjs
+npm run build
+```
+
+The first script recovers supplied weapon assets from history, imports the character, helmet, props and HDRI, and runs `scripts/prepare-operators.mjs` to adapt the combat character. The second imports scanned terrain, modular buildings and the supplied truck, downloads the CC0 Pine Forest scene before calling `scripts/import-forest.mjs` to extract the fir. That extractor uses the installed Meshopt and Basis decoders and `sharp` to make the geometry and textures self-contained. Importers record provenance in the manifest and preserve source notices.
+
+The optional server serves static files; there is no gameplay backend or external API integration. The GitHub Pages workflow builds, tests and publishes `public/` when Pages is enabled. The hosted page and standalone file use the same source.

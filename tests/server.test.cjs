@@ -14,8 +14,8 @@ test("optional static server serves the free game, blocks private paths, and exp
   const base = "http://127.0.0.1:" + s.address().port;
   const main = await fetch(base);
   assert.equal(main.status, 200);
-  assert.match(await main.text(), /Low Tide/);
-  assert.equal((await (await fetch(base + "/health")).json()).game, "Low Tide");
+  assert.match(await main.text(), /BREACH/);
+  assert.equal((await (await fetch(base + "/health")).json()).game, "BREACH");
   assert.equal((await fetch(base + "/PLAY.html")).status, 200);
   for (const file of [
     "/.env",

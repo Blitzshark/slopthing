@@ -2,233 +2,316 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#111b23" />
-    <title>Deep Cut — how deep can you go?</title>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#183947" />
+    <title>Low Tide — a little farther out</title>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body data-theme="carbon">
-    <header class="topbar">
-      <button id="home" class="brand" aria-label="Return to the main menu">
-        <span class="brand-symbol">↡</span
-        ><span
-          >DEEP<span class="brand-cut">CUT</span
-          ><small>UNCOMMON KNOWLEDGE. UNCHARTED DEPTHS.</small></span
-        >
-      </button>
-      <div class="top-actions">
-        <span class="wallet"
-          ><i aria-hidden="true">◈</i><b id="wallet">80</b
-          ><small>COINS</small></span
-        ><button id="open-shop" class="text-button">
-          Outfitter
-          <span aria-hidden="true"
-            ><svg
-              width="12"
-              height="12"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            >
-              <path d="M4 12 12 4M4 4h8v8" /></svg
-          ></span></button
-        ><button id="open-help" class="icon-button" aria-label="How to play">
-          ?</button
-        ><button id="open-settings" class="icon-button" aria-label="Settings">
-          ⚙
-        </button>
+  <body>
+    <canvas
+      id="sea"
+      aria-label="Your fishing boat and the surrounding sea"
+    ></canvas>
+    <main id="menu" class="menu-screen">
+      <div class="menu-copy">
+        <span class="eyebrow">A SMALL BOAT. A VERY BIG SEA.</span>
+        <h1>LOW<br /><em>TIDE.</em></h1>
+        <p>Cast a little farther.</p>
+        <small
+          >Quiet harbors. Strange catches.<br />Something new beneath the next
+          ripple.</small
+        ><button id="play" class="primary">Set sail <span>→</span></button>
+        <div class="menu-links">
+          <button id="menu-guide">
+            Field guide <b id="menu-species">0 / 48</b></button
+          ><button id="menu-settings">Settings</button>
+        </div>
+        <div class="menu-record">
+          <span id="menu-region">LANTERN BAY</span
+          ><span id="menu-earned">FIRST VOYAGE</span>
+        </div>
       </div>
-    </header>
-    <main class="layout">
-      <section class="well" aria-label="Your descent">
-        <canvas
-          id="world"
-          aria-label="Animated descent through the selected world"
-        ></canvas>
-        <div class="well-border"></div>
-        <div class="well-top">
-          <span class="map-label"
-            ><i></i><span id="map-name">THE FIRST WELL</span></span
-          ><span id="depth-readout" class="depth-readout"
-            ><b id="animated-depth">0</b><small>METERS DOWN</small></span
-          >
-        </div>
-        <section id="welcome" class="welcome">
-          <span class="eyebrow">A LITTLE KNOWLEDGE GOES A LONG WAY DOWN.</span>
-          <h1>How deep<br />can you <em>go?</em></h1>
-          <p>
-            Games. Creatures. Catastrophes. Anything.<br />Find an uncommon
-            answer. Take a bigger fall.
-          </p>
-          <div class="welcome-actions">
-            <button id="resume" class="primary" hidden>
-              Continue dive <span>↓</span></button
-            ><button id="start" class="primary">
-              Start a dive <span>↓</span></button
-            ><button id="daily" class="secondary">
-              Daily expedition <span>12 ANSWERS</span>
-            </button>
-          </div>
-          <div class="welcome-stats">
-            <span><b id="personal-best">0 m</b>PERSONAL BEST</span
-            ><span><b id="discovered">0</b>ANSWERS DISCOVERED</span>
-          </div>
-          <small class="welcome-foot"
-            >No timer. No lives. Just one more answer.</small
-          >
-        </section>
-        <section id="playfield" hidden>
-          <div class="prompt-card">
-            <div class="prompt-meta">
-              <span id="round-number">DIVE 01</span
-              ><span id="topic-label">VIDEO GAMES</span>
-            </div>
-            <h2 id="prompt">Name a video game.</h2>
-            <span id="daily-progress" hidden></span>
-          </div>
-          <div id="drop-result" class="drop-result" aria-live="polite" hidden>
-            <span id="result-tier" class="result-tier">RARE</span>
-            <h3 id="result-name"></h3>
-            <div><b id="result-drop"></b><span id="result-coins"></span></div>
-            <small id="result-score"></small>
-          </div>
-          <div class="answer-dock">
-            <form id="guess-form" autocomplete="off">
-              <label for="guess" class="sr-only">Your answer</label
-              ><span class="input-arrow" aria-hidden="true"
-                ><svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                >
-                  <path d="M5 3v11h14m-5-5 5 5-5 5" /></svg></span
-              ><input
-                id="guess"
-                name="guess"
-                type="text"
-                placeholder="What comes to mind?"
-                maxlength="90"
-                spellcheck="false"
-                autocapitalize="none"
-                autocomplete="off"
-                required
-              /><button id="submit" type="submit" aria-label="Submit answer">
-                ↓<small>ENTER</small>
-              </button>
-            </form>
-            <p id="answer-status" role="status">
-              The less obvious the answer, the deeper the drop.
-            </p>
-            <div class="dock-actions">
-              <button id="skip" class="tiny-button">
-                ↻ <span>Change prompt · 3</span></button
-              ><button id="hint" class="tiny-button">Show an example</button
-              ><button id="judge-badge" class="judge-badge">
-                <i></i><span>COLLECTION JUDGE</span>
-              </button>
-            </div>
-          </div>
-        </section>
-        <section id="daily-finish" class="finish-card" hidden>
-          <span class="eyebrow">EXPEDITION COMPLETE</span>
-          <h2>A good place<br />to <em>surface.</em></h2>
-          <b id="finish-depth">0 m</b>
-          <p id="finish-copy"></p>
-          <button id="finish-endless" class="primary">
-            Keep exploring <span>↓</span></button
-          ><button id="finish-home" class="secondary">
-            Back to the surface
-          </button>
-        </section>
-        <div class="well-bottom">
-          <span id="layer-name">STRATUM 01 / TOPSOIL</span
-          ><button id="pause-run" hidden>ESC · PAUSE</button
-          ><span id="storage-status">SAVED ON THIS DEVICE</span>
-        </div>
-      </section>
-      <aside class="journal">
-        <div class="journal-heading">
-          <span class="eyebrow">THE FIELD JOURNAL</span
-          ><span class="mini-cross">+</span>
-        </div>
-        <h2 id="journal-title">Every answer<br />leaves a mark.</h2>
-        <p id="journal-subtitle">
-          Your discoveries, from the obvious to the wonderfully obscure.
-        </p>
-        <div class="run-stats">
-          <span><b id="answer-count">00</b>ANSWERS</span
-          ><span><b id="earned">0</b>COINS THIS DIVE</span>
-        </div>
-        <div
-          class="journal-list"
-          id="history"
-          aria-label="Recent answers"
-        ></div>
-        <div class="rarity-key">
-          <span class="eyebrow">FURTHER FROM THE OBVIOUS</span>
-          <div><i></i><i></i><i></i><i></i><i></i></div>
-          <p><span>Familiar</span><span>Deep cut</span></p>
-          <small
-            >Rarity is an estimate of recognition,<br />not a measured
-            population statistic.</small
-          >
-        </div>
-      </aside>
+      <footer>
+        <span>WASD / ARROWS · SAIL <i>SPACE · CAST</i></span
+        ><span>SINGLE PLAYER · FULLY OFFLINE</span>
+      </footer>
     </main>
-    <footer class="page-footer">
-      <span>DEEP CUT <b>01</b></span
-      ><span>THINK STRANGER. GO DEEPER.</span
-      ><span>YOUR PROGRESS STAYS WITH YOU.</span>
-    </footer>
-    <dialog id="shop" class="shop-dialog">
-      <div class="dialog-head">
-        <div>
-          <span class="eyebrow">THE OUTFITTER</span>
-          <h2>Travel differently.</h2>
+    <div id="hud" hidden>
+      <header class="hud-top">
+        <button id="menu-button" class="small-brand" aria-label="Pause game">
+          LOW <em>TIDE.</em></button
+        ><span class="hud-divider"></span>
+        <div class="region-label">
+          <b id="region-name">Lantern Bay</b
+          ><small id="region-tag">SHELTERED WATERS</small>
         </div>
-        <button class="close" data-close="shop" aria-label="Close outfitter">
+        <div class="time-chip">
+          <span id="day-icon">☀</span>
+          <div>
+            <b id="clock">08:00</b><small id="weather">DAY 01 · CLEAR</small>
+          </div>
+        </div>
+        <div class="hud-tools">
+          <span class="coins"><i>◈</i><b id="coins">45</b></span
+          ><button
+            id="map-open"
+            class="tool-button"
+            aria-label="Open chart (M)"
+          >
+            CHART <kbd>M</kbd></button
+          ><button
+            id="cargo-open"
+            class="tool-button"
+            aria-label="Open cargo (I)"
+          >
+            HOLD <kbd>I</kbd></button
+          ><button
+            id="guide-open"
+            class="tool-button"
+            aria-label="Open field guide (J)"
+          >
+            GUIDE <kbd>J</kbd></button
+          ><button
+            id="settings-open"
+            class="settings-button"
+            aria-label="Settings"
+          >
+            ⚙
+          </button>
+        </div>
+      </header>
+      <aside id="commission" class="commission">
+        <span class="eyebrow">HARBOR COMMISSION</span
+        ><b id="job-name">The first haul</b>
+        <p id="job-desc">Bring three fish back to the harbor.</p>
+        <div class="job-bottom">
+          <span id="job-progress">0 / 3</span><span id="job-reward">◈ 100</span>
+        </div>
+        <div class="job-track"><i id="job-fill"></i></div>
+      </aside>
+      <div id="context" class="context">
+        <span id="context-label">FOLLOW THE RIPPLES</span
+        ><b id="context-copy">Sail toward the nearby shoal.</b
+        ><small id="context-distance"></small>
+      </div>
+      <section id="reel-panel" class="reel-panel" hidden>
+        <div class="reel-heading">
+          <span id="reel-title">Something took the bait.</span
+          ><b id="reel-fish-type">?</b>
+        </div>
+        <p>
+          Hold Space / click to rise.<br />Release to lower. Keep the fish in
+          the window.
+        </p>
+        <div class="reel-track">
+          <div id="reel-window"></div>
+          <div id="reel-marker"><span>◁</span><i></i></div>
+        </div>
+        <div class="reel-meters">
+          <span>LANDED <b id="reel-progress">16%</b></span>
+          <div><i id="reel-progress-fill"></i></div>
+          <span>LINE <b id="line-progress">100%</b></span>
+          <div class="line-track"><i id="line-fill"></i></div>
+        </div>
+        <button id="release-line">E · Let it go</button>
+      </section>
+      <article id="catch-card" class="catch-card" hidden>
+        <div class="catch-top">
+          <span id="catch-tag">NEW DISCOVERY</span
+          ><span id="catch-rarity">COMMON</span>
+        </div>
+        <canvas
+          id="catch-portrait"
+          width="260"
+          height="150"
+          aria-label="Your catch"
+        ></canvas>
+        <h2 id="catch-name">Silver Sprat</h2>
+        <p id="catch-lore"></p>
+        <div class="catch-stats">
+          <span><b id="catch-weight">0.5 kg</b>WEIGHT</span
+          ><span><b id="catch-value">◈ 20</b>HARBOR VALUE</span>
+        </div>
+        <small id="catch-bonus"></small>
+      </article>
+      <div id="notices" aria-live="polite"></div>
+      <div id="return-progress" class="return-progress" hidden>
+        <span>Returning to harbor…</span>
+        <div><i id="return-fill"></i></div>
+      </div>
+      <div class="bottom-controls">
+        <div class="control-hint">
+          <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> SAIL</span
+          ><span><kbd>E</kbd> INTERACT</span
+          ><span><kbd>R</kbd> HOLD TO RETURN</span>
+        </div>
+        <div class="action-cluster">
+          <button id="interact-button" class="secondary" hidden>
+            Harbor <kbd>E</kbd></button
+          ><button id="cast-button" class="cast-button">
+            <span id="cast-title">Cast line</span
+            ><kbd id="cast-key">SPACE</kbd></button
+          ><button id="bait-button" class="bait-button">
+            <span id="bait-state">BRIGHT BAIT OFF</span><b id="bait-count">2</b
+            ><kbd>B</kbd>
+          </button>
+        </div>
+        <div class="hold-chip">
+          <b id="hold-size">0 / 12</b
+          ><span>CARGO <i id="cargo-value">◈ 0</i></span
+          ><button id="lantern-button" aria-label="Toggle lantern (F)">
+            LANTERN <kbd>F</kbd>
+          </button>
+        </div>
+      </div>
+      <div id="touch-controls">
+        <div class="touch-pad">
+          <button data-move="up" aria-label="Sail up">↑</button
+          ><button data-move="left" aria-label="Sail left">←</button
+          ><button data-move="down" aria-label="Sail down">↓</button
+          ><button data-move="right" aria-label="Sail right">→</button>
+        </div>
+      </div>
+    </div>
+    <dialog id="harbor" class="harbor-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow" id="harbor-tag">LANTERN BAY HARBOR</span>
+          <h2>Back on dry land.</h2>
+        </div>
+        <button class="close" data-close="harbor" aria-label="Leave harbor">
           ×
         </button>
       </div>
-      <p class="dialog-copy">New surroundings. Same bottomless rabbit hole.</p>
-      <div class="shop-toolbar">
-        <div class="tabs" role="tablist" aria-label="Outfitter categories">
-          <button id="tab-maps" role="tab" aria-selected="true" data-tab="maps">
-            Worlds</button
-          ><button
-            id="tab-icons"
+      <div class="sale-bar">
+        <div>
+          <b id="sale-count">Your hold is empty.</b
+          ><small id="sale-note">The market buys every catch.</small>
+        </div>
+        <button id="sell" class="primary">
+          Sell your catch <span id="sell-value">◈ 0</span>
+        </button>
+      </div>
+      <div class="harbor-toolbar">
+        <div class="tabs" role="tablist" aria-label="Harbor shops">
+          <button
+            id="tab-refit"
             role="tab"
-            aria-selected="false"
-            data-tab="icons"
+            data-tab="refit"
+            aria-selected="true"
           >
-            Descent icons</button
+            Refit</button
           ><button
-            id="tab-themes"
+            id="tab-charts"
             role="tab"
+            data-tab="charts"
             aria-selected="false"
-            data-tab="themes"
           >
-            Themes
+            Charts</button
+          ><button
+            id="tab-paint"
+            role="tab"
+            data-tab="paint"
+            aria-selected="false"
+          >
+            Paint
           </button>
         </div>
-        <span class="wallet"><i>◈</i><b id="shop-wallet">80</b></span>
+        <span class="coins"><i>◈</i><b id="harbor-coins">45</b></span>
       </div>
       <div
-        id="shop-grid"
-        class="shop-grid"
+        id="harbor-grid"
+        class="harbor-grid"
         role="tabpanel"
-        aria-labelledby="tab-maps"
+        aria-labelledby="tab-refit"
       ></div>
-      <p id="shop-status" class="dialog-note" role="status">
-        Purchases are permanent on this device. Equip anytime.
+      <div id="harbor-message" class="dialog-note" role="status">
+        Better equipment opens up deeper waters.
+      </div>
+    </dialog>
+    <dialog id="atlas" class="map-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">YOUR CHART</span>
+          <h2 id="atlas-name">Lantern Bay</h2>
+        </div>
+        <button class="close" data-close="atlas" aria-label="Close chart">
+          ×
+        </button>
+      </div>
+      <canvas
+        id="map-canvas"
+        width="850"
+        height="560"
+        aria-label="Map of islands, fishing shoals, salvage and harbor"
+      ></canvas>
+      <div class="map-key">
+        <span><i class="green"></i>SHOAL</span
+        ><span><i class="purple"></i>DEEP WATER</span
+        ><span><i class="gold"></i>SALVAGE / HARBOR</span><span>▲ YOU</span>
+      </div>
+      <p class="dialog-note">
+        Hold R at sea to return to the harbor. Your cargo comes with you.
       </p>
     </dialog>
+    <dialog id="guide" class="guide-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">THE FIELD GUIDE</span>
+          <h2>A sea worth knowing.</h2>
+        </div>
+        <button class="close" data-close="guide" aria-label="Close field guide">
+          ×
+        </button>
+      </div>
+      <div class="guide-toolbar">
+        <span id="guide-count">0 / 48 SPECIES</span
+        ><select id="guide-region" aria-label="Filter by region">
+          <option value="all">All waters</option>
+          <option value="bay">Lantern Bay</option>
+          <option value="reef">Glassreef</option>
+          <option value="reach">Gale Reach</option>
+          <option value="gloam">The Gloam</option>
+        </select>
+      </div>
+      <div id="fish-grid" class="fish-grid"></div>
+    </dialog>
+    <dialog id="cargo" class="cargo-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">THE HOLD</span>
+          <h2 id="cargo-title">Room for one more.</h2>
+        </div>
+        <button class="close" data-close="cargo" aria-label="Close cargo">
+          ×
+        </button>
+      </div>
+      <div class="cargo-summary">
+        <span id="cargo-capacity">0 / 12 SPACES</span
+        ><b id="cargo-total">◈ 0</b>
+      </div>
+      <div id="cargo-grid" class="cargo-grid"></div>
+      <button id="cargo-market" class="primary">
+        Visit the fish market <span>→</span>
+      </button>
+      <p class="dialog-note">
+        All catches sell at the harbor. Hold R at sea for a free tow home.
+      </p>
+    </dialog>
+    <dialog id="pause" class="pause-dialog">
+      <span class="eyebrow">THE SEA CAN WAIT</span>
+      <h2>A little<br />breathing room.</h2>
+      <p id="pause-info"></p>
+      <button id="resume" class="primary">
+        Back to the water <span>→</span></button
+      ><button id="save-menu" class="secondary">Save & return to menu</button
+      ><button id="pause-settings" class="text-button">Settings</button>
+    </dialog>
     <dialog id="settings" class="settings-dialog">
-      <div class="dialog-head">
+      <div class="dialog-heading">
         <div>
           <span class="eyebrow">MAKE YOURSELF AT HOME</span>
           <h2>Settings.</h2>
@@ -239,99 +322,39 @@
       </div>
       <label class="setting"
         ><span
-          ><b>Sound</b
-          ><small>Soft tones for discoveries and descents.</small></span
+          ><b>Sound effects</b
+          ><small>Water, bites, reels and discoveries.</small></span
         ><input id="sound" type="checkbox" checked /></label
       ><label class="setting"
         ><span
-          ><b>Reduced motion</b
-          ><small>Instant depth changes and fewer particles.</small></span
-        ><input id="reduced" type="checkbox" /></label
+          ><b>Ambient sound</b
+          ><small>A quiet shoreline beneath the action.</small></span
+        ><input id="ambience" type="checkbox" checked /></label
       ><label class="setting"
         ><span
-          ><b>Connected judging</b
-          ><small>Use the live language model when available.</small></span
-        ><input id="connected" type="checkbox" checked
+          ><b>Reduced motion</b
+          ><small>Fewer particles and rain effects.</small></span
+        ><input id="reduced" type="checkbox"
       /></label>
-      <section class="connection-panel">
-        <span id="connection-title" class="eyebrow">COLLECTION MODE</span>
-        <p id="connection-copy">
-          656 answers across 18 topics are available offline.
-        </p>
-        <details>
-          <summary>Connect a real judge</summary>
-          <p>
-            Host this game with its included Node server and set
-            <code>OPENAI_API_KEY</code> in the server environment. The server
-            uses OpenAI to check new answers and estimate rarity. Keys stay on
-            the server; never put a key in this HTML file.
-          </p>
-          <p>
-            GitHub Pages and the downloaded file use the built-in collection.
-            Live judging needs the Node server.
-          </p>
-        </details>
-      </section>
-      <small class="dialog-note"
-        >Escape pauses a dive. Enter submits. Ctrl + Enter changes the
-        prompt.</small
-      >
-    </dialog>
-    <dialog id="help" class="help-dialog">
-      <div class="dialog-head">
-        <div>
-          <span class="eyebrow">BEFORE THE DROP</span>
-          <h2>A less obvious answer.</h2>
-        </div>
-        <button class="close" data-close="help" aria-label="Close instructions">
-          ×
-        </button>
+      <div class="settings-controls">
+        <p><b>SAIL</b> WASD or arrow keys</p>
+        <p><b>FISH</b> Space / click to cast, hook and reel</p>
+        <p><b>INTERACT</b> E · harbor, salvage, release line</p>
+        <p><b>RETURN HOME</b> Hold R for a free tow</p>
+        <p><b>EXPLORE</b> M chart · I hold · J guide</p>
+        <p><b>EQUIPMENT</b> B bright bait · F lantern</p>
+        <p><b>PAUSE</b> Escape</p>
       </div>
-      <ol class="instructions">
-        <li>
-          <b>Read the prompt.</b>
-          <p>
-            Topics jump between games, nature, history, space and more.
-            Sometimes anything goes.
-          </p>
-        </li>
-        <li>
-          <b>Think past the first answer.</b>
-          <p>
-            Familiar answers make small drops. Obscure answers take you much
-            farther. Each distinct answer earns coins.
-          </p>
-        </li>
-        <li>
-          <b>Find your own way down.</b>
-          <p>
-            Buy worlds, descent icons and interface themes at the Outfitter.
-            Everything is cosmetic.
-          </p>
-        </li>
-      </ol>
-      <p class="dialog-note">
-        One answer cannot be reused in the same dive. Change the prompt up to
-        three times; every four discoveries restores one change. The Daily
-        Expedition gives everyone the same sequence and ends after 12 answers.
+      <p id="save-status" class="dialog-note">
+        Progress saves automatically on this device. Fully offline. No account
+        or server needed.
       </p>
-      <p class="dialog-note">
-        The offline collection accepts listed names, aliases and small spelling
-        mistakes. Connected judging can check names outside the collection.
-        Rarity estimates can differ between judging modes.
-      </p>
-    </dialog>
-    <dialog id="pause" class="pause-dialog">
-      <span class="eyebrow">TAKE A BREATHER</span>
-      <h2>The bottom<br />can wait.</h2>
-      <p id="pause-depth"></p>
-      <button id="unpause" class="primary">Continue dive <span>↓</span></button
-      ><button id="pause-home" class="secondary">Save & surface</button>
     </dialog>
     <div id="toast" role="status" hidden></div>
-    <script defer src="lexicon.js"></script>
-    <script defer src="rules.js"></script>
-    <script defer src="scenery.js"></script>
+    <script defer src="data.js"></script>
+    <script defer src="world.js"></script>
+    <script defer src="game.js"></script>
+    <script defer src="render.js"></script>
     <script defer src="audio.js"></script>
     <script defer src="app.js"></script>
   </body>

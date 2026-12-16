@@ -21,7 +21,7 @@ function build() {
       "</script>",
   );
   fs.writeFileSync(path.join(root, "PLAY.html"), html);
-  console.log("Built PLAY.html — Deep Cut, fully self-contained.");
+  console.log("Built PLAY.html — Low Tide, fully self-contained.");
   return html;
 }
 if (require.main === module) build();

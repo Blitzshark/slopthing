@@ -5,38 +5,33 @@ const test = require("node:test"),
   path = require("node:path"),
   vm = require("node:vm"),
   { build } = require("../scripts/build.cjs");
-test("PLAY.html embeds all runtime code and styles, contains no old game or server credentials, and matches the current source", () => {
-  const out = build(),
-    disk = fs.readFileSync(path.join(__dirname, "../PLAY.html"), "utf8");
-  assert.equal(out, disk);
-  assert.match(out, /Deep Cut/);
-  assert.match(out, /class Scene/);
-  assert.match(out, /function libraryJudge/);
-  assert.doesNotMatch(
-    out,
-    /<script[^>]+src=|<link[^>]+href="style.css|GridDefense|TowerPreview|server-secret|Authorization:|sk-proj-/,
+test("standalone game embeds every script and style, needs no network or provider key, and contains only the replacement game", () => {
+  const html = build();
+  assert.equal(
+    html,
+    fs.readFileSync(path.join(__dirname, "../PLAY.html"), "utf8"),
   );
-  assert.ok(out.length < 200000);
-  for (const file of [
-    "lexicon.js",
-    "rules.js",
-    "scenery.js",
-    "audio.js",
-    "app.js",
-  ])
+  assert.match(html, /Low Tide/);
+  assert.doesNotMatch(
+    html,
+    /<script[^>]*src=|<link[^>]*href="style.css|DeepRules|Deep Cut|OPENAI_API_KEY|fetch\(|api.openai.com/,
+  );
+  assert.ok(html.length < 300000);
+  for (const f of fs
+    .readdirSync(path.join(__dirname, "../public"))
+    .filter((f) => f.endsWith(".js")))
     new vm.Script(
-      fs.readFileSync(path.join(__dirname, "../public", file), "utf8"),
-      { filename: file },
+      fs.readFileSync(path.join(__dirname, "../public", f), "utf8"),
+      { filename: f },
     );
 });
-test("all local runtime script paths exist, while the API key is configured only on the server", () => {
+test("all runtime source paths exist and paid-judge code is removed", () => {
   const html = fs.readFileSync(
     path.join(__dirname, "../public/index.html"),
     "utf8",
   );
   for (const [, file] of html.matchAll(/<script defer src="([^"]+)"/g))
-    assert.ok(fs.existsSync(path.join(__dirname, "../public", file)), file);
-  const app = fs.readFileSync(path.join(__dirname, "../public/app.js"), "utf8");
-  assert.match(app, /location.protocol\s*===\s*["']file:/);
-  assert.doesNotMatch(app, /api.openai.com|Bearer |process.env/);
+    assert.ok(fs.existsSync(path.join(__dirname, "../public", file)));
+  assert.equal(fs.existsSync(path.join(__dirname, "../judge.cjs")), false);
+  assert.equal(fs.existsSync(path.join(__dirname, "../.env.example")), false);
 });

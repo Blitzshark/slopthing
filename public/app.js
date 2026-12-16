@@ -1,644 +1,999 @@
 (function (root) {
   "use strict";
-  const R = root.DeepRules,
-    A = root.DeepAudio,
+  const D = root.TideData,
+    W = root.TideWorld,
+    G = root.TideGame,
+    A = root.TideAudio,
     $ = (id) => document.getElementById(id),
-    SAVE = "deep-cut-save-v1",
-    BACKUP = SAVE + "-backup";
-  let profile = R.blankProfile(),
-    run = null,
+    KEY = "low-tide-save-v1";
+  let game = new G.Game(),
+    settings = { sound: true, ambience: true, reduced: false },
     playing = false,
-    busy = false,
-    job = 0,
-    controller = null,
-    connection = { ready: false, present: false },
-    shopTab = "maps",
+    held = new Set(),
+    reelPointer = false,
+    touch = { x: 0, y: 0 },
+    harborTab = "refit",
+    lastHud = 0,
+    lastSave = 0,
+    returnHeld = 0,
+    notices = [],
     toastTimer = 0,
-    resultTimer = 0,
-    resultHide = 0,
-    saveAvailable = true;
-  function validEnvelope(raw) {
-    if (!raw || raw.version !== 1 || !raw.profile || raw.profile.version !== 1)
-      return null;
-    const p = R.sanitizeProfile(raw.profile),
-      r = raw.run === null ? null : R.restoreRun(raw.run);
-    if (raw.run !== null && !r) return null;
-    return { profile: p, run: r };
+    catchTimer = 0,
+    catchHide = 0,
+    storageOK = true;
+  function decode(text) {
+    const v = JSON.parse(text);
+    if (!v || v.version !== 1) return null;
+    const loaded = G.Game.restore(v.game);
+    if (!loaded) return null;
+    return {
+      game: loaded,
+      settings: {
+        sound: v.settings?.sound !== false,
+        ambience: v.settings?.ambience !== false,
+        reduced: v.settings?.reduced === true,
+      },
+    };
   }
-  for (const key of [SAVE, BACKUP]) {
+  for (const key of [KEY, KEY + "-backup"])
     try {
-      const s = validEnvelope(JSON.parse(localStorage.getItem(key)));
-      if (s) {
-        profile = s.profile;
-        run = s.run;
+      const loaded = decode(localStorage.getItem(key));
+      if (loaded) {
+        game = loaded.game;
+        settings = loaded.settings;
         break;
       }
     } catch {}
-  }
-  const scene = new root.DeepScenery.Scene($("world"));
+  const renderer = new root.TideRender.Renderer($("sea"));
   function save() {
     try {
-      const next = JSON.stringify({ version: 1, profile, run });
-      const previous = localStorage.getItem(SAVE);
-      if (previous) {
+      const data = JSON.stringify({ version: 1, game: game.save(), settings }),
+        old = localStorage.getItem(KEY);
+      if (old) {
         let valid = false;
         try {
-          valid = !!validEnvelope(JSON.parse(previous));
+          valid = !!decode(old);
         } catch {}
-        if (valid) localStorage.setItem(BACKUP, previous);
+        if (valid) localStorage.setItem(KEY + "-backup", old);
       }
-      localStorage.setItem(SAVE, next);
-      saveAvailable = true;
+      localStorage.setItem(KEY, data);
+      storageOK = true;
     } catch {
-      saveAvailable = false;
+      storageOK = false;
     }
-    $("storage-status").textContent = saveAvailable
-      ? "SAVED ON THIS DEVICE"
-      : "SESSION ONLY · STORAGE UNAVAILABLE";
-    return saveAvailable;
+    $("save-status").textContent = storageOK
+      ? "Progress saves automatically on this device. Fully offline. No account or server needed."
+      : "Browser storage is unavailable. This voyage will last for this session only.";
+    return storageOK;
   }
-  function applyPreferences() {
-    document.body.dataset.theme = profile.equipped.themes;
-    const reduced =
-      profile.settings.reduced ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.body.dataset.reduced = String(reduced);
-    scene.reduced = reduced;
-    scene.low = reduced;
-    scene.equip(profile.equipped.maps, profile.equipped.icons);
-    A.set(profile.settings.sound);
-    $("sound").checked = profile.settings.sound;
-    $("reduced").checked = profile.settings.reduced;
-    $("connected").checked = profile.settings.judge === "auto";
-    $("map-name").textContent = R.maps
-      .find((m) => m.id === profile.equipped.maps)
-      .name.toUpperCase();
-    updateConnection();
+  function clearInput() {
+    held.clear();
+    reelPointer = false;
+    touch.x = touch.y = 0;
+    returnHeld = 0;
   }
-  function updateConnection() {
-    const live = connection.ready && profile.settings.judge === "auto";
-    $("judge-badge").classList.toggle("connected", live);
-    $("judge-badge").querySelector("span").textContent = live
-      ? "CONNECTED JUDGE"
-      : "COLLECTION JUDGE";
-    $("connection-title").textContent = connection.ready
-      ? "LIVE JUDGE AVAILABLE"
-      : "COLLECTION MODE";
-    $("connection-copy").textContent = connection.ready
-      ? "The built-in collection handles familiar names; a connected OpenAI judge checks new answers. New answers are sent to that service when connected judging is on."
-      : R.entries.length +
-        " answers across " +
-        R.topics.length +
-        " topics work without a server or key. Open-ended judging is not connected.";
-  }
-  async function probe() {
-    if (location.protocol === "file:") return;
-    try {
-      const res = await fetch("/api/status", {
-        signal: AbortSignal.timeout(3500),
-        headers: { Accept: "application/json" },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        connection = { ready: data.connected === true, present: true };
-      }
-    } catch {}
-    updateConnection();
-  }
-  function toast(text) {
+  function toast(message) {
     clearTimeout(toastTimer);
-    $("toast").textContent = text;
+    $("toast").textContent = message;
     $("toast").hidden = false;
-    toastTimer = setTimeout(() => ($("toast").hidden = true), 3200);
+    toastTimer = setTimeout(() => ($("toast").hidden = true), 3500);
   }
-  function cancelPending() {
-    job++;
-    controller?.abort();
-    controller = null;
-    setBusy(false);
+  function notice(text, time = 5) {
+    notices.push({ text, until: performance.now() + time * 1000 });
+    notices = notices.slice(-3);
+    renderNotices();
   }
-  function setBusy(on) {
-    busy = on;
-    document.body.classList.toggle("busy", on);
-    $("submit").disabled = on;
-    $("guess").readOnly = on;
-    $("skip").disabled = on || !run || run.skips <= 0;
-    $("submit").firstChild.nodeValue = on ? "" : "↓";
+  function renderNotices() {
+    notices = notices.filter((q) => q.until > performance.now());
+    const signature = notices.map((q) => q.text).join("|");
+    if ($("notices").dataset.key === signature) return;
+    $("notices").dataset.key = signature;
+    $("notices").replaceChildren(
+      ...notices.map((q) => el("div", "notice", q.text)),
+    );
   }
-  function status(text, type = "") {
-    const el = $("answer-status");
-    el.textContent = text;
-    el.className = type;
-  }
-  function menu() {
-    cancelPending();
-    playing = false;
-    clearTimeout(resultTimer);
-    clearTimeout(resultHide);
-    $("drop-result").hidden = true;
-    $("welcome").hidden = false;
-    $("playfield").hidden = true;
-    $("daily-finish").hidden = true;
-    $("pause-run").hidden = true;
-    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
-    $("resume").hidden = !run || run.complete;
-    $("start").firstChild.nodeValue =
-      run && !run.complete ? "Start a new dive " : "Start a dive ";
-    $("personal-best").textContent = profile.best.toLocaleString() + " m";
-    $("discovered").textContent = profile.collection.length.toLocaleString();
-    renderStats();
-    renderHistory();
-    save();
-  }
-  function seed() {
-    const n = new Uint32Array(1);
-    crypto.getRandomValues(n);
-    return n[0];
-  }
-  function start(mode = "endless", resume = false) {
-    cancelPending();
-    if (!resume || !run) run = R.createRun(seed(), mode);
-    playing = true;
-    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
-    $("welcome").hidden = true;
-    $("playfield").hidden = run.complete;
-    $("daily-finish").hidden = !run.complete;
-    $("pause-run").hidden = run.complete;
-    scene.setDepth(run.depth, true);
-    $("drop-result").hidden = true;
-    $("guess").value = "";
-    renderPrompt();
-    renderStats();
-    renderHistory();
-    if (run.complete) finish();
-    else {
-      $("guess").focus({ preventScroll: true });
-      status("The less obvious the answer, the deeper the drop.");
-    }
-    save();
-  }
-  function renderPrompt() {
-    if (!run) return;
-    const t = R.topic(run.topicId);
-    $("round-number").textContent =
-      (run.mode === "daily" ? "EXPEDITION " : "DIVE ") +
-      String(run.count + 1).padStart(2, "0");
-    $("topic-label").textContent = t.label;
-    $("prompt").textContent = t.prompt;
-    const card = $("playfield").querySelector(".prompt-card");
-    card.style.animation = "none";
-    void card.offsetWidth;
-    card.style.animation = "";
-    $("daily-progress").hidden = run.mode !== "daily";
-    $("daily-progress").textContent =
-      run.count + 1 + " OF 12 · SAME SEQUENCE, ONE DAILY BEST";
-    $("skip").querySelector("span").textContent =
-      "Change prompt · " + run.skips;
-    $("skip").disabled = busy || run.skips <= 0;
-    $("hint").disabled = busy;
-  }
-  function renderStats() {
-    $("wallet").textContent = profile.coins.toLocaleString();
-    $("shop-wallet").textContent = profile.coins.toLocaleString();
-    $("answer-count").textContent = String(run?.count || 0).padStart(2, "0");
-    $("earned").textContent = (run?.coins || 0).toLocaleString();
-    $("journal-title").innerText = playing
-      ? "The way\ndown."
-      : "Every answer\nleaves a mark.";
-    $("journal-subtitle").textContent = playing
-      ? run?.mode === "daily"
-        ? "Twelve discoveries. One expedition."
-        : "A trail of discoveries. How far can one more take you?"
-      : "Your discoveries, from the obvious to the wonderfully obscure.";
+  function preferences() {
+    renderer.reduced =
+      settings.reduced || matchMedia("(prefers-reduced-motion:reduce)").matches;
+    renderer.low = renderer.reduced;
+    document.body.classList.toggle("reduced", renderer.reduced);
+    $("sound").checked = settings.sound;
+    $("ambience").checked = settings.ambience;
+    $("reduced").checked = settings.reduced;
+    A.set(settings.sound, settings.ambience);
   }
   function el(tag, className, text) {
-    const e = document.createElement(tag);
-    if (className) e.className = className;
-    if (text !== undefined) e.textContent = text;
-    return e;
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
   }
-  function renderHistory() {
-    const root = $("history");
-    root.replaceChildren();
-    if (!run?.history.length) {
-      if (playing) {
-        const d = el("div", "history-placeholder");
-        d.append(
-          el("small", "", "A CLEAN PAGE"),
+  function open(id) {
+    if (id === "harbor" && !game.docked) {
+      toast("Bring the boat back to the harbor first.");
+      return;
+    }
+    for (const d of document.querySelectorAll("dialog[open]")) d.close();
+    clearInput();
+    if (id === "harbor") renderHarbor();
+    if (id === "guide") renderGuide();
+    if (id === "cargo") renderCargo();
+    if (id === "atlas") {
+      $("atlas-name").textContent = game.region.name;
+      renderer.map($("map-canvas"), game);
+    }
+    if (id === "pause")
+      $("pause-info").textContent =
+        game.region.name +
+        " · " +
+        game.profile.cargo.length +
+        " fish in the hold · saved";
+    $(id).showModal();
+    save();
+  }
+  function close(id) {
+    $(id).close();
+    clearInput();
+    lastHud = 0;
+  }
+  function menu() {
+    playing = false;
+    clearInput();
+    for (const d of document.querySelectorAll("dialog[open]")) d.close();
+    $("menu").hidden = false;
+    $("hud").hidden = true;
+    $("menu-species").textContent = game.metric("species") + " / 48";
+    $("menu-region").textContent = game.region.name.toUpperCase();
+    $("menu-earned").textContent = game.profile.stats.caught
+      ? game.profile.stats.caught +
+        " CATCHES · " +
+        game.profile.coins.toLocaleString() +
+        " COINS"
+      : "FIRST VOYAGE";
+    save();
+  }
+  function play() {
+    playing = true;
+    clearInput();
+    $("menu").hidden = true;
+    $("hud").hidden = false;
+    A.unlock();
+    preferences();
+    lastHud = 0;
+    save();
+    hud();
+  }
+  function result(q) {
+    if (q?.ok) {
+      A.play("upgrade");
+      save();
+      renderHarbor();
+      lastHud = 0;
+    } else if (q?.reason) $("harbor-message").textContent = q.reason;
+  }
+  function action() {
+    if (!playing || document.querySelector("dialog[open]") || document.hidden)
+      return;
+    game.cast();
+    events();
+    save();
+    lastHud = 0;
+  }
+  function interact() {
+    if (!playing || document.querySelector("dialog[open]")) return;
+    if (game.phase !== "sailing") {
+      game.cancelFishing();
+      events();
+      return;
+    }
+    if (game.crate()) {
+      game.salvage();
+      events();
+      save();
+      lastHud = 0;
+    } else if (game.docked) open("harbor");
+    else toast("E interacts with harbor docks and floating supply crates.");
+  }
+  function returnHome() {
+    if (game.phase !== "sailing") game.cancelFishing();
+    Object.assign(game.boat, {
+      x: game.world.dock.x,
+      y: game.world.dock.y,
+      px: game.world.dock.x,
+      py: game.world.dock.y,
+      vx: 0,
+      vy: 0,
+    });
+    game.profile.x = game.boat.x;
+    game.profile.y = game.boat.y;
+    renderer.justTravel = true;
+    clearInput();
+    save();
+    notice("Back at the harbor. Your catch is safe.");
+    lastHud = 0;
+  }
+  function showCatch(record) {
+    const f = D.fishById[record.fish];
+    clearTimeout(catchTimer);
+    clearTimeout(catchHide);
+    $("catch-card").hidden = false;
+    $("catch-card").classList.remove("fading");
+    $("catch-card").style.setProperty("--catch-color", D.rarity[f.tier].color);
+    $("catch-tag").textContent = record.newSpecies ? "NEW DISCOVERY" : "LANDED";
+    $("catch-rarity").textContent = D.rarity[f.tier].name.toUpperCase();
+    $("catch-name").textContent = f.name;
+    $("catch-lore").textContent = f.lore;
+    $("catch-weight").textContent = record.weight.toFixed(2) + " kg";
+    $("catch-value").textContent = "◈ " + record.value;
+    $("catch-bonus").textContent = [
+      record.perfect ? "Perfect catch · +30% value" : "",
+      record.variant === "luminous"
+        ? "Luminous variant · ×2.4 value"
+        : record.variant === "gilded"
+          ? "Gilded variant · ×2.4 value"
+          : "",
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    root.TideRender.portrait($("catch-portrait"), f, record.variant);
+    catchTimer = setTimeout(() => {
+      $("catch-card").classList.add("fading");
+      catchHide = setTimeout(() => ($("catch-card").hidden = true), 550);
+    }, 8500);
+  }
+  function events() {
+    for (const e of game.events) {
+      renderer.effect(e);
+      if (e.type === "catch") {
+        A.play("catch", D.fishById[e.fish].tier);
+        showCatch(e);
+        save();
+        if (game.profile.cargo.length === game.capacity)
+          notice("The hold is full. Hold R for a free tow home.", 7);
+      } else if (e.type === "commission") {
+        A.play("commission");
+        notice(e.name + " complete · +" + e.reward + " coins", 6);
+        save();
+      } else if (e.type === "sale") {
+        A.play("sale");
+        notice(e.count + " fish sold · +" + e.amount + " coins");
+      } else if (e.type === "bite") A.play("bite");
+      else if (e.type === "cast") {
+        $("catch-card").hidden = true;
+        A.play("cast");
+      } else if (e.type === "lost") A.play("lost");
+      else if (e.type === "salvage") {
+        A.play("sale");
+        notice("Supply crate recovered · +" + e.amount + " coins");
+        save();
+      } else if (e.type === "travel") {
+        renderer.justTravel = true;
+        $("catch-card").hidden = true;
+        notice(game.region.name + " · new waters, new stories.", 6);
+      } else if (e.type === "notice") notice(e.text);
+    }
+    game.events = [];
+  }
+  function hud() {
+    if (!playing) return;
+    const p = game.profile;
+    $("region-name").textContent = game.region.name;
+    $("region-tag").textContent = game.region.tag;
+    $("coins").textContent = p.coins.toLocaleString();
+    const hours = Math.floor(game.hour),
+      minutes = Math.floor((game.hour - hours) * 60);
+    $("clock").textContent =
+      String(hours).padStart(2, "0") + ":" + String(minutes).padStart(2, "0");
+    $("weather").textContent =
+      "DAY " +
+      String(game.day).padStart(2, "0") +
+      " · " +
+      game.weather.toUpperCase();
+    $("day-icon").textContent = game.night ? "☾" : "☀";
+    $("hold-size").textContent = p.cargo.length + " / " + game.capacity;
+    $("cargo-value").textContent =
+      "◈ " + p.cargo.reduce((n, c) => n + c.value, 0).toLocaleString();
+    $("bait-state").textContent = "BRIGHT BAIT " + (p.baitOn ? "ON" : "OFF");
+    $("bait-count").textContent = p.bait;
+    $("bait-button").classList.toggle("active", p.baitOn);
+    $("lantern-button").style.opacity = game.lantern ? "1" : ".5";
+    const job = game.nextJob();
+    $("commission").hidden = !job;
+    if (job) {
+      $("job-name").textContent = job.name;
+      $("job-desc").textContent = job.desc;
+      const metric = Math.min(job.target, game.metric(job.metric));
+      $("job-progress").textContent = metric + " / " + job.target;
+      $("job-reward").textContent = "◈ " + job.reward;
+      $("job-fill").style.width = (metric / job.target) * 100 + "%";
+    }
+    const phase = game.phase,
+      near = game.nearby(),
+      crate = game.crate(),
+      fish = D.fishById[game.fishing?.fish];
+    $("cast-button").className =
+      "cast-button" +
+      (phase === "waiting" || phase === "casting"
+        ? " waiting"
+        : phase === "bite"
+          ? " bite"
+          : phase === "reeling"
+            ? " reeling"
+            : "");
+    $("cast-title").textContent = {
+      sailing: "Cast line",
+      casting: "Casting…",
+      waiting: "Wait for the bite",
+      bite: "Hook it!",
+      reeling: "Hold to reel",
+      omen: "Something below…",
+    }[phase];
+    $("cast-key").textContent =
+      phase === "bite" ? "SPACE!" : phase === "reeling" ? "HOLD" : "SPACE";
+    $("cast-button").disabled =
+      ["casting", "waiting", "omen"].includes(phase) ||
+      (phase === "sailing" && (!near || p.cargo.length >= game.capacity));
+    $("interact-button").hidden =
+      phase !== "sailing" || (!game.docked && !crate);
+    $("interact-button").firstChild.nodeValue = crate
+      ? "Recover crate "
+      : "Harbor ";
+    $("reel-panel").hidden = phase !== "reeling";
+    if (phase === "sailing") {
+      let label,
+        copy,
+        distance = "";
+      if (p.cargo.length >= game.capacity) {
+        label = "A GOOD HAUL";
+        copy = "Bring your catch back to the harbor.";
+        distance = "Hold R for a free tow home.";
+      } else if (near) {
+        label =
+          near.kind === "deep" ? "DEEP WATER" : "A SCHOOL BENEATH THE SURFACE";
+        copy = "Space to cast a line.";
+        distance =
+          near.stock +
+          " catches in this shoal." +
+          (p.baitOn ? " Bright bait is ready." : "") +
+          (p.upgrades.sonar > 0
+            ? near.kind === "deep"
+              ? " Sonar: deep channel."
+              : " Sonar: mixed school."
+            : "");
+      } else if (crate) {
+        label = "WHAT THE TIDE LEFT";
+        copy = "E to recover the supply crate.";
+      } else if (game.docked && p.stats.caught > 0) {
+        label = "WELCOME BACK";
+        copy = "E to visit the harbor.";
+        distance = "Sell your catch, refit, or chart a new course.";
+      } else {
+        const next = W.nearest(
+          game.world.spots,
+          game.boat.x,
+          game.boat.y,
+          Infinity,
+          (q) => q.stock > 0,
+        );
+        label = p.stats.caught === 0 ? "YOUR FIRST CAST" : "FOLLOW THE RIPPLES";
+        copy =
+          p.stats.caught === 0
+            ? "Sail toward the nearby shoal."
+            : "Find a shoal and cast a line.";
+        if (next) {
+          const dx = next.x - game.boat.x,
+            dy = next.y - game.boat.y,
+            dir =
+              Math.abs(dx) > Math.abs(dy)
+                ? dx > 0
+                  ? "east"
+                  : "west"
+                : dy > 0
+                  ? "south"
+                  : "north";
+          distance =
+            "Nearest shoal: " +
+            Math.round(Math.hypot(dx, dy) / 3) +
+            " m " +
+            dir +
+            ".";
+        }
+      }
+      $("context-label").textContent = label;
+      $("context-copy").textContent = copy;
+      $("context-distance").textContent = distance;
+    } else {
+      $("context-label").textContent =
+        phase === "bite"
+          ? "NOW!"
+          : phase === "omen"
+            ? "AN OLD STORY STIRS"
+            : "LINE IN THE WATER";
+      $("context-copy").textContent =
+        phase === "bite"
+          ? "Press Space or click to hook."
+          : phase === "waiting"
+            ? "Watch the bobber."
+            : phase === "reeling"
+              ? "Keep the fish inside your window."
+              : phase === "omen"
+                ? "There is something very large down there."
+                : "A little patience…";
+      $("context-distance").textContent =
+        phase === "reeling"
+          ? "Hold to rise. Release to lower."
+          : phase === "waiting"
+            ? "The bobber will dip when a fish bites."
+            : "";
+    }
+    if (phase === "reeling" && fish) {
+      $("reel-title").textContent =
+        fish.tier >= 3 ? "It is putting up a fight." : "A steady hand.";
+      $("reel-fish-type").textContent = fish.tier >= 3 ? "!" : "?";
+    }
+  }
+  function reelHud() {
+    if (game.phase !== "reeling" || !game.fishing) return;
+    const q = game.fishing,
+      window = 0.37 + game.profile.upgrades.rod * 0.025;
+    $("reel-window").style.top = (q.bar - window / 2) * 100 + "%";
+    $("reel-window").style.height = window * 100 + "%";
+    $("reel-marker").style.top = q.fishY * 100 + "%";
+    $("reel-progress").textContent = Math.round(q.progress * 100) + "%";
+    $("reel-progress-fill").style.width = q.progress * 100 + "%";
+    $("line-progress").textContent = Math.round(q.hp * 100) + "%";
+    $("line-fill").style.width = q.hp * 100 + "%";
+    $("line-fill").style.background = q.hp < 0.3 ? "#cf8e7d" : "#dbc398";
+  }
+  const symbols = { rod: "⌁", line: "∞", hold: "▤", engine: "⌇", sonar: "◎" };
+  function renderHarbor() {
+    const p = game.profile,
+      total = p.cargo.reduce((n, c) => n + c.value, 0);
+    $("harbor-tag").textContent = game.region.name.toUpperCase() + " HARBOR";
+    $("harbor-coins").textContent = p.coins.toLocaleString();
+    $("sale-count").textContent = p.cargo.length
+      ? p.cargo.length +
+        (p.cargo.length === 1 ? " catch in the hold." : " catches in the hold.")
+      : "Your hold is empty.";
+    $("sale-note").textContent = p.cargo.length
+      ? "Every catch has a place at the market."
+      : "The sea has plenty more to offer.";
+    $("sell").disabled = !p.cargo.length;
+    $("sell-value").textContent = "◈ " + total.toLocaleString();
+    for (const b of document.querySelectorAll("[data-tab]"))
+      b.setAttribute("aria-selected", String(b.dataset.tab === harborTab));
+    $("harbor-grid").setAttribute("aria-labelledby", "tab-" + harborTab);
+    const grid = $("harbor-grid");
+    grid.replaceChildren();
+    if (harborTab === "refit") {
+      for (const u of D.upgrades) {
+        const level = p.upgrades[u.id],
+          card = el("article", "upgrade-card"),
+          title = el("div", "upgrade-title"),
+          text = el("div"),
+          pips = el("div", "upgrade-pips");
+        for (let i = 0; i < u.max; i++)
+          pips.append(el("i", i < level ? "on" : ""));
+        text.append(el("h3", "", u.name), pips);
+        title.append(el("div", "upgrade-symbol", symbols[u.id]), text);
+        card.append(title, el("p", "", u.desc));
+        const button = el("button"),
+          cost = game.upgradeCost(u.id);
+        button.append(
           el(
-            "p",
+            "b",
             "",
-            "Your first discovery goes here. Try a real name that fits the prompt.",
+            cost ? "Upgrade · level " + (level + 1) : "Fully upgraded",
+          ),
+          el("span", "", cost ? "◈ " + cost : "✓"),
+        );
+        button.disabled = !cost || p.coins < cost;
+        button.setAttribute(
+          "aria-label",
+          cost
+            ? "Upgrade " + u.name + " for " + cost + " coins"
+            : u.name + " fully upgraded",
+        );
+        button.onclick = () => result(game.upgrade(u.id));
+        card.append(button);
+        grid.append(card);
+      }
+      const card = el("article", "upgrade-card");
+      card.append(
+        el("div", "upgrade-symbol", "✧"),
+        el("h3", "", "Bright bait"),
+        el(
+          "p",
+          "",
+          "Five casts with a better chance of an unusual catch. Toggle B before casting.",
+        ),
+      );
+      const b = el("button");
+      b.append(el("b", "", "Restock · 5 bait"), el("span", "", "◈ 45"));
+      b.disabled = p.coins < 45;
+      b.onclick = () => result(game.buyBait());
+      card.append(b);
+      grid.append(card);
+    } else if (harborTab === "charts") {
+      for (const r of D.regions) {
+        const card = el("article", "chart-card"),
+          can = el("canvas"),
+          index = D.regions.indexOf(r);
+        can.width = 360;
+        can.height = 130;
+        drawRegionCard(can, r);
+        const visited = p.visited.includes(index),
+          current = p.region === index;
+        card.append(
+          can,
+          el("h3", "", r.name),
+          el("p", "", r.subtitle),
+          el(
+            "small",
+            "",
+            visited
+              ? "Charted waters"
+              : r.need +
+                  " species discovered · " +
+                  Math.min(game.metric("species"), r.need) +
+                  " / " +
+                  r.need,
           ),
         );
-        root.append(d);
-      } else {
-        for (const e of [
-          { name: "Minecraft", rarity: 10 },
-          { name: "Noita", rarity: 75 },
-          { name: "Dujanah", rarity: 95 },
-        ]) {
-          const row = el("div", "sample-row");
-          row.style.setProperty("--rarity", R.tier(e.rarity).color);
-          row.append(
-            el("span", "", "FROM THE COLLECTION"),
-            el("b", "", e.name),
-            el("i", "", R.tier(e.rarity).name),
-          );
-          root.append(row);
-        }
+        const b = el("button");
+        b.append(
+          el(
+            "b",
+            "",
+            current
+              ? "Currently here"
+              : visited
+                ? "Set sail"
+                : "Buy chart & set sail",
+          ),
+          el("span", "", current ? "✓" : visited ? "→" : "◈ " + r.cost),
+        );
+        b.disabled =
+          current ||
+          (!visited && (p.coins < r.cost || game.metric("species") < r.need));
+        b.setAttribute(
+          "aria-label",
+          (visited ? "Sail to " : "Unlock chart for ") + r.name,
+        );
+        b.onclick = () => {
+          const q = game.travel(index);
+          if (q.ok) {
+            events();
+            save();
+            renderHarbor();
+            hud();
+          } else $("harbor-message").textContent = q.reason;
+        };
+        card.append(b);
+        grid.append(card);
+      }
+    } else
+      for (const coat of D.coats) {
+        const card = el(
+            "article",
+            "paint-card" + (p.coat === coat.id ? " selected" : ""),
+          ),
+          can = el("canvas");
+        can.width = 320;
+        can.height = 130;
+        const c = can.getContext("2d");
+        root.TideRender.boat(c, 160, 60, -Math.PI / 2, 0, coat.color, 0, 1.15);
+        card.append(can, el("h3", "", coat.name));
+        const owned = p.coats.includes(coat.id),
+          b = el("button");
+        b.append(
+          el(
+            "b",
+            "",
+            p.coat === coat.id ? "Equipped" : owned ? "Equip" : "Paint hull",
+          ),
+          el(
+            "span",
+            "",
+            owned ? (p.coat === coat.id ? "✓" : "→") : "◈ " + coat.cost,
+          ),
+        );
+        b.disabled = p.coat === coat.id || (!owned && p.coins < coat.cost);
+        b.setAttribute("aria-label", (owned ? "Equip " : "Buy ") + coat.name);
+        b.onclick = () => result(game.coat(coat.id));
+        card.append(b);
+        grid.append(card);
+      }
+    $("harbor-message").textContent =
+      harborTab === "charts"
+        ? "Each chart opens a different sea with twelve new species. Buy once; travel freely after."
+        : harborTab === "paint"
+          ? "A fresh coat of paint. All colors are cosmetic."
+          : "Rod upgrades widen your reel window. Braided line forgives mistakes. Cargo racks make longer trips possible.";
+  }
+  function drawRegionCard(canvas, r) {
+    const c = canvas.getContext("2d"),
+      w = canvas.width,
+      h = canvas.height,
+      g = c.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, r.sea[0]);
+    g.addColorStop(1, r.sea[2]);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    const rand = W.rng(D.regions.indexOf(r) * 194 + 99);
+    for (let i = 0; i < 5; i++) {
+      const x = rand() * w,
+        y = rand() * h;
+      c.fillStyle = r.edge;
+      c.beginPath();
+      c.ellipse(
+        x,
+        y,
+        23 + rand() * 50,
+        15 + rand() * 26,
+        rand(),
+        0,
+        Math.PI * 2,
+      );
+      c.fill();
+      c.fillStyle = r.land;
+      c.beginPath();
+      c.ellipse(x, y, 20 + rand() * 36, 12 + rand() * 18, 0.1, 0, Math.PI * 2);
+      c.fill();
+    }
+    root.TideRender.boat(c, w * 0.6, h * 0.65, -0.3, 0, "#d8b583", 0, 0.5);
+  }
+  function renderGuide() {
+    const filter = $("guide-region").value,
+      grid = $("fish-grid");
+    grid.replaceChildren();
+    $("guide-count").textContent =
+      game.metric("species") + " / 48 SPECIES DISCOVERED";
+    for (const f of D.fish.filter(
+      (f) => filter === "all" || f.region === filter,
+    )) {
+      const known = game.profile.collection[f.id],
+        card = el("article", "fish-entry" + (!known ? " unknown" : "")),
+        can = el("canvas");
+      can.width = 190;
+      can.height = 125;
+      root.TideRender.portrait(can, f, "standard", !!known);
+      card.style.setProperty("--fish-color", D.rarity[f.tier].color);
+      card.append(
+        can,
+        el("h3", "", known ? f.name : "Undiscovered"),
+        el(
+          "span",
+          "fish-rarity",
+          known
+            ? D.rarity[f.tier].name.toUpperCase()
+            : D.regions.find((r) => r.id === f.region).name.toUpperCase(),
+        ),
+        el(
+          "p",
+          "",
+          known ? f.lore : "A shape still waiting below the surface.",
+        ),
+      );
+      if (known)
+        card.append(
+          el(
+            "small",
+            "",
+            known.count +
+              " LANDED · BEST " +
+              known.best.toFixed(2) +
+              " kg" +
+              (known.perfect ? " · PERFECT" : ""),
+          ),
+        );
+      grid.append(card);
+    }
+  }
+  function renderCargo() {
+    const p = game.profile,
+      grid = $("cargo-grid");
+    grid.replaceChildren();
+    $("cargo-title").textContent = p.cargo.length
+      ? "A good day on the water."
+      : "Room for one more.";
+    $("cargo-capacity").textContent =
+      p.cargo.length + " / " + game.capacity + " SPACES";
+    $("cargo-total").textContent =
+      "◈ " + p.cargo.reduce((n, c) => n + c.value, 0).toLocaleString();
+    if (!p.cargo.length)
+      grid.append(
+        el(
+          "p",
+          "empty-hold",
+          "Your hold is empty. Look for ripples, cast a line, and bring something home.",
+        ),
+      );
+    for (const q of p.cargo) {
+      const f = D.fishById[q.fish],
+        card = el("article", "cargo-item"),
+        can = el("canvas");
+      can.width = 220;
+      can.height = 110;
+      root.TideRender.portrait(can, f, q.variant);
+      card.append(can, el("h3", "", f.name));
+      const row = el("div");
+      row.append(
+        el("span", "", q.weight.toFixed(2) + " kg"),
+        el("b", "", "◈ " + q.value),
+      );
+      card.append(
+        row,
+        el(
+          "small",
+          "",
+          [
+            q.perfect ? "Perfect catch" : "",
+            q.variant === "standard" ? "" : q.variant + " variant",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      );
+      grid.append(card);
+    }
+    $("cargo-market").firstChild.nodeValue = game.docked
+      ? "Visit the fish market "
+      : "Tow back to harbor ";
+  }
+  $("play").onclick = play;
+  $("menu-guide").onclick = () => open("guide");
+  $("menu-settings").onclick = () => open("settings");
+  $("menu-button").onclick = () => open("pause");
+  $("guide-open").onclick = () => open("guide");
+  $("cargo-open").onclick = () => open("cargo");
+  $("map-open").onclick = () => open("atlas");
+  $("settings-open").onclick = () => open("settings");
+  $("resume").onclick = () => close("pause");
+  $("save-menu").onclick = menu;
+  $("pause-settings").onclick = () => open("settings");
+  $("interact-button").onclick = interact;
+  $("bait-button").onclick = () => {
+    game.toggleBait();
+    events();
+    save();
+    hud();
+  };
+  $("lantern-button").onclick = () => {
+    game.lantern = !game.lantern;
+    hud();
+  };
+  $("release-line").onclick = () => {
+    game.cancelFishing();
+    events();
+    lastHud = 0;
+  };
+  $("guide-region").onchange = renderGuide;
+  $("cargo-market").onclick = () => {
+    close("cargo");
+    if (!game.docked) returnHome();
+    open("harbor");
+  };
+  $("sell").onclick = () => {
+    const q = game.sell();
+    if (q.ok) {
+      events();
+      save();
+      renderHarbor();
+      hud();
+    } else $("harbor-message").textContent = q.reason;
+  };
+  for (const b of document.querySelectorAll("[data-close]"))
+    b.onclick = () => close(b.dataset.close);
+  for (const b of document.querySelectorAll("[data-tab]"))
+    b.onclick = () => {
+      harborTab = b.dataset.tab;
+      renderHarbor();
+    };
+  for (const d of document.querySelectorAll("dialog")) {
+    d.addEventListener("close", clearInput);
+    d.addEventListener("click", (e) => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      )
+        close(d.id);
+    });
+  }
+  $("sound").onchange = () => {
+    settings.sound = $("sound").checked;
+    preferences();
+    save();
+    if (settings.sound) A.play("cast");
+  };
+  $("ambience").onchange = () => {
+    settings.ambience = $("ambience").checked;
+    preferences();
+    save();
+  };
+  $("reduced").onchange = () => {
+    settings.reduced = $("reduced").checked;
+    preferences();
+    save();
+  };
+  $("reel-panel")
+    .querySelector(".reel-track")
+    .addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      reelPointer = true;
+    });
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+    $("reel-panel")
+      .querySelector(".reel-track")
+      .addEventListener(event, () => (reelPointer = false));
+  $("cast-button").addEventListener("click", (e) => {
+    if (e.detail === 0) action();
+  });
+  $("cast-button").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if ($("cast-button").disabled) return;
+    $("cast-button").setPointerCapture(e.pointerId);
+    reelPointer = true;
+    action();
+  });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+    $("cast-button").addEventListener(ev, () => (reelPointer = false));
+  $("sea").addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !playing) return;
+    reelPointer = true;
+    action();
+  });
+  window.addEventListener("pointerup", () => (reelPointer = false));
+  window.addEventListener("pointercancel", () => (reelPointer = false));
+  for (const b of document.querySelectorAll("[data-move]")) {
+    const dir = b.dataset.move,
+      move = (on) => {
+        if (dir === "left") touch.x = on ? -1 : 0;
+        if (dir === "right") touch.x = on ? 1 : 0;
+        if (dir === "up") touch.y = on ? -1 : 0;
+        if (dir === "down") touch.y = on ? 1 : 0;
+      };
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      move(true);
+    });
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+      b.addEventListener(ev, () => move(false));
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (!playing) {
+      if (e.code === "Enter") {
+        e.preventDefault();
+        play();
       }
       return;
     }
-    for (const h of run.history.slice(0, 18)) {
-      const row = el("article", "history-row");
-      row.style.setProperty("--rarity", R.tier(h.rarity).color);
-      const top = el("div"),
-        bottom = el("p");
-      top.append(
-        el("b", "", h.name),
-        el("span", "history-distance", "↓ " + h.drop.toLocaleString() + " m"),
-      );
-      bottom.append(
-        el("span", "", R.tier(h.rarity).name),
-        el("span", "row-topic", R.topic(h.topic).label),
-      );
-      row.append(top, bottom);
-      root.append(row);
-    }
-    root.scrollTop = 0;
-  }
-  function finish() {
-    $("playfield").hidden = true;
-    $("daily-finish").hidden = false;
-    $("pause-run").hidden = true;
-    $("finish-depth").textContent = run.depth.toLocaleString() + " m";
-    $("finish-copy").textContent =
-      run.count +
-      " answers · " +
-      run.coins +
-      " coins earned. Daily best: " +
-      (profile.daily[run.date] || run.depth).toLocaleString() +
-      " m.";
-  }
-  async function submit(raw) {
-    if (!playing || !run || run.complete || busy) return { ok: false };
-    const answer = String(raw ?? $("guess").value).trim();
-    if (!answer || answer.length > 90) {
-      status("Enter a name between 1 and 90 characters.", "error");
-      return { ok: false };
-    }
-    const myJob = ++job,
-      myRun = run.id;
-    setBusy(true);
-    status("Checking your answer…");
-    let judged = R.libraryJudge(answer, run.topicId);
-    try {
-      if (
-        !judged.accepted &&
-        connection.ready &&
-        profile.settings.judge === "auto"
-      ) {
-        const requestController = new AbortController();
-        controller = requestController;
-        const timeout = setTimeout(() => requestController.abort(), 14000);
-        try {
-          const res = await fetch("/api/judge", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ answer, topic: run.topicId }),
-            signal: requestController.signal,
-          });
-          const data = await res.json();
-          if (!res.ok)
-            throw new Error(
-              data.error || "The connected judge is unavailable.",
-            );
-          judged = data;
-        } finally {
-          clearTimeout(timeout);
-        }
-      } else
-        await new Promise((resolve) =>
-          setTimeout(resolve, profile.settings.reduced ? 0 : 140),
-        );
-      if (job !== myJob || run?.id !== myRun) return { ok: false, stale: true };
-      const result = R.accept(profile, run, judged);
-      if (!result.ok) {
-        status(result.reason, "error");
-        A.play("error");
-        return result;
-      }
-      save();
-      scene.setDepth(run.depth);
-      scene.burst(result);
-      if (!result.sensitive) A.play("drop", result.rarity);
-      else A.play("tap");
-      clearTimeout(resultTimer);
-      clearTimeout(resultHide);
-      const card = $("drop-result");
-      card.hidden = false;
-      card.classList.remove("fading");
-      card.style.setProperty("--result-color", R.tier(result.rarity).color);
-      card.style.animation = "none";
-      void card.offsetWidth;
-      card.style.animation = "";
-      $("result-tier").textContent = result.tier;
-      $("result-name").textContent = result.name;
-      $("result-drop").textContent = "↓ " + result.drop.toLocaleString() + " m";
-      $("result-coins").textContent = "◈ +" + result.coins;
-      $("result-score").textContent =
-        result.rarity +
-        "/100 rarity estimate · " +
-        (result.source === "connected" ? "Connected judge" : "Collection");
-      resultTimer = setTimeout(() => {
-        card.classList.add("fading");
-        resultHide = setTimeout(() => (card.hidden = true), 500);
-      }, 3600);
-      $("guess").value = "";
-      status(
-        (judged.corrected
-          ? "Matched " + result.name + ". "
-          : result.newFind
-            ? "New discovery. "
-            : "") +
-          "+" +
-          result.coins +
-          " coins. " +
-          (run.complete
-            ? "Daily expedition complete."
-            : "Next stop: " + R.topic(run.topicId).label.toLowerCase() + "."),
-        "success",
-      );
-      renderPrompt();
-      renderStats();
-      renderHistory();
-      if (run.complete) finish();
-      return result;
-    } catch (error) {
-      if (job === myJob) {
-        status(
-          error.name === "AbortError"
-            ? "The connected judge took too long. Try again; nothing was spent."
-            : error.message,
-          "error",
-        );
-      }
-      return { ok: false };
-    } finally {
-      if (job === myJob) {
-        controller = null;
-        setBusy(false);
-        if (!document.querySelector("dialog[open]") && !run?.complete)
-          $("guess").focus({ preventScroll: true });
-      }
-    }
-  }
-  function skip() {
-    if (busy || !playing || !run || !R.skip(run)) return;
-    save();
-    $("guess").value = "";
-    $("drop-result").hidden = true;
-    renderPrompt();
-    status("A different rabbit hole.");
-    $("guess").focus({ preventScroll: true });
-    A.play("tap");
-  }
-  function openDialog(id) {
-    if ($("shop").open && id !== "shop") $("shop").close();
-    if (id === "shop") renderShop();
-    if (id === "pause")
-      $("pause-depth").textContent =
-        (run?.depth || 0).toLocaleString() + " meters down · saved";
-    $(id).showModal();
-    scene.paused = true;
-    if (run) save();
-  }
-  function closeDialog(id) {
-    $(id).close();
-    scene.paused = false;
-    if (playing && !run?.complete) $("guess").focus({ preventScroll: true });
-  }
-  function renderShop() {
-    document
-      .querySelectorAll("[data-tab]")
-      .forEach((b) =>
-        b.setAttribute("aria-selected", String(b.dataset.tab === shopTab)),
-      );
-    $("shop-grid").setAttribute("aria-labelledby", "tab-" + shopTab);
-    const grid = $("shop-grid");
-    grid.replaceChildren();
-    for (const item of R.catalogs[shopTab]) {
-      const owned = profile.owned[shopTab].includes(item.id),
-        equipped = profile.equipped[shopTab] === item.id,
-        card = el("article", "shop-item" + (equipped ? " equipped" : "")),
-        can = el("canvas"),
-        body = el("div"),
-        button = el("button", owned ? "" : "buy");
-      can.width = 320;
-      can.height = 160;
-      can.setAttribute("aria-label", item.name + " preview");
-      root.DeepScenery.preview(can, shopTab, item.id);
-      body.append(el("h3", "", item.name), el("p", "", item.sub));
-      button.append(
-        el("b", "", equipped ? "Equipped" : owned ? "Equip" : "Unlock"),
-        el("span", "", owned ? (equipped ? "✓" : "↗") : "◈ " + item.cost),
-      );
-      button.disabled = equipped || (!owned && profile.coins < item.cost);
-      button.setAttribute(
-        "aria-label",
-        (equipped ? "Equipped: " : owned ? "Equip " : "Unlock ") +
-          item.name +
-          (owned ? "" : " for " + item.cost + " coins"),
-      );
-      button.onclick = () => {
-        const result = R.buy(profile, shopTab, item.id);
-        if (!result.ok) {
-          $("shop-status").textContent = result.reason;
-          return;
-        }
-        applyPreferences();
-        save();
-        renderStats();
-        renderShop();
-        $("shop-status").textContent = item.name + " equipped.";
-        A.play(owned ? "tap" : "purchase");
-      };
-      body.append(button);
-      card.append(can, body);
-      grid.append(card);
-    }
-    $("shop-wallet").textContent = profile.coins.toLocaleString();
-  }
-  $("guess-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    submit();
-  });
-  $("skip").onclick = skip;
-  $("hint").onclick = () => {
-    if (!run) return;
-    const t = R.topic(run.topicId),
-      items =
-        run.topicId === "anything"
-          ? R.entries
-          : R.topics.find((q) => q.id === t.id).entries,
-      e =
-        items.find(
-          (e) => e.rarity < 60 && !run.seen.includes(R.norm(e.name)),
-        ) || items[0];
-    status("For example: " + e.name + ". Less familiar answers go farther.");
-    $("guess").focus({ preventScroll: true });
-  };
-  $("start").onclick = () => start();
-  $("daily").onclick = () => start("daily");
-  $("resume").onclick = () => start(run?.mode, true);
-  $("home").onclick = menu;
-  $("finish-endless").onclick = () => start();
-  $("finish-home").onclick = menu;
-  $("pause-home").onclick = () => {
-    closeDialog("pause");
-    menu();
-  };
-  $("unpause").onclick = () => closeDialog("pause");
-  $("pause-run").onclick = () => openDialog("pause");
-  $("open-shop").onclick = () => openDialog("shop");
-  $("open-settings").onclick = () => openDialog("settings");
-  $("judge-badge").onclick = () => openDialog("settings");
-  $("open-help").onclick = () => openDialog("help");
-  for (const b of document.querySelectorAll("[data-close]"))
-    b.onclick = () => closeDialog(b.dataset.close);
-  for (const d of document.querySelectorAll("dialog")) {
-    d.addEventListener("close", () => {
-      scene.paused = false;
-      if (playing && !run?.complete) $("guess").focus({ preventScroll: true });
-    });
-    d.addEventListener("click", (e) => {
-      if (e.target === d) {
-        const r = d.getBoundingClientRect();
-        if (
-          e.clientX < r.left ||
-          e.clientX > r.right ||
-          e.clientY < r.top ||
-          e.clientY > r.bottom
-        )
-          closeDialog(d.id);
-      }
-    });
-  }
-  for (const b of document.querySelectorAll("[data-tab]"))
-    b.onclick = () => {
-      shopTab = b.dataset.tab;
-      renderShop();
-    };
-  $("sound").onchange = () => {
-    profile.settings.sound = $("sound").checked;
-    applyPreferences();
-    save();
-    if (profile.settings.sound) A.play("tap");
-  };
-  $("reduced").onchange = () => {
-    profile.settings.reduced = $("reduced").checked;
-    applyPreferences();
-    scene.setDepth(run?.depth || 0, true);
-    save();
-  };
-  $("connected").onchange = () => {
-    profile.settings.judge = $("connected").checked ? "auto" : "library";
-    applyPreferences();
-    save();
-  };
-  window.addEventListener("keydown", (e) => {
     if (
-      e.key === "Escape" &&
-      !document.querySelector("dialog[open]") &&
-      playing &&
-      !run?.complete
-    ) {
+      ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
+        e.code,
+      )
+    )
       e.preventDefault();
-      openDialog("pause");
-    } else if (
-      e.key === "Enter" &&
-      e.ctrlKey &&
-      playing &&
-      !document.querySelector("dialog[open]")
-    ) {
-      e.preventDefault();
-      skip();
+    held.add(e.code);
+    if (e.repeat) return;
+    switch (e.code) {
+      case "Space":
+        action();
+        break;
+      case "KeyE":
+        interact();
+        break;
+      case "KeyM":
+        open("atlas");
+        break;
+      case "KeyI":
+        open("cargo");
+        break;
+      case "KeyJ":
+        open("guide");
+        break;
+      case "KeyB":
+        game.toggleBait();
+        events();
+        save();
+        hud();
+        break;
+      case "KeyF":
+        game.lantern = !game.lantern;
+        hud();
+        break;
+      case "Escape":
+        e.preventDefault();
+        open("pause");
+        break;
     }
+  });
+  window.addEventListener("keyup", (e) => held.delete(e.code));
+  window.addEventListener("blur", clearInput);
+  document.addEventListener("visibilitychange", () => {
+    clearInput();
+    if (document.hidden) save();
+    A.suspend(document.hidden);
   });
   window.addEventListener("pagehide", save);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) save();
-  });
-  applyPreferences();
-  scene.setDepth(run?.depth || 0, true);
+  preferences();
   menu();
-  probe();
-  let previous = performance.now(),
-    lastDepth = -1,
-    lastMap = "";
+  let previous = performance.now();
   function frame(now) {
-    const dt = Math.min((now - previous) / 1000, 0.06);
+    const dt = Math.min(0.08, (now - previous) / 1000);
     previous = now;
-    scene.paused = document.hidden || !!document.querySelector("dialog[open]");
-    scene.render(dt);
-    const n = Math.round(scene.depth);
-    if (n !== lastDepth || scene.map !== lastMap) {
-      lastMap = scene.map;
-      $("animated-depth").textContent = n.toLocaleString();
-      lastDepth = n;
-      const layer = Math.floor(n / 1000),
-        names = {
-          quarry: [
-            "TOPSOIL",
-            "OLD FOUNDATIONS",
-            "THE DEEP WORKS",
-            "BURIED SIGNALS",
-          ],
-          abyss: [
-            "THE SHELF",
-            "LOWER CURRENT",
-            "THE BLACK LIBRARY",
-            "TRENCH FLOOR",
-          ],
-          orbit: [
-            "LOW ORBIT",
-            "DEBRIS FIELD",
-            "THE QUIET BETWEEN",
-            "BEYOND SIGNAL",
-          ],
-          grove: [
-            "ROOT BED",
-            "SPORE CANOPY",
-            "THE GREEN DARK",
-            "ANCIENT HEART",
-          ],
-          caldera: [
-            "COOLED CRUST",
-            "THE VENT",
-            "MAGMA CHAMBER",
-            "FURNACE CORE",
-          ],
-        }[scene.map];
-      $("layer-name").textContent =
-        "STRATUM " +
-        String(layer + 1).padStart(2, "0") +
-        " / " +
-        names[Math.min(3, layer)];
+    const paused =
+      !playing || !!document.querySelector("dialog[open]") || document.hidden;
+    if (!paused) {
+      const input = {
+        x:
+          Number(held.has("KeyD") || held.has("ArrowRight")) -
+          Number(held.has("KeyA") || held.has("ArrowLeft")) +
+          touch.x,
+        y:
+          Number(held.has("KeyS") || held.has("ArrowDown")) -
+          Number(held.has("KeyW") || held.has("ArrowUp")) +
+          touch.y,
+        reel:
+          held.has("Space") ||
+          held.has("KeyW") ||
+          held.has("ArrowUp") ||
+          reelPointer,
+      };
+      game.advance(dt, input);
+      events();
+      reelHud();
+      if (held.has("KeyR") && game.phase === "sailing" && !game.docked) {
+        returnHeld += dt;
+        $("return-progress").hidden = false;
+        $("return-fill").style.width = (returnHeld / 1.5) * 100 + "%";
+        if (returnHeld >= 1.5) returnHome();
+      } else {
+        returnHeld = 0;
+        $("return-progress").hidden = true;
+      }
+      if (now - lastSave > 12000) {
+        save();
+        lastSave = now;
+      }
+      if (now - lastHud > 100) {
+        hud();
+        lastHud = now;
+      }
+    } else {
+      game.acc = 0;
+      returnHeld = 0;
+      $("return-progress").hidden = true;
     }
+    renderer.render(
+      game,
+      dt,
+      !playing,
+      document.hidden || !!document.querySelector("dialog[open]"),
+    );
+    renderNotices();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  root.DeepApp = {
-    start,
-    submit,
+  root.LowTide = {
+    get game() {
+      return game;
+    },
+    get playing() {
+      return playing;
+    },
+    play,
+    save,
+    open,
     menu,
-    getState: () => ({
-      profile: JSON.parse(JSON.stringify(profile)),
-      run: run ? JSON.parse(JSON.stringify(run)) : null,
-      playing,
-      busy,
-      connection: { ...connection },
-    }),
+    returnHome,
   };
 })(globalThis);

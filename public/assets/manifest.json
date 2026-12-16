@@ -1,0 +1,98 @@
+[
+  {
+    "id": "rogue",
+    "path": "assets/models/rogue.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/main/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "barbarian",
+    "path": "assets/models/barbarian.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/main/addons/kaykit_character_pack_adventures/Characters/gltf/Barbarian.glb",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "house",
+    "path": "assets/models/house.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_home_A_blue.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "cottage",
+    "path": "assets/models/cottage.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/green/building_home_B_green.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "market",
+    "path": "assets/models/market.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/building_market_red.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "forge",
+    "path": "assets/models/forge.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_blacksmith_blue.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "windmill",
+    "path": "assets/models/windmill.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/yellow/building_windmill_yellow.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "well",
+    "path": "assets/models/well.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_well_blue.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "tree",
+    "path": "assets/models/tree.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/tree_single_A.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "pine",
+    "path": "assets/models/pine.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/tree_single_B.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "rock",
+    "path": "assets/models/rock.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_A.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "axe",
+    "path": "assets/models/axe.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/main/addons/kaykit_character_pack_adventures/Assets/gltf/axe_1handed.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "crossbow",
+    "path": "assets/models/crossbow.glb",
+    "source": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/main/addons/kaykit_character_pack_adventures/Assets/gltf/crossbow_2handed.gltf",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "blaster",
+    "path": "assets/models/blaster.glb",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-FPS/main/models/blaster.glb",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "repeater",
+    "path": "assets/models/repeater.glb",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-FPS/main/models/blaster-repeater.glb",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "arms",
+    "path": "assets/models/arms.glb",
+    "source": "https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/assets/arms/arms-rigged.glb",
+    "license": "CC0-1.0"
+  }
+]

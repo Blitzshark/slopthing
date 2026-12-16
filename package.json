@@ -1,6 +1,6 @@
 {
   "name": "low-tide",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -11,5 +11,14 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.2.1",
+    "@gltf-transform/extensions": "^4.2.1",
+    "@gltf-transform/functions": "^4.2.1",
+    "esbuild": "^0.25.10"
   }
 }

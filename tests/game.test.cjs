@@ -1,347 +1,341 @@
 "use strict";
 const test = require("node:test"),
-  assert = require("node:assert/strict"),
-  { Game, fresh, sanitize, STEP } = require("../public/game"),
-  D = require("../public/data"),
-  W = require("../public/world");
-const snap = (g) => JSON.parse(JSON.stringify(g.save()));
-function atShoal(g) {
-  const s = g.world.spots[0];
-  g.boat.x = s.x - 40;
-  g.boat.y = s.y + 20;
-  g.boat.vx = g.boat.vy = 0;
-  return s;
+  assert = require("node:assert/strict");
+const G = require("../public/survival.js"),
+  D = require("../public/island-data.js"),
+  W = require("../public/island-world.js"),
+  F = require("../public/data.js");
+const game = () => new G.Game(G.fresh(42));
+const ticks = (g, seconds, input = {}) => {
+  for (let n = 0; n < Math.ceil(seconds * 60); n++) g.step(G.STEP, input);
+};
+function at(g, x, z, y = W.ground(x, z)) {
+  Object.assign(g.player, { x, z, y, vy: 0 });
 }
-function land(g, id = null) {
-  atShoal(g);
-  assert.ok(g.cast().ok);
-  if (id) {
-    g.fishing.fish = id;
-    const f = D.fishById[id];
-    g.fishing.weight = (f.min + f.max) / 2;
-  }
-  for (let i = 0; i < 400 && g.phase !== "bite"; i++) g.step(STEP);
-  assert.equal(g.phase, "bite");
-  g.cast();
-  for (let i = 0; i < 1600 && g.phase === "reeling"; i++) {
-    const q = g.fishing;
-    g.step(STEP, { reel: q.bar > q.fishY });
-  }
-  assert.equal(g.phase, "sailing");
-  assert.ok(g.lastCatch);
-  return g.lastCatch;
+function face(g, x, z) {
+  g.player.yaw = Math.atan2(g.player.x - x, g.player.z - z);
+  g.player.pitch = 0;
 }
-test("four regions contain 48 distinct species, with consistent rarity, prices and unique journal entries", () => {
-  assert.equal(D.fish.length, 48);
-  assert.equal(new Set(D.fish.map((f) => f.id)).size, 48);
-  for (const r of D.regions) {
-    const list = D.fish.filter((f) => f.region === r.id);
-    assert.equal(list.length, 12);
-    assert.equal(list.filter((f) => f.tier === 4).length, 1);
-    for (const f of list) {
-      assert.ok(f.min > 0 && f.max > f.min);
-      assert.ok(f.value > 0);
-      assert.ok(f.lore.length > 10);
+function rich(g) {
+  for (const id of Object.keys(g.p.inventory)) g.p.inventory[id] = 500;
+}
+function site(g, kind) {
+  for (let x = 44; x < 65; x++)
+    for (let z = 45; z < 61; z++) {
+      at(g, x, z);
+      if (g.canBuild(kind, x + 3, z).ok) return { x: x + 3, z };
     }
+  throw Error("No site found");
+}
+test("three-island world is deterministic, towns and starting beach are navigable, wildlife stays underwater", () => {
+  const a = W.makeWorld(42),
+    b = W.makeWorld(42);
+  assert.deepEqual(a, b);
+  assert.ok(a.resources.length > 50);
+  assert.equal(a.towns.length, 2);
+  assert.ok(a.buildings.length >= 10);
+  assert.ok(W.terrain(0, 0) > 5);
+  assert.ok(W.terrain(133, -80) > 2);
+  assert.ok(W.terrain(-125, -96) > 0);
+  assert.ok(W.terrain(180, 160) < -5);
+  assert.ok(!W.obstacle(a, 52, 52));
+  for (const q of a.wildlife) assert.ok(q.y < 0, q.id);
+  const path = W.navPath(a, { x: 25, z: 34 }, { x: 44, z: 29 });
+  assert.ok(path.length > 0);
+  for (const q of path) assert.equal(W.obstacle(a, q.x, q.z, 0.42), false);
+  const p = { x: 13, y: W.ground(13, 20), z: 20 };
+  W.move(a, p, 5, 0, {}, 40);
+  assert.ok(!W.obstacle(a, p.x, p.z, 0.34));
+});
+test("movement is time-based, sprint uses stamina, crouching slows movement and fixed-step clamps long stalls", () => {
+  const a = game(),
+    b = game();
+  at(a, 0, 0);
+  at(b, 0, 0);
+  a.player.yaw = b.player.yaw = 0;
+  ticks(a, 1, { z: 1 });
+  ticks(b, 1, { z: 1, crouch: true });
+  assert.ok(Math.abs(a.player.z) > Math.abs(b.player.z));
+  const c = game();
+  at(c, 0, 0);
+  ticks(c, 1, { z: 1, sprint: true });
+  assert.ok(c.player.stamina < 100);
+  ticks(c, 2);
+  assert.equal(c.player.stamina, 100);
+  assert.ok(c.advance(10) <= 8);
+  assert.ok(Number.isFinite(c.player.y));
+});
+test("survival air drains only while submerged, refills at surface, eating restores needs, rescue preserves supplies", () => {
+  const g = game();
+  g.animals = [];
+  at(g, 100, 60, -5);
+  const air = g.player.air;
+  ticks(g, 2);
+  assert.ok(g.player.air < air - 1.9);
+  at(g, 100, 60, -1);
+  ticks(g, 2);
+  assert.equal(g.player.air, g.maxAir);
+  g.player.food = g.player.water = 30;
+  assert.ok(g.eat("coconut"));
+  assert.equal(g.player.food, 43);
+  assert.equal(g.player.water, 46);
+  assert.ok(!g.eat("metal"));
+  const wood = g.p.inventory.wood;
+  g.player.health = 1;
+  g.hurt(10);
+  assert.equal(g.player.health, 100);
+  assert.equal(g.p.inventory.wood, wood);
+  assert.equal(g.p.coins, 60);
+});
+test("resources require the right tool and real timed swings; gathering pays the first goal once", () => {
+  const g = game(),
+    q = g.world.resources.find((q) => q.id === "starter0");
+  at(g, q.x + 2, q.z);
+  face(g, q.x, q.z);
+  const n = g.p.inventory.wood;
+  for (let i = 0; i < 3; i++) {
+    g.primary();
+    ticks(g, 0.7);
   }
-});
-test("every seeded world has a safe dock, usable first shoal, navigable salvage and deterministic terrain", () => {
-  for (let seed = 0; seed < 60; seed++)
-    for (let region = 0; region < 4; region++) {
-      const m = W.makeWorld(seed, region);
-      assert.ok(!W.collides(m, m.dock.x, m.dock.y));
-      assert.ok(!W.collides(m, m.spots[0].x, m.spots[0].y, 40));
-      assert.ok(m.spots.length >= 12);
-      assert.equal(m.crates.length, 8);
-      assert.deepEqual(m, W.makeWorld(seed, region));
-      for (const q of [...m.spots, ...m.crates])
-        assert.ok(!W.collides(m, q.x, q.y, 15));
-    }
-});
-test("acceleration, diagonal normalization and stopping are smooth; islands and map edges are solid", () => {
-  const g = new Game(fresh(21)),
-    start = { ...g.boat };
-  g.step(STEP, { x: 1 });
-  const first = g.boat.vx;
-  assert.ok(first > 0 && first < 145);
-  for (let i = 0; i < 120; i++) g.step(STEP, { x: 1 });
-  assert.ok(g.boat.vx > 140 && g.boat.vx <= 145);
-  for (let i = 0; i < 120; i++) g.step(STEP);
-  assert.ok(g.boat.vx < 1);
-  assert.ok(g.boat.x > start.x);
-  const b = { x: 31, y: 31 };
-  W.move(g.world, b, -300, -200);
-  assert.ok(b.x >= 28 && b.y >= 28);
-  const island = g.world.islands[0],
-    q = { x: island.x + island.rx + 18, y: island.y };
-  W.move(g.world, q, -15, 0);
-  assert.ok(!W.collides(g.world, q.x, q.y));
-  const h = new Game(fresh(21));
-  h.boat.x = 1200;
-  h.boat.y = 100;
-  for (let i = 0; i < 100; i++) h.step(STEP, { x: 1, y: 1 });
-  assert.ok(Math.hypot(h.boat.vx, h.boat.vy) <= 145.01);
-});
-test("cast, wait, bite and reeling are real phases; time only advances through simulation steps", () => {
-  const g = new Game(fresh(8));
-  atShoal(g);
-  assert.ok(g.cast().ok);
-  assert.equal(g.phase, "casting");
-  const before = snap(g);
-  assert.equal(g.phase, "casting");
-  assert.deepEqual(snap(g), before);
-  for (let i = 0; i < 500 && g.phase !== "bite"; i++) g.step(STEP);
-  assert.equal(g.phase, "bite");
-  assert.ok(g.cast().ok);
-  assert.equal(g.phase, "reeling");
-  g.step(STEP, { reel: true });
-  assert.ok(g.fishing.bar < 0.5);
-  g.step(STEP, { reel: false });
-  assert.ok(g.fishing.bar > 0.48);
-});
-test("all 48 species can be landed through the actual reel controls, including legendary fights", () => {
-  for (const f of D.fish) {
-    const g = new Game(fresh(14));
-    g.profile.upgrades.rod = 2;
-    g.profile.upgrades.line = 1;
-    g.profile.stats.caught = 4;
-    const q = land(g, f.id);
-    assert.equal(q.fish, f.id);
-    assert.equal(g.profile.cargo.length, 1);
-    assert.ok(q.value > 0 && q.weight > 0);
-    assert.equal(g.profile.collection[f.id].count, 1);
-    assert.ok(q.perfect);
+  assert.equal(g.p.inventory.wood, n + 3);
+  assert.ok(g.p.removed[q.id] > g.p.time);
+  assert.ok(!g.p.resourceHits[q.id]);
+  const rock = g.world.resources.find((q) => q.id === "starter2");
+  at(g, rock.x + 2, rock.z);
+  face(g, rock.x, rock.z);
+  g.primary();
+  ticks(g, 0.7);
+  assert.equal(g.p.resourceHits[rock.id], undefined);
+  g.select(1);
+  for (let i = 0; i < 3; i++) {
+    g.primary();
+    ticks(g, 0.7);
   }
+  assert.equal(g.p.inventory.stone, 5);
+  assert.equal(g.p.claimed.includes("gather"), false);
+  g.add({ wood: 1 });
+  g.checkQuests();
+  assert.ok(g.p.claimed.includes("gather"));
+  const coins = g.p.coins;
+  g.checkQuests();
+  assert.equal(g.p.coins, coins);
 });
-test("perfect catches and rare variants have real value, use cargo space and update collection records", () => {
-  const g = new Game(fresh(22));
-  const q = land(g, "copper-cod");
-  assert.ok(q.perfect);
-  assert.equal(g.profile.stats.perfect, 1);
-  assert.equal(g.profile.stats.rare, 1);
-  assert.equal(g.metric("species"), 1);
-  assert.ok(g.profile.collection["copper-cod"].perfect);
-  assert.ok(q.value > D.fishById[q.fish].value * 0.75);
+test("building is validated before spending, shelters set home, garden and collector production are timed", () => {
+  const g = game();
+  rich(g);
+  assert.equal(g.canBuild("shelter", 29, 27).ok, false);
+  at(g, 100, 60);
+  assert.equal(g.canBuild("shelter", 100, 60).ok, false);
+  const q = site(g, "shelter"),
+    wood = g.p.inventory.wood;
+  assert.ok(g.build("shelter", q.x, q.z).ok);
+  assert.equal(g.p.inventory.wood, wood - 12);
+  assert.equal(g.p.home.x, q.x);
+  assert.equal(g.build("shelter", q.x, q.z).ok, false);
+  const s = site(g, "garden");
+  assert.ok(g.build("garden", s.x, s.z).ok);
+  const garden = g.p.buildings.at(-1);
+  assert.ok(garden.readyAt > g.p.time);
+  at(g, s.x + 2, s.z);
+  face(g, s.x, s.z);
+  const veg = g.p.inventory.vegetable;
+  g.interact();
+  assert.equal(g.p.inventory.vegetable, veg);
+  g.p.time = garden.readyAt + 1;
+  g.interact();
+  assert.equal(g.p.inventory.vegetable, veg + 4);
+  const t = site(g, "catcher");
+  assert.ok(g.build("catcher", t.x, t.z).ok);
+  const catcher = g.p.buildings.at(-1);
+  g.startEvent("rain");
+  assert.equal(catcher.readyAt, g.p.time + 15);
 });
-test("missed bites and neglected reel windows lose a fish without erasing money or cargo", () => {
-  const g = new Game(fresh(4));
-  atShoal(g);
-  const money = g.profile.coins;
-  g.cast();
-  for (let i = 0; i < 600 && g.phase !== "sailing"; i++) g.step(STEP);
-  assert.equal(g.phase, "sailing");
-  assert.equal(g.profile.cargo.length, 0);
-  assert.equal(g.profile.coins, money);
-  g.cast();
-  for (let i = 0; i < 500 && g.phase !== "bite"; i++) g.step(STEP);
-  g.cast();
-  for (let i = 0; i < 2000 && g.phase !== "sailing"; i++)
-    g.step(STEP, { reel: true });
-  assert.equal(g.profile.cargo.length, 0);
-  assert.equal(g.profile.coins, money);
+test("crafting is atomic, gun unlocks fill a magazine, upgrades cap and cooking needs a fire", () => {
+  const g = game(),
+    before = structuredClone(g.p.inventory);
+  assert.equal(g.craft("speargun").ok, false);
+  assert.deepEqual(g.p.inventory, before);
+  rich(g);
+  assert.ok(g.craft("speargun").ok);
+  assert.ok(g.p.equipment.includes("speargun"));
+  assert.equal(g.p.mags.speargun, 5);
+  const after = structuredClone(g.p.inventory);
+  assert.equal(g.craft("speargun").ok, false);
+  assert.deepEqual(g.p.inventory, after);
+  const tank = D.recipes.find((r) => r.upgrade === "tank");
+  assert.ok(g.craft(tank.id).ok);
+  assert.ok(g.craft(tank.id).ok);
+  assert.equal(g.craft(tank.id).ok, false);
+  assert.equal(g.maxAir, 165);
+  assert.equal(g.craft("cooked").ok, false);
+  assert.ok(g.craft("cooked", "fire").ok);
 });
-test("a full hold cannot start another cast, and selling only works at harbor with exact payout", () => {
-  const g = new Game(fresh(7));
-  for (let i = 0; i < g.capacity; i++)
-    g.profile.cargo.push({
-      fish: "silver-sprat",
-      weight: 0.5,
-      value: 20,
-      variant: "standard",
-      perfect: false,
-    });
-  atShoal(g);
-  assert.equal(g.cast().ok, false);
-  assert.equal(g.sell().ok, false);
-  g.boat.x = g.world.dock.x;
-  g.boat.y = g.world.dock.y;
-  const coins = g.profile.coins;
-  const sale = g.sell();
-  assert.ok(sale.ok);
-  assert.equal(sale.amount, 240);
-  assert.equal(g.profile.cargo.length, 0);
-  assert.equal(g.profile.stats.sold, 12);
-  const rewards = D.jobs
-    .filter((j) => g.profile.claimed.includes(j.id))
-    .reduce((n, j) => n + j.reward, 0);
-  assert.equal(g.profile.coins, coins + 240 + rewards);
-  assert.equal(g.sell().ok, false);
+test("guns produce finite visible projectiles, use ammunition, respect terrain and cannot shoot through houses or trees", () => {
+  const g = game();
+  rich(g);
+  g.craft("speargun");
+  at(g, 100, 60, -4);
+  g.animals = [];
+  g.player.yaw = 0;
+  g.primary();
+  assert.equal(g.projectiles.length, 1);
+  assert.equal(g.p.mags.speargun, 4);
+  assert.equal(g.projectiles[0].type, "speargun");
+  ticks(g, 2);
+  assert.equal(g.projectiles.length, 0);
+  g.p.mags.speargun = 0;
+  g.p.inventory.spears = 3;
+  assert.ok(g.reload());
+  g.p.inventory.spears = 1;
+  ticks(g, 1.7);
+  assert.equal(g.p.mags.speargun, 1);
+  assert.equal(g.p.inventory.spears, 0);
+  const w = g.world,
+    b = w.buildings.find((b) => b.model === "house");
+  assert.ok(
+    W.lineBlocked(
+      w,
+      { x: b.x - 9, y: b.y + 1, z: b.z },
+      { x: b.x + 9, y: b.y + 1, z: b.z },
+    ),
+  );
+  const q = w.resources.find((q) => q.id === "starter0");
+  const a = { x: q.x - 2, y: q.y + 1, z: q.z },
+    c = { x: q.x + 2, y: q.y + 1, z: q.z };
+  assert.ok(W.lineBlocked(w, a, c, [], {}, 40));
+  assert.ok(!W.lineBlocked(w, a, c, [], { [q.id]: 100 }, 40));
+  g.craft("rifle");
+  g.primary();
+  assert.equal(g.projectiles.length, 0);
+  assert.ok(g.events.some((e) => e.text?.includes("Keep the rifle dry")));
 });
-test("harbor commissions pay exactly once and never pay again after reloading", () => {
-  const g = new Game(fresh(2));
-  g.profile.stats.sold = 3;
-  g.updateJobs();
-  const n = g.profile.coins;
-  g.updateJobs();
-  assert.equal(g.profile.coins, n);
-  const r = Game.restore(snap(g));
-  r.updateJobs();
-  assert.equal(r.profile.coins, n);
-  assert.ok(r.profile.claimed.includes("first-haul"));
+test("harpoons hit sharks and underwater salvage can be collected only once", () => {
+  const g = game();
+  rich(g);
+  g.craft("speargun");
+  at(g, 100, 60, -4);
+  g.player.yaw = 0;
+  g.player.pitch = 0;
+  g.animals = [
+    {
+      id: "test",
+      kind: "shark",
+      x: 100,
+      y: -2.45,
+      z: 56,
+      homeX: 100,
+      homeZ: 56,
+      hp: 20,
+      maxHp: 85,
+      phase: "patrol",
+      attackAt: 1000,
+      phaseUntil: 1000,
+      angle: 0,
+    },
+  ];
+  g.primary();
+  ticks(g, 0.15);
+  assert.ok(g.animals[0].hp <= 0);
+  const q = g.world.loot.find((q) => q.id === "wreck1");
+  g.animals = [];
+  at(g, q.x + 1.5, q.z, q.y - 0.5);
+  face(g, q.x, q.z);
+  const n = g.p.inventory.scrap;
+  assert.equal(g.interactTarget()?.id, q.id);
+  g.interact();
+  assert.equal(g.p.stats.dived, 1);
+  assert.ok(g.p.inventory.scrap > n);
+  g.interact();
+  assert.equal(g.p.stats.dived, 1);
 });
-test("refits, paint and bait purchases enforce money, harbor proximity and maximum levels", () => {
-  const g = new Game(fresh(5));
-  const before = g.profile.coins;
-  assert.equal(g.upgrade("rod").ok, false);
-  assert.equal(g.profile.coins, before);
-  g.profile.coins = 100000;
-  for (const u of D.upgrades) {
-    let last = 0;
-    for (let i = 0; i < u.max; i++) {
-      const cost = g.upgradeCost(u.id);
-      assert.ok(cost > last);
-      assert.ok(g.upgrade(u.id).ok);
-      last = cost;
-    }
-    assert.equal(g.upgradeCost(u.id), 0);
-    assert.equal(g.upgrade(u.id).ok, false);
+test("trading, jobs, harvest profits and random event rewards fund progression without repeated one-time rewards", () => {
+  const g = game();
+  at(g, 31, 39);
+  g.add({ scrap: 10 });
+  const c = g.p.coins;
+  g.startEvent("market");
+  assert.equal(g.sell("scrap", 2).value, 66);
+  assert.equal(g.p.coins, c + 66);
+  assert.ok(g.deliver("diver").ok);
+  assert.ok(g.p.rep >= 6);
+  assert.equal(g.sell("scrap", 999).ok, false);
+  const start = g.p.coins;
+  assert.ok(g.buy("water").ok);
+  assert.equal(g.p.coins, start - 10);
+  g.startEvent("drift");
+  at(g, 60, 50);
+  face(g, 58, 50);
+  assert.equal(g.interactTarget()?.type, "event");
+  const wood = g.p.inventory.wood;
+  g.interact();
+  assert.equal(g.p.inventory.wood, wood + 8);
+  g.interact();
+  assert.equal(g.p.inventory.wood, wood + 8);
+  const history = [];
+  for (let i = 0; i < 20; i++) {
+    g.startEvent();
+    assert.ok(!history.slice(-3).includes(g.event.id));
+    history.push(g.event.id);
   }
-  assert.equal(g.capacity, 32);
-  assert.ok(g.coat("sage").ok);
-  const money = g.profile.coins;
-  assert.ok(g.coat("sage").ok);
-  assert.equal(g.profile.coins, money);
-  assert.ok(g.buyBait().ok);
-  assert.equal(g.profile.bait, 7);
-  atShoal(g);
-  assert.equal(g.upgrade("rod").ok, false);
-  assert.equal(g.coat("red").ok, false);
+  g.startEvent("meteor");
+  const q = g.world.resources.find((r) => r.kind === "crystal");
+  assert.equal(g.p.removed[q.id], undefined);
 });
-test("bright bait is consumed once per cast, can be disabled, and never creates negative stock", () => {
-  const g = new Game(fresh(11));
-  atShoal(g);
-  assert.equal(g.toggleBait(), true);
-  g.cast();
-  assert.equal(g.profile.bait, 1);
-  g.cancelFishing();
-  g.cast();
-  assert.equal(g.profile.bait, 0);
-  assert.equal(g.profile.baitOn, false);
-  g.cancelFishing();
-  assert.equal(g.toggleBait(), false);
-  g.cast();
-  assert.equal(g.profile.bait, 0);
+test("fishing can be caught by tracking the fish, records discoveries and can become food", () => {
+  const g = game();
+  at(g, 79, 43, 1.05);
+  g.player.yaw = -Math.PI / 2;
+  g.select(2);
+  assert.ok(g.cast());
+  for (let i = 0; i < 350 && g.fishing.phase !== "bite"; i++) g.step(G.STEP);
+  assert.equal(g.fishing.phase, "bite");
+  g.primary();
+  for (let i = 0; i < 1600 && g.fishing; i++)
+    g.step(G.STEP, { reel: g.fishing.bar > g.fishing.fishY });
+  assert.equal(g.p.catches.length, 1);
+  assert.equal(Object.keys(g.p.collection).length, 1);
+  assert.equal(F.fish.length, 48);
+  const fish = g.p.inventory.fish;
+  assert.ok(g.prepareCatch(0));
+  assert.equal(g.p.inventory.fish, fish + 1);
+  assert.equal(g.p.catches.length, 0);
+  assert.ok(!g.prepareCatch(0));
 });
-test("rarity progression improves with gear and bait, while legends remain rare and require a better rod", () => {
-  const basic = new Game(fresh(92)),
-    advanced = new Game(fresh(92));
-  basic.profile.stats.caught = advanced.profile.stats.caught = 20;
-  advanced.profile.upgrades.rod = 3;
-  advanced.profile.upgrades.sonar = 4;
-  advanced.profile.bait = 10000;
-  advanced.profile.baitOn = true;
-  let low = 0,
-    high = 0,
-    legends = 0;
-  for (let i = 0; i < 5000; i++) {
-    const a = basic.selectFish(basic.world.spots[0]),
-      b = advanced.selectFish({ ...advanced.world.spots[0], kind: "deep" });
-    low += a.tier;
-    high += b.tier;
-    assert.ok(a.tier < 4);
-    if (b.tier === 4) legends++;
-  }
-  assert.ok(high > low * 1.4);
-  assert.ok(legends > 40 && legends < 350, legends);
-});
-test("charts require discoveries and coins, cost only once, and restore each region’s own depleted spots and salvage", () => {
-  const g = new Game(fresh(6));
-  assert.equal(g.travel(1).ok, false);
-  g.profile.coins = 99999;
-  for (const f of D.fish.slice(0, 5))
-    g.profile.collection[f.id] = {
-      count: 1,
-      best: f.min,
-      perfect: false,
-      variant: false,
-    };
-  const s = g.world.spots[0];
-  s.stock = 0;
-  s.respawn = g.profile.time + 120;
-  g.world.crates[0].taken = true;
-  const money = g.profile.coins;
-  assert.ok(g.travel(1).ok);
-  assert.equal(g.region.id, "reef");
-  assert.ok(g.profile.coins >= money - 420);
-  const costAfter = g.profile.coins;
-  assert.ok(g.travel(0).ok);
-  assert.equal(g.world.spots[0].stock, 0);
-  assert.ok(g.world.crates[0].taken);
-  assert.ok(g.travel(1).ok);
-  assert.equal(g.profile.coins, costAfter);
-  const r = Game.restore(snap(g));
-  assert.equal(r.region.id, "reef");
-  assert.deepEqual(r.world.islands, g.world.islands);
-  for (const id of [-1, 4, "__proto__", 1.5])
-    assert.equal(g.travel(id).ok, false);
-});
-test("salvage is collectible only nearby and once, and empty shoals recover after time passes", () => {
-  const g = new Game(fresh(9)),
-    c = g.world.crates[0];
-  g.boat.x = c.x;
-  g.boat.y = c.y;
-  const coins = g.profile.coins;
-  assert.ok(g.salvage());
-  assert.ok(g.profile.coins > coins);
-  const after = g.profile.coins;
-  assert.equal(g.salvage(), false);
-  assert.equal(g.profile.coins, after);
-  const s = g.world.spots[0];
-  s.stock = 0;
-  s.respawn = g.profile.time + 0.1;
-  for (let i = 0; i < 10; i++) g.step(STEP);
-  assert.ok(s.stock >= 3);
-  assert.equal(s.respawn, 0);
-});
-test("the clock, night, weather and fields are deterministic and stop when no steps are taken", () => {
-  const g = new Game(fresh(12)),
-    h = new Game(fresh(12));
-  g.profile.time = h.profile.time = 280;
-  assert.equal(g.night, true);
-  assert.equal(g.weather, h.weather);
-  for (let i = 0; i < 240; i++) {
-    g.advance(1 / 60, { x: 1 });
-    h.advance(1 / 60, { x: 1 });
-  }
-  assert.deepEqual(g.profile, h.profile);
-  assert.equal(g.profile.time, h.profile.time);
-});
-test("save/resume preserves catches, money, boat position, upgrades and region while safely bringing an unfinished line in", () => {
-  const g = new Game(fresh(37));
-  land(g);
-  const expected = snap(g),
-    r = Game.restore(expected);
-  assert.deepEqual(r.save(), expected);
-  atShoal(g);
-  g.cast();
-  const loaded = Game.restore(snap(g));
-  assert.equal(loaded.phase, "sailing");
-  assert.equal(loaded.fishing, null);
-  assert.deepEqual(loaded.profile.cargo, g.profile.cargo);
-});
-test("corrupt fields cannot create invalid boats, unknown fish, impossible equipment or inaccessible regions", () => {
-  const p = sanitize({
-    version: 1,
-    seed: 5,
-    coins: -2,
-    region: 3,
-    x: NaN,
-    y: Infinity,
-    visited: [0, 999, "bad"],
-    upgrades: { rod: 90, engine: -1 },
-    cargo: [{ fish: "not-real" }],
-    collection: { bad: { count: 1, best: 1 } },
-    coat: "nope",
-    bait: -1,
+test("saves roundtrip progression, sanitize invalid data, and migrate the previous fishing save", () => {
+  const g = game();
+  rich(g);
+  g.craft("speargun");
+  const q = site(g, "shelter");
+  g.build("shelter", q.x, q.z);
+  g.startEvent("market");
+  const r = G.Game.restore(g.save());
+  assert.deepEqual(r.p, g.p);
+  assert.equal(r.projectiles.length, 0);
+  assert.equal(r.reloadState, null);
+  assert.equal(G.Game.restore({ version: 1 }), null);
+  const bad = G.sanitize({
+    ...G.fresh(42),
+    coins: NaN,
+    player: { x: Infinity, health: -5 },
+    equipment: ["evil"],
+    mags: { rifle: 999 },
   });
-  assert.equal(p.coins, 0);
-  assert.equal(p.region, 0);
-  assert.equal(p.upgrades.rod, 5);
-  assert.equal(p.upgrades.engine, 0);
-  assert.equal(p.cargo.length, 0);
-  assert.deepEqual(p.collection, {});
-  assert.equal(p.coat, "ochre");
-  const g = new Game({ ...fresh(5), x: 285, y: 825 });
-  assert.equal(g.boat.x, g.world.dock.x);
-  assert.equal(Game.restore({ version: 0 }), null);
+  assert.equal(bad.player.health, 0);
+  assert.equal(bad.player.x, 52);
+  assert.equal(bad.mags.rifle, 12);
+  assert.ok(!bad.equipment.includes("evil"));
+  const f = F.fish[0],
+    old = {
+      version: 1,
+      seed: 55,
+      coins: 480,
+      upgrades: { rod: 2, line: 1 },
+      collection: { [f.id]: { count: 2, best: 1, perfect: false } },
+      cargo: [{ fish: f.id, value: 30, weight: 1 }],
+    };
+  const p = G.migrate(old);
+  assert.equal(p.coins, 480);
+  assert.equal(p.upgrades.rod, 2);
+  assert.equal(p.catches.length, 1);
+  assert.equal(p.collection[f.id].count, 2);
 });

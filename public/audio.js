@@ -50,6 +50,33 @@
     if (!enabled) return;
     const c = context();
     if (!c) return;
+    if (["rifle", "speargun", "repeater", "swing", "impact"].includes(type)) {
+      const shot = type === "rifle",
+        duration = shot ? 0.16 : type === "impact" ? 0.09 : 0.19;
+      const source = c.createBufferSource(),
+        buffer = c.createBuffer(
+          1,
+          Math.ceil(c.sampleRate * duration),
+          c.sampleRate,
+        ),
+        data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++)
+        data[i] =
+          (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, shot ? 3 : 2);
+      source.buffer = buffer;
+      const filter = c.createBiquadFilter(),
+        gain = c.createGain();
+      filter.type = shot ? "lowpass" : "bandpass";
+      filter.frequency.value = shot ? 1800 : type === "impact" ? 470 : 1100;
+      filter.Q.value = 0.7;
+      gain.gain.value = shot ? 0.13 : 0.065;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(c.destination);
+      source.start();
+      source.stop(c.currentTime + duration);
+      return;
+    }
     const tones =
       type === "bite"
         ? [523.25, 659.25]

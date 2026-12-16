@@ -1,0 +1,5 @@
+Kenney — Starter Kit FPS assets
+Source: https://github.com/KenneyNL/Starter-Kit-FPS
+The source README states: "Assets included in this package (2D sprites, 3D models and sound effects) are CC0 licensed".
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Imported models: blaster.glb, blaster-repeater.glb. Model textures are embedded for offline use.

@@ -6,355 +6,361 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#183947" />
-    <title>Low Tide — a little farther out</title>
+    <meta name="theme-color" content="#173e45" />
+    <title>Low Tide — Island Life</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <canvas
-      id="sea"
-      aria-label="Your fishing boat and the surrounding sea"
+      id="island"
+      aria-label="A three-dimensional island, settlements and surrounding ocean"
     ></canvas>
-    <main id="menu" class="menu-screen">
+    <div id="underwater-wash"></div>
+    <div id="hurt-flash"></div>
+    <main id="menu">
       <div class="menu-copy">
-        <span class="eyebrow">A SMALL BOAT. A VERY BIG SEA.</span>
+        <span class="eyebrow">A SMALL BEGINNING. AN ISLAND OF YOUR OWN.</span>
         <h1>LOW<br /><em>TIDE.</em></h1>
-        <p>Cast a little farther.</p>
+        <h2>ISLAND LIFE</h2>
+        <p>Make a home beyond the shore.</p>
         <small
-          >Quiet harbors. Strange catches.<br />Something new beneath the next
-          ripple.</small
-        ><button id="play" class="primary">Set sail <span>→</span></button>
+          >Gather. Build. Dive. Trade.<br />Find your place among the
+          tides.</small
+        ><button id="play" class="primary" disabled>
+          Preparing the island… <span>→</span>
+        </button>
+        <div id="asset-progress"><i></i></div>
+        <p id="loading-copy">
+          Loading bundled models. No downloads or accounts needed.
+        </p>
         <div class="menu-links">
-          <button id="menu-guide">
-            Field guide <b id="menu-species">0 / 48</b></button
-          ><button id="menu-settings">Settings</button>
+          <button id="menu-settings">Settings</button
+          ><button id="menu-credits">Models & credits</button>
         </div>
         <div class="menu-record">
-          <span id="menu-region">LANTERN BAY</span
-          ><span id="menu-earned">FIRST VOYAGE</span>
+          <span id="menu-species">0 / 48 FISH DISCOVERED</span
+          ><span id="menu-state">A NEW SHORE</span>
         </div>
       </div>
       <footer>
-        <span>WASD / ARROWS · SAIL <i>SPACE · CAST</i></span
-        ><span>SINGLE PLAYER · FULLY OFFLINE</span>
+        <span>SINGLE PLAYER · OFFLINE · 3D</span
+        ><span>WASD MOVE · MOUSE LOOK · E INTERACT</span>
       </footer>
     </main>
     <div id="hud" hidden>
-      <header class="hud-top">
-        <button id="menu-button" class="small-brand" aria-label="Pause game">
+      <header class="topbar">
+        <button id="pause-open" class="brand" aria-label="Pause">
           LOW <em>TIDE.</em></button
-        ><span class="hud-divider"></span>
-        <div class="region-label">
-          <b id="region-name">Lantern Bay</b
-          ><small id="region-tag">SHELTERED WATERS</small>
+        ><span class="divider"></span>
+        <div class="location">
+          <b id="location">Lantern Isle</b><small id="rank">CASTAWAY</small>
         </div>
-        <div class="time-chip">
-          <span id="day-icon">☀</span>
-          <div>
-            <b id="clock">08:00</b><small id="weather">DAY 01 · CLEAR</small>
-          </div>
+        <div id="clock" class="clock">DAY 01 · 08:00</div>
+        <div class="wealth">
+          <span>◈ <b id="coins">80</b></span
+          ><span>✦ <b id="rep">0</b> REP</span>
         </div>
-        <div class="hud-tools">
-          <span class="coins"><i>◈</i><b id="coins">45</b></span
-          ><button
-            id="map-open"
-            class="tool-button"
-            aria-label="Open chart (M)"
-          >
-            CHART <kbd>M</kbd></button
-          ><button
-            id="cargo-open"
-            class="tool-button"
-            aria-label="Open cargo (I)"
-          >
-            HOLD <kbd>I</kbd></button
-          ><button
-            id="guide-open"
-            class="tool-button"
-            aria-label="Open field guide (J)"
-          >
-            GUIDE <kbd>J</kbd></button
-          ><button
-            id="settings-open"
-            class="settings-button"
-            aria-label="Settings"
-          >
-            ⚙
-          </button>
+        <div class="top-actions">
+          <button id="inventory-open">PACK <kbd>I</kbd></button
+          ><button id="build-open">BUILD <kbd>B</kbd></button
+          ><button id="map-open">MAP <kbd>M</kbd></button
+          ><button id="journal-open">JOURNAL <kbd>J</kbd></button>
         </div>
       </header>
-      <aside id="commission" class="commission">
-        <span class="eyebrow">HARBOR COMMISSION</span
-        ><b id="job-name">The first haul</b>
-        <p id="job-desc">Bring three fish back to the harbor.</p>
-        <div class="job-bottom">
-          <span id="job-progress">0 / 3</span><span id="job-reward">◈ 100</span>
+      <aside id="objective">
+        <span class="eyebrow">YOUR NEXT STEP</span
+        ><b id="quest-name">A place to start</b>
+        <p id="quest-copy">Gather 8 wood and 5 stone.</p>
+        <div>
+          <span id="quest-progress">0 / 13</span
+          ><span id="quest-reward">◈ 65</span>
         </div>
-        <div class="job-track"><i id="job-fill"></i></div>
+        <div class="quest-track"><i id="quest-fill"></i></div>
       </aside>
-      <div id="context" class="context">
-        <span id="context-label">FOLLOW THE RIPPLES</span
-        ><b id="context-copy">Sail toward the nearby shoal.</b
-        ><small id="context-distance"></small>
+      <aside id="event-card" hidden>
+        <span class="eyebrow">ON THE ISLAND</span><b id="event-name"></b>
+        <p id="event-copy"></p>
+        <small id="event-time"></small>
+      </aside>
+      <div id="crosshair"><i></i><i></i></div>
+      <div id="look-hint" hidden>Click the island to look around.</div>
+      <div id="target-prompt">
+        <span id="target-title"></span><b id="target-action"></b>
       </div>
-      <section id="reel-panel" class="reel-panel" hidden>
-        <div class="reel-heading">
-          <span id="reel-title">Something took the bait.</span
-          ><b id="reel-fish-type">?</b>
-        </div>
-        <p>
-          Hold Space / click to rise.<br />Release to lower. Keep the fish in
-          the window.
-        </p>
-        <div class="reel-track">
+      <div id="build-status" hidden>
+        <span id="build-label">Shelter</span><b id="build-reason"></b>
+        <p id="build-cost"></p>
+        <small>LMB PLACE · R ROTATE · ESC CANCEL</small>
+      </div>
+      <div id="air-panel" hidden>
+        <div><span>AIR SUPPLY</span><b id="air-count">55s</b></div>
+        <div class="air-track"><i id="air-fill"></i></div>
+        <small id="air-tip">Space ascend · C descend · F headlamp</small>
+      </div>
+      <div id="reel-panel" hidden>
+        <h3>A steady hand.</h3>
+        <p>Hold Space / click to rise.<br />Release to lower.</p>
+        <div id="reel-track">
           <div id="reel-window"></div>
-          <div id="reel-marker"><span>◁</span><i></i></div>
+          <i id="reel-marker"></i>
         </div>
-        <div class="reel-meters">
-          <span>LANDED <b id="reel-progress">16%</b></span>
-          <div><i id="reel-progress-fill"></i></div>
-          <span>LINE <b id="line-progress">100%</b></span>
-          <div class="line-track"><i id="line-fill"></i></div>
+        <div class="reel-progress">
+          <span>LANDED <b id="reel-percent">16%</b></span>
+          <div><i id="reel-fill"></i></div>
+          <span>LINE <b id="line-percent">100%</b></span>
+          <div><i id="line-fill"></i></div>
         </div>
-        <button id="release-line">E · Let it go</button>
-      </section>
-      <article id="catch-card" class="catch-card" hidden>
-        <div class="catch-top">
-          <span id="catch-tag">NEW DISCOVERY</span
-          ><span id="catch-rarity">COMMON</span>
-        </div>
-        <canvas
-          id="catch-portrait"
-          width="260"
-          height="150"
-          aria-label="Your catch"
-        ></canvas>
-        <h2 id="catch-name">Silver Sprat</h2>
+        <button id="cancel-fishing">E · Let it go</button>
+      </div>
+      <article id="catch-card" hidden>
+        <span id="catch-tag">NEW DISCOVERY</span
+        ><canvas id="catch-art" width="260" height="145"></canvas>
+        <h2 id="catch-name"></h2>
         <p id="catch-lore"></p>
-        <div class="catch-stats">
-          <span><b id="catch-weight">0.5 kg</b>WEIGHT</span
-          ><span><b id="catch-value">◈ 20</b>HARBOR VALUE</span>
-        </div>
-        <small id="catch-bonus"></small>
+        <div><span id="catch-weight"></span><b id="catch-value"></b></div>
+        <small id="catch-perfect"></small>
       </article>
       <div id="notices" aria-live="polite"></div>
-      <div id="return-progress" class="return-progress" hidden>
-        <span>Returning to harbor…</span>
-        <div><i id="return-fill"></i></div>
-      </div>
-      <div class="bottom-controls">
-        <div class="control-hint">
-          <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> SAIL</span
-          ><span><kbd>E</kbd> INTERACT</span
-          ><span><kbd>R</kbd> HOLD TO RETURN</span>
+      <div class="bottom-hud">
+        <div class="vitals">
+          <div>
+            <span>HEALTH</span><b id="health-number">100</b>
+            <div><i id="health-fill"></i></div>
+          </div>
+          <div>
+            <span>FOOD</span><b id="food-number">100</b>
+            <div><i id="food-fill"></i></div>
+          </div>
+          <div>
+            <span>WATER</span><b id="water-number">100</b>
+            <div><i id="water-fill"></i></div>
+          </div>
+          <div class="stamina">
+            <span>STAMINA</span><b id="stamina-number">100</b>
+            <div><i id="stamina-fill"></i></div>
+          </div>
         </div>
-        <div class="action-cluster">
-          <button id="interact-button" class="secondary" hidden>
-            Harbor <kbd>E</kbd></button
-          ><button id="cast-button" class="cast-button">
-            <span id="cast-title">Cast line</span
-            ><kbd id="cast-key">SPACE</kbd></button
-          ><button id="bait-button" class="bait-button">
-            <span id="bait-state">BRIGHT BAIT OFF</span><b id="bait-count">2</b
-            ><kbd>B</kbd>
-          </button>
+        <div>
+          <div id="toolbelt"></div>
+          <p class="control-note">
+            LMB USE · RMB AIM · E INTERACT · V VIEW · SHIFT SPRINT · C DIVE /
+            CROUCH
+          </p>
         </div>
-        <div class="hold-chip">
-          <b id="hold-size">0 / 12</b
-          ><span>CARGO <i id="cargo-value">◈ 0</i></span
-          ><button id="lantern-button" aria-label="Toggle lantern (F)">
-            LANTERN <kbd>F</kbd>
-          </button>
+        <div class="weapon-panel">
+          <b id="equipped-name">Axe</b
+          ><span id="ammo-display">GATHERING TOOL</span
+          ><small id="weapon-tip">Hold LMB to gather.</small>
         </div>
       </div>
       <div id="touch-controls">
-        <div class="touch-pad">
-          <button data-move="up" aria-label="Sail up">↑</button
-          ><button data-move="left" aria-label="Sail left">←</button
-          ><button data-move="down" aria-label="Sail down">↓</button
-          ><button data-move="right" aria-label="Sail right">→</button>
+        <div id="touch-pad">
+          <button data-move="forward">↑</button
+          ><button data-move="left">←</button><button data-move="back">↓</button
+          ><button data-move="right">→</button>
+        </div>
+        <div>
+          <button id="touch-primary">USE</button
+          ><button id="touch-interact">E</button
+          ><button id="touch-up">↑ SWIM</button
+          ><button id="touch-down">↓ DIVE</button>
         </div>
       </div>
     </div>
-    <dialog id="harbor" class="harbor-dialog">
-      <div class="dialog-heading">
+    <dialog id="inventory" class="wide-dialog">
+      <div class="dialog-head">
         <div>
-          <span class="eyebrow" id="harbor-tag">LANTERN BAY HARBOR</span>
-          <h2>Back on dry land.</h2>
+          <span class="eyebrow">WHAT YOU CARRY</span>
+          <h2>Your pack.</h2>
         </div>
-        <button class="close" data-close="harbor" aria-label="Leave harbor">
+        <button data-close="inventory" class="close" aria-label="Close pack">
           ×
         </button>
       </div>
-      <div class="sale-bar">
-        <div>
-          <b id="sale-count">Your hold is empty.</b
-          ><small id="sale-note">The market buys every catch.</small>
-        </div>
-        <button id="sell" class="primary">
-          Sell your catch <span id="sell-value">◈ 0</span>
-        </button>
-      </div>
-      <div class="harbor-toolbar">
-        <div class="tabs" role="tablist" aria-label="Harbor shops">
-          <button
-            id="tab-refit"
-            role="tab"
-            data-tab="refit"
-            aria-selected="true"
-          >
-            Refit</button
-          ><button
-            id="tab-charts"
-            role="tab"
-            data-tab="charts"
-            aria-selected="false"
-          >
-            Charts</button
-          ><button
-            id="tab-paint"
-            role="tab"
-            data-tab="paint"
-            aria-selected="false"
-          >
-            Paint
-          </button>
-        </div>
-        <span class="coins"><i>◈</i><b id="harbor-coins">45</b></span>
-      </div>
-      <div
-        id="harbor-grid"
-        class="harbor-grid"
-        role="tabpanel"
-        aria-labelledby="tab-refit"
-      ></div>
-      <div id="harbor-message" class="dialog-note" role="status">
-        Better equipment opens up deeper waters.
-      </div>
+      <p class="dialog-copy">
+        Eat, drink and keep enough supplies for the next expedition.
+      </p>
+      <div id="inventory-grid" class="item-grid"></div>
+      <h3 class="section-label">ROD CATCHES <span id="catch-count">0</span></h3>
+      <div id="catch-grid" class="fish-grid"></div>
+      <p class="dialog-note">
+        Sell rod catches at either town market. Supplies and catches are saved
+        on this device.
+      </p>
     </dialog>
-    <dialog id="atlas" class="map-dialog">
-      <div class="dialog-heading">
+    <dialog id="build-menu" class="wide-dialog">
+      <div class="dialog-head">
         <div>
-          <span class="eyebrow">YOUR CHART</span>
-          <h2 id="atlas-name">Lantern Bay</h2>
+          <span class="eyebrow">PUT DOWN ROOTS</span>
+          <h2>Build your camp.</h2>
         </div>
-        <button class="close" data-close="atlas" aria-label="Close chart">
-          ×
+        <button data-close="build-menu" class="close">×</button>
+      </div>
+      <p class="dialog-copy">
+        Choose a blueprint, find flat ground outside town, then place it.
+      </p>
+      <div id="build-grid" class="card-grid"></div>
+    </dialog>
+    <dialog id="craft-menu" class="wide-dialog">
+      <div class="dialog-head">
+        <div>
+          <span id="craft-eyebrow" class="eyebrow">THE WORKSHOP</span>
+          <h2 id="craft-heading">Make something useful.</h2>
+        </div>
+        <button data-close="craft-menu" class="close">×</button>
+      </div>
+      <div id="craft-grid" class="card-grid"></div>
+      <p id="craft-status" class="dialog-note" role="status"></p>
+    </dialog>
+    <dialog id="npc-dialog" class="npc-dialog">
+      <div class="dialog-head">
+        <div>
+          <span id="npc-role" class="eyebrow">TOWN TRADER</span>
+          <h2 id="npc-name">Mara</h2>
+        </div>
+        <button data-close="npc-dialog" class="close">×</button>
+      </div>
+      <p id="npc-line" class="npc-line"></p>
+      <div class="shop-heading">
+        <div class="tabs">
+          <button id="tab-sell" data-shop="sell" class="selected">
+            Sell goods</button
+          ><button id="tab-buy" data-shop="buy">Buy supplies</button
+          ><button id="tab-contract" data-shop="contract">Contract</button>
+        </div>
+        <span class="coins">◈ <b id="shop-coins">80</b></span>
+      </div>
+      <div id="shop-list"></div>
+      <div id="npc-workshop" hidden>
+        <button id="npc-craft" class="secondary">
+          Use the town workbench <span>→</span>
         </button>
+      </div>
+      <p id="shop-status" class="dialog-note" role="status"></p>
+    </dialog>
+    <dialog id="journal" class="journal-dialog">
+      <div class="dialog-head">
+        <div>
+          <span class="eyebrow">AN ISLAND WORTH KNOWING</span>
+          <h2>Your story so far.</h2>
+        </div>
+        <button data-close="journal" class="close">×</button>
+      </div>
+      <div class="tabs journal-tabs">
+        <button id="tab-goals" data-journal="goals" class="selected">
+          Island goals</button
+        ><button id="tab-fish" data-journal="fish">Field guide</button>
+      </div>
+      <div id="journal-content"></div>
+    </dialog>
+    <dialog id="map-dialog" class="map-dialog">
+      <div class="dialog-head">
+        <div>
+          <span class="eyebrow">THE ISLAND CHART</span>
+          <h2>Beyond the shore.</h2>
+        </div>
+        <button data-close="map-dialog" class="close">×</button>
       </div>
       <canvas
         id="map-canvas"
-        width="850"
-        height="560"
-        aria-label="Map of islands, fishing shoals, salvage and harbor"
+        width="760"
+        height="600"
+        aria-label="Chart showing towns, your camp, boat and underwater wrecks"
       ></canvas>
       <div class="map-key">
-        <span><i class="green"></i>SHOAL</span
-        ><span><i class="purple"></i>DEEP WATER</span
-        ><span><i class="gold"></i>SALVAGE / HARBOR</span><span>▲ YOU</span>
+        <span>▲ YOU</span><span>■ TOWNS</span><span>⌂ CAMP</span
+        ><span>× WRECKS</span>
       </div>
       <p class="dialog-note">
-        Hold R at sea to return to the harbor. Your cargo comes with you.
-      </p>
-    </dialog>
-    <dialog id="guide" class="guide-dialog">
-      <div class="dialog-heading">
-        <div>
-          <span class="eyebrow">THE FIELD GUIDE</span>
-          <h2>A sea worth knowing.</h2>
-        </div>
-        <button class="close" data-close="guide" aria-label="Close field guide">
-          ×
-        </button>
-      </div>
-      <div class="guide-toolbar">
-        <span id="guide-count">0 / 48 SPECIES</span
-        ><select id="guide-region" aria-label="Filter by region">
-          <option value="all">All waters</option>
-          <option value="bay">Lantern Bay</option>
-          <option value="reef">Glassreef</option>
-          <option value="reach">Gale Reach</option>
-          <option value="gloam">The Gloam</option>
-        </select>
-      </div>
-      <div id="fish-grid" class="fish-grid"></div>
-    </dialog>
-    <dialog id="cargo" class="cargo-dialog">
-      <div class="dialog-heading">
-        <div>
-          <span class="eyebrow">THE HOLD</span>
-          <h2 id="cargo-title">Room for one more.</h2>
-        </div>
-        <button class="close" data-close="cargo" aria-label="Close cargo">
-          ×
-        </button>
-      </div>
-      <div class="cargo-summary">
-        <span id="cargo-capacity">0 / 12 SPACES</span
-        ><b id="cargo-total">◈ 0</b>
-      </div>
-      <div id="cargo-grid" class="cargo-grid"></div>
-      <button id="cargo-market" class="primary">
-        Visit the fish market <span>→</span>
-      </button>
-      <p class="dialog-note">
-        All catches sell at the harbor. Hold R at sea for a free tow home.
+        Tidehaven has a market, workshop and well. Reefwatch lies across the
+        northeast channel. Dive near marked wrecks for salvage.
       </p>
     </dialog>
     <dialog id="pause" class="pause-dialog">
-      <span class="eyebrow">THE SEA CAN WAIT</span>
+      <span class="eyebrow">THE ISLAND CAN WAIT</span>
       <h2>A little<br />breathing room.</h2>
-      <p id="pause-info"></p>
+      <p id="pause-summary"></p>
       <button id="resume" class="primary">
-        Back to the water <span>→</span></button
+        Back to the island <span>→</span></button
       ><button id="save-menu" class="secondary">Save & return to menu</button
       ><button id="pause-settings" class="text-button">Settings</button>
     </dialog>
     <dialog id="settings" class="settings-dialog">
-      <div class="dialog-heading">
+      <div class="dialog-head">
         <div>
           <span class="eyebrow">MAKE YOURSELF AT HOME</span>
           <h2>Settings.</h2>
         </div>
-        <button class="close" data-close="settings" aria-label="Close settings">
-          ×
-        </button>
+        <button data-close="settings" class="close">×</button>
       </div>
       <label class="setting"
         ><span
-          ><b>Sound effects</b
-          ><small>Water, bites, reels and discoveries.</small></span
+          ><b>Graphics</b
+          ><small>Low reduces shadows and rendering resolution.</small></span
+        ><select id="quality">
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select></label
+      ><label class="setting"
+        ><span><b>Mouse sensitivity</b></span
+        ><input
+          id="sensitivity"
+          type="range"
+          min=".4"
+          max="2"
+          step=".1"
+          value="1" /></label
+      ><label class="setting"
+        ><span><b>Sound effects</b></span
         ><input id="sound" type="checkbox" checked /></label
       ><label class="setting"
-        ><span
-          ><b>Ambient sound</b
-          ><small>A quiet shoreline beneath the action.</small></span
+        ><span><b>Ambient sound</b></span
         ><input id="ambience" type="checkbox" checked /></label
       ><label class="setting"
-        ><span
-          ><b>Reduced motion</b
-          ><small>Fewer particles and rain effects.</small></span
+        ><span><b>Reduced effects</b></span
         ><input id="reduced" type="checkbox"
       /></label>
       <div class="settings-controls">
-        <p><b>SAIL</b> WASD or arrow keys</p>
-        <p><b>FISH</b> Space / click to cast, hook and reel</p>
-        <p><b>INTERACT</b> E · harbor, salvage, release line</p>
-        <p><b>RETURN HOME</b> Hold R for a free tow</p>
-        <p><b>EXPLORE</b> M chart · I hold · J guide</p>
-        <p><b>EQUIPMENT</b> B bright bait · F lantern</p>
-        <p><b>PAUSE</b> Escape</p>
+        <p><b>MOVE</b> WASD / arrows · Shift sprint · Space jump / ascend</p>
+        <p><b>DIVE</b> C descend · look and swim with WASD</p>
+        <p><b>TOOLS</b> 1–6 equip · LMB use · RMB toggle aim · R reload</p>
+        <p><b>INTERACT</b> E · town, resources, structures and boat</p>
+        <p><b>MENUS</b> I pack · B build · M chart · J journal</p>
+        <p><b>CAMERA</b> V first / third person · F lantern · Escape pause</p>
+        <p>
+          <b>FISHING</b> Equip rod, face water, click to cast / hook. Hold Space
+          / click to raise the reel window.
+        </p>
       </div>
       <p id="save-status" class="dialog-note">
-        Progress saves automatically on this device. Fully offline. No account
-        or server needed.
+        Fully offline. Progress saves automatically on this device.
       </p>
+      <button id="credits-open" class="text-button">
+        Models, animations & licenses
+      </button>
+    </dialog>
+    <dialog id="credits" class="credits-dialog">
+      <div class="dialog-head">
+        <div>
+          <span class="eyebrow">MADE WITH GENEROUSLY SHARED WORK</span>
+          <h2>Models & credits.</h2>
+        </div>
+        <button data-close="credits" class="close">×</button>
+      </div>
+      <p class="dialog-copy">
+        All models are bundled locally. No asset account or network connection
+        is required to play.
+      </p>
+      <div id="credits-content"></div>
     </dialog>
     <div id="toast" role="status" hidden></div>
     <script defer src="data.js"></script>
-    <script defer src="world.js"></script>
-    <script defer src="game.js"></script>
-    <script defer src="render.js"></script>
+    <script defer src="island-data.js"></script>
+    <script defer src="island-world.js"></script>
+    <script defer src="survival.js"></script>
+    <script defer src="fish-art.js"></script>
+    <script defer src="embedded-models.js"></script>
+    <script defer src="island-bundle.js"></script>
     <script defer src="audio.js"></script>
     <script defer src="app.js"></script>
   </body>

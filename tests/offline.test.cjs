@@ -4,108 +4,139 @@ const test = require("node:test"),
   fs = require("node:fs"),
   path = require("node:path"),
   vm = require("node:vm"),
-  { gunzipSync } = require("node:zlib"),
   { createHash } = require("node:crypto"),
   { build } = require("../scripts/build.cjs");
 const root = path.join(__dirname, ".."),
   pub = path.join(root, "public");
-test("standalone build embeds all source, compressed assets and full licenses with no remote scripts", () => {
+
+test("the standalone app waits for DOMContentLoaded before reading interface elements", () => {
+  const listeners = [];
+  const document = {
+    addEventListener(event, callback) {
+      listeners.push({ event, callback });
+    },
+    getElementById() {
+      throw new Error(
+        "the head script read the interface before the DOM existed",
+      );
+    },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(pub, "app.js"), "utf8"), {
+    document,
+  });
+  assert.equal(listeners.length, 1);
+  assert.equal(listeners[0].event, "DOMContentLoaded");
+  assert.equal(typeof listeners[0].callback, "function");
+});
+
+test("standalone build embeds the game, pixel atlas, styles and credits for offline play", () => {
   const html = build();
   assert.equal(html, fs.readFileSync(path.join(root, "PLAY.html"), "utf8"));
-  assert.match(html, /BREACH/);
-  assert.match(html, /RAID_ASSETS/);
-  assert.match(html, /terrain-polyhaven.txt/);
-  assert.match(html, /buildings-author.txt/);
+  assert.match(html, /Embervault/);
+  assert.match(html, /data:image\/png;base64,/);
+  assert.match(html, /0x72/);
+  assert.match(html, /CC0/);
   assert.doesNotMatch(
     html,
-    /<script[^>]*src=|<link[^>]*href="style.css|OPENAI_API_KEY|api.openai.com|IslandScene|low-tide-island/,
+    /<script[^>]*\bsrc=|<link[^>]*href=["']style\.css|OPENAI_API_KEY|api\.openai\.com|RAID_ASSETS|BREACH|Raid3D/,
   );
-  assert.ok(Buffer.byteLength(html) < 32 * 1024 * 1024);
-  for (const f of fs.readdirSync(pub).filter((f) => f.endsWith(".js")))
-    new vm.Script(fs.readFileSync(path.join(pub, f), "utf8"), { filename: f });
-  for (const [, file] of fs
-    .readFileSync(path.join(pub, "index.html"), "utf8")
-    .matchAll(/<script defer src="([^"]+)"/g))
-    assert.ok(fs.existsSync(path.join(pub, file)));
+  assert.doesNotMatch(
+    html,
+    /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/,
+  );
+  assert.ok(Buffer.byteLength(html) < 8 * 1024 * 1024);
+  for (const file of fs.readdirSync(pub).filter((f) => f.endsWith(".js")))
+    new vm.Script(fs.readFileSync(path.join(pub, file), "utf8"), {
+      filename: file,
+    });
+  const index = fs.readFileSync(path.join(pub, "index.html"), "utf8"),
+    scripts = [...index.matchAll(/<script[^>]*\bsrc=["']([^"']+)["']/g)].map(
+      (m) => m[1],
+    );
+  assert.deepEqual(scripts, [
+    "dungeon-data.js",
+    "dungeon-core.js",
+    "sprites.js",
+    "dungeon-view.js",
+    "audio.js",
+    "minigames.js",
+    "story.js",
+    "app.js",
+  ]);
+  for (const file of scripts)
+    assert.ok(fs.existsSync(path.join(pub, file)), file);
   for (const old of [
+    "raid-core.js",
+    "raid-data.js",
+    "battlefield-data.js",
+    "engine.js",
+    "packed-assets.js",
     "island-data.js",
     "survival.js",
     "island-bundle.js",
-    "data.js",
   ])
-    assert.equal(fs.existsSync(path.join(pub, old)), false);
-});
-test("imported models are self-contained, PBR map textures exist, and authored weapon clips and character skeletons are retained", () => {
-  const list = JSON.parse(
-    fs.readFileSync(path.join(pub, "assets/manifest.json")),
-  );
-  const ids = list.map((a) => a.id),
-    required = [
-      "akm",
-      "pistol",
-      "shotgun",
-      "truck",
-      "barrel",
-      "sunset",
-      "operator",
-      "helmet",
-      "window-module",
-      "field-tree",
-      ...["grass", "dirt", "sand", "gravel", "rock"].flatMap((kind) => [
-        `${kind}-color`, `${kind}-normal`,
-      ]),
-    ];
-  assert.equal(new Set(ids).size, list.length, "asset ids must be unique");
-  assert.equal(new Set(list.map((a) => a.path)).size, list.length);
-  for (const id of required) assert.ok(ids.includes(id), `missing ${id}`);
-  assert.equal(ids.includes("courtyard"), false);
-  const parsed = {};
-  for (const a of list) {
-    const b = gunzipSync(fs.readFileSync(path.join(pub, a.path)));
-    assert.equal(b.length, a.bytes);
-    assert.equal(createHash("sha256").update(b).digest("hex"), a.sha256);
-    assert.ok(a.credit && a.license && a.source);
-    if (a.type === "glb") {
-      assert.equal(b.readUInt32LE(0), 0x46546c67);
-      const j = JSON.parse(b.toString("utf8", 20, 20 + b.readUInt32LE(12)));
-      parsed[a.id] = j;
-      for (const v of [...(j.buffers || []), ...(j.images || [])])
-        assert.equal(v.uri, undefined, a.id + " embeds its dependencies");
-    }
-    if (a.type === "json") {
-      const j = JSON.parse(b);
-      assert.ok(j.geometries.length > 0);
-      if (["akm", "pistol"].includes(a.id)) {
-        for (const clip of ["Idle", "Shoot", "Reload"])
-          assert.ok(j.animations.some((a) => a.name.endsWith("|" + clip)));
-        assert.ok(j.object.children.some((o) => o.name === "ArmModel"));
-      }
-    }
-    if (a.type === "texture") {
-      assert.equal(b.readUInt16BE(0), 0xffd8, `${a.id} must be a JPEG`);
-      assert.ok(b.length > 10000, `${a.id} retains its scanned surface detail`);
-    }
-  }
-  for (const id of ["barrel", "helmet", "window-module", "field-tree"]) {
-    assert.ok(parsed[id].images.length > 0);
-    assert.ok(parsed[id].materials.some((m) => m.normalTexture));
-  }
-  assert.ok(parsed.operator.skins.length);
-  assert.ok(parsed.operator.animations.length);
-  assert.match(
-    fs.readFileSync(path.join(pub, "assets/licenses/buildings-author.txt"), "utf8"),
-    /Kammertonus/,
-  );
-  for (const file of [
-    "terrain-polyhaven.txt",
-    "CC-BY-4.0.txt",
-    "CC0-1.0.txt",
-    "owner-supplied-fps.txt",
-    "three-mit.txt",
-    "three-mesh-bvh.txt",
-  ])
-    assert.ok(
-      fs.readFileSync(path.join(pub, "assets/licenses", file), "utf8").length >
-        100,
+    assert.equal(
+      fs.existsSync(path.join(pub, old)),
+      false,
+      `obsolete source: ${old}`,
     );
+});
+
+test("the embedded sprite sheet is the committed local PNG and has imported-asset provenance", () => {
+  const png = fs.readFileSync(path.join(pub, "pixel-assets/atlas.png"));
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.ok(png.readUInt32BE(16) > 16);
+  assert.ok(png.readUInt32BE(20) > 16);
+  const atlas = JSON.parse(
+      fs.readFileSync(path.join(pub, "pixel-assets/atlas.json"), "utf8"),
+    ),
+    manifest = JSON.parse(
+      fs.readFileSync(path.join(pub, "pixel-assets/manifest.json"), "utf8"),
+    );
+  assert.equal(atlas.width, png.readUInt32BE(16));
+  assert.equal(atlas.height, png.readUInt32BE(20));
+  assert.equal(manifest.atlas.bytes, png.length);
+  assert.equal(
+    manifest.atlas.sha256,
+    createHash("sha256").update(png).digest("hex"),
+  );
+  assert.equal(manifest.frameCount, Object.keys(atlas.sprites).length);
+  assert.equal(
+    new Set(manifest.frames.map((frame) => frame.name)).size,
+    manifest.frameCount,
+  );
+  for (const [name, rectangle] of Object.entries(atlas.sprites)) {
+    const [x, y, width, height] = rectangle;
+    assert.ok(rectangle.every(Number.isInteger), name);
+    assert.ok(x >= 0 && y >= 0 && width > 0 && height > 0, name);
+    assert.ok(x + width <= atlas.width && y + height <= atlas.height, name);
+    assert.ok(
+      manifest.frames.some((frame) => frame.name === name),
+      name,
+    );
+  }
+  const context = vm.createContext({});
+  vm.runInContext(
+    fs.readFileSync(path.join(pub, "sprites.js"), "utf8"),
+    context,
+  );
+  assert.ok(context.EmberArt && context.EmberArt.sprites);
+  assert.ok(Object.keys(context.EmberArt.sprites).length >= 20);
+  assert.equal(
+    JSON.stringify(context.EmberArt.sprites),
+    JSON.stringify(atlas.sprites),
+  );
+  const match = context.EmberArt.image.match(/^data:image\/png;base64,(.+)$/);
+  assert.ok(match);
+  assert.deepEqual(Buffer.from(match[1], "base64"), png);
+  const provenance = fs
+    .readdirSync(path.join(pub, "pixel-assets"))
+    .filter((name) => /license|credit|readme|source|manifest/i.test(name))
+    .map((name) =>
+      fs.readFileSync(path.join(pub, "pixel-assets", name), "utf8"),
+    )
+    .join("\n");
+  assert.match(provenance, /0x72/);
+  assert.match(provenance, /CC0|Creative Commons Zero/);
+  assert.match(provenance, /https:\/\//);
 });

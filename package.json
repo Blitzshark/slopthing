@@ -1,6 +1,6 @@
 {
-  "name": "breach",
-  "version": "8.0.0",
+  "name": "embervault",
+  "version": "9.0.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -12,15 +12,7 @@
   "engines": {
     "node": ">=22"
   },
-  "dependencies": {
-    "three": "^0.180.0",
-    "three-mesh-bvh": "^0.9.5"
-  },
   "devDependencies": {
-    "@gltf-transform/core": "^4.2.1",
-    "@gltf-transform/extensions": "^4.2.1",
-    "@gltf-transform/functions": "^4.2.1",
-    "esbuild": "^0.25.10",
     "sharp": "^0.35.6"
   }
 }

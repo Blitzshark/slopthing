@@ -3,268 +3,178 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#101618" />
-    <title>BREACH — Single-player raids</title>
+    <meta name="theme-color" content="#111920" />
+    <title>Embervault</title>
     <link rel="stylesheet" href="style.css" />
+    <script defer src="dungeon-data.js"></script>
+    <script defer src="dungeon-core.js"></script>
+    <script defer src="sprites.js"></script>
+    <script defer src="dungeon-view.js"></script>
+    <script defer src="audio.js"></script>
+    <script defer src="minigames.js"></script>
+    <script defer src="story.js"></script>
+    <script defer src="app.js"></script>
   </head>
   <body>
-    <canvas id="world" aria-label="Raid shooter"></canvas>
-    <div id="vignette"></div>
-    <div id="damage-flash"></div>
-    <main id="menu">
-      <header class="brand">
-        <b>BREACH<span> / </span></b><span>FIELD OPERATIONS</span>
-        <div id="career-summary">LOCAL PROFILE</div>
-      </header>
-      <div class="menu-layout">
-        <section class="operation-panel">
-          <span class="eyebrow">SELECT OPERATION</span>
-          <h1>Get in.<br />Get out.</h1>
-          <p class="intro">
-            Recover the objective. Find cover.<br />Make it back with something
-            worth keeping.
-          </p>
-          <div id="contracts"></div>
-          <div class="difficulty-row">
-            <label for="difficulty">DIFFICULTY</label
-            ><select id="difficulty">
-              <option value="recruit">Recruit</option>
-              <option value="regular">Regular</option>
-              <option value="veteran">Veteran</option>
-            </select>
-          </div>
-        </section>
-        <section class="deploy-panel">
-          <div class="operation-detail">
-            <span class="eyebrow" id="op-area"></span>
-            <h2 id="op-name"></h2>
-            <p id="op-brief"></p>
-            <div class="intel">
-              <span id="op-type"></span><b id="op-reward"></b>
+    <canvas id="world" aria-label="Dungeon adventure"></canvas>
+    <div id="shade"></div>
+    <main id="menu" class="screen">
+      <div class="menu-wrap">
+        <header class="brand">
+          <div class="eyebrow">A descent in three acts</div>
+          <h1>Embervault</h1>
+          <p>Three sealed depths. One way back.</p>
+        </header>
+        <nav class="mode-tabs" aria-label="Game mode">
+          <button class="mode-card selected" data-mode="campaign">
+            <b>Campaign</b><small>Story, exploration & loot</small></button
+          ><button class="mode-card" data-mode="arena">
+            <b>Boss arena</b><small>Three randomized guardians</small></button
+          ><button class="mode-card" data-mode="minigames">
+            <b>Camp games</b><small>Quick challenges for one or two</small>
+          </button>
+        </nav>
+        <div class="party-setup">
+          <button id="coop-toggle" class="coop-toggle">
+            Players: 1 · add player 2</button
+          ><span id="mode-description"
+            >A saved expedition through three depths.</span
+          >
+        </div>
+        <div class="camp-layout">
+          <section class="panel expedition">
+            <div class="section-top">
+              <h2>Choose your adventurer</h2>
+              <span id="party-label">Player 1</span>
             </div>
-          </div>
-          <div class="loadout-header">
-            <span class="eyebrow">LOADOUT</span
-            ><button class="text-button" id="armory-open">
-              Armory & upgrades →
-            </button>
-          </div>
-          <div id="loadout"></div>
-          <div class="deploy-actions">
-            <button class="primary" id="deploy" disabled>
-              <b>Preparing equipment</b><span>→</span>
-            </button>
-            <div class="progress"><i id="asset-fill"></i></div>
-            <small id="asset-copy">Preparing local assets…</small>
-          </div>
-        </section>
-      </div>
-      <footer>
-        <div>
-          <button id="settings-open" class="text-button">
-            Settings & controls</button
-          ><button id="credits-open" class="text-button">Asset credits</button>
+            <div id="classes" class="class-grid"></div>
+            <p id="class-detail" class="muted"></p>
+            <div id="p2-setup" hidden>
+              <small>PLAYER 2</small>
+              <div id="p2-classes" class="class-grid compact"></div>
+            </div>
+            <div class="actions">
+              <button id="new-run" class="primary">
+                Enter the vault <span>↵</span></button
+              ><button id="continue-run" hidden>Continue expedition</button>
+            </div>
+            <div class="control-note">
+              <kbd>WASD</kbd> Move <kbd>Mouse</kbd> Aim
+              <kbd>Click / F</kbd> Attack<br /><kbd>Space</kbd> Dodge
+              <kbd>Q</kbd> Skill <kbd>E</kbd> Interact <kbd>R</kbd> Potion
+            </div>
+          </section>
+          <section class="panel legacy">
+            <div class="section-top">
+              <h2>At the campfire</h2>
+              <span id="embers">0 embers</span>
+            </div>
+            <p class="muted">
+              Carry embers home from each expedition. Invest them in your next
+              descent.
+            </p>
+            <div id="meta-upgrades"></div>
+            <div id="camp-record" class="record"></div>
+          </section>
         </div>
-        <span id="save-status">SINGLE PLAYER · OFFLINE</span>
-      </footer>
-    </main>
-    <section id="hud" hidden>
-      <div class="hud-top">
-        <div class="mission-title">
-          <span id="raid-title"></span><small id="raid-time">00:00</small>
-        </div>
-        <div id="compass"></div>
-        <button id="pause-open" class="tiny-button">ESC · PAUSE</button>
-      </div>
-      <div class="objective-box">
-        <span class="eyebrow" id="objective-label">OBJECTIVE</span
-        ><b id="objective-name"></b><small id="objective-extra"></small>
-      </div>
-      <div id="boss-panel" hidden>
-        <div><small>COMMANDER</small><b id="boss-phase">I</b></div>
-        <div class="boss-track"><i id="boss-fill"></i></div>
-      </div>
-      <div id="world-markers"></div>
-      <div id="reticle"><i></i><i></i><i></i><i></i></div>
-      <div id="hit-marker" hidden>×</div>
-      <div id="kill-feed"></div>
-      <div id="look-hint" hidden>Click the scene to look around.</div>
-      <div id="interaction-prompt" hidden>
-        <kbd id="interact-key">E</kbd><span id="interact-name"></span>
-      </div>
-      <div id="action-progress" hidden>
-        <span id="action-label"></span>
-        <div><i id="action-fill"></i></div>
-      </div>
-      <div id="extraction-ready" hidden>EXTRACTION AVAILABLE</div>
-      <div class="hud-bottom">
-        <div class="status-left">
-          <div class="health-row">
-            <b id="health-number">100</b><span>HEALTH</span>
-            <div><i id="health-fill"></i></div>
-          </div>
-          <div class="armor-row">
-            <span id="armor-number">50</span><small>ARMOR</small>
-            <div><i id="armor-fill"></i></div>
-          </div>
-          <div class="stamina-track"><i id="stamina-fill"></i></div>
-          <div class="supplies">
-            <span id="meds"></span><span id="grenades"></span>
-          </div>
-        </div>
-        <div class="controls-line" id="controls-line"></div>
-        <div class="weapon-status">
-          <small id="weapon-name"></small>
+        <footer>
+          <span>Pixel art by 0x72 · CC0</span>
           <div>
-            <b id="ammo">30</b><span>/</span><span id="reserve">150</span>
+            <button class="text-button" data-open="settings">Settings</button
+            ><button class="text-button" data-open="credits">Credits</button>
           </div>
-          <small id="reload-label"></small>
-          <div class="weapon-slots">
-            <span id="slot-one"></span><span id="slot-two"></span>
-          </div>
-        </div>
+          <span>v9.0 · Offline</span>
+        </footer>
       </div>
-      <div id="touch-controls" hidden>
-        <div id="touch-pad">
-          <button data-move="forward">▲</button
-          ><button data-move="left">◀</button
-          ><button data-move="back">▼</button
-          ><button data-move="right">▶</button>
+    </main>
+    <div id="hud" hidden>
+      <section class="vitals panel">
+        <div class="vital-title">
+          <b id="hero-name"></b><span id="level"></span>
         </div>
-        <div id="touch-actions">
-          <button id="touch-aim">AIM</button
-          ><button id="touch-fire">FIRE</button
-          ><button id="touch-use">USE</button
-          ><button id="touch-reload">R</button
-          ><button id="touch-jump">JUMP</button>
+        <div class="meter health">
+          <i id="hp-fill"></i><span id="hp-text"></span>
         </div>
+        <div class="meter xp"><i id="xp-fill"></i></div>
+      </section>
+      <section id="p2-vitals" class="vitals panel player2-vitals" hidden>
+        <div class="vital-title">
+          <b id="p2-name"></b><span id="p2-level"></span>
+        </div>
+        <div class="meter health">
+          <i id="p2-hp-fill"></i><span id="p2-hp-text"></span>
+        </div>
+        <small id="p2-status"></small>
+      </section>
+      <section class="location">
+        <div id="floor-name"></div>
+        <small id="room-name"></small>
+      </section>
+      <section class="wallet panel">
+        <span id="gold"></span><small id="seal-count"></small>
+      </section>
+      <section id="boss" hidden>
+        <div><strong id="boss-name"></strong><span id="boss-phase"></span></div>
+        <div class="meter boss-health"><i id="boss-fill"></i></div>
+      </section>
+      <aside id="objective" class="objective"></aside>
+      <div id="notices" aria-live="polite"></div>
+      <div id="interaction" hidden></div>
+      <div id="p2-controls" hidden>
+        <b>P2</b> Arrows · <kbd>J</kbd> Attack <kbd>K</kbd> Skill
+        <kbd>RShift</kbd> Dodge <kbd>U</kbd> Interact <kbd>L</kbd> Potion
+        <kbd>O</kbd> Gear
+      </div>
+      <section class="hotbar">
+        <div class="stamina">
+          <span>STAMINA</span>
+          <div class="meter"><i id="stamina-fill"></i></div>
+        </div>
+        <button id="dodge-hud">
+          <kbd>Space</kbd><b>Dodge</b><small>Evade attacks</small></button
+        ><button id="skill-hud">
+          <kbd>Q</kbd><b id="skill-name">Skill</b
+          ><small id="skill-status">Ready</small></button
+        ><button id="potion-hud">
+          <kbd>R</kbd><b>Potion</b><small id="potion-count"></small></button
+        ><button id="bag-hud"><kbd>I</kbd><b>Gear</b></button
+        ><button id="map-hud"><kbd>M</kbd><b>Map</b></button
+        ><button id="pause-hud"><kbd>Esc</kbd><b>Pause</b></button>
+      </section>
+    </div>
+    <div id="modal" class="modal" hidden>
+      <section
+        class="panel modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
+        <div class="section-top">
+          <div>
+            <div id="modal-kicker" class="eyebrow"></div>
+            <h2 id="modal-title"></h2>
+          </div>
+          <button id="close-modal" class="icon-button" aria-label="Close">
+            ×
+          </button>
+        </div>
+        <div id="modal-content"></div>
+      </section>
+    </div>
+    <section id="story-panel" class="story-overlay" hidden>
+      <div class="story-dialogue">
+        <div id="story-speaker" class="eyebrow"></div>
+        <p id="story-line"></p>
+        <small id="story-progress"></small>
+        <div id="story-choices" class="story-choices"></div>
+        <button id="story-reveal" class="text-button">
+          Continue scene · Enter
+        </button>
       </div>
     </section>
-    <div id="toast" hidden></div>
-    <dialog id="pause">
-      <span class="eyebrow">OPERATION PAUSED</span>
-      <h2>Take a breath.</h2>
-      <p id="pause-detail"></p>
-      <button class="primary" id="resume">
-        Resume operation <span>→</span></button
-      ><button class="secondary" id="pause-settings">Settings & controls</button
-      ><button class="text-button danger" id="abandon">Abandon raid</button
-      ><small class="muted"
-        >Career progression saves locally. Unfinished raids restart when the
-        game closes.</small
-      >
-    </dialog>
-    <dialog id="settings">
-      <div class="dialog-heading">
-        <div>
-          <span class="eyebrow">CONFIGURATION</span>
-          <h2>Settings & controls</h2>
-        </div>
-        <button data-close="settings" class="close">×</button>
-      </div>
-      <div class="settings-grid">
-        <label
-          >Graphics<select id="quality">
-            <option value="high">High · ambient occlusion & bloom</option>
-            <option value="balanced">Balanced · shadows & reflections</option>
-            <option value="low">Low · reduced effects</option>
-          </select></label
-        ><label
-          >Mouse sensitivity<input
-            id="sensitivity"
-            type="range"
-            min="0.3"
-            max="2"
-            step="0.05" /></label
-        ><label
-          >Field of view<input
-            id="fov"
-            type="range"
-            min="65"
-            max="95"
-            step="1" /></label
-        ><label class="check"
-          ><input id="sound" type="checkbox" /> Sound & ambience</label
-        ><label class="check"
-          ><input id="touch" type="checkbox" /> Touch controls</label
-        ><label class="check"
-          ><input id="markers" type="checkbox" /> Objective markers</label
-        >
-      </div>
-      <div class="binding-heading">
-        <h3>Keybinds</h3>
-        <button id="reset-binds" class="text-button">Reset defaults</button>
-      </div>
-      <p class="muted">
-        Click a control, then press a key or mouse button. Escape cancels. Aim
-        is a toggle.
-      </p>
-      <div id="bindings"></div>
-      <small class="muted"
-        >Weapons: 1 primary / 2 sidearm. Lean with Q and V. Crouch while
-        sprinting to slide. No walking camera shake.</small
-      >
-    </dialog>
-    <dialog id="armory">
-      <div class="dialog-heading">
-        <div>
-          <span class="eyebrow">FIELD EQUIPMENT</span>
-          <h2>Armory</h2>
-        </div>
-        <button data-close="armory" class="close">×</button>
-      </div>
-      <p class="wallet">AVAILABLE <b id="credits-balance"></b></p>
-      <div id="armory-weapons" class="cards"></div>
-      <h3>Permanent upgrades</h3>
-      <div id="upgrades" class="cards"></div>
-      <p class="muted">
-        Equipment unlocks use credits earned by playing. Every loadout includes
-        a Glock 19.
-      </p>
-    </dialog>
-    <dialog id="map-dialog">
-      <div class="dialog-heading">
-        <div>
-          <span class="eyebrow">TACTICAL OVERVIEW</span>
-          <h2>Battlefield</h2>
-        </div>
-        <button data-close="map-dialog" class="close">×</button>
-      </div>
-      <canvas id="map-canvas" width="1000" height="500"></canvas>
-      <p class="muted">
-        You · white arrow &nbsp; Objectives · amber &nbsp; Extraction · green.
-        Enemy positions are not revealed.
-      </p>
-    </dialog>
-    <dialog id="result">
-      <span class="eyebrow" id="result-tag"></span>
-      <h2 id="result-title"></h2>
-      <p id="result-copy"></p>
-      <div id="result-stats"></div>
-      <button class="primary" id="return-menu">
-        Return to operations <span>→</span>
-      </button>
-    </dialog>
-    <dialog id="credits">
-      <div class="dialog-heading">
-        <div>
-          <span class="eyebrow">MODELS / ANIMATION / LIGHTING</span>
-          <h2>Asset credits</h2>
-        </div>
-        <button data-close="credits" class="close">×</button>
-      </div>
-      <p class="muted">
-        Every required asset is included locally. Links below are optional
-        source references.
-      </p>
-      <div id="credits-content"></div>
-    </dialog>
-    <script defer src="battlefield-data.js"></script>
-    <script defer src="raid-data.js"></script>
-    <script defer src="raid-core.js"></script>
-    <script defer src="packed-assets.js"></script>
-    <script defer src="engine.js"></script>
-    <script defer src="audio.js"></script>
-    <script defer src="app.js"></script>
+    <noscript
+      >This game needs JavaScript enabled. Open PLAY.html in a modern
+      browser.</noscript
+    >
   </body>
 </html>

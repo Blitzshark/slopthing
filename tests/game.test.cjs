@@ -1,480 +1,1318 @@
 "use strict";
 const test = require("node:test"),
   assert = require("node:assert/strict"),
-  C = require("../public/raid-core.js"),
-  D = require("../public/raid-data.js"),
-  W = require("../public/battlefield-data.js");
-const create = (id = "recovery", diff = "regular") =>
-    new C.Raid(C.profile(), id, diff, 41),
-  step = (g, s, input = {}) => {
-    for (let i = 0; i < Math.ceil(s * 60); i++) g.step(1 / 60, input);
+  C = require("../public/dungeon-core.js"),
+  D = require("../public/dungeon-data.js"),
+  Story = require("../public/story.js"),
+  Minigames = require("../public/minigames.js");
+const create = (classId = "knight", seed = 41, meta = C.profile()) =>
+    new C.Game(meta, classId, seed),
+  step = (g, seconds, input = {}) => {
+    for (let i = 0; i < Math.ceil(seconds * 60); i++) g.step(1 / 60, input);
   };
 function arena(g) {
-  g.map = { ...g.map, id: "test", trenches: [], buildings: [] };
-  g.walls = [];
-  g.props = [];
-  g.enemies = [];
-  g.loot = [];
-  g.objectives = [{ id: "test", x: 20, z: 10, done: false }];
-  Object.assign(g.player, { x: 0, z: 0, y: 0, yaw: 0, pitch: 0 });
+  g.room.type = "test";
+  g.room.cleared = true;
+  g.room.exits = [];
+  g.room.fixtures = [];
+  g.enemies = g.room.enemies = [];
+  g.drops = g.room.drops = [];
+  g.projectiles = [];
+  g.hazards = [];
+  Object.assign(g.p, { x: 17, y: 15, iframes: 0, facing: 0 });
+  return g;
 }
-function enemy(g, x = 0, z = -8, extra = {}) {
-  g.spawnSquad(1);
-  const a = g.enemies.at(-1);
-  Object.assign(a, {
-    x,
-    z,
-    yaw: Math.PI,
-    thinkAt: 1000,
-    patrolAt: 1000,
-    nextPath: 1000,
-    ...extra,
-  });
-  return a;
+function target(g, kind, x = 19, y = 15, options = {}) {
+  const e = g._spawn(kind, x, y, options);
+  Object.assign(e, { cooldown: 1000, stun: 1000 });
+  return e;
 }
-test("raid layouts have valid starts, connected objectives, cover and seeded squads without mutating contract definitions", () => {
-  const original = JSON.stringify(D.contracts),
-    originalMaps = JSON.stringify(W.maps),
-    layouts = new Set();
-  assert.deepEqual(
-    D.contracts.map((c) => c.map).sort(),
-    ["dock", "outpost", "quarry"],
-  );
-  for (const c of D.contracts) {
-    const a = create(c.id),
-      b = create(c.id);
-    assert.equal(a.map.id, c.map);
-    assert.deepEqual(a.contract.spawn, a.map.start);
-    assert.deepEqual(a.contract.extraction, a.map.extract);
-    assert.deepEqual(
-      a.objectives.map(({ id, name, x, z }) => ({ id, name, x, z })),
-      a.map.objective,
+function floor(g, index) {
+  g.floorIndex = index;
+  g._generateFloor();
+  g._enter("entrance");
+}
+function defeat(g) {
+  for (const e of [...g.enemies]) if (e.hp > 0) g._hitEnemy(e, 100000);
+  g.step(1 / 60);
+}
+function interactAt(g, fixture) {
+  Object.assign(g.p, { x: fixture.x, y: fixture.y });
+  assert.equal(g.interact(), true);
+}
+function solveRunes(g) {
+  for (const index of g.room.puzzle.order)
+    interactAt(
+      g,
+      g.room.fixtures.find((f) => f.kind === "rune" && f.index === index),
     );
-    assert.equal(a.obstacle(a.player.x, a.player.z), false);
-    assert.equal(a.player.y, a.floor(a.player.x, a.player.z));
-    assert.deepEqual(a.enemies, b.enemies);
-    assert.ok(a.nodes.length > 1000);
-    assert.ok(a.props.length >= 6);
-    layouts.add(JSON.stringify([a.map.walls, a.map.props, a.map.trenches]));
-    for (const q of [...a.objectives, a.contract.extraction]) {
-      assert.equal(a.obstacle(q.x, q.z), false, `${c.id}: blocked goal`);
-      const path = a.path(a.player, q),
-        end = path.at(-1) || a.player;
-      assert.ok(
-        Math.hypot(end.x - q.x, end.z - q.z) < 2.8,
-        `${c.id}: path must reach interaction distance of ${q.id || "extract"}`,
-      );
-      for (const p of path)
-        assert.equal(a.obstacle(p.x, p.z, 0.4), false);
-      assert.ok(
-        a.visible(
-          { ...end, y: a.floor(end.x, end.z) + 1.65 },
-          { ...q, y: a.floor(q.x, q.z) + 0.8 },
-        ),
-        `${c.id}: goal must be visible from its reachable approach`,
-      );
-    }
+}
+function solveCrates(g) {
+  for (const crate of g.room.fixtures.filter((f) => f.kind === "crate")) {
+    Object.assign(g.p, { x: crate.x, y: crate.y + 1 });
+    for (let i = 0; i < 100 && Math.abs(crate.y - 9) > 0.25; i++)
+      g.step(1 / 60, { y: -1 });
   }
-  assert.equal(layouts.size, 3);
-  assert.equal(JSON.stringify(D.contracts), original);
-  assert.equal(JSON.stringify(W.maps), originalMaps);
-});
-test("outpost trenches lower the floor, have sloped exits and can be crossed on foot", () => {
-  const g = create();
-  for (const trench of g.map.trenches)
-    assert.equal(g.floor(trench.x, trench.z), -trench.depth);
-  const t = g.map.trenches[0],
-    edge = t.x + t.w / 2,
-    ramp = g.floor(edge + 1.2, 0);
-  assert.ok(ramp > -t.depth && ramp < -0.1);
-  assert.ok(g.floor(edge + 2.5, 0) > -0.15);
-  g.enemies = [];
-  g.loot = [];
-  g.objectives = [{ id: "pending", x: 40, z: 30, done: false }];
-  Object.assign(g.player, { x: t.x, z: 8, y: g.floor(t.x, 8), yaw: 0 });
-  step(g, 3, { z: 1 });
-  assert.ok(g.player.z < -3);
-  assert.equal(g.player.y, -t.depth);
-  g.player.yaw = -Math.PI / 2;
-  step(g, 1.8, { z: 1 });
-  assert.ok(g.player.x > edge + 2.4);
-  assert.ok(g.player.y > -0.15);
-  assert.equal(g.player.y, g.floor(g.player.x, g.player.z));
-  assert.equal(g.player.grounded, true);
-});
-test("every bunker doorway allows standing passage beneath its lintel and solid roof", () => {
-  for (const c of D.contracts)
-    for (const building of W.maps[c.map].buildings) {
-      const g = create(c.id),
-        doorZ = building.z + building.d / 2,
-        label = `${c.map}/${building.id}`;
-      g.enemies = [];
-      g.loot = [];
-      g.objectives = [{ id: "pending", x: 40, z: 30, done: false }];
-      assert.equal(g.obstacle(building.x, doorZ), false, label);
-      assert.equal(g.obstacle(building.x, building.z), false, label);
-      assert.equal(g.obstacle(building.x - building.w / 2, building.z), true);
-      assert.equal(g.obstacle(building.x, doorZ, 0.33, 2.9, 0.2), true);
-      const roofHit = g.trace(
-        { x: building.x, z: building.z, y: building.y + building.h + 1 },
-        { x: 0, z: 0, y: -1 },
-        10,
-      );
-      assert.equal(roofHit.wall.kind, "roof", label);
-      Object.assign(g.player, {
-        x: building.x,
-        z: doorZ + 1.2,
-        y: g.floor(building.x, doorZ + 1.2),
-        yaw: 0,
-      });
-      step(g, 1.2, { z: 1 });
-      assert.ok(g.player.z < doorZ - 1, label);
-      assert.equal(g.player.crouch, 0);
-      assert.equal(g.player.y, building.y);
+  g.step(1 / 60);
+}
+function solveMirrors(g) {
+  for (const mirror of g.room.fixtures.filter((f) => f.kind === "mirror"))
+    interactAt(g, mirror);
+}
+function solve(g) {
+  g._enter("puzzle");
+  ({ runes: solveRunes, crates: solveCrates, mirrors: solveMirrors })[
+    g.room.puzzle.kind
+  ](g);
+  assert.equal(g.room.puzzle.solved, true, D.floors[g.floorIndex].name);
+}
+
+test("three classes, twelve weapons and three distinct vaults generate deterministic connected room graphs", () => {
+  const original = JSON.stringify(D);
+  assert.deepEqual(Object.keys(D.classes).sort(), [
+    "arcanist",
+    "knight",
+    "rogue",
+  ]);
+  assert.equal(Object.keys(D.weapons).length, 12);
+  assert.equal(new Set(D.floors.map((f) => f.boss)).size, 3);
+  assert.equal(new Set(D.floors.map((f) => f.miniboss)).size, 3);
+  assert.deepEqual(
+    D.floors.map((f) => f.puzzle),
+    ["runes", "crates", "mirrors"],
+  );
+  assert.deepEqual(create().save(), create().save());
+  for (const seed of [1, 2, 7, 41, 300, 7919, 8128, 123456])
+    for (let index = 0; index < 3; index++) {
+      const g = create("knight", seed);
+      floor(g, index);
+      const visited = new Set(["entrance"]),
+        queue = ["entrance"];
+      while (queue.length) {
+        const roomId = queue.shift(),
+          r = g.rooms.find((r) => r.id === roomId);
+        for (const exit of r.exits) {
+          const next = g.rooms.find((room) => room.id === exit.to);
+          assert.ok(next.exits.some((back) => back.to === r.id));
+          assert.equal(r.tiles[Math.floor(exit.y)][Math.floor(exit.x)], 0);
+          if (!visited.has(exit.to)) {
+            visited.add(exit.to);
+            queue.push(exit.to);
+          }
+        }
+        // Flood the floor tiles: every exit and fixture has an accessible approach.
+        const open = new Set(),
+          tiles = [[Math.floor(r.w / 2), r.h - 6]];
+        while (tiles.length) {
+          const [x, y] = tiles.shift(),
+            id = `${x},${y}`;
+          if (open.has(id) || r.tiles[y]?.[x] !== 0) continue;
+          open.add(id);
+          tiles.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+        }
+        for (const goal of [...r.exits, ...r.fixtures])
+          assert.ok(
+            [...open].some((id) => {
+              const [x, y] = id.split(",").map(Number);
+              return Math.hypot(x + 0.5 - goal.x, y + 0.5 - goal.y) < 2;
+            }),
+            `${r.id}: unreachable fixture/exit`,
+          );
+      }
+      assert.equal(visited.size, 7);
+      assert.equal(g._walkable(g.p.x, g.p.y, 0.32), true);
     }
+  assert.equal(JSON.stringify(D), original);
 });
-test("ray intersections handle parallel rays, height, nearest obstruction and geometry collision hooks", () => {
-  const box = { x: 0, z: -5, y: 0, w: 2, d: 2, h: 2 };
-  assert.equal(C.rayBox({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, box), 4);
-  assert.equal(
-    C.rayBox({ x: 3, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, box),
-    null,
-  );
-  const g = create();
-  arena(g);
-  g.walls = [box];
-  assert.equal(
-    g.trace({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, 50).distance,
-    4,
-  );
-  g.worldRay = () => 2.5;
-  assert.equal(
-    g.trace({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, 50).distance,
-    2.5,
-  );
-});
-test("movement accelerates and decelerates, normalizes diagonal speed and respects walls", () => {
-  const a = create(),
-    b = create();
-  arena(a);
-  arena(b);
-  step(a, 0.5, { z: 1 });
-  step(b, 0.5, { x: 1, z: 1 });
+
+test("movement normalizes diagonals, collides with stone and clamps long frames", () => {
+  const a = arena(create()),
+    b = arena(create());
+  step(a, 0.5, { x: 1 });
+  step(b, 0.5, { x: 1, y: 1 });
   assert.ok(
     Math.abs(
-      Math.hypot(a.player.x, a.player.z) - Math.hypot(b.player.x, b.player.z),
-    ) < 0.01,
+      Math.hypot(a.p.x - 17, a.p.y - 15) - Math.hypot(b.p.x - 17, b.p.y - 15),
+    ) < 0.001,
   );
-  const v = Math.hypot(a.player.vx, a.player.vz);
-  step(a, 0.2);
-  assert.ok(Math.hypot(a.player.vx, a.player.vz) < v * 0.1);
-  a.walls = [{ x: 0, z: -4, y: 0, w: 8, d: 1, h: 4 }];
-  step(a, 2, { z: 1 });
-  assert.ok(a.player.z > -3.25);
-  assert.ok(a.advance(20) <= 8);
+  for (let y = 1; y < a.room.h - 1; y++) a.room.tiles[y][21] = 1;
+  step(a, 3, { x: 1 });
+  assert.ok(a.p.x < 20.7);
+  const elapsed = a.elapsed;
+  a.step(20, { x: 1 });
+  assert.ok(a.elapsed - elapsed <= 0.150001);
+  assert.ok(a.p.x < 20.7);
 });
-test("sprint spends stamina; crouching during sprint slides, slows later, and jump is edge-triggered", () => {
-  const g = create();
-  arena(g);
-  step(g, 0.5, { z: 1, sprint: true });
-  assert.ok(g.player.stamina < 100);
-  g.step(1 / 60, { z: 1, sprint: true, crouch: true });
-  assert.ok(g.player.slide > 0.5);
-  assert.ok(g.player.stamina < 75);
-  step(g, 0.8, { crouch: true });
-  assert.equal(g.player.slide, 0);
-  assert.ok(g.player.crouch > 0.95);
-  step(g, 0.5);
-  const before = g.player.y;
-  g.step(1 / 60, { jump: true });
-  assert.ok(g.player.y > before);
-  step(g, 2, { jump: true });
-  assert.equal(g.player.grounded, true);
-  assert.equal(g.player.y, 0);
-});
-test("fire cadence, headshots, reserve ammunition and weapon selection behave independently", () => {
-  const g = create();
-  arena(g);
-  const a = enemy(g, 0, -8, { hp: 500, maxHp: 500 });
-  assert.ok(g.fire());
-  assert.equal(g.mags.akm, 29);
-  assert.equal(g.fire(), false);
-  step(g, 0.14);
-  assert.ok(g.fire());
-  assert.ok(a.hp < 500);
-  g.select(1);
-  step(g, 0.2);
-  assert.equal(g.fire(false), false);
-  assert.ok(g.fire(true));
-  assert.equal(g.mags.pistol, 14);
-  assert.equal(g.mags.akm, 28);
-  assert.ok(g.events.some((e) => e.type === "fire" && e.ends.length === 1));
-});
-test("cover and actual-map collision hooks stop bullets for both player and enemies", () => {
-  const g = create();
-  arena(g);
-  const a = enemy(g);
-  g.walls = [{ id: "wall", x: 0, z: -4, y: 0, w: 4, d: 1, h: 4 }];
-  g.fire();
-  assert.equal(a.hp, a.maxHp);
-  g.walls = [];
-  g.worldRay = () => 2;
-  step(g, 0.2);
-  g.fire();
-  assert.equal(a.hp, a.maxHp);
-  const hp = g.player.health;
-  g.enemyFire(a);
-  assert.equal(g.player.health, hp);
-});
-test("reloading uses available ammunition at completion and switching cancels without consuming reserves", () => {
-  const g = create();
-  arena(g);
-  g.mags.akm = 0;
-  g.reserves.akm = 5;
-  assert.ok(g.reload());
-  g.reserves.akm = 2;
-  step(g, 2.7);
-  assert.equal(g.mags.akm, 2);
-  assert.equal(g.reserves.akm, 0);
-  g.mags.akm = 0;
-  g.reserves.akm = 10;
-  assert.ok(g.reload());
-  g.select(1);
-  step(g, 3);
-  assert.equal(g.mags.akm, 0);
-  assert.equal(g.reserves.akm, 10);
-  g.select(0);
-  g.reserves.akm = 0;
-  assert.equal(g.reload(), false);
-});
-test("shotgun pellets have finite range and damage falls with distance", () => {
-  const g = create();
-  arena(g);
-  g.equipped[0] = "shotgun";
-  const near = enemy(g, 0, -3, { hp: 1000, maxHp: 1000 });
-  g.fire();
-  const closeDamage = 1000 - near.hp;
-  assert.ok(closeDamage > 50 && closeDamage < 260);
-  assert.equal(g.events.find((e) => e.type === "fire").ends.length, 8);
-  g.enemies = [];
-  const far = enemy(g, 0, -24, { hp: 1000, maxHp: 1000 });
-  step(g, 1);
-  g.fire();
-  assert.ok(1000 - far.hp < closeDamage);
-});
-test("enemy detection reacts after a delay, shoots in bounded bursts and uses traversable paths", () => {
-  const g = create();
-  arena(g);
-  const a = enemy(g, 0, -10, {
-    thinkAt: 0,
-    nextShot: 0,
-    spawnAt: -10,
-    patrolAt: 1000,
-    nextPath: 1000,
-  });
-  step(g, 0.5);
-  assert.equal(
-    g.events.some((e) => e.type === "fire"),
-    false,
+
+test("60 Hz and 120 Hz displays simulate identical runs and retain an action between ticks", () => {
+  const a = arena(create()),
+    b = arena(create());
+  for (let i = 0; i < 60; i++) a.step(1 / 60, { x: 1, y: 0.5, dodge: i === 0 });
+  for (let i = 0; i < 120; i++)
+    b.step(1 / 120, { x: 1, y: 0.5, dodge: i === 0 });
+  assert.equal(a.p.x, b.p.x);
+  assert.equal(a.p.y, b.p.y);
+  assert.equal(a.p.stamina, b.p.stamina);
+  assert.equal(a.elapsed, b.elapsed);
+  assert.equal(a.rng, b.rng);
+  const g = arena(create());
+  g.step(1 / 120, { skill: true });
+  assert.equal(g.p.skillCooldown, 0);
+  g.step(1 / 120);
+  assert.ok(
+    g.p.skillCooldown > 0,
+    "the edge-triggered skill survives until the next simulation tick",
   );
-  step(g, 0.8);
-  assert.ok(g.events.some((e) => e.type === "fire" && e.owner === a.id));
-  assert.ok(a.ammo < 20);
-  const shots = g.events.filter((e) => e.type === "fire").length;
-  assert.ok(shots <= 3);
-  const original = create();
-  for (const a of original.enemies) {
-    const path = original.path(a, original.player);
-    for (const q of path) assert.equal(original.obstacle(q.x, q.z, 0.4), false);
-  }
 });
-test("armor absorbs damage, medkits take time and being hit interrupts healing", () => {
-  const g = create();
-  arena(g);
-  g.damagePlayer(20);
-  assert.equal(g.player.armor, 37);
-  assert.equal(g.player.health, 93);
-  g.player.health = 30;
-  const kits = g.player.medkits;
-  assert.ok(g.heal());
-  step(g, 1);
-  assert.equal(g.player.medkits, kits);
-  g.damagePlayer(1);
-  assert.equal(g.healState, null);
-  assert.ok(g.heal());
-  step(g, 2.1);
-  assert.equal(g.player.medkits, kits - 1);
-  assert.ok(g.player.health > 80);
-});
-test("grenades follow an arc, consume one charge and resolve damage once with cover occlusion", () => {
-  const g = create();
-  arena(g);
-  const a = enemy(g, 0, -8, { hp: 1000, maxHp: 1000 });
-  assert.ok(g.throwGrenade());
-  assert.equal(g.player.grenades, 1);
-  assert.equal(g.throwGrenade(), false);
-  const y = g.grenades[0].y;
-  step(g, 0.15);
-  assert.ok(g.grenades[0].y > y);
-  step(g, 2.5);
-  assert.equal(g.grenades.length, 0);
-  assert.equal(g.events.filter((e) => e.type === "explosion").length, 1);
-  const hp = a.hp;
-  g.walls = [{ x: 0, z: -6, y: 0, w: 8, d: 1, h: 5 }];
-  g.explode({ x: 0, y: 0.5, z: -4 }, 8, 100, true);
-  assert.equal(a.hp, hp);
-});
-test("loot pickups refill supplies once; looting and interaction require proximity", () => {
-  const g = create();
-  arena(g);
-  g.loot = [{ id: "ammo", x: 0, z: -1, y: 0, kind: "ammo", taken: false }];
-  g.reserves.akm = 0;
-  assert.ok(g.interact());
-  assert.equal(g.reserves.akm, 45);
-  g.interact();
-  assert.equal(g.reserves.akm, 45);
-  g.loot.push({ id: "far", x: 0, z: -12, kind: "armor", taken: false });
-  assert.equal(g.interact(), false);
-});
-test("objective work takes time and movement interrupts it; completing objectives calls the boss", () => {
-  const g = create();
-  arena(g);
-  g.objectives = [{ id: "a", name: "Drive", x: 0, z: -1, done: false }];
-  assert.ok(g.interact());
-  step(g, 0.5);
-  assert.equal(g.objectives[0].done, false);
-  g.step(1 / 60, { x: 1 });
-  assert.equal(g.interaction, null);
-  Object.assign(g.player, { x: 0, z: 0, vx: 0, vz: 0 });
-  assert.ok(g.interact());
-  step(g, 1.5);
-  assert.ok(g.objectives[0].done);
-  assert.ok(g.bossSpawned);
-  assert.ok(g.enemies.some((a) => a.boss));
-});
-test("commander changes phases, deploys armor and adds reinforcements, telegraphs area attacks and unlocks extraction on death", () => {
-  const g = create();
-  arena(g);
-  g.spawnSquad(1, true);
-  const boss = g.enemies.at(-1);
-  Object.assign(boss, {
-    x: 0,
-    z: -10,
-    spawnAt: -10,
-    thinkAt: 0,
-    nextShot: 1000,
-    nextPath: 1000,
-    patrolAt: 1000,
-    specialAt: 1000,
-    alertUntil: 100,
-  });
-  g.damageEnemy(boss, boss.maxHp * 0.4);
-  g.step(1 / 60);
-  assert.equal(boss.phase, 2);
-  assert.ok(boss.shield);
-  assert.ok(g.enemies.length >= 3);
-  boss.hp = boss.maxHp * 0.25;
-  boss.thinkAt = 0;
-  boss.specialAt = 0;
-  g.step(1 / 60);
-  assert.equal(boss.phase, 3);
-  assert.equal(boss.shield, false);
-  assert.ok(g.danger.length > 0);
-  assert.ok(g.danger[0].until > g.t + 1.5);
-  g.damageEnemy(boss, 1e5);
-  assert.ok(g.readyToExtract);
-  assert.equal(g.danger.length, 0);
-});
-test("commander strikes land above bunker roofs and damage exposed players outdoors", () => {
-  const g = create(),
-    bunker = g.map.buildings[0],
-    roof = g.walls.find(
-      (w) => w.kind === "roof" && w.x === bunker.x && w.z === bunker.z,
+
+test("dodges spend stamina, protect briefly, respect walls and give rogues a longer quicker roll", () => {
+  const knight = arena(create()),
+    rogue = arena(create("rogue"));
+  for (const g of [knight, rogue]) {
+    for (let y = 1; y < g.room.h - 1; y++) g.room.tiles[y][19] = 1;
+    g.step(1 / 60, { x: 1, dodge: true });
+    const hp = g.p.hp,
+      stamina = g.p.stamina;
+    assert.ok(g.p.dodgeTime > 0 && g.p.iframes > 0);
+    g._hurt(50);
+    assert.equal(g.p.hp, hp);
+    g.step(1 / 60, { x: 1, dodge: true });
+    assert.ok(
+      g.p.stamina >= stamina,
+      "cooldown prevents charging a second roll",
     );
-  g.enemies = [];
-  g.loot = [];
-  g.objectives = [{ id: "pending", x: 40, z: 30, done: false }];
-  g.spawnSquad(1, true);
-  const boss = g.enemies[0];
-  Object.assign(boss, {
-    x: 10,
-    z: -20,
-    spawnAt: -10,
-    nextShot: 1000,
-    nextPath: 1000,
-    patrolAt: 1000,
-    alertUntil: 100,
-  });
-  function strike(x, z) {
-    Object.assign(g.player, { x, z, y: g.floor(x, z) });
-    boss.specialAt = 0;
-    boss.thinkAt = 0;
-    g.step(1 / 60);
-    assert.equal(g.danger.length, 1);
-    const warning = { ...g.danger[0] };
-    boss.thinkAt = 1000;
-    step(g, 1.8);
-    assert.equal(g.danger.length, 0);
-    return warning;
+    step(g, 0.4, { x: 1 });
+    assert.ok(g.p.x < 18.7, "roll cannot tunnel through a wall");
+    assert.equal(g.p.dodgeTime, 0);
+    g.p.stamina = 0;
+    g.p.dodgeCooldown = 0;
+    assert.equal(g._dodge(1, 0), false);
   }
-  const sheltered = strike(bunker.x, bunker.z);
-  assert.ok(sheltered.y > roof.y + roof.h);
-  assert.equal(g.player.health, 100);
-  assert.equal(g.player.armor, 50);
-  const blast = g.events.find((e) => e.type === "explosion");
-  assert.ok(blast.y > roof.y + roof.h);
-  strike(-35, -20);
-  assert.ok(g.player.health < 100);
-  assert.ok(g.player.armor < 50);
+  const a = arena(create()),
+    b = arena(create("rogue"));
+  a._dodge(1, 0);
+  b._dodge(1, 0);
+  assert.ok(b.p.dodgeTime > a.p.dodgeTime);
+  assert.ok(b.p.dodgeCooldown < a.p.dodgeCooldown);
+  assert.ok(b.p.stamina > a.p.stamina);
 });
-test("siege advances through distinct squads and spawns a boss only in the last squad", () => {
-  const g = create("siege");
-  for (const a of g.enemies) g.damageEnemy(a, 1e6);
-  step(g, 6.2);
-  assert.equal(g.wave, 2);
-  assert.equal(g.bossSpawned, false);
-  for (const a of g.enemies) if (a.hp > 0) g.damageEnemy(a, 1e6);
-  step(g, 6.2);
-  assert.equal(g.wave, 3);
-  assert.ok(g.bossSpawned);
+
+test("class skills guard, freeze and clear nearby missiles, or throw seven piercing knives", () => {
+  const knight = arena(create()),
+    mage = arena(create("arcanist")),
+    rogue = arena(create("rogue"));
+  const a = target(knight, "guardian"),
+    b = target(mage, "guardian");
+  mage._projectile(18, 15, 0, 1, "enemy", "ember", 10, 3);
+  mage._projectile(28, 15, 0, 1, "enemy", "ember", 10, 3);
+  assert.equal(knight._skill(), true);
+  assert.equal(mage._skill(), true);
+  assert.equal(rogue._skill(), true);
+  assert.ok(knight.p.guardTime > 2.9 && a.hp < a.maxHp);
+  assert.ok(b.hp < b.maxHp && b.slow > 0);
+  assert.equal(mage.projectiles.length, 1);
+  assert.equal(rogue.projectiles.length, 7);
+  assert.ok(
+    rogue.projectiles.every((p) => p.kind === "knife" && p.pierce >= 1),
+  );
+  for (const g of [knight, mage, rogue]) assert.equal(g._skill(), false);
 });
-test("extraction requires holding position and rewards are credited exactly once", () => {
+
+test("melee attacks use this frame's aim, enforce their arc and cooldown, and cannot hit through stone", () => {
+  const g = arena(create()),
+    east = target(g, "guardian", 19, 15),
+    west = target(g, "guardian", 15, 15);
+  g.step(1 / 60, { aimX: 25, aimY: 15, attack: true });
+  assert.ok(east.hp < east.maxHp);
+  assert.equal(west.hp, west.maxHp);
+  const hp = east.hp;
+  g.step(1 / 60, { aimX: 25, aimY: 15, attack: true });
+  assert.equal(east.hp, hp);
+  g.p.attackCooldown = 0;
+  g.step(1 / 60, { aimX: 10, aimY: 15, attack: true });
+  assert.ok(west.hp < west.maxHp);
+  const blocked = arena(create());
+  blocked.room.tiles[15][18] = 1;
+  const enemy = target(blocked, "guardian", 19, 15);
+  blocked.step(1 / 60, { aimX: 25, aimY: 15, attack: true });
+  assert.equal(enemy.hp, enemy.maxHp);
+});
+
+test("ranged weapons aim and pierce correctly, while stone stops projectiles", () => {
+  const g = arena(create("arcanist"));
+  const wand = g.makeItem("weapon", "hunter_bow", "common", 1);
+  g.p.inventory.push(wand);
+  g.equip(wand.id);
+  const near = target(g, "guardian", 20, 15),
+    far = target(g, "guardian", 23, 15);
+  g.step(1 / 60, { aimX: 30, aimY: 15, attack: true });
+  assert.ok(g.projectiles[0].vx > 0 && Math.abs(g.projectiles[0].vy) < 0.001);
+  step(g, 0.5);
+  assert.ok(near.hp < near.maxHp && far.hp < far.maxHp);
+  const blocked = arena(create("arcanist"));
+  for (let y = 1; y < blocked.room.h - 1; y++) blocked.room.tiles[y][19] = 1;
+  const enemy = target(blocked, "guardian", 22, 15);
+  blocked.step(1 / 60, { aimX: 28, aimY: 15, attack: true });
+  step(blocked, 0.7);
+  assert.equal(enemy.hp, enemy.maxHp);
+  assert.equal(blocked.projectiles.length, 0);
+});
+
+test("weapon effects slow, burn, poison, chain to two enemies, and heal radiant kills", () => {
+  const g = arena(create()),
+    victim = target(g, "guardian", 19, 15);
+  g._hitEnemy(victim, 1, "frost");
+  assert.equal(victim.slow, 3);
+  g._hitEnemy(victim, 1, "fire");
+  g._hitEnemy(victim, 1, "poison");
+  const hp = victim.hp;
+  step(g, 0.6);
+  assert.ok(victim.hp < hp - 6);
+  const a = target(g, "guardian", 20, 15),
+    b = target(g, "guardian", 21, 15),
+    c = target(g, "guardian", 30, 15);
+  g._hitEnemy(victim, 1, "chain");
+  assert.ok(a.hp < a.maxHp && b.hp < b.maxHp);
+  assert.equal(c.hp, c.maxHp);
+  g.p.hp -= 10;
+  const before = g.p.hp;
+  g._hitEnemy(c, 10000, "radiant");
+  assert.equal(g.p.hp, before + 2);
+});
+
+test("damage has invulnerability frames, guard reduces damage, and potions consume only when useful", () => {
+  const g = arena(create());
+  g._hurt(20);
+  assert.equal(g.p.hp, 101);
+  g._hurt(20);
+  assert.equal(g.p.hp, 101);
+  step(g, 0.7);
+  g.p.guardTime = 3;
+  g._hurt(20);
+  assert.equal(g.p.hp, 97);
+  const count = g.p.potions;
+  assert.equal(g.usePotion(), true);
+  assert.equal(g.p.potions, count - 1);
+  assert.equal(g.p.hp, g.p.maxHp);
+  assert.equal(g.usePotion(), false);
+  assert.equal(g.p.potions, count - 1);
+  g.p.hp = 1;
+  g.p.potions = 0;
+  assert.equal(g.usePotion(), false);
+});
+
+test("enemy AI pursues, retreats at close range, telegraphs strikes and fires after its warning", () => {
+  const melee = arena(create()),
+    ranged = arena(create());
+  const a = melee._spawn("skeleton", 23, 15),
+    b = ranged._spawn("imp", 20, 15);
+  a.cooldown = b.cooldown = 5;
+  step(melee, 0.3);
+  step(ranged, 0.3);
+  assert.ok(a.x < 23, "sentry pursues");
+  assert.ok(b.x > 20, "imp seeks room to shoot");
+  b.cooldown = 0;
+  ranged.step(1 / 60);
+  assert.equal(b.attack.kind, "shot");
+  assert.equal(ranged.projectiles.length, 0);
+  step(ranged, 0.55);
+  assert.ok(ranged.projectiles.some((p) => p.owner === "enemy"));
+  const strike = arena(create());
+  const e = strike._spawn("skeleton", 18.5, 15);
+  e.cooldown = 0;
+  strike.step(1 / 60);
+  assert.equal(e.attack.kind, "strike");
+  assert.ok(strike.hazards[0].warning);
+  assert.equal(strike.p.hp, strike.p.maxHp);
+  step(strike, 0.6);
+  assert.ok(strike.p.hp < strike.p.maxHp);
+});
+
+test("each miniboss alternates its own attacks and stronger enemies change phase", () => {
+  const expected = {
+    bone_captain: ["charge", "fan"],
+    root_brute: ["quake", "spores"],
+    prism_sentinel: ["prismfan", "cross"],
+  };
+  for (const [kind, kinds] of Object.entries(expected)) {
+    const g = arena(create()),
+      e = g._spawn(kind, 20, 8, { miniboss: true }),
+      seen = [];
+    for (let i = 0; i < 2; i++) {
+      e.attack = null;
+      g._windup(e);
+      seen.push(e.attack.kind);
+    }
+    assert.deepEqual(seen, kinds);
+    e.hp = e.maxHp * 0.4;
+    e.attack = null;
+    e.cooldown = 100;
+    g.step(1 / 60);
+    assert.equal(e.phase, 2);
+  }
+});
+
+test("the three bosses have unique phase patterns, bounded summons, warning hazards and cleanup", () => {
+  const expected = {
+    cinder_king: ["fan", "charge", "meteors", "ring"],
+    bloom_matriarch: ["roots", "spores", "summon", "quake"],
+    archivist: ["prismfan", "cross", "orbits", "blink"],
+  };
+  for (const [kind, kinds] of Object.entries(expected)) {
+    const g = arena(create()),
+      e = g._spawn(kind, 20, 8, { boss: true }),
+      seen = [];
+    e.hp = e.maxHp * 0.25;
+    e.cooldown = 100;
+    g.step(1 / 60);
+    assert.equal(e.phase, 3);
+    for (let i = 0; i < 4; i++) {
+      e.attack = null;
+      g._windup(e);
+      seen.push(e.attack.kind);
+      assert.ok(e.attack.timer >= 0.8);
+      g._executeEnemy(e, e.attack);
+    }
+    assert.deepEqual(seen, kinds);
+    if (kind === "bloom_matriarch") {
+      for (let i = 0; i < 10; i++) g._executeEnemy(e, { kind: "summon" });
+      assert.equal(g.enemies.filter((e) => e.summon && e.hp > 0).length, 4);
+    }
+    assert.ok(g.hazards.length > 0);
+    assert.ok(g.hazards.every((h) => h.warning && h.time >= 0.8));
+    assert.ok(g.projectiles.length > 0);
+    g._hitEnemy(e, 100000);
+    assert.equal(
+      g.hazards.some((h) => h.source === e.id),
+      false,
+    );
+  }
+  const g = arena(create()),
+    e = g._spawn("cinder_king", 20, 8, { boss: true });
+  g._hazard(e, g.p.x, g.p.y, 2, 0.5, 20, "meteor");
+  e.stun = 1000;
+  step(g, 0.4);
+  assert.equal(g.p.hp, g.p.maxHp);
+  step(g, 0.15);
+  assert.ok(g.p.hp < g.p.maxHp);
+});
+
+test("rune inscription order solves the puzzle; errors reset it and a solved puzzle pays only once", () => {
   const g = create();
-  arena(g);
-  g.contract.extraction = { x: 0, z: -1 };
-  g.readyToExtract = true;
-  const credits = g.profile.credits;
-  g.kills = 4;
-  assert.ok(g.interact());
-  step(g, 4.1);
-  assert.equal(g.status, "extracted");
-  assert.ok(g.profile.credits > credits);
-  assert.equal(g.profile.stats.extractions, 1);
-  const paid = g.profile.credits;
-  g.finish(true);
-  assert.equal(g.profile.credits, paid);
-  assert.equal(g.profile.stats.raids, 1);
+  g._enter("puzzle");
+  const q = g.room.puzzle;
+  interactAt(
+    g,
+    g.room.fixtures.find((f) => f.kind === "rune" && f.index !== q.order[0]),
+  );
+  assert.equal(q.progress, 0);
+  assert.ok(
+    g.room.fixtures.filter((f) => f.kind === "rune").every((f) => !f.lit),
+  );
+  solveRunes(g);
+  assert.equal(q.solved, true);
+  assert.equal(g.seals.puzzle, true);
+  const coins = g.p.coins,
+    chests = g.room.fixtures.filter((f) => f.kind === "chest").length;
+  solveRunes(g);
+  assert.equal(g.p.coins, coins);
+  assert.equal(
+    g.room.fixtures.filter((f) => f.kind === "chest").length,
+    chests,
+  );
 });
-test("profile sanitization, progression unlocks and permanent upgrades are atomic and capped", () => {
+
+test("both stone crates can be pushed onto the plates and reset from a bad position", () => {
+  const g = create();
+  floor(g, 1);
+  g._enter("puzzle");
+  const crates = g.room.fixtures.filter((f) => f.kind === "crate");
+  Object.assign(g.p, { x: crates[0].x, y: crates[0].y + 1 });
+  step(g, 0.3, { y: -1 });
+  assert.ok(crates[0].y < crates[0].startY);
+  interactAt(
+    g,
+    g.room.fixtures.find((f) => f.kind === "reset"),
+  );
+  assert.ok(crates.every((c) => c.x === c.startX && c.y === c.startY));
+  solveCrates(g);
+  assert.equal(g.room.puzzle.solved, true);
+  assert.ok(
+    g.room.fixtures.filter((f) => f.kind === "plate").every((p) => p.active),
+  );
+  assert.equal(g.seals.puzzle, true);
+});
+
+test("turning both mirrors traces the beam into the receiver and opens the puzzle seal", () => {
+  const g = create();
+  floor(g, 2);
+  g._enter("puzzle");
+  assert.equal(g.room.puzzle.solved, false);
+  solveMirrors(g);
+  assert.equal(g.room.puzzle.solved, true);
+  assert.equal(g.seals.puzzle, true);
+  assert.equal(g.room.fixtures.find((f) => f.kind === "receiver").active, true);
+  assert.equal(g.room.puzzle.beam.length, 3);
+  const last = g.room.puzzle.beam.at(-1);
+  assert.deepEqual([last.x2, last.y2], [27, 6]);
+});
+
+test("both seals gate the boss, combat gates exits, and all three guardian stairs lead to one final reward", () => {
+  const g = create();
+  assert.equal(g.advanceFloor(), false);
+  for (let index = 0; index < 3; index++) {
+    assert.equal(g.floorIndex, index);
+    g._enter("hall");
+    assert.ok(g.room.exits.every((e) => e.combatLocked));
+    const gate = g.room.exits.find((e) => e.to === "boss");
+    assert.equal(gate.locked, true);
+    defeat(g);
+    assert.ok(g.room.exits.every((e) => !e.combatLocked));
+    solve(g);
+    assert.equal(
+      g.rooms.find((r) => r.id === "hall").exits.find((e) => e.to === "boss")
+        .locked,
+      true,
+    );
+    g._enter("miniboss");
+    defeat(g);
+    assert.equal(g.seals.miniboss, true);
+    g._enter("hall");
+    const exit = g.room.exits.find((e) => e.to === "boss");
+    assert.equal(exit.locked, false);
+    g._transitionCooldown = 0;
+    interactAt(g, exit);
+    assert.equal(g.room.type, "boss");
+    assert.equal(g.advanceFloor(), false);
+    defeat(g);
+    const stairs = g.room.fixtures.find((f) => f.kind === "stairs");
+    assert.ok(stairs);
+    interactAt(g, stairs);
+  }
+  assert.equal(g.status, "won");
+  assert.equal(g.profile.stats.runs, 1);
+  assert.equal(g.profile.stats.wins, 1);
+  assert.equal(g.profile.stats.bestFloor, 3);
+  assert.ok(g.profile.embers >= 65);
+  const paid = JSON.stringify(g.profile);
+  g._finish(true);
+  g._finish(false);
+  g.step(1);
+  assert.equal(JSON.stringify(g.profile), paid);
+  const restored = C.Game.restore(g.save());
+  assert.ok(restored);
+  restored._finish(true);
+  assert.equal(JSON.stringify(restored.profile), paid);
+});
+
+test("chests and automatic loot pay once, gear changes stats and merchant purchases are atomic", () => {
+  const g = create();
+  g._enter("treasure");
+  const chest = g.room.fixtures.find((f) => f.kind === "chest");
+  interactAt(g, chest);
+  const coins = g.p.coins,
+    drop = g.drops.find((d) => d.kind === "item");
+  assert.equal(g.interact(), false);
+  assert.equal(g.p.coins, coins);
+  Object.assign(g.p, { x: drop.x, y: drop.y });
+  g.step(1 / 60);
+  const size = g.p.inventory.length;
+  g.step(1 / 60);
+  assert.equal(g.p.inventory.length, size);
+  const armor = g.makeItem("armor", "dusk_plate", "rare", 1),
+    weapon = g.makeItem("weapon", "frost_staff", "epic", 2);
+  g.p.inventory.push(armor, weapon);
+  const maxHp = g.p.maxHp;
+  assert.equal(g.equip(armor.id), true);
+  assert.ok(g.p.maxHp > maxHp && g.stats.defense > 0.06);
+  assert.equal(g.equip(weapon.id), true);
+  assert.equal(g.p.weaponId, "frost_staff");
+  assert.equal(g.equip("absent"), false);
+  assert.equal(g.buy(0), false);
+  g._enter("merchant");
+  const offer = g.room.offers[0];
+  g.p.coins = offer.price - 1;
+  assert.equal(g.buy(offer.id), false);
+  assert.equal(offer.sold, false);
+  g.p.coins = offer.price;
+  assert.equal(g.buy(offer.id), true);
+  assert.equal(g.p.coins, 0);
+  assert.equal(g.buy(offer.id), false);
+  const potion = g.room.offers.find((o) => o.kind === "potion");
+  g.p.potions = g.p.maxPotions;
+  g.p.coins = 1000;
+  assert.equal(g.buy(potion.id), false);
+  assert.equal(g.p.coins, 1000);
+});
+
+test("death rewards settle once and permanent upgrades are sanitized, capped and applied to new runs", () => {
+  const g = arena(create());
+  g.kills = 4;
+  g._hurt(100000);
+  assert.equal(g.status, "dead");
+  const paid = g.profile.embers;
+  g._finish(false);
+  g._hurt(100000);
+  assert.equal(g.profile.embers, paid);
+  assert.equal(g.profile.stats.runs, 1);
   const p = C.profile({
-    version: 1,
-    credits: 10000,
-    unlocked: ["invalid"],
-    upgrades: { armor: 99 },
+    embers: 10000000,
+    selectedClass: "invalid",
+    upgrades: { vitality: 99, force: -2 },
     stats: { kills: -5 },
   });
-  assert.equal(p.upgrades.armor, 2);
+  assert.equal(p.upgrades.vitality, D.upgrades.vitality.max);
+  assert.equal(p.upgrades.force, 0);
   assert.equal(p.stats.kills, 0);
-  assert.ok(!p.unlocked.includes("invalid"));
-  assert.ok(C.purchase(p, "shotgun"));
-  const cash = p.credits;
-  assert.equal(C.purchase(p, "shotgun"), false);
-  assert.equal(p.credits, cash);
-  assert.ok(C.purchase(p, "supply"));
-  assert.ok(C.purchase(p, "supply"));
-  assert.equal(C.purchase(p, "supply"), false);
-  const g = new C.Raid(p);
-  assert.equal(g.player.armor, 110);
-  assert.equal(g.player.medkits, 4);
-  assert.deepEqual(C.profile(JSON.parse(JSON.stringify(p))), p);
+  assert.equal(p.embers, 999999);
+  assert.equal(p.selectedClass, "knight");
+  assert.equal(C.purchaseUpgrade(p, "vitality"), null);
+  assert.equal(C.purchaseUpgrade(p, "invalid"), null);
+  const next = C.purchaseUpgrade(p, "force");
+  assert.equal(next.upgrades.force, 1);
+  assert.equal(p.upgrades.force, 0, "purchase returns a new profile");
+  assert.equal(next.embers, p.embers - D.upgradeCost("force", 0));
+  assert.equal(
+    create("knight", 41, next).p.maxHp,
+    D.classes.knight.hp + D.upgrades.vitality.max * 8,
+  );
+  for (const raw of [null, "null", "invalid json", "[]", 42])
+    assert.doesNotThrow(() => C.profile(raw));
+});
+
+test("active runs restore gear, cleared rooms, puzzle progress, shop state, RNG and a safe combat grace period", () => {
+  const g = create("rogue");
+  solve(g);
+  g._enter("merchant");
+  g.p.coins = 1000;
+  g.buy(0);
+  g._enter("hall");
+  g._windup(g.enemies[0]);
+  const raw = g.save(),
+    restored = C.Game.restore(JSON.stringify(raw));
+  assert.ok(restored);
+  assert.equal(restored.classId, g.classId);
+  assert.deepEqual(restored.p.inventory, g.p.inventory);
+  assert.deepEqual(restored.p.equipped, g.p.equipped);
+  assert.deepEqual(restored.seals, g.seals);
+  assert.deepEqual(
+    restored.rooms.find((r) => r.id === "merchant").offers,
+    g.rooms.find((r) => r.id === "merchant").offers,
+  );
+  assert.equal(
+    restored.rooms.find((r) => r.id === "puzzle").puzzle.solved,
+    true,
+  );
+  assert.ok(restored.p.iframes > 0.5);
+  assert.ok(restored.enemies.every((e) => !e.attack && e.cooldown >= 0.75));
+  assert.equal(restored.hazards.length, 0);
+  assert.equal(restored.projectiles.length, 0);
+  assert.equal(restored.random(), g.random());
+  const enemyCount = restored.enemies.length;
+  restored._enter("entrance");
+  restored._enter("hall");
+  assert.equal(
+    restored.enemies.length,
+    enemyCount,
+    "returning to a saved room does not respawn it",
+  );
+  assert.equal(C.Game.restore("not json"), null);
+  assert.equal(C.Game.restore({ version: 999 }), null);
+  const bad = g.save();
+  bad.rooms[0].tiles[0] = [];
+  assert.equal(C.Game.restore(bad), null);
+});
+
+test("corrupted run values are rejected or normalized before they can enter the simulation", () => {
+  const g = create();
+  for (const mutate of [
+    (raw) => {
+      raw.floorIndex = 0.5;
+    },
+    (raw) => {
+      raw.p.hp = -100;
+      raw.p.coins = -100;
+      raw.p.stamina = -1;
+      raw.p.potions = 1000000;
+    },
+    (raw) => {
+      raw.p.inventory[0].multiplier = 1000000;
+    },
+    (raw) => {
+      raw.p.x = -1000000;
+      raw.p.y = null;
+    },
+  ]) {
+    const raw = g.save();
+    mutate(raw);
+    const restored = C.Game.restore(raw);
+    if (!restored) continue;
+    assert.ok(Number.isInteger(restored.floorIndex));
+    assert.ok(
+      Number.isFinite(restored.p.hp) &&
+        restored.p.hp >= 0 &&
+        restored.p.hp <= restored.p.maxHp,
+    );
+    assert.ok(Number.isFinite(restored.p.coins) && restored.p.coins >= 0);
+    assert.ok(
+      Number.isFinite(restored.p.stamina) &&
+        restored.p.stamina >= 0 &&
+        restored.p.stamina <= restored.p.maxStamina,
+    );
+    assert.ok(
+      restored.p.potions >= 0 && restored.p.potions <= restored.p.maxPotions,
+    );
+    assert.ok(restored.p.inventory.every((item) => item.multiplier < 10));
+    assert.ok(restored._walkable(restored.p.x, restored.p.y, 0.32));
+    assert.doesNotThrow(() => restored.step(1 / 60));
+  }
+});
+
+test("same-keyboard partners move, attack and spend supplies independently without friendly fire", () => {
+  const g = arena(
+    new C.Game(C.profile(), "knight", 41, { coop: true, class2: "rogue" }),
+  );
+  assert.equal(g.players.length, 2);
+  assert.equal(g.players[0], g.p);
+  const [a, b] = g.players;
+  assert.equal(a.classId, "knight");
+  assert.equal(b.classId, "rogue");
+  assert.notEqual(a.inventory[0].id, b.inventory[0].id);
+  Object.assign(a, { x: 12, y: 14, iframes: 0 });
+  Object.assign(b, { x: 22, y: 14, iframes: 0 });
+  g.advance(
+    1 / 60,
+    { x: 1, aimX: 25, aimY: 14, attack: true },
+    { x: -1, aimX: 10, aimY: 14, attack: true },
+  );
+  assert.ok(a.x > 12 && b.x < 22);
+  assert.ok(a.attackCooldown > 0 && b.attackCooldown > 0);
+  a.hp -= 20;
+  b.hp -= 20;
+  const count = a.potions;
+  assert.equal(g.usePotion(1), true);
+  assert.equal(a.potions, count);
+  assert.equal(b.potions, count - 1);
+  const gear = g.makeItem("weapon", "frost_staff", "rare", 1);
+  b.inventory.push(gear);
+  assert.equal(g.equip(gear.id, 1), true);
+  assert.equal(b.weaponId, "frost_staff");
+  assert.equal(a.weaponId, "iron_sword");
+  assert.equal(
+    g.p,
+    a,
+    "indexed actions must restore the primary player context",
+  );
+  Object.assign(a, { x: 17, y: 15, attackCooldown: 0 });
+  Object.assign(b, { x: 18, y: 15, attackCooldown: 0 });
+  const health = [a.hp, b.hp];
+  g.advance(
+    1 / 60,
+    { attack: true, aimX: 25, aimY: 15 },
+    { attack: true, aimX: 10, aimY: 15 },
+  );
+  step(g, 0.3);
+  assert.deepEqual([a.hp, b.hp], health);
+});
+
+test("enemy targeting and enemy projectiles reach the nearest living partner", () => {
+  const g = arena(
+      new C.Game(C.profile(), "knight", 41, { coop: true, class2: "arcanist" }),
+    ),
+    [a, b] = g.players;
+  Object.assign(a, { x: 10, y: 15, iframes: 0 });
+  Object.assign(b, { x: 22, y: 14, iframes: 0 });
+  const enemy = g._spawn("imp", 23, 15);
+  enemy.cooldown = 10;
+  g.advance(1 / 60, {}, {});
+  assert.ok(Math.abs(enemy.facing - Math.atan2(-1, -1)) < 0.02);
+  const hp = [a.hp, b.hp];
+  g._projectile(b.x - 1, b.y, 0, 10, "enemy", "ember", 15, 1);
+  g.advance(0.15, {}, {});
+  assert.equal(a.hp, hp[0]);
+  assert.ok(b.hp < hp[1]);
+  g._hurt(100000, undefined, undefined, 1);
+  // The hit above may be protected by the projectile's invulnerability frames.
+  b.iframes = 0;
+  g._hurt(100000, undefined, undefined, 1);
+  enemy.cooldown = 10;
+  enemy.attack = null;
+  g.advance(1 / 60, {}, {});
+  assert.ok(
+    Math.abs(enemy.facing - Math.atan2(a.y - enemy.y, a.x - enemy.x)) < 0.1,
+  );
+});
+
+test("a downed partner cannot act, can be revived nearby for health, and total defeat pays once", () => {
+  const g = arena(
+      new C.Game(C.profile(), "knight", 41, { coop: true, class2: "rogue" }),
+    ),
+    [a, b] = g.players;
+  Object.assign(a, { x: 12, y: 15, iframes: 0 });
+  Object.assign(b, { x: 13, y: 15, iframes: 0 });
+  g._hurt(100000, undefined, undefined, 1);
+  assert.equal(b.hp, 0);
+  assert.equal(b.downed, true);
+  assert.equal(g.status, "active");
+  const position = [b.x, b.y],
+    potions = b.potions;
+  g.advance(1 / 60, {}, { x: 1, attack: true, dodge: true, skill: true });
+  assert.deepEqual([b.x, b.y], position);
+  assert.equal(b.attackCooldown, 0);
+  assert.equal(b.skillCooldown, 0);
+  assert.equal(b.dodgeTime, 0);
+  assert.equal(g.usePotion(1), false);
+  assert.equal(b.potions, potions);
+  a.x = 25;
+  assert.equal(g.interact(0), false, "revive requires proximity");
+  a.x = 12;
+  const hp = a.hp;
+  assert.equal(g.interact(0), true);
+  assert.equal(b.downed, false);
+  assert.ok(Math.abs(b.hp - b.maxHp * 0.35) <= 1);
+  assert.ok(Math.abs(hp - a.hp - a.maxHp * 0.3) <= 1);
+  const paid = a.hp;
+  assert.equal(g.interact(0), false);
+  assert.equal(a.hp, paid);
+  for (let index = 0; index < 2; index++) {
+    g.players[index].iframes = 0;
+    g._hurt(100000, undefined, undefined, index);
+  }
+  assert.equal(g.status, "dead");
+  assert.equal(g.profile.stats.runs, 1);
+  const embers = g.profile.embers;
+  g._finish(false);
+  g._finish(true);
+  assert.equal(g.profile.embers, embers);
+});
+
+test("cooperative saves preserve both classes, separate gear and a downed partner", () => {
+  const g = new C.Game(C.profile(), "arcanist", 91, {
+      coop: true,
+      class2: "rogue",
+    }),
+    b = g.players[1];
+  const gear = g.makeItem("armor", "dusk_plate", "rare", 1);
+  b.inventory.push(gear);
+  g.equip(gear.id, 1);
+  b.coins = 77;
+  b.potions = 1;
+  b.iframes = 0;
+  g._hurt(100000, undefined, undefined, 1);
+  const restored = C.Game.restore(JSON.stringify(g.save()));
+  assert.ok(restored);
+  assert.equal(restored.players.length, 2);
+  assert.equal(restored.p, restored.players[0]);
+  assert.deepEqual(
+    restored.players.map((p) => p.classId),
+    ["arcanist", "rogue"],
+  );
+  assert.deepEqual(restored.players[1].inventory, b.inventory);
+  assert.deepEqual(restored.players[1].equipped, b.equipped);
+  assert.equal(restored.players[1].coins, 77);
+  assert.equal(restored.players[1].potions, 1);
+  assert.equal(restored.players[1].downed, true);
+  assert.equal(restored.players[1].hp, 0);
+  restored.advance(1 / 60, {}, { x: 1, skill: true });
+  assert.equal(restored.players[1].hp, 0);
+  const raw = g.save();
+  raw.players[1].hp = -100;
+  const invalid = C.Game.restore(raw);
+  assert.ok(!invalid || invalid.players[1].hp >= 0);
+});
+
+test("the boss arena draws a seeded three-boss sequence, gates rounds and settles its reward once", () => {
+  const make = () => new C.Game(C.profile(), "knight", 820, { mode: "arena" }),
+    a = make(),
+    b = make(),
+    seen = [];
+  assert.equal(a.mode, "arena");
+  const variants = new Set(
+    Array.from({ length: 8 }, (_, seed) => {
+      const game = new C.Game(C.profile(), "knight", seed + 1, {
+        mode: "arena",
+      });
+      return JSON.stringify([
+        game.enemies.find((e) => e.boss)?.kind,
+        game.arena.modifier,
+      ]);
+    }),
+  );
+  assert.ok(
+    variants.size > 1,
+    "changing the seed changes arena opponents or modifiers",
+  );
+  assert.equal(a.nextArenaBoss(), false);
+  for (let wave = 0; wave < 3; wave++) {
+    assert.equal(a.status, "active");
+    assert.equal(a.arena.waiting, false);
+    const boss = a.enemies.find((e) => e.boss),
+      other = b.enemies.find((e) => e.boss);
+    assert.ok(boss && other);
+    assert.equal(boss.kind, other.kind);
+    assert.deepEqual(a.arena.modifier, b.arena.modifier);
+    seen.push(boss.kind);
+    assert.equal(a.nextArenaBoss(), false);
+    defeat(a);
+    defeat(b);
+    if (wave < 2) {
+      assert.equal(a.status, "active");
+      assert.equal(a.arena.waiting, true);
+      const restored = C.Game.restore(a.save());
+      assert.ok(restored);
+      assert.equal(restored.mode, "arena");
+      assert.deepEqual(restored.arena, a.arena);
+      const gear = a.p.equipped.weapon,
+        level = a.p.level;
+      assert.equal(a.nextArenaBoss(), true);
+      assert.equal(b.nextArenaBoss(), true);
+      assert.equal(a.p.equipped.weapon, gear);
+      assert.ok(a.p.level >= level);
+      assert.equal(a.hazards.length, 0);
+      assert.equal(a.projectiles.length, 0);
+    }
+  }
+  assert.equal(new Set(seen).size, 3);
+  assert.equal(a.status, "won");
+  assert.equal(a.profile.stats.wins, 1);
+  assert.equal(a.profile.stats.runs, 1);
+  assert.equal(a.result.floor, 3);
+  assert.equal(a.profile.stats.bestFloor, 3);
+  const paid = JSON.stringify(a.profile);
+  a.nextArenaBoss();
+  a._finish(true);
+  assert.equal(JSON.stringify(a.profile), paid);
+});
+
+test("arena round transitions keep a downed ally down and restore an active boss without respawning it", () => {
+  const g = new C.Game(C.profile(), "knight", 52, {
+    mode: "arena",
+    coop: true,
+    class2: "arcanist",
+  });
+  const boss = g.enemies.find((e) => e.boss);
+  g._hitEnemy(boss, 20);
+  const restored = C.Game.restore(g.save());
+  assert.ok(restored);
+  assert.equal(restored.mode, "arena");
+  assert.equal(restored.players.length, 2);
+  assert.equal(restored.enemies.filter((e) => e.boss).length, 1);
+  assert.equal(restored.enemies.find((e) => e.boss).hp, boss.hp);
+  g.players[1].iframes = 0;
+  g._hurt(100000, undefined, undefined, 1);
+  defeat(g);
+  assert.equal(g.nextArenaBoss(), true);
+  assert.equal(g.players[1].downed, true);
+  assert.equal(g.players[1].hp, 0);
+});
+
+test("arena modifiers alter health, phase thresholds, movement, root warnings and projectile patterns", () => {
+  const g = new C.Game(C.profile(), "knight", 12, {
+    mode: "arena",
+    coop: true,
+    class2: "rogue",
+  });
+  g.enemies = g.room.enemies = [];
+  g.arena.modifier = "stormbound";
+  const baseHealth = g._spawn("cinder_king", 20, 8, { boss: true }).maxHp;
+  g.enemies = g.room.enemies = [];
+  g.arena.modifier = "unyielding";
+  const boss = g._spawn("cinder_king", 20, 8, { boss: true });
+  assert.equal(boss.maxHp, Math.round(baseHealth * 1.25));
+  boss.hp = boss.maxHp * 0.4;
+  boss.cooldown = 100;
+  g.advance(1 / 60, {}, {});
+  assert.equal(boss.phase, 3);
+  g.arena.modifier = "overgrown";
+  g.hazards = [];
+  boss.cycle = 0;
+  g._windup(boss);
+  const roots = g.hazards.filter((h) => h.kind === "root");
+  assert.equal(roots.length, 2);
+  for (const p of g.players)
+    assert.ok(roots.some((h) => Math.hypot(h.x - p.x, h.y - p.y) < 0.01));
+  g.arena.modifier = "stormbound";
+  g.projectiles = [];
+  g._executeEnemy(boss, { kind: "charge", angle: 0 });
+  assert.equal(g.projectiles.filter((p) => p.kind === "crystal").length, 3);
+  const a = new C.Game(C.profile(), "knight", 8, { mode: "arena" }),
+    b = new C.Game(C.profile(), "knight", 8, { mode: "arena" });
+  a.arena.modifier = "relentless";
+  b.arena.modifier = "stormbound";
+  const enemyA = a.enemies.find((e) => e.boss),
+    enemyB = b.enemies.find((e) => e.boss);
+  enemyA.cooldown = enemyB.cooldown = 100;
+  const start = { x: enemyA.x, y: enemyA.y };
+  a.advance(0.1);
+  b.advance(0.1);
+  assert.ok(
+    Math.hypot(enemyA.x - start.x, enemyA.y - start.y) >
+      Math.hypot(enemyB.x - start.x, enemyB.y - start.y) * 1.1,
+  );
+  assert.ok(100 - enemyA.cooldown > (100 - enemyB.cooldown) * 1.2);
+});
+
+test("story decisions have distinct party-wide effects, exclude the alternative and survive saves", () => {
+  const g = new C.Game(C.profile(), "knight", 41, {
+      coop: true,
+      class2: "rogue",
+    }),
+    health = g.players.map((p) => p.maxHp);
+  assert.equal(g.chooseStory("rescue"), true);
+  assert.deepEqual(
+    g.players.map((p) => p.maxHp),
+    health.map((hp) => hp + 12),
+  );
+  assert.equal(g.chooseStory("rescue"), false);
+  assert.equal(g.chooseStory("focus"), false);
+  const coins = g.players.map((p) => p.coins),
+    potions = g.players.map((p) => p.potions);
+  assert.equal(g.chooseStory("supplies"), true);
+  assert.deepEqual(
+    g.players.map((p) => p.coins),
+    coins.map((n) => n + 25),
+  );
+  assert.deepEqual(
+    g.players.map((p) => p.potions),
+    potions.map((n) => n + 1),
+  );
+  assert.equal(g.chooseStory("cursed"), false);
+  assert.equal(g.chooseStory("unknown"), false);
+  const saved = C.Game.restore(g.save());
+  assert.ok(saved);
+  assert.deepEqual(saved.story, g.story);
+  assert.deepEqual(
+    saved.players.map((p) => p.maxHp),
+    g.players.map((p) => p.maxHp),
+  );
+  assert.equal(saved.chooseStory("focus"), false);
+  const aggressive = create(),
+    base = aggressive.stats.damage;
+  assert.equal(aggressive.chooseStory("focus"), true);
+  assert.ok(aggressive.stats.damage >= base * 1.14);
+  assert.equal(aggressive.chooseStory("cursed"), true);
+  aggressive._enter("hall");
+  assert.ok(aggressive.enemies.every((e) => e.maxHp > D.enemies[e.kind].hp));
+});
+
+test("story scenes reveal before accepting a choice, finish once and preserve their viewed chapters", () => {
+  const g = create();
+  let count = 0,
+    selected;
+  const scene = new Story(g, "awakening", (choice) => {
+    count++;
+    selected = choice.id;
+  });
+  assert.equal(scene.ready, false);
+  assert.equal(scene.choose(0), false);
+  scene.step(100);
+  assert.ok(
+    scene.time <= 0.1,
+    "a delayed frame must not skip the entire animation",
+  );
+  assert.equal(scene.ready, false);
+  scene.reveal();
+  assert.equal(scene.ready, true);
+  assert.equal(scene.line.text, scene.line.full);
+  assert.equal(scene.choose(99), false);
+  assert.equal(scene.choose(0), true);
+  assert.equal(selected, "rescue");
+  assert.equal(count, 1);
+  assert.equal(scene.choose(1), false);
+  assert.equal(count, 1);
+  assert.equal(g.story.choices.oath, "rescue");
+  assert.equal(g.story.seen.filter((id) => id === "awakening").length, 1);
+  const restored = C.Game.restore(g.save());
+  assert.ok(restored);
+  assert.deepEqual(restored.story, g.story);
+  const archive = new Story(restored, "archive", () => count++),
+    choices = JSON.stringify(restored.story.choices);
+  archive.reveal();
+  assert.equal(archive.choose(0), true);
+  assert.equal(JSON.stringify(restored.story.choices), choices);
+  assert.equal(count, 2);
+});
+
+test("later dialogue and the ending reflect the scout decision and the cursed bargain", () => {
+  const rescued = create(),
+    focused = create();
+  rescued.chooseStory("rescue");
+  rescued.chooseStory("cursed");
+  focused.chooseStory("focus");
+  focused.chooseStory("supplies");
+  const a = new Story(rescued, "archive"),
+    b = new Story(focused, "archive");
+  for (let i = 0; i < 42; i++) {
+    a.step(0.1);
+    b.step(0.1);
+  }
+  assert.match(a.line.full, /scout is still with us/);
+  assert.doesNotMatch(b.line.full, /scout is still with us/);
+  const good = new Story(rescued, "ending"),
+    solemn = new Story(focused, "ending");
+  good.reveal();
+  solemn.reveal();
+  assert.match(good.line.full, /scout returned/);
+  assert.match(good.line.full, /something began to stir/);
+  assert.match(solemn.line.full, /empty seat/);
+  assert.doesNotMatch(solemn.line.full, /something began to stir/);
+});
+
+function miniView() {
+  const context = {};
+  for (const name of [
+    "arc",
+    "beginPath",
+    "fill",
+    "fillRect",
+    "fillText",
+    "lineTo",
+    "moveTo",
+    "restore",
+    "save",
+    "scale",
+    "setLineDash",
+    "setTransform",
+    "stroke",
+    "strokeRect",
+    "translate",
+  ])
+    context[name] = () => {};
+  return {
+    c: context,
+    canvas: { width: 720, height: 450 },
+    sprite() {},
+    anim(prefix) {
+      return prefix;
+    },
+  };
+}
+function miniStep(g, seconds, inputs = []) {
+  for (let i = 0; i < Math.ceil(seconds * 60); i++) g.step(1 / 60, inputs);
+}
+
+test("all camp games start and draw without a DOM, with independent bounded movement and edge-triggered dodges", () => {
+  const view = miniView(),
+    g = new Minigames(view);
+  assert.deepEqual(
+    g.games.map((game) => game.id),
+    ["ember-dodge", "crystal-relay", "rune-echo"],
+  );
+  for (const game of g.games) {
+    g.start(game.id, true);
+    assert.equal(g.status, "active");
+    assert.equal(g.players.length, 2);
+    assert.doesNotThrow(() => g.draw(1 / 60));
+  }
+  g.start("ember-dodge", true);
+  g.nextHazard = g.nextBolt = Infinity;
+  const [a, b] = g.players,
+    start = [a.x, b.x];
+  g.step(1 / 60, [{ x: 1 }, { x: -1 }]);
+  assert.ok(a.x > start[0] && b.x < start[1]);
+  miniStep(g, 2, [
+    { x: -1, y: -1 },
+    { x: 1, y: 1 },
+  ]);
+  for (const p of g.players) {
+    assert.ok(p.x >= g.bounds.left && p.x <= g.bounds.right);
+    assert.ok(p.y >= g.bounds.top && p.y <= g.bounds.bottom);
+  }
+  g.step(1 / 60, [{ x: 1, dodge: true }]);
+  assert.ok(a.dash > 0);
+  miniStep(g, 1.2, [{ dodge: true }]);
+  assert.equal(
+    a.dash,
+    0,
+    "holding the button cannot repeatedly trigger a dodge",
+  );
+  g.step(1 / 60, [{}]);
+  g.step(1 / 60, [{ dodge: true }]);
+  assert.ok(a.dash > 0);
+  const elapsed = g.time;
+  g.step(100, []);
+  assert.ok(g.time - elapsed <= 0.250001);
+});
+
+test("Ember Dodge warns before damage, respects dodge immunity and finishes once if either hero survives", () => {
+  let finishes = 0;
+  const g = new Minigames(miniView(), () => finishes++).start(
+      "ember-dodge",
+      true,
+    ),
+    [a, b] = g.players;
+  g.nextHazard = g.nextBolt = Infinity;
+  a.invulnerable = b.invulnerable = 0;
+  g.hazards.push({
+    x: a.x,
+    y: a.y,
+    age: 0,
+    delay: 0.3,
+    duration: 0.3,
+    radius: 10,
+  });
+  g.step(0.25);
+  assert.equal(a.hp, 3);
+  g.step(0.1);
+  assert.equal(a.hp, 2);
+  assert.equal(b.hp, 3);
+  g.step(0.1);
+  assert.equal(
+    a.hp,
+    2,
+    "one eruption cannot consume every life during invulnerability",
+  );
+  a.invulnerable = 0;
+  a.dash = 0.1;
+  assert.equal(g.hurt(a), false);
+  a.hp = 0;
+  a.dash = 0;
+  g.hazards = [];
+  miniStep(g, g.duration - g.time);
+  assert.equal(g.status, "won");
+  assert.equal(finishes, 1);
+  const score = g.score;
+  g.step(1);
+  g.finish(false, "duplicate", "");
+  assert.equal(g.score, score);
+  assert.equal(finishes, 1);
+  const lost = new Minigames(miniView()).start("ember-dodge", true);
+  lost.players.forEach((p) => {
+    p.hp = 0;
+  });
+  lost.step(1 / 60);
+  assert.equal(lost.status, "lost");
+});
+
+test("Crystal Relay caps carrying, banks only at camp, drops recoverable crystals and respawns a fallen runner", () => {
+  const g = new Minigames(miniView()).start("crystal-relay", true),
+    [a, b] = g.players;
+  g.crystals = Array.from({ length: 4 }, () => ({
+    x: 100,
+    y: 150,
+    readyAt: 0,
+    phase: 0,
+  }));
+  Object.assign(a, { x: 100, y: 150, invulnerable: 100 });
+  Object.assign(b, { x: 100, y: 150, invulnerable: 100 });
+  g.step(1 / 60);
+  assert.equal(a.carry, 3);
+  assert.equal(b.carry, 1, "partners cannot collect the same crystal twice");
+  assert.equal(g.banked, 0);
+  Object.assign(a, { x: g.camp.x, y: g.camp.y });
+  g.step(1 / 60);
+  assert.equal(g.banked, 3);
+  assert.equal(a.carry, 0);
+  g.step(1 / 60);
+  assert.equal(g.banked, 3);
+  b.invulnerable = 0;
+  assert.equal(g.hurt(b, true), true);
+  assert.equal(b.carry, 0);
+  assert.equal(g.spills, 1);
+  assert.ok(
+    g.crystals.some(
+      (q) =>
+        !q.respawnPending &&
+        q.readyAt > g.time &&
+        Math.hypot(q.x - b.x, q.y - b.y) < 25,
+    ),
+  );
+  for (let i = 0; i < 2; i++) {
+    b.invulnerable = 0;
+    g.hurt(b, true);
+  }
+  assert.equal(b.hp, 0);
+  miniStep(g, 2.1);
+  assert.equal(g.status, "active");
+  assert.equal(b.hp, 3);
+  assert.ok(Math.hypot(b.x - g.camp.x, b.y - g.camp.y) < 30);
+});
+
+test("Crystal Relay wins at the solo or cooperative delivery quota and loses if time expires", () => {
+  for (const coop of [false, true]) {
+    let finishes = 0;
+    const g = new Minigames(miniView(), () => finishes++).start(
+        "crystal-relay",
+        coop,
+      ),
+      p = g.players[0];
+    p.invulnerable = 100;
+    assert.equal(g.goal, coop ? 28 : 18);
+    for (let delivery = 0; delivery < Math.ceil(g.goal / 3); delivery++) {
+      g.crystals = Array.from({ length: 3 }, () => ({
+        x: 100,
+        y: 150,
+        readyAt: 0,
+        phase: 0,
+      }));
+      Object.assign(p, { x: 100, y: 150 });
+      g.step(1 / 60);
+      Object.assign(p, { x: g.camp.x, y: g.camp.y });
+      g.step(1 / 60);
+    }
+    assert.equal(g.status, "won");
+    assert.ok(g.banked >= g.goal && g.result.score > 0);
+    assert.equal(finishes, 1);
+    g.step(1);
+    g.finish(true, "duplicate", "");
+    assert.equal(finishes, 1);
+  }
+  const lost = new Minigames(miniView()).start("crystal-relay", false);
+  lost.players[0].invulnerable = 100;
+  miniStep(lost, 60);
+  assert.equal(lost.status, "lost");
+  assert.equal(lost.result.banked, 0);
+});
+
+test("Rune Echo resets mistakes, accepts one edge per frame and lets both heroes complete three sequences", () => {
+  const g = new Minigames(miniView()).start("rune-echo", true);
+  const awaitInput = () => {
+    for (let i = 0; i < 40 && g.phase !== "input"; i++) g.step(0.25, []);
+    assert.equal(g.phase, "input");
+  };
+  g.step(1 / 60, [{ attack: true }]);
+  assert.equal(
+    g.sequenceIndex,
+    0,
+    "confirming while the runes play does not answer them",
+  );
+  awaitInput();
+  const wrong = g.runes[(g.sequence[0] + 1) % g.runes.length];
+  Object.assign(g.players[0], { x: wrong.x, y: wrong.y });
+  g.step(1 / 60, []);
+  g.step(1 / 60, [{ attack: true }]);
+  assert.equal(g.phase, "retry");
+  assert.equal(g.mistakes, 1);
+  awaitInput();
+  const first = g.runes[g.sequence[0]];
+  for (const p of g.players) Object.assign(p, { x: first.x, y: first.y });
+  g.step(1 / 60, []);
+  g.step(1 / 60, [{ attack: true }, { attack: true }]);
+  assert.equal(g.sequenceIndex, 1);
+  g.step(0.25, [{ attack: true }, { attack: true }]);
+  assert.equal(
+    g.sequenceIndex,
+    1,
+    "held or simultaneous confirmations do not skip symbols",
+  );
+  while (g.completed < 3) {
+    awaitInput();
+    for (let index = g.sequenceIndex; index < g.sequence.length; index++) {
+      const playerIndex = index % 2,
+        rune = g.runes[g.sequence[index]],
+        inputs = [{}, {}];
+      Object.assign(g.players[playerIndex], { x: rune.x, y: rune.y });
+      g.step(1 / 60, []);
+      inputs[playerIndex] = { interact: true };
+      g.step(1 / 60, inputs);
+    }
+    assert.equal(g.phase, "success");
+  }
+  miniStep(g, g.duration - g.time);
+  assert.equal(g.status, "won");
+  assert.equal(g.result.rounds, 3);
+  assert.ok(g.result.score > 0);
+  const lost = new Minigames(miniView()).start("rune-echo", false);
+  miniStep(lost, 60);
+  assert.equal(lost.status, "lost");
 });

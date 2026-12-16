@@ -1,97 +1,91 @@
-# BREACH
+# Embervault
 
-A single-player 3D raid shooter for the browser. Choose an operation and loadout, recover or sabotage objectives, fight a commander, and reach extraction. Earn credits for equipment and permanent upgrades across three distinct battlefields.
+A top-down 2D pixel dungeon adventure for one player or two players sharing a keyboard. Choose a class, explore connected dungeon rooms, find equipment, solve puzzles and fight their guardians. Play a story campaign, a separate randomized boss arena, or quick camp minigames.
 
-**No account, API key, subscription, paid service or gameplay network connection is required.** Models, textures, code and licenses are bundled locally; sound is synthesized in the browser.
+**Play for free, with no account, API key, subscription or hosting setup.** Code, pixel art, credits and synthesized sound are packaged locally. Playing does not contact a gameplay service.
 
-## Play
+## Play offline
 
-Download [PLAY.html](https://github.com/Blitzshark/slopthing/blob/main/PLAY.html) using **Download raw file**, then open the roughly **21 MB** file in a recent Chrome, Edge or Firefox browser with WebGL 2 and hardware acceleration enabled. The menu shows progress while local assets prepare.
+Download [PLAY.html](https://github.com/Blitzshark/slopthing/blob/main/PLAY.html) using **Download raw file**, then open it in a recent Chrome, Edge or Firefox browser. Keep the downloaded HTML file; it contains the entire game and works without an internet connection. No installation or local server is required.
 
-Choose an operation, difficulty and primary weapon, then deploy. Every loadout includes a Glock 19 sidearm. Click the scene to capture the mouse; Escape opens the pause menu. The simulation pauses while a panel is open or the browser tab is hidden. Mouse dragging and optional touch controls are also available.
+Choose **Campaign**, **Boss arena** or **Camp games** at the menu. Use the **Players** button to enable a partner and select their class. Both players use the same screen and keyboard; solo play also supports mouse aiming. Sound starts after your first interaction with the page. The optional local server and hosted page use the same game source.
 
-| Operation     | Battlefield                                                                                 | Objective                                                            |
-| ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Broken Accord | **Forward Base Kestrel:** grass, daylight, sunken trenches, sandbags and bunkers            | Recover two intelligence drives, defeat the commander, then extract. |
-| Dead Circuit  | **Redstone Quarry:** sand and rock, dust, sunset, vehicle cover and warehouses              | Disable two power relays, defeat the commander, then extract.        |
-| Closing Time  | **Blackwater Terminal:** wet industrial ground, rain, night lighting, containers and cranes | Survive three security squads, defeat their commander, then extract. |
-
-Buildings have accessible ground-floor concrete interiors, doorways and roofs that block fire. Trucks, supply drums, barriers and terrain provide cover. The maps use separate layouts, routes, objective positions and extraction points.
+| Class | Starting weapon | Skill |
+| --- | --- | --- |
+| Knight | Wayfarer Sword | Iron Guard reduces incoming damage and strikes nearby foes. |
+| Arcanist | Cinder Wand | Arcane Nova chills nearby foes and clears nearby enemy projectiles. |
+| Rogue | Pilferer Blades | Knife Fan throws seven piercing knives; the Rogue also dodges farther and recovers sooner. |
 
 ## Controls
 
-Most actions can be rebound to keys or mouse buttons in **Settings & controls**. Aim is a toggle.
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move | WASD; arrows also work in solo | Arrow keys |
+| Attack / confirm camp-game rune | F or left mouse button | J |
+| Dodge | Space | Right Shift |
+| Class skill | Q | K |
+| Interact, open, descend or revive | E | U |
+| Use potion | R | L |
+| Inventory | I | O |
+| Map | M | Shared panel |
+| Pause | Escape | Shared panel |
 
-| Action                                           | Default control                      |
-| ------------------------------------------------ | ------------------------------------ |
-| Move                                             | WASD or arrow keys                   |
-| Look                                             | Mouse; click the scene to capture it |
-| Fire                                             | Left mouse button                    |
-| Toggle aim                                       | Right mouse button                   |
-| Sprint                                           | Shift                                |
-| Crouch / slide while sprinting                   | C                                    |
-| Jump                                             | Space                                |
-| Interact / collect / work on objective / extract | E                                    |
-| Reload                                           | R                                    |
-| Inspect weapon                                   | I                                    |
-| Throw grenade                                    | G                                    |
-| Use medkit                                       | H                                    |
-| Lean left / right                                | Q / V                                |
-| Toggle flashlight                                | F                                    |
-| Tactical map                                     | M                                    |
-| Primary / sidearm                                | 1 / 2                                |
-| Pause                                            | Escape                               |
+In solo, the mouse pointer aims attacks. In co-op, both heroes automatically aim at the nearest living enemy. Each partner has their own health, stamina, equipment, gold, potions and skill cooldown. Attacks do not hurt your partner. A living hero can approach a downed partner and interact to revive them: this costs 30% of the living hero's maximum health and restores 35% of the partner's maximum health. Heal first if you cannot afford the cost. If both heroes fall, the expedition ends.
 
-The camera stays steady while walking. Settings include graphics quality, sensitivity, field of view, sound, touch controls and objective markers. The tactical map shows objectives and extraction without revealing enemies.
+During story scenes, **Enter** reveals the dialogue and **1 / 2** chooses an option. Choices also work with the mouse.
 
-## Raids and progression
+Settings include sound, music, reduced flashes and key bindings. Inventory, map and pause panels stop the simulation.
 
-- **Three weapons:** automatic AKM, semi-automatic Glock 19 and unlockable Mossberg 590 pump shotgun. Magazines, reserve ammunition, recoil, reloads, headshots and shotgun range affect combat. The AKM and Glock retain the supplied skeletal animations; the shotgun uses its supplied mesh with locally animated pump and reload poses.
-- **Movement and supplies:** sprinting spends stamina, crouching during a sprint starts a slide, and leaning helps around cover. Armor absorbs damage. Medkits take time and damage interrupts healing. Grenades follow an arc; cover blocks blast damage. Find ammunition, armor and medkits during raids.
-- **Enemy behavior:** guards patrol and search, check line of sight and facing, react after a delay, hear nearby gunfire, fire finite bursts and reload. Navigation follows traversable paths; wounded or reloading enemies can seek nearby cover. Recruit, Regular and Veteran adjust enemy pressure and rewards.
-- **Commanders:** multi-phase encounters add reinforcements, armor, charges and telegraphed area attacks. Complete the operation requirements and defeat the commander to unlock extraction; remain at the extraction point to finish.
-- **Armory:** earned credits unlock the shotgun and buy capped armor, supply and weapon-handling upgrades. There are no real-money purchases.
+## Expedition and saves
 
-## Saves and performance
+The campaign crosses three dungeon floors. Each contains seven connected rooms: a rest area, combat crossing, puzzle, miniboss, treasure chamber, merchant and boss chamber. Their room graph is fixed; the seed varies cover, decoration, encounters and loot.
 
-The local browser profile stores career statistics, credits, unlocked equipment, upgrades, selected loadout, settings and keybinds, with a previous-save backup. **Active raids are not saved:** closing or reloading the game returns you to the menu, and a new deployment starts a fresh raid.
+| Dungeon | Puzzle | Miniboss | Boss |
+| --- | --- | --- | --- |
+| Ashen Vault | Rune inscription sequence | The Oathbreaker | The Cinder King |
+| Moss Crypt | Push stones onto two plates | Old Root | Bloom Matriarch |
+| Crystal Archive | Redirect a beam with mirrors | Prism Sentinel | The Last Archivist |
 
-Saves belong to the browser and file/site location. Keep using the same location when updating. If browser storage is unavailable, the menu reports that progress lasts for the session only.
+Recover the puzzle seal and miniboss seal to open the northern boss chamber. Combat rooms lock their exits until cleared. Bosses change phases and use different patterns, including charges, falling fire, roots, summons and crystal beams. Read inscriptions and watch the warnings before attacks land. Defeat each boss, then interact with its stairs; restore the Heartfire after the final guardian to finish.
 
-High graphics adds ambient occlusion and bloom. Balanced uses shadows and environment reflections; Low reduces effects and rendering resolution. All gameplay assets are included in PLAY.html, so it works offline after download. Asset-credit links open external sources only when clicked.
+Twelve weapon types include swords, daggers, a spear, bow, wands and staves. Any class can equip any weapon. Armor and charms add health, protection, damage or other bonuses; four rarity tiers affect their strength. Frost, fire, poison, lightning chains and radiant healing give weapons different uses. Open the inventory to equip collected or purchased gear. Experience levels increase health and attack damage during a run.
 
-## Assets and licenses
+Gold buys equipment and healing draughts from Mara during the expedition. Gold and gear reset when you start a new run. Completed or failed expeditions award **embers** for permanent health, damage and potion upgrades at camp. Starting a new expedition replaces the saved active expedition.
 
-Source URLs, licenses, adaptation notes and hashes are recorded in [public/assets/manifest.json](public/assets/manifest.json). Full notices are in [public/assets/licenses](public/assets/licenses) and embedded in the in-game credits.
+Animated story chapters introduce each floor and reflect your decisions later. Rescue the scout for party health and speed, or pursue the flame for increased damage. Later, take guaranteed supplies or accept a curse that makes enemies stronger in exchange for better chances of rare gear. Each decision is permanent for that campaign and changes later dialogue and the ending.
 
-- **J-Toastie / owner-supplied FPS pack:** AKM and Glock 19 rigs, arms and authored animation clips, Mossberg 590 mesh, and M939 military truck. Supplied by the game owner and used under that authorization; an independent commercial license is not asserted. Original source files are preserved in repository history at `c37ee68`.
-- **Poly Haven / HDRI Haven:** scanned grass, dirt, sand, gravel and rock diffuse/normal textures, plus the [Venice Sunset](https://polyhaven.com/a/venice_sunset) lighting environment. The fir tree is extracted from the [Pine Forest](https://github.com/BabylonJS/Assets/tree/master/meshes/PineForest) scene, with geometry decoded and compressed textures converted for offline use. These assets are CC0; individual terrain and forest credits are preserved.
-- **Kammertonus / Babylon.js Assets:** modular building details. Babylon.js Assets contributors also supplied the barrel model. CC BY 4.0.
-- **Cesium:** [Cesium Man](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan) body rig and walk animation, CC BY 4.0. The source head and branded body material are replaced; cloth, tactical gear and combat poses are adapted for the game.
-- **Gary Hsu / glTF Sample Assets:** [Flight Helmet](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet), CC0. Textures resized, display stand removed, and helmet fitted to combat characters.
-- **Three.js and three-mesh-bvh:** rendering, animation, postprocessing and accelerated geometry queries. MIT.
+**Boss arena** is a separate three-round challenge. The three guardians arrive in a shuffled order, with random modifiers that change their health, movement, attack recovery, root warnings or projectile patterns. Defeating a guardian grants gear and a recovery break before you choose to continue. Prepare both heroes before the next round: a downed partner stays down until revived. Clear all three rounds to win and earn embers. The arena is finite; there is no endless mode.
 
-Terrain geometry, trench layouts, tactical building shells, industrial structures, UI and synthesized audio are built for the game. All imported assets are packaged locally.
+**Camp games** provide three short challenges, each playable alone or cooperatively:
+
+| Game | Goal |
+| --- | --- |
+| Ember Dodge | Survive falling embers for 45 seconds; at least one hero must remain alive. |
+| Crystal Relay | Collect crystals and bring them back to camp before 60 seconds. Carry up to three at a time; bank 18 in solo or 28 together. |
+| Rune Echo | Watch a rune sequence, move onto its platforms and confirm in order. Complete at least three sequences within 60 seconds. |
+
+Camp-game scores earn a small ember reward. They preserve your saved campaign or arena expedition.
+
+The game saves a campaign or arena run periodically, when you change rooms and at pause or return to camp. There is one active expedition save. Continuing restores both heroes, their equipment, enemies, puzzle progress, purchases, arena rounds and story decisions. Live projectiles and attack warnings clear on continue, with a brief damage grace period. Camp games start fresh each time; their active challenges are not saved.
+
+Progress is stored in this browser at this file or site location. Keep using the same location when updating the game. Browser privacy settings or clearing site data can remove saves. If local storage is unavailable, progress lasts only for the session. There is no cloud save or online multiplayer.
+
+## Pixel art and credits
+
+The imported sprites and dungeon tiles are **[DungeonTileset II v1.7 by 0x72](https://0x72.itch.io/dungeontileset-ii)**, released under **CC0 1.0 Universal**. The original named PNG frames were packed into a lossless local atlas without resizing or recoloring. The renderer draws them at integer pixel scales with image smoothing disabled.
+
+The original page was unavailable to the import environment, so the art came from a pinned public mirror. The artist's CC0 declaration is preserved separately from a pinned license archive. [CREDITS.md](public/pixel-assets/CREDITS.md) documents those sources and adaptations; [manifest.json](public/pixel-assets/manifest.json) records original frame URLs and SHA-256 hashes. The complete CC0 text, source license record and original pack README are in [public/pixel-assets](public/pixel-assets). Credits are also included in the game and standalone HTML.
+
+Gameplay, dungeon layouts, interface and synthesized audio are authored for Embervault. Asset links are external credit references; gameplay works without opening them.
 
 ## Development
 
-Node.js 22 or newer is needed for development. Playing PLAY.html only needs a compatible browser.
+Node.js 22 or newer is needed for development. Opening PLAY.html only needs a compatible browser.
 
 ```sh
-npm ci
-npm run build    # Bundle rendering code, assets, styles and licenses into PLAY.html
-npm test         # Raid mechanics, collision, progression, offline packaging and static server
+npm run build    # Embed game source, styles, sprite atlas and credits in PLAY.html
+npm test         # Combat, co-op, arena, story, minigames, saves and offline packaging
 npm start        # Optional static server at http://localhost:3000
 ```
 
-Normal builds use the committed assets and do not download models. To reproduce imports, use a checkout containing the referenced historical commits, install dependencies, and run these scripts in order with network access and `curl` available:
-
-```sh
-node scripts/import-raid-assets.mjs
-node scripts/import-battlefields.mjs
-npm run build
-```
-
-The first script recovers supplied weapon assets from history, imports the character, helmet, props and HDRI, and runs `scripts/prepare-operators.mjs` to adapt the combat character. The second imports scanned terrain, modular buildings and the supplied truck, downloads the CC0 Pine Forest scene before calling `scripts/import-forest.mjs` to extract the fir. That extractor uses the installed Meshopt and Basis decoders and `sharp` to make the geometry and textures self-contained. Importers record provenance in the manifest and preserve source notices.
-
-The optional server serves static files; there is no gameplay backend or external API integration. The GitHub Pages workflow builds, tests and publishes `public/` when Pages is enabled. The hosted page and standalone file use the same source.
+The build uses committed local assets and needs no network access or paid services. The server serves static files and a health response; there is no gameplay backend. Changes to the files in `public/` require rebuilding PLAY.html. The standalone file and served version use the same source.

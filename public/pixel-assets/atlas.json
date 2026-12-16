@@ -1,0 +1,2669 @@
+{
+  "image": "atlas.png",
+  "width": 512,
+  "height": 464,
+  "title": "DungeonTileset II v1.7",
+  "creator": "0x72",
+  "license": "CC0-1.0",
+  "source": "https://0x72.itch.io/dungeontileset-ii",
+  "mirror": "https://github.com/marceloferreira357/bun-crawler-client/tree/2a00fd56341cb2278bc66350d5f71f4abfadef32/public/sprites/0x72_DungeonTilesetII_v1.7",
+  "licenseEvidence": "https://raw.githubusercontent.com/series-ai/jam-ready-assets/a81264f341ee5cb94df39211e61e8ca35a4e8e16/0x72-dungeon-tileset-ii/2D/dungeon/License.txt",
+  "licenseDeclaration": "You can use this tileset for whatever you like (CC-0).",
+  "modifications": "Repacked the original named PNG frames into a lossless atlas. No resizing or recoloring.",
+  "sprites": {
+    "angel_idle_anim_f0": [
+      2,
+      2,
+      16,
+      16
+    ],
+    "angel_idle_anim_f1": [
+      20,
+      2,
+      16,
+      16
+    ],
+    "angel_idle_anim_f2": [
+      38,
+      2,
+      16,
+      16
+    ],
+    "angel_idle_anim_f3": [
+      56,
+      2,
+      16,
+      16
+    ],
+    "angel_run_anim_f0": [
+      74,
+      2,
+      16,
+      16
+    ],
+    "angel_run_anim_f1": [
+      92,
+      2,
+      16,
+      16
+    ],
+    "angel_run_anim_f2": [
+      110,
+      2,
+      16,
+      16
+    ],
+    "angel_run_anim_f3": [
+      128,
+      2,
+      16,
+      16
+    ],
+    "big_demon_idle_anim_f0": [
+      146,
+      2,
+      32,
+      36
+    ],
+    "big_demon_idle_anim_f1": [
+      180,
+      2,
+      32,
+      36
+    ],
+    "big_demon_idle_anim_f2": [
+      214,
+      2,
+      32,
+      36
+    ],
+    "big_demon_idle_anim_f3": [
+      248,
+      2,
+      32,
+      36
+    ],
+    "big_demon_run_anim_f0": [
+      282,
+      2,
+      32,
+      36
+    ],
+    "big_demon_run_anim_f1": [
+      316,
+      2,
+      32,
+      36
+    ],
+    "big_demon_run_anim_f2": [
+      350,
+      2,
+      32,
+      36
+    ],
+    "big_demon_run_anim_f3": [
+      384,
+      2,
+      32,
+      36
+    ],
+    "big_zombie_idle_anim_f0": [
+      418,
+      2,
+      32,
+      36
+    ],
+    "big_zombie_idle_anim_f1": [
+      452,
+      2,
+      32,
+      36
+    ],
+    "big_zombie_idle_anim_f2": [
+      2,
+      40,
+      32,
+      36
+    ],
+    "big_zombie_idle_anim_f3": [
+      36,
+      40,
+      32,
+      36
+    ],
+    "big_zombie_run_anim_f0": [
+      70,
+      40,
+      32,
+      36
+    ],
+    "big_zombie_run_anim_f1": [
+      104,
+      40,
+      32,
+      36
+    ],
+    "big_zombie_run_anim_f2": [
+      138,
+      40,
+      32,
+      36
+    ],
+    "big_zombie_run_anim_f3": [
+      172,
+      40,
+      32,
+      36
+    ],
+    "bomb_f0": [
+      206,
+      40,
+      16,
+      16
+    ],
+    "bomb_f1": [
+      224,
+      40,
+      16,
+      16
+    ],
+    "bomb_f2": [
+      242,
+      40,
+      16,
+      16
+    ],
+    "button_blue_down": [
+      260,
+      40,
+      16,
+      16
+    ],
+    "button_blue_up": [
+      278,
+      40,
+      16,
+      16
+    ],
+    "button_red_down": [
+      296,
+      40,
+      16,
+      16
+    ],
+    "button_red_up": [
+      314,
+      40,
+      16,
+      16
+    ],
+    "chest_empty_open_anim_f0": [
+      332,
+      40,
+      16,
+      16
+    ],
+    "chest_empty_open_anim_f1": [
+      350,
+      40,
+      16,
+      16
+    ],
+    "chest_empty_open_anim_f2": [
+      368,
+      40,
+      16,
+      16
+    ],
+    "chest_full_open_anim_f0": [
+      386,
+      40,
+      16,
+      16
+    ],
+    "chest_full_open_anim_f1": [
+      404,
+      40,
+      16,
+      16
+    ],
+    "chest_full_open_anim_f2": [
+      422,
+      40,
+      16,
+      16
+    ],
+    "chest_mimic_open_anim_f0": [
+      440,
+      40,
+      16,
+      16
+    ],
+    "chest_mimic_open_anim_f1": [
+      458,
+      40,
+      16,
+      16
+    ],
+    "chest_mimic_open_anim_f2": [
+      476,
+      40,
+      16,
+      16
+    ],
+    "chort_idle_anim_f0": [
+      494,
+      40,
+      16,
+      23
+    ],
+    "chort_idle_anim_f1": [
+      2,
+      78,
+      16,
+      23
+    ],
+    "chort_idle_anim_f2": [
+      20,
+      78,
+      16,
+      23
+    ],
+    "chort_idle_anim_f3": [
+      38,
+      78,
+      16,
+      23
+    ],
+    "chort_run_anim_f0": [
+      56,
+      78,
+      16,
+      23
+    ],
+    "chort_run_anim_f1": [
+      74,
+      78,
+      16,
+      23
+    ],
+    "chort_run_anim_f2": [
+      92,
+      78,
+      16,
+      23
+    ],
+    "chort_run_anim_f3": [
+      110,
+      78,
+      16,
+      23
+    ],
+    "coin_anim_f0": [
+      128,
+      78,
+      6,
+      7
+    ],
+    "coin_anim_f1": [
+      136,
+      78,
+      6,
+      7
+    ],
+    "coin_anim_f2": [
+      144,
+      78,
+      6,
+      7
+    ],
+    "coin_anim_f3": [
+      152,
+      78,
+      6,
+      7
+    ],
+    "column": [
+      160,
+      78,
+      16,
+      48
+    ],
+    "column_wall": [
+      178,
+      78,
+      16,
+      48
+    ],
+    "crate": [
+      196,
+      78,
+      16,
+      24
+    ],
+    "doc_idle_anim_f0": [
+      214,
+      78,
+      16,
+      23
+    ],
+    "doc_idle_anim_f1": [
+      232,
+      78,
+      16,
+      23
+    ],
+    "doc_idle_anim_f2": [
+      250,
+      78,
+      16,
+      23
+    ],
+    "doc_idle_anim_f3": [
+      268,
+      78,
+      16,
+      23
+    ],
+    "doc_run_anim_f0": [
+      286,
+      78,
+      16,
+      23
+    ],
+    "doc_run_anim_f1": [
+      304,
+      78,
+      16,
+      23
+    ],
+    "doc_run_anim_f2": [
+      322,
+      78,
+      16,
+      23
+    ],
+    "doc_run_anim_f3": [
+      340,
+      78,
+      16,
+      23
+    ],
+    "doors_frame_left": [
+      358,
+      78,
+      16,
+      32
+    ],
+    "doors_frame_right": [
+      376,
+      78,
+      16,
+      32
+    ],
+    "doors_frame_top": [
+      394,
+      78,
+      32,
+      16
+    ],
+    "doors_leaf_closed": [
+      428,
+      78,
+      32,
+      32
+    ],
+    "doors_leaf_open": [
+      462,
+      78,
+      32,
+      32
+    ],
+    "dwarf_f_hit_anim_f0": [
+      2,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_idle_anim_f0": [
+      20,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_idle_anim_f1": [
+      38,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_idle_anim_f2": [
+      56,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_idle_anim_f3": [
+      74,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_run_anim_f0": [
+      92,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_run_anim_f1": [
+      110,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_run_anim_f2": [
+      128,
+      128,
+      16,
+      28
+    ],
+    "dwarf_f_run_anim_f3": [
+      146,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_hit_anim_f0": [
+      164,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_idle_anim_f0": [
+      182,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_idle_anim_f1": [
+      200,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_idle_anim_f2": [
+      218,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_idle_anim_f3": [
+      236,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_run_anim_f0": [
+      254,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_run_anim_f1": [
+      272,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_run_anim_f2": [
+      290,
+      128,
+      16,
+      28
+    ],
+    "dwarf_m_run_anim_f3": [
+      308,
+      128,
+      16,
+      28
+    ],
+    "edge_down": [
+      326,
+      128,
+      16,
+      16
+    ],
+    "elf_f_hit_anim_f0": [
+      344,
+      128,
+      16,
+      28
+    ],
+    "elf_f_idle_anim_f0": [
+      362,
+      128,
+      16,
+      28
+    ],
+    "elf_f_idle_anim_f1": [
+      380,
+      128,
+      16,
+      28
+    ],
+    "elf_f_idle_anim_f2": [
+      398,
+      128,
+      16,
+      28
+    ],
+    "elf_f_idle_anim_f3": [
+      416,
+      128,
+      16,
+      28
+    ],
+    "elf_f_run_anim_f0": [
+      434,
+      128,
+      16,
+      28
+    ],
+    "elf_f_run_anim_f1": [
+      452,
+      128,
+      16,
+      28
+    ],
+    "elf_f_run_anim_f2": [
+      470,
+      128,
+      16,
+      28
+    ],
+    "elf_f_run_anim_f3": [
+      488,
+      128,
+      16,
+      28
+    ],
+    "elf_m_hit_anim_f0": [
+      2,
+      158,
+      16,
+      28
+    ],
+    "elf_m_idle_anim_f0": [
+      20,
+      158,
+      16,
+      28
+    ],
+    "elf_m_idle_anim_f1": [
+      38,
+      158,
+      16,
+      28
+    ],
+    "elf_m_idle_anim_f2": [
+      56,
+      158,
+      16,
+      28
+    ],
+    "elf_m_idle_anim_f3": [
+      74,
+      158,
+      16,
+      28
+    ],
+    "elf_m_run_anim_f0": [
+      92,
+      158,
+      16,
+      28
+    ],
+    "elf_m_run_anim_f1": [
+      110,
+      158,
+      16,
+      28
+    ],
+    "elf_m_run_anim_f2": [
+      128,
+      158,
+      16,
+      28
+    ],
+    "elf_m_run_anim_f3": [
+      146,
+      158,
+      16,
+      28
+    ],
+    "flask_big_blue": [
+      164,
+      158,
+      16,
+      16
+    ],
+    "flask_big_green": [
+      182,
+      158,
+      16,
+      16
+    ],
+    "flask_big_red": [
+      200,
+      158,
+      16,
+      16
+    ],
+    "flask_big_yellow": [
+      218,
+      158,
+      16,
+      16
+    ],
+    "flask_blue": [
+      236,
+      158,
+      16,
+      16
+    ],
+    "flask_green": [
+      254,
+      158,
+      16,
+      16
+    ],
+    "flask_red": [
+      272,
+      158,
+      16,
+      16
+    ],
+    "flask_yellow": [
+      290,
+      158,
+      16,
+      16
+    ],
+    "floor_1": [
+      308,
+      158,
+      16,
+      16
+    ],
+    "floor_2": [
+      326,
+      158,
+      16,
+      16
+    ],
+    "floor_3": [
+      344,
+      158,
+      16,
+      16
+    ],
+    "floor_4": [
+      362,
+      158,
+      16,
+      16
+    ],
+    "floor_5": [
+      380,
+      158,
+      16,
+      16
+    ],
+    "floor_6": [
+      398,
+      158,
+      16,
+      16
+    ],
+    "floor_7": [
+      416,
+      158,
+      16,
+      16
+    ],
+    "floor_8": [
+      434,
+      158,
+      16,
+      16
+    ],
+    "floor_ladder": [
+      452,
+      158,
+      16,
+      16
+    ],
+    "floor_spikes_anim_f0": [
+      470,
+      158,
+      16,
+      16
+    ],
+    "floor_spikes_anim_f1": [
+      488,
+      158,
+      16,
+      16
+    ],
+    "floor_spikes_anim_f2": [
+      2,
+      188,
+      16,
+      16
+    ],
+    "floor_spikes_anim_f3": [
+      20,
+      188,
+      16,
+      16
+    ],
+    "floor_stairs": [
+      38,
+      188,
+      16,
+      16
+    ],
+    "goblin_idle_anim_f0": [
+      56,
+      188,
+      16,
+      16
+    ],
+    "goblin_idle_anim_f1": [
+      74,
+      188,
+      16,
+      16
+    ],
+    "goblin_idle_anim_f2": [
+      92,
+      188,
+      16,
+      16
+    ],
+    "goblin_idle_anim_f3": [
+      110,
+      188,
+      16,
+      16
+    ],
+    "goblin_run_anim_f0": [
+      128,
+      188,
+      16,
+      16
+    ],
+    "goblin_run_anim_f1": [
+      146,
+      188,
+      16,
+      16
+    ],
+    "goblin_run_anim_f2": [
+      164,
+      188,
+      16,
+      16
+    ],
+    "goblin_run_anim_f3": [
+      182,
+      188,
+      16,
+      16
+    ],
+    "hole": [
+      200,
+      188,
+      16,
+      16
+    ],
+    "ice_zombie_anim_f0": [
+      218,
+      188,
+      16,
+      16
+    ],
+    "ice_zombie_anim_f1": [
+      236,
+      188,
+      16,
+      16
+    ],
+    "ice_zombie_anim_f2": [
+      254,
+      188,
+      16,
+      16
+    ],
+    "ice_zombie_anim_f3": [
+      272,
+      188,
+      16,
+      16
+    ],
+    "imp_idle_anim_f0": [
+      290,
+      188,
+      16,
+      16
+    ],
+    "imp_idle_anim_f1": [
+      308,
+      188,
+      16,
+      16
+    ],
+    "imp_idle_anim_f2": [
+      326,
+      188,
+      16,
+      16
+    ],
+    "imp_idle_anim_f3": [
+      344,
+      188,
+      16,
+      16
+    ],
+    "imp_run_anim_f0": [
+      362,
+      188,
+      16,
+      16
+    ],
+    "imp_run_anim_f1": [
+      380,
+      188,
+      16,
+      16
+    ],
+    "imp_run_anim_f2": [
+      398,
+      188,
+      16,
+      16
+    ],
+    "imp_run_anim_f3": [
+      416,
+      188,
+      16,
+      16
+    ],
+    "knight_f_hit_anim_f0": [
+      434,
+      188,
+      16,
+      28
+    ],
+    "knight_f_idle_anim_f0": [
+      452,
+      188,
+      16,
+      28
+    ],
+    "knight_f_idle_anim_f1": [
+      470,
+      188,
+      16,
+      28
+    ],
+    "knight_f_idle_anim_f2": [
+      488,
+      188,
+      16,
+      28
+    ],
+    "knight_f_idle_anim_f3": [
+      2,
+      218,
+      16,
+      28
+    ],
+    "knight_f_run_anim_f0": [
+      20,
+      218,
+      16,
+      28
+    ],
+    "knight_f_run_anim_f1": [
+      38,
+      218,
+      16,
+      28
+    ],
+    "knight_f_run_anim_f2": [
+      56,
+      218,
+      16,
+      28
+    ],
+    "knight_f_run_anim_f3": [
+      74,
+      218,
+      16,
+      28
+    ],
+    "knight_m_hit_anim_f0": [
+      92,
+      218,
+      16,
+      28
+    ],
+    "knight_m_idle_anim_f0": [
+      110,
+      218,
+      16,
+      28
+    ],
+    "knight_m_idle_anim_f1": [
+      128,
+      218,
+      16,
+      28
+    ],
+    "knight_m_idle_anim_f2": [
+      146,
+      218,
+      16,
+      28
+    ],
+    "knight_m_idle_anim_f3": [
+      164,
+      218,
+      16,
+      28
+    ],
+    "knight_m_run_anim_f0": [
+      182,
+      218,
+      16,
+      28
+    ],
+    "knight_m_run_anim_f1": [
+      200,
+      218,
+      16,
+      28
+    ],
+    "knight_m_run_anim_f2": [
+      218,
+      218,
+      16,
+      28
+    ],
+    "knight_m_run_anim_f3": [
+      236,
+      218,
+      16,
+      28
+    ],
+    "lever_left": [
+      254,
+      218,
+      16,
+      16
+    ],
+    "lever_right": [
+      272,
+      218,
+      16,
+      16
+    ],
+    "lizard_f_hit_anim_f0": [
+      290,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_idle_anim_f0": [
+      308,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_idle_anim_f1": [
+      326,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_idle_anim_f2": [
+      344,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_idle_anim_f3": [
+      362,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_run_anim_f0": [
+      380,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_run_anim_f1": [
+      398,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_run_anim_f2": [
+      416,
+      218,
+      16,
+      28
+    ],
+    "lizard_f_run_anim_f3": [
+      434,
+      218,
+      16,
+      28
+    ],
+    "lizard_m_hit_anim_f0": [
+      452,
+      218,
+      16,
+      28
+    ],
+    "lizard_m_idle_anim_f0": [
+      470,
+      218,
+      16,
+      28
+    ],
+    "lizard_m_idle_anim_f1": [
+      488,
+      218,
+      16,
+      28
+    ],
+    "lizard_m_idle_anim_f2": [
+      2,
+      248,
+      16,
+      28
+    ],
+    "lizard_m_idle_anim_f3": [
+      20,
+      248,
+      16,
+      28
+    ],
+    "lizard_m_run_anim_f0": [
+      38,
+      248,
+      16,
+      28
+    ],
+    "lizard_m_run_anim_f1": [
+      56,
+      248,
+      16,
+      28
+    ],
+    "lizard_m_run_anim_f2": [
+      74,
+      248,
+      16,
+      28
+    ],
+    "lizard_m_run_anim_f3": [
+      92,
+      248,
+      16,
+      28
+    ],
+    "masked_orc_idle_anim_f0": [
+      110,
+      248,
+      16,
+      23
+    ],
+    "masked_orc_idle_anim_f1": [
+      128,
+      248,
+      16,
+      23
+    ],
+    "masked_orc_idle_anim_f2": [
+      146,
+      248,
+      16,
+      23
+    ],
+    "masked_orc_idle_anim_f3": [
+      164,
+      248,
+      16,
+      23
+    ],
+    "masked_orc_run_anim_f0": [
+      182,
+      248,
+      16,
+      23
+    ],
+    "masked_orc_run_anim_f1": [
+      200,
+      248,
+      16,
+      23
+    ],
+    "masked_orc_run_anim_f2": [
+      218,
+      248,
+      16,
+      23
+    ],
+    "masked_orc_run_anim_f3": [
+      236,
+      248,
+      16,
+      23
+    ],
+    "muddy_anim_f0": [
+      254,
+      248,
+      16,
+      16
+    ],
+    "muddy_anim_f1": [
+      272,
+      248,
+      16,
+      16
+    ],
+    "muddy_anim_f2": [
+      290,
+      248,
+      16,
+      16
+    ],
+    "muddy_anim_f3": [
+      308,
+      248,
+      16,
+      16
+    ],
+    "necromancer_anim_f0": [
+      326,
+      248,
+      16,
+      23
+    ],
+    "necromancer_anim_f1": [
+      344,
+      248,
+      16,
+      23
+    ],
+    "necromancer_anim_f2": [
+      362,
+      248,
+      16,
+      23
+    ],
+    "necromancer_anim_f3": [
+      380,
+      248,
+      16,
+      23
+    ],
+    "ogre_idle_anim_f0": [
+      398,
+      248,
+      32,
+      36
+    ],
+    "ogre_idle_anim_f1": [
+      432,
+      248,
+      32,
+      36
+    ],
+    "ogre_idle_anim_f2": [
+      466,
+      248,
+      32,
+      36
+    ],
+    "ogre_idle_anim_f3": [
+      2,
+      286,
+      32,
+      36
+    ],
+    "ogre_run_anim_f0": [
+      36,
+      286,
+      32,
+      36
+    ],
+    "ogre_run_anim_f1": [
+      70,
+      286,
+      32,
+      36
+    ],
+    "ogre_run_anim_f2": [
+      104,
+      286,
+      32,
+      36
+    ],
+    "ogre_run_anim_f3": [
+      138,
+      286,
+      32,
+      36
+    ],
+    "orc_shaman_idle_anim_f0": [
+      172,
+      286,
+      16,
+      23
+    ],
+    "orc_shaman_idle_anim_f1": [
+      190,
+      286,
+      16,
+      23
+    ],
+    "orc_shaman_idle_anim_f2": [
+      208,
+      286,
+      16,
+      23
+    ],
+    "orc_shaman_idle_anim_f3": [
+      226,
+      286,
+      16,
+      23
+    ],
+    "orc_shaman_run_anim_f0": [
+      244,
+      286,
+      16,
+      23
+    ],
+    "orc_shaman_run_anim_f1": [
+      262,
+      286,
+      16,
+      23
+    ],
+    "orc_shaman_run_anim_f2": [
+      280,
+      286,
+      16,
+      23
+    ],
+    "orc_shaman_run_anim_f3": [
+      298,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_idle_anim_f0": [
+      316,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_idle_anim_f1": [
+      334,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_idle_anim_f2": [
+      352,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_idle_anim_f3": [
+      370,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_run_anim_f0": [
+      388,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_run_anim_f1": [
+      406,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_run_anim_f2": [
+      424,
+      286,
+      16,
+      23
+    ],
+    "orc_warrior_run_anim_f3": [
+      442,
+      286,
+      16,
+      23
+    ],
+    "pumpkin_dude_idle_anim_f0": [
+      460,
+      286,
+      16,
+      23
+    ],
+    "pumpkin_dude_idle_anim_f1": [
+      478,
+      286,
+      16,
+      23
+    ],
+    "pumpkin_dude_idle_anim_f2": [
+      2,
+      324,
+      16,
+      23
+    ],
+    "pumpkin_dude_idle_anim_f3": [
+      20,
+      324,
+      16,
+      23
+    ],
+    "pumpkin_dude_run_anim_f0": [
+      38,
+      324,
+      16,
+      23
+    ],
+    "pumpkin_dude_run_anim_f1": [
+      56,
+      324,
+      16,
+      23
+    ],
+    "pumpkin_dude_run_anim_f2": [
+      74,
+      324,
+      16,
+      23
+    ],
+    "pumpkin_dude_run_anim_f3": [
+      92,
+      324,
+      16,
+      23
+    ],
+    "skelet_idle_anim_f0": [
+      110,
+      324,
+      16,
+      16
+    ],
+    "skelet_idle_anim_f1": [
+      128,
+      324,
+      16,
+      16
+    ],
+    "skelet_idle_anim_f2": [
+      146,
+      324,
+      16,
+      16
+    ],
+    "skelet_idle_anim_f3": [
+      164,
+      324,
+      16,
+      16
+    ],
+    "skelet_run_anim_f0": [
+      182,
+      324,
+      16,
+      16
+    ],
+    "skelet_run_anim_f1": [
+      200,
+      324,
+      16,
+      16
+    ],
+    "skelet_run_anim_f2": [
+      218,
+      324,
+      16,
+      16
+    ],
+    "skelet_run_anim_f3": [
+      236,
+      324,
+      16,
+      16
+    ],
+    "skull": [
+      254,
+      324,
+      16,
+      16
+    ],
+    "slug_anim_f0": [
+      272,
+      324,
+      16,
+      23
+    ],
+    "slug_anim_f1": [
+      290,
+      324,
+      16,
+      23
+    ],
+    "slug_anim_f2": [
+      308,
+      324,
+      16,
+      23
+    ],
+    "slug_anim_f3": [
+      326,
+      324,
+      16,
+      23
+    ],
+    "swampy_anim_f0": [
+      344,
+      324,
+      16,
+      16
+    ],
+    "swampy_anim_f1": [
+      362,
+      324,
+      16,
+      16
+    ],
+    "swampy_anim_f2": [
+      380,
+      324,
+      16,
+      16
+    ],
+    "swampy_anim_f3": [
+      398,
+      324,
+      16,
+      16
+    ],
+    "tiny_slug_anim_f0": [
+      416,
+      324,
+      16,
+      16
+    ],
+    "tiny_slug_anim_f1": [
+      434,
+      324,
+      16,
+      16
+    ],
+    "tiny_slug_anim_f2": [
+      452,
+      324,
+      16,
+      16
+    ],
+    "tiny_slug_anim_f3": [
+      470,
+      324,
+      16,
+      16
+    ],
+    "tiny_zombie_idle_anim_f0": [
+      488,
+      324,
+      16,
+      16
+    ],
+    "tiny_zombie_idle_anim_f1": [
+      2,
+      349,
+      16,
+      16
+    ],
+    "tiny_zombie_idle_anim_f2": [
+      20,
+      349,
+      16,
+      16
+    ],
+    "tiny_zombie_idle_anim_f3": [
+      38,
+      349,
+      16,
+      16
+    ],
+    "tiny_zombie_run_anim_f0": [
+      56,
+      349,
+      16,
+      16
+    ],
+    "tiny_zombie_run_anim_f1": [
+      74,
+      349,
+      16,
+      16
+    ],
+    "tiny_zombie_run_anim_f2": [
+      92,
+      349,
+      16,
+      16
+    ],
+    "tiny_zombie_run_anim_f3": [
+      110,
+      349,
+      16,
+      16
+    ],
+    "ui_heart_empty": [
+      128,
+      349,
+      13,
+      12
+    ],
+    "ui_heart_full": [
+      143,
+      349,
+      13,
+      12
+    ],
+    "ui_heart_half": [
+      158,
+      349,
+      13,
+      12
+    ],
+    "wall_banner_blue": [
+      173,
+      349,
+      16,
+      16
+    ],
+    "wall_banner_green": [
+      191,
+      349,
+      16,
+      16
+    ],
+    "wall_banner_red": [
+      209,
+      349,
+      16,
+      16
+    ],
+    "wall_banner_yellow": [
+      227,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_bottom_left": [
+      245,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_bottom_right": [
+      263,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_left": [
+      281,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_mid_left": [
+      299,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_mid_right": [
+      317,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_right": [
+      335,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_top_left": [
+      353,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_top_right": [
+      371,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_tshape_bottom_left": [
+      389,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_tshape_bottom_right": [
+      407,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_tshape_left": [
+      425,
+      349,
+      16,
+      16
+    ],
+    "wall_edge_tshape_right": [
+      443,
+      349,
+      16,
+      16
+    ],
+    "wall_fountain_basin_blue_anim_f0": [
+      461,
+      349,
+      16,
+      16
+    ],
+    "wall_fountain_basin_blue_anim_f1": [
+      479,
+      349,
+      16,
+      16
+    ],
+    "wall_fountain_basin_blue_anim_f2": [
+      2,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_basin_red_anim_f0": [
+      20,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_basin_red_anim_f1": [
+      38,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_basin_red_anim_f2": [
+      56,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_mid_blue_anim_f0": [
+      74,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_mid_blue_anim_f1": [
+      92,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_mid_blue_anim_f2": [
+      110,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_mid_red_anim_f0": [
+      128,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_mid_red_anim_f1": [
+      146,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_mid_red_anim_f2": [
+      164,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_top_1": [
+      182,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_top_2": [
+      200,
+      367,
+      16,
+      16
+    ],
+    "wall_fountain_top_3": [
+      218,
+      367,
+      16,
+      16
+    ],
+    "wall_goo": [
+      236,
+      367,
+      16,
+      16
+    ],
+    "wall_goo_base": [
+      254,
+      367,
+      16,
+      16
+    ],
+    "wall_hole_1": [
+      272,
+      367,
+      16,
+      16
+    ],
+    "wall_hole_2": [
+      290,
+      367,
+      16,
+      16
+    ],
+    "wall_left": [
+      308,
+      367,
+      16,
+      16
+    ],
+    "wall_mid": [
+      326,
+      367,
+      16,
+      16
+    ],
+    "wall_outer_front_left": [
+      344,
+      367,
+      16,
+      16
+    ],
+    "wall_outer_front_right": [
+      362,
+      367,
+      16,
+      16
+    ],
+    "wall_outer_mid_left": [
+      380,
+      367,
+      16,
+      16
+    ],
+    "wall_outer_mid_right": [
+      398,
+      367,
+      16,
+      16
+    ],
+    "wall_outer_top_left": [
+      416,
+      367,
+      16,
+      16
+    ],
+    "wall_outer_top_right": [
+      434,
+      367,
+      16,
+      16
+    ],
+    "wall_right": [
+      452,
+      367,
+      16,
+      16
+    ],
+    "wall_top_left": [
+      470,
+      367,
+      16,
+      16
+    ],
+    "wall_top_mid": [
+      488,
+      367,
+      16,
+      16
+    ],
+    "wall_top_right": [
+      2,
+      385,
+      16,
+      16
+    ],
+    "weapon_anime_sword": [
+      20,
+      385,
+      12,
+      30
+    ],
+    "weapon_arrow": [
+      34,
+      385,
+      7,
+      21
+    ],
+    "weapon_axe": [
+      43,
+      385,
+      9,
+      21
+    ],
+    "weapon_baton_with_spikes": [
+      54,
+      385,
+      10,
+      22
+    ],
+    "weapon_big_hammer": [
+      66,
+      385,
+      10,
+      37
+    ],
+    "weapon_bow": [
+      78,
+      385,
+      14,
+      26
+    ],
+    "weapon_bow_2": [
+      94,
+      385,
+      14,
+      26
+    ],
+    "weapon_cleaver": [
+      110,
+      385,
+      9,
+      19
+    ],
+    "weapon_double_axe": [
+      121,
+      385,
+      16,
+      24
+    ],
+    "weapon_duel_sword": [
+      139,
+      385,
+      9,
+      30
+    ],
+    "weapon_golden_sword": [
+      150,
+      385,
+      10,
+      22
+    ],
+    "weapon_green_magic_staff": [
+      162,
+      385,
+      8,
+      30
+    ],
+    "weapon_hammer": [
+      172,
+      385,
+      10,
+      24
+    ],
+    "weapon_katana": [
+      184,
+      385,
+      6,
+      29
+    ],
+    "weapon_knife": [
+      192,
+      385,
+      6,
+      13
+    ],
+    "weapon_knight_sword": [
+      200,
+      385,
+      10,
+      29
+    ],
+    "weapon_lavish_sword": [
+      212,
+      385,
+      10,
+      30
+    ],
+    "weapon_mace": [
+      224,
+      385,
+      10,
+      24
+    ],
+    "weapon_machete": [
+      236,
+      385,
+      5,
+      22
+    ],
+    "weapon_red_gem_sword": [
+      243,
+      385,
+      10,
+      21
+    ],
+    "weapon_red_magic_staff": [
+      255,
+      385,
+      8,
+      30
+    ],
+    "weapon_regular_sword": [
+      265,
+      385,
+      10,
+      21
+    ],
+    "weapon_rusty_sword": [
+      277,
+      385,
+      10,
+      21
+    ],
+    "weapon_saw_sword": [
+      289,
+      385,
+      10,
+      25
+    ],
+    "weapon_spear": [
+      301,
+      385,
+      6,
+      30
+    ],
+    "weapon_throwing_axe": [
+      309,
+      385,
+      10,
+      14
+    ],
+    "weapon_waraxe": [
+      321,
+      385,
+      12,
+      23
+    ],
+    "wizzard_f_hit_anim_f0": [
+      335,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_idle_anim_f0": [
+      353,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_idle_anim_f1": [
+      371,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_idle_anim_f2": [
+      389,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_idle_anim_f3": [
+      407,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_run_anim_f0": [
+      425,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_run_anim_f1": [
+      443,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_run_anim_f2": [
+      461,
+      385,
+      16,
+      28
+    ],
+    "wizzard_f_run_anim_f3": [
+      479,
+      385,
+      16,
+      28
+    ],
+    "wizzard_m_hit_anim_f0": [
+      2,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_idle_anim_f0": [
+      20,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_idle_anim_f1": [
+      38,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_idle_anim_f2": [
+      56,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_idle_anim_f3": [
+      74,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_run_anim_f0": [
+      92,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_run_anim_f1": [
+      110,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_run_anim_f2": [
+      128,
+      424,
+      16,
+      28
+    ],
+    "wizzard_m_run_anim_f3": [
+      146,
+      424,
+      16,
+      28
+    ],
+    "wogol_idle_anim_f0": [
+      164,
+      424,
+      16,
+      23
+    ],
+    "wogol_idle_anim_f1": [
+      182,
+      424,
+      16,
+      23
+    ],
+    "wogol_idle_anim_f2": [
+      200,
+      424,
+      16,
+      23
+    ],
+    "wogol_idle_anim_f3": [
+      218,
+      424,
+      16,
+      23
+    ],
+    "wogol_run_anim_f0": [
+      236,
+      424,
+      16,
+      23
+    ],
+    "wogol_run_anim_f1": [
+      254,
+      424,
+      16,
+      23
+    ],
+    "wogol_run_anim_f2": [
+      272,
+      424,
+      16,
+      23
+    ],
+    "wogol_run_anim_f3": [
+      290,
+      424,
+      16,
+      23
+    ],
+    "zombie_anim_f1": [
+      308,
+      424,
+      16,
+      16
+    ],
+    "zombie_anim_f10": [
+      326,
+      424,
+      16,
+      16
+    ],
+    "zombie_anim_f2": [
+      344,
+      424,
+      16,
+      16
+    ],
+    "zombie_anim_f3": [
+      362,
+      424,
+      16,
+      16
+    ]
+  },
+  "animations": {
+    "angel_idle": [
+      "angel_idle_anim_f0",
+      "angel_idle_anim_f1",
+      "angel_idle_anim_f2",
+      "angel_idle_anim_f3"
+    ],
+    "angel_run": [
+      "angel_run_anim_f0",
+      "angel_run_anim_f1",
+      "angel_run_anim_f2",
+      "angel_run_anim_f3"
+    ],
+    "big_demon_idle": [
+      "big_demon_idle_anim_f0",
+      "big_demon_idle_anim_f1",
+      "big_demon_idle_anim_f2",
+      "big_demon_idle_anim_f3"
+    ],
+    "big_demon_run": [
+      "big_demon_run_anim_f0",
+      "big_demon_run_anim_f1",
+      "big_demon_run_anim_f2",
+      "big_demon_run_anim_f3"
+    ],
+    "big_zombie_idle": [
+      "big_zombie_idle_anim_f0",
+      "big_zombie_idle_anim_f1",
+      "big_zombie_idle_anim_f2",
+      "big_zombie_idle_anim_f3"
+    ],
+    "big_zombie_run": [
+      "big_zombie_run_anim_f0",
+      "big_zombie_run_anim_f1",
+      "big_zombie_run_anim_f2",
+      "big_zombie_run_anim_f3"
+    ],
+    "chest_empty_open": [
+      "chest_empty_open_anim_f0",
+      "chest_empty_open_anim_f1",
+      "chest_empty_open_anim_f2"
+    ],
+    "chest_full_open": [
+      "chest_full_open_anim_f0",
+      "chest_full_open_anim_f1",
+      "chest_full_open_anim_f2"
+    ],
+    "chest_mimic_open": [
+      "chest_mimic_open_anim_f0",
+      "chest_mimic_open_anim_f1",
+      "chest_mimic_open_anim_f2"
+    ],
+    "chort_idle": [
+      "chort_idle_anim_f0",
+      "chort_idle_anim_f1",
+      "chort_idle_anim_f2",
+      "chort_idle_anim_f3"
+    ],
+    "chort_run": [
+      "chort_run_anim_f0",
+      "chort_run_anim_f1",
+      "chort_run_anim_f2",
+      "chort_run_anim_f3"
+    ],
+    "coin": [
+      "coin_anim_f0",
+      "coin_anim_f1",
+      "coin_anim_f2",
+      "coin_anim_f3"
+    ],
+    "doc_idle": [
+      "doc_idle_anim_f0",
+      "doc_idle_anim_f1",
+      "doc_idle_anim_f2",
+      "doc_idle_anim_f3"
+    ],
+    "doc_run": [
+      "doc_run_anim_f0",
+      "doc_run_anim_f1",
+      "doc_run_anim_f2",
+      "doc_run_anim_f3"
+    ],
+    "dwarf_f_hit": [
+      "dwarf_f_hit_anim_f0"
+    ],
+    "dwarf_f_idle": [
+      "dwarf_f_idle_anim_f0",
+      "dwarf_f_idle_anim_f1",
+      "dwarf_f_idle_anim_f2",
+      "dwarf_f_idle_anim_f3"
+    ],
+    "dwarf_f_run": [
+      "dwarf_f_run_anim_f0",
+      "dwarf_f_run_anim_f1",
+      "dwarf_f_run_anim_f2",
+      "dwarf_f_run_anim_f3"
+    ],
+    "dwarf_m_hit": [
+      "dwarf_m_hit_anim_f0"
+    ],
+    "dwarf_m_idle": [
+      "dwarf_m_idle_anim_f0",
+      "dwarf_m_idle_anim_f1",
+      "dwarf_m_idle_anim_f2",
+      "dwarf_m_idle_anim_f3"
+    ],
+    "dwarf_m_run": [
+      "dwarf_m_run_anim_f0",
+      "dwarf_m_run_anim_f1",
+      "dwarf_m_run_anim_f2",
+      "dwarf_m_run_anim_f3"
+    ],
+    "elf_f_hit": [
+      "elf_f_hit_anim_f0"
+    ],
+    "elf_f_idle": [
+      "elf_f_idle_anim_f0",
+      "elf_f_idle_anim_f1",
+      "elf_f_idle_anim_f2",
+      "elf_f_idle_anim_f3"
+    ],
+    "elf_f_run": [
+      "elf_f_run_anim_f0",
+      "elf_f_run_anim_f1",
+      "elf_f_run_anim_f2",
+      "elf_f_run_anim_f3"
+    ],
+    "elf_m_hit": [
+      "elf_m_hit_anim_f0"
+    ],
+    "elf_m_idle": [
+      "elf_m_idle_anim_f0",
+      "elf_m_idle_anim_f1",
+      "elf_m_idle_anim_f2",
+      "elf_m_idle_anim_f3"
+    ],
+    "elf_m_run": [
+      "elf_m_run_anim_f0",
+      "elf_m_run_anim_f1",
+      "elf_m_run_anim_f2",
+      "elf_m_run_anim_f3"
+    ],
+    "floor_spikes": [
+      "floor_spikes_anim_f0",
+      "floor_spikes_anim_f1",
+      "floor_spikes_anim_f2",
+      "floor_spikes_anim_f3"
+    ],
+    "goblin_idle": [
+      "goblin_idle_anim_f0",
+      "goblin_idle_anim_f1",
+      "goblin_idle_anim_f2",
+      "goblin_idle_anim_f3"
+    ],
+    "goblin_run": [
+      "goblin_run_anim_f0",
+      "goblin_run_anim_f1",
+      "goblin_run_anim_f2",
+      "goblin_run_anim_f3"
+    ],
+    "ice_zombie": [
+      "ice_zombie_anim_f0",
+      "ice_zombie_anim_f1",
+      "ice_zombie_anim_f2",
+      "ice_zombie_anim_f3"
+    ],
+    "imp_idle": [
+      "imp_idle_anim_f0",
+      "imp_idle_anim_f1",
+      "imp_idle_anim_f2",
+      "imp_idle_anim_f3"
+    ],
+    "imp_run": [
+      "imp_run_anim_f0",
+      "imp_run_anim_f1",
+      "imp_run_anim_f2",
+      "imp_run_anim_f3"
+    ],
+    "knight_f_hit": [
+      "knight_f_hit_anim_f0"
+    ],
+    "knight_f_idle": [
+      "knight_f_idle_anim_f0",
+      "knight_f_idle_anim_f1",
+      "knight_f_idle_anim_f2",
+      "knight_f_idle_anim_f3"
+    ],
+    "knight_f_run": [
+      "knight_f_run_anim_f0",
+      "knight_f_run_anim_f1",
+      "knight_f_run_anim_f2",
+      "knight_f_run_anim_f3"
+    ],
+    "knight_m_hit": [
+      "knight_m_hit_anim_f0"
+    ],
+    "knight_m_idle": [
+      "knight_m_idle_anim_f0",
+      "knight_m_idle_anim_f1",
+      "knight_m_idle_anim_f2",
+      "knight_m_idle_anim_f3"
+    ],
+    "knight_m_run": [
+      "knight_m_run_anim_f0",
+      "knight_m_run_anim_f1",
+      "knight_m_run_anim_f2",
+      "knight_m_run_anim_f3"
+    ],
+    "lizard_f_hit": [
+      "lizard_f_hit_anim_f0"
+    ],
+    "lizard_f_idle": [
+      "lizard_f_idle_anim_f0",
+      "lizard_f_idle_anim_f1",
+      "lizard_f_idle_anim_f2",
+      "lizard_f_idle_anim_f3"
+    ],
+    "lizard_f_run": [
+      "lizard_f_run_anim_f0",
+      "lizard_f_run_anim_f1",
+      "lizard_f_run_anim_f2",
+      "lizard_f_run_anim_f3"
+    ],
+    "lizard_m_hit": [
+      "lizard_m_hit_anim_f0"
+    ],
+    "lizard_m_idle": [
+      "lizard_m_idle_anim_f0",
+      "lizard_m_idle_anim_f1",
+      "lizard_m_idle_anim_f2",
+      "lizard_m_idle_anim_f3"
+    ],
+    "lizard_m_run": [
+      "lizard_m_run_anim_f0",
+      "lizard_m_run_anim_f1",
+      "lizard_m_run_anim_f2",
+      "lizard_m_run_anim_f3"
+    ],
+    "masked_orc_idle": [
+      "masked_orc_idle_anim_f0",
+      "masked_orc_idle_anim_f1",
+      "masked_orc_idle_anim_f2",
+      "masked_orc_idle_anim_f3"
+    ],
+    "masked_orc_run": [
+      "masked_orc_run_anim_f0",
+      "masked_orc_run_anim_f1",
+      "masked_orc_run_anim_f2",
+      "masked_orc_run_anim_f3"
+    ],
+    "muddy": [
+      "muddy_anim_f0",
+      "muddy_anim_f1",
+      "muddy_anim_f2",
+      "muddy_anim_f3"
+    ],
+    "necromancer": [
+      "necromancer_anim_f0",
+      "necromancer_anim_f1",
+      "necromancer_anim_f2",
+      "necromancer_anim_f3"
+    ],
+    "ogre_idle": [
+      "ogre_idle_anim_f0",
+      "ogre_idle_anim_f1",
+      "ogre_idle_anim_f2",
+      "ogre_idle_anim_f3"
+    ],
+    "ogre_run": [
+      "ogre_run_anim_f0",
+      "ogre_run_anim_f1",
+      "ogre_run_anim_f2",
+      "ogre_run_anim_f3"
+    ],
+    "orc_shaman_idle": [
+      "orc_shaman_idle_anim_f0",
+      "orc_shaman_idle_anim_f1",
+      "orc_shaman_idle_anim_f2",
+      "orc_shaman_idle_anim_f3"
+    ],
+    "orc_shaman_run": [
+      "orc_shaman_run_anim_f0",
+      "orc_shaman_run_anim_f1",
+      "orc_shaman_run_anim_f2",
+      "orc_shaman_run_anim_f3"
+    ],
+    "orc_warrior_idle": [
+      "orc_warrior_idle_anim_f0",
+      "orc_warrior_idle_anim_f1",
+      "orc_warrior_idle_anim_f2",
+      "orc_warrior_idle_anim_f3"
+    ],
+    "orc_warrior_run": [
+      "orc_warrior_run_anim_f0",
+      "orc_warrior_run_anim_f1",
+      "orc_warrior_run_anim_f2",
+      "orc_warrior_run_anim_f3"
+    ],
+    "pumpkin_dude_idle": [
+      "pumpkin_dude_idle_anim_f0",
+      "pumpkin_dude_idle_anim_f1",
+      "pumpkin_dude_idle_anim_f2",
+      "pumpkin_dude_idle_anim_f3"
+    ],
+    "pumpkin_dude_run": [
+      "pumpkin_dude_run_anim_f0",
+      "pumpkin_dude_run_anim_f1",
+      "pumpkin_dude_run_anim_f2",
+      "pumpkin_dude_run_anim_f3"
+    ],
+    "skelet_idle": [
+      "skelet_idle_anim_f0",
+      "skelet_idle_anim_f1",
+      "skelet_idle_anim_f2",
+      "skelet_idle_anim_f3"
+    ],
+    "skelet_run": [
+      "skelet_run_anim_f0",
+      "skelet_run_anim_f1",
+      "skelet_run_anim_f2",
+      "skelet_run_anim_f3"
+    ],
+    "slug": [
+      "slug_anim_f0",
+      "slug_anim_f1",
+      "slug_anim_f2",
+      "slug_anim_f3"
+    ],
+    "swampy": [
+      "swampy_anim_f0",
+      "swampy_anim_f1",
+      "swampy_anim_f2",
+      "swampy_anim_f3"
+    ],
+    "tiny_slug": [
+      "tiny_slug_anim_f0",
+      "tiny_slug_anim_f1",
+      "tiny_slug_anim_f2",
+      "tiny_slug_anim_f3"
+    ],
+    "tiny_zombie_idle": [
+      "tiny_zombie_idle_anim_f0",
+      "tiny_zombie_idle_anim_f1",
+      "tiny_zombie_idle_anim_f2",
+      "tiny_zombie_idle_anim_f3"
+    ],
+    "tiny_zombie_run": [
+      "tiny_zombie_run_anim_f0",
+      "tiny_zombie_run_anim_f1",
+      "tiny_zombie_run_anim_f2",
+      "tiny_zombie_run_anim_f3"
+    ],
+    "wall_fountain_basin_blue": [
+      "wall_fountain_basin_blue_anim_f0",
+      "wall_fountain_basin_blue_anim_f1",
+      "wall_fountain_basin_blue_anim_f2"
+    ],
+    "wall_fountain_basin_red": [
+      "wall_fountain_basin_red_anim_f0",
+      "wall_fountain_basin_red_anim_f1",
+      "wall_fountain_basin_red_anim_f2"
+    ],
+    "wall_fountain_mid_blue": [
+      "wall_fountain_mid_blue_anim_f0",
+      "wall_fountain_mid_blue_anim_f1",
+      "wall_fountain_mid_blue_anim_f2"
+    ],
+    "wall_fountain_mid_red": [
+      "wall_fountain_mid_red_anim_f0",
+      "wall_fountain_mid_red_anim_f1",
+      "wall_fountain_mid_red_anim_f2"
+    ],
+    "wizzard_f_hit": [
+      "wizzard_f_hit_anim_f0"
+    ],
+    "wizzard_f_idle": [
+      "wizzard_f_idle_anim_f0",
+      "wizzard_f_idle_anim_f1",
+      "wizzard_f_idle_anim_f2",
+      "wizzard_f_idle_anim_f3"
+    ],
+    "wizzard_f_run": [
+      "wizzard_f_run_anim_f0",
+      "wizzard_f_run_anim_f1",
+      "wizzard_f_run_anim_f2",
+      "wizzard_f_run_anim_f3"
+    ],
+    "wizzard_m_hit": [
+      "wizzard_m_hit_anim_f0"
+    ],
+    "wizzard_m_idle": [
+      "wizzard_m_idle_anim_f0",
+      "wizzard_m_idle_anim_f1",
+      "wizzard_m_idle_anim_f2",
+      "wizzard_m_idle_anim_f3"
+    ],
+    "wizzard_m_run": [
+      "wizzard_m_run_anim_f0",
+      "wizzard_m_run_anim_f1",
+      "wizzard_m_run_anim_f2",
+      "wizzard_m_run_anim_f3"
+    ],
+    "wogol_idle": [
+      "wogol_idle_anim_f0",
+      "wogol_idle_anim_f1",
+      "wogol_idle_anim_f2",
+      "wogol_idle_anim_f3"
+    ],
+    "wogol_run": [
+      "wogol_run_anim_f0",
+      "wogol_run_anim_f1",
+      "wogol_run_anim_f2",
+      "wogol_run_anim_f3"
+    ],
+    "zombie": [
+      "zombie_anim_f1",
+      "zombie_anim_f2",
+      "zombie_anim_f3",
+      "zombie_anim_f10"
+    ]
+  },
+  "rendering": {
+    "filtering": "nearest",
+    "nativeTileSize": 16,
+    "entityAnchor": "bottom-center",
+    "heroFrameSize": [
+      16,
+      28
+    ],
+    "bossFrameSize": [
+      32,
+      36
+    ]
+  }
+}

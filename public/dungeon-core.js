@@ -1,0 +1,2690 @@
+(function (root) {
+  "use strict";
+  const D =
+    root.DungeonData ||
+    (typeof require === "function" ? require("./dungeon-data.js") : null);
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const copy = (value) => JSON.parse(JSON.stringify(value));
+  const finite = (v, fallback) => (Number.isFinite(+v) ? +v : fallback);
+  const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  function profile(raw) {
+    let r = raw || {};
+    if (typeof r === "string") {
+      try {
+        r = JSON.parse(r);
+      } catch (_) {
+        r = {};
+      }
+    }
+    if (!r || typeof r !== "object" || Array.isArray(r)) r = {};
+    const p = {
+      version: 1,
+      embers: clamp(Math.floor(finite(r.embers, 0)), 0, 999999),
+      upgrades: {},
+      stats: {},
+      selectedClass: D.classes[r.selectedClass] ? r.selectedClass : "knight",
+    };
+    Object.keys(D.upgrades).forEach((k) => {
+      p.upgrades[k] = clamp(
+        Math.floor(finite(r.upgrades && r.upgrades[k], 0)),
+        0,
+        D.upgrades[k].max,
+      );
+    });
+    ["runs", "wins", "kills", "bestFloor"].forEach((k) => {
+      p.stats[k] = clamp(
+        Math.floor(finite(r.stats && r.stats[k], 0)),
+        0,
+        9999999,
+      );
+    });
+    return p;
+  }
+  function purchaseUpgrade(raw, id) {
+    const p = profile(raw),
+      u = D.upgrades[id];
+    if (!u || p.upgrades[id] >= u.max) return null;
+    const price = D.upgradeCost(id, p.upgrades[id]);
+    if (p.embers < price) return null;
+    p.embers -= price;
+    p.upgrades[id]++;
+    return p;
+  }
+  class Game {
+    constructor(meta, classId, seed, options = {}) {
+      this.profile = profile(meta);
+      this.classId = D.classes[classId] ? classId : "knight";
+      this.profile.selectedClass = this.classId;
+      this.seed = finite(seed, Date.now()) >>> 0 || 7919;
+      this.rng = this.seed;
+      this.uid = 0;
+      this.mode = options.mode === "arena" ? "arena" : "adventure";
+      this.coop = !!options.coop;
+      this.story = { choices: {}, seen: [] };
+      this.arena = null;
+      this.floorIndex = 0;
+      this.status = "active";
+      this.elapsed = 0;
+      this.kills = 0;
+      this.seals = { puzzle: false, miniboss: false };
+      this.events = [];
+      this.projectiles = [];
+      this.hazards = [];
+      this.effects = [];
+      this.drops = [];
+      this.enemies = [];
+      this.rooms = [];
+      this._settled = false;
+      this._accumulator = 0;
+      this._transitionCooldown = 0;
+      const cls = D.classes[this.classId];
+      const startingWeapon = this.makeItem("weapon", cls.weapon, "common", 1);
+      this.p = {
+        x: 17,
+        y: 17,
+        hp: cls.hp,
+        maxHp: cls.hp,
+        stamina: 100,
+        maxStamina: 100,
+        coins: 24,
+        level: 1,
+        xp: 0,
+        nextXp: 45,
+        potions: 3,
+        maxPotions: 5,
+        classId: this.classId,
+        weaponId: cls.weapon,
+        inventory: [startingWeapon],
+        equipped: { weapon: startingWeapon.id, armor: null, charm: null },
+        facing: -Math.PI / 2,
+        attackCooldown: 0,
+        skillCooldown: 0,
+        dodgeCooldown: 0,
+        dodgeTime: 0,
+        iframes: 0,
+        guardTime: 0,
+        anim: "idle",
+        attackTime: 0,
+      };
+      this.p.playerIndex = 0;
+      this.players = [this.p];
+      this._stats();
+      this.p.hp = this.p.maxHp;
+      if (this.coop) {
+        const c2 = D.classes[options.class2] || D.classes.rogue;
+        const second = copy(this.p),
+          weapon = this.makeItem("weapon", c2.weapon, "common", 1);
+        Object.assign(second, {
+          playerIndex: 1,
+          classId: c2.id,
+          hp: c2.hp,
+          maxHp: c2.hp,
+          x: 18.2,
+          inventory: [weapon],
+          weaponId: c2.weapon,
+          equipped: { weapon: weapon.id, armor: null, charm: null },
+          stats: null,
+        });
+        this.players.push(second);
+        this._withPlayer(1, () => {
+          this._stats();
+          this.p.hp = this.p.maxHp;
+        });
+      }
+      if (this.mode === "arena") {
+        const order = D.floors.map((f) => f.boss);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = this.rand(0, i);
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        this.arena = {
+          wave: 1,
+          limit: 3,
+          waiting: false,
+          modifier: null,
+          bossKind: order[0],
+          defeated: [],
+          order,
+        };
+        this._startArenaWave();
+      } else {
+        this._generateFloor();
+        this._enter("entrance");
+        this.notice(D.floors[0].intro);
+      }
+    }
+    _withPlayer(index, fn) {
+      const previous = this.p,
+        stats = this.stats;
+      const player = this.players[index];
+      if (!player) return false;
+      this.p = player;
+      this.stats = player.stats || stats;
+      try {
+        return fn(player);
+      } finally {
+        this.p = previous;
+        this.stats = previous.stats || stats;
+      }
+    }
+    livingPlayers() {
+      return this.players.filter((p) => p.hp > 0);
+    }
+    playerStats(index = 0) {
+      return this.players[index] ? this.players[index].stats : null;
+    }
+    _nearestPlayer(entity) {
+      return (
+        this.livingPlayers().sort(
+          (a, b) => dist(a, entity) - dist(b, entity),
+        )[0] || this.players[0]
+      );
+    }
+    random() {
+      let t = (this.rng = (this.rng + 0x6d2b79f5) >>> 0);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    rand(a, b) {
+      return a + Math.floor(this.random() * (b - a + 1));
+    }
+    pick(a) {
+      return a[Math.floor(this.random() * a.length)];
+    }
+    id(prefix) {
+      return prefix + "-" + ++this.uid;
+    }
+    notice(text) {
+      this.events.push({ type: "notice", text });
+    }
+    makeItem(kind, baseId, rarity, level) {
+      const source =
+        kind === "weapon" ? D.weapons : kind === "armor" ? D.armor : D.charms;
+      const base = source[baseId] || source[Object.keys(source)[0]];
+      rarity = D.rarities[rarity] ? rarity : "common";
+      level =
+        level ||
+        (this.mode === "arena" ? this.arena.wave : this.floorIndex + 1);
+      const mult = D.rarities[rarity].multiplier * (1 + (level - 1) * 0.16);
+      return {
+        id: this.id("item"),
+        kind,
+        baseId: base.id,
+        name: base.name,
+        sprite: base.sprite,
+        rarity,
+        level,
+        description: base.description,
+        power:
+          kind === "weapon"
+            ? Math.round(base.damage * mult)
+            : Math.round(
+                (base.hp ||
+                  base.damage * 100 ||
+                  base.speed * 20 ||
+                  base.crit * 100 ||
+                  10) * mult,
+              ),
+        multiplier: mult,
+      };
+    }
+    rollItem(quality) {
+      const roll =
+        this.random() +
+        (quality || 0) +
+        (this.mode === "arena" ? this.arena.wave - 1 : this.floorIndex) * 0.1 +
+        (this.story.choices.bargain === "cursed" ? 0.16 : 0);
+      const rarity =
+        roll > 1.1
+          ? "epic"
+          : roll > 0.82
+            ? "rare"
+            : roll > 0.43
+              ? "uncommon"
+              : "common";
+      const kind = this.pick(["weapon", "weapon", "armor", "charm"]);
+      const source =
+        kind === "weapon" ? D.weapons : kind === "armor" ? D.armor : D.charms;
+      return this.makeItem(kind, this.pick(Object.keys(source)), rarity);
+    }
+    equippedItem(kind, index) {
+      const p = index === undefined ? this.p : this.players[index];
+      return p
+        ? p.inventory.find((i) => i.id === p.equipped[kind]) || null
+        : null;
+    }
+    weapon(index) {
+      const p = index === undefined ? this.p : this.players[index];
+      return D.weapons[p && p.weaponId] || D.weapons.iron_sword;
+    }
+    _stats() {
+      if (
+        this.players &&
+        this.players.length > 1 &&
+        this.p === this.players[0] &&
+        !this._computingStats
+      ) {
+        this._computingStats = true;
+        try {
+          this.players.forEach((_, i) =>
+            this._withPlayer(i, () => this._stats()),
+          );
+        } finally {
+          this._computingStats = false;
+        }
+        return;
+      }
+      const p = this.p,
+        cls = D.classes[p.classId];
+      const stats = {
+        hp: cls.hp + this.profile.upgrades.vitality * 8 + (p.level - 1) * 6,
+        defense: p.classId === "knight" ? 0.06 : 0,
+        damage: 1 + this.profile.upgrades.force * 0.05 + (p.level - 1) * 0.07,
+        speed: cls.speed,
+        crit: 0.05,
+        gold: 1,
+        stamina: 100,
+      };
+      ["armor", "charm"].forEach((kind) => {
+        const item = this.equippedItem(kind);
+        if (!item) return;
+        const base = (kind === "armor" ? D.armor : D.charms)[item.baseId],
+          m = item.multiplier || 1;
+        ["hp", "defense", "damage", "speed", "crit", "gold", "stamina"].forEach(
+          (k) => {
+            stats[k] += (base[k] || 0) * m;
+          },
+        );
+      });
+      if (this.story.choices.oath === "rescue") {
+        stats.hp += 12;
+        stats.speed += 0.25;
+      }
+      if (this.story.choices.oath === "focus") stats.damage *= 1.15;
+      this.stats = stats;
+      p.stats = stats;
+      p.maxHp = Math.round(stats.hp);
+      p.maxStamina = Math.round(stats.stamina);
+      p.hp = Math.min(p.hp, p.maxHp);
+      p.stamina = Math.min(p.stamina, p.maxStamina);
+    }
+    equip(id, index = 0) {
+      return this._withPlayer(index, () => this._equip(id));
+    }
+    _equip(id) {
+      const item =
+        typeof id === "number"
+          ? this.p.inventory[id]
+          : this.p.inventory.find((i) => i.id === id);
+      if (!item || this.status !== "active" || this.p.hp <= 0) return false;
+      this.p.equipped[item.kind] = item.id;
+      if (item.kind === "weapon") this.p.weaponId = item.baseId;
+      this._stats();
+      this.notice("Equipped " + item.name + ".");
+      this.events.push({ type: "equip", item });
+      return true;
+    }
+    _generateFloor() {
+      this.seals = { puzzle: false, miniboss: false };
+      const f = D.floors[this.floorIndex];
+      const layout = [
+        ["entrance", "entrance", 0, 0],
+        ["hall", "combat", 0, -1],
+        ["puzzle", "puzzle", -1, -1],
+        ["miniboss", "miniboss", 1, -1],
+        ["treasure", "treasure", -1, 0],
+        ["merchant", "merchant", 1, 0],
+        ["boss", "boss", 0, -2],
+      ];
+      this.rooms = layout.map(([id, type, mapX, mapY]) => {
+        const w = type === "boss" ? 40 : 34,
+          h = type === "boss" ? 28 : 24;
+        const tiles = Array.from({ length: h }, (_, y) =>
+          Array.from({ length: w }, (_, x) =>
+            x === 0 || y === 0 || x === w - 1 || y === h - 1 ? 1 : 0,
+          ),
+        );
+        const r = {
+          id,
+          type,
+          name: {
+            entrance: "Wayfarer’s Rest",
+            combat: "The Crossing",
+            puzzle:
+              f.puzzle === "runes"
+                ? "Chamber of Echoes"
+                : f.puzzle === "crates"
+                  ? "The Weighing Hall"
+                  : "Hall of Reflections",
+            miniboss: D.enemies[f.miniboss].name,
+            treasure: "Forgotten Reliquary",
+            merchant: "The Lantern Market",
+            boss: D.enemies[f.boss].name,
+          }[type],
+          mapX,
+          mapY,
+          w,
+          h,
+          tiles,
+          exits: [],
+          fixtures: [],
+          discovered: id === "entrance",
+          visited: false,
+          cleared: !["combat", "miniboss", "boss"].includes(type),
+          enemies: [],
+          drops: [],
+          entered: false,
+          offers: [],
+          theme: f.theme,
+          variant: this.rand(0, 2),
+        };
+        this._layoutRoom(r);
+        for (let i = 0; i < (type === "boss" ? 7 : 5); i++) {
+          let dx = 3,
+            dy = 3;
+          for (let attempt = 0; attempt < 40; attempt++) {
+            dx = this.rand(3, w - 4);
+            dy = this.rand(3, h - 4);
+            if (tiles[dy][dx] === 0 && tiles[dy + 1][dx] === 0) break;
+          }
+          r.fixtures.push({
+            id: this.id("deco"),
+            kind: "decoration",
+            sprite: this.pick(["bones", "pot", "rubble"]),
+            x: dx + 0.5,
+            y: dy + 0.5,
+            solid: false,
+          });
+        }
+        if (type === "entrance")
+          r.fixtures.push({
+            id: this.id("camp"),
+            kind: "campfire",
+            x: 17,
+            y: 12,
+            used: false,
+            label: "Rest at the flame",
+          });
+        if (type === "treasure")
+          r.fixtures.push({
+            id: this.id("chest"),
+            kind: "chest",
+            x: 17,
+            y: 11,
+            opened: false,
+          });
+        if (type === "merchant") {
+          r.fixtures.push({
+            id: this.id("merchant"),
+            kind: "merchant",
+            x: 17,
+            y: 10,
+            label: "Mara, the Lantern Keeper",
+          });
+          for (let i = 0; i < 3; i++) {
+            const item = this.rollItem(0.24);
+            r.offers.push({
+              id: this.id("offer"),
+              item,
+              price: Math.round(
+                (23 + this.floorIndex * 10) * D.rarities[item.rarity].value,
+              ),
+              sold: false,
+            });
+          }
+          r.offers.push({
+            id: this.id("offer"),
+            kind: "potion",
+            name: "Healing Draught",
+            price: 18 + this.floorIndex * 5,
+            sold: false,
+          });
+          r.hint =
+            "Approach Mara and press E to trade. Select an offer in the merchant panel.";
+        }
+        if (type === "puzzle") this._makePuzzle(r, f.puzzle);
+        return r;
+      });
+      const link = (from, dir, to) => {
+        const r = this.rooms.find((v) => v.id === from),
+          t = this.rooms.find((v) => v.id === to),
+          opposite = { n: "s", s: "n", e: "w", w: "e" };
+        const add = (room, d, dest) => {
+          const x =
+            d === "w"
+              ? 0.5
+              : d === "e"
+                ? room.w - 0.5
+                : Math.floor(room.w / 2) + 0.5;
+          const y =
+            d === "n"
+              ? 0.5
+              : d === "s"
+                ? room.h - 0.5
+                : Math.floor(room.h / 2) + 0.5;
+          room.exits.push({
+            dir: d,
+            to: dest,
+            x,
+            y,
+            locked: dest === "boss",
+            requiresSeals: dest === "boss",
+          });
+          for (let offset = -1; offset <= 1; offset++)
+            room.tiles[Math.floor(y) + (d === "e" || d === "w" ? offset : 0)][
+              Math.floor(x) + (d === "n" || d === "s" ? offset : 0)
+            ] = 0;
+        };
+        add(r, dir, to);
+        add(t, opposite[dir], from);
+      };
+      link("entrance", "n", "hall");
+      link("entrance", "w", "treasure");
+      link("entrance", "e", "merchant");
+      link("hall", "w", "puzzle");
+      link("hall", "e", "miniboss");
+      link("hall", "n", "boss");
+    }
+    _layoutRoom(r) {
+      const { w, h, type, theme, variant } = r,
+        cx = Math.floor(w / 2),
+        cy = Math.floor(h / 2);
+      // A generous central crossing connects every exit; side rooms contain usable alcoves.
+      const paint = (sx, sy, width, height) => {
+        for (let y = Math.max(2, sy); y < Math.min(h - 2, sy + height); y++)
+          for (let x = Math.max(2, sx); x < Math.min(w - 2, sx + width); x++) {
+            if (Math.abs(x - cx) > 2 && Math.abs(y - cy) > 2) r.tiles[y][x] = 1;
+          }
+      };
+      r.architecture =
+        theme === "ashen"
+          ? "Broken arcades"
+          : theme === "moss"
+            ? "Rootbound cloisters"
+            : "Prismatic galleries";
+      if (["combat", "miniboss"].includes(type)) {
+        if (theme === "ashen") {
+          const inset = variant === 1 ? 1 : 0;
+          for (const [x, y, flip] of [
+            [5 + inset, 4, 0],
+            [w - 13 - inset, 4, 1],
+            [5, h - 9, 0],
+            [w - 13, h - 9, 1],
+          ]) {
+            paint(x, y, 8, 1);
+            paint(x + (flip ? 7 : 0), y, 1, 5);
+            paint(x + (flip ? 1 : 5), y + 3, 2, 2);
+          }
+          if (variant === 2) {
+            paint(3, 7, 2, 3);
+            paint(w - 5, h - 10, 2, 3);
+          }
+        } else if (theme === "moss") {
+          for (const [x, y] of [
+            [5, 4],
+            [w - 12, 4],
+            [5, h - 9],
+            [w - 12, h - 9],
+          ]) {
+            paint(x, y, 5 + (variant === 1 ? 1 : 0), 1);
+            paint(x, y + 1, 2, 3);
+            paint(x + 3, y + 4, 4, 1);
+            if (variant !== 0) paint(x + 5, y + 1, 1, 2);
+          }
+        } else {
+          for (const [x, y, sign] of [
+            [5, 4, 1],
+            [w - 7, 4, -1],
+            [5, h - 8, 1],
+            [w - 7, h - 8, -1],
+          ]) {
+            for (let j = 0; j < 3; j++)
+              paint(
+                x + j * 2 * sign,
+                y + (variant === 1 ? 0 : j),
+                2,
+                variant === 2 ? 2 : 1,
+              );
+          }
+          paint(3, 7, 6, 1);
+          paint(w - 9, h - 8, 6, 1);
+        }
+      } else if (type === "boss") {
+        for (const [x, y] of [
+          [7, 5],
+          [w - 10, 5],
+          [7, h - 8],
+          [w - 10, h - 8],
+        ]) {
+          paint(x, y, theme === "moss" ? 3 : 2, 2);
+          if (theme === "ashen") paint(x + (variant ? 2 : -1), y + 2, 1, 2);
+          if (theme === "crystal") paint(x + 2, y + 2, 2, 1);
+        }
+      } else if (type !== "puzzle") {
+        for (const [x, y, left] of [
+          [4, 4, true],
+          [w - 10, 4, false],
+          [4, h - 8, true],
+          [w - 10, h - 8, false],
+        ]) {
+          paint(x, y, 6, 1);
+          paint(x + (left ? 0 : 5), y + 1, 1, 3);
+          if (theme === "moss" && variant === 2) paint(x + 2, y + 3, 2, 1);
+        }
+        if (type === "treasure") {
+          paint(11, 5, 3, 2);
+          paint(21, 5, 3, 2);
+        }
+        if (type === "merchant") {
+          paint(10, 6, 3, 2);
+          paint(22, 6, 3, 2);
+        }
+      }
+      // Repair any enclosed island without changing the central corridors.
+      const flood = () => {
+        const seen = new Set(),
+          queue = [[cx, h - 6]];
+        for (let i = 0; i < queue.length; i++) {
+          const [x, y] = queue[i],
+            key = x + "," + y;
+          if (seen.has(key) || !r.tiles[y] || r.tiles[y][x] !== 0) continue;
+          seen.add(key);
+          queue.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]);
+        }
+        return seen;
+      };
+      let seen = flood();
+      for (let y = 1; y < h - 1; y++)
+        for (let x = 1; x < w - 1; x++)
+          if (r.tiles[y][x] === 0 && !seen.has(x + "," + y)) {
+            for (let px = Math.min(x, cx); px <= Math.max(x, cx); px++)
+              r.tiles[y][px] = 0;
+            seen = flood();
+          }
+    }
+    _makePuzzle(r, kind) {
+      r.cleared = false;
+      if (kind === "runes") {
+        const symbols = ["Sun", "Wave", "Leaf"];
+        const order = [0, 1, 2].sort(() => this.random() - 0.5);
+        r.puzzle = {
+          kind,
+          order,
+          progress: 0,
+          solved: false,
+          clue: order.map((i) => symbols[i]).join(" → "),
+          hint: "Read the inscription. Activate the three runes in its order with E.",
+        };
+        symbols.forEach((symbol, i) =>
+          r.fixtures.push({
+            id: this.id("rune"),
+            kind: "rune",
+            index: i,
+            symbol,
+            label: symbol,
+            x: 10 + i * 7,
+            y: 11,
+            lit: false,
+          }),
+        );
+        r.fixtures.push({
+          id: this.id("inscription"),
+          kind: "inscription",
+          x: 17,
+          y: 6,
+          text: r.puzzle.clue,
+        });
+      } else if (kind === "crates") {
+        r.puzzle = {
+          kind,
+          solved: false,
+          clue: "Two stones. Two roots. Let both rest upon the golden leaves.",
+          hint: "Walk into a crate to push it onto a gold plate. The plates hold stones in place. E at the lever resets them.",
+        };
+        [12, 22].forEach((x) => {
+          r.fixtures.push({
+            id: this.id("plate"),
+            kind: "plate",
+            x,
+            y: 9,
+            active: false,
+          });
+          r.fixtures.push({
+            id: this.id("crate"),
+            kind: "crate",
+            x,
+            y: 13,
+            startX: x,
+            startY: 13,
+            solid: true,
+          });
+        });
+        r.fixtures.push({
+          id: this.id("reset"),
+          kind: "reset",
+          x: 7,
+          y: 17,
+          label: "Reset stones",
+        });
+      } else {
+        r.puzzle = {
+          kind,
+          solved: false,
+          clue: "The light must climb, then cross. Turn both mirrors toward the rising sun.",
+          hint: "E rotates a nearby mirror. Guide the beam from the western crystal, up, then right into the receiver.",
+          beam: [],
+        };
+        r.fixtures.push({
+          id: this.id("emitter"),
+          kind: "emitter",
+          x: 7,
+          y: 13,
+          direction: 0,
+        });
+        r.fixtures.push({
+          id: this.id("mirror"),
+          kind: "mirror",
+          x: 16,
+          y: 13,
+          orientation: 1,
+        });
+        r.fixtures.push({
+          id: this.id("mirror"),
+          kind: "mirror",
+          x: 16,
+          y: 6,
+          orientation: 1,
+        });
+        r.fixtures.push({
+          id: this.id("receiver"),
+          kind: "receiver",
+          x: 27,
+          y: 6,
+          active: false,
+        });
+      }
+      r.hint = r.puzzle.hint;
+    }
+    _spawn(kind, x, y, options) {
+      const b = D.enemies[kind],
+        o = options || {};
+      const baseHp =
+        this.mode === "arena" && o.boss
+          ? 520 + (this.arena.wave - 1) * 220
+          : b.hp;
+      const hp = Math.round(
+        baseHp *
+          (o.scale || 1) *
+          (this.coop ? 1.55 : 1) *
+          (this.story.choices.bargain === "cursed" ? 1.15 : 1) *
+          (this.arena && this.arena.modifier === "unyielding" ? 1.25 : 1),
+      );
+      const e = {
+        id: this.id("enemy"),
+        kind,
+        name: b.name,
+        sprite: b.sprite,
+        x,
+        y,
+        hp,
+        maxHp: hp,
+        radius: o.boss ? 0.8 : o.miniboss ? 0.65 : 0.4,
+        boss: !!o.boss,
+        miniboss: !!o.miniboss,
+        phase: 1,
+        facing: 0,
+        anim: "idle",
+        cooldown: 0.65 + this.random() * 0.6,
+        attack: null,
+        slow: 0,
+        poison: 0,
+        burn: 0,
+        dotTimer: 0,
+        hitTime: 0,
+        stun: 0,
+        cycle: 0,
+        summon: !!o.summon,
+      };
+      this.enemies.push(e);
+      return e;
+    }
+    _enter(id, fromDir) {
+      if (this.p !== this.players[0])
+        return this._withPlayer(0, () => this._enter(id, fromDir));
+      if (this.room) {
+        this.room.enemies = this.enemies;
+        this.room.drops = this.drops;
+      }
+      const r = this.rooms.find((v) => v.id === id);
+      if (!r) return false;
+      this.room = r;
+      r.visited = true;
+      r.discovered = true;
+      r.exits.forEach((exit) => {
+        const next = this.rooms.find((v) => v.id === exit.to);
+        if (next) next.discovered = true;
+      });
+      this.enemies = r.enemies;
+      this.drops = r.drops;
+      this.projectiles = [];
+      this.hazards = [];
+      this.effects = [];
+      this._transitionCooldown = 0.75;
+      if (fromDir) {
+        const back = { n: "s", s: "n", e: "w", w: "e" }[fromDir];
+        const exit = r.exits.find((e) => e.dir === back);
+        this.p.x = exit.x + (back === "w" ? 2 : back === "e" ? -2 : 0);
+        this.p.y = exit.y + (back === "n" ? 2 : back === "s" ? -2 : 0);
+      } else {
+        this.p.x = r.w / 2;
+        this.p.y = r.h - 6;
+      }
+      this.p.iframes = Math.max(this.p.iframes, 0.6);
+      this.p.dodgeTime = 0;
+      for (let i = 1; i < this.players.length; i++) {
+        const p = this.players[i];
+        p.x = this.p.x + 1.1;
+        p.y = this.p.y;
+        if (!this._walkable(p.x, p.y, 0.32)) {
+          p.x = this.p.x;
+          p.y = this.p.y + 1.1;
+        }
+        p.dodgeTime = 0;
+        p.iframes = 0.6;
+      }
+      if (!r.entered) {
+        r.entered = true;
+        if (r.type === "combat") {
+          const f = D.floors[this.floorIndex],
+            count = 5 + this.floorIndex * 2;
+          for (let i = 0; i < count; i++) {
+            const pos = this._freePosition(5, true);
+            this._spawn(f.enemies[i % f.enemies.length], pos.x, pos.y);
+          }
+        }
+        if (r.type === "miniboss")
+          this._spawn(D.floors[this.floorIndex].miniboss, r.w / 2, 8, {
+            miniboss: true,
+          });
+        if (r.type === "boss") {
+          this._spawn(D.floors[this.floorIndex].boss, r.w / 2, 8, {
+            boss: true,
+          });
+          this.events.push({ type: "boss", name: r.name });
+        }
+        if (r.hint) this.notice(r.hint);
+      }
+      if (r.puzzle && r.puzzle.kind === "mirrors") this._mirrorBeam();
+      this._updateDoors();
+      this.events.push({ type: "room", room: r.id });
+      return true;
+    }
+    _freePosition(minDistance, avoidCenter) {
+      for (let i = 0; i < 100; i++) {
+        const pos = {
+          x: this.rand(4, this.room.w - 5) + 0.5,
+          y: this.rand(4, this.room.h - 5) + 0.5,
+        };
+        if (
+          this._walkable(pos.x, pos.y, 0.6) &&
+          this.enemies.every((e) => e.hp <= 0 || dist(e, pos) > 1.4) &&
+          dist(pos, this.p) > (minDistance || 0) &&
+          (!avoidCenter ||
+            Math.abs(pos.x - this.room.w / 2) > 2 ||
+            pos.y < this.room.h / 2)
+        )
+          return pos;
+      }
+      return { x: this.room.w / 2 + 4, y: 6 };
+    }
+    _updateDoors() {
+      this.rooms.forEach((r) =>
+        r.exits.forEach((e) => {
+          e.locked =
+            e.requiresSeals && !(this.seals.puzzle && this.seals.miniboss);
+          e.combatLocked =
+            r.id === this.room.id &&
+            this.enemies.some((v) => v.hp > 0) &&
+            !r.cleared;
+        }),
+      );
+    }
+    _wall(x, y) {
+      const r = this.room;
+      if (x < 0 || y < 0 || x >= r.w || y >= r.h) return true;
+      if (r.tiles[Math.floor(y)][Math.floor(x)] === 1) return true;
+      for (const e of r.exits)
+        if ((e.locked || e.combatLocked) && Math.hypot(x - e.x, y - e.y) < 1.8)
+          return true;
+      return false;
+    }
+    _walkable(x, y, radius, ignore) {
+      for (const dx of [-radius, radius])
+        for (const dy of [-radius, radius])
+          if (this._wall(x + dx, y + dy)) return false;
+      return !this.room.fixtures.some(
+        (f) =>
+          f.kind === "crate" &&
+          f !== ignore &&
+          Math.abs(f.x - x) < radius + 0.44 &&
+          Math.abs(f.y - y) < radius + 0.44,
+      );
+    }
+    _lineOfSight(a, b) {
+      const steps = Math.ceil(dist(a, b) * 4);
+      for (let i = 1; i < steps; i++)
+        if (
+          this._wall(
+            a.x + ((b.x - a.x) * i) / steps,
+            a.y + ((b.y - a.y) * i) / steps,
+          )
+        )
+          return false;
+      return true;
+    }
+    _move(entity, dx, dy, player) {
+      const radius = entity.radius || 0.32;
+      const axis = (sx, sy) => {
+        const nx = entity.x + sx,
+          ny = entity.y + sy;
+        if (player) {
+          const crate = this.room.fixtures.find(
+            (f) =>
+              f.kind === "crate" &&
+              Math.abs(f.x - nx) < radius + 0.44 &&
+              Math.abs(f.y - ny) < radius + 0.44,
+          );
+          if (
+            crate &&
+            !crate.settled &&
+            this._walkable(crate.x + sx, crate.y + sy, 0.47, crate)
+          ) {
+            crate.x += sx;
+            crate.y += sy;
+          }
+        }
+        if (this._walkable(nx, ny, radius)) {
+          entity.x = nx;
+          entity.y = ny;
+        }
+      };
+      axis(dx, 0);
+      axis(0, dy);
+    }
+    step(dt, input, input2) {
+      return this.advance(dt, input, input2);
+    }
+    advance(dt, input = {}, input2 = {}) {
+      if (this.status !== "active") return;
+      dt = clamp(finite(dt, 0), 0, 0.15);
+      const inputs = input.players || [input, input2];
+      if (!this._pendingInputs)
+        this._pendingInputs = this.players.map(() => ({
+          dodge: false,
+          skill: false,
+          attackPressed: false,
+        }));
+      this._pendingInputs.forEach((pending, i) =>
+        ["dodge", "skill", "attackPressed"].forEach((k) => {
+          pending[k] = pending[k] || !!(inputs[i] && inputs[i][k]);
+        }),
+      );
+      this._accumulator += dt;
+      while (this._accumulator + 1e-9 >= 1 / 60 && this.status === "active") {
+        this._accumulator -= 1 / 60;
+        this._tick(
+          1 / 60,
+          this.players.map((_, i) =>
+            Object.assign({}, inputs[i] || {}, this._pendingInputs[i]),
+          ),
+        );
+        this._pendingInputs.forEach((p) => {
+          p.dodge = false;
+          p.skill = false;
+          p.attackPressed = false;
+        });
+      }
+    }
+    _tickPlayer(dt, input) {
+      if (this.p.hp <= 0) {
+        this.p.moving = false;
+        this.p.anim = "downed";
+        return;
+      }
+      const p = this.p;
+      [
+        "attackCooldown",
+        "skillCooldown",
+        "dodgeCooldown",
+        "dodgeTime",
+        "iframes",
+        "guardTime",
+        "attackTime",
+      ].forEach((k) => {
+        p[k] = Math.max(0, (p[k] || 0) - dt);
+      });
+      p.stamina = Math.min(
+        p.maxStamina,
+        p.stamina + dt * (p.dodgeTime > 0 ? 0 : 24),
+      );
+      let mx = finite(input.x, 0),
+        my = finite(input.y, 0),
+        len = Math.hypot(mx, my);
+      if (len > 1) {
+        mx /= len;
+        my /= len;
+      }
+      if (
+        Number.isFinite(input.aimX) &&
+        Number.isFinite(input.aimY) &&
+        Math.hypot(input.aimX - p.x, input.aimY - p.y) > 0.05
+      )
+        p.facing = Math.atan2(input.aimY - p.y, input.aimX - p.x);
+      else if (len > 0.05 && !input.attack) p.facing = Math.atan2(my, mx);
+      if (input.dodge) this._dodge(mx, my);
+      if (input.skill) this._skill();
+      if ((input.attack || input.attackPressed) && p.dodgeTime <= 0)
+        this._attack();
+      if (p.dodgeTime > 0) {
+        mx = p.dodgeX;
+        my = p.dodgeY;
+      }
+      const speed =
+        p.dodgeTime > 0
+          ? p.classId === "rogue"
+            ? 16
+            : 13.5
+          : this.stats.speed;
+      this._move(p, mx * dt * speed, my * dt * speed, true);
+      p.moving = len > 0.05 || p.dodgeTime > 0;
+      p.vx = mx * speed;
+      p.vy = my * speed;
+      p.anim =
+        p.dodgeTime > 0
+          ? "dodge"
+          : p.attackTime > 0
+            ? "attack"
+            : len > 0.05
+              ? "run"
+              : "idle";
+      if (p.dodgeTime > 0 && this.random() < 0.3)
+        this.effect("dust", p.x, p.y, 0.3, 0.25);
+    }
+    _tick(dt, inputs) {
+      this.elapsed += dt;
+      this._transitionCooldown -= dt;
+      this.players.forEach((_, i) =>
+        this._withPlayer(i, () => this._tickPlayer(dt, inputs[i] || {})),
+      );
+      for (const e of this.enemies)
+        if (e.hp > 0) {
+          const target = this._nearestPlayer(e);
+          e.targetPlayer = target.playerIndex;
+          this._withPlayer(target.playerIndex, () => this._enemy(e, dt));
+        }
+      this._projectiles(dt);
+      this._hazards(dt);
+      this.effects.forEach((e) => {
+        e.ttl -= dt;
+      });
+      this.effects = this.effects.filter((e) => e.ttl > 0).slice(-160);
+      this.players.forEach((p, i) => {
+        if (p.hp > 0) this._withPlayer(i, () => this._collect());
+      });
+      this._checkPuzzle();
+      this._clearRoom();
+      if (this.status === "active" && this._transitionCooldown <= 0) {
+        const exit = this.room.exits.find(
+          (e) =>
+            !e.locked &&
+            !e.combatLocked &&
+            this.livingPlayers().some((p) => dist(p, e) < 1.05),
+        );
+        if (exit) this._enter(exit.to, exit.dir);
+      }
+      if (this.events.length > 80)
+        this.events.splice(0, this.events.length - 80);
+    }
+    _dodge(mx, my) {
+      const p = this.p,
+        cost = p.classId === "rogue" ? 24 : 30;
+      if (p.dodgeCooldown > 0 || p.stamina < cost) return false;
+      const len = Math.hypot(mx, my);
+      p.dodgeX = len > 0.1 ? mx / len : Math.cos(p.facing);
+      p.dodgeY = len > 0.1 ? my / len : Math.sin(p.facing);
+      p.stamina -= cost;
+      p.dodgeTime = p.classId === "rogue" ? 0.29 : 0.25;
+      p.iframes = p.dodgeTime + 0.08;
+      p.dodgeCooldown = p.classId === "rogue" ? 0.38 : 0.55;
+      this.events.push({ type: "dodge" });
+      return true;
+    }
+    _attack() {
+      const p = this.p;
+      if (p.attackCooldown > 0) return;
+      const w = this.weapon(),
+        item = this.equippedItem("weapon"),
+        damage = w.damage * (item ? item.multiplier : 1) * this.stats.damage;
+      p.attackCooldown = w.cooldown;
+      p.attackTime = 0.18;
+      this.events.push({
+        type: "attack",
+        kind: w.type,
+        weapon: w.id,
+        playerIndex: p.playerIndex,
+      });
+      if (w.type === "ranged") {
+        this._projectile(
+          p.x + Math.cos(p.facing) * 0.6,
+          p.y + Math.sin(p.facing) * 0.6,
+          p.facing,
+          w.speed,
+          "player",
+          w.projectile,
+          damage,
+          w.range / w.speed,
+          {
+            effect: w.effect,
+            pierce: w.pierce || 0,
+            splash: w.splash || 0,
+            crit: w.crit || 0,
+          },
+        );
+      } else {
+        this.effect(
+          w.type === "thrust" ? "thrust" : "slash",
+          p.x,
+          p.y,
+          w.range,
+          0.2,
+          { angle: p.facing, arc: w.arc, color: w.color },
+        );
+        for (const e of this.enemies) {
+          const d = dist(p, e),
+            a = Math.atan2(e.y - p.y, e.x - p.x);
+          if (
+            e.hp > 0 &&
+            d < w.range + e.radius &&
+            (d < 0.8 || Math.abs(angleDiff(a, p.facing)) < w.arc / 2) &&
+            this._lineOfSight(p, e)
+          )
+            this._hitEnemy(
+              e,
+              damage,
+              w.effect,
+              w.knockback || 0.18,
+              w.crit || 0,
+            );
+        }
+      }
+    }
+    _skill() {
+      const p = this.p;
+      if (p.skillCooldown > 0) return false;
+      p.skillCooldown = D.classes[p.classId].skillCooldown;
+      if (p.classId === "knight") {
+        p.guardTime = 3;
+        this.effect("guard", p.x, p.y, 3.5, 0.5, { color: "#ffdb87" });
+        for (const e of this.enemies)
+          if (e.hp > 0 && dist(e, p) < 3.7)
+            this._hitEnemy(e, 36 * this.stats.damage, null, 1.2);
+      } else if (p.classId === "arcanist") {
+        this.effect("nova", p.x, p.y, 5.3, 0.6, { color: "#a8dcff" });
+        for (const e of this.enemies)
+          if (e.hp > 0 && dist(e, p) < 5.5)
+            this._hitEnemy(e, 48 * this.stats.damage, "frost", 0.7);
+        this.projectiles = this.projectiles.filter(
+          (v) => v.owner !== "enemy" || dist(v, p) > 5.5,
+        );
+      } else {
+        for (let i = -3; i <= 3; i++)
+          this._projectile(
+            p.x,
+            p.y,
+            p.facing + i * 0.14,
+            16,
+            "player",
+            "knife",
+            24 * this.stats.damage,
+            0.95,
+            { pierce: 2, effect: "poison" },
+          );
+      }
+      this.events.push({
+        type: "skill",
+        classId: p.classId,
+        playerIndex: p.playerIndex,
+      });
+      return true;
+    }
+    effect(kind, x, y, radius, ttl, extra) {
+      this.effects.push(
+        Object.assign(
+          { id: this.id("fx"), kind, x, y, radius, ttl, maxTtl: ttl },
+          extra,
+        ),
+      );
+    }
+    _hitEnemy(e, damage, effect, knockback, extraCrit) {
+      if (e.hp <= 0) return;
+      const critical = this.random() < this.stats.crit + (extraCrit || 0);
+      damage = Math.round(damage * (critical ? 1.65 : 1));
+      e.hp -= damage;
+      e.hitTime = 0.16;
+      this.effect("damage", e.x, e.y - 1, 0, 0.7, {
+        text: String(damage),
+        critical,
+        color: critical ? "#ffe89c" : "#fff0df",
+      });
+      this.events.push({ type: "hit", x: e.x, y: e.y, damage, critical });
+      if (knockback && !e.boss) {
+        const a = Math.atan2(e.y - this.p.y, e.x - this.p.x);
+        this._move(e, Math.cos(a) * knockback, Math.sin(a) * knockback);
+        e.stun = 0.12;
+      }
+      if (effect === "frost") e.slow = 3;
+      if (effect === "poison") e.poison = 4;
+      if (effect === "fire") e.burn = 2.5;
+      if (effect === "chain") {
+        const targets = this.enemies
+          .filter((v) => v.id !== e.id && v.hp > 0 && dist(v, e) < 5)
+          .sort((a, b) => dist(a, e) - dist(b, e))
+          .slice(0, 2);
+        targets.forEach((v) => {
+          this.effect("lightning", e.x, e.y, 0, 0.25, {
+            x2: v.x,
+            y2: v.y,
+            color: "#dbc4ff",
+          });
+          this._hitEnemy(v, damage * 0.65, null, 0, -0.2);
+        });
+      }
+      if (e.hp <= 0) this._kill(e, effect);
+    }
+    _kill(e, effect) {
+      if (e.dead) return;
+      e.dead = true;
+      e.hp = 0;
+      this.kills++;
+      this.effect("poof", e.x, e.y, e.boss ? 2 : 0.8, 0.5, {
+        color: D.enemies[e.kind].color,
+      });
+      this.events.push({
+        type: "kill",
+        x: e.x,
+        y: e.y,
+        kind: e.kind,
+        boss: e.boss,
+      });
+      this._xp(e.boss ? 100 : e.miniboss ? 65 : 13 + this.floorIndex * 4);
+      this.drops.push({
+        id: this.id("drop"),
+        kind: "coin",
+        x: e.x,
+        y: e.y,
+        amount: Math.round(
+          (e.boss ? 65 : e.miniboss ? 30 : this.rand(4, 9)) * this.stats.gold,
+        ),
+      });
+      if (effect === "radiant" && this.p.hp > 0)
+        this.p.hp = Math.min(this.p.maxHp, this.p.hp + 2);
+      if (e.boss || e.miniboss || this.random() < 0.13)
+        this.drops.push({
+          id: this.id("drop"),
+          kind: "item",
+          x: e.x + 0.6,
+          y: e.y + 0.3,
+          item: this.rollItem(e.boss ? 0.6 : e.miniboss ? 0.35 : 0),
+        });
+      if (!e.boss && this.random() < 0.11)
+        this.drops.push({
+          id: this.id("drop"),
+          kind: "health",
+          x: e.x - 0.6,
+          y: e.y,
+          amount: 12,
+        });
+      if (e.boss || e.miniboss)
+        this.hazards = this.hazards.filter((h) => h.source !== e.id);
+    }
+    _xp(amount) {
+      this.players.forEach((_, i) =>
+        this._withPlayer(i, () => this._xpOne(amount)),
+      );
+    }
+    _xpOne(amount) {
+      const p = this.p;
+      p.xp += amount;
+      while (p.xp >= p.nextXp) {
+        p.xp -= p.nextXp;
+        p.level++;
+        p.nextXp = Math.round(p.nextXp * 1.36);
+        this._stats();
+        if (p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + 26);
+        this.effect("levelup", p.x, p.y, 3, 0.9);
+        this.events.push({
+          type: "levelup",
+          level: p.level,
+          playerIndex: p.playerIndex,
+        });
+        this.notice(
+          "Level " + p.level + "! Health restored. Your attacks grow stronger.",
+        );
+      }
+    }
+    _hurt(damage, sourceX, sourceY, index) {
+      if (index !== undefined)
+        return this._withPlayer(index, () =>
+          this._hurt(damage, sourceX, sourceY),
+        );
+      const p = this.p;
+      if (p.hp <= 0 || p.iframes > 0 || this.status !== "active") return;
+      damage = Math.max(
+        1,
+        Math.round(
+          damage *
+            (1 - Math.min(0.55, this.stats.defense)) *
+            (p.guardTime > 0 ? 0.22 : 1),
+        ),
+      );
+      p.hp = Math.max(0, p.hp - damage);
+      p.iframes = 0.68;
+      this.effect("damage", p.x, p.y - 1, 0, 0.7, {
+        text: "-" + damage,
+        color: "#ff9c9c",
+        player: true,
+      });
+      this.events.push({
+        type: "damage",
+        damage,
+        x: p.x,
+        y: p.y,
+        playerIndex: p.playerIndex,
+      });
+      if (Number.isFinite(sourceX)) {
+        const a = Math.atan2(p.y - sourceY, p.x - sourceX);
+        this._move(p, Math.cos(a) * 0.45, Math.sin(a) * 0.45, true);
+      }
+      if (p.hp <= 0) {
+        p.downed = true;
+        p.dodgeTime = 0;
+        if (this.livingPlayers().length === 0) this._finish(false);
+        else {
+          this.notice(
+            "Player " +
+              (p.playerIndex + 1) +
+              " is down! Approach and interact to revive at a health cost.",
+          );
+          this.events.push({ type: "downed", playerIndex: p.playerIndex });
+        }
+      }
+    }
+    _enemy(e, dt) {
+      const b = D.enemies[e.kind];
+      e.hitTime = Math.max(0, e.hitTime - dt);
+      e.stun = Math.max(0, e.stun - dt);
+      e.slow = Math.max(0, e.slow - dt);
+      e.dotTimer -= dt;
+      if ((e.poison > 0 || e.burn > 0) && e.dotTimer <= 0) {
+        e.dotTimer = 0.5;
+        const damage = (e.poison > 0 ? 4 : 0) + (e.burn > 0 ? 3 : 0);
+        e.hp -= damage;
+        this.effect("damage", e.x, e.y - 0.8, 0, 0.5, {
+          text: String(damage),
+          color: e.poison > 0 ? "#b4e782" : "#ffb178",
+        });
+        if (e.hp <= 0) {
+          this._kill(e);
+          return;
+        }
+      }
+      e.poison = Math.max(0, e.poison - dt);
+      e.burn = Math.max(0, e.burn - dt);
+      const ratio = e.hp / e.maxHp,
+        earlyFinal =
+          this.mode === "arena" && this.arena.modifier === "unyielding",
+        phase = e.boss
+          ? ratio < (earlyFinal ? 0.48 : 0.32)
+            ? 3
+            : ratio < 0.65
+              ? 2
+              : 1
+          : ratio < 0.5
+            ? 2
+            : 1;
+      if (phase > e.phase) {
+        e.phase = phase;
+        this.effect("nova", e.x, e.y, 4, 0.65, { color: b.color });
+        if (e.boss)
+          this.notice(b.name + " — phase " + phase + ". Stay moving!");
+      }
+      const d = dist(e, this.p),
+        a = Math.atan2(this.p.y - e.y, this.p.x - e.x);
+      e.facing = a;
+      if (e.attack) {
+        e.attack.timer -= dt;
+        e.anim = "windup";
+        if (e.attack.timer <= 0) {
+          this._executeEnemy(e, e.attack);
+          e.attack = null;
+          e.cooldown =
+            (e.boss
+              ? 1.25 - e.phase * 0.13
+              : e.miniboss
+                ? 1.3
+                : b.style === "ranged"
+                  ? 1.7
+                  : 1.05) +
+            this.random() * 0.35;
+        }
+        return;
+      }
+      e.cooldown -=
+        dt *
+        (e.slow > 0 ? 0.6 : 1) *
+        (this.mode === "arena" && this.arena.modifier === "relentless"
+          ? 1.35
+          : 1);
+      e.anim = "run";
+      if (e.stun > 0) return;
+      if (
+        e.cooldown <= 0 &&
+        (e.boss ||
+          e.miniboss ||
+          b.style === "ranged" ||
+          d < (b.style === "dash" ? 7 : 2.1))
+      ) {
+        this._windup(e);
+        return;
+      }
+      let moveA = a,
+        speed =
+          b.speed *
+          (e.slow > 0 ? 0.47 : 1) *
+          (this.mode === "arena" && this.arena.modifier === "relentless"
+            ? 1.18
+            : 1);
+      if (b.style === "ranged") {
+        if (d < 5) moveA += Math.PI;
+        else if (d < 9) moveA += Math.PI / 2;
+      } else if (e.boss && d < 5) moveA += Math.PI / 2;
+      else if (d < 1.3) speed = 0;
+      const oldX = e.x,
+        oldY = e.y;
+      this._move(e, Math.cos(moveA) * speed * dt, Math.sin(moveA) * speed * dt);
+      if (Math.abs(e.x - oldX) + Math.abs(e.y - oldY) < 0.002 && speed > 0)
+        this._move(
+          e,
+          Math.cos(moveA + 1.3) * speed * dt,
+          Math.sin(moveA + 1.3) * speed * dt,
+        );
+      // A little separation keeps groups readable and prevents stacked attackers.
+      for (const other of this.enemies)
+        if (other !== e && other.hp > 0) {
+          const dd = dist(e, other);
+          if (dd < 0.72 && dd > 0.01)
+            this._move(
+              e,
+              ((e.x - other.x) / dd) * dt,
+              ((e.y - other.y) / dd) * dt,
+            );
+        }
+    }
+    _windup(e) {
+      const b = D.enemies[e.kind];
+      e.cycle++;
+      let kind =
+        b.style === "ranged" ? "shot" : b.style === "dash" ? "dash" : "strike";
+      if (e.miniboss)
+        kind =
+          e.kind === "bone_captain"
+            ? e.cycle % 2
+              ? "charge"
+              : "fan"
+            : e.kind === "root_brute"
+              ? e.cycle % 2
+                ? "quake"
+                : "spores"
+              : e.cycle % 2
+                ? "prismfan"
+                : "cross";
+      if (e.boss) {
+        const pattern =
+          e.kind === "cinder_king"
+            ? ["fan", "charge", "meteors", "ring"]
+            : e.kind === "bloom_matriarch"
+              ? ["roots", "spores", "summon", "quake"]
+              : ["prismfan", "cross", "orbits", "blink"];
+        kind =
+          this.mode === "arena"
+            ? this.pick(pattern.slice(0, e.phase === 1 ? 3 : 4))
+            : pattern[(e.cycle - 1) % (e.phase === 1 ? 3 : 4)];
+      }
+      const windup = ["strike", "shot", "dash"].includes(kind)
+        ? 0.5
+        : kind === "charge"
+          ? 0.85
+          : 0.95;
+      e.attack = {
+        kind,
+        timer: windup,
+        duration: windup,
+        x: this.p.x,
+        y: this.p.y,
+        angle: e.facing,
+      };
+      if (["strike", "quake", "roots", "meteors", "cross"].includes(kind)) {
+        if (kind === "strike")
+          this._hazard(
+            e,
+            e.x + Math.cos(e.facing) * 1.3,
+            e.y + Math.sin(e.facing) * 1.3,
+            1.35,
+            windup,
+            b.damage,
+            "strike",
+          );
+        if (kind === "quake") {
+          this._hazard(
+            e,
+            e.x,
+            e.y,
+            e.miniboss ? 4 : 5,
+            windup,
+            b.damage,
+            "quake",
+          );
+          if (e.phase > 1)
+            this._hazard(
+              e,
+              this.p.x,
+              this.p.y,
+              2.3,
+              windup + 0.3,
+              b.damage * 0.7,
+              "spore",
+            );
+        }
+        if (kind === "roots" || kind === "meteors") {
+          const count = kind === "roots" ? 3 + e.phase : 2 + e.phase;
+          for (let i = 0; i < count; i++)
+            this._hazard(
+              e,
+              clamp(this.p.x + (i ? this.rand(-5, 5) : 0), 2, this.room.w - 2),
+              clamp(this.p.y + (i ? this.rand(-5, 5) : 0), 2, this.room.h - 2),
+              kind === "roots" ? 1.7 : 2,
+              windup + i * 0.16,
+              b.damage,
+              kind === "roots" ? "root" : "meteor",
+              kind === "roots" ? 1.4 : 0.25,
+            );
+        }
+        if (kind === "cross") {
+          this._hazard(
+            e,
+            this.p.x,
+            this.room.h / 2,
+            1,
+            windup,
+            b.damage,
+            "beam",
+            0.55,
+            { w: 1.5, h: this.room.h - 2 },
+          );
+          this._hazard(
+            e,
+            this.room.w / 2,
+            this.p.y,
+            1,
+            windup,
+            b.damage,
+            "beam",
+            0.55,
+            { w: this.room.w - 2, h: 1.5 },
+          );
+        }
+      }
+      if (kind === "charge" || kind === "dash")
+        this.effect("telegraph", e.x, e.y, 9, windup, {
+          angle: e.facing,
+          color: b.color,
+        });
+      if (
+        e.boss &&
+        this.mode === "arena" &&
+        this.arena.modifier === "overgrown"
+      ) {
+        for (const p of this.livingPlayers())
+          this._hazard(
+            e,
+            p.x,
+            p.y,
+            1.5,
+            windup + 0.3,
+            b.damage * 0.65,
+            "root",
+            1,
+          );
+      }
+      this.events.push({ type: "windup", x: e.x, y: e.y, kind });
+    }
+    _executeEnemy(e, a) {
+      const b = D.enemies[e.kind],
+        damage = b.damage * (this.story.choices.bargain === "cursed" ? 1.1 : 1),
+        phase = e.phase;
+      if (
+        e.boss &&
+        this.mode === "arena" &&
+        this.arena.modifier === "stormbound"
+      ) {
+        for (let i = -1; i <= 1; i++)
+          this._projectile(
+            e.x,
+            e.y,
+            a.angle + i * 0.3,
+            6.8,
+            "enemy",
+            "crystal",
+            damage * 0.5,
+            3,
+          );
+      }
+      if (a.kind === "shot")
+        this._projectile(
+          e.x,
+          e.y,
+          a.angle,
+          6.3 + this.floorIndex,
+          "enemy",
+          b.projectile || "ember",
+          damage,
+          3,
+        );
+      if (a.kind === "fan" || a.kind === "prismfan") {
+        const count = a.kind === "prismfan" ? 5 + phase * 2 : 3 + phase * 2;
+        for (let i = 0; i < count; i++)
+          this._projectile(
+            e.x,
+            e.y,
+            a.angle + (i - (count - 1) / 2) * 0.21,
+            6 + phase * 0.6,
+            "enemy",
+            a.kind === "fan" ? "ember" : "crystal",
+            damage * 0.75,
+            3.5,
+          );
+      }
+      if (a.kind === "spores" || a.kind === "ring" || a.kind === "orbits") {
+        const count = 8 + phase * 3;
+        for (let i = 0; i < count; i++)
+          this._projectile(
+            e.x,
+            e.y,
+            (i / count) * TAU + e.cycle * 0.25,
+            a.kind === "spores" ? 4.5 : 5.8,
+            "enemy",
+            a.kind === "spores"
+              ? "spore"
+              : a.kind === "ring"
+                ? "ember"
+                : "crystal",
+            damage * 0.7,
+            4,
+          );
+      }
+      if (a.kind === "charge" || a.kind === "dash") {
+        const length = a.kind === "charge" ? 9 : 5,
+          steps = 30;
+        for (let i = 0; i < steps; i++) {
+          this._move(
+            e,
+            (Math.cos(a.angle) * length) / steps,
+            (Math.sin(a.angle) * length) / steps,
+          );
+          for (const p of this.livingPlayers())
+            if (dist(e, p) < 1.25) this._hurt(damage, e.x, e.y, p.playerIndex);
+        }
+        this.effect("dust", e.x, e.y, 1, 0.5);
+      }
+      if (a.kind === "summon") {
+        const liveSummons = this.enemies.filter(
+          (v) => v.hp > 0 && v.summon,
+        ).length;
+        for (let i = liveSummons; i < Math.min(4, phase + 1); i++) {
+          const pos = this._freePosition(3);
+          this._spawn("mushroom", pos.x, pos.y, { scale: 0.7, summon: true });
+          this.effect("poof", pos.x, pos.y, 1, 0.5, { color: "#a0d58f" });
+        }
+      }
+      if (a.kind === "blink") {
+        this.effect("poof", e.x, e.y, 2, 0.5, { color: b.color });
+        const pos = this._freePosition(5);
+        e.x = pos.x;
+        e.y = pos.y;
+        for (let i = 0; i < 12; i++)
+          this._projectile(
+            e.x,
+            e.y,
+            (i * TAU) / 12,
+            5.5,
+            "enemy",
+            "crystal",
+            damage * 0.65,
+            3.5,
+          );
+      }
+    }
+    _hazard(e, x, y, radius, delay, damage, kind, duration, extra) {
+      if (this.hazards.length >= 70) return;
+      this.hazards.push(
+        Object.assign(
+          {
+            id: this.id("hazard"),
+            source: e.id,
+            x,
+            y,
+            radius,
+            kind,
+            warning: true,
+            delay,
+            time: delay,
+            maxTime: delay,
+            duration: duration || 0.22,
+            damage:
+              damage * (this.story.choices.bargain === "cursed" ? 1.1 : 1),
+            tick: 0,
+          },
+          extra,
+        ),
+      );
+    }
+    _hazards(dt) {
+      for (const h of this.hazards) {
+        h.time -= dt;
+        if (h.warning && h.time <= 0) {
+          h.warning = false;
+          h.time = h.duration;
+          this.effect(
+            h.kind === "beam" ? "flash" : "impact",
+            h.x,
+            h.y,
+            h.radius,
+            0.4,
+            { color: h.kind === "root" ? "#9bd387" : "#f5b38c" },
+          );
+        }
+        if (!h.warning)
+          for (const p of this.livingPlayers()) {
+            if (
+              h.w
+                ? Math.abs(p.x - h.x) < h.w / 2 + 0.2 &&
+                  Math.abs(p.y - h.y) < h.h / 2 + 0.2
+                : dist(p, h) < h.radius + 0.2
+            )
+              this._hurt(h.damage, h.x, h.y, p.playerIndex);
+          }
+      }
+      this.hazards = this.hazards.filter((h) => h.warning || h.time > 0);
+    }
+    _projectile(x, y, angle, speed, owner, kind, damage, ttl, extra) {
+      if (this.projectiles.length >= 150) return;
+      this.projectiles.push(
+        Object.assign(
+          {
+            id: this.id("projectile"),
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            angle,
+            owner,
+            playerIndex: owner === "player" ? this.p.playerIndex : null,
+            kind,
+            damage,
+            ttl,
+            radius: owner === "player" ? 0.2 : 0.25,
+            hitIds: [],
+            pierce: 0,
+          },
+          extra,
+        ),
+      );
+    }
+    _projectiles(dt) {
+      for (const s of this.projectiles) {
+        s.ttl -= dt;
+        const length = Math.hypot(s.vx, s.vy) * dt,
+          steps = Math.max(1, Math.ceil(length / 0.22));
+        for (let n = 0; n < steps && s.ttl > 0; n++) {
+          s.x += (s.vx * dt) / steps;
+          s.y += (s.vy * dt) / steps;
+          if (this._wall(s.x, s.y)) {
+            s.ttl = 0;
+            break;
+          }
+          if (s.owner === "player") {
+            const e = this.enemies.find(
+              (v) =>
+                v.hp > 0 &&
+                !s.hitIds.includes(v.id) &&
+                dist(s, v) < v.radius + 0.24,
+            );
+            if (e) {
+              this._withPlayer(s.playerIndex || 0, () => {
+                s.hitIds.push(e.id);
+                this._hitEnemy(e, s.damage, s.effect, 0, s.crit || 0);
+                if (s.splash)
+                  for (const other of this.enemies)
+                    if (
+                      other.id !== e.id &&
+                      other.hp > 0 &&
+                      dist(other, e) < s.splash
+                    )
+                      this._hitEnemy(other, s.damage * 0.55, s.effect);
+                this.effect(
+                  s.kind === "fire" ? "impact" : "spark",
+                  s.x,
+                  s.y,
+                  s.splash || 0.6,
+                  0.3,
+                  { color: this.weapon().color },
+                );
+              });
+              if (s.pierce-- <= 0) s.ttl = 0;
+            }
+          } else {
+            const target = this.livingPlayers().find((p) => dist(s, p) < 0.48);
+            if (target) {
+              this._hurt(s.damage, s.x, s.y, target.playerIndex);
+              s.ttl = 0;
+            }
+          }
+        }
+      }
+      this.projectiles = this.projectiles.filter((s) => s.ttl > 0);
+    }
+    _collect() {
+      for (const d of this.drops) {
+        if (d.collected || this._nearestPlayer(d) !== this.p) continue;
+        const distance = dist(this.p, d);
+        if (distance < (d.kind === "coin" ? 1.8 : 1.1)) {
+          if (d.kind === "item") {
+            if (this.p.inventory.length >= 36) {
+              this.p.coins += 12;
+              this.notice(
+                "Pack full — salvaged " + d.item.name + " for 12 gold.",
+              );
+            } else {
+              this.p.inventory.push(d.item);
+              this.events.push({
+                type: "item",
+                item: d.item,
+                playerIndex: this.p.playerIndex,
+              });
+              this.notice(
+                d.item.name +
+                  " added to your pack. Open inventory to equip it.",
+              );
+            }
+          }
+          if (d.kind === "coin") this.p.coins += d.amount;
+          if (d.kind === "health")
+            this.p.hp = Math.min(this.p.maxHp, this.p.hp + d.amount);
+          if (d.kind === "potion")
+            this.p.potions = Math.min(this.p.maxPotions, this.p.potions + 1);
+          d.collected = true;
+        }
+      }
+      this.drops = this.drops.filter((v) => !v.collected);
+      this.room.drops = this.drops;
+    }
+    _clearRoom() {
+      const r = this.room;
+      if (
+        r.cleared ||
+        !["combat", "miniboss", "boss"].includes(r.type) ||
+        this.enemies.some((e) => e.hp > 0)
+      )
+        return;
+      r.cleared = true;
+      this.projectiles = [];
+      this.hazards = [];
+      if (r.type === "miniboss") {
+        this.seals.miniboss = true;
+        this.notice(
+          D.floors[this.floorIndex].seal + " guardian seal recovered!",
+        );
+      } else if (r.type === "boss") {
+        if (this.mode === "arena") {
+          this._arenaCleared();
+          this._updateDoors();
+          return;
+        }
+        r.fixtures.push({
+          id: this.id("stairs"),
+          kind: "stairs",
+          x: r.w / 2,
+          y: 7,
+          label:
+            this.floorIndex === 2
+              ? "Restore the Heartfire"
+              : "Descend to " + D.floors[this.floorIndex + 1].name,
+        });
+        for (const p of this.livingPlayers()) {
+          p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.3));
+          p.potions = Math.min(p.maxPotions, p.potions + 1);
+        }
+        this.notice(
+          this.floorIndex === 2
+            ? "The final guardian has fallen. Claim the Heartfire at the altar."
+            : "The way below is open. Health restored and a healing draught recovered.",
+        );
+        this.events.push({ type: "bossdefeated", floor: this.floorIndex });
+      } else this.notice("Room cleared. The doors are open.");
+      this.events.push({ type: "clear", room: r.id });
+      this._updateDoors();
+    }
+    _checkPuzzle() {
+      const r = this.room,
+        q = r.puzzle;
+      if (!q || q.solved) return;
+      if (q.kind === "crates") {
+        const plates = r.fixtures.filter((f) => f.kind === "plate"),
+          crates = r.fixtures.filter((f) => f.kind === "crate");
+        plates.forEach((plate) => {
+          const crate = crates.find((c) => dist(c, plate) < 0.4);
+          plate.active = !!crate;
+          if (crate && !crate.settled) {
+            crate.x = plate.x;
+            crate.y = plate.y;
+            crate.settled = true;
+            this.effect("spark", plate.x, plate.y, 1, 0.4, {
+              color: "#cbdba0",
+            });
+          }
+        });
+        if (plates.every((p) => p.active)) this._solvePuzzle();
+      }
+    }
+    _mirrorBeam() {
+      const r = this.room,
+        q = r.puzzle,
+        emitter = r.fixtures.find((f) => f.kind === "emitter");
+      if (!emitter) return;
+      let x = emitter.x,
+        y = emitter.y,
+        dx = 1,
+        dy = 0;
+      const segments = [];
+      for (let bounce = 0; bounce < 6; bounce++) {
+        let target = null,
+          closest = Infinity;
+        for (const f of r.fixtures)
+          if (f.kind === "mirror" || f.kind === "receiver") {
+            const along = dx ? (f.x - x) * dx : (f.y - y) * dy,
+              perpendicular = dx ? Math.abs(f.y - y) : Math.abs(f.x - x);
+            if (along > 0.05 && perpendicular < 0.1 && along < closest) {
+              closest = along;
+              target = f;
+            }
+          }
+        if (!target) {
+          segments.push({
+            x1: x,
+            y1: y,
+            x2: dx ? (dx > 0 ? r.w - 1 : 1) : x,
+            y2: dy ? (dy > 0 ? r.h - 1 : 1) : y,
+          });
+          break;
+        }
+        segments.push({ x1: x, y1: y, x2: target.x, y2: target.y });
+        x = target.x;
+        y = target.y;
+        if (target.kind === "receiver") {
+          target.active = true;
+          if (!q.solved) this._solvePuzzle();
+          break;
+        }
+        const oldDx = dx;
+        if (target.orientation === 0) {
+          dx = -dy;
+          dy = -oldDx;
+        } else {
+          dx = dy;
+          dy = oldDx;
+        }
+      }
+      q.beam = segments;
+      q.beams = segments;
+    }
+    _solvePuzzle() {
+      const r = this.room;
+      if (r.puzzle.solved) return;
+      r.puzzle.solved = true;
+      r.cleared = true;
+      this.seals.puzzle = true;
+      this.players.forEach((p) => {
+        p.coins += 20 + this.floorIndex * 10;
+      });
+      this._xp(35);
+      r.fixtures.push({
+        id: this.id("chest"),
+        kind: "chest",
+        x: 26,
+        y: 17,
+        opened: false,
+        quality: 0.4,
+      });
+      this.effect("levelup", this.p.x, this.p.y, 4, 0.9);
+      this.notice(
+        D.floors[this.floorIndex].seal +
+          " puzzle seal recovered! A reward chest appears.",
+      );
+      this.events.push({ type: "puzzle", solved: true });
+      this._updateDoors();
+    }
+    interact(index = 0) {
+      return this._withPlayer(index, () => this._interact());
+    }
+    _interact() {
+      if (this.status !== "active" || this.p.hp <= 0) return false;
+      const r = this.room,
+        p = this.p;
+      const ally = this.players.find(
+        (other) => other !== p && other.hp <= 0 && dist(other, p) < 2.5,
+      );
+      if (ally) {
+        const cost = Math.round(p.maxHp * 0.3);
+        if (p.hp <= cost) {
+          this.notice("Reviving costs " + cost + " health. Heal first.");
+          return false;
+        }
+        p.hp -= cost;
+        ally.hp = Math.round(ally.maxHp * 0.35);
+        ally.downed = false;
+        ally.iframes = 2;
+        ally.stamina = Math.max(ally.stamina, 35);
+        this.effect("heal", ally.x, ally.y, 2, 0.8);
+        this.events.push({ type: "revive", playerIndex: ally.playerIndex });
+        this.notice(
+          "Player " +
+            (ally.playerIndex + 1) +
+            " returns to the fight. " +
+            cost +
+            " health given.",
+        );
+        return true;
+      }
+      const candidates = r.fixtures
+        .filter(
+          (f) =>
+            [
+              "chest",
+              "rune",
+              "inscription",
+              "reset",
+              "mirror",
+              "stairs",
+              "merchant",
+              "campfire",
+            ].includes(f.kind) && !(f.kind === "chest" && f.opened),
+        )
+        .sort((a, b) => dist(a, p) - dist(b, p));
+      const f = candidates.find((v) => dist(v, p) < 2.5);
+      if (f) {
+        if (f.kind === "chest") {
+          f.opened = true;
+          const item = this.rollItem(0.25 + (f.quality || 0));
+          this.drops.push({
+            id: this.id("drop"),
+            kind: "item",
+            x: f.x,
+            y: f.y + 0.8,
+            item,
+          });
+          this.p.coins += 16 + this.floorIndex * 9;
+          this.notice("Relic discovered. Walk over it to collect.");
+          this.events.push({ type: "chest", x: f.x, y: f.y });
+        }
+        if (f.kind === "rune") {
+          const q = r.puzzle;
+          if (q.solved) this.notice("The rune seal is already yours.");
+          else if (q.order[q.progress] === f.index) {
+            f.lit = true;
+            q.progress++;
+            this.effect("spark", f.x, f.y, 1, 0.4);
+            if (q.progress === q.order.length) this._solvePuzzle();
+            else
+              this.notice(
+                "The " +
+                  f.symbol.toLowerCase() +
+                  " rune sings. " +
+                  q.progress +
+                  "/3",
+              );
+          } else {
+            q.progress = 0;
+            r.fixtures
+              .filter((v) => v.kind === "rune")
+              .forEach((v) => {
+                v.lit = false;
+              });
+            this.notice("The runes fall silent. Read the order: " + q.clue);
+          }
+        }
+        if (f.kind === "inscription") this.notice("Inscription: " + f.text);
+        if (f.kind === "reset") {
+          r.fixtures
+            .filter((v) => v.kind === "crate")
+            .forEach((v) => {
+              v.x = v.startX;
+              v.y = v.startY;
+              v.settled = false;
+            });
+          this.notice("The stones return to their starting places.");
+        }
+        if (f.kind === "mirror") {
+          f.orientation = 1 - f.orientation;
+          this._mirrorBeam();
+          if (!r.puzzle.solved)
+            this.notice("The mirror turns. Follow the crystal beam.");
+        }
+        if (f.kind === "stairs") this.advanceFloor();
+        if (f.kind === "merchant") {
+          this.events.push({
+            type: "merchant",
+            offers: r.offers,
+            playerIndex: p.playerIndex,
+          });
+          this.notice("Mara: “A little light for the road? Choose an offer.”");
+        }
+        if (f.kind === "campfire") {
+          if (!f.used) {
+            f.used = true;
+            p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.35));
+            this.notice(
+              "The flame restores your strength. This rest is now spent.",
+            );
+          } else this.notice("The embers are quiet.");
+        }
+        return true;
+      }
+      const exit = r.exits.find((e) => dist(e, p) < 3);
+      if (exit) {
+        if (exit.combatLocked)
+          this.notice("Defeat the enemies to open this door.");
+        else if (exit.locked)
+          this.notice(
+            "Two seals are required: " +
+              (this.seals.puzzle ? "✓" : "○") +
+              " puzzle · " +
+              (this.seals.miniboss ? "✓" : "○") +
+              " guardian",
+          );
+        else if (this._transitionCooldown <= 0) this._enter(exit.to, exit.dir);
+        return true;
+      }
+      if (r.puzzle && !r.puzzle.solved)
+        this.notice(
+          r.puzzle.hint +
+            (r.puzzle.kind === "runes" ? " Order: " + r.puzzle.clue : ""),
+        );
+      return false;
+    }
+    buy(id, index = 0) {
+      return this._withPlayer(index, () => this._buy(id));
+    }
+    _buy(id) {
+      if (
+        this.status !== "active" ||
+        this.p.hp <= 0 ||
+        this.room.type !== "merchant"
+      )
+        return false;
+      const offer =
+        typeof id === "number"
+          ? this.room.offers[id]
+          : this.room.offers.find((o) => o.id === id);
+      if (!offer || offer.sold) return false;
+      if (this.p.coins < offer.price) {
+        this.notice("You need more gold for that.");
+        return false;
+      }
+      if (offer.kind === "potion" && this.p.potions >= this.p.maxPotions) {
+        this.notice("Your potion belt is full.");
+        return false;
+      }
+      if (offer.item && this.p.inventory.length >= 36) {
+        this.notice("Your pack is full.");
+        return false;
+      }
+      this.p.coins -= offer.price;
+      offer.sold = true;
+      if (offer.item) {
+        this.p.inventory.push(offer.item);
+        this.events.push({ type: "item", item: offer.item });
+        this.notice(offer.item.name + " added to your pack.");
+      } else {
+        this.p.potions++;
+        this.notice("Healing draught purchased.");
+      }
+      return true;
+    }
+    usePotion(index = 0) {
+      return this._withPlayer(index, () => this._usePotion());
+    }
+    _usePotion() {
+      const p = this.p;
+      if (
+        this.status !== "active" ||
+        p.hp <= 0 ||
+        p.potions <= 0 ||
+        p.hp >= p.maxHp
+      )
+        return false;
+      p.potions--;
+      const heal = Math.round(
+        p.maxHp * (0.42 + this.profile.upgrades.alchemy * 0.05),
+      );
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      this.effect("heal", p.x, p.y, 2, 0.7);
+      this.events.push({
+        type: "heal",
+        amount: heal,
+        playerIndex: p.playerIndex,
+      });
+      this.notice("Healing draught restores " + heal + " health.");
+      return true;
+    }
+    chooseStory(id) {
+      const choice = D.storyChoices[id];
+      if (
+        !choice ||
+        this.mode !== "adventure" ||
+        this.status !== "active" ||
+        this.story.choices[choice.group]
+      )
+        return false;
+      this.story.choices[choice.group] = id;
+      if (id === "supplies")
+        this.players.forEach((p) => {
+          p.potions = Math.min(p.maxPotions, p.potions + 1);
+          p.coins += 25;
+        });
+      if (id === "cursed")
+        this.enemies.forEach((e) => {
+          const ratio = e.hp / e.maxHp;
+          e.maxHp = Math.round(e.maxHp * 1.15);
+          e.hp = Math.round(e.maxHp * ratio);
+        });
+      this.players.forEach((p, i) =>
+        this._withPlayer(i, () => {
+          this._stats();
+          if (id === "rescue" && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + 12);
+        }),
+      );
+      this.notice(choice.description);
+      this.events.push({ type: "storychoice", id });
+      return true;
+    }
+    markStorySeen(id) {
+      if (typeof id !== "string" || this.story.seen.includes(id)) return false;
+      this.story.seen.push(id);
+      return true;
+    }
+    _startArenaWave() {
+      const a = this.arena;
+      a.waiting = false;
+      a.bossKind = a.order[a.wave - 1];
+      a.modifier = this.pick(Object.keys(D.arenaModifiers));
+      this.floorIndex = D.floors.findIndex((f) => f.boss === a.bossKind);
+      this.room = null;
+      this.enemies = [];
+      this.drops = [];
+      this._generateFloor();
+      this.seals = { puzzle: true, miniboss: true };
+      const r = this.rooms.find((r) => r.id === "boss");
+      r.exits = [];
+      r.name = D.enemies[a.bossKind].name;
+      this._enter("boss");
+      r.hint =
+        "Arena " +
+        a.wave +
+        "/" +
+        a.limit +
+        " · " +
+        D.arenaModifiers[a.modifier].name;
+      this.notice(r.hint + ". " + D.arenaModifiers[a.modifier].description);
+      this.events.push({
+        type: "arena",
+        wave: a.wave,
+        modifier: a.modifier,
+        bossKind: a.bossKind,
+      });
+    }
+    _arenaCleared() {
+      const a = this.arena;
+      if (a.waiting || a.defeated.includes(a.bossKind)) return;
+      a.defeated.push(a.bossKind);
+      a.waiting = true;
+      this.projectiles = [];
+      this.hazards = [];
+      for (const p of this.players) {
+        p.coins += 25 + a.wave * 10;
+        if (p.hp > 0) {
+          p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.2));
+          p.potions = Math.min(p.maxPotions, p.potions + 1);
+        }
+        if (p.inventory.length < 36) {
+          const item = this.rollItem(0.45);
+          p.inventory.push(item);
+          this.events.push({ type: "item", item, playerIndex: p.playerIndex });
+        }
+      }
+      this.events.push({
+        type: "arenaclear",
+        wave: a.wave,
+        next: a.wave < a.limit,
+      });
+      if (a.wave >= a.limit) this._finish(true);
+      else
+        this.notice(
+          "Arena round cleared! Equip your reward, heal, or revive your ally before the next challenge.",
+        );
+    }
+    nextArenaBoss() {
+      if (
+        this.mode !== "arena" ||
+        this.status !== "active" ||
+        !this.arena.waiting ||
+        this.arena.wave >= this.arena.limit
+      )
+        return false;
+      this.arena.wave++;
+      this._startArenaWave();
+      return true;
+    }
+    advanceFloor() {
+      if (this.mode === "arena") return this.nextArenaBoss();
+      if (
+        this.status !== "active" ||
+        this.room.type !== "boss" ||
+        !this.room.cleared
+      )
+        return false;
+      if (this.floorIndex === 2) {
+        this._finish(true);
+        return true;
+      }
+      this.floorIndex++;
+      this.room = null;
+      this.enemies = [];
+      this.drops = [];
+      this._generateFloor();
+      this._enter("entrance");
+      this.notice(D.floors[this.floorIndex].intro);
+      return true;
+    }
+    _finish(won) {
+      if (this._settled) return;
+      this._settled = true;
+      this.status = won ? "won" : "dead";
+      const depth =
+        this.mode === "arena" ? this.arena.wave : this.floorIndex + 1;
+      const earned = Math.round(
+        8 + this.kills * 1.4 + (depth - 1) * 16 + (won ? 65 : 0),
+      );
+      this.profile.embers += earned;
+      this.profile.stats.runs++;
+      this.profile.stats.kills += this.kills;
+      this.profile.stats.bestFloor = Math.max(
+        this.profile.stats.bestFloor,
+        depth,
+      );
+      if (won) this.profile.stats.wins++;
+      this.result = {
+        won,
+        embers: earned,
+        kills: this.kills,
+        floor: depth,
+        time: Math.floor(this.elapsed),
+        classId: this.classId,
+        mode: this.mode,
+        coop: this.coop,
+        waves: this.arena ? this.arena.defeated.length : 0,
+      };
+      this.events.push(Object.assign({ type: "result" }, this.result));
+    }
+    save() {
+      if (this.room) {
+        this.room.enemies = this.enemies;
+        this.room.drops = this.drops;
+      }
+      return copy({
+        version: 1,
+        profile: this.profile,
+        players: this.players,
+        mode: this.mode,
+        coop: this.coop,
+        story: this.story,
+        arena: this.arena,
+        classId: this.classId,
+        seed: this.seed,
+        rng: this.rng,
+        uid: this.uid,
+        floorIndex: this.floorIndex,
+        status: this.status,
+        elapsed: this.elapsed,
+        kills: this.kills,
+        seals: this.seals,
+        p: this.p,
+        rooms: this.rooms,
+        roomId: this.room.id,
+        settled: this._settled,
+        result: this.result || null,
+      });
+    }
+    static restore(raw) {
+      try {
+        const data = typeof raw === "string" ? JSON.parse(raw) : copy(raw);
+        if (
+          !data ||
+          data.version !== 1 ||
+          !D.classes[data.classId] ||
+          !Array.isArray(data.rooms) ||
+          data.rooms.length !== 7 ||
+          !data.p ||
+          !Number.isInteger(data.floorIndex) ||
+          data.floorIndex < 0 ||
+          data.floorIndex > 2 ||
+          !data.rooms.some((r) => r.id === data.roomId)
+        )
+          return null;
+        // Validate dimensions and values before accepting browser storage as a run.
+        const ids = [
+          "entrance",
+          "hall",
+          "puzzle",
+          "miniboss",
+          "treasure",
+          "merchant",
+          "boss",
+        ];
+        const num = (n, low, high) =>
+          Number.isFinite(n) && n >= low && n <= high;
+        if (
+          !num(data.rng, 0, 4294967295) ||
+          !num(data.uid, 1, 10000000) ||
+          !num(data.elapsed, 0, 10000000) ||
+          !num(data.kills, 0, 1000000) ||
+          !data.seals ||
+          typeof data.seals.puzzle !== "boolean" ||
+          typeof data.seals.miniboss !== "boolean"
+        )
+          return null;
+        if (
+          new Set(data.rooms.map((r) => r.id)).size !== 7 ||
+          data.rooms.some(
+            (r) =>
+              !ids.includes(r.id) ||
+              !Array.isArray(r.tiles) ||
+              r.tiles.length !== r.h ||
+              r.w !== (r.type === "boss" ? 40 : 34) ||
+              r.h !== (r.type === "boss" ? 28 : 24) ||
+              r.tiles.some(
+                (row) =>
+                  !Array.isArray(row) ||
+                  row.length !== r.w ||
+                  row.some((t) => t !== 0 && t !== 1),
+              ) ||
+              !Array.isArray(r.fixtures) ||
+              !Array.isArray(r.enemies) ||
+              !Array.isArray(r.exits) ||
+              !Array.isArray(r.drops) ||
+              !Array.isArray(r.offers),
+          )
+        )
+          return null;
+        for (const r of data.rooms) {
+          if (
+            r.fixtures.length > 40 ||
+            r.enemies.length > 40 ||
+            r.exits.length > 4 ||
+            r.drops.length > 100 ||
+            r.offers.length > 8
+          )
+            return null;
+          if (
+            r.fixtures.some((f) => !f || !num(f.x, 0, r.w) || !num(f.y, 0, r.h))
+          )
+            return null;
+          if (
+            r.exits.some(
+              (e) =>
+                !e ||
+                !["n", "s", "e", "w"].includes(e.dir) ||
+                !ids.includes(e.to) ||
+                !num(e.x, 0, r.w) ||
+                !num(e.y, 0, r.h),
+            )
+          )
+            return null;
+          if (
+            r.enemies.some(
+              (e) =>
+                !e ||
+                !D.enemies[e.kind] ||
+                !num(e.x, 0, r.w) ||
+                !num(e.y, 0, r.h) ||
+                !num(e.hp, 0, 100000) ||
+                !num(e.maxHp, 1, 100000),
+            )
+          )
+            return null;
+          if (
+            r.puzzle &&
+            (!["runes", "crates", "mirrors"].includes(r.puzzle.kind) ||
+              (r.puzzle.kind === "runes" &&
+                (!Array.isArray(r.puzzle.order) ||
+                  r.puzzle.order.length !== 3 ||
+                  new Set(r.puzzle.order).size !== 3 ||
+                  r.puzzle.order.some((i) => ![0, 1, 2].includes(i)))))
+          )
+            return null;
+        }
+        const savedPlayers =
+          data.players === undefined ? [data.p] : data.players;
+        if (
+          !Array.isArray(savedPlayers) ||
+          savedPlayers.length < 1 ||
+          savedPlayers.length > 2 ||
+          (data.coop && savedPlayers.length !== 2)
+        )
+          return null;
+        const validPlayer = (p) => {
+          if (
+            !D.classes[p.classId] ||
+            !num(p.hp, 0, 10000) ||
+            !num(p.stamina, 0, 10000) ||
+            !num(p.coins, 0, 999999) ||
+            !num(p.level, 1, 100) ||
+            !Number.isInteger(p.level) ||
+            !num(p.xp, 0, 999999) ||
+            !num(p.nextXp, 1, 999999) ||
+            !num(p.potions, 0, 5) ||
+            !Number.isInteger(p.potions) ||
+            !num(p.x, 0, 50) ||
+            !num(p.y, 0, 35) ||
+            !Array.isArray(p.inventory) ||
+            p.inventory.length < 1 ||
+            p.inventory.length > 36 ||
+            !p.equipped
+          )
+            return false;
+          return true;
+        };
+        if (
+          savedPlayers.some((p) => !p || !validPlayer(p)) ||
+          savedPlayers[0].classId !== data.classId
+        )
+          return null;
+        const validItem = (item) =>
+          item &&
+          (item.kind === "weapon"
+            ? D.weapons
+            : item.kind === "armor"
+              ? D.armor
+              : item.kind === "charm"
+                ? D.charms
+                : {})[item.baseId] &&
+          D.rarities[item.rarity] &&
+          num(item.level, 1, 3) &&
+          typeof item.id === "string" &&
+          num(item.multiplier, 0.5, 4);
+        if (
+          savedPlayers.some(
+            (p) =>
+              p.inventory.some((i) => !validItem(i)) ||
+              !p.inventory.some(
+                (i) =>
+                  i.id === p.equipped.weapon &&
+                  i.kind === "weapon" &&
+                  i.baseId === p.weaponId,
+              ),
+          )
+        )
+          return null;
+        if (
+          data.rooms.some(
+            (r) =>
+              r.drops.some(
+                (d) =>
+                  !d ||
+                  !["coin", "health", "potion", "item"].includes(d.kind) ||
+                  !num(d.x, 0, r.w) ||
+                  !num(d.y, 0, r.h) ||
+                  (d.kind === "item"
+                    ? !validItem(d.item)
+                    : !num(d.amount || 1, 0, 10000)),
+              ) ||
+              r.offers.some(
+                (o) =>
+                  !o ||
+                  !num(o.price, 0, 10000) ||
+                  (o.item && !validItem(o.item)),
+              ),
+          )
+        )
+          return null;
+        if (
+          data.mode !== undefined &&
+          !["adventure", "arena"].includes(data.mode)
+        )
+          return null;
+        if (
+          data.mode === "arena" &&
+          (!data.arena ||
+            !Number.isInteger(data.arena.wave) ||
+            !num(data.arena.wave, 1, 3) ||
+            data.arena.limit !== 3 ||
+            typeof data.arena.waiting !== "boolean" ||
+            !Array.isArray(data.arena.defeated) ||
+            data.arena.defeated.length > data.arena.wave ||
+            !Array.isArray(data.arena.order) ||
+            data.arena.order.length !== 3 ||
+            new Set(data.arena.order).size !== 3 ||
+            data.arena.bossKind !== data.arena.order[data.arena.wave - 1] ||
+            data.arena.order.some((k) => !D.floors.some((f) => f.boss === k)) ||
+            !D.arenaModifiers[data.arena.modifier])
+        )
+          return null;
+        const g = new Game(data.profile, data.classId, data.seed);
+        g.mode = data.mode || "adventure";
+        g.coop = savedPlayers.length === 2;
+        g.players = savedPlayers;
+        g.p = g.players[0];
+        g.arena = data.arena || null;
+        g.story = { choices: {}, seen: [] };
+        if (data.story && data.story.choices) {
+          for (const group of ["oath", "bargain"]) {
+            const id = data.story.choices[group];
+            if (D.storyChoices[id] && D.storyChoices[id].group === group)
+              g.story.choices[group] = id;
+          }
+          if (Array.isArray(data.story.seen))
+            g.story.seen = data.story.seen
+              .filter((id) => typeof id === "string" && id.length < 80)
+              .slice(0, 30);
+        }
+        g.players.forEach((p, i) => {
+          p.playerIndex = i;
+          p.downed = p.hp <= 0;
+        });
+        [
+          "rng",
+          "uid",
+          "floorIndex",
+          "elapsed",
+          "kills",
+          "seals",
+          "rooms",
+          "result",
+        ].forEach((k) => {
+          if (data[k] !== undefined) g[k] = data[k];
+        });
+        g.status = ["active", "dead", "won"].includes(data.status)
+          ? data.status
+          : "active";
+        g._settled = g.status !== "active";
+        if (g.status === "active" && g.players.every((p) => p.hp <= 0))
+          return null;
+        g.room = g.rooms.find((r) => r.id === data.roomId);
+        g.enemies = g.room.enemies;
+        g.drops = g.room.drops || [];
+        g.projectiles = [];
+        g.hazards = [];
+        g.effects = [];
+        g.events = [];
+        // Cancel telegraphs whose associated transient hazards were not saved.
+        g.enemies.forEach((e) => {
+          e.attack = null;
+          e.cooldown = Math.max(0.75, e.cooldown || 0);
+        });
+        g.players.forEach((p, i) =>
+          g._withPlayer(i, () => {
+            g._stats();
+            p.x = clamp(finite(p.x, g.room.w / 2), 1.5, g.room.w - 1.5);
+            p.y = clamp(finite(p.y, g.room.h - 5), 1.5, g.room.h - 1.5);
+            p.iframes = 0.7;
+            if (!g._walkable(p.x, p.y, 0.32)) {
+              p.x = g.room.w / 2 + i;
+              p.y = g.room.h - 6;
+            }
+            p.maxPotions = 5;
+            p.facing = finite(p.facing, -Math.PI / 2);
+            for (const key of [
+              "attackCooldown",
+              "skillCooldown",
+              "dodgeCooldown",
+              "dodgeTime",
+              "guardTime",
+              "attackTime",
+            ])
+              p[key] = clamp(finite(p[key], 0), 0, 20);
+            p.dodgeTime = 0;
+          }),
+        );
+        g._updateDoors();
+        return g;
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+  const api = { Game, profile, purchaseUpgrade, version: 1 };
+  root.DungeonCore = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

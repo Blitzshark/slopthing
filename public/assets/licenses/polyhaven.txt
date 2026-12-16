@@ -1,1 +1,0 @@
-Venice Sunset HDRI — HDRI Haven / Poly Haven. https://polyhaven.com/a/venice_sunset . CC0 1.0 Universal. Source HDRI obtained through https://github.com/pmndrs/drei-assets . Environment converted to a PMREM cube map at runtime.

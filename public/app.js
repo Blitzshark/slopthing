@@ -1,1056 +1,1317 @@
-(function (root) {
+document.addEventListener("DOMContentLoaded", function () {
   "use strict";
-  const D = root.RaidData,
-    C = root.RaidCore,
-    A = root.RaidAudio,
+  const D = DungeonData,
+    C = DungeonCore,
     $ = (id) => document.getElementById(id),
-    KEY = "breach-field-v1";
-  let profile = C.profile(),
+    esc = (v) =>
+      String(v ?? "").replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[c],
+      );
+  const KEY = "embervault-v1",
+    defaults = {
+      interact: "KeyE",
+      skill: "KeyQ",
+      potion: "KeyR",
+      dodge: "Space",
+      inventory: "KeyI",
+      map: "KeyM",
+      attack: "KeyF",
+    };
+  let stored = {};
+  try {
+    stored = JSON.parse(localStorage.getItem(KEY) || "{}") || {};
+  } catch (_) {}
+  let profile = C.profile(stored.profile),
     settings = {
-      quality: "balanced",
-      sensitivity: 1,
-      fov: 74,
       sound: true,
-      touch: matchMedia("(pointer:coarse)").matches,
-      markers: true,
+      music: false,
+      reduced: false,
+      ...stored.settings,
+      keys: { ...defaults, ...stored.settings?.keys },
     },
-    binds = { ...D.bindings },
+    saved = stored.run || null,
+    coop = !!stored.coop,
+    selected2 = stored.selected2 || "rogue",
+    selectedMode = stored.selectedMode || "campaign",
+    runningMode = "campaign",
+    mini = null,
+    story = null,
+    inventoryPlayer = 0,
+    selected = profile.selectedClass,
     game = null,
-    scene = null,
+    backdrop = null,
+    view = null,
     ready = false,
-    playing = false,
-    aim = false,
-    held = new Set(),
-    pressed = false,
-    capture = null,
-    lastHUD = 0,
-    lastStep = 0,
-    toastTimer,
-    hitTimer,
-    damageTimer,
-    feed = [],
-    touch = { x: 0, z: 0, jump: false },
-    drag = null;
-  for (const key of [KEY, KEY + "-backup"])
+    running = false,
+    modal = null,
+    mouse = {
+      x: innerWidth / 2,
+      y: innerHeight / 2,
+      active: false,
+      down: false,
+    },
+    keys = new Set(),
+    once = {},
+    bindWait = null,
+    last = 0,
+    hudClock = 0,
+    saveClock = 0,
+    notices = [];
+  const sound = new DungeonAudio();
+  sound.set(settings);
+  function persist() {
     try {
-      const raw = JSON.parse(localStorage.getItem(key));
-      if (raw?.version === 1) {
-        profile = C.profile(raw.profile);
-        if (raw.settings) settings = { ...settings, ...raw.settings };
-        for (const k of Object.keys(binds))
-          if (
-            typeof raw.binds?.[k] === "string" &&
-            /^[A-Za-z0-9]{2,24}$/.test(raw.binds[k])
-          )
-            binds[k] = raw.binds[k];
-        break;
-      }
-    } catch {}
-  settings.quality = ["high", "balanced", "low"].includes(settings.quality)
-    ? settings.quality
-    : "balanced";
-  settings.fov = C.clamp(Number(settings.fov) || 74, 65, 95);
-  settings.sensitivity = C.clamp(Number(settings.sensitivity) || 1, 0.3, 2);
-  function el(tag, cls = "", text = "") {
-    const n = document.createElement(tag);
-    n.className = cls;
-    n.textContent = text;
-    return n;
-  }
-  function save() {
-    try {
-      const value = JSON.stringify({ version: 1, profile, settings, binds }),
-        old = localStorage.getItem(KEY);
-      if (old) {
-        try {
-          const p = JSON.parse(old);
-          if (p.version === 1) localStorage.setItem(KEY + "-backup", old);
-        } catch {}
-      }
-      localStorage.setItem(KEY, value);
-      $("save-status").textContent = "SINGLE PLAYER · OFFLINE · SAVED LOCALLY";
-    } catch {
-      $("save-status").textContent = "STORAGE UNAVAILABLE · SESSION ONLY";
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({
+          profile,
+          settings,
+          run: saved,
+          coop,
+          selected2,
+          selectedMode,
+        }),
+      );
+    } catch (_) {
+      notice(
+        "Browser storage is unavailable. Keep this tab open to retain your expedition.",
+        "bad",
+      );
     }
+  }
+  function saveRun() {
+    if (game && running) {
+      if (game.status === "active") {
+        saved = game.save();
+        profile = C.profile(game.profile);
+      } else {
+        profile = C.profile(game.profile);
+        saved = null;
+      }
+    }
+    persist();
+  }
+  function notice(text, type) {
+    notices.push({ text, type, until: performance.now() + 4500 });
+    notices = notices.slice(-3);
+  }
+  function open(title, kicker, html, type) {
+    modal = type;
+    $("modal-title").textContent = title;
+    $("modal-kicker").textContent = kicker;
+    $("modal-content").innerHTML = html;
+    $("modal").hidden = false;
+    mouse.down = false;
+    keys.clear();
+    once = {};
+    $("close-modal").hidden = type === "result";
+    $("close-modal").focus();
+  }
+  function close() {
+    if (story) {
+      story.reveal();
+      return;
+    }
+    if (modal === "minigame-menu" && running && !game) {
+      camp();
+      return;
+    }
+    if (modal === "result") {
+      camp();
+      return;
+    }
+    modal = null;
+    bindWait = null;
+    $("modal").hidden = true;
+    keys.clear();
+    mouse.down = false;
   }
   function label(code) {
     return (
       {
-        Mouse0: "LMB",
-        Mouse1: "MMB",
-        Mouse2: "RMB",
-        Mouse3: "MOUSE 4",
-        Mouse4: "MOUSE 5",
-        ShiftLeft: "SHIFT",
-        ShiftRight: "R SHIFT",
-        ControlLeft: "CTRL",
-        AltLeft: "ALT",
-        Space: "SPACE",
-        ArrowUp: "UP",
-        ArrowDown: "DOWN",
-        ArrowLeft: "LEFT",
-        ArrowRight: "RIGHT",
-      }[code] || code.replace(/^Key|^Digit/, "").toUpperCase()
+        Space: "Space",
+        ArrowUp: "↑",
+        ArrowDown: "↓",
+        ArrowLeft: "←",
+        ArrowRight: "→",
+      }[code] || code.replace(/^Key|^Digit/, "")
     );
   }
-  function down(action) {
-    return held.has(binds[action]);
-  }
-  function clear() {
-    held.clear();
-    pressed = false;
-    touch = { x: 0, z: 0, jump: false };
-    drag = null;
-  }
-  function toast(text) {
-    $("toast").hidden = false;
-    $("toast").textContent = text;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => ($("toast").hidden = true), 4200);
-  }
-  function unlock() {
-    if (document.pointerLockElement) document.exitPointerLock();
-    clear();
-  }
-  function lock() {
-    if (
-      !playing ||
-      !ready ||
-      settings.touch ||
-      document.querySelector("dialog[open]")
-    )
-      return;
-    try {
-      const p = $("world").requestPointerLock();
-      p?.catch(() => toast("Click the scene to enable mouse look."));
-    } catch {
-      toast("Click and drag to look, or enable mouse capture in your browser.");
-    }
-  }
-  function open(id) {
-    unlock();
-    aim = false;
-    for (const d of document.querySelectorAll("dialog[open]")) d.close();
-    if (id === "settings") renderSettings();
-    if (id === "armory") renderArmory();
-    if (id === "credits") renderCredits();
-    if (id === "map-dialog") renderMap();
-    if (id === "pause")
-      $("pause-detail").textContent = game
-        ? game.contract.name +
-          " · " +
-          Math.floor(game.t / 60) +
-          "m " +
-          Math.floor(game.t % 60) +
-          "s · " +
-          game.kills +
-          " eliminations"
-        : "Your operation is paused.";
-    $(id).showModal();
-    save();
-  }
-  function close(id) {
-    $(id).close();
-    capture = null;
-    clear();
-  }
   function menu() {
-    playing = false;
-    aim = false;
-    unlock();
-    for (const d of document.querySelectorAll("dialog[open]")) d.close();
-    $("menu").hidden = false;
-    $("hud").hidden = true;
-    scene?.clearRaid();
-    if (scene) scene.game = null;
-    game = null;
-    renderMenu();
-    save();
+    document
+      .querySelectorAll("[data-mode]")
+      .forEach((b) =>
+        b.classList.toggle("selected", b.dataset.mode === selectedMode),
+      );
+    $("coop-toggle").textContent = coop
+      ? "Players: 2 · shared keyboard"
+      : "Players: 1 · add player 2";
+    $("p2-setup").hidden = !coop;
+    $("p2-classes").innerHTML = Object.values(D.classes)
+      .map(
+        (c) =>
+          '<button class="' +
+          (selected2 === c.id ? "selected" : "") +
+          '" data-class2="' +
+          c.id +
+          '">' +
+          c.name +
+          "</button>",
+      )
+      .join("");
+    $("mode-description").textContent = {
+      campaign: "A saved expedition with story choices.",
+      arena: "Three guardians, shuffled with combat modifiers.",
+      minigames: "Short, replayable challenges. No gear required.",
+    }[selectedMode];
+    $("new-run").textContent = {
+      campaign: "Begin campaign",
+      arena: "Enter boss arena",
+      minigames: "Choose a camp game",
+    }[selectedMode];
+    profile.selectedClass = selected;
+    $("classes").innerHTML = Object.values(D.classes)
+      .map(
+        (c) =>
+          '<button class="class-card ' +
+          (c.id === selected ? "selected" : "") +
+          '" data-class="' +
+          c.id +
+          '"><canvas width="78" height="90" data-portrait="' +
+          c.id +
+          '"></canvas><b>' +
+          c.name +
+          "</b><small>" +
+          c.hp +
+          " health · " +
+          c.skill +
+          "</small></button>",
+      )
+      .join("");
+    $("class-detail").textContent = D.classes[selected].description;
+    $("embers").textContent = profile.embers + " embers";
+    $("meta-upgrades").innerHTML = Object.values(D.upgrades)
+      .map((u) => {
+        const r = profile.upgrades[u.id],
+          cost = D.upgradeCost(u.id, r);
+        return (
+          '<div class="upgrade"><div><strong>' +
+          u.name +
+          " <small>" +
+          r +
+          "/" +
+          u.max +
+          " · " +
+          u.description +
+          '</small></strong></div><button data-upgrade="' +
+          u.id +
+          '" ' +
+          (r >= u.max || profile.embers < cost ? "disabled" : "") +
+          ">" +
+          (r >= u.max ? "Mastered" : cost + " ✦") +
+          "</button></div>"
+        );
+      })
+      .join("");
+    $("camp-record").textContent =
+      profile.stats.runs +
+      " expeditions · " +
+      profile.stats.kills +
+      " foes defeated · " +
+      profile.stats.wins +
+      " vaults restored";
+    $("continue-run").hidden = !saved || !C.Game.restore(saved);
+    portraits();
   }
-  function renderMenu() {
-    const list = $("contracts");
-    list.replaceChildren();
-    for (const [i, c] of D.contracts.entries()) {
-      const b = el(
-          "button",
-          "contract" + (profile.selected === c.id ? " selected" : ""),
+  function portraits() {
+    if (!view) return;
+    document
+      .querySelectorAll("[data-portrait]")
+      .forEach((el) =>
+        view.portrait(
+          el,
+          { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m" }[
+            el.dataset.portrait
+          ],
         ),
-        text = el("div");
-      b.append(el("span", "number", "0" + (i + 1)));
-      text.append(el("b", "", c.name), el("small", "", c.area));
-      b.append(text, el("span", "", "→"));
-      b.onclick = () => {
-        profile.selected = c.id;
-        renderMenu();
-        save();
-      };
-      list.append(b);
-    }
-    const c = D.contracts.find((c) => c.id === profile.selected);
-    $("op-area").textContent = c.area;
-    $("op-name").textContent = c.name;
-    $("op-brief").textContent = c.brief;
-    $("op-type").textContent = c.type;
-    $("op-reward").textContent =
-      "+" +
-      Math.round(c.reward * D.difficulties[profile.difficulty].reward) +
-      " CR";
-    $("difficulty").value = profile.difficulty;
-    $("career-summary").textContent =
-      profile.credits.toLocaleString() +
-      " CR · " +
-      profile.stats.extractions +
-      " EXTRACTIONS";
-    const loadout = $("loadout");
-    loadout.replaceChildren();
-    for (const w of D.weapons.filter((w) => w.id !== "pistol")) {
-      const own = profile.unlocked.includes(w.id),
-        b = el(
-          "button",
-          "loadout-item" + (profile.primary === w.id ? " selected" : ""),
-        );
-      b.append(
-        el("small", "", own ? "PRIMARY" : w.unlock + " CR"),
-        el("b", "", w.name),
       );
-      b.onclick = () => {
-        if (own) {
-          profile.primary = w.id;
-          renderMenu();
-          save();
-        } else open("armory");
-      };
-      loadout.append(b);
-    }
-    if (scene?.ready && !playing) scene.preview(c.map, c.light);
   }
-  function deploy() {
-    if (!ready) return;
-    for (const d of document.querySelectorAll("dialog[open]")) d.close();
-    game = new C.Raid(profile, profile.selected, profile.difficulty);
-    scene.attach(game);
-    playing = true;
-    aim = false;
-    $("menu").hidden = true;
-    $("hud").hidden = false;
-    feed = [];
-    clear();
-    A.unlock();
-    A.set(settings.sound);
-    hud();
-    lock();
-  }
-  function renderArmory() {
-    $("credits-balance").textContent = profile.credits.toLocaleString() + " CR";
-    const list = $("armory-weapons");
-    list.replaceChildren();
-    for (const w of D.weapons) {
-      const own = profile.unlocked.includes(w.id),
-        card = el(
-          "article",
-          "card" + (profile.primary === w.id ? " selected" : ""),
-        );
-      card.append(
-        el("small", "", w.label),
-        el("h3", "", w.name),
-        el("p", "", w.desc),
-      );
-      const b = el(
-        "button",
-        "",
-        own
-          ? w.id === "pistol"
-            ? "Always equipped"
-            : profile.primary === w.id
-              ? "Equipped"
-              : "Equip primary"
-          : "Unlock · " + w.unlock + " CR",
-      );
-      b.disabled = w.id === "pistol" || (!own && profile.credits < w.unlock);
-      b.onclick = () => {
-        if (own) profile.primary = w.id;
-        else if (C.purchase(profile, w.id)) {
-          profile.primary = w.id;
-          A.play("loot");
-        }
-        renderArmory();
-        renderMenu();
-        save();
-      };
-      card.append(b);
-      list.append(card);
-    }
-    const upgrades = $("upgrades");
-    upgrades.replaceChildren();
-    for (const u of D.upgrades) {
-      const level = profile.upgrades[u.id],
-        card = el("article", "card");
-      card.append(
-        el("small", "", "LEVEL " + level + " / " + u.max),
-        el("h3", "", u.name),
-        el("p", "", u.desc),
-      );
-      const b = el(
-        "button",
-        "",
-        level >= u.max
-          ? "Completed"
-          : "Upgrade · " + u.cost * (level + 1) + " CR",
-      );
-      b.disabled = level >= u.max || profile.credits < u.cost * (level + 1);
-      b.onclick = () => {
-        if (C.purchase(profile, u.id)) A.play("loot");
-        renderArmory();
-        renderMenu();
-        save();
-      };
-      card.append(b);
-      upgrades.append(card);
-    }
-  }
-  const names = {
-    forward: "Move forward",
-    back: "Move backward",
-    left: "Strafe left",
-    right: "Strafe right",
-    sprint: "Sprint",
-    crouch: "Crouch / slide",
-    jump: "Jump",
-    interact: "Interact / extract",
-    reload: "Reload",
-    inspect: "Inspect weapon",
-    grenade: "Throw grenade",
-    heal: "Use medkit",
-    leanLeft: "Lean left",
-    leanRight: "Lean right",
-    fire: "Fire",
-    aim: "Toggle aim",
-    map: "Tactical map",
-    flashlight: "Flashlight",
-  };
-  function renderSettings() {
-    for (const id of ["quality", "sensitivity", "fov"])
-      $(id).value = settings[id];
-    for (const id of ["sound", "touch", "markers"])
-      $(id).checked = !!settings[id];
-    const list = $("bindings");
-    list.replaceChildren();
-    for (const [action, code] of Object.entries(binds)) {
-      const row = el("div", "bind-row"),
-        b = el(
-          "button",
-          capture === action ? "capturing" : "",
-          capture === action ? "PRESS A KEY" : label(code),
-        );
-      row.append(el("span", "", names[action] || action), b);
-      b.onclick = () => {
-        capture = action;
-        renderSettings();
-      };
-      list.append(row);
-    }
-  }
-  function bind(code) {
-    if (!capture) return;
-    const action = capture,
-      old = binds[action];
-    for (const k of Object.keys(binds))
-      if (k !== action && binds[k] === code) binds[k] = old;
-    binds[action] = code;
-    capture = null;
-    clear();
-    renderSettings();
-    save();
-  }
-  function preferences() {
-    A.set(settings.sound);
-    $("touch-controls").hidden = !settings.touch;
-    document.body.classList.toggle("touch", !!settings.touch);
-    if (scene) {
-      scene.settings = settings;
-      scene.renderer.shadowMap.needsUpdate = true;
-    }
-    save();
-  }
-  function renderCredits() {
-    const target = $("credits-content");
-    target.replaceChildren();
-    const groups = [
-      {
-        name: "Poly Haven terrain scans",
-        copy: "Grass, dirt, sand, gravel and rock scans, plus a fir extracted from the Poly Haven Pine Forest scene. CC0. Used in three distinct battlefield environments.",
-        url: "https://polyhaven.com",
-        files: ["terrain-polyhaven.txt", "forest-polyhaven.txt", "CC0-1.0.txt"],
-      },
-      {
-        name: "Kammertonus / Babylon.js Assets",
-        copy: "Modular building detail models, used in the outpost and industrial compounds. Artist attribution preserved; distributed under the Babylon.js Assets CC BY 4.0 license.",
-        url: "https://github.com/BabylonJS/Assets/tree/master/meshes/Buildings",
-        files: ["buildings-author.txt", "CC-BY-4.0.txt"],
-      },
-      {
-        name: "J-Toastie / supplied FPS pack",
-        copy: "AKM and Glock 19 models, arms and authored idle, firing and reload clips, plus the Mossberg 590 and M939 military truck. Supplied by the game owner in the earlier uploads. Materials and camera presentation adjusted. The shotgun pump and reload poses are animated locally.",
-        url: "https://poly.pizza/u/J-Toastie",
-        files: ["owner-supplied-fps.txt"],
-      },
-      {
-        name: "Cesium",
-        copy: "Cesium Man rig, texture and walk animation. CC BY 4.0. Body rig and walk animation adapted with a replacement helmet, cloth material, tactical equipment and procedural aiming and death poses. Original source branding is removed.",
-        url: "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan",
-        files: ["operator-source.md", "CC-BY-4.0.txt"],
-      },
-      {
-        name: "Gary Hsu / glTF Sample Assets",
-        copy: "Flight Helmet model and PBR textures. CC0. Textures resized to 512px WebP; display stand removed and helmet fitted to the combat characters.",
-        url: "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet",
-        files: ["helmet-source.md", "CC0-1.0.txt"],
-      },
-      {
-        name: "Poly Haven / HDRI Haven",
-        copy: "Venice Sunset HDR environment. CC0. Converted to a filtered environment map locally for lighting and reflections.",
-        url: "https://polyhaven.com/a/venice_sunset",
-        files: ["polyhaven.txt"],
-      },
-      {
-        name: "Babylon.js Assets contributors",
-        copy: "Barrel model, CC BY 4.0, scaled and used as field cover.",
-        url: "https://github.com/BabylonJS/Assets",
-        files: [],
-      },
-      {
-        name: "Three.js / three-mesh-bvh",
-        copy: "Rendering, skeletal animation, postprocessing and accelerated geometry queries. MIT licenses.",
-        url: "https://threejs.org",
-        files: ["three-mit.txt", "three-mesh-bvh.txt"],
-      },
-    ];
-    for (const g of groups) {
-      const row = el("section");
-      row.append(el("h3", "", g.name), el("p", "", g.copy));
-      const a = el("a", "", g.url);
-      a.href = g.url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      row.append(a);
-      for (const file of g.files) {
-        const details = el("details"),
-          s = el("summary", "", "License / source: " + file);
-        details.append(
-          s,
-          el(
-            "pre",
-            "",
-            root.RAID_LICENSES?.[file] || "Included in the repository.",
-          ),
-        );
-        row.append(details);
-      }
-      target.append(row);
-    }
-  }
-  function renderMap() {
-    if (!game) return;
-    $("map-dialog").querySelector("h2").textContent = game.map.name;
-    const can = $("map-canvas"),
-      c = can.getContext("2d"),
-      sx = can.width / (game.map.bounds.x1 - game.map.bounds.x0 + 4),
-      sy = can.height / (game.map.bounds.z1 - game.map.bounds.z0 + 4),
-      x = (v) => (v - game.map.bounds.x0 + 2) * sx,
-      z = (v) => (v - game.map.bounds.z0 + 2) * sy;
-    c.fillStyle = "#132126";
-    c.fillRect(0, 0, can.width, can.height);
-    c.strokeStyle = "#53695c24";
-    c.lineWidth = 1;
-    for (let i = -30; i <= 30; i += 5) {
-      c.beginPath();
-      c.moveTo(x(i), 0);
-      c.lineTo(x(i), can.height);
-      c.stroke();
-    }
-    for (const w of game.walls) {
-      if (w.destroyed) continue;
-      c.fillStyle = w.kind === "curtain" ? "#655947" : "#485453";
-      c.fillRect(x(w.x - w.w / 2), z(w.z - w.d / 2), w.w * sx, w.d * sy);
-    }
-    c.font = "13px monospace";
-    c.textAlign = "center";
-    for (const [i, o] of game.objectives.entries()) {
-      if (o.done) continue;
-      c.fillStyle = "#d7b77b";
-      c.fillRect(x(o.x) - 5, z(o.z) - 5, 10, 10);
-      c.fillText(String.fromCharCode(65 + i), x(o.x), z(o.z) - 12);
-    }
-    const ex = game.contract.extraction;
-    c.strokeStyle = "#a6c3ac";
-    c.lineWidth = 2;
-    c.strokeRect(x(ex.x) - 13, z(ex.z) - 13, 26, 26);
-    c.fillStyle = "#b9d1ba";
-    c.fillText("EXTRACT", x(ex.x), z(ex.z) - 21);
-    const p = game.player;
-    c.save();
-    c.translate(x(p.x), z(p.z));
-    c.rotate(-p.yaw);
-    c.fillStyle = "#eae9d3";
-    c.beginPath();
-    c.moveTo(0, -9);
-    c.lineTo(-6, 7);
-    c.lineTo(0, 3);
-    c.lineTo(6, 7);
-    c.closePath();
-    c.fill();
-    c.restore();
-  }
-  function hud() {
-    if (!game) return;
-    const p = game.player,
-      w = game.weapon;
-    $("raid-title").textContent = game.contract.name.toUpperCase();
-    $("raid-time").textContent =
-      String(Math.floor(game.t / 60)).padStart(2, "0") +
-      ":" +
-      String(Math.floor(game.t % 60)).padStart(2, "0");
-    const deg = ((((-p.yaw * 180) / Math.PI) % 360) + 360) % 360,
-      dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-    $("compass").textContent =
-      dirs[Math.round(deg / 45) % 8] + " " + Math.round(deg) + "°";
-    $("health-number").textContent = Math.ceil(p.health);
-    $("health-fill").style.width = p.health + "%";
-    $("armor-number").textContent = Math.ceil(p.armor);
-    $("armor-fill").style.width = Math.min(100, (p.armor / 110) * 100) + "%";
-    $("stamina-fill").style.width = p.stamina + "%";
-    $("meds").textContent = label(binds.heal) + " · " + p.medkits + " MED";
-    $("grenades").textContent =
-      label(binds.grenade) + " · " + p.grenades + " FRAG";
-    $("weapon-name").textContent = w.name.toUpperCase();
-    $("ammo").textContent = game.mags[w.id];
-    $("reserve").textContent = game.reserves[w.id];
-    $("reload-label").textContent = game.reloadState
-      ? "RELOADING"
-      : game.mags[w.id] === 0
-        ? "EMPTY · " + label(binds.reload) + " RELOAD"
-        : label(binds.reload) + " RELOAD";
-    $("slot-one").textContent =
-      "1 " +
-      D.weapons.find((w) => w.id === game.equipped[0]).name.toUpperCase();
-    $("slot-two").textContent = "2 GLOCK 19";
-    $("slot-one").className = game.slot === 0 ? "selected" : "";
-    $("slot-two").className = game.slot === 1 ? "selected" : "";
-    $("controls-line").textContent =
-      label(binds.interact) +
-      " INTERACT · " +
-      label(binds.crouch) +
-      " CROUCH / SLIDE · " +
-      label(binds.leanLeft) +
-      " / " +
-      label(binds.leanRight) +
-      " LEAN";
-    const boss = game.enemies.find((e) => e.boss && e.hp > 0);
-    $("boss-panel").hidden = !boss;
-    if (boss) {
-      $("boss-fill").style.width = (boss.hp / boss.maxHp) * 100 + "%";
-      $("boss-phase").textContent = ["I", "II", "III"][boss.phase - 1];
-    }
-    const completed = game.objectives.filter((o) => o.done).length,
-      alive = game.enemies.filter((e) => e.hp > 0).length;
-    let objective;
-    if (game.readyToExtract) objective = "Return to extraction";
-    else if (boss) objective = "Neutralize the commander";
-    else if (game.contract.id === "siege")
-      objective = game.nextWaveAt
-        ? "Regroup and collect supplies"
-        : "Eliminate security squad " + game.wave;
-    else
-      objective =
-        game.contract.id === "blackout"
-          ? "Disable both relay stations"
-          : "Recover both intelligence drives";
-    $("objective-name").textContent = objective;
-    $("objective-extra").textContent = game.readyToExtract
-      ? "Reach the green marker. Interact and hold position."
-      : game.contract.id === "siege"
-        ? "SQUAD " + game.wave + " / 3 · " + alive + " HOSTILES REMAIN"
-        : boss
-          ? "Use cover. Watch the ground for incoming fire."
-          : completed + " / " + game.objectives.length + " SECURED";
-    $("objective-label").textContent = game.nextWaveAt
-      ? "NEXT SQUAD IN " + Math.ceil(game.nextWaveAt - game.t) + "s"
-      : "OBJECTIVE";
-    $("extraction-ready").hidden = !game.readyToExtract;
-    const t = game.target();
-    $("interaction-prompt").hidden = !t || !!game.interaction;
-    $("interact-key").textContent = label(binds.interact);
-    $("interact-name").textContent = t?.name || "";
-    $("look-hint").hidden =
-      settings.touch ||
-      document.pointerLockElement === $("world") ||
-      !!document.querySelector("dialog[open]");
-    const progress = game.interaction || game.healState;
-    $("action-progress").hidden = !progress;
-    if (progress) {
-      $("action-label").textContent = game.interaction
-        ? game.interaction.name
-        : "Applying field dressing";
-      const duration = game.interaction?.duration || 2;
-      $("action-fill").style.width =
-        C.clamp((game.t - progress.started) / duration, 0, 1) * 100 + "%";
-    }
-    document.body.classList.toggle("aiming", aim && !game.reloadState);
-  }
-  function markers() {
-    const target = $("world-markers");
-    target.replaceChildren();
-    if (!settings.markers || !game || !scene?.ready) return;
-    const list = game.readyToExtract
-      ? [{ ...game.contract.extraction, icon: "→", kind: "extract" }]
-      : game.objectives
-          .filter((o) => !o.done)
-          .map((o, i) => ({ ...o, icon: String.fromCharCode(65 + i) }));
-    const boss = game.enemies.find((e) => e.boss && e.hp > 0);
-    if (boss && !game.readyToExtract)
-      list.push({ x: boss.x, z: boss.z, icon: "C" });
-    for (const o of list) {
-      const p = scene.project({
-        x: o.x,
-        y: game.floor(o.x, o.z) + 1.6,
-        z: o.z,
+  function start(continuing = false, seed) {
+    sound.unlock();
+    const restored = continuing && saved ? C.Game.restore(saved) : null;
+    mini = null;
+    story = null;
+    game =
+      restored ||
+      new C.Game(profile, selected, seed ?? Date.now(), {
+        coop,
+        class2: selected2,
+        mode: selectedMode === "arena" ? "arena" : "adventure",
       });
-      if (!p.visible) continue;
-      const m = el(
-        "div",
-        "world-marker" + (o.kind === "extract" ? " extract" : ""),
-      );
-      m.style.left = p.x + "px";
-      m.style.top = p.y + "px";
-      m.append(
-        el("b", "", o.icon),
-        el(
-          "small",
-          "",
-          Math.round(Math.hypot(o.x - game.player.x, o.z - game.player.z)) +
-            "m",
-        ),
-      );
-      target.append(m);
+    runningMode = game.mode === "arena" ? "arena" : "campaign";
+    coop = (game.players?.length || 1) > 1;
+    if (coop)
+      for (const action of Object.keys(settings.keys))
+        if (
+          ["KeyJ", "KeyK", "KeyU", "KeyL", "KeyO", "ShiftRight"].includes(
+            settings.keys[action],
+          )
+        )
+          settings.keys[action] = defaults[action];
+    document.body.classList.toggle("coop", (game.players?.length || 1) > 1);
+    document.body.classList.remove("mode-minigames");
+    document.body.classList.toggle("mode-arena", runningMode === "arena");
+    $("story-panel").hidden = true;
+    if (restored) {
+      game.profile = C.profile(profile);
+      game._stats();
     }
+    profile = C.profile(game.profile);
+    running = true;
+    modal = null;
+    mouse.active = false;
+    mouse.down = false;
+    keys.clear();
+    once = {};
+    notices = [];
+    $("menu").hidden = true;
+    $("shade").hidden = true;
+    $("hud").hidden = false;
+    $("modal").hidden = true;
+    view.lastRoom = null;
+    view.particles = [];
+    saveRun();
+    hud();
+    return game;
+  }
+  function camp() {
+    saveRun();
+    mini = null;
+    story = null;
+    $("story-panel").hidden = true;
+    document.body.classList.remove("coop", "mode-minigames", "mode-arena");
+    running = false;
+    modal = null;
+    $("modal").hidden = true;
+    $("hud").hidden = true;
+    $("menu").hidden = false;
+    $("shade").hidden = false;
+    keys.clear();
+    mouse.down = false;
+    menu();
+  }
+  function pause() {
+    if (!running || (game && game.status !== "active")) return;
+    open(
+      "Expedition paused",
+      "Take a breath",
+      '<p>Your expedition is saved automatically. Rooms already cleared stay cleared.</p><div class="help-grid">' +
+        Object.entries({
+          WASD: "Move",
+          Mouse: "Aim",
+          "Click / F": "Attack",
+          Space: "Dodge",
+          Q: "Class skill",
+          E: "Interact",
+          R: "Healing potion",
+          I: "Equipment",
+          M: "Dungeon map",
+          Esc: "Pause",
+        })
+          .map(([k, v]) => "<span><kbd>" + k + "</kbd>" + v + "</span>")
+          .join("") +
+        '</div><div class="pause-actions"><button class="primary" data-action="resume">Return to dungeon</button><button data-open="settings">Settings & keybinds</button><button data-action="camp">Save & return to camp</button></div>',
+      "pause",
+    );
+    saveRun();
+  }
+  function itemText(i) {
+    if (!i) return "Empty";
+    const b = (
+      i.kind === "weapon" ? D.weapons : i.kind === "armor" ? D.armor : D.charms
+    )[i.baseId];
+    return (
+      '<b class="rarity-' +
+      esc(i.rarity) +
+      '">' +
+      esc(i.name) +
+      "</b><small>" +
+      esc(D.rarities[i.rarity]?.name) +
+      " · " +
+      esc(i.kind) +
+      " · tier " +
+      i.level +
+      "</small><small>" +
+      (i.kind === "weapon"
+        ? Math.round(
+            b.damage *
+              i.multiplier *
+              (game.players?.[inventoryPlayer]?.stats || game.stats).damage,
+          ) +
+          " damage · " +
+          b.cooldown +
+          "s · range " +
+          b.range
+        : esc(i.description)) +
+      "</small>"
+    );
+  }
+  function inventory(index = inventoryPlayer) {
+    inventoryPlayer = index;
+    if (!running) return;
+    const p = game.players?.[index] || game.p;
+    open(
+      (game.players?.length > 1
+        ? "Player " + (inventoryPlayer + 1) + " · "
+        : "") + "Adventurer’s pack",
+      "Equipment · " + p.inventory.length + "/36",
+      '<div class="stats-line"><span>' +
+        p.coins +
+        " gold</span><span>Level " +
+        p.level +
+        "</span><span>" +
+        Math.round(game.stats.defense * 100) +
+        '% protection</span></div><div class="equipped">' +
+        ["weapon", "armor", "charm"]
+          .map(
+            (k) =>
+              '<div class="gear-slot"><small>' +
+              k +
+              "</small>" +
+              itemText(game.equippedItem(k, inventoryPlayer)) +
+              "</div>",
+          )
+          .join("") +
+        '</div><div class="bag-grid">' +
+        p.inventory
+          .map(
+            (i) =>
+              '<div class="item-card"><div>' +
+              itemText(i) +
+              '</div><button data-equip="' +
+              esc(i.id) +
+              '" ' +
+              (p.equipped[i.kind] === i.id ? "disabled" : "") +
+              ">" +
+              (p.equipped[i.kind] === i.id ? "Equipped" : "Equip") +
+              "</button></div>",
+          )
+          .join("") +
+        "</div>",
+      "inventory",
+    );
+  }
+  function merchant() {
+    open(
+      "The Lantern Market",
+      "Mara · Player " +
+        (inventoryPlayer + 1) +
+        " · " +
+        game.players[inventoryPlayer].coins +
+        " gold",
+      '<p>Equipment can be used by any class. Purchases enter your pack; equip them from Gear.</p><div class="bag-grid">' +
+        game.room.offers
+          .map(
+            (o) =>
+              '<div class="item-card"><div>' +
+              (o.item
+                ? itemText(o.item)
+                : "<b>Healing Draught</b><small>Restore health with " +
+                  label(settings.keys.potion) +
+                  ".</small>") +
+              '</div><button data-buy="' +
+              esc(o.id) +
+              '" ' +
+              (o.sold || game.players[inventoryPlayer].coins < o.price
+                ? "disabled"
+                : "") +
+              ">" +
+              (o.sold ? "Sold" : o.price + " gold") +
+              "</button></div>",
+          )
+          .join("") +
+        "</div>",
+      "merchant",
+    );
+  }
+  function map() {
+    const rs = game.rooms,
+      minX = Math.min(...rs.map((r) => r.mapX)),
+      maxX = Math.max(...rs.map((r) => r.mapX)),
+      minY = Math.min(...rs.map((r) => r.mapY)),
+      maxY = Math.max(...rs.map((r) => r.mapY));
+    let cells = "";
+    for (let y = minY; y <= maxY; y++)
+      for (let x = minX; x <= maxX; x++) {
+        const r = rs.find((r) => r.mapX === x && r.mapY === y);
+        cells +=
+          r && r.discovered
+            ? '<div class="map-node ' +
+              (r.id === game.room.id ? "current " : "") +
+              (r.cleared ? "cleared" : "") +
+              '">' +
+              esc(r.name) +
+              "<small>" +
+              (r.id === game.room.id
+                ? "You are here"
+                : r.visited
+                  ? r.cleared
+                    ? "Cleared"
+                    : "Unfinished"
+                  : "Unexplored") +
+              "</small></div>"
+            : '<div class="map-node empty"></div>';
+      }
+    open(
+      D.floors[game.floorIndex].name,
+      "Depth " + (game.floorIndex + 1) + " of 3",
+      '<p>Earn the puzzle seal and guardian seal, then enter the northern boss chamber. Walk through an open doorway to travel.</p><div class="map-legend"><span>' +
+        (game.seals.puzzle ? "✓" : "○") +
+        " Puzzle seal</span><span>" +
+        (game.seals.miniboss ? "✓" : "○") +
+        ' Guardian seal</span></div><div class="map-grid" style="grid-template-columns:repeat(' +
+        (maxX - minX + 1) +
+        ',1fr)">' +
+        cells +
+        "</div>",
+      "map",
+    );
+  }
+  function options() {
+    open(
+      "Settings",
+      "Sound & controls",
+      '<div class="settings-row"><div>Sound effects<small>Combat, discoveries and dungeon interactions</small></div><button data-setting="sound">' +
+        (settings.sound ? "On" : "Off") +
+        '</button></div><div class="settings-row"><div>Dungeon ambience<small>A quiet, original ambient score</small></div><button data-setting="music">' +
+        (settings.music ? "On" : "Off") +
+        '</button></div><div class="settings-row"><div>Reduced flashes<small>Disable the damage flash</small></div><button data-setting="reduced">' +
+        (settings.reduced ? "On" : "Off") +
+        '</button></div><h3 style="margin-top:20px">Keybinds</h3><p>WASD and arrow keys move. Mouse aims; left click attacks. Choose a button, then press a key.</p>' +
+        Object.entries(settings.keys)
+          .map(
+            ([k, v]) =>
+              '<div class="settings-row"><span>' +
+              k.charAt(0).toUpperCase() +
+              k.slice(1) +
+              '</span><button data-bind="' +
+              k +
+              '">' +
+              (bindWait === k ? "Press a key…" : label(v)) +
+              "</button></div>",
+          )
+          .join("") +
+        '<div class="actions"><button data-action="reset-keys">Reset controls</button><button data-action="resume">Done</button></div>',
+      "settings",
+    );
+  }
+  function credits() {
+    open(
+      "The people behind the pixels",
+      "Credits",
+      '<div class="credits"><h3>DungeonTileset II · 0x72</h3><p>Heroes, creatures, dungeon tiles, props and weapons use the matching DungeonTileset II v1.7 sprite pack by 0x72, released under CC0.</p><p><a href="https://0x72.itch.io/dungeontileset-ii" target="_blank" rel="noopener">Visit the artist’s original pack</a></p><p>The source record, pinned import manifest and complete CC0 license are included in the repository under public/pixel-assets. Frames are packed without resizing or recoloring.</p><p>Music and sound effects are generated locally. No account, server or network connection is needed.</p></div>',
+      "credits",
+    );
+  }
+  function result() {
+    saveRun();
+    const r = game.result || {};
+    open(
+      r.won
+        ? game.mode === "arena"
+          ? "Arena conquered"
+          : "The Heartfire burns again"
+        : "The flame remembers",
+      "Expedition complete",
+      "<p>" +
+        (r.won
+          ? game.mode === "arena"
+            ? "Three guardians defeated. Your party has conquered the arena."
+            : "The three guardians have fallen. You carry the light back to the surface."
+          : "Your equipment remains below. The embers you gathered will strengthen your next descent.") +
+        '</p><div class="result-stats"><div><b>' +
+        r.embers +
+        "</b><small>Embers earned</small></div><div><b>" +
+        r.kills +
+        "</b><small>Foes defeated</small></div><div><b>" +
+        r.floor +
+        '/3</b><small>Depth reached</small></div></div><div class="actions"><button class="primary" data-action="retry">New expedition</button><button data-action="camp">Return to camp</button></div>',
+      "result",
+    );
   }
   function events() {
     if (!game) return;
-    for (const e of game.events) {
-      scene.event(e);
-      if (e.type === "fire") {
-        const enemy = e.owner !== "player",
-          at = e.origin,
-          p = game.player,
-          d = Math.hypot(at.x - p.x, at.z - p.z),
-          pan = enemy
-            ? C.clamp(
-                ((at.x - p.x) * Math.cos(p.yaw) -
-                  (at.z - p.z) * Math.sin(p.yaw)) /
-                  Math.max(1, d),
-                -1,
-                1,
-              )
-            : 0;
-        A.play(e.weapon, {
-          volume: enemy ? C.clamp(1 - d / 55, 0.1, 0.65) : 0.7,
-          pan,
+    for (const e of game.events.splice(0)) {
+      view.event(e, game);
+      sound.event(e);
+      if (e.type === "notice") notice(e.text);
+      if (e.type === "merchant") {
+        inventoryPlayer = e.playerIndex || 0;
+        merchant();
+      }
+      if (e.type === "levelup")
+        notice(
+          "Level " + game.p.level + " · health restored and damage increased.",
+        );
+      if (e.type === "bossphase") notice("The guardian’s power grows.");
+      if (e.type === "result") {
+        if (e.won && runningMode === "campaign") beginStory("ending", result);
+        else result();
+      }
+      if (e.type === "room" || e.type === "puzzle" || e.type === "item")
+        saveRun();
+    }
+  }
+  function hint() {
+    const r = game.room,
+      players = game.players || [game.p],
+      types = [
+        "chest",
+        "rune",
+        "inscription",
+        "reset",
+        "mirror",
+        "stairs",
+        "merchant",
+        "campfire",
+      ];
+    for (const [index, p] of players.entries()) {
+      if (p.hp <= 0) continue;
+      const d = (f) => Math.hypot(p.x - f.x, p.y - f.y),
+        key = index ? "U" : label(settings.keys.interact),
+        prefix = players.length > 1 ? "P" + (index + 1) + " · " : "";
+      if (players.some((a) => a !== p && a.hp <= 0 && d(a) < 2.5))
+        return (
+          prefix + key + " · Revive ally · costs 30% of your maximum health"
+        );
+      const f = r.fixtures
+        .filter(
+          (f) => types.includes(f.kind) && !(f.kind === "chest" && f.opened),
+        )
+        .sort((a, b) => d(a) - d(b))[0];
+      if (f && d(f) < 2.5)
+        return (
+          prefix +
+          key +
+          " · " +
+          (f.label ||
+            {
+              chest: "Open chest",
+              rune: "Touch " + f.symbol + " rune",
+              mirror: "Turn mirror",
+              inscription: "Read inscription",
+              stairs: "Descend",
+              campfire: "Rest at the flame",
+            }[f.kind] ||
+            "Interact")
+        );
+      const exit = r.exits.find((e) => d(e) < 3);
+      if (exit)
+        return exit.combatLocked
+          ? "Defeat the remaining enemies"
+          : exit.locked
+            ? "Boss door · two seals required"
+            : "Walk through · " +
+              (game.rooms.find((r) => r.id === exit.to)?.name || "Next room");
+    }
+    return "";
+  }
+  function hud() {
+    if (mini) {
+      miniHud();
+      return;
+    }
+    if (!game) return;
+    const ally = game.players?.[1];
+    $("p2-vitals").hidden = !ally;
+    $("p2-controls").hidden = !ally;
+    if (ally) {
+      $("p2-name").textContent = "P2 · " + D.classes[ally.classId].name;
+      $("p2-level").textContent = "Lv. " + ally.level;
+      $("p2-hp-fill").style.width =
+        Math.max(0, (ally.hp / ally.maxHp) * 100) + "%";
+      $("p2-hp-text").textContent = Math.ceil(ally.hp) + " / " + ally.maxHp;
+      $("p2-status").textContent =
+        ally.hp <= 0
+          ? "Down · teammate can revive nearby"
+          : "Skill " +
+            (ally.skillCooldown > 0
+              ? Math.ceil(ally.skillCooldown) + "s"
+              : "ready") +
+            " · " +
+            ally.potions +
+            " potions";
+    }
+    $("dodge-hud").hidden = false;
+    $("skill-hud").hidden = false;
+    $("potion-hud").hidden = false;
+    $("bag-hud").hidden = false;
+    $("map-hud").hidden = false;
+    const p = game.p,
+      f = D.floors[game.floorIndex],
+      cls = D.classes[p.classId];
+    $("hero-name").textContent = cls.name;
+    $("level").textContent = "Lv. " + p.level;
+    $("hp-text").textContent = Math.ceil(p.hp) + " / " + p.maxHp;
+    $("hp-fill").style.width = (p.hp / p.maxHp) * 100 + "%";
+    $("xp-fill").style.width = (p.xp / p.nextXp) * 100 + "%";
+    $("stamina-fill").style.width = (p.stamina / p.maxStamina) * 100 + "%";
+    $("floor-name").textContent =
+      runningMode === "arena"
+        ? "Boss arena · " + game.arena.wave + "/3"
+        : f.name;
+    $("room-name").textContent =
+      game.mode === "arena"
+        ? D.arenaModifiers[game.arena.modifier].name
+        : game.room.name;
+    $("gold").textContent =
+      game.players?.length > 1
+        ? "P1 " + p.coins + " · P2 " + game.players[1].coins + " gold"
+        : p.coins + " gold";
+    $("seal-count").textContent =
+      Number(game.seals.puzzle) + Number(game.seals.miniboss) + " / 2 seals";
+    if (game.mode === "arena")
+      $("seal-count").textContent = "Round " + game.arena.wave + " of 3";
+    $("skill-name").textContent = cls.skill;
+    $("skill-status").textContent =
+      p.skillCooldown > 0 ? Math.ceil(p.skillCooldown) + "s" : "Ready";
+    $("potion-count").textContent = p.potions + " / " + p.maxPotions;
+    const boss = game.enemies.find((e) => e.boss && e.hp > 0);
+    $("boss").hidden = !boss;
+    if (boss) {
+      $("boss-name").textContent = boss.name;
+      $("boss-phase").textContent = "Phase " + boss.phase;
+      $("boss-fill").style.width = (boss.hp / boss.maxHp) * 100 + "%";
+    }
+    const r = game.room;
+    let title = "",
+      text = "";
+    if (r.puzzle && !r.puzzle.solved) {
+      title =
+        r.puzzle.kind === "runes"
+          ? "The inscription"
+          : r.puzzle.kind === "crates"
+            ? "Balance the stones"
+            : "Redirect the light";
+      text =
+        r.puzzle.kind === "runes"
+          ? r.puzzle.clue + " · Touch the runes in this order."
+          : r.puzzle.hint;
+    } else if (!r.cleared) {
+      title =
+        r.type === "boss"
+          ? "Defeat the guardian"
+          : r.type === "miniboss"
+            ? "Claim the guardian seal"
+            : "Clear the crossing";
+      text = "Read the warning zones. Dodge through danger.";
+    } else {
+      title =
+        game.seals.puzzle && game.seals.miniboss
+          ? "The boss door is open"
+          : "Recover both seals";
+      text =
+        r.type === "entrance"
+          ? "North: crossing · West: treasure · East: merchant"
+          : r.type === "boss"
+            ? "Use the stairs to continue your descent."
+            : "Explore the side chambers from the crossing.";
+    }
+    if (game.mode === "arena") {
+      title = D.arenaModifiers[game.arena.modifier].name;
+      text = D.arenaModifiers[game.arena.modifier].description;
+    }
+    $("objective").innerHTML = "<b>" + esc(title) + "</b>" + esc(text);
+    const h = hint();
+    $("interaction").hidden = !h;
+    $("interaction").textContent = h;
+    notices = notices.filter((n) => n.until > performance.now());
+    $("notices").innerHTML = notices
+      .map(
+        (n) =>
+          '<div class="notice ' +
+          (n.type === "bad" ? "bad" : "") +
+          '">' +
+          esc(n.text) +
+          "</div>",
+      )
+      .join("");
+    for (const [id, key] of Object.entries({
+      "dodge-hud": "dodge",
+      "skill-hud": "skill",
+      "potion-hud": "potion",
+      "bag-hud": "inventory",
+      "map-hud": "map",
+    }))
+      $(id).querySelector("kbd").textContent = label(settings.keys[key]);
+  }
+  function launch() {
+    if (selectedMode === "minigames") miniMenu();
+    else start();
+  }
+  function miniMenu() {
+    const games =
+      DungeonMinigames.games || new DungeonMinigames(view, () => {}).games;
+    open(
+      "Camp games",
+      "One or two players",
+      '<p>Short challenges between expeditions. WASD + F for player 1; arrows + J for player 2. Space / right Shift dodges. An expedition save is kept when you play camp games.</p><div class="mini-choices">' +
+        games
+          .map(
+            (g) =>
+              '<button data-mini="' +
+              g.id +
+              '"><b>' +
+              esc(g.name) +
+              "</b><small>" +
+              esc(g.description) +
+              "</small></button>",
+          )
+          .join("") +
+        "</div>",
+      "minigame-menu",
+    );
+  }
+  let activeMiniId = null;
+  function startMini(id) {
+    saveRun();
+    game = null;
+    story = null;
+    activeMiniId = id;
+    running = true;
+    runningMode = "minigames";
+    modal = null;
+    keys.clear();
+    once = {};
+    mouse.down = false;
+    mini = new DungeonMinigames(view, finishMini);
+    mini.start(id, coop);
+    $("menu").hidden = true;
+    $("shade").hidden = true;
+    $("hud").hidden = false;
+    $("modal").hidden = true;
+    $("story-panel").hidden = true;
+    document.body.classList.toggle("coop", coop);
+    document.body.classList.add("mode-minigames");
+    miniHud();
+    return mini;
+  }
+  function finishMini(result) {
+    const earned = Math.min(18, 3 + Math.floor((result.score || 0) / 8));
+    profile.embers += earned;
+    persist();
+    open(
+      result.title || "Challenge complete",
+      "Camp games",
+      "<p>" +
+        esc(result.text || "") +
+        '</p><div class="result-stats"><div><b>' +
+        Math.floor(result.score || 0) +
+        "</b><small>Score</small></div><div><b>" +
+        earned +
+        '</b><small>Embers earned</small></div></div><div class="actions"><button data-action="mini-retry" class="primary">Play again</button><button data-action="camp">Return to camp</button><button data-action="mini-menu">Other games</button></div>',
+      "result",
+    );
+  }
+  function miniHud() {
+    if (!mini) return;
+    const ps = mini.players || [],
+      a = ps[0] || {},
+      b = ps[1];
+    $("hero-name").textContent = "P1 · Camp games";
+    $("level").textContent = "";
+    $("hp-fill").style.width =
+      ((a.hp ?? a.lives ?? 3) / (a.maxHp ?? 3)) * 100 + "%";
+    $("hp-text").textContent =
+      a.hp === 0 || a.alive === false ? "Out" : "Player 1";
+    $("xp-fill").style.width = "0%";
+    $("floor-name").textContent =
+      mini.games?.find((g) => g.id === activeMiniId)?.name || "Camp games";
+    $("room-name").textContent = "Shared keyboard challenge";
+    $("gold").textContent = Math.floor(mini.score || 0) + " score";
+    $("seal-count").textContent =
+      Math.ceil(Math.max(0, (mini.duration || 60) - (mini.time || 0))) + "s";
+    $("boss").hidden = true;
+    $("p2-vitals").hidden = !b;
+    $("p2-controls").hidden = !b;
+    if (b) {
+      $("p2-name").textContent = "P2";
+      $("p2-level").textContent = "";
+      $("p2-hp-fill").style.width =
+        ((b.hp ?? b.lives ?? 3) / (b.maxHp ?? 3)) * 100 + "%";
+      $("p2-hp-text").textContent =
+        b.hp === 0 || b.alive === false ? "Out" : "Player 2";
+      $("p2-status").textContent = "Arrows move · J confirm · RShift dodge";
+    }
+    $("objective").innerHTML =
+      "<b>" +
+      esc(mini.instruction || "Work together. Keep moving.") +
+      "</b>" +
+      esc(
+        mini.hint ||
+          "WASD / arrows move · F / J interact · Space / right Shift dodge",
+      );
+    $("interaction").hidden = true;
+    $("notices").innerHTML = "";
+    for (const id of [
+      "dodge-hud",
+      "skill-hud",
+      "potion-hud",
+      "bag-hud",
+      "map-hud",
+    ])
+      $(id).hidden = true;
+  }
+  function beginStory(id, onFinish) {
+    modal = "story";
+    keys.clear();
+    mouse.down = false;
+    $("modal").hidden = true;
+    $("hud").hidden = true;
+    $("story-panel").hidden = false;
+    story = new DungeonStory(game, id, () => {
+      story = null;
+      modal = null;
+      $("story-panel").hidden = true;
+      $("hud").hidden = false;
+      saveRun();
+      onFinish?.();
+    });
+    $("story-choices").innerHTML = story.choices
+      .map(
+        (c, i) =>
+          '<button data-story-choice="' +
+          (i + 1) +
+          '" disabled><b><kbd>' +
+          (i + 1) +
+          "</kbd> " +
+          esc(c.title) +
+          "</b><small>" +
+          esc(c.description) +
+          "</small></button>",
+      )
+      .join("");
+    story.step(0);
+    storyHud();
+  }
+  function storyHud() {
+    if (!story) return;
+    $("story-speaker").textContent = story.line.speaker;
+    $("story-line").textContent = story.line.text;
+    $("story-progress").textContent = story.ready
+      ? "Choose what happens next."
+      : "Chapter scene · " +
+        Math.min(3, Math.floor(story.time / 4) + 1) +
+        " / 3";
+    $("story-reveal").hidden = story.ready;
+    document
+      .querySelectorAll("[data-story-choice]")
+      .forEach((b) => (b.disabled = !story.ready));
+  }
+  function maybeStory() {
+    const id = ["awakening", "bargain", "archive"][game.floorIndex];
+    if (game.room.type === "entrance" && !game.story?.seen?.includes(id))
+      beginStory(id);
+  }
+  function arenaIntermission() {
+    saveRun();
+    open(
+      "Guardian defeated",
+      "Arena · " + game.arena.wave + " / 3",
+      '<p>The next guardian has a different arena modifier. Recover, compare your equipment and prepare for another fight.</p><div class="pause-actions"><button class="primary" data-action="next-arena">Face the next guardian</button><button data-action="arena-gear">Inspect equipment</button><button data-action="camp">Save & return to camp</button></div>',
+      "arena-break",
+    );
+  }
+  function playerInput(index) {
+    const second = index === 1,
+      p = game?.players?.[index] || game?.p;
+    const x =
+        Number(
+          keys.has(second ? "ArrowRight" : "KeyD") ||
+            (!coop && !second && keys.has("ArrowRight")),
+        ) -
+        Number(
+          keys.has(second ? "ArrowLeft" : "KeyA") ||
+            (!coop && !second && keys.has("ArrowLeft")),
+        ),
+      y =
+        Number(
+          keys.has(second ? "ArrowDown" : "KeyS") ||
+            (!coop && !second && keys.has("ArrowDown")),
+        ) -
+        Number(
+          keys.has(second ? "ArrowUp" : "KeyW") ||
+            (!coop && !second && keys.has("ArrowUp")),
+        );
+    const attack = second
+      ? keys.has("KeyJ") || once.attack2
+      : mouse.down || keys.has(settings.keys.attack) || once.attack;
+    let aim = p
+      ? {
+          x: p.x + (x || y ? x : Math.cos(p.facing)) * 6,
+          y: p.y + (x || y ? y : Math.sin(p.facing)) * 6,
+        }
+      : { x: 0, y: 0 };
+    if (p && (second || game?.players?.length > 1)) {
+      const target = game.enemies
+        .filter((e) => e.hp > 0 && game._lineOfSight(p, e))
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
+        )[0];
+      if (target && Math.hypot(target.x - p.x, target.y - p.y) < 22)
+        aim = { x: target.x, y: target.y };
+    }
+    if (!second && mouse.active && game?.players?.length === 1)
+      aim = view.toWorld(mouse.x, mouse.y);
+    return {
+      x,
+      y,
+      aimX: aim.x,
+      aimY: aim.y,
+      attack,
+      attackPressed: second ? once.attack2 : once.attack,
+      dodge: second ? once.dodge2 : once.dodge,
+      skill: second ? once.skill2 : once.skill,
+      interact: keys.has(second ? "KeyU" : settings.keys.interact),
+    };
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    if (ready) {
+      if (story) {
+        if (!document.hidden) story.step(dt);
+        story.draw(view);
+        storyHud();
+      } else if (running && mini) {
+        if (!modal && !document.hidden)
+          mini.step(dt, [playerInput(0), playerInput(1)]);
+        once = {};
+        mini.draw(dt);
+        hudClock += dt;
+        if (hudClock > 0.08) {
+          miniHud();
+          hudClock = 0;
+        }
+      } else if (running && game) {
+        if (!modal && !document.hidden && game.status === "active") {
+          game.advance(dt, playerInput(0), playerInput(1));
+          once = {};
+        }
+        events();
+        if (!story) {
+          const input = playerInput(0);
+          view.reduced = settings.reduced;
+          view.draw(game, dt, {
+            paused: !!modal || document.hidden,
+            aimX: input.aimX,
+            aimY: input.aimY,
+          });
+        }
+        hudClock += dt;
+        if (hudClock > 0.08) {
+          hud();
+          hudClock = 0;
+        }
+        saveClock += dt;
+        if (saveClock > 8 && !modal) {
+          saveRun();
+          saveClock = 0;
+        }
+        if (
+          !modal &&
+          game.status === "active" &&
+          game.mode === "arena" &&
+          game.arena.waiting
+        )
+          arenaIntermission();
+        if (!modal && game.status === "active" && runningMode === "campaign")
+          maybeStory();
+      } else {
+        view.draw(backdrop, dt, {
+          menu: true,
+          aimX: backdrop.p.x + 2,
+          aimY: backdrop.p.y - 2,
         });
-      } else if (e.type === "hit") {
-        $("hit-marker").hidden = false;
-        $("hit-marker").className = e.head ? "head" : "";
-        clearTimeout(hitTimer);
-        hitTimer = setTimeout(() => ($("hit-marker").hidden = true), 150);
-        A.play("hit");
-      } else if (e.type === "hurt") {
-        document.body.classList.add("hurt");
-        clearTimeout(damageTimer);
-        damageTimer = setTimeout(
-          () => document.body.classList.remove("hurt"),
-          250,
-        );
-      } else if (e.type === "kill") {
-        feed.push({
-          text: e.boss
-            ? "COMMANDER ELIMINATED"
-            : e.head
-              ? "HEADSHOT · OPERATOR ELIMINATED"
-              : "OPERATOR ELIMINATED",
-          until: performance.now() + 3300,
-        });
-      } else if (e.type === "reload") A.play("reload");
-      else if (e.type === "impact" && !e.enemy)
-        A.play("impact", { volume: 0.12 });
-      else if (e.type === "explosion") A.play("explosion", { volume: 0.8 });
-      else if (e.type === "warning") A.play("warning");
-      else if (e.type === "loot") {
-        toast(
-          {
-            ammo: "Ammunition recovered.",
-            armor: "Armor replenished.",
-            medkit: "Field medkit recovered.",
-          }[e.kind],
-        );
-        A.play("loot");
-      } else if (e.type === "objective") {
-        toast(e.name + " secured.");
-        A.play("loot");
-      } else if (e.type === "boss") toast("Enemy commander located.");
-      else if (e.type === "phase")
-        toast(
-          e.phase === 2
-            ? "Heavy armor deployed. Flank the commander."
-            : "Armor breached. Keep moving.",
-        );
-      else if (e.type === "squad" && game.wave > 1)
-        toast("Security squad " + game.wave + " incoming.");
-      else if (e.type === "extraction")
-        toast("Commander down. Extraction is available.");
-      else if (e.type === "result") {
-        showResult(e);
-        save();
+        portraits();
       }
     }
-    game.events = [];
+    requestAnimationFrame(frame);
   }
-  function showResult(r) {
-    unlock();
-    aim = false;
-    $("result-tag").textContent = r.success
-      ? "OPERATION COMPLETE"
-      : "OPERATION FAILED";
-    $("result-title").textContent = r.success ? "Extracted." : "Lost contact.";
-    $("result-copy").textContent = r.success
-      ? "Objective secured. Your earnings have been added to the armory."
-      : "Your career progress is safe. Refit and try a different route.";
-    const stats = $("result-stats");
-    stats.replaceChildren();
-    for (const [value, name] of [
-      [r.kills, "ELIMINATIONS"],
-      [
-        Math.floor(r.time / 60) + ":" + String(r.time % 60).padStart(2, "0"),
-        "TIME",
-      ],
-      [r.accuracy + "%", "ACCURACY"],
-      ["+" + r.reward, "CREDITS"],
-    ]) {
-      const div = el("div");
-      div.append(el("b", "", String(value)), el("small", "", name));
-      stats.append(div);
-    }
-    for (const d of document.querySelectorAll("dialog[open]")) d.close();
-    $("result").showModal();
-  }
-  function action(name) {
-    if (!playing || !game || game.status !== "active") return;
-    if (name === "flashlight") {
-      game.player.flashlight = !game.player.flashlight;
-      return;
-    }
-    if (name === "aim") {
-      aim = !aim;
-      game.inspectUntil = 0;
-      return;
-    }
-    if (name === "reload") {
-      aim = false;
-      game.reload();
-    } else if (name === "interact") game.interact();
-    else if (name === "inspect") {
-      aim = false;
-      game.inspect();
-    } else if (name === "grenade") game.throwGrenade();
-    else if (name === "heal") {
-      aim = false;
-      if (!game.heal())
-        toast(
-          game.player.medkits
-            ? "Health is already full."
-            : "No medkits remaining.",
-        );
-    } else if (name === "map") open("map-dialog");
-    else if (name === "fire") pressed = true;
-  }
-  function process(code, repeated) {
-    held.add(code);
-    if (repeated) return;
-    const name = Object.keys(binds).find((k) => binds[k] === code);
-    if (name) action(name);
-  }
-  window.addEventListener("keydown", (e) => {
-    if (capture) {
+  document.addEventListener("keydown", (e) => {
+    sound.unlock();
+    if (bindWait) {
       e.preventDefault();
-      if (e.code === "Escape") {
-        capture = null;
-        renderSettings();
-      } else if (!e.metaKey && !e.ctrlKey && !e.altKey) bind(e.code);
+      if (
+        [
+          "Escape",
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "Tab",
+        ].includes(e.code) ||
+        (coop &&
+          ["KeyJ", "KeyK", "KeyU", "KeyL", "KeyO", "ShiftRight"].includes(
+            e.code,
+          ))
+      ) {
+        bindWait = null;
+        options();
+        return;
+      }
+      const existing = Object.keys(settings.keys).find(
+        (k) => settings.keys[k] === e.code,
+      );
+      if (existing) settings.keys[existing] = settings.keys[bindWait];
+      settings.keys[bindWait] = e.code;
+      bindWait = null;
+      persist();
+      options();
       return;
     }
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (document.querySelector("dialog[open]")) return;
-    if (e.code === "Escape" && playing && game?.status === "active") {
-      e.preventDefault();
-      open("pause");
-      return;
-    }
-    if (!playing) return;
     if (
       ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
         e.code,
       )
     )
       e.preventDefault();
-    if (e.code === "Digit1" || e.code === "Digit2") {
-      aim = false;
-      game.select(e.code === "Digit1" ? 0 : 1);
+    if (e.repeat) return;
+    if (e.code === "Escape") {
+      if (modal) close();
+      else if (running) pause();
       return;
     }
-    process(e.code, e.repeat);
-  });
-  window.addEventListener("keyup", (e) => held.delete(e.code));
-  window.addEventListener(
-    "mousedown",
-    (e) => {
-      if (capture) {
-        e.preventDefault();
-        bind("Mouse" + e.button);
-      }
-    },
-    true,
-  );
-  window.addEventListener("mouseup", (e) => held.delete("Mouse" + e.button));
-  $("world").addEventListener("pointerdown", (e) => {
-    if (!playing || document.querySelector("dialog[open]")) return;
-    if (e.pointerType === "touch") {
-      drag = { x: e.clientX, y: e.clientY };
+    if (story) {
+      if (e.code === "Enter") story.reveal();
+      if (e.code === "Digit1") story.choose(0);
+      if (e.code === "Digit2") story.choose(1);
       return;
     }
-    if (document.pointerLockElement !== $("world")) {
-      lock();
-      if (!document.pointerLockElement) drag = { x: e.clientX, y: e.clientY };
+    if (modal) return;
+    if (!running) {
+      if (e.code === "Enter" && e.target.tagName !== "BUTTON") launch();
       return;
     }
-    process("Mouse" + e.button, false);
-  });
-  $("world").addEventListener("contextmenu", (e) => e.preventDefault());
-  $("world").addEventListener("auxclick", (e) => e.preventDefault());
-  window.addEventListener("mousemove", (e) => {
-    if (
-      !playing ||
-      !game ||
-      document.querySelector("dialog[open]") ||
-      document.pointerLockElement !== $("world")
-    )
+    if (e.code === "KeyO" && game?.players?.length > 1) {
+      inventory(1);
       return;
-    game.player.yaw -= e.movementX * 0.002 * settings.sensitivity;
-    game.player.pitch = C.clamp(
-      game.player.pitch - e.movementY * 0.002 * settings.sensitivity,
-      -1.4,
-      1.4,
-    );
+    }
+    if (e.code === settings.keys.inventory && !mini) {
+      inventory(0);
+      return;
+    }
+    if (e.code === settings.keys.map && !mini) {
+      map();
+      return;
+    }
+    keys.add(e.code);
+    if (e.code === settings.keys.attack) once.attack = true;
+    if (e.code === "KeyJ") once.attack2 = true;
+    if (e.code === settings.keys.interact && game) game.interact(0);
+    if (e.code === settings.keys.potion && game) game.usePotion(0);
+    if (e.code === settings.keys.dodge) once.dodge = true;
+    if (e.code === settings.keys.skill) once.skill = true;
+    if (e.code === "ShiftRight") once.dodge2 = true;
+    if (e.code === "KeyK") once.skill2 = true;
+    if (e.code === "KeyU" && game) game.interact(1);
+    if (e.code === "KeyL" && game) game.usePotion(1);
   });
-  $("world").addEventListener("pointermove", (e) => {
-    if (!drag || !game || document.pointerLockElement === $("world")) return;
-    game.player.yaw -= (e.clientX - drag.x) * 0.004;
-    game.player.pitch = C.clamp(
-      game.player.pitch - (e.clientY - drag.y) * 0.004,
-      -1.4,
-      1.4,
-    );
-    drag = { x: e.clientX, y: e.clientY };
-  });
-  window.addEventListener("pointerup", () => (drag = null));
+  document.addEventListener("keyup", (e) => keys.delete(e.code));
   window.addEventListener("blur", () => {
-    clear();
-    save();
+    keys.clear();
+    mouse.down = false;
+    once = {};
+    saveRun();
   });
   document.addEventListener("visibilitychange", () => {
-    clear();
-    A.suspend(document.hidden);
-    save();
-  });
-  window.addEventListener("pagehide", save);
-  $("deploy").onclick = deploy;
-  $("settings-open").onclick = () => open("settings");
-  $("credits-open").onclick = () => open("credits");
-  $("armory-open").onclick = () => open("armory");
-  $("pause-open").onclick = () => open("pause");
-  $("pause-settings").onclick = () => open("settings");
-  $("resume").onclick = () => {
-    close("pause");
-    lock();
-  };
-  $("abandon").onclick = () => {
-    game.finish(false);
-    events();
-  };
-  $("return-menu").onclick = menu;
-  $("result").addEventListener("cancel", (e) => {
-    e.preventDefault();
-    menu();
-  });
-  $("difficulty").onchange = () => {
-    profile.difficulty = $("difficulty").value;
-    renderMenu();
-    save();
-  };
-  for (const b of document.querySelectorAll("[data-close]"))
-    b.onclick = () => close(b.dataset.close);
-  for (const d of document.querySelectorAll("dialog"))
-    d.addEventListener("close", () => {
-      capture = null;
-      clear();
-    });
-  $("reset-binds").onclick = () => {
-    binds = { ...D.bindings };
-    capture = null;
-    renderSettings();
-    save();
-  };
-  for (const id of ["quality", "sensitivity", "fov"])
-    $(id).onchange = () => {
-      settings[id] = id === "quality" ? $(id).value : Number($(id).value);
-      preferences();
-    };
-  for (const id of ["sound", "touch", "markers"])
-    $(id).onchange = () => {
-      settings[id] = $(id).checked;
-      preferences();
-    };
-  for (const b of document.querySelectorAll("[data-move]")) {
-    const a = b.dataset.move;
-    b.onpointerdown = (e) => {
-      e.preventDefault();
-      if (a === "forward") touch.z = 1;
-      if (a === "back") touch.z = -1;
-      if (a === "left") touch.x = -1;
-      if (a === "right") touch.x = 1;
-      b.setPointerCapture(e.pointerId);
-    };
-    b.onpointerup = b.onpointercancel = () => {
-      if (a === "forward" || a === "back") touch.z = 0;
-      else touch.x = 0;
-    };
-  }
-  $("touch-fire").onpointerdown = (e) => {
-    e.preventDefault();
-    held.add(binds.fire);
-    pressed = true;
-    e.target.setPointerCapture(e.pointerId);
-  };
-  $("touch-fire").onpointerup = $("touch-fire").onpointercancel = () =>
-    held.delete(binds.fire);
-  $("touch-aim").onclick = () => action("aim");
-  $("touch-use").onclick = () => action("interact");
-  $("touch-reload").onclick = () => action("reload");
-  $("touch-jump").onpointerdown = (e) => {
-    touch.jump = true;
-    e.target.setPointerCapture(e.pointerId);
-  };
-  $("touch-jump").onpointerup = $("touch-jump").onpointercancel = () =>
-    (touch.jump = false);
-  try {
-    scene = new root.Raid3D.RaidScene($("world"), settings, (v) => {
-      $("asset-fill").style.width = v * 100 + "%";
-      $("asset-copy").textContent =
-        "Preparing equipment · " + Math.round(v * 100) + "%";
-    });
-    scene.pending
-      .then(() => {
-        ready = true;
-        $("deploy").disabled = false;
-        $("deploy").firstElementChild.textContent = "Deploy";
-        $("asset-copy").textContent =
-          "Ready · all assets included for offline play";
-        renderMenu();
-      })
-      .catch((e) => {
-        $("asset-copy").textContent = "Could not prepare assets: " + e.message;
-        console.error(e);
-      });
-  } catch (e) {
-    $("asset-copy").textContent =
-      "WebGL 2 is required. Enable hardware acceleration and reload.";
-    console.error(e);
-  }
-  renderMenu();
-  preferences();
-  let previous = performance.now();
-  function frame(now) {
-    const dt = Math.min(0.08, (now - previous) / 1000);
-    previous = now;
-    const paused =
-      document.hidden || !!document.querySelector("dialog[open]") || !playing;
-    const run = game && game.status === "active" && !paused;
-    if (run) {
-      const x =
-          Number(down("right") || held.has("ArrowRight")) -
-          Number(down("left") || held.has("ArrowLeft")) +
-          touch.x,
-        z =
-          Number(down("forward") || held.has("ArrowUp")) -
-          Number(down("back") || held.has("ArrowDown")) +
-          touch.z;
-      game.aim = aim;
-      if (pressed || down("fire")) game.fire(pressed);
-      pressed = false;
-      game.advance(dt, {
-        x,
-        z,
-        aim,
-        sprint: down("sprint"),
-        crouch: down("crouch"),
-        jump: down("jump") || touch.jump,
-        lean: Number(down("leanRight")) - Number(down("leanLeft")),
-      });
-      if (
-        now - lastStep > (game.player.sprinting ? 310 : 500) &&
-        Math.hypot(game.player.vx, game.player.vz) > 1 &&
-        game.player.grounded
-      ) {
-        lastStep = now;
-        A.play("step", { volume: 0.3 });
-      }
-      if (now - lastHUD > 100) {
-        hud();
-        lastHUD = now;
-      }
-    } else if (game) game.acc = 0;
-    if (game?.events.length) events();
-    if (scene)
-      scene.render(dt, { playing, paused, aim: aim && !game?.reloadState });
-    if (playing && scene?.ready) markers();
-    feed = feed.filter((f) => f.until > now).slice(-3);
-    const sig = feed.map((f) => f.text).join("|");
-    if ($("kill-feed").dataset.key !== sig) {
-      $("kill-feed").dataset.key = sig;
-      $("kill-feed").replaceChildren(...feed.map((f) => el("div", "", f.text)));
+    if (document.hidden) {
+      keys.clear();
+      mouse.down = false;
+      once = {};
+      saveRun();
     }
+  });
+  window.addEventListener("beforeunload", saveRun);
+  $("world").addEventListener("pointermove", (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+  });
+  $("world").addEventListener("pointerdown", (e) => {
+    sound.unlock();
+    if (e.button === 0 && running && !modal) {
+      mouse.down = true;
+      once.attack = true;
+    }
+  });
+  window.addEventListener("pointerup", () => (mouse.down = false));
+  $("world").addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    sound.unlock();
+    if (b.dataset.mode) {
+      selectedMode = b.dataset.mode;
+      menu();
+      persist();
+    }
+    if (b.dataset.class2) {
+      selected2 = b.dataset.class2;
+      menu();
+      persist();
+    }
+    if (b.dataset.mini) startMini(b.dataset.mini);
+    if (b.dataset.storyChoice) story?.choose(Number(b.dataset.storyChoice) - 1);
+    if (b.dataset.class) {
+      selected = b.dataset.class;
+      profile.selectedClass = selected;
+      backdrop = new C.Game(profile, selected, 4101);
+      menu();
+      persist();
+    }
+    if (b.dataset.upgrade) {
+      const next = C.purchaseUpgrade(profile, b.dataset.upgrade);
+      if (next) {
+        profile = next;
+        menu();
+        persist();
+      }
+    }
+    if (b.dataset.open === "settings") options();
+    if (b.dataset.open === "credits") credits();
+    if (b.dataset.equip) {
+      game.equip(b.dataset.equip, inventoryPlayer);
+      inventory();
+      saveRun();
+    }
+    if (b.dataset.buy) {
+      game.buy(b.dataset.buy, inventoryPlayer);
+      merchant();
+      saveRun();
+    }
+    if (b.dataset.setting) {
+      settings[b.dataset.setting] = !settings[b.dataset.setting];
+      sound.set(settings);
+      persist();
+      options();
+    }
+    if (b.dataset.bind) {
+      bindWait = b.dataset.bind;
+      options();
+    }
+    const a = b.dataset.action;
+    if (a === "resume") close();
+    if (a === "camp") camp();
+    if (a === "retry") {
+      if (mini) startMini(activeMiniId);
+      else start();
+    }
+    if (a === "mini-retry") startMini(activeMiniId);
+    if (a === "mini-menu") {
+      mini = null;
+      miniMenu();
+    }
+    if (a === "arena-gear") inventory(0);
+    if (a === "next-arena") {
+      close();
+      game.nextArenaBoss();
+      saveRun();
+    }
+    if (a === "reset-keys") {
+      settings.keys = { ...defaults };
+      persist();
+      options();
+    }
+  });
+  $("new-run").onclick = launch;
+  $("coop-toggle").onclick = () => {
+    coop = !coop;
+    menu();
+    persist();
+  };
+  $("story-reveal").onclick = () => story?.reveal();
+  $("continue-run").onclick = () => start(true);
+  $("close-modal").onclick = close;
+  $("pause-hud").onclick = pause;
+  $("bag-hud").onclick = () => inventory(0);
+  $("map-hud").onclick = map;
+  $("potion-hud").onclick = () => game.usePotion();
+  $("skill-hud").onclick = () => (once.skill = true);
+  $("dodge-hud").onclick = () => (once.dodge = true);
+  const img = new Image();
+  img.onload = () => {
+    view = new DungeonView($("world"), img);
+    backdrop = new C.Game(profile, selected, 4101);
+    ready = true;
+    menu();
     requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-  root.BREACH = {
+  };
+  img.onerror = () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div id="load-error">The sprite sheet could not be read. Download a fresh copy of PLAY.html.</div>',
+    );
+  };
+  img.src = EmberArt.image;
+  window.Embervault = {
     get game() {
       return game;
+    },
+    get view() {
+      return view;
     },
     get profile() {
       return profile;
     },
-    get settings() {
-      return settings;
-    },
-    get scene() {
-      return scene;
-    },
     get ready() {
       return ready;
     },
-    get playing() {
-      return playing;
+    get settings() {
+      return settings;
     },
-    deploy,
-    menu,
-    open,
-    save,
+    get running() {
+      return running;
+    },
+    get modal() {
+      return modal;
+    },
+    get story() {
+      return story;
+    },
+    get minigame() {
+      return mini;
+    },
+    get mode() {
+      return runningMode;
+    },
+    setMode(mode) {
+      selectedMode = mode;
+      menu();
+    },
+    setCoop(value) {
+      coop = !!value;
+      menu();
+    },
+    start,
+    startMini,
+    save: saveRun,
+    camp,
+    inventory,
+    map,
+    pause,
   };
-})(globalThis);
+});

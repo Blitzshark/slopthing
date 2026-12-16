@@ -74,3 +74,11 @@ test("Pages deployment retries an artifact propagation error without changing th
   assert.equal(posts, 2);
   assert.equal(f.calls[0].data.artifact_id, 24);
 });
+
+test("Pages deployment accepts the live API succeed response", async () => {
+  process.env.PAGES_ARTIFACT_NAME = "validated-artifact";
+  const f = fixture(["queued", "in_progress", "succeed"]);
+  await publish(f);
+  assert.equal(f.calls.filter((c) => c.route.startsWith("GET")).length, 3);
+  assert.equal(f.outputs.page_url, "https://example.test/game/");
+});

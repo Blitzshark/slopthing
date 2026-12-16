@@ -61,7 +61,7 @@ module.exports = async function publishPages({
         { owner, repo, deployment_id: deployment.id },
       )
     ).data.status;
-    if (status === "deployment_finished") {
+    if (["deployment_finished", "succeed"].includes(status)) {
       core.info("Published " + deployment.page_url);
       return deployment;
     }
@@ -71,6 +71,9 @@ module.exports = async function publishPages({
         "deployment_queued",
         "deployment_pending",
         "syncing_files",
+        "queued",
+        "pending",
+        "in_progress",
       ].includes(status)
     )
       throw new Error("GitHub Pages deployment ended with " + status + ".");

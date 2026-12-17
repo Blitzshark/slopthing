@@ -61,6 +61,8 @@ test("standalone build embeds the game, pixel atlas, styles and credits for offl
     "audio.js",
     "minigames.js",
     "story.js",
+    "controls.js",
+    "companion.js",
     "app.js",
   ]);
   for (const file of scripts)

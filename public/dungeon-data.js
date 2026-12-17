@@ -10,12 +10,12 @@
       weapon: "iron_sword",
       sprite: "knight",
       color: "#f2d289",
-      skill: "Iron Guard",
+      skill: "Iron Charge",
       skillDescription:
-        "Guard for 3 seconds, turning aside damage and striking nearby foes.",
+        "Ready your blade, then lunge forward with a heavy, piercing thrust. Dodge to cancel the windup.",
       skillCooldown: 11,
       description:
-        "A stalwart swordfighter. Strong armor, sweeping strikes, and a forgiving guard.",
+        "A stalwart swordfighter. Strong armor, sweeping strikes, and a devastating forward charge.",
     },
     arcanist: {
       id: "arcanist",
@@ -585,6 +585,88 @@
         "Enemies gain 15% health and 10% damage, while relics become more likely to have a higher rarity.",
     },
   };
+  const expeditions = {
+    relic_tide: {
+      id: "relic_tide",
+      name: "Relic Tide",
+      description:
+        "A second reliquary chest, richer coin drops, and a better chance of rare relics.",
+      quality: 0.12,
+      goldBonus: 0.2,
+      extraTreasure: true,
+    },
+    iron_patrol: {
+      id: "iron_patrol",
+      name: "Iron Patrol",
+      description:
+        "Larger patrols and more elite foes protect unusually rich coin caches.",
+      extraEnemies: 2,
+      eliteBonus: 0.18,
+      goldBonus: 0.35,
+      quality: 0.06,
+    },
+    lantern_road: {
+      id: "lantern_road",
+      name: "Lantern Road",
+      description:
+        "Mara carries an extra relic and sells every item for 25% less gold.",
+      extraStock: 1,
+      priceMult: 0.75,
+    },
+    wild_magic: {
+      id: "wild_magic",
+      name: "Wild Magic",
+      description:
+        "Enemies move 12% faster. Better relics and extra healing draughts reward the risk.",
+      enemySpeed: 1.12,
+      quality: 0.18,
+      potionChance: 0.1,
+    },
+  };
+  weapons.thorncaster = {
+    id: "thorncaster",
+    name: "Thorncaster",
+    sprite: "weapon_bow_2",
+    type: "ranged",
+    damage: 16,
+    cooldown: 0.82,
+    range: 14,
+    projectile: "thorn",
+    speed: 13,
+    effect: "poison",
+    shots: 3,
+    spread: 0.16,
+    color: "#b5dc8b",
+    description:
+      "A fan of three poisoned thorns. Strong against clustered foes.",
+  };
+  enemies.ironbound = {
+    name: "Ironbound Marauder",
+    sprite: "masked_orc",
+    hp: 108,
+    speed: 1.8,
+    damage: 20,
+    style: "armored",
+    elite: true,
+    color: "#c9b391",
+    description:
+      "Frontal armor turns aside ordinary attacks. Dodge its rush, then strike during the windup or from behind.",
+  };
+  enemies.thorn_shaman = {
+    name: "Thorn Shaman",
+    sprite: "orc_shaman",
+    hp: 83,
+    speed: 2.1,
+    damage: 17,
+    style: "ritualist",
+    elite: true,
+    color: "#b4d394",
+    description:
+      "Marks the ground with roots and restores wounded allies. Interrupt the ritual by defeating its caster.",
+  };
+  floors[0].elites = ["ironbound"];
+  floors[1].elites = ["thorn_shaman"];
+  floors[2].elites = ["ironbound", "thorn_shaman"];
   const D = {
     version: 1,
     tileSize: 16,
@@ -596,6 +678,7 @@
     enemies,
     floors,
     upgrades,
+    expeditions,
     arenaModifiers,
     storyChoices,
     upgradeCost: (id, rank) =>

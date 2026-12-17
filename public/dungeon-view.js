@@ -12,6 +12,7 @@
       this.time = 0;
       this.particles = [];
       this.ghosts = [];
+      this.playerGhosts = [[], []];
       this.lastRoom = null;
       this.lastHp = 0;
       this.flash = 0;
@@ -98,6 +99,8 @@
         if (/bone|skelet|knight/.test(k)) return "chort";
         return "ogre";
       }
+      if (k === "ironbound") return "masked_orc";
+      if (k === "thorn_shaman") return "orc_shaman";
       if (/slime|mushroom|swamp/.test(k)) return "swampy";
       if (/skel|archer|bone/.test(k)) return "skelet";
       if (/imp|bat/.test(k)) return "imp";
@@ -135,13 +138,12 @@
           "loot",
           "item",
           "puzzle",
-          "bossphase",
           "skill",
-          "heal",
         ].includes(e.type)
       ) {
-        const x = (e.x ?? game.p.x) * T,
-          y = (e.y ?? game.p.y) * T,
+        const actor = game.players?.[e.playerIndex || 0] || game.p;
+        const x = (e.x ?? actor.x) * T,
+          y = (e.y ?? actor.y) * T,
           n = e.type === "kill" ? 14 : 8;
         for (let i = 0; i < n; i++)
           this.particles.push({
@@ -160,6 +162,7 @@
     }
     draw(game, dt, { menu = false, paused = false, aimX = 0, aimY = 0 } = {}) {
       this.resize();
+      this.frameDelta = paused ? 0 : dt;
       if (!paused) this.time += dt;
       const c = this.c,
         cw = this.canvas.width,
@@ -266,6 +269,7 @@
         }
       }
       this.environment(room, game);
+      this.terrain(room, game);
       for (const h of game.hazards || []) this.hazard(h, game);
       this.puzzle(room, game);
       const actors = [];
@@ -296,16 +300,32 @@
           vy = b.vy || 0,
           angle = Math.atan2(vy, vx),
           kind = (b.kind || "").toLowerCase(),
-          color =
-            b.owner === "player"
-              ? kind.includes("fire")
-                ? "#f5a25b"
-                : kind.includes("frost")
-                  ? "#91d8d9"
-                  : kind.includes("poison")
-                    ? "#94c86c"
-                    : "#e4ca8b"
-              : "#dd7965";
+          color = /poison|thorn|spore/.test(kind)
+            ? "#a8cd80"
+            : /frost|ice/.test(kind)
+              ? "#a4d9dc"
+              : /crystal|prism|lightning/.test(kind)
+                ? "#bea8dd"
+                : /fire|ember/.test(kind)
+                  ? "#edac71"
+                  : b.owner === "player"
+                    ? "#e4ca8b"
+                    : "#d58176";
+        if (kind === "knife" || kind === "arrow") {
+          c.strokeStyle = "#9cbca444";
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(x - Math.cos(angle) * 12, y - Math.sin(angle) * 12);
+          c.lineTo(x, y);
+          c.stroke();
+          this.sprite(
+            kind === "knife" ? "weapon_knife" : "weapon_arrow",
+            x,
+            y,
+            { bottom: false, rotation: angle + Math.PI / 2, scale: 1 },
+          );
+          continue;
+        }
         c.strokeStyle = color + "88";
         c.lineWidth = kind.includes("beam") ? 3 : 2;
         c.beginPath();
@@ -313,7 +333,20 @@
         c.lineTo(x, y);
         c.stroke();
         c.fillStyle = color;
-        c.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4);
+        if (/crystal|frost|ice/.test(kind)) {
+          c.beginPath();
+          c.moveTo(x, y - 4);
+          c.lineTo(x + 3, y);
+          c.lineTo(x, y + 4);
+          c.lineTo(x - 3, y);
+          c.closePath();
+          c.fill();
+        } else {
+          c.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4);
+          c.fillStyle = /fire|ember/.test(kind) ? "#f9d29c" : "#e2e9cb";
+          c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+        }
+
         if (kind.includes("arrow")) {
           c.save();
           c.translate(x, y);
@@ -480,13 +513,98 @@
       }
       c.restore();
     }
+    terrain(room, game) {
+      const c = this.c,
+        suppressed = (room.advantageCooldown || 0) > 0;
+      for (const feature of room.terrain || []) {
+        const x = feature.x * T,
+          y = feature.y * T,
+          r = (feature.radius || 1.5) * T;
+        c.save();
+        c.globalAlpha = suppressed ? 0.25 : 0.8;
+        if (feature.kind === "lavaVent") {
+          c.fillStyle = "#21181a";
+          c.beginPath();
+          c.ellipse(x, y, r, r * 0.55, 0, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = suppressed ? "#65716b" : "#d28751";
+          c.lineWidth = 1;
+          for (let i = 0; i < 4; i++) {
+            const xx = x - r * 0.6 + i * r * 0.4;
+            c.beginPath();
+            c.moveTo(xx, y - r * 0.25);
+            c.lineTo(xx + 4, y);
+            c.lineTo(xx - 1, y + r * 0.25);
+            c.stroke();
+          }
+          if (!suppressed) {
+            c.fillStyle = "#e8ac67";
+            for (let i = 0; i < 5; i++) {
+              const t = (this.time * 0.7 + i * 0.21) % 1;
+              c.globalAlpha = (1 - t) * 0.55;
+              c.fillRect(x + Math.sin(i * 6) * r * 0.6, y - t * 18, 1, 2);
+            }
+          }
+        } else if (feature.kind === "sporeBed") {
+          c.fillStyle = "#47603d48";
+          c.beginPath();
+          c.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2);
+          c.fill();
+          for (let i = 0; i < 7; i++) {
+            const xx = x + Math.sin(i * 13) * r * 0.7,
+              yy = y + Math.cos(i * 7) * r * 0.35;
+            c.fillStyle = "#9ca980";
+            c.fillRect(xx, yy - 2, 2, 5);
+            c.fillStyle = suppressed
+              ? "#768777"
+              : i % 2
+                ? "#cfaaa1"
+                : "#b1bc80";
+            c.fillRect(xx - 2, yy - 4, 6, 3);
+          }
+          if (!suppressed)
+            for (let i = 0; i < 7; i++) {
+              const t = (this.time * 0.3 + i * 0.17) % 1;
+              c.globalAlpha = (1 - t) * 0.5;
+              c.fillStyle = "#afcb87";
+              c.fillRect(x + Math.sin(i * 3 + t) * r, y - t * 16, 1, 1);
+            }
+        } else if (feature.kind === "prismNode") {
+          for (const dx of [-8, 8])
+            for (const dy of [-8, 8])
+              this.sprite("wall_top_mid", x + dx, y + dy, { bottom: false });
+
+          this.sprite("column", x, y, { scale: 0.8 });
+          c.fillStyle = suppressed ? "#667b87" : "#9fbcdd";
+          c.beginPath();
+          c.moveTo(x, y - 27);
+          c.lineTo(x + 7, y - 17);
+          c.lineTo(x, y - 7);
+          c.lineTo(x - 7, y - 17);
+          c.closePath();
+          c.fill();
+          c.strokeStyle = "#d0e3ef";
+          c.stroke();
+          c.fillStyle = "#e8f4f4";
+          c.fillRect(x - 1, y - 23, 2, 8);
+          c.strokeStyle = "#90c5d336";
+          c.beginPath();
+          c.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.restore();
+      }
+    }
     player(game, ax, ay, index = 0) {
       const p = game.players?.[index] || game.p,
         c = this.c,
         x = p.x * T,
         y = p.y * T,
         moving = p.moving || Math.hypot(p.vx || 0, p.vy || 0) > 0.1,
-        angle = Math.atan2(ay - p.y, ax - p.x),
+        angle =
+          p.chargeTime > 0 || p.chargeDash > 0
+            ? p.chargeAngle
+            : Math.atan2(ay - p.y, ax - p.x),
         flip = Math.cos(angle) < 0;
       this.shadow(x, y);
       if (p.hp <= 0) {
@@ -508,19 +626,20 @@
         c.textAlign = "center";
         c.fillText("P" + (index + 1), x, y - 31);
       }
-      if (p.dodgeTime > 0 || p.dodging) {
-        this.ghosts.push({ x, y, age: 0, flip });
-        this.ghosts = this.ghosts.slice(-5);
+      let ghosts = this.playerGhosts[index] || [];
+      if ((p.dodgeTime > 0 || p.chargeDash > 0) && this.frameDelta > 0) {
+        ghosts.push({ x, y, age: 0, flip });
+        ghosts = ghosts.slice(-5);
       }
-      for (const g of this.ghosts) {
-        g.age += 0.025;
+      for (const g of ghosts) {
+        g.age += this.frameDelta || 0;
         if (g.age < 0.2)
           this.sprite(this.anim(this.hero(game, index), "run"), g.x, g.y, {
             alpha: (0.2 - g.age) * 2,
             flip: g.flip,
           });
       }
-      this.ghosts = this.ghosts.filter((g) => g.age < 0.2);
+      this.playerGhosts[index] = ghosts.filter((g) => g.age < 0.2);
       const inv = p.iframes || p.invuln || p.invincible || 0;
       this.sprite(
         this.anim(this.hero(game, index), moving ? "run" : "idle"),
@@ -537,13 +656,29 @@
           weapons[p.weaponId] || weapons[p.equipped?.weapon?.baseId] || {},
         sid = weapon.sprite || "weapon_knight_sword";
       if (this.sprites[sid]) {
-        const reach = 8,
+        const swing =
+            p.attackTime > 0
+              ? Math.sin((1 - Math.min(1, p.attackTime / 0.18)) * Math.PI)
+              : 0,
+          reach =
+            p.chargeTime > 0
+              ? 3
+              : p.chargeDash > 0
+                ? 15
+                : 8 + (weapon.type === "ranged" ? -2 : 4) * swing,
           handX = x + Math.cos(angle) * reach,
           handY = y - 9 + Math.sin(angle) * reach;
         this.sprite(sid, handX, handY, {
           bottom: false,
           scale: 0.65,
-          rotation: angle + Math.PI / 2,
+          rotation:
+            angle +
+            Math.PI / 2 +
+            (p.chargeTime > 0
+              ? -0.25
+              : weapon.type !== "ranged"
+                ? swing * 0.5
+                : 0),
           alpha: 0.95,
         });
       }
@@ -564,12 +699,17 @@
       this.shadow(x, y, boss ? 14 : 7);
       const flip =
         e.facing !== undefined ? Math.cos(e.facing) < 0 : game.p.x < e.x;
+      c.save();
+      if (boss && e.phase > 1)
+        c.filter = "brightness(" + (1.1 + e.phase * 0.09) + ") saturate(1.25)";
       this.sprite(
         this.anim(prefix, e.anim || (e.moving ? "run" : "idle")),
         x,
         y,
-        { flip, scale },
+        { flip, scale: scale * (boss ? 1 + (e.phase - 1) * 0.065 : 1) },
       );
+      c.restore();
+      if (boss && e.phase > 1) this.bossAura(e, prefix, x, y);
       if ((e.hp < e.maxHp && !boss) || e.miniboss) {
         const width = e.miniboss ? 30 : 20;
         c.fillStyle = "#111a20";
@@ -588,12 +728,69 @@
         c.textAlign = "center";
         c.fillText("!", x, y - 33);
       }
-      if (boss && e.phase > 1) {
-        c.strokeStyle = this.color(game) + "70";
-        c.beginPath();
-        c.ellipse(x, y + 2, 18, 6, 0, 0, Math.PI * 2);
-        c.stroke();
+    }
+    bossAura(e, prefix, x, y) {
+      const c = this.c,
+        n = e.phase === 3 ? 12 : 7;
+      c.save();
+      if (prefix === "big_demon") {
+        for (let i = 0; i < n; i++) {
+          const side = i % 2 ? 1 : -1,
+            t = (this.time * (0.9 + (i % 3) * 0.1) + i * 0.17) % 1;
+          c.globalAlpha = (1 - t) * 0.9;
+          c.fillStyle = i % 3 ? "#f0ae67" : "#e57752";
+          c.fillRect(
+            Math.round(x + side * (11 + Math.sin(i * 7) * 4)),
+            Math.round(y - 7 - t * 36),
+            2,
+            4,
+          );
+        }
+        c.globalAlpha = 0.6;
+        c.strokeStyle = "#d67a5855";
+        for (const side of [-1, 1]) {
+          c.beginPath();
+          c.moveTo(x + side * 8, y + 3);
+          c.lineTo(x + side * 18, y + 7);
+          c.lineTo(x + side * 25, y + 3);
+          c.stroke();
+        }
+      } else if (prefix === "big_zombie") {
+        c.strokeStyle = "#8fb47b";
+        c.lineWidth = 1;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + this.time * 0.2,
+            xx = x + Math.cos(a) * 20,
+            yy = y + Math.sin(a) * 7;
+          c.globalAlpha = 0.7;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.quadraticCurveTo(xx, yy - 12, xx, yy - 4);
+          c.stroke();
+          c.fillStyle = i % 2 ? "#b7c795" : "#93ac7d";
+          c.fillRect(Math.round(xx) - 1, Math.round(yy) - 7, 3, 3);
+        }
+      } else {
+        const count = e.phase === 3 ? 6 : 3;
+        for (let i = 0; i < count; i++) {
+          const a = this.time * 0.9 + (i / count) * Math.PI * 2,
+            xx = x + Math.cos(a) * 21,
+            yy = y - 21 + Math.sin(a) * 11;
+          c.globalAlpha = 0.85;
+          c.fillStyle = i % 2 ? "#b8cfe3" : "#baa7e7";
+          c.beginPath();
+          c.moveTo(xx, yy - 5);
+          c.lineTo(xx + 3, yy);
+          c.lineTo(xx, yy + 5);
+          c.lineTo(xx - 3, yy);
+          c.closePath();
+          c.fill();
+          c.strokeStyle = "#e2e5f1";
+          c.lineWidth = 1;
+          c.stroke();
+        }
       }
+      c.restore();
     }
     fixture(f, game) {
       const x = f.x * T,
@@ -617,6 +814,36 @@
         c.fillRect(x - 4, y - 9, 8, 8);
         c.fillStyle = "#f4cc88";
         c.fillRect(x - 2 + Math.sin(this.time * 8), y - 13, 4, 9);
+        return;
+      }
+      if (kind === "arenaWard") {
+        const active = (game.room.advantageCooldown || 0) > 0,
+          ready = (f.recharge ?? f.cooldown ?? 0) <= 0;
+        this.shadow(x, y, 8);
+        this.sprite("column", x, y, { scale: 1.1 });
+        c.fillStyle = active ? "#82cfba" : ready ? "#e5cc88" : "#647477";
+        c.fillRect(x - 3, y - 26, 6, 6);
+        c.fillStyle = active ? "#e0ffe6" : "#faf1c3";
+        c.fillRect(x - 1, y - 25, 2, 3);
+        if (ready && !active) {
+          c.strokeStyle = "#e2c482";
+          const rr = 10 + Math.sin(this.time * 3) * 2;
+          c.beginPath();
+          c.ellipse(x, y + 1, rr, 4, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.font = "6px monospace";
+        c.fillStyle = active ? "#a8dac4" : "#c9c4ae";
+        c.textAlign = "center";
+        c.fillText(
+          active
+            ? "SUPPRESSED"
+            : ready
+              ? "WARD"
+              : Math.ceil(f.recharge ?? f.cooldown) + "s",
+          x,
+          y - 34,
+        );
         return;
       }
       if (kind === "inscription") {
@@ -736,10 +963,17 @@
       }
       c.restore();
     }
+    effectAnchor(e, game) {
+      const actor = Number.isInteger(e.followPlayer)
+        ? game.players?.[e.followPlayer]
+        : null;
+      return { x: (actor?.x ?? e.x) * T, y: (actor?.y ?? e.y) * T };
+    }
     effect(e, game) {
+      const anchor = this.effectAnchor(e, game);
       const c = this.c,
-        x = e.x * T,
-        y = e.y * T,
+        x = anchor.x,
+        y = anchor.y,
         r = (e.radius || 1) * T,
         ttl = e.ttl ?? 0.3,
         kind = e.kind || "";
@@ -749,7 +983,86 @@
       c.strokeStyle = e.color || this.color(game);
       c.fillStyle = e.color || this.color(game);
       c.lineWidth = kind.includes("slash") ? 3 : 2;
-      if (kind === "damage") {
+      if (kind === "heal") {
+        c.strokeStyle = "#7ed19b";
+        c.fillStyle = "#99e9b0";
+        const ring = 10 + Math.sin(progress * Math.PI) * 4;
+        c.globalAlpha = Math.min(1, ttl * 5) * 0.7;
+        c.beginPath();
+        c.ellipse(x, y + 1, ring, ring * 0.35, 0, 0, Math.PI * 2);
+        c.stroke();
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + progress * 1.8,
+            yy = y - 4 - ((progress * 25 + i * 5) % 24),
+            xx = x + Math.cos(a) * (7 + (i % 3));
+          c.globalAlpha = Math.min(1, ttl * 4) * (0.45 + (i % 3) * 0.2);
+          c.fillRect(Math.round(xx), Math.round(yy), 2, 2);
+        }
+        c.globalAlpha = Math.min(1, ttl * 5);
+        const cy = Math.round(y - 22 - progress * 5);
+        c.fillRect(x - 1, cy - 3, 3, 9);
+        c.fillRect(x - 4, cy, 9, 3);
+      } else if (kind === "charge-windup") {
+        const a = e.angle || game.players?.[e.followPlayer]?.chargeAngle || 0;
+        c.translate(x, y - 10);
+        c.rotate(a);
+        c.strokeStyle = "#ead5a0";
+        c.lineWidth = 1;
+        const rr = 18 * (1 - progress) + 6;
+        for (let i = 0; i < 8; i++) {
+          const phase = (i / 8) * Math.PI * 2 + this.time * 5;
+          c.fillStyle = i % 2 ? "#f4dfab" : "#b4c9c5";
+          c.fillRect(
+            Math.round(11 + Math.cos(phase) * rr),
+            Math.round(Math.sin(phase) * rr * 0.5),
+            2,
+            2,
+          );
+        }
+        c.fillStyle = "#e2c78035";
+        c.beginPath();
+        c.moveTo(8, 0);
+        c.lineTo(36, -4 * (1 - progress));
+        c.lineTo(36, 4 * (1 - progress));
+        c.closePath();
+        c.fill();
+        c.strokeRect(4, -2, 16 + progress * 12, 4);
+      } else if (kind === "charge-thrust") {
+        c.translate(x, y - 8);
+        c.rotate(e.angle || 0);
+        c.fillStyle = "#e7cb8460";
+        c.beginPath();
+        c.moveTo(0, -9 * (1 - progress));
+        c.lineTo(r + 12, 0);
+        c.lineTo(0, 9 * (1 - progress));
+        c.closePath();
+        c.fill();
+        c.strokeStyle = "#fff1c8";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(4, 0);
+        c.lineTo(r + 14, 0);
+        c.stroke();
+        c.lineWidth = 1;
+        c.strokeStyle = "#b8d9df";
+        for (const sign of [-1, 1]) {
+          c.beginPath();
+          c.moveTo(-8, sign * 9);
+          c.quadraticCurveTo(r * 0.5, sign * 18, r * 0.8, sign * 3);
+          c.stroke();
+        }
+      } else if (kind === "charge-trail") {
+        c.translate(x, y);
+        c.rotate(e.angle || 0);
+        c.strokeStyle = "#e6d5a5";
+        c.lineWidth = 1;
+        for (const offset of [-7, -3, 3, 7]) {
+          c.beginPath();
+          c.moveTo(-14 - progress * 8, offset);
+          c.lineTo(8, offset * 0.4);
+          c.stroke();
+        }
+      } else if (kind === "damage") {
         c.font = (e.critical ? "bold 11px" : "9px") + " monospace";
         c.textAlign = "center";
         c.fillStyle = "#11151a";
@@ -814,12 +1127,7 @@
         c.beginPath();
         c.arc(x, y - 8, r - 3, a - 0.7, a + 0.7);
         c.stroke();
-      } else if (
-        kind === "nova" ||
-        kind === "guard" ||
-        kind === "levelup" ||
-        kind === "heal"
-      ) {
+      } else if (kind === "nova" || kind === "guard" || kind === "levelup") {
         const rr = r * (0.35 + progress * 0.65);
         c.beginPath();
         c.ellipse(x, y, rr, rr * 0.6, 0, 0, Math.PI * 2);

@@ -398,6 +398,16 @@ kbd {
   margin: 0 3px 0 4px;
   font-size: 9px;
 }
+.player2-control-note {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #456467;
+  color: #b8d3c5;
+}
+.player2-control-note > b {
+  font-size: 9px;
+  letter-spacing: 0.5px;
+}
 .legacy p {
   font-size: 11px;
   margin-bottom: 15px;
@@ -635,14 +645,28 @@ body.coop .objective {
   background: #b96459;
   box-shadow: inset 0 1px #df9175;
 }
-.hotbar {
+#party-hotbars {
   position: absolute;
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+body.coop #party-hotbars {
+  width: min(1180px, calc(100vw - 32px));
+}
+.hotbar {
+  position: static;
+  display: flex;
   align-items: stretch;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
   padding: 6px;
   background: #14212af5;
   border: 2px solid #62747a;
@@ -651,23 +675,66 @@ body.coop .objective {
     inset 0 0 0 1px #0d1720,
     3px 3px 0 #071016a6;
 }
+#p1-hotbar {
+  flex: 7 1 0;
+}
+#p2-hotbar {
+  flex: 5 1 0;
+}
+.player2-hotbar {
+  background: #172c2ef5;
+  border-color: #68968e;
+  flex-wrap: wrap;
+}
+#p2-hotbar button {
+  background: #284140;
+}
+.player2-hotbar .stamina i {
+  background: #91c6be;
+}
+.hotbar-hint {
+  flex: 0 0 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #4b6f68;
+  color: #b5d0c3;
+  font-size: 8px;
+  line-height: 1.6;
+}
+.hotbar-hint kbd {
+  font-size: 7px;
+  padding: 0 3px;
+  border-bottom-width: 2px;
+}
 .hotbar button {
   position: relative;
+  flex: 1 1 65px;
   padding: 6px 10px;
   text-align: left;
   background: #24353e;
   min-width: 65px;
   white-space: nowrap;
 }
+body.coop .hotbar button {
+  flex-basis: 0;
+  min-width: 0;
+  padding: 6px 7px;
+}
 .hotbar b {
   display: block;
   font-size: 11px;
   margin-top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hotbar small {
   font-size: 8px;
   display: block;
   margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hotbar kbd {
   font-size: 8px;
@@ -678,11 +745,23 @@ body.mode-minigames .hotbar .stamina {
 }
 .stamina {
   align-self: center;
-  width: 90px;
-  margin: 0 7px;
+  flex: 0 0 62px;
+  width: 62px;
+  margin: 0 4px;
   font-size: 8px;
   letter-spacing: 1px;
   color: #b8cbb2;
+}
+.stamina .bar-owner {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.player2-hotbar .bar-owner {
+  color: #abd5c5;
 }
 .stamina .meter {
   margin-top: 5px;
@@ -690,26 +769,6 @@ body.mode-minigames .hotbar .stamina {
 }
 .stamina i {
   background: #8fbd91;
-}
-#p2-controls {
-  position: absolute;
-  left: 50%;
-  bottom: 115px;
-  transform: translateX(-50%);
-  max-width: 92vw;
-  width: max-content;
-  padding: 6px 10px;
-  color: #b8d4c7;
-  background: #17292bf0;
-  border: 1px solid #5c8587;
-  box-shadow: 2px 2px 0 #071016a6;
-  text-align: center;
-  font-size: 9px;
-  line-height: 1.8;
-}
-#p2-controls kbd {
-  font-size: 8px;
-  padding: 1px 3px;
 }
 #interaction {
   position: absolute;
@@ -725,7 +784,7 @@ body.mode-minigames .hotbar .stamina {
   color: #f0ddb0;
 }
 body.coop #interaction {
-  bottom: 158px;
+  bottom: 150px;
 }
 #notices {
   position: absolute;
@@ -1122,6 +1181,73 @@ noscript {
   border: 2px solid #8c795a;
   padding: 25px;
 }
+@media (min-width: 821px) and (max-width: 1199px) {
+  #party-hotbars {
+    gap: 8px;
+  }
+  .hotbar {
+    padding: 5px;
+    gap: 4px;
+  }
+  .hotbar button,
+  body.coop .hotbar button {
+    padding: 6px;
+  }
+  .hotbar small {
+    display: none;
+  }
+  .hotbar b {
+    font-size: 10px;
+  }
+  .stamina {
+    width: 50px;
+    flex-basis: 50px;
+    margin: 0 3px;
+    font-size: 7px;
+  }
+}
+@media (max-width: 820px) {
+  #party-hotbars,
+  body.coop #party-hotbars {
+    bottom: 10px;
+    width: min(640px, calc(100vw - 24px));
+    max-width: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .hotbar,
+  #p1-hotbar,
+  #p2-hotbar {
+    width: 100%;
+    flex: 0 1 auto;
+    gap: 3px;
+    padding: 4px;
+  }
+  .hotbar button,
+  body.coop .hotbar button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 7px;
+  }
+  .hotbar small {
+    display: none;
+  }
+  .hotbar b {
+    font-size: 10px;
+  }
+  .stamina {
+    width: 54px;
+    flex-basis: 54px;
+    margin: 0 3px;
+  }
+  body.coop #interaction {
+    bottom: 180px;
+  }
+  body.coop #notices {
+    bottom: 195px;
+  }
+}
 @media (max-height: 790px) and (min-width: 801px) {
   .screen {
     padding: 20px 28px;
@@ -1227,7 +1353,6 @@ noscript {
     top: 180px;
   }
   .hotbar {
-    bottom: 10px;
     gap: 3px;
     padding: 4px;
   }
@@ -1242,7 +1367,8 @@ noscript {
     font-size: 10px;
   }
   .stamina {
-    width: 62px;
+    width: 54px;
+    flex-basis: 54px;
     margin: 0 4px;
   }
   #boss {
@@ -1255,12 +1381,7 @@ noscript {
     font-size: 10px;
   }
   body.coop #interaction {
-    bottom: 146px;
-  }
-  #p2-controls {
-    bottom: 98px;
-    max-width: calc(100vw - 30px);
-    font-size: 8px;
+    bottom: 180px;
   }
   .modal-panel {
     padding: 18px;
@@ -1381,14 +1502,15 @@ noscript {
     width: 66vw;
   }
   .hotbar {
-    width: calc(100vw - 16px);
+    width: 100%;
     gap: 2px;
     padding: 3px;
   }
-  .hotbar button {
+  .hotbar button,
+  body.coop .hotbar button {
     flex: 1 1 0;
     min-width: 0;
-    padding: 4px;
+    padding: 4px 2px;
   }
   .hotbar b {
     font-size: 8px;
@@ -1398,25 +1520,18 @@ noscript {
     padding: 1px 2px;
   }
   .stamina {
-    width: 45px;
-    flex: 0 0 45px;
-    margin: 0 3px;
+    width: 36px;
+    flex: 0 0 36px;
+    margin: 0 2px;
     font-size: 6px;
     letter-spacing: 0;
-  }
-  body.mode-minigames .hotbar {
-    width: auto;
-    min-width: 120px;
   }
   #interaction {
     max-width: calc(100vw - 30px);
     bottom: 95px;
   }
-  #p2-controls {
-    bottom: 91px;
-  }
   body.coop #interaction {
-    bottom: 150px;
+    bottom: 168px;
   }
   #notices {
     bottom: 160px;
@@ -1524,8 +1639,17 @@ body.mode-minigames #hud > .vitals,
 body.mode-minigames #hud > .location,
 body.mode-minigames #hud > .wallet,
 body.mode-minigames #objective,
-body.mode-minigames #p2-controls {
+body.mode-minigames #p2-hotbar,
+body.mode-minigames #attack-hud {
   display: none !important;
+}
+body.mode-minigames #party-hotbars {
+  width: auto;
+  min-width: 100px;
+}
+body.mode-minigames #p1-hotbar {
+  width: auto;
+  min-width: 100px;
 }
 #story-reveal {
   color: #584529;
@@ -1536,4 +1660,31 @@ body.mode-minigames #p2-controls {
 }
 body.mode-arena .wallet small {
   color: #c0b5a3;
+}
+#skill-name,
+#p2-skill-name {
+  white-space: normal;
+  overflow: visible;
+  line-height: 12px;
+  font-size: 10px;
+  min-height: 24px;
+}
+.party-setup {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+@media (max-width: 820px) {
+  .party-setup {
+    grid-template-columns: 1fr 1fr;
+  }
+  .party-setup #mode-description {
+    grid-column: 1/-1;
+  }
+}
+.player2-hotbar[data-companion="active"] button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.player2-hotbar[data-companion="active"] button:disabled kbd {
+  color: #8eaaa0;
+  border-color: #42615b;
 }

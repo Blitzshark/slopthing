@@ -937,7 +937,11 @@
         remaining = Math.max(0, Math.ceil(this.duration - this.time));
       this.text(this.game.name.toUpperCase(), 32, 27, "#efd6a1", 20);
       this.text(
-        this.coop ? "TWO ADVENTURERS · SHARED SCORE" : "SOLO CHALLENGE",
+        this.coop
+          ? this.aiPartner
+            ? "AI COMPANION · SHARED SCORE"
+            : "TWO ADVENTURERS · SHARED SCORE"
+          : "SOLO CHALLENGE",
         32,
         49,
         "#7f91a2",
@@ -968,7 +972,13 @@
       for (const p of this.players) {
         const x = 36 + p.id * 350;
         this.text(
-          "P" + (p.id + 1) + (p.id ? " · SCOUT" : " · KNIGHT"),
+          "P" +
+            (p.id + 1) +
+            (p.id
+              ? this.aiPartner
+                ? " · COMPANION"
+                : " · SCOUT"
+              : " · KNIGHT"),
           x,
           414,
           p.color,

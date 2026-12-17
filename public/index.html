@@ -13,6 +13,8 @@
     <script defer src="audio.js"></script>
     <script defer src="minigames.js"></script>
     <script defer src="story.js"></script>
+    <script defer src="controls.js"></script>
+    <script defer src="companion.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -35,7 +37,8 @@
           </button>
         </nav>
         <div class="party-setup">
-          <button id="coop-toggle" class="coop-toggle">
+          <button id="partner-toggle" class="coop-toggle">Add AI partner</button
+          ><button id="coop-toggle" class="coop-toggle">
             Players: 1 · add player 2</button
           ><span id="mode-description"
             >A saved expedition through three depths.</span
@@ -59,9 +62,19 @@
               ><button id="continue-run" hidden>Continue expedition</button>
             </div>
             <div class="control-note">
-              <kbd>WASD</kbd> Move <kbd>Mouse</kbd> Aim
-              <kbd>Click / F</kbd> Attack<br /><kbd>Space</kbd> Dodge
-              <kbd>Q</kbd> Skill <kbd>E</kbd> Interact <kbd>R</kbd> Potion
+              <kbd>WASD</kbd> Move & face · 8 directions<br />
+              <kbd>F</kbd> Attack <kbd>Space</kbd> Dodge <kbd>Q</kbd> Skill
+              <kbd>E</kbd> Interact <kbd>R</kbd> Potion
+            </div>
+            <div
+              id="p2-menu-controls"
+              class="control-note player2-control-note"
+              hidden
+            >
+              <b>P2 · One hand on the numpad</b><br />
+              <kbd>8 / 4 / 5 / 6</kbd> Move <kbd>2</kbd> Also down<br />
+              <kbd>0</kbd> Attack <kbd>1</kbd> Skill <kbd>3</kbd> Dodge
+              <kbd>7</kbd> Interact <kbd>9</kbd> Potion <kbd>+</kbd> Gear
             </div>
           </section>
           <section class="panel legacy">
@@ -83,7 +96,7 @@
             <button class="text-button" data-open="settings">Settings</button
             ><button class="text-button" data-open="credits">Credits</button>
           </div>
-          <span>v9.0 · Offline</span>
+          <span>v9.1 · Offline</span>
         </footer>
       </div>
     </main>
@@ -120,27 +133,67 @@
       <aside id="objective" class="objective"></aside>
       <div id="notices" aria-live="polite"></div>
       <div id="interaction" hidden></div>
-      <div id="p2-controls" hidden>
-        <b>P2</b> Arrows · <kbd>J</kbd> Attack <kbd>K</kbd> Skill
-        <kbd>RShift</kbd> Dodge <kbd>U</kbd> Interact <kbd>L</kbd> Potion
-        <kbd>O</kbd> Gear
+      <div id="party-hotbars" role="group" aria-label="Party actions">
+        <section id="p1-hotbar" class="hotbar" aria-label="Player 1 actions">
+          <div class="stamina">
+            <span class="bar-owner">P1</span><span>STAMINA</span>
+            <div class="meter"><i id="stamina-fill"></i></div>
+          </div>
+          <button id="attack-hud">
+            <kbd>F</kbd><b>Attack</b><small>Strike or shoot</small>
+          </button>
+          <button id="dodge-hud">
+            <kbd>Space</kbd><b>Dodge</b><small>Evade attacks</small>
+          </button>
+          <button id="skill-hud">
+            <kbd>Q</kbd><b id="skill-name">Skill</b
+            ><small id="skill-status">Ready</small>
+          </button>
+          <button id="potion-hud">
+            <kbd>R</kbd><b>Potion</b><small id="potion-count"></small>
+          </button>
+          <button id="bag-hud"><kbd>I</kbd><b>Gear</b></button>
+          <button id="map-hud"><kbd>M</kbd><b>Map</b></button>
+          <button id="pause-hud"><kbd>Esc</kbd><b>Pause</b></button>
+        </section>
+        <section
+          id="p2-hotbar"
+          class="hotbar player2-hotbar"
+          aria-label="Player 2 actions"
+          hidden
+        >
+          <div class="stamina">
+            <span class="bar-owner">P2</span><span>STAMINA</span>
+            <div class="meter"><i id="p2-stamina-fill"></i></div>
+          </div>
+          <button id="p2-attack-hud">
+            <kbd>Num0</kbd><b>Attack</b><small>Strike or shoot</small>
+          </button>
+          <button id="p2-dodge-hud">
+            <kbd>Num3</kbd><b>Dodge</b><small>Evade attacks</small>
+          </button>
+          <button id="p2-skill-hud">
+            <kbd>Num1</kbd><b id="p2-skill-name">Skill</b
+            ><small id="p2-skill-status">Ready</small>
+          </button>
+          <button id="p2-potion-hud">
+            <kbd>Num9</kbd><b>Potion</b><small id="p2-potion-count"></small>
+          </button>
+          <button id="p2-bag-hud">
+            <kbd>Num+</kbd><b>Gear</b><small>Equipment</small>
+          </button>
+          <div class="hotbar-hint">
+            <span id="p2-movement-hint"
+              ><kbd id="p2-move-key">Num8/4/5/6</kbd>
+              <span id="p2-move-label">Move & face</span></span
+            >
+            <span
+              ><kbd id="p2-interact-key">Num7</kbd>
+              <span id="p2-interact-label">Interact</span></span
+            >
+          </div>
+        </section>
       </div>
-      <section class="hotbar">
-        <div class="stamina">
-          <span>STAMINA</span>
-          <div class="meter"><i id="stamina-fill"></i></div>
-        </div>
-        <button id="dodge-hud">
-          <kbd>Space</kbd><b>Dodge</b><small>Evade attacks</small></button
-        ><button id="skill-hud">
-          <kbd>Q</kbd><b id="skill-name">Skill</b
-          ><small id="skill-status">Ready</small></button
-        ><button id="potion-hud">
-          <kbd>R</kbd><b>Potion</b><small id="potion-count"></small></button
-        ><button id="bag-hud"><kbd>I</kbd><b>Gear</b></button
-        ><button id="map-hud"><kbd>M</kbd><b>Map</b></button
-        ><button id="pause-hud"><kbd>Esc</kbd><b>Pause</b></button>
-      </section>
     </div>
     <div id="modal" class="modal" hidden>
       <section

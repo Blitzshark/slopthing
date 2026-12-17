@@ -62,8 +62,18 @@
       this.uid = 0;
       this.mode = options.mode === "arena" ? "arena" : "adventure";
       this.coop = !!options.coop;
+      this.partnerMode = options.partnerMode === "ai" ? "ai" : "human";
       this.story = { choices: {}, seen: [] };
       this.arena = null;
+      this.expedition =
+        this.mode === "adventure"
+          ? copy(this.pick(Object.values(D.expeditions)))
+          : {
+              id: "arena",
+              name: "The Crucible",
+              description:
+                "Three guardians, changing conditions, one final victory.",
+            };
       this.floorIndex = 0;
       this.status = "active";
       this.elapsed = 0;
@@ -107,6 +117,11 @@
         guardTime: 0,
         anim: "idle",
         attackTime: 0,
+        chargeTime: 0,
+        chargeAngle: 0,
+        chargeDash: 0,
+        chargeRemaining: 0,
+        chargeHitIds: [],
       };
       this.p.playerIndex = 0;
       this.players = [this.p];
@@ -236,6 +251,7 @@
         this.random() +
         (quality || 0) +
         (this.mode === "arena" ? this.arena.wave - 1 : this.floorIndex) * 0.1 +
+        (this.expedition.quality || 0) +
         (this.story.choices.bargain === "cursed" ? 0.16 : 0);
       const rarity =
         roll > 1.1
@@ -304,6 +320,7 @@
         stats.speed += 0.25;
       }
       if (this.story.choices.oath === "focus") stats.damage *= 1.15;
+      stats.gold += this.expedition.goldBonus || 0;
       this.stats = stats;
       p.stats = stats;
       p.maxHp = Math.round(stats.hp);
@@ -330,15 +347,51 @@
     _generateFloor() {
       this.seals = { puzzle: false, miniboss: false };
       const f = D.floors[this.floorIndex];
+      this.graphVariant = this.rand(0, 2);
+      const mirror = this.random() < 0.5 ? -1 : 1;
+      const coordinates = [
+        {
+          entrance: [0, 0],
+          hall: [0, -1],
+          puzzle: [-1, -1],
+          miniboss: [1, -1],
+          treasure: [-1, 0],
+          merchant: [1, 0],
+          boss: [0, -2],
+        },
+        {
+          entrance: [0, 0],
+          hall: [0, -1],
+          puzzle: [-1, -1],
+          miniboss: [1, -1],
+          treasure: [-1, -2],
+          merchant: [1, 0],
+          boss: [0, -2],
+        },
+        {
+          entrance: [0, 0],
+          hall: [0, -1],
+          puzzle: [-1, 0],
+          miniboss: [1, -1],
+          treasure: [1, -2],
+          merchant: [1, 0],
+          boss: [0, -2],
+        },
+      ][this.graphVariant];
       const layout = [
-        ["entrance", "entrance", 0, 0],
-        ["hall", "combat", 0, -1],
-        ["puzzle", "puzzle", -1, -1],
-        ["miniboss", "miniboss", 1, -1],
-        ["treasure", "treasure", -1, 0],
-        ["merchant", "merchant", 1, 0],
-        ["boss", "boss", 0, -2],
-      ];
+        "entrance",
+        "hall",
+        "puzzle",
+        "miniboss",
+        "treasure",
+        "merchant",
+        "boss",
+      ].map((id) => [
+        id,
+        id === "hall" ? "combat" : id,
+        coordinates[id][0] * mirror,
+        coordinates[id][1],
+      ]);
       this.rooms = layout.map(([id, type, mapX, mapY]) => {
         const w = type === "boss" ? 40 : 34,
           h = type === "boss" ? 28 : 24;
@@ -378,8 +431,17 @@
           drops: [],
           entered: false,
           offers: [],
+          terrain: [],
+          graphVariant: this.graphVariant,
           theme: f.theme,
-          variant: this.rand(0, 2),
+          variant: this.rand(0, 4),
+          encounterCount:
+            4 +
+            this.floorIndex * 2 +
+            this.rand(0, 2) +
+            (this.expedition.extraEnemies || 0),
+          eliteChance:
+            0.13 + this.floorIndex * 0.06 + (this.expedition.eliteBonus || 0),
         };
         this._layoutRoom(r);
         for (let i = 0; i < (type === "boss" ? 7 : 5); i++) {
@@ -408,6 +470,15 @@
             used: false,
             label: "Rest at the flame",
           });
+        if (type === "treasure" && this.expedition.extraTreasure)
+          r.fixtures.push({
+            id: this.id("chest"),
+            kind: "chest",
+            x: 25,
+            y: 12,
+            opened: false,
+            quality: 0.2,
+          });
         if (type === "treasure")
           r.fixtures.push({
             id: this.id("chest"),
@@ -424,13 +495,15 @@
             y: 10,
             label: "Mara, the Lantern Keeper",
           });
-          for (let i = 0; i < 3; i++) {
+          for (let i = 0; i < 3 + (this.expedition.extraStock || 0); i++) {
             const item = this.rollItem(0.24);
             r.offers.push({
               id: this.id("offer"),
               item,
               price: Math.round(
-                (23 + this.floorIndex * 10) * D.rarities[item.rarity].value,
+                (23 + this.floorIndex * 10) *
+                  D.rarities[item.rarity].value *
+                  (this.expedition.priceMult || 1),
               ),
               sold: false,
             });
@@ -439,13 +512,16 @@
             id: this.id("offer"),
             kind: "potion",
             name: "Healing Draught",
-            price: 18 + this.floorIndex * 5,
+            price: Math.round(
+              (18 + this.floorIndex * 5) * (this.expedition.priceMult || 1),
+            ),
             sold: false,
           });
           r.hint =
             "Approach Mara and press E to trade. Select an offer in the merchant panel.";
         }
         if (type === "puzzle") this._makePuzzle(r, f.puzzle);
+        if (type === "boss") this._initBossTerrain(r);
         return r;
       });
       const link = (from, dir, to) => {
@@ -481,12 +557,33 @@
         add(r, dir, to);
         add(t, opposite[dir], from);
       };
-      link("entrance", "n", "hall");
-      link("entrance", "w", "treasure");
-      link("entrance", "e", "merchant");
-      link("hall", "w", "puzzle");
-      link("hall", "e", "miniboss");
-      link("hall", "n", "boss");
+      const join = (from, to) => {
+        const a = coordinates[from],
+          b = coordinates[to],
+          dx = (b[0] - a[0]) * mirror,
+          dy = b[1] - a[1];
+        link(from, dx > 0 ? "e" : dx < 0 ? "w" : dy > 0 ? "s" : "n", to);
+      };
+      [
+        ["entrance", "hall"],
+        ["hall", "boss"],
+        ["hall", "miniboss"],
+        ["entrance", "merchant"],
+      ].forEach(([a, b]) => join(a, b));
+      if (this.graphVariant === 0) {
+        join("hall", "puzzle");
+        join("entrance", "treasure");
+        if (this.random() < 0.65) join("treasure", "puzzle");
+      } else if (this.graphVariant === 1) {
+        join("hall", "puzzle");
+        join("puzzle", "treasure");
+        if (this.random() < 0.5) join("treasure", "boss");
+      } else {
+        join("entrance", "puzzle");
+        join("miniboss", "treasure");
+        if (this.random() < 0.5) join("treasure", "boss");
+      }
+      if (this.random() < 0.6) join("merchant", "miniboss");
     }
     _layoutRoom(r) {
       const { w, h, type, theme, variant } = r,
@@ -583,6 +680,75 @@
           paint(22, 6, 3, 2);
         }
       }
+      if (["combat", "miniboss"].includes(type) && variant === 3) {
+        paint(3, 5, 8, 1);
+        paint(w - 11, h - 7, 8, 1);
+        paint(11, 6, 2, 3);
+        paint(w - 13, h - 9, 2, 3);
+      }
+      if (["combat", "miniboss"].includes(type) && variant === 4) {
+        paint(4, 8, 7, 1);
+        paint(10, 4, 2, 4);
+        paint(w - 11, h - 9, 7, 1);
+        paint(w - 12, h - 8, 2, 4);
+      }
+      if (type === "boss") {
+        if (variant === 1) {
+          paint(11, 4, 2, 3);
+          paint(w - 13, h - 7, 2, 3);
+        }
+        if (variant === 2) {
+          paint(3, 8, 7, 1);
+          paint(w - 10, h - 9, 7, 1);
+        }
+        if (variant === 3) {
+          paint(5, 4, 6, 1);
+          paint(w - 11, h - 6, 6, 1);
+          paint(5, 5, 1, 4);
+        }
+        if (variant === 4) {
+          paint(10, 4, 2, 3);
+          paint(w - 12, h - 7, 2, 3);
+          paint(4, 8, 4, 1);
+        }
+      }
+      if (["entrance", "treasure", "merchant"].includes(type)) {
+        if (variant === 1) {
+          paint(8, 8, 4, 1);
+          paint(w - 12, h - 8, 4, 1);
+        }
+        if (variant === 2) {
+          paint(8, 5, 1, 4);
+          paint(w - 9, h - 9, 1, 4);
+        }
+        if (variant === 3) {
+          paint(3, 8, 8, 1);
+          paint(w - 11, h - 9, 8, 1);
+        }
+        if (variant === 4) {
+          paint(10, 4, 3, 3);
+          paint(w - 13, h - 7, 3, 3);
+        }
+      }
+      if (type === "puzzle") {
+        if (variant === 1) {
+          paint(3, 3, 4, 2);
+          paint(w - 7, h - 6, 4, 2);
+        }
+        if (variant === 2) {
+          paint(4, 4, 2, 4);
+          paint(w - 6, h - 7, 2, 4);
+        }
+        if (variant === 3) {
+          paint(3, 3, 7, 1);
+          paint(3, 4, 1, 3);
+          paint(w - 10, h - 5, 7, 1);
+        }
+        if (variant === 4) {
+          paint(7, 3, 3, 2);
+          paint(w - 9, h - 5, 3, 2);
+        }
+      }
       // Repair any enclosed island without changing the central corridors.
       const flood = () => {
         const seen = new Set(),
@@ -604,6 +770,141 @@
               r.tiles[y][px] = 0;
             seen = flood();
           }
+    }
+    _initBossTerrain(r) {
+      r.terrain = [];
+      r.advantageCooldown = 0;
+      r.advantageTimer = 2.8;
+      r.advantagePulse = 0;
+      const theme = D.floors[this.floorIndex].theme;
+      const kind =
+        theme === "ashen"
+          ? "lavaVent"
+          : theme === "moss"
+            ? "sporeBed"
+            : "prismNode";
+      for (const [x, y] of [
+        [11, 8],
+        [29, 8],
+        [20, 17],
+      ]) {
+        if (kind === "prismNode") {
+          for (let gy = y - 2; gy <= y + 2; gy++)
+            for (let gx = x - 2; gx <= x + 2; gx++) r.tiles[gy][gx] = 0;
+          for (let gy = y - 1; gy <= y; gy++)
+            for (let gx = x - 1; gx <= x; gx++) r.tiles[gy][gx] = 1;
+        }
+        r.terrain.push({
+          id: this.id("terrain"),
+          kind,
+          x,
+          y,
+          radius: kind === "lavaVent" ? 2.2 : 1.8,
+          active: true,
+          solid: kind === "prismNode",
+          color:
+            theme === "ashen"
+              ? "#de8a55"
+              : theme === "moss"
+                ? "#95bd81"
+                : "#b7a4ed",
+        });
+      }
+      const label =
+        theme === "ashen"
+          ? "Douse the vents"
+          : theme === "moss"
+            ? "Purge the spores"
+            : "Silence the prisms";
+      for (const [x, y] of [
+        [5, 14],
+        [35, 14],
+        [20, 23],
+      ])
+        r.fixtures.push({
+          id: this.id("ward"),
+          kind: "arenaWard",
+          x,
+          y,
+          recharge: 0,
+          label,
+          sprite:
+            theme === "ashen"
+              ? "flask_big_blue"
+              : theme === "moss"
+                ? "flask_big_yellow"
+                : "flask_big_green",
+        });
+      r.hint =
+        "The guardian draws power from this chamber. Interact with a ward to suppress its terrain attacks for 8 seconds; each ward recharges in 12 seconds.";
+    }
+    _arenaEnvironment(dt) {
+      const r = this.room;
+      if (r.type !== "boss" || !r.terrain) return;
+      r.advantageCooldown = Math.max(0, (r.advantageCooldown || 0) - dt);
+      r.fixtures
+        .filter((f) => f.kind === "arenaWard")
+        .forEach((f) => {
+          f.recharge = Math.max(0, (f.recharge || 0) - dt);
+        });
+      const boss = this.enemies.find((e) => e.boss && e.hp > 0);
+      r.terrain.forEach((t) => {
+        t.active = !!boss && r.advantageCooldown <= 0;
+      });
+      if (!boss || r.cleared || r.advantageCooldown > 0) return;
+      r.advantageTimer = (r.advantageTimer || 2.8) - dt;
+      if (r.advantageTimer > 0) return;
+      r.advantageTimer = 5.2;
+      r.advantagePulse = (r.advantagePulse || 0) + 1;
+      const feature = r.terrain[(r.advantagePulse - 1) % r.terrain.length];
+      feature.pulse = this.elapsed;
+      if (feature.kind === "lavaVent")
+        this._hazard(
+          boss,
+          feature.x,
+          feature.y,
+          2.3,
+          1.1,
+          15 + boss.phase * 2,
+          "lava",
+          2.1,
+          { terrainSource: true },
+        );
+      if (feature.kind === "sporeBed") {
+        this._hazard(boss, feature.x, feature.y, 2.1, 1, 14, "spore", 2.5, {
+          terrainSource: true,
+        });
+        if (
+          r.advantagePulse % 2 === 0 &&
+          this.enemies.filter((e) => e.hp > 0 && e.summon).length < 3
+        ) {
+          this._spawn("mushroom", feature.x + 1.5, feature.y, {
+            scale: 0.65,
+            summon: true,
+          });
+          this.effect("poof", feature.x, feature.y, 1.5, 0.7, {
+            color: "#a6c68a",
+          });
+        }
+      }
+      if (feature.kind === "prismNode") {
+        // Bolts begin outside the physical crystal so cover can block both sides' shots.
+        for (let i = 0; i < 8; i++) {
+          const angle = (i * TAU) / 8,
+            x = feature.x + Math.cos(angle) * 1.7,
+            y = feature.y + Math.sin(angle) * 1.7;
+          this._projectile(x, y, angle, 4.8, "enemy", "crystal", 15, 2.6, {
+            terrainSource: true,
+          });
+        }
+        this.effect("nova", feature.x, feature.y, 2, 0.6, { color: "#b7a4ed" });
+      }
+      this.events.push({
+        type: "terrain",
+        kind: feature.kind,
+        x: feature.x,
+        y: feature.y,
+      });
     }
     _makePuzzle(r, kind) {
       r.cleared = false;
@@ -731,7 +1032,8 @@
         y,
         hp,
         maxHp: hp,
-        radius: o.boss ? 0.8 : o.miniboss ? 0.65 : 0.4,
+        radius: o.boss ? 0.8 : o.miniboss ? 0.65 : b.elite ? 0.44 : 0.4,
+        elite: !!b.elite,
         boss: !!o.boss,
         miniboss: !!o.miniboss,
         phase: 1,
@@ -748,6 +1050,33 @@
         cycle: 0,
         summon: !!o.summon,
       };
+      const occupied = [
+        ...this.players,
+        ...this.enemies.filter((v) => v.hp > 0),
+      ];
+      const reachable = this._flowField(this.players[0], e.radius);
+      if (
+        !this._walkable(e.x, e.y, e.radius) ||
+        reachable[Math.floor(e.y) * this.room.w + Math.floor(e.x)] < 0 ||
+        occupied.some((o) => dist(o, e) < e.radius + (o.radius || 0.32) + 0.1)
+      ) {
+        const safe = this._nearestFreePosition(
+          e.x,
+          e.y,
+          e.radius,
+          occupied,
+          reachable,
+        );
+        e.x = safe.x;
+        e.y = safe.y;
+      }
+      while (this.enemies.length > 32) {
+        const i = this.enemies.findIndex(
+          (v) => v.hp <= 0 && !v.boss && !v.miniboss,
+        );
+        if (i < 0) break;
+        this.enemies.splice(i, 1);
+      }
       this.enemies.push(e);
       return e;
     }
@@ -773,36 +1102,44 @@
       this.hazards = [];
       this.effects = [];
       this._transitionCooldown = 0.75;
+      this._flowCache = {};
+      this._navAge = 0;
       if (fromDir) {
         const back = { n: "s", s: "n", e: "w", w: "e" }[fromDir];
         const exit = r.exits.find((e) => e.dir === back);
-        this.p.x = exit.x + (back === "w" ? 2 : back === "e" ? -2 : 0);
-        this.p.y = exit.y + (back === "n" ? 2 : back === "s" ? -2 : 0);
+        this.p.x = exit.x + (back === "w" ? 3.5 : back === "e" ? -3.5 : 0);
+        this.p.y = exit.y + (back === "n" ? 3.5 : back === "s" ? -3.5 : 0);
       } else {
         this.p.x = r.w / 2;
         this.p.y = r.h - 6;
       }
       this.p.iframes = Math.max(this.p.iframes, 0.6);
       this.p.dodgeTime = 0;
+      this.p.chargeTime = 0;
+      this.p.chargeDash = 0;
       for (let i = 1; i < this.players.length; i++) {
         const p = this.players[i];
-        p.x = this.p.x + 1.1;
-        p.y = this.p.y;
-        if (!this._walkable(p.x, p.y, 0.32)) {
-          p.x = this.p.x;
-          p.y = this.p.y + 1.1;
-        }
+        const verticalDoor = fromDir === "n" || fromDir === "s";
+        p.x = this.p.x + (verticalDoor || !fromDir ? 1.3 : 0);
+        p.y = this.p.y + (verticalDoor || !fromDir ? 0 : 1.3);
         p.dodgeTime = 0;
+        p.chargeTime = 0;
+        p.chargeDash = 0;
         p.iframes = 0.6;
       }
       if (!r.entered) {
         r.entered = true;
         if (r.type === "combat") {
           const f = D.floors[this.floorIndex],
-            count = 5 + this.floorIndex * 2;
+            count = r.encounterCount || 5 + this.floorIndex * 2;
           for (let i = 0; i < count; i++) {
-            const pos = this._freePosition(5, true);
-            this._spawn(f.enemies[i % f.enemies.length], pos.x, pos.y);
+            const pos = this._freePosition(5, true),
+              elite = this.random() < (r.eliteChance || 0.13);
+            this._spawn(
+              elite && f.elites ? this.pick(f.elites) : this.pick(f.enemies),
+              pos.x,
+              pos.y,
+            );
           }
         }
         if (r.type === "miniboss")
@@ -819,28 +1156,201 @@
       }
       if (r.puzzle && r.puzzle.kind === "mirrors") this._mirrorBeam();
       this._updateDoors();
+      this._flowCache = {};
+      this._repairActors(true);
       this.events.push({ type: "room", room: r.id });
       return true;
     }
+    _nearestFreePosition(x, y, radius = 0.32, occupied = [], reachable) {
+      const r = this.room,
+        queue = [
+          [clamp(Math.floor(x), 1, r.w - 2), clamp(Math.floor(y), 1, r.h - 2)],
+        ],
+        seen = new Set();
+      for (let i = 0; i < queue.length; i++) {
+        const [gx, gy] = queue[i],
+          index = gy * r.w + gx;
+        if (
+          gx < 1 ||
+          gy < 1 ||
+          gx >= r.w - 1 ||
+          gy >= r.h - 1 ||
+          seen.has(index)
+        )
+          continue;
+        seen.add(index);
+        const pos = { x: gx + 0.5, y: gy + 0.5 };
+        if (
+          this._walkable(pos.x, pos.y, radius) &&
+          (!reachable || reachable[index] >= 0) &&
+          occupied.every(
+            (o) => dist(o, pos) >= radius + (o.radius || 0.32) + 0.4,
+          )
+        )
+          return pos;
+        queue.push([gx + 1, gy], [gx - 1, gy], [gx, gy + 1], [gx, gy - 1]);
+      }
+      // Rooms always retain a wide central crossing, even in older saves.
+      for (let gy = 1; gy < r.h - 1; gy++)
+        for (let gx = 1; gx < r.w - 1; gx++)
+          if (this._walkable(gx + 0.5, gy + 0.5, radius))
+            return { x: gx + 0.5, y: gy + 0.5 };
+      return { x: r.w / 2, y: r.h / 2 };
+    }
+    _flowField(target, radius = 0.4) {
+      if (!this._flowCache) this._flowCache = {};
+      const key =
+        (Number.isInteger(target.playerIndex)
+          ? "p" + target.playerIndex
+          : "cell" + Math.floor(target.x) + "," + Math.floor(target.y)) +
+        ":" +
+        radius;
+      if (this._flowCache[key]) return this._flowCache[key];
+      const r = this.room,
+        field = new Int16Array(r.w * r.h);
+      field.fill(-1);
+      const goal = this._nearestFreePosition(target.x, target.y, radius),
+        sx = Math.floor(goal.x),
+        sy = Math.floor(goal.y),
+        queue = [[sx, sy]];
+      field[sy * r.w + sx] = 0;
+      for (let i = 0; i < queue.length; i++) {
+        const [x, y] = queue[i],
+          value = field[y * r.w + x] + 1;
+        for (const [nx, ny] of [
+          [x - 1, y],
+          [x + 1, y],
+          [x, y - 1],
+          [x, y + 1],
+        ]) {
+          if (
+            nx < 1 ||
+            ny < 1 ||
+            nx >= r.w - 1 ||
+            ny >= r.h - 1 ||
+            field[ny * r.w + nx] >= 0 ||
+            !this._walkable(nx + 0.5, ny + 0.5, radius)
+          )
+            continue;
+          field[ny * r.w + nx] = value;
+          queue.push([nx, ny]);
+        }
+      }
+      this._flowCache[key] = field;
+      return field;
+    }
+    _flowDirection(e, target) {
+      const r = this.room,
+        radius = e.radius || 0.4,
+        field = this._flowField(target, radius),
+        gx = clamp(Math.floor(e.x), 1, r.w - 2),
+        gy = clamp(Math.floor(e.y), 1, r.h - 2);
+      let best = null,
+        score = Infinity;
+      for (const [x, y] of [
+        [gx, gy],
+        [gx - 1, gy],
+        [gx + 1, gy],
+        [gx, gy - 1],
+        [gx, gy + 1],
+      ]) {
+        if (
+          x < 1 ||
+          y < 1 ||
+          x >= r.w - 1 ||
+          y >= r.h - 1 ||
+          field[y * r.w + x] < 0 ||
+          !this._walkable(x + 0.5, y + 0.5, radius)
+        )
+          continue;
+        const value =
+          field[y * r.w + x] + Math.hypot(e.x - x - 0.5, e.y - y - 0.5) * 0.35;
+        if (value < score) {
+          score = value;
+          best = { x: x + 0.5, y: y + 0.5 };
+        }
+      }
+      if (!best) return null;
+      const d = dist(best, e);
+      return d > 0.04 ? { x: (best.x - e.x) / d, y: (best.y - e.y) / d } : null;
+    }
+    _repairActors(separate = false) {
+      let changed = false;
+      const placed = [];
+      for (const p of this.players) {
+        if (
+          !this._walkable(p.x, p.y, 0.32) ||
+          (separate && placed.some((o) => dist(o, p) < 1.05))
+        ) {
+          const safe = this._nearestFreePosition(p.x, p.y, 0.32, placed);
+          p.x = safe.x;
+          p.y = safe.y;
+          p.dodgeTime = 0;
+          p.chargeTime = 0;
+          p.chargeDash = 0;
+          changed = true;
+        }
+        placed.push(p);
+      }
+      for (const e of this.enemies)
+        if (e.hp > 0) {
+          if (
+            !this._walkable(e.x, e.y, e.radius || 0.4) ||
+            (separate &&
+              placed.some(
+                (o) =>
+                  dist(o, e) < (e.radius || 0.4) + (o.radius || 0.32) + 0.2,
+              ))
+          ) {
+            const safe = this._nearestFreePosition(
+              e.x,
+              e.y,
+              e.radius || 0.4,
+              placed,
+              this._flowField(this._nearestPlayer(e), e.radius || 0.4),
+            );
+            e.x = safe.x;
+            e.y = safe.y;
+            e.attack = null;
+            e.cooldown = Math.max(0.5, e.cooldown);
+            changed = true;
+          }
+          placed.push(e);
+        }
+      if (changed) this._flowCache = {};
+      return changed;
+    }
     _freePosition(minDistance, avoidCenter) {
+      const radius = 0.65,
+        reachable = this._flowField(this.p, radius),
+        occupied = [...this.players, ...this.enemies.filter((e) => e.hp > 0)];
       for (let i = 0; i < 100; i++) {
         const pos = {
           x: this.rand(4, this.room.w - 5) + 0.5,
           y: this.rand(4, this.room.h - 5) + 0.5,
         };
         if (
-          this._walkable(pos.x, pos.y, 0.6) &&
-          this.enemies.every((e) => e.hp <= 0 || dist(e, pos) > 1.4) &&
-          dist(pos, this.p) > (minDistance || 0) &&
+          this._walkable(pos.x, pos.y, radius) &&
+          reachable[Math.floor(pos.y) * this.room.w + Math.floor(pos.x)] >= 0 &&
+          occupied.every(
+            (e) => dist(e, pos) > Math.max(minDistance || 0, 1.4),
+          ) &&
           (!avoidCenter ||
             Math.abs(pos.x - this.room.w / 2) > 2 ||
             pos.y < this.room.h / 2)
         )
           return pos;
       }
-      return { x: this.room.w / 2 + 4, y: 6 };
+      return this._nearestFreePosition(
+        this.room.w / 2,
+        6,
+        radius,
+        occupied,
+        reachable,
+      );
     }
     _updateDoors() {
+      this._flowCache = {};
       this.rooms.forEach((r) =>
         r.exits.forEach((e) => {
           e.locked =
@@ -978,14 +1488,26 @@
         my /= len;
       }
       if (
+        !(p.chargeTime > 0 || p.chargeDash > 0) &&
         Number.isFinite(input.aimX) &&
         Number.isFinite(input.aimY) &&
         Math.hypot(input.aimX - p.x, input.aimY - p.y) > 0.05
       )
         p.facing = Math.atan2(input.aimY - p.y, input.aimX - p.x);
-      else if (len > 0.05 && !input.attack) p.facing = Math.atan2(my, mx);
+      else if (
+        len > 0.05 &&
+        !input.attack &&
+        !(p.chargeTime > 0 || p.chargeDash > 0)
+      )
+        p.facing = Math.atan2(my, mx);
+      if (this.coop)
+        p.facing = Math.round(p.facing / (Math.PI / 4)) * (Math.PI / 4);
       if (input.dodge) this._dodge(mx, my);
       if (input.skill) this._skill();
+      if (p.chargeTime > 0 || p.chargeDash > 0) {
+        this._chargeStep(dt, mx, my);
+        return;
+      }
       if ((input.attack || input.attackPressed) && p.dodgeTime <= 0)
         this._attack();
       if (p.dodgeTime > 0) {
@@ -1016,9 +1538,16 @@
     _tick(dt, inputs) {
       this.elapsed += dt;
       this._transitionCooldown -= dt;
+      this._navAge = (this._navAge || 0) + dt;
+      if (this._navAge >= 0.35) {
+        this._navAge = 0;
+        this._flowCache = {};
+        this._repairActors();
+      }
       this.players.forEach((_, i) =>
         this._withPlayer(i, () => this._tickPlayer(dt, inputs[i] || {})),
       );
+      this._arenaEnvironment(dt);
       for (const e of this.enemies)
         if (e.hp > 0) {
           const target = this._nearestPlayer(e);
@@ -1029,6 +1558,11 @@
       this._hazards(dt);
       this.effects.forEach((e) => {
         e.ttl -= dt;
+        if (Number.isInteger(e.followPlayer) && this.players[e.followPlayer]) {
+          const p = this.players[e.followPlayer];
+          e.x = p.x;
+          e.y = p.y + (e.offsetY || 0);
+        }
       });
       this.effects = this.effects.filter((e) => e.ttl > 0).slice(-160);
       this.players.forEach((p, i) => {
@@ -1052,6 +1586,12 @@
       const p = this.p,
         cost = p.classId === "rogue" ? 24 : 30;
       if (p.dodgeCooldown > 0 || p.stamina < cost) return false;
+      p.chargeTime = 0;
+      p.chargeDash = 0;
+      this.effects = this.effects.filter(
+        (e) =>
+          !(e.kind === "charge-windup" && e.followPlayer === p.playerIndex),
+      );
       const len = Math.hypot(mx, my);
       p.dodgeX = len > 0.1 ? mx / len : Math.cos(p.facing);
       p.dodgeY = len > 0.1 ? my / len : Math.sin(p.facing);
@@ -1064,7 +1604,7 @@
     }
     _attack() {
       const p = this.p;
-      if (p.attackCooldown > 0) return;
+      if (p.attackCooldown > 0 || p.chargeTime > 0 || p.chargeDash > 0) return;
       const w = this.weapon(),
         item = this.equippedItem("weapon"),
         damage = w.damage * (item ? item.multiplier : 1) * this.stats.damage;
@@ -1077,22 +1617,23 @@
         playerIndex: p.playerIndex,
       });
       if (w.type === "ranged") {
-        this._projectile(
-          p.x + Math.cos(p.facing) * 0.6,
-          p.y + Math.sin(p.facing) * 0.6,
-          p.facing,
-          w.speed,
-          "player",
-          w.projectile,
-          damage,
-          w.range / w.speed,
-          {
-            effect: w.effect,
-            pierce: w.pierce || 0,
-            splash: w.splash || 0,
-            crit: w.crit || 0,
-          },
-        );
+        for (let i = 0; i < (w.shots || 1); i++)
+          this._projectile(
+            p.x + Math.cos(p.facing) * 0.6,
+            p.y + Math.sin(p.facing) * 0.6,
+            p.facing + (i - ((w.shots || 1) - 1) / 2) * (w.spread || 0),
+            w.speed,
+            "player",
+            w.projectile,
+            damage,
+            w.range / w.speed,
+            {
+              effect: w.effect,
+              pierce: w.pierce || 0,
+              splash: w.splash || 0,
+              crit: w.crit || 0,
+            },
+          );
       } else {
         this.effect(
           w.type === "thrust" ? "thrust" : "slash",
@@ -1123,14 +1664,24 @@
     }
     _skill() {
       const p = this.p;
-      if (p.skillCooldown > 0) return false;
+      if (
+        p.skillCooldown > 0 ||
+        p.dodgeTime > 0 ||
+        p.chargeTime > 0 ||
+        p.chargeDash > 0
+      )
+        return false;
       p.skillCooldown = D.classes[p.classId].skillCooldown;
       if (p.classId === "knight") {
-        p.guardTime = 3;
-        this.effect("guard", p.x, p.y, 3.5, 0.5, { color: "#ffdb87" });
-        for (const e of this.enemies)
-          if (e.hp > 0 && dist(e, p) < 3.7)
-            this._hitEnemy(e, 36 * this.stats.damage, null, 1.2);
+        p.chargeTime = 0.6;
+        p.chargeAngle = p.facing;
+        p.chargeDash = 0;
+        p.chargeHitIds = [];
+        this.effect("charge-windup", p.x, p.y, 4.8, 0.6, {
+          angle: p.chargeAngle,
+          color: "#f4d796",
+          followPlayer: p.playerIndex,
+        });
       } else if (p.classId === "arcanist") {
         this.effect("nova", p.x, p.y, 5.3, 0.6, { color: "#a8dcff" });
         for (const e of this.enemies)
@@ -1160,6 +1711,98 @@
       });
       return true;
     }
+    _chargeStep(dt, mx, my) {
+      const p = this.p;
+      p.facing = p.chargeAngle;
+      if (p.chargeTime > 0) {
+        p.chargeTime = Math.max(0, p.chargeTime - dt);
+        p.anim = "charge";
+        p.moving = Math.hypot(mx, my) > 0.05;
+        this._move(
+          p,
+          mx * this.stats.speed * dt * 0.3,
+          my * this.stats.speed * dt * 0.3,
+          true,
+        );
+        if (p.chargeTime > 1e-8) return;
+        p.chargeTime = 0;
+        p.chargeDash = 0.22;
+        p.chargeRemaining = 3.5;
+        p.iframes = Math.max(p.iframes, 0.28);
+      }
+      if (p.chargeDash > 0) {
+        const amount = Math.min(p.chargeRemaining, 18 * dt),
+          steps = Math.max(1, Math.ceil(amount / 0.12));
+        let blocked = false;
+        for (let i = 0; i < steps; i++) {
+          const oldX = p.x,
+            oldY = p.y;
+          this._move(
+            p,
+            (Math.cos(p.chargeAngle) * amount) / steps,
+            (Math.sin(p.chargeAngle) * amount) / steps,
+            true,
+          );
+          const moved = Math.hypot(p.x - oldX, p.y - oldY);
+          p.chargeRemaining -= moved;
+          this._chargeHits(1.7);
+          if (moved < (amount / steps) * 0.65) {
+            blocked = true;
+            break;
+          }
+        }
+        p.chargeDash = Math.max(0, p.chargeDash - dt);
+        p.anim = "charge";
+        p.moving = true;
+        this.effect("charge-trail", p.x, p.y, 0.9, 0.25, {
+          angle: p.chargeAngle,
+          color: "#e9cc90",
+        });
+        if (blocked || p.chargeRemaining <= 0.02 || p.chargeDash <= 0) {
+          p.chargeDash = 0;
+          p.chargeRemaining = 0;
+          this._chargeHits(4.8);
+          p.attackTime = 0.28;
+          p.attackCooldown = Math.max(p.attackCooldown, 0.3);
+          this.effect("charge-thrust", p.x, p.y, 4.8, 0.3, {
+            angle: p.chargeAngle,
+            color: "#ffe9ac",
+            followPlayer: p.playerIndex,
+          });
+          this.events.push({
+            type: "charge",
+            playerIndex: p.playerIndex,
+            x: p.x,
+            y: p.y,
+          });
+        }
+      }
+    }
+    _chargeHits(range) {
+      const p = this.p;
+      for (const e of this.enemies) {
+        const d = dist(p, e),
+          angle = Math.atan2(e.y - p.y, e.x - p.x);
+        if (
+          e.hp <= 0 ||
+          p.chargeHitIds.includes(e.id) ||
+          d > range + e.radius ||
+          (d > 0.8 && Math.abs(angleDiff(angle, p.chargeAngle)) > 0.5) ||
+          !this._lineOfSight(p, e)
+        )
+          continue;
+        p.chargeHitIds.push(e.id);
+        this._hitEnemy(e, 85 * this.stats.damage, "charge", 0);
+        const knock = e.boss ? 0.35 : e.miniboss ? 1.1 : 2.1;
+        for (let i = 0; i < 15; i++)
+          this._move(
+            e,
+            (Math.cos(p.chargeAngle) * knock) / 15,
+            (Math.sin(p.chargeAngle) * knock) / 15,
+          );
+        e.stun = e.boss ? 0.08 : 0.4;
+      }
+    }
     effect(kind, x, y, radius, ttl, extra) {
       this.effects.push(
         Object.assign(
@@ -1170,6 +1813,17 @@
     }
     _hitEnemy(e, damage, effect, knockback, extraCrit) {
       if (e.hp <= 0) return;
+      if (
+        e.kind === "ironbound" &&
+        !e.attack &&
+        effect !== "charge" &&
+        Math.abs(
+          angleDiff(Math.atan2(this.p.y - e.y, this.p.x - e.x), e.facing),
+        ) < 1.1
+      ) {
+        damage *= 0.45;
+        this.effect("guard", e.x, e.y, 1.1, 0.2, { color: "#c2d0d8" });
+      }
       const critical = this.random() < this.stats.crit + (extraCrit || 0);
       damage = Math.round(damage * (critical ? 1.65 : 1));
       e.hp -= damage;
@@ -1231,7 +1885,11 @@
       });
       if (effect === "radiant" && this.p.hp > 0)
         this.p.hp = Math.min(this.p.maxHp, this.p.hp + 2);
-      if (e.boss || e.miniboss || this.random() < 0.13)
+      if (
+        e.boss ||
+        e.miniboss ||
+        this.random() < (D.enemies[e.kind].elite ? 0.32 : 0.13)
+      )
         this.drops.push({
           id: this.id("drop"),
           kind: "item",
@@ -1246,6 +1904,14 @@
           x: e.x - 0.6,
           y: e.y,
           amount: 12,
+        });
+      if (!e.boss && this.random() < (this.expedition.potionChance || 0))
+        this.drops.push({
+          id: this.id("drop"),
+          kind: "potion",
+          x: e.x + 0.4,
+          y: e.y,
+          amount: 1,
         });
       if (e.boss || e.miniboss)
         this.hazards = this.hazards.filter((h) => h.source !== e.id);
@@ -1311,6 +1977,8 @@
       if (p.hp <= 0) {
         p.downed = true;
         p.dodgeTime = 0;
+        p.chargeTime = 0;
+        p.chargeDash = 0;
         if (this.livingPlayers().length === 0) this._finish(false);
         else {
           this.notice(
@@ -1358,8 +2026,6 @@
       if (phase > e.phase) {
         e.phase = phase;
         this.effect("nova", e.x, e.y, 4, 0.65, { color: b.color });
-        if (e.boss)
-          this.notice(b.name + " — phase " + phase + ". Stay moving!");
       }
       const d = dist(e, this.p),
         a = Math.atan2(this.p.y - e.y, this.p.x - e.x);
@@ -1395,7 +2061,8 @@
         (e.boss ||
           e.miniboss ||
           b.style === "ranged" ||
-          d < (b.style === "dash" ? 7 : 2.1))
+          b.style === "ritualist" ||
+          d < (b.style === "dash" ? 7 : b.style === "armored" ? 4.5 : 2.1))
       ) {
         this._windup(e);
         return;
@@ -1403,24 +2070,35 @@
       let moveA = a,
         speed =
           b.speed *
+          (this.expedition.enemySpeed || 1) *
           (e.slow > 0 ? 0.47 : 1) *
           (this.mode === "arena" && this.arena.modifier === "relentless"
             ? 1.18
             : 1);
-      if (b.style === "ranged") {
+      if (b.style === "ranged" || b.style === "ritualist") {
         if (d < 5) moveA += Math.PI;
         else if (d < 9) moveA += Math.PI / 2;
       } else if (e.boss && d < 5) moveA += Math.PI / 2;
       else if (d < 1.3) speed = 0;
       const oldX = e.x,
         oldY = e.y;
-      this._move(e, Math.cos(moveA) * speed * dt, Math.sin(moveA) * speed * dt);
-      if (Math.abs(e.x - oldX) + Math.abs(e.y - oldY) < 0.002 && speed > 0)
-        this._move(
-          e,
-          Math.cos(moveA + 1.3) * speed * dt,
-          Math.sin(moveA + 1.3) * speed * dt,
-        );
+      let dx = Math.cos(moveA),
+        dy = Math.sin(moveA);
+      const direct =
+        this._lineOfSight(e, this.p) &&
+        this._walkable(e.x + dx * 0.8, e.y + dy * 0.8, e.radius || 0.4);
+      if (!direct && d > 1.6) {
+        const flow = this._flowDirection(e, this.p);
+        if (flow) {
+          dx = flow.x;
+          dy = flow.y;
+        }
+      }
+      this._move(e, dx * speed * dt, dy * speed * dt);
+      if (Math.abs(e.x - oldX) + Math.abs(e.y - oldY) < 0.002 && speed > 0) {
+        const flow = this._flowDirection(e, this.p);
+        if (flow) this._move(e, flow.x * speed * dt, flow.y * speed * dt);
+      }
       // A little separation keeps groups readable and prevents stacked attackers.
       for (const other of this.enemies)
         if (other !== e && other.hp > 0) {
@@ -1438,6 +2116,9 @@
       e.cycle++;
       let kind =
         b.style === "ranged" ? "shot" : b.style === "dash" ? "dash" : "strike";
+      if (b.style === "armored")
+        kind = dist(e, this.p) > 2.4 ? "shieldrush" : "cleave";
+      if (b.style === "ritualist") kind = e.cycle % 2 ? "hex" : "mend";
       if (e.miniboss)
         kind =
           e.kind === "bone_captain"
@@ -1476,6 +2157,29 @@
         y: this.p.y,
         angle: e.facing,
       };
+      if (kind === "hex")
+        this._hazard(
+          e,
+          this.p.x,
+          this.p.y,
+          1.65,
+          windup,
+          b.damage,
+          "root",
+          0.7,
+        );
+      if (kind === "mend")
+        this.effect("heal", e.x, e.y, 2.5, windup, { color: "#94cc86" });
+      if (kind === "cleave")
+        this._hazard(
+          e,
+          e.x + Math.cos(e.facing) * 1.1,
+          e.y + Math.sin(e.facing) * 1.1,
+          1.9,
+          windup,
+          b.damage,
+          "strike",
+        );
       if (["strike", "quake", "roots", "meteors", "cross"].includes(kind)) {
         if (kind === "strike")
           this._hazard(
@@ -1547,7 +2251,7 @@
           );
         }
       }
-      if (kind === "charge" || kind === "dash")
+      if (kind === "charge" || kind === "dash" || kind === "shieldrush")
         this.effect("telegraph", e.x, e.y, 9, windup, {
           angle: e.facing,
           color: b.color,
@@ -1635,7 +2339,18 @@
             4,
           );
       }
-      if (a.kind === "charge" || a.kind === "dash") {
+      if (a.kind === "mend") {
+        const targets = this.enemies
+          .filter((v) => v.hp > 0 && !v.boss && !v.miniboss && dist(v, e) < 8)
+          .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
+          .slice(0, 2);
+        for (const ally of targets) {
+          const heal = Math.round(ally.maxHp * 0.18);
+          ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+          this.effect("heal", ally.x, ally.y, 1.5, 0.6, { color: "#a5d992" });
+        }
+      }
+      if (a.kind === "charge" || a.kind === "dash" || a.kind === "shieldrush") {
         const length = a.kind === "charge" ? 9 : 5,
           steps = 30;
         for (let i = 0; i < steps; i++) {
@@ -2007,7 +2722,10 @@
         ally.downed = false;
         ally.iframes = 2;
         ally.stamina = Math.max(ally.stamina, 35);
-        this.effect("heal", ally.x, ally.y, 2, 0.8);
+        this.effect("heal", ally.x, ally.y, 2, 0.9, {
+          followPlayer: ally.playerIndex,
+          color: "#8ad596",
+        });
         this.events.push({ type: "revive", playerIndex: ally.playerIndex });
         this.notice(
           "Player " +
@@ -2030,11 +2748,41 @@
               "stairs",
               "merchant",
               "campfire",
+              "arenaWard",
             ].includes(f.kind) && !(f.kind === "chest" && f.opened),
         )
         .sort((a, b) => dist(a, p) - dist(b, p));
       const f = candidates.find((v) => dist(v, p) < 2.5);
       if (f) {
+        if (f.kind === "arenaWard") {
+          if (r.cleared || !this.enemies.some((e) => e.boss && e.hp > 0)) {
+            this.notice("The chamber's power has faded.");
+            return false;
+          }
+          if (f.recharge > 0) {
+            this.notice(
+              "This ward recharges in " + Math.ceil(f.recharge) + " seconds.",
+            );
+            return false;
+          }
+          f.recharge = 12;
+          r.advantageCooldown = 8;
+          r.advantageTimer = 2.8;
+          this.hazards = this.hazards.filter((h) => !h.terrainSource);
+          this.projectiles = this.projectiles.filter((p) => !p.terrainSource);
+          r.terrain.forEach((t) => {
+            t.active = false;
+          });
+          this.effect("nova", f.x, f.y, 4, 0.7, { color: "#a8dfcc" });
+          this.events.push({
+            type: "ward",
+            x: f.x,
+            y: f.y,
+            playerIndex: p.playerIndex,
+          });
+          this.notice("The chamber is silenced for 8 seconds. Strike now!");
+          return true;
+        }
         if (f.kind === "chest") {
           f.opened = true;
           const item = this.rollItem(0.25 + (f.quality || 0));
@@ -2190,7 +2938,10 @@
         p.maxHp * (0.42 + this.profile.upgrades.alchemy * 0.05),
       );
       p.hp = Math.min(p.maxHp, p.hp + heal);
-      this.effect("heal", p.x, p.y, 2, 0.7);
+      this.effect("heal", p.x, p.y, 2, 0.9, {
+        followPlayer: p.playerIndex,
+        color: "#8ad596",
+      });
       this.events.push({
         type: "heal",
         amount: heal,
@@ -2257,7 +3008,12 @@
         a.limit +
         " · " +
         D.arenaModifiers[a.modifier].name;
-      this.notice(r.hint + ". " + D.arenaModifiers[a.modifier].description);
+      this.notice(
+        r.hint +
+          ". " +
+          D.arenaModifiers[a.modifier].description +
+          " Interact with a chamber ward to suppress terrain attacks for 8 seconds.",
+      );
       this.events.push({
         type: "arena",
         wave: a.wave,
@@ -2366,6 +3122,8 @@
       return copy({
         version: 1,
         profile: this.profile,
+        partnerMode: this.partnerMode,
+        expedition: this.expedition,
         players: this.players,
         mode: this.mode,
         coop: this.coop,
@@ -2603,11 +3361,27 @@
           return null;
         const g = new Game(data.profile, data.classId, data.seed);
         g.mode = data.mode || "adventure";
+        g.partnerMode = data.partnerMode === "ai" ? "ai" : "human";
+        g.expedition =
+          data.expedition && D.expeditions[data.expedition.id]
+            ? copy(D.expeditions[data.expedition.id])
+            : {
+                id: "legacy",
+                name: "Wayfarer’s Trail",
+                description: "A familiar road through the vaults.",
+              };
         g.coop = savedPlayers.length === 2;
         g.players = savedPlayers;
         g.p = g.players[0];
         g.arena = data.arena || null;
         g.story = { choices: {}, seen: [] };
+        if (
+          data.story &&
+          Number.isInteger(data.story.variant) &&
+          data.story.variant >= 0 &&
+          data.story.variant <= 4
+        )
+          g.story.variant = data.story.variant;
         if (data.story && data.story.choices) {
           for (const group of ["oath", "bargain"]) {
             const id = data.story.choices[group];
@@ -2675,9 +3449,16 @@
             ])
               p[key] = clamp(finite(p[key], 0), 0, 20);
             p.dodgeTime = 0;
+            p.chargeTime = 0;
+            p.chargeDash = 0;
+            p.chargeHitIds = [];
           }),
         );
+        for (const r of g.rooms)
+          if (r.type === "boss" && !r.terrain) g._initBossTerrain(r);
         g._updateDoors();
+        g._repairActors(true);
+        g._navAge = 0;
         return g;
       } catch (_) {
         return null;

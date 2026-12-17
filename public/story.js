@@ -326,7 +326,8 @@
           y = 146 + (index % 2) * 11 - Math.floor(index / 2) * 2,
           moving = progress < 1;
         view.shadow(x, y, 6);
-        view.sprite(
+        if (view.drawHero) view.drawHero(player, x, y, { prefix: CLASS_ART[player.classId] || "knight_m", anim: moving ? "run" : "idle" });
+        else view.sprite(
           view.anim(
             CLASS_ART[player.classId] || "knight_m",
             moving ? "run" : "idle",

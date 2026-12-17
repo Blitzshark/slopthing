@@ -173,7 +173,7 @@
       index + '" ' + (p.autoEquipOnPickup ? "checked" : "") +
       '>Auto-equip better loot</label></div><small class="inventory-help inventory-salvage-help" id="salvage-help-' + index +
       '">Salvage all keeps equipped, rare and epic gear.</small><div class="inventory-top"><div class="inventory-preview"><canvas width="64" height="88" data-inventory-hero="' +
-      p.classId +
+      p.classId + '" data-inventory-race="' + (p.raceId || 'human') +
       '"></canvas><small>' +
       cls.name +
       " · Lv " +
@@ -276,6 +276,7 @@
           { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m", necromancer: "necromancer" }[
             c.dataset.inventoryHero
           ],
+          { classId: c.dataset.inventoryHero, raceId: c.dataset.inventoryRace || "human" },
         ),
       );
   }

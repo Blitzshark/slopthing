@@ -1,0 +1,37 @@
+{
+  "title": "Tiny Dungeon 1.0 — hooded skeletal character (tile_0121)",
+  "creator": "Kenney",
+  "creatorUrl": "https://kenney.nl/",
+  "source": "https://kenney.nl/assets/tiny-dungeon",
+  "license": "CC0-1.0",
+  "licenseDeclaration": "This content is free to use in personal, educational and commercial projects.",
+  "licenseFile": "source-license.txt",
+  "legalTextFile": "CC0-1.0.txt",
+  "licenseSource": "https://raw.githubusercontent.com/chaewonkong/tiny_dungeon/fe4029e0d23eadf16e748f88193d19363f344ac4/assets/kenney_tiny-dungeon/License.txt",
+  "licenseSha256": "9f574a2f1f636a3db8a0665ba90212f34e2b5e61ecb533d77c05237766374111",
+  "mirror": "https://github.com/chaewonkong/tiny_dungeon/tree/fe4029e0d23eadf16e748f88193d19363f344ac4/assets/kenney_tiny-dungeon",
+  "revision": "fe4029e0d23eadf16e748f88193d19363f344ac4",
+  "frames": [
+    {
+      "name": "kenney_reaper",
+      "file": "kenney-reaper.png",
+      "originalName": "tile_0121.png",
+      "width": 16,
+      "height": 16,
+      "source": "https://raw.githubusercontent.com/chaewonkong/tiny_dungeon/fe4029e0d23eadf16e748f88193d19363f344ac4/assets/kenney_tiny-dungeon/Tiles/tile_0121.png",
+      "sha256": "28466ec899a6e0720f40e4f622aee5925d2e5c50b2409856f36ef65c7eedc532"
+    }
+  ],
+  "animations": {},
+  "modifications": "None. The 16×16 original PNG is preserved byte-for-byte. This is a static character pose; any game motion or palette changes are separate runtime effects.",
+  "rendering": {
+    "filtering": "nearest",
+    "nativeTileSize": 16,
+    "entityAnchor": "bottom-center"
+  },
+  "notices": [
+    "CREDITS.md",
+    "source-license.txt",
+    "CC0-1.0.txt"
+  ]
+}

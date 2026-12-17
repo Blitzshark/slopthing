@@ -11,11 +11,11 @@
   "atlas": {
     "path": "pixel-assets/atlas.png",
     "width": 512,
-    "height": 464,
-    "bytes": 17511,
-    "sha256": "bd247c43da680bd2861bb9123cca10b74905ae0013e9ccf1e0cd042444d6c5de"
+    "height": 480,
+    "bytes": 24009,
+    "sha256": "706321aa9158efbf3a67165831d270ce61f354bf37e96a50608b6b180aaf7023"
   },
-  "frameCount": 370,
+  "frameCount": 371,
   "frames": [
     {
       "name": "angel_idle_anim_f0",
@@ -2606,6 +2606,15 @@
       "height": 16,
       "source": "https://raw.githubusercontent.com/marceloferreira357/bun-crawler-client/2a00fd56341cb2278bc66350d5f71f4abfadef32/public/sprites/0x72_DungeonTilesetII_v1.7/frames/zombie_anim_f3.png",
       "sha256": "d18990f9ad93674b1ae0b88ee1bd862eaaa2a885f2a7813058dd65e48558ae78"
+    },
+    {
+      "name": "kenney_necro",
+      "file": "kenney-reaper.png",
+      "originalName": "tile_0121.png",
+      "width": 16,
+      "height": 16,
+      "source": "https://raw.githubusercontent.com/chaewonkong/tiny_dungeon/fe4029e0d23eadf16e748f88193d19363f344ac4/assets/kenney_tiny-dungeon/Tiles/tile_0121.png",
+      "sha256": "28466ec899a6e0720f40e4f622aee5925d2e5c50b2409856f36ef65c7eedc532"
     }
   ],
   "notices": [
@@ -2613,5 +2622,14 @@
     "pixel-assets/source-license.txt",
     "pixel-assets/source-readme.txt",
     "pixel-assets/CREDITS.md"
+  ],
+  "additionalAssets": [
+    {
+      "title": "Tiny Dungeon 1.0 — hooded skeletal character (tile_0121)",
+      "creator": "Kenney",
+      "source": "https://kenney.nl/assets/tiny-dungeon",
+      "license": "CC0-1.0",
+      "manifest": "necromancer/manifest.json"
+    }
   ]
 }

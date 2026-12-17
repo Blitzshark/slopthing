@@ -7,6 +7,10 @@
   const Progression = root.DungeonProgression || (typeof require === "function" ? require("./progression.js") : null);
   const Campaigns = root.DungeonCampaigns || (typeof require === "function" ? require("./campaigns.js") : null);
   const TAU = Math.PI * 2;
+  const MAX_GEAR_LEVEL = 1000, MAX_ITEM_MULTIPLIER = 300;
+  const MAX_ENEMY_HP = 1000000, MAX_COINS = 999999;
+  const REVIVE_SECONDS = 3, REVIVE_RANGE = 1.1;
+  const ARMY_LIFETIME = 40, PASSIVE_SUMMON_IDLE_LIFETIME = 10;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -22,9 +26,10 @@
       }
     }
     if (!r || typeof r !== "object" || Array.isArray(r)) r = {};
+    if (Progression) r = Progression.migrateProfile(r);
     const p = {
       version: 1,
-      embers: clamp(Math.floor(finite(r.embers, 0)), 0, 999999),
+      embers: clamp(Math.floor(finite(r.embers, 0)), 0, 1000000000),
       upgrades: {},
       stats: {},
       selectedClass: D.classes[r.selectedClass] ? r.selectedClass : "knight",
@@ -106,7 +111,7 @@
               id: "arena",
               name: "The Crucible",
               description:
-                "A seeded gauntlet of minibosses leads to one colossal raid guardian.",
+                "An endless gauntlet: defeat three to five minibosses, then a colossal raid. Each cycle grows stronger and yields better equipment.",
             };
       this.floorIndex = this.mode === "adventure" && this.campaign ? this.campaign.realmOrder[0] : 0;
       this.status = "active";
@@ -161,6 +166,7 @@
         chargeDash: 0,
         chargeRemaining: 0,
         chargeHitIds: [],
+        downed: false, reviveProgress: 0, beingRevived: false,
       };
       this.p.playerIndex = 0;
       this.players = [this.p];
@@ -173,15 +179,10 @@
         this._withPlayer(index, () => { this._stats(); this.p.hp = this.p.maxHp; });
       }
       if (this.mode === "arena") {
-        const count = this.rand(3, 5), pool = D.floors.map(f => f.miniboss), order = [];
-        for (let i = 0; i < count; i++) {
-          const choices = pool.filter(kind => kind !== order[i - 1]);
-          order.push(this.pick(choices));
-        }
-        const raidId = this.pick(Object.keys(D.raids));
-        order.push(D.raids[raidId].kind);
-        this.arena = { version: 2, wave: 1, limit: order.length, waiting: false,
-          modifier: null, bossKind: order[0], defeated: [], order, stage: "miniboss", raidId };
+        this.arena = { version: 3, wave: 1, cycle: 1, round: 1, cycleStartWave: 1,
+          limit: 0, waiting: false, modifier: null, bossKind: null, defeated: [], order: [],
+          stage: "miniboss", raidId: null, clearedWaves: 0, rewardedWave: 0, bankedEmbers: 0 };
+        this._planArenaCycle();
         this._startArenaWave();
       } else {
         this._generateFloor();
@@ -243,9 +244,9 @@
       level =
         level ||
         (this.mode === "arena" ? this.arena ? this.arena.wave : 1 : this.chapterIndex + 1);
-      level = clamp(Math.floor(finite(level, 1)), 1, 6);
+      level = clamp(Math.floor(finite(level, 1)), 1, MAX_GEAR_LEVEL);
       if (base.rarity === "rare" && ["common", "uncommon"].includes(rarity)) rarity = "rare";
-      const mult = D.rarities[rarity].multiplier * (1 + (level - 1) * 0.16);
+      const mult = Math.min(MAX_ITEM_MULTIPLIER, D.rarities[rarity].multiplier * (1 + (level - 1) * 0.16));
       const item = {
         id: this.id("item"),
         kind,
@@ -354,6 +355,12 @@
       }
       if (this.story.choices.oath === "focus") stats.damage *= 1.15;
       stats.gold += this.expedition.goldBonus || 0;
+      // Long arena runs keep improving equipment without overflowing movement,
+      // resource bars, critical chance, or the save format's finite bounds.
+      for (const [key, low, high] of [["hp", 1, 10000], ["damage", .1, 30],
+        ["defense", 0, .55], ["speed", 1, 9], ["crit", 0, .8],
+        ["gold", 1, 10], ["stamina", 1, 1000], ["lifesteal", 0, .2]])
+        stats[key] = clamp(finite(stats[key], low), low, high);
       this.stats = stats;
       p.stats = stats;
       p.maxHp = Math.round(stats.hp);
@@ -408,7 +415,7 @@
           for (let i = 0; i < bodies.length; i++) {
             const body = bodies[i]; body.pickpocketed = true;
             const amount = body.boss ? 28 : body.miniboss ? 15 : this.rand(3, 7);
-            p.coins += amount;
+            p.coins = Math.min(MAX_COINS, p.coins + amount);
             this.effect("damage", body.x, body.y - 1, 0, .8, { text: "+" + amount + " gold", color: "#edcf7e" });
             if (p.inventory.length < 36 && (i === 0 || this.random() < .2)) {
               const item = this.rollItem(.05); p.inventory.push(item);
@@ -444,7 +451,7 @@
         if (item.kind === "weapon" && p.inventory.filter(candidate => candidate.kind === "weapon").length <= 1) return false;
         const gold = this.salvageValue(item);
         p.inventory.splice(p.inventory.indexOf(item), 1);
-        p.coins += gold;
+        p.coins = Math.min(MAX_COINS, p.coins + gold);
         this.events.push({ type: "salvage", playerIndex: index, item, gold, x: p.x, y: p.y });
         return gold;
       });
@@ -1164,18 +1171,21 @@
     _spawn(kind, x, y, options) {
       const b = D.enemies[kind],
         o = options || {};
+      const endless = this.arena && this.arena.version === 3;
+      const arenaHealth = endless ? 1 + (this.arena.cycle - 1) * .7 + (this.arena.round - 1) * .14 : 1;
       const baseHp = o.raid ? D.raids[o.raidId].hp :
         this.mode === "arena" && o.boss
           ? 520 + (this.arena.wave - 1) * 220
-          : this.mode === "arena" && o.miniboss ? b.hp * (1 + (this.arena.wave - 1) * .22) : b.hp;
-      const hp = Math.round(
+          : this.mode === "arena" && o.miniboss ? b.hp * (endless ? 1 : 1 + (this.arena.wave - 1) * .22) : b.hp;
+      const hp = clamp(Math.round(
         baseHp *
+          arenaHealth *
           (o.scale || 1) *
           (this.mode === "adventure" && this.campaign ? this.campaign.enemyHpMultiplier * (o.boss ? this.campaign.bossHpMultiplier || 1.2 : 1) : 1) *
           (this.players.length >= 3 ? 2 : this.players.length === 2 ? 1.55 : 1) *
           (this.story.choices.bargain === "cursed" ? 1.15 : 1) *
           (this.arena && this.arena.modifier === "unyielding" ? 1.25 : 1),
-      );
+      ), 1, MAX_ENEMY_HP);
       const e = {
         id: this.id("enemy"),
         kind,
@@ -1204,6 +1214,7 @@
         stun: 0,
         cycle: 0,
         summon: !!o.summon,
+        damageMultiplier: endless ? Math.min(8, 1 + (this.arena.cycle - 1) * .12 + (this.arena.round - 1) * .035) : 1,
       };
       const occupied = [
         ...this.players,
@@ -1307,9 +1318,9 @@
           });
         if (r.type === "boss") {
           this._spawn(this.arena ? this.arena.bossKind : D.floors[this.floorIndex].boss, r.w / 2, 8, {
-            boss: !(this.arena && this.arena.version === 2 && this.arena.stage === "miniboss"),
-            miniboss: !!(this.arena && this.arena.version === 2 && this.arena.stage === "miniboss"),
-            raid: !!(this.arena && this.arena.version === 2 && this.arena.stage === "raid"),
+            boss: !(this.arena && this.arena.version >= 2 && this.arena.stage === "miniboss"),
+            miniboss: !!(this.arena && this.arena.version >= 2 && this.arena.stage === "miniboss"),
+            raid: !!(this.arena && this.arena.version >= 2 && this.arena.stage === "raid"),
             raidId: this.arena && this.arena.raidId,
           });
           this.events.push({ type: "boss", name: r.name });
@@ -1746,11 +1757,12 @@
       const p = this.players[ownerIndex]; if (!p || this.summons.filter(s => s.hp > 0 && s.ownerIndex === ownerIndex).length >= 20) return null;
       const angle = offset * 2.4, pos = this._nearestFreePosition(p.x + Math.cos(angle) * 1.3, p.y + Math.sin(angle) * 1.3, .3, this.players);
       const maxHp = persistent ? kind === "ghoul" ? 58 : kind === "bone_archer" ? 32 : 44 : 22;
-      const summon = { id: this.id("summon"), kind, sprite: kind === "ghoul" ? "goblin" : "skeleton", ownerIndex, x: pos.x, y: pos.y, hp: maxHp, maxHp, radius: .28, ttl: persistent ? null : 10, persistent, moving: false, facing: p.facing, cooldown: .5, attackTime: 0, deathTime: 0 };
+      const maxTtl = persistent ? ARMY_LIFETIME : PASSIVE_SUMMON_IDLE_LIFETIME;
+      const summon = { id: this.id("summon"), kind, sprite: kind === "ghoul" ? "goblin" : "skeleton", ownerIndex, x: pos.x, y: pos.y, hp: maxHp, maxHp, radius: .28, ttl: maxTtl, maxTtl, persistent, moving: false, facing: p.facing, cooldown: .5, attackTime: 0, deathTime: 0 };
       this.summons.push(summon); this.effect("poof", summon.x, summon.y, .8, .6, { color: "#8ac99b" }); return summon;
     }
-    _hurtSummon(summon, damage) {
-      if (summon.hp <= 0 || summon.iframes > 0) return;
+    _hurtSummon(summon, damage, ignoreIframes = false) {
+      if (summon.hp <= 0 || (summon.iframes > 0 && !ignoreIframes)) return;
       summon.hp = Math.max(0, summon.hp - damage); summon.iframes = .55;
       if (summon.hp <= 0) {
         summon.deathTime = .7;
@@ -1764,7 +1776,9 @@
         const owner = this.players[s.ownerIndex]; if (!owner) { s.hp = 0; continue; }
         s.cooldown = Math.max(0, s.cooldown - dt); s.attackTime = Math.max(0, s.attackTime - dt); s.iframes = Math.max(0, (s.iframes || 0) - dt);
         const target = this.enemies.filter(e => e.hp > 0 && dist(e, s) < 15).sort((a, b) => dist(a, s) - dist(b, s))[0];
-        if (s.ttl !== null) { s.ttl = target ? 10 : s.ttl - dt; if (s.ttl <= 0) { this._hurtSummon(s, s.hp); continue; } }
+        // Army minions age even in combat; passive minions only age without a target.
+        s.ttl = !s.persistent && target ? PASSIVE_SUMMON_IDLE_LIFETIME : Math.max(0, s.ttl - dt);
+        if (s.ttl <= 1e-9) { s.ttl = 0; this._hurtSummon(s, s.hp, true); continue; }
         const destination = target || owner, distance = dist(s, destination), attackRange = s.kind === "bone_archer" ? 9 : 1.25;
         s.facing = Math.atan2(destination.y - s.y, destination.x - s.x); s.moving = distance > (target ? attackRange : 2);
         if (s.moving) { const flow = this._lineOfSight(s, destination) ? { x: Math.cos(s.facing), y: Math.sin(s.facing) } : this._flowDirection(s, destination); if (flow) this._move(s, flow.x * dt * (s.kind === "ghoul" ? 4.4 : 3.3), flow.y * dt * (s.kind === "ghoul" ? 4.4 : 3.3)); }
@@ -1777,11 +1791,12 @@
           this.events.push({ type: "summonattack", kind: s.kind, x: s.x, y: s.y, ownerIndex: s.ownerIndex });
         }
         const attacker = this.enemies.find(e => e.hp > 0 && e.attack && e.attack.timer <= dt && dist(e, s) < 1.8);
-        if (attacker) this._hurtSummon(s, D.enemies[attacker.kind].damage * .65);
+        if (attacker) this._hurtSummon(s, D.enemies[attacker.kind].damage * (attacker.damageMultiplier || 1) * .65);
       }
       this.summons = this.summons.filter(s => s.hp > 0 || s.deathTime > 0);
     }
     _tick(dt, inputs) {
+      if (this.livingPlayers().length === 0) { this._finish(false); return; }
       this.deaths.forEach(death => { death.ttl -= dt; });
       this.deaths = this.deaths.filter(death => death.ttl > 0);
       if (this.cinematic) { this.cinematic.ttl -= dt; if (this.cinematic.ttl <= 0) this.cinematic = null; return; }
@@ -1812,6 +1827,8 @@
       this._tickAbilities(dt); this._magnetDrops(dt); this._tickPickups(dt);
       this._projectiles(dt);
       this._hazards(dt);
+      if (this.status !== "active") return;
+      this._tickRevives(dt);
       this.effects.forEach((e) => {
         e.ttl -= dt;
         if (Number.isInteger(e.followPlayer) && this.players[e.followPlayer]) {
@@ -2165,11 +2182,11 @@
     }
     _xpOne(amount) {
       const p = this.p;
-      p.xp += amount;
-      while (p.xp >= p.nextXp) {
+      p.xp = Math.min(999999, p.xp + amount);
+      while (p.xp >= p.nextXp && p.level < 100) {
         p.xp -= p.nextXp;
         p.level++;
-        p.nextXp = Math.round(p.nextXp * 1.36);
+        p.nextXp = Math.min(999999, Math.round(p.nextXp * 1.36));
         this._stats();
         if (p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + 26);
         this.effect("levelup", p.x, p.y, 3, 1, { followPlayer: p.playerIndex, color: "#f2d28e" });
@@ -2223,6 +2240,9 @@
       }
       if (p.hp <= 0) {
         p.downed = true;
+        p.reviveProgress = 0;
+        p.beingRevived = false;
+        p.revivedBy = null;
         p.dodgeTime = 0;
         p.chargeTime = 0;
         p.chargeDash = 0;
@@ -2231,7 +2251,7 @@
           this.notice(
             "Player " +
               (p.playerIndex + 1) +
-              " is down! Approach and interact to revive at a health cost.",
+              " is down! Stay beside them for 3 seconds to revive.",
           );
           this.events.push({ type: "downed", playerIndex: p.playerIndex });
         }
@@ -2525,7 +2545,7 @@
     }
     _executeEnemy(e, a) {
       const b = D.enemies[e.kind],
-        damage = b.damage * (this.story.choices.bargain === "cursed" ? 1.1 : 1) * (this.mode === "adventure" && this.campaign ? this.campaign.enemyDamageMultiplier : 1) * (e.raid ? 1.2 : 1),
+        damage = b.damage * (e.damageMultiplier || 1) * (this.story.choices.bargain === "cursed" ? 1.1 : 1) * (this.mode === "adventure" && this.campaign ? this.campaign.enemyDamageMultiplier : 1) * (e.raid ? 1.2 : 1),
         phase = e.phase;
       if (
         e.boss &&
@@ -2659,7 +2679,7 @@
             maxTime: delay,
             duration: duration || 0.22,
             damage:
-              damage * (this.story.choices.bargain === "cursed" ? 1.1 : 1),
+              damage * (e.damageMultiplier || 1) * (this.story.choices.bargain === "cursed" ? 1.1 : 1),
             tick: 0,
           },
           extra,
@@ -2810,10 +2830,14 @@
         const distance = dist(this.p, d), radius = d.kind === "coin" ? .75 : 2.25;
         if (distance > radius) continue;
         if (d.kind === "item") {
-          if (this.p.inventory.length >= 36) { this.p.coins += 12; this.notice("Pack full — salvaged " + d.item.name + " for 12 gold."); }
+          if (this.p.inventory.length >= 36 && this.arena && this.arena.version === 3) {
+            if (!d.packFullNotice) { d.packFullNotice = true; this.notice("Pack full — salvage or drop old gear to collect " + d.item.name + "."); }
+            continue;
+          }
+          if (this.p.inventory.length >= 36) { this.p.coins = Math.min(MAX_COINS, this.p.coins + 12); this.notice("Pack full — salvaged " + d.item.name + " for 12 gold."); }
           else { this.p.inventory.push(d.item); this.events.push({ type: "item", item: d.item, x: d.x, y: d.y, playerIndex: this.p.playerIndex }); this.notice(d.item.name + " added to your pack."); if (this.p.autoEquipOnPickup) this.equipBest(this.p.playerIndex); }
         }
-        if (d.kind === "coin") this.p.coins += d.amount;
+        if (d.kind === "coin") this.p.coins = Math.min(MAX_COINS, this.p.coins + d.amount);
         if (d.kind === "health") this.p.hp = Math.min(this.p.maxHp, this.p.hp + d.amount);
         if (d.kind === "potion") { if (this.p.potions >= this.p.maxPotions) continue; this.p.potions++; }
         this.pickups.push({ id: this.id("pickup"), kind: d.kind, item: d.item || null, sprite: d.item ? d.item.sprite : d.kind === "coin" ? "coin_anim_f0" : "flask_red", fromX: d.x, fromY: d.y, x: d.x, y: d.y, toPlayer: this.p.playerIndex, time: 0, duration: .45, progress: 0 });
@@ -2840,6 +2864,7 @@
     _clearRoom() {
       const r = this.room;
       if (
+        this.status !== "active" ||
         r.cleared ||
         !["combat", "miniboss", "boss"].includes(r.type) ||
         this.enemies.some((e) => e.hp > 0) ||
@@ -2986,38 +3011,48 @@
     interact(index = 0) {
       return this._withPlayer(index, () => this._interact());
     }
+    revive(index = 0, targetIndex) {
+      const helper = this.players[index];
+      if (this.status !== "active" || !helper || helper.hp <= 0) return false;
+      const ally = this.players.find(p => p !== helper && p.hp <= 0 &&
+        (targetIndex === undefined || p.playerIndex === targetIndex) && dist(p, helper) <= REVIVE_RANGE);
+      if (!ally) return false;
+      // Legacy interaction callers may request a rescue, but only simulation
+      // time spent beside the body can complete it.
+      ally.beingRevived = true;
+      return true;
+    }
+    _tickRevives(dt) {
+      const helpers = this.livingPlayers();
+      if (!helpers.length) { this._finish(false); return; }
+      for (const ally of this.players) {
+        if (ally.hp > 0) { ally.reviveProgress = 0; ally.beingRevived = false; continue; }
+        const helper = helpers.filter(p => p !== ally && dist(p, ally) <= REVIVE_RANGE)
+          .sort((a, b) => dist(a, ally) - dist(b, ally) || a.playerIndex - b.playerIndex)[0];
+        ally.downed = true;
+        ally.beingRevived = !!helper;
+        ally.reviveProgress = helper ? Math.min(REVIVE_SECONDS, (ally.reviveProgress || 0) + dt) : 0;
+        if (!helper || ally.reviveProgress + 1e-9 < REVIVE_SECONDS) continue;
+        ally.hp = Math.max(1, Math.round(ally.maxHp * .35));
+        ally.downed = false;
+        ally.reviveProgress = 0;
+        ally.beingRevived = false;
+        ally.revivedBy = helper.playerIndex;
+        ally.iframes = 2;
+        ally.stamina = Math.min(ally.maxStamina, Math.max(ally.stamina, 35));
+        this.effect("heal", ally.x, ally.y, 2, .9, { followPlayer: ally.playerIndex, color: "#8ad596" });
+        this.events.push({ type: "revive", playerIndex: ally.playerIndex, rescuerIndex: helper.playerIndex });
+        this.notice("Player " + (ally.playerIndex + 1) + " returns to the fight.");
+      }
+    }
     _interact() {
       if (this.status !== "active" || this.p.hp <= 0) return false;
       const r = this.room,
         p = this.p;
       const ally = this.players.find(
-        (other) => other !== p && other.hp <= 0 && dist(other, p) < 2.5,
+        (other) => other !== p && other.hp <= 0 && dist(other, p) <= REVIVE_RANGE,
       );
-      if (ally) {
-        const cost = Math.round(p.maxHp * 0.3);
-        if (p.hp <= cost) {
-          this.notice("Reviving costs " + cost + " health. Heal first.");
-          return false;
-        }
-        p.hp -= cost;
-        ally.hp = Math.round(ally.maxHp * 0.35);
-        ally.downed = false;
-        ally.iframes = 2;
-        ally.stamina = Math.max(ally.stamina, 35);
-        this.effect("heal", ally.x, ally.y, 2, 0.9, {
-          followPlayer: ally.playerIndex,
-          color: "#8ad596",
-        });
-        this.events.push({ type: "revive", playerIndex: ally.playerIndex });
-        this.notice(
-          "Player " +
-            (ally.playerIndex + 1) +
-            " returns to the fight. " +
-            cost +
-            " health given.",
-        );
-        return true;
-      }
+      if (ally) return this.revive(p.playerIndex, ally.playerIndex);
       const candidates = r.fixtures
         .filter(
           (f) =>
@@ -3275,11 +3310,23 @@
       this.story.seen.push(id);
       return true;
     }
+    _planArenaCycle() {
+      const a = this.arena, count = this.rand(3, 5), pool = D.floors.map(f => f.miniboss), order = [];
+      for (let i = 0; i < count; i++) order.push(this.pick(pool.filter(kind => kind !== order[i - 1])));
+      const raids = Object.keys(D.raids).filter(id => id !== a.raidId);
+      a.raidId = this.pick(raids.length ? raids : Object.keys(D.raids));
+      order.push(D.raids[a.raidId].kind);
+      a.order = order;
+      a.limit = order.length;
+      a.round = 1;
+      a.cycleStartWave = a.wave;
+    }
     _startArenaWave() {
       const a = this.arena;
       a.waiting = false;
-      a.bossKind = a.order[a.wave - 1];
-      if (a.version === 2) a.stage = a.wave === a.limit ? "raid" : "miniboss";
+      if (a.version === 3) a.round = a.wave - a.cycleStartWave + 1;
+      a.bossKind = a.order[(a.version === 3 ? a.round : a.wave) - 1];
+      if (a.version >= 2) a.stage = (a.version === 3 ? a.round : a.wave) === a.limit ? "raid" : "miniboss";
       a.modifier = this.pick(Object.keys(D.arenaModifiers));
       this.floorIndex = D.floors.findIndex((f) => f.boss === a.bossKind || f.miniboss === a.bossKind);
       this.room = null;
@@ -3289,17 +3336,13 @@
       this.seals = { puzzle: true, miniboss: true };
       const r = this.rooms.find((r) => r.id === "boss");
       r.exits = [];
-      r.name = a.version === 2 && a.stage === "raid" ? D.raids[a.raidId].name : D.enemies[a.bossKind].name;
-      if (a.version === 2 && a.stage === "miniboss") { r.terrain = []; r.fixtures = r.fixtures.filter(f => f.kind !== "arenaWard"); r.variant = (a.wave + this.graphVariant) % 5; }
+      r.name = a.version >= 2 && a.stage === "raid" ? D.raids[a.raidId].name : D.enemies[a.bossKind].name;
+      if (a.version >= 2 && a.stage === "miniboss") { r.terrain = []; r.fixtures = r.fixtures.filter(f => f.kind !== "arenaWard"); r.variant = (a.wave + this.graphVariant) % 5; }
       r.fractures = [];
       this._enter("boss");
-      r.hint =
-        "Arena " +
-        a.wave +
-        "/" +
-        a.limit +
-        " · " +
-        D.arenaModifiers[a.modifier].name;
+      r.hint = (a.version === 3 ? "Endless arena · Cycle " + a.cycle + " · Encounter " + a.wave +
+        " · " + (a.stage === "raid" ? "Giant raid" : "Miniboss " + a.round + "/" + (a.limit - 1)) :
+        "Arena " + a.wave + "/" + a.limit) + " · " + D.arenaModifiers[a.modifier].name;
       this.notice(
         r.hint +
           ". " +
@@ -3309,39 +3352,53 @@
       this.events.push({
         type: "arena",
         wave: a.wave,
+        cycle: a.cycle, round: a.round, stage: a.stage,
         modifier: a.modifier,
         bossKind: a.bossKind,
       });
     }
     _arenaCleared() {
       const a = this.arena;
-      if (a.waiting) return;
+      if (this.status !== "active" || !this.livingPlayers().length || a.waiting ||
+        (a.version === 3 && a.rewardedWave >= a.wave)) return;
       a.defeated.push(a.bossKind);
+      if (a.version === 3) a.defeated = a.defeated.slice(-64);
       a.waiting = true;
       this.projectiles = [];
       this.hazards = [];
+      let embers = 0;
+      if (a.version === 3) {
+        a.clearedWaves = a.wave;
+        a.rewardedWave = a.wave;
+        embers = Math.min(1000000000 - this.profile.embers, 12 + Math.min(a.wave, 1000) * 3 + (a.stage === "raid" ? 35 : 0));
+        this.profile.embers += embers;
+        a.bankedEmbers = Math.min(1000000000, a.bankedEmbers + embers);
+        this.profile.stats.bestFloor = Math.min(9999999, Math.max(this.profile.stats.bestFloor, a.wave));
+      }
       for (const p of this.players) {
-        p.coins += 25 + a.wave * 10;
+        p.coins = Math.min(MAX_COINS, p.coins + 25 + Math.min(a.wave, 1000) * 10);
         if (p.hp > 0) {
           p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.2));
           p.potions = Math.min(p.maxPotions, p.potions + 1);
         }
+        const item = this.rollItem(a.stage === "raid" ? .7 : .45);
         if (p.inventory.length < 36) {
-          const item = this.rollItem(0.45);
           p.inventory.push(item);
           if (p.autoEquipOnPickup) this.equipBest(p.playerIndex);
           this.events.push({ type: "item", item, playerIndex: p.playerIndex });
-        }
+        } else this.drops.push({ id: this.id("drop"), kind: "item", x: p.x, y: p.y, item });
       }
       this.events.push({
         type: "arenaclear",
         wave: a.wave,
-        next: a.wave < a.limit,
+        cycle: a.cycle, stage: a.stage, embers, bankedEmbers: a.bankedEmbers || 0,
+        checkpoint: true, next: a.version === 3 || a.wave < a.limit,
       });
-      if (a.wave >= a.limit) this._finish(true);
+      if (a.version !== 3 && a.wave >= a.limit) this._finish(true);
       else
         this.notice(
-          "Arena round cleared! Equip your reward, heal, or revive your ally before the next challenge.",
+          (a.version === 3 ? "Encounter cleared! " + embers + " embers banked. " : "Arena round cleared! ") +
+          "Equip your reward, heal, or stand beside a fallen ally before the next challenge.",
         );
     }
     nextArenaBoss() {
@@ -3349,10 +3406,14 @@
         this.mode !== "arena" ||
         this.status !== "active" ||
         !this.arena.waiting ||
-        this.arena.wave >= this.arena.limit
+        (this.arena.version !== 3 && this.arena.wave >= this.arena.limit)
       )
         return false;
       this.arena.wave++;
+      if (this.arena.version === 3 && this.arena.round === this.arena.limit) {
+        this.arena.cycle++;
+        this._planArenaCycle();
+      }
       this._startArenaWave();
       return true;
     }
@@ -3380,31 +3441,33 @@
     }
     _finish(won) {
       if (this._settled) return;
+      const endless = this.arena && this.arena.version === 3;
+      if (endless && (won || this.livingPlayers().length)) return;
       this._settled = true;
       this.status = won ? "won" : "dead";
       const depth =
         this.mode === "arena" ? this.arena.wave : this.chapterIndex + 1;
-      const earned = Math.round(
+      const earned = endless ? 0 : Math.round(
         8 + this.kills * 1.4 + (depth - 1) * 16 + (won ? 65 : 0),
       );
-      this.profile.embers += earned;
-      this.profile.stats.runs++;
-      this.profile.stats.kills += this.kills;
-      this.profile.stats.bestFloor = Math.max(
+      this.profile.embers = Math.min(1000000000, this.profile.embers + earned);
+      this.profile.stats.runs = Math.min(9999999, this.profile.stats.runs + 1);
+      this.profile.stats.kills = Math.min(9999999, this.profile.stats.kills + this.kills);
+      this.profile.stats.bestFloor = Math.min(9999999, Math.max(
         this.profile.stats.bestFloor,
         depth,
-      );
+      ));
       if (won) { this.profile.stats.wins++; if (Campaigns && this.mode === "adventure") this.profile = Campaigns.complete(this.profile, this.campaignId); }
       this.result = {
         won,
-        embers: earned,
+        embers: endless ? this.arena.bankedEmbers : earned,
         kills: this.kills,
         floor: depth,
         time: Math.floor(this.elapsed),
         classId: this.classId,
         mode: this.mode,
         coop: this.coop,
-        waves: this.arena ? this.arena.defeated.length : 0,
+        waves: this.arena ? this.arena.clearedWaves ?? this.arena.defeated.length : 0,
       };
       this.events.push(Object.assign({ type: "result" }, this.result));
     }
@@ -3471,9 +3534,9 @@
           Number.isFinite(n) && n >= low && n <= high;
         if (
           !num(data.rng, 0, 4294967295) ||
-          !num(data.uid, 1, 10000000) ||
-          !num(data.elapsed, 0, 10000000) ||
-          !num(data.kills, 0, 1000000) ||
+          !num(data.uid, 1, Number.MAX_SAFE_INTEGER) ||
+          !num(data.elapsed, 0, 1000000000000) ||
+          !num(data.kills, 0, Number.MAX_SAFE_INTEGER) ||
           !data.seals ||
           typeof data.seals.puzzle !== "boolean" ||
           typeof data.seals.miniboss !== "boolean"
@@ -3534,8 +3597,9 @@
                 !D.enemies[e.kind] ||
                 !num(e.x, 0, r.w) ||
                 !num(e.y, 0, r.h) ||
-                !num(e.hp, 0, 100000) ||
-                !num(e.maxHp, 1, 100000),
+                !num(e.hp, 0, MAX_ENEMY_HP) ||
+                !num(e.maxHp, 1, MAX_ENEMY_HP) || e.hp > e.maxHp ||
+                (e.damageMultiplier !== undefined && !num(e.damageMultiplier, 1, 8)),
             )
           )
             return null;
@@ -3573,6 +3637,8 @@
             !Number.isInteger(p.potions) ||
             !num(p.x, 0, 50) ||
             !num(p.y, 0, 35) ||
+            (p.reviveProgress !== undefined && !num(p.reviveProgress, 0, REVIVE_SECONDS)) ||
+            (p.beingRevived !== undefined && typeof p.beingRevived !== "boolean") ||
             !Array.isArray(p.inventory) ||
             p.inventory.length < 1 ||
             p.inventory.length > 36 ||
@@ -3596,9 +3662,9 @@
                 ? D.charms
                 : {})[item.baseId] &&
           D.rarities[item.rarity] &&
-          num(item.level, 1, 6) &&
+          Number.isInteger(item.level) && num(item.level, 1, MAX_GEAR_LEVEL) &&
           typeof item.id === "string" &&
-          num(item.multiplier, 0.5, 7);
+          num(item.multiplier, 0.5, MAX_ITEM_MULTIPLIER);
         if (
           savedPlayers.some(
             (p) =>
@@ -3642,10 +3708,24 @@
           return null;
         if (data.mode === "arena") {
           const a = data.arena;
-          if (!a || !Number.isInteger(a.wave) || !Number.isInteger(a.limit) || !num(a.wave, 1, a.limit) || typeof a.waiting !== "boolean" || !Array.isArray(a.defeated) || a.defeated.length > a.wave || !Array.isArray(a.order) || a.order.length !== a.limit || a.bossKind !== a.order[a.wave - 1] || !D.arenaModifiers[a.modifier]) return null;
-          if (a.version === 2) {
+          if (!a || !Number.isSafeInteger(a.wave) || !Number.isInteger(a.limit) || !num(a.wave, 1, Number.MAX_SAFE_INTEGER) || typeof a.waiting !== "boolean" || !Array.isArray(a.defeated) || a.defeated.length > a.wave || !Array.isArray(a.order) || a.order.length !== a.limit || !D.arenaModifiers[a.modifier]) return null;
+          if (a.version === 3) {
+            const cleared = a.wave - (a.waiting ? 0 : 1);
+            if (!Number.isSafeInteger(a.cycle) || !num(a.cycle, 1, a.wave) ||
+              !Number.isSafeInteger(a.cycleStartWave) || !num(a.cycleStartWave, 1, a.wave) ||
+              a.cycleStartWave < (a.cycle - 1) * 4 + 1 || a.cycleStartWave > (a.cycle - 1) * 6 + 1 ||
+              !Number.isInteger(a.round) || !num(a.round, 1, a.limit) || a.wave !== a.cycleStartWave + a.round - 1 ||
+              !num(a.limit, 4, 6) || !D.raids[a.raidId] || a.bossKind !== a.order[a.round - 1] ||
+              a.order[a.limit - 1] !== D.raids[a.raidId].kind || a.stage !== (a.round === a.limit ? "raid" : "miniboss") ||
+              a.order.slice(0, -1).some(kind => !D.floors.some(f => f.miniboss === kind)) ||
+              a.clearedWaves !== cleared || a.rewardedWave !== cleared ||
+              a.defeated.length !== Math.min(64, cleared) || a.defeated.some(kind => !D.enemies[kind]) ||
+              !num(a.bankedEmbers, 0, 1000000000) || !Number.isInteger(a.bankedEmbers) ||
+              (a.waiting && !data.rooms.find(r => r.id === data.roomId).cleared) || data.status === "won") return null;
+          } else if (a.version === 2) {
+            if (!num(a.wave, 1, a.limit) || a.bossKind !== a.order[a.wave - 1]) return null;
             if (!num(a.limit, 4, 6) || !D.raids[a.raidId] || a.order[a.limit - 1] !== D.raids[a.raidId].kind || a.stage !== (a.wave === a.limit ? "raid" : "miniboss") || a.order.slice(0, -1).some(kind => !D.floors.some(f => f.miniboss === kind))) return null;
-          } else if (a.limit !== 3 || new Set(a.order).size !== 3 || a.order.some(kind => !D.floors.some(f => f.boss === kind))) return null;
+          } else if ((a.version !== undefined && a.version !== 1) || !num(a.wave, 1, a.limit) || a.bossKind !== a.order[a.wave - 1] || a.limit !== 3 || new Set(a.order).size !== 3 || a.order.some(kind => !D.floors.some(f => f.boss === kind))) return null;
         }
         for (const r of data.rooms) {
           if (r.pendingSpawns !== undefined && (!Array.isArray(r.pendingSpawns) || r.pendingSpawns.length > 60 || r.pendingSpawns.some(spawn => !spawn || !D.enemies[spawn.kind] || !num(spawn.x, 0, r.w) || !num(spawn.y, 0, r.h) || !num(spawn.delay, 0, 10000000)))) return null;
@@ -3656,7 +3736,8 @@
         g.campaign = Campaigns ? Campaigns.get(g.campaignId) : null;
         g.chapterIndex = Number.isInteger(data.chapterIndex) && num(data.chapterIndex, 0, 2) ? data.chapterIndex : data.floorIndex;
         g.partnerMode = data.partnerMode === "ai" ? "ai" : "human";
-        g.expedition =
+        g.expedition = g.mode === "arena" ? { id: "arena", name: "The Crucible", description:
+          "An endless gauntlet: defeat three to five minibosses, then a colossal raid. Each cycle grows stronger and yields better equipment." } :
           data.expedition && D.expeditions[data.expedition.id]
             ? copy(D.expeditions[data.expedition.id])
             : {
@@ -3671,6 +3752,14 @@
         g.partnerMode = g.party[1] && g.party[1].controller === "ai" ? "ai" : "human";
         g.p = g.players[0];
         g.arena = data.arena || null;
+        // Continuing an unfinished raid gauntlet adopts the endless rules while
+        // retaining the saved encounter, rolled sequence, and exact enemy HP.
+        if (g.arena && g.arena.version === 2 && (data.status === undefined || data.status === "active")) {
+          const a = g.arena, cleared = a.wave - (a.waiting ? 0 : 1);
+          if (a.defeated.length !== cleared) return null;
+          Object.assign(a, { version: 3, cycle: 1, round: a.wave, cycleStartWave: 1,
+            clearedWaves: cleared, rewardedWave: cleared, bankedEmbers: 0 });
+        }
         g.story = { choices: {}, seen: [] };
         if (
           data.story &&
@@ -3693,6 +3782,9 @@
         g.players.forEach((p, i) => {
           p.playerIndex = i;
           p.downed = p.hp <= 0;
+          p.reviveProgress = 0;
+          p.beingRevived = false;
+          p.revivedBy = null;
         });
         [
           "rng",
@@ -3718,13 +3810,19 @@
         g.projectiles = [];
         g.hazards = [];
         g.effects = []; g.abilities = []; g.pickups = []; g.deaths = []; g.cinematic = null; g.encounter = null;
-        g.summons = Array.isArray(data.summons) ? data.summons.filter(s => s && ["skeleton", "ghoul", "bone_archer"].includes(s.kind) && Number.isInteger(s.ownerIndex) && g.players[s.ownerIndex] && num(s.x, 0, g.room.w) && num(s.y, 0, g.room.h) && num(s.hp, 0, 100) && num(s.maxHp, 1, 100)).slice(0, 60).map(s => ({ ...s, ttl: s.persistent ? null : clamp(finite(s.ttl, 10), 0, 10), cooldown: .5, attackTime: 0, deathTime: 0 })) : [];
+        g.summons = Array.isArray(data.summons) ? data.summons.filter(s => s && ["skeleton", "ghoul", "bone_archer"].includes(s.kind) && Number.isInteger(s.ownerIndex) && g.players[s.ownerIndex] && num(s.x, 0, g.room.w) && num(s.y, 0, g.room.h) && num(s.hp, 0, 100) && num(s.maxHp, 1, 100)).slice(0, 60).map(s => {
+          const persistent = !!s.persistent, maxTtl = persistent ? ARMY_LIFETIME : PASSIVE_SUMMON_IDLE_LIFETIME;
+          // Older Army saves used null for an unlimited lifetime.
+          const ttl = clamp(s.ttl == null ? maxTtl : finite(s.ttl, maxTtl), 0, maxTtl);
+          return { ...s, persistent, ttl, maxTtl, cooldown: .5, attackTime: 0, deathTime: clamp(finite(s.deathTime, 0), 0, .7) };
+        }) : [];
         g.rooms.forEach(r => { r.pendingSpawns = r.pendingSpawns || []; r.encounterClock = clamp(finite(r.encounterClock, 0), 0, 10000000); r.fractures = []; });
         g.events = [];
         // Cancel telegraphs whose associated transient hazards were not saved.
         g.enemies.forEach((e) => {
           e.attack = null;
           e.cooldown = Math.max(0.75, e.cooldown || 0);
+          e.damageMultiplier = clamp(finite(e.damageMultiplier, 1), 1, 8);
         });
         g.players.forEach((p, i) =>
           g._withPlayer(i, () => {

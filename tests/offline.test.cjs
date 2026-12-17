@@ -168,3 +168,18 @@ test("the embedded sprite sheet is the committed local PNG and has imported-asse
   assert.match(provenance, /CC0|Creative Commons Zero/);
   assert.match(provenance, /https:\/\//);
 });
+
+test("the compact online Necromancer is licensed, pinned and packed at its original native pixels", async () => {
+  const dir = path.join(pub, "pixel-assets", "necromancer"), manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"))),
+    source = fs.readFileSync(path.join(dir, "kenney-reaper.png")), atlas = JSON.parse(fs.readFileSync(path.join(pub, "pixel-assets", "atlas.json"))),
+    sharp = require("sharp");
+  assert.equal(manifest.creator, "Kenney"); assert.equal(manifest.license, "CC0-1.0");
+  assert.match(fs.readFileSync(path.join(dir, "source-license.txt"), "utf8"), /CC0|Creative Commons Zero/);
+  assert.equal(createHash("sha256").update(source).digest("hex"), manifest.frames[0].sha256);
+  assert.match(manifest.frames[0].source, /fe4029e0d23eadf16e748f88193d19363f344ac4/);
+  const [left, top, width, height] = atlas.sprites.kenney_necro;
+  assert.equal(width, 16); assert.equal(height, 16);
+  const packed = await sharp(path.join(pub, "pixel-assets", "atlas.png")).extract({ left, top, width, height }).ensureAlpha().raw().toBuffer(),
+    native = await sharp(source).ensureAlpha().raw().toBuffer();
+  assert.deepEqual(packed, native);
+});

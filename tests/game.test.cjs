@@ -1109,7 +1109,7 @@ test("death rewards settle once and permanent upgrades are sanitized, capped and
   assert.equal(g.profile.embers, paid);
   assert.equal(g.profile.stats.runs, 1);
   const p = C.profile({
-    embers: 10000000,
+    embers: 10000000000,
     selectedClass: "invalid",
     upgrades: { vitality: 99, force: -2 },
     stats: { kills: -5 },
@@ -1117,7 +1117,7 @@ test("death rewards settle once and permanent upgrades are sanitized, capped and
   assert.equal(p.upgrades.vitality, D.upgrades.vitality.max);
   assert.equal(p.upgrades.force, 0);
   assert.equal(p.stats.kills, 0);
-  assert.equal(p.embers, 999999);
+  assert.equal(p.embers, 1000000000);
   assert.equal(p.selectedClass, "knight");
   assert.equal(C.purchaseUpgrade(p, "vitality"), null);
   assert.equal(C.purchaseUpgrade(p, "invalid"), null);
@@ -1296,7 +1296,7 @@ test("enemy targeting and enemy projectiles reach the nearest living partner", (
   );
 });
 
-test("a downed partner cannot act, can be revived nearby for health, and total defeat pays once", () => {
+test("a downed partner cannot act and revives after three seconds beside a living ally without costing health", () => {
   const g = arena(
       new C.Game(C.profile(), "knight", 41, { coop: true, class2: "rogue" }),
     ),
@@ -1317,13 +1317,24 @@ test("a downed partner cannot act, can be revived nearby for health, and total d
   assert.equal(g.usePotion(1), false);
   assert.equal(b.potions, potions);
   a.x = 25;
-  assert.equal(g.interact(0), false, "revive requires proximity");
+  for (let frame = 0; frame < 240; frame++) g.advance(1 / 60, {}, {});
+  assert.equal(b.downed, true, "a distant ally cannot revive the body");
   a.x = 12;
+  a.hp = 1;
   const hp = a.hp;
-  assert.equal(g.interact(0), true);
+  g.interact(0);
+  assert.equal(b.downed, true, "interact does not instantly revive");
+  for (let frame = 0; frame < 120; frame++) g.advance(1 / 60, {}, {});
+  assert.equal(b.downed, true, "standing nearby for two seconds is insufficient");
+  a.x = 25;
+  g.advance(1 / 60, {}, {});
+  a.x = 12;
+  for (let frame = 0; frame < 120; frame++) g.advance(1 / 60, {}, {});
+  assert.equal(b.downed, true, "leaving the circle resets progress");
+  for (let frame = 0; frame < 65; frame++) g.advance(1 / 60, {}, {});
   assert.equal(b.downed, false);
   assert.ok(Math.abs(b.hp - b.maxHp * 0.35) <= 1);
-  assert.ok(Math.abs(hp - a.hp - a.maxHp * 0.3) <= 1);
+  assert.equal(a.hp, hp, "even a one-health survivor can complete a free revive");
   const paid = a.hp;
   assert.equal(g.interact(0), false);
   assert.equal(a.hp, paid);
@@ -1374,12 +1385,27 @@ test("cooperative saves preserve both classes, separate gear and a downed partne
   assert.ok(!invalid || invalid.players[1].hp >= 0);
 });
 
-test("the boss arena draws a seeded finite sequence, gates rounds and settles its reward once", () => {
-  const make = () => new C.Game(C.profile(), "knight", 820, { mode: "arena" }),
+test("a released active v2 arena continues its current opponents and gear before entering endless cycles", () => {
+  const released = () => {
+    const raw = require("./finite-arena-v2.cjs")();
+    raw.rooms.find((room) => room.id === raw.roomId).enemies.find((enemy) => enemy.hp > 0).hp -= 20;
+    raw.players[0].hp = 42;
+    raw.players[0].coins = 97;
+    return raw;
+  };
+  const make = () => C.Game.restore(released()),
     a = make(),
     b = make(),
     seen = [];
+  const original = released();
   assert.equal(a.mode, "arena");
+  assert.equal(a.arena.version, 3);
+  assert.equal(a.arena.wave, original.arena.wave);
+  assert.deepEqual(a.arena.order, original.arena.order);
+  assert.equal(a.arena.bossKind, original.arena.bossKind);
+  assert.deepEqual(a.p.inventory, original.players[0].inventory);
+  assert.equal(a.p.hp, 42); assert.equal(a.p.coins, 97);
+  assert.equal(a.enemies.find((enemy) => enemy.hp > 0).hp, original.rooms.find((room) => room.id === original.roomId).enemies.find((enemy) => enemy.hp > 0).hp);
   const variants = new Set(
     Array.from({ length: 8 }, (_, seed) => {
       const game = new C.Game(C.profile(), "knight", seed + 1, {
@@ -1410,7 +1436,7 @@ test("the boss arena draws a seeded finite sequence, gates rounds and settles it
     assert.equal(a.nextArenaBoss(), false);
     defeat(a);
     defeat(b);
-    if (wave < limit - 1) {
+    {
       assert.equal(a.status, "active");
       assert.equal(a.arena.waiting, true);
       const restored = C.Game.restore(a.save());
@@ -1428,15 +1454,13 @@ test("the boss arena draws a seeded finite sequence, gates rounds and settles it
     }
   }
   assert.ok(new Set(seen).size >= 3);
-  assert.equal(a.status, "won");
-  assert.equal(a.profile.stats.wins, 1);
-  assert.equal(a.profile.stats.runs, 1);
-  assert.equal(a.result.floor, limit);
+  assert.equal(a.status, "active");
+  assert.equal(a.profile.stats.wins, 0);
+  assert.equal(a.profile.stats.runs, 0);
+  assert.equal(a.arena.cycle, 2);
+  assert.equal(a.arena.round, 1);
+  assert.equal(a.arena.wave, limit + 1);
   assert.equal(a.profile.stats.bestFloor, limit);
-  const paid = JSON.stringify(a.profile);
-  a.nextArenaBoss();
-  a._finish(true);
-  assert.equal(JSON.stringify(a.profile), paid);
 });
 
 test("arena round transitions keep a downed ally down and restore an active boss without respawning it", () => {
@@ -1651,7 +1675,7 @@ test("all camp games start and draw without a DOM, with independent bounded move
   const view = miniView(),
     g = new Minigames(view);
   assert.deepEqual(
-    g.games.map((game) => game.id),
+    g.games.slice(0, 3).map((game) => game.id),
     ["ember-dodge", "crystal-relay", "rune-echo"],
   );
   for (const game of g.games) {
@@ -1740,7 +1764,7 @@ test("Ember Dodge warns before damage, respects dodge immunity and finishes once
   assert.equal(lost.status, "lost");
 });
 
-test("Crystal Relay caps carrying, banks only at camp, drops recoverable crystals and respawns a fallen runner", () => {
+test("Crystal Relay caps carrying, banks only at camp, drops recoverable crystals and requires a nearby ally to revive a runner", () => {
   const g = new Minigames(miniView()).start("crystal-relay", true),
     [a, b] = g.players;
   g.crystals = Array.from({ length: 4 }, () => ({
@@ -1778,10 +1802,16 @@ test("Crystal Relay caps carrying, banks only at camp, drops recoverable crystal
     g.hurt(b, true);
   }
   assert.equal(b.hp, 0);
+  Object.assign(a, { x: g.bounds.right, y: g.bounds.bottom });
+  miniStep(g, 3.2);
+  assert.equal(b.hp, 0, "a fallen runner does not respawn alone");
+  Object.assign(a, { x: b.x + 20, y: b.y });
   miniStep(g, 2.1);
+  assert.equal(b.hp, 0, "reviving takes three continuous seconds");
+  miniStep(g, 1);
   assert.equal(g.status, "active");
-  assert.equal(b.hp, 3);
-  assert.ok(Math.hypot(b.x - g.camp.x, b.y - g.camp.y) < 30);
+  assert.ok(b.hp > 0);
+  assert.ok(Math.hypot(b.x - a.x, b.y - a.y) < 40);
 });
 
 test("Crystal Relay wins at the solo or cooperative delivery quota and loses if time expires", () => {

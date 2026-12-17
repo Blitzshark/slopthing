@@ -69,25 +69,28 @@ test("the AI uses only its own potion and gear while preserving the human's play
   assert.equal(g.save().partnerMode, "ai");
 });
 
-test("AI revives use the normal health cost and fail when the partner cannot afford it", () => {
+test("AI companions stand beside fallen allies to complete free revives even at low health", () => {
   const g = create(),
     [human, bot] = g.players;
   Object.assign(human, { hp: 0, downed: true, x: 12, y: 15 });
   Object.assign(bot, { x: 13, y: 15, potions: 0 });
   const hp = bot.hp,
     ai = new Companion(g, 1);
-  ai.step(0.2);
+  run(g, ai, 2);
+  assert.equal(human.downed, true);
+  run(g, ai, 1.2);
   assert.equal(human.downed, false);
   assert.equal(human.hp, Math.round(human.maxHp * 0.35));
-  assert.equal(bot.hp, hp - Math.round(bot.maxHp * 0.3));
+  assert.equal(bot.hp, hp);
   assert.equal(ai.rescues, 1);
   assert.equal(g.status, "active");
   Object.assign(human, { hp: 0, downed: true });
-  bot.hp = 20;
+  bot.hp = 1;
   const weak = new Companion(g, 1);
-  weak.step(0.2);
-  assert.equal(human.hp, 0);
-  assert.equal(bot.hp, 20);
+  run(g, weak, 3.2);
+  assert.equal(human.downed, false);
+  assert.equal(human.hp, Math.round(human.maxHp * 0.35));
+  assert.equal(bot.hp, 1);
   bot.hp = 0;
   bot.downed = true;
   const input = weak.step(0.2);

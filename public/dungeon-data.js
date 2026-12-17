@@ -702,8 +702,8 @@
     passive: "Bloodbound Legion", passiveDescription: "Every weapon steals 3% life. Every fifth personal kill raises a weak undead that fades after 10 seconds without a target.",
     description: "A mythical summoner in black and green with a skull mask. Homing skulls and a loyal undead army overwhelm the vault.",
   };
-  weapons.skull_staff = { id: "skull_staff", name: "Skullcaller", sprite: "weapon_green_magic_staff", type: "ranged", damage: 10, cooldown: .6, range: 18, projectile: "skull", speed: 8, homing: true, color: "#8ceca6", description: "Slow, low damage skulls follow living targets. Its Q raises a varied army that remains until slain." };
-  weaponAbilities.skull_staff = { id: "skull_staff", weaponId: "skull_staff", name: "Army of the Undead", kind: "army_undead", cooldown: 24, count: 8, description: "Raise eight skeletons, ghouls and bone archers. They fight until killed, with distinct strikes and death bursts." };
+  weapons.skull_staff = { id: "skull_staff", name: "Skullcaller", sprite: "weapon_green_magic_staff", type: "ranged", damage: 10, cooldown: .6, range: 18, projectile: "skull", speed: 8, homing: true, color: "#8ceca6", description: "Slow, low damage skulls follow living targets. Its Q raises a varied army for 40 seconds." };
+  weaponAbilities.skull_staff = { id: "skull_staff", weaponId: "skull_staff", name: "Army of the Undead", kind: "army_undead", cooldown: 24, count: 8, description: "Raise eight skeletons, ghouls and bone archers for 40 seconds, with distinct strikes and death bursts." };
   weapons.skull_staff.ability = weaponAbilities.skull_staff; weapons.skull_staff.abilityId = "skull_staff";
   Object.assign(weapons.greatsword, { name: "Broadsword", rarity: "rare", damage: 37, cooldown: .9, arc: 2.9, description: "A rare, slow broadsword with a wide, weighty cleave. Carries no weapon ability." });
   delete weapons.greatsword.ability; delete weapons.greatsword.abilityId;

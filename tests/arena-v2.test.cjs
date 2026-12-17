@@ -10,14 +10,17 @@ function clearStage(g) {
 }
 function raid(id) {
   const g = new C.Game(C.profile(), "knight", 8, { mode: "arena" });
-  g.arena.wave = g.arena.limit; g.arena.raidId = id; g.arena.order[g.arena.limit - 1] = D.raids[id].kind; g._startArenaWave(); return g;
+  g.arena.wave = g.arena.round = g.arena.limit;
+  g.arena.clearedWaves = g.arena.rewardedWave = g.arena.wave - 1;
+  g.arena.defeated = g.arena.order.slice(0, -1);
+  g.arena.raidId = id; g.arena.order[g.arena.limit - 1] = D.raids[id].kind; g._startArenaWave(); return g;
 }
 
-test("new arenas contain three to five seeded miniboss rounds followed by one giant raid", () => {
+test("new endless arenas contain three to five seeded miniboss rounds followed by one giant raid per cycle", () => {
   const counts = new Set(), orders = new Set();
   for (let seed = 1; seed <= 12; seed++) {
     const g = new C.Game(C.profile(), "knight", seed, { mode: "arena" }), same = new C.Game(C.profile(), "knight", seed, { mode: "arena" });
-    assert.equal(g.arena.version, 2); assert.ok(g.arena.limit >= 4 && g.arena.limit <= 6); counts.add(g.arena.limit);
+    assert.equal(g.arena.version, 3); assert.equal(g.arena.cycle, 1); assert.equal(g.arena.round, 1); assert.ok(g.arena.limit >= 4 && g.arena.limit <= 6); counts.add(g.arena.limit);
     assert.deepEqual(g.arena, same.arena); assert.equal(g.arena.order.length, g.arena.limit);
     assert.ok(g.arena.order.slice(0, -1).every((kind) => D.enemies[kind].style === "miniboss"));
     assert.equal(g.arena.order.at(-1), D.raids[g.arena.raidId].kind);

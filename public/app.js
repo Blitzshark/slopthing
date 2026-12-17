@@ -64,6 +64,8 @@ document.addEventListener("DOMContentLoaded", function () {
     selectedCampaign = stored.selectedCampaign || "heartfire",
     shopTab = "class",
     shopPlayer = 0,
+    codeMessage = "",
+    codeSuccess = false,
     doorTransition = null,
     qteState = null,
     runningMode = "campaign",
@@ -317,13 +319,27 @@ document.addEventListener("DOMContentLoaded", function () {
   function renderShops() {
     shopPlayer = Math.min(shopPlayer, partyConfig.length - 1);
     $("camp-shop-target").innerHTML = partyConfig.map((p, i) => '<button data-shop-player="' + i + '" class="' + (i === shopPlayer ? 'selected' : '') + '">' + (i === 0 ? 'P1' : p.controller === 'ai' ? 'Ally ' + i : 'P2') + '</button>').join('');
-    $("camp-shop-tabs").innerHTML = [['class','Classes'],['race','Races'],['power','Powers']].map(([id,name]) => '<button data-shop-tab="' + id + '" class="' + (shopTab === id ? 'selected' : '') + '">' + name + '</button>').join('');
-    const set = shopTab === 'class' ? Progression.classes : shopTab === 'race' ? Progression.races : Progression.powers;
+    $("camp-shop-tabs").innerHTML = [['class','Classes'],['race','Races'],['codes','Codes']].map(([id,name]) => '<button data-shop-tab="' + id + '" class="' + (shopTab === id ? 'selected' : '') + '">' + name + '</button>').join('');
+    $("camp-shop-target").hidden = shopTab === "codes";
+    if (shopTab === "codes") {
+      $("meta-upgrades").innerHTML = '<form class="code-form" data-code-form><label for="ember-code">Redeem an ember code</label><p>Codes can be used once in this save.</p><div class="code-input-row"><input id="ember-code" name="code" type="text" maxlength="64" placeholder="Enter code" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primary" type="submit">Redeem</button></div><p class="code-message ' + (codeSuccess ? 'success' : 'error') + '" role="status">' + esc(codeMessage) + '</p></form>';
+      return;
+    }
+    const set = shopTab === 'class' ? Progression.classes : Progression.races;
     $("meta-upgrades").innerHTML = Object.values(set).map(entry => {
       const owned = Progression.owns(profile, shopTab, entry.id), member = partyConfig[shopPlayer];
-      const active = shopTab === 'class' ? member.classId === entry.id : shopTab === 'race' ? (member.raceId || 'human') === entry.id : (member.powerId || 'none') === entry.id;
-      return '<article class="shop-card ' + (owned ? 'shop-owned ' : '') + (active ? 'selected' : '') + '"><header><b>' + esc(entry.name) + '</b><span class="shop-price">' + esc(entry.rarity || (owned ? 'Owned' : entry.cost + ' embers')) + '</span></header><p>' + esc(entry.description) + '</p><button data-shop-item="' + shopTab + ':' + entry.id + '" ' + (active || (!owned && profile.embers < entry.cost) ? 'disabled' : '') + '>' + (active ? 'Selected' : owned ? 'Choose' : 'Unlock · ' + entry.cost + ' embers') + '</button></article>';
+      const active = shopTab === 'class' ? member.classId === entry.id : (member.raceId || 'human') === entry.id;
+      return '<article class="shop-card ' + (owned ? 'shop-owned ' : '') + (active ? 'selected' : '') + '"><header>' + (shopTab === 'race' ? '<canvas class="race-preview" width="42" height="54" data-race-portrait="' + entry.id + '"></canvas>' : '') + '<b>' + esc(entry.name) + '</b><span class="shop-price">' + esc(entry.rarity || (owned ? 'Owned' : entry.cost + ' embers')) + '</span></header><p>' + esc(entry.description) + '</p><button data-shop-item="' + shopTab + ':' + entry.id + '" ' + (active || (!owned && profile.embers < entry.cost) ? 'disabled' : '') + '>' + (active ? 'Selected' : owned ? 'Choose' : 'Unlock · ' + entry.cost + ' embers') + '</button></article>';
     }).join('') + '<label class="auto-equip-option"><input type="checkbox" data-auto-default ' + (settings.autoEquip ? 'checked' : '') + '> Automatically equip better gear on new runs</label>';
+    portraits();
+  }
+  function redeemCode(input) {
+    const result = Progression.redeem(profile, input);
+    profile = C.profile(result.profile);
+    codeSuccess = result.ok;
+    codeMessage = result.ok ? result.amount.toLocaleString() + " embers added." : result.reason === "already-redeemed" ? "This code has already been redeemed." : result.reason === "balance-limit" ? "Spend some embers before redeeming this code." : "That code isn't valid.";
+    persist(); menu();
+    return result;
   }
   function menu() {
     partyConfig[0].classId = selected;
@@ -337,13 +353,13 @@ document.addEventListener("DOMContentLoaded", function () {
     renderParty();
     $("mode-description").textContent = {
       campaign: "A saved expedition with story choices.",
-      arena: "A randomized miniboss gauntlet, followed by a giant raid boss.",
-      minigames: "Short, replayable challenges. No gear required.",
+      arena: "An endless gauntlet. Bosses grow stronger; loot improves each cycle.",
+      minigames: "A random challenge with a short briefing. No gear required.",
     }[selectedMode];
     $("new-run").textContent = {
       campaign: "Begin campaign",
       arena: "Enter boss arena",
-      minigames: "Choose a camp game",
+      minigames: "Play a random camp game",
     }[selectedMode];
     profile.selectedClass = selected;
     $("classes").innerHTML = Object.values(D.classes)
@@ -396,8 +412,13 @@ document.addEventListener("DOMContentLoaded", function () {
           { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m", necromancer: "necromancer" }[
             el.dataset.portrait
           ],
+          { classId: el.dataset.portrait, raceId: partyConfig[0]?.raceId || 'human' },
         ),
       );
+    document.querySelectorAll('[data-race-portrait]').forEach(el => {
+      const cls = partyConfig[shopPlayer]?.classId || selected;
+      view.portrait(el, { knight: 'knight_m', arcanist: 'wizzard_m', rogue: 'elf_m', necromancer: 'necromancer' }[cls], { classId: cls, raceId: el.dataset.racePortrait });
+    });
   }
   function start(continuing = false, seed) {
     sound.unlock();
@@ -682,7 +703,7 @@ document.addEventListener("DOMContentLoaded", function () {
     open(
       "The people behind the pixels",
       "Credits",
-      '<div class="credits"><h3>DungeonTileset II · 0x72</h3><p>Heroes, creatures, dungeon tiles, props and weapons use the matching DungeonTileset II v1.7 sprite pack by 0x72, released under CC0.</p><p><a href="https://0x72.itch.io/dungeontileset-ii" target="_blank" rel="noopener">Visit the artist’s original pack</a></p><p>The source record, pinned import manifest and complete CC0 license are included in the repository under public/pixel-assets. Frames are packed without resizing or recoloring.</p><p>Music and sound effects are generated locally. No account, server or network connection is needed.</p></div>',
+      '<div class="credits"><h3>DungeonTileset II · 0x72</h3><p>Heroes, creatures, dungeon tiles, props and weapons use the matching DungeonTileset II v1.7 sprite pack by 0x72, released under CC0.</p><p><a href="https://0x72.itch.io/dungeontileset-ii" target="_blank" rel="noopener">Visit the artist’s original pack</a></p><h3>Necromancer · Kenney</h3><p>The compact skeletal character comes from <a href="https://kenney.nl/assets/tiny-dungeon" target="_blank" rel="noopener">Tiny Dungeon by Kenney</a>, CC0. Its native sprite uses an in-game dark robe palette and small antler details.</p><p>The source record, pinned import manifest and complete CC0 license are included in the repository under public/pixel-assets. Frames are packed without resizing or recoloring.</p><p>Music and sound effects are generated locally. No account, server or network connection is needed.</p></div>',
       "credits",
     );
   }
@@ -694,21 +715,21 @@ document.addEventListener("DOMContentLoaded", function () {
         ? game.mode === "arena"
           ? "Arena conquered"
           : "The Heartfire burns again"
-        : "The flame remembers",
+        : game.mode === "arena" ? "Party defeated" : "The flame remembers",
       "Expedition complete",
       "<p>" +
         (r.won
           ? game.mode === "arena"
             ? "The raid is defeated. Your party has conquered the gauntlet."
             : "The three guardians have fallen. You carry the light back to the surface."
-          : "Your equipment remains below. The embers you gathered will strengthen your next descent.") +
+          : game.mode === "arena" ? "Everyone is down. Your checkpoint embers are saved; begin a new gauntlet whenever you are ready." : "Your equipment remains below. The embers you gathered will strengthen your next descent.") +
         '</p><div class="result-stats"><div><b>' +
         r.embers +
         "</b><small>Embers earned</small></div><div><b>" +
         r.kills +
         "</b><small>Foes defeated</small></div><div><b>" +
-        r.floor +
-        '/3</b><small>Depth reached</small></div></div><div class="actions"><button class="primary" data-action="retry">New expedition</button><button data-action="camp">Return to camp</button></div>',
+        (game.mode === "arena" ? (game.arena.clearedWaves ?? game.arena.defeated.length) : r.floor + '/3') +
+        '</b><small>' + (game.mode === "arena" ? 'Encounters cleared' : 'Depth reached') + '</small></div></div><div class="actions"><button class="primary" data-action="retry">New expedition</button><button data-action="camp">Return to camp</button></div>',
       "result",
     );
   }
@@ -739,6 +760,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (e.type === "room" || e.type === "puzzle" || e.type === "item")
         saveRun();
+      if (e.type === "arenaclear" || e.type === "checkpoint") saveRun();
     }
   }
   function beginDoorFade() {
@@ -794,7 +816,7 @@ document.addEventListener("DOMContentLoaded", function () {
         prefix = players.length > 1 ? "P" + (index + 1) + " · " : "";
       if (players.some((a) => a !== p && a.hp <= 0 && d(a) < 2.5))
         return (
-          prefix + key + " · Revive ally · costs 30% of your maximum health"
+          "Stand beside your ally to fill the revive circle"
         );
       const f = r.fixtures
         .filter(
@@ -859,7 +881,7 @@ document.addEventListener("DOMContentLoaded", function () {
           p.maxHp +
           '</span></div><small class="party-role">' +
           (p.hp <= 0
-            ? "Down · needs revival"
+            ? "Down · stand nearby to revive"
             : companions[i]?.intent ||
               (i === 0 && mouseAllowed()
                 ? "Mouse aim"
@@ -927,7 +949,7 @@ document.addEventListener("DOMContentLoaded", function () {
     $("stamina-fill").style.width = (p.stamina / p.maxStamina) * 100 + "%";
     $("floor-name").textContent =
       runningMode === "arena"
-        ? "Boss arena · " + game.arena.wave + "/" + game.arena.limit
+        ? "Boss arena · Encounter " + game.arena.wave
         : f.name;
     $("room-name").textContent =
       game.mode === "arena"
@@ -942,7 +964,7 @@ document.addEventListener("DOMContentLoaded", function () {
     $("seal-count").textContent =
       Number(game.seals.puzzle) + Number(game.seals.miniboss) + " / 2 seals";
     if (game.mode === "arena")
-      $("seal-count").textContent = "Round " + game.arena.wave + " of " + game.arena.limit;
+      $("seal-count").textContent = game.arena.version === 3 ? "Cycle " + game.arena.cycle + " · " + game.arena.round + "/" + game.arena.limit : "Round " + game.arena.wave + " of " + game.arena.limit;
     $("skill-name").textContent =
       D.weaponAbilities?.[p.weaponId]?.name || "No weapon skill";
     $("skill-hud").disabled = !D.weaponAbilities?.[p.weaponId] || p.hp <= 0;
@@ -1041,6 +1063,10 @@ document.addEventListener("DOMContentLoaded", function () {
             ? "Use a glowing ward to suppress terrain attacks for 8 seconds."
             : "Stay clear of marked terrain attacks and use the cover.");
     }
+    if (game.mode === "arena" && game.arena.waiting && game.players.some(p => p.hp <= 0)) {
+      title = "Recover your party";
+      text = "Stand beside a fallen ally until their revive circle fills.";
+    }
     $("objective").innerHTML = "<b>" + esc(title) + "</b>" + esc(text);
     const h = hint();
     $("interaction").hidden = !h;
@@ -1072,34 +1098,10 @@ document.addEventListener("DOMContentLoaded", function () {
     else start();
   }
   function miniMenu() {
-    const games =
-      DungeonMinigames.games || new DungeonMinigames(view, () => {}).games;
-    open(
-      "Camp games",
-      "One to three adventurers",
-      '<p>Short challenges between expeditions. Player 1 uses WASD + F. Player 2 uses the compact controls selected in Settings. An expedition save is kept when you play camp games.</p><button class="primary" data-mini="random">Random challenge</button><div class="mini-choices">' +
-        games
-          .map(
-            (g) =>
-              '<button data-mini="' +
-              g.id +
-              '"><b>' +
-              esc(g.name) +
-              "</b><small>" +
-              esc(g.description) +
-              "</small></button>",
-          )
-          .join("") +
-        "</div>",
-      "minigame-menu",
-    );
+    startMini("random");
   }
   let activeMiniId = null;
   function startMini(id) {
-    if (id === "random") {
-      const games = DungeonMinigames.games;
-      id = games[Math.floor(Math.random() * games.length)].id;
-    }
     saveRun();
     game = null;
     story = null;
@@ -1114,6 +1116,7 @@ document.addEventListener("DOMContentLoaded", function () {
     mouse.down = false;
     mini = new DungeonMinigames(view, finishMini);
     mini.start(id, partyConfig);
+    activeMiniId = mini.id;
     mini.aiPartner = aiPartner;
     $("menu").hidden = true;
     $("shade").hidden = true;
@@ -1123,7 +1126,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.body.classList.toggle("coop", coop);
     document.body.classList.add("mode-minigames");
     miniHud();
-    const definition = mini.games?.find(g => g.id === id) || DungeonMinigames.games?.find(g => g.id === id);
+    const definition = mini.challenge || mini.game || mini.games?.find(g => g.id === id) || DungeonMinigames.games?.find(g => g.id === id);
     open(definition?.name || 'Camp challenge', mini.variant?.name || 'How to play',
       '<p>' + esc(definition?.goal || mini.instruction) + '</p><ol>' + (definition?.instructions || [definition?.description || '']).map(line => '<li>' + esc(line) + '</li>').join('') + '</ol><p>' + esc(mini.variant?.description || '') + '</p><small>' + esc(definition?.controls || 'WASD / arrows move · Attack interacts · Dodge avoids hazards') + '</small><div class="actions"><button class="primary" data-action="mini-begin">Ready · Enter</button><button data-action="camp">Return to camp</button></div>', 'minigame-intro');
     return mini;
@@ -1141,7 +1144,7 @@ document.addEventListener("DOMContentLoaded", function () {
         Math.floor(result.score || 0) +
         "</b><small>Score</small></div><div><b>" +
         earned +
-        '</b><small>Embers earned</small></div></div><div class="actions"><button data-action="mini-retry" class="primary">Play again</button><button data-action="mini-random">Random challenge</button><button data-action="camp">Return to camp</button><button data-action="mini-menu">Other games</button></div>',
+        '</b><small>Embers earned</small></div></div><div class="actions"><button data-action="mini-random" class="primary">Next random challenge</button><button data-action="camp">Return to camp</button></div>',
       "result",
     );
   }
@@ -1158,7 +1161,7 @@ document.addEventListener("DOMContentLoaded", function () {
       a.hp === 0 || a.alive === false ? "Out" : "Player 1";
     $("xp-fill").style.width = "0%";
     $("floor-name").textContent =
-      mini.games?.find((g) => g.id === activeMiniId)?.name || "Camp games";
+      mini.challenge?.name || mini.game?.name || mini.games?.find((g) => g.id === activeMiniId)?.name || "Camp games";
     $("room-name").textContent = "Shared keyboard challenge";
     $("gold").textContent = Math.floor(mini.score || 0) + " score";
     $("seal-count").textContent =
@@ -1252,8 +1255,8 @@ document.addEventListener("DOMContentLoaded", function () {
     saveRun();
     open(
       "Encounter cleared",
-      "Arena · " + game.arena.wave + " / " + game.arena.limit,
-      '<p>A new chamber waits beyond the gate. Recover and compare your gear before entering; the final encounter is a giant raid.</p><div class="pause-actions"><button class="primary" data-action="next-arena">Enter the next chamber</button><button data-action="arena-gear">Inspect equipment</button><button data-action="camp">Save & return to camp</button></div>',
+      "Arena · Encounter " + game.arena.wave + (game.arena.version === 3 ? " · Cycle " + game.arena.cycle : " / " + game.arena.limit),
+      '<p>The gauntlet continues. Enemies and equipment grow stronger each cycle. Every few minibosses, a giant raid guards the next cycle.</p><div class="pause-actions"><button class="primary" data-action="next-arena">Enter the next chamber</button><button data-action="arena-gear">Inspect equipment</button><button data-action="camp">Save & return to camp</button></div>',
       "arena-break",
     );
   }
@@ -1375,7 +1378,7 @@ document.addEventListener("DOMContentLoaded", function () {
           !modal &&
           game.status === "active" &&
           game.mode === "arena" &&
-          game.arena.waiting && !game.cinematic && !doorTransition
+          game.arena.waiting && !game.cinematic && !doorTransition && game.players.every(p => p.hp > 0)
         )
           arenaIntermission();
         if (!modal && game.status === "active" && runningMode === "campaign")
@@ -1394,6 +1397,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   document.addEventListener("keydown", (e) => {
     sound.unlock();
+    if (e.target.closest?.("[data-code-form]")) return;
     if (bindWait) {
       e.preventDefault();
       if (
@@ -1589,7 +1593,6 @@ document.addEventListener("DOMContentLoaded", function () {
       profile = C.profile(Progression.select(profile, kind, id) || profile);
       if (kind === 'class') partyConfig[shopPlayer].classId = id;
       if (kind === 'race') partyConfig[shopPlayer].raceId = id;
-      if (kind === 'power') partyConfig[shopPlayer].powerId = id;
       selected = partyConfig[0].classId;
       setParty(partyConfig); return;
     }
@@ -1720,6 +1723,11 @@ document.addEventListener("DOMContentLoaded", function () {
       persist();
       options();
     }
+  });
+  document.addEventListener('submit', e => {
+    if (!e.target.matches('[data-code-form]')) return;
+    e.preventDefault();
+    redeemCode(new FormData(e.target).get('code'));
   });
   document.addEventListener('change', e => {
     if (e.target.dataset.autoEquip !== undefined && game) {

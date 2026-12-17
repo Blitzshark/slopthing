@@ -1,7 +1,7 @@
 {
   "image": "atlas.png",
   "width": 512,
-  "height": 464,
+  "height": 480,
   "title": "DungeonTileset II v1.7",
   "creator": "0x72",
   "license": "CC0-1.0",
@@ -2230,6 +2230,12 @@
       424,
       16,
       16
+    ],
+    "kenney_necro": [
+      0,
+      464,
+      16,
+      16
     ]
   },
   "animations": {
@@ -2664,6 +2670,19 @@
     "bossFrameSize": [
       32,
       36
+    ],
+    "necromancerFrameSize": [
+      16,
+      16
     ]
-  }
+  },
+  "additionalAssets": [
+    {
+      "title": "Tiny Dungeon 1.0 — hooded skeletal character (tile_0121)",
+      "creator": "Kenney",
+      "source": "https://kenney.nl/assets/tiny-dungeon",
+      "license": "CC0-1.0",
+      "manifest": "necromancer/manifest.json"
+    }
+  ]
 }

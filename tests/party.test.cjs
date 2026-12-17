@@ -106,9 +106,9 @@ test("a third survivor can revive either ally and defeat settles only when the w
   g._hurt(100000, undefined, undefined, 0); g._hurt(100000, undefined, undefined, 1);
   assert.equal(g.status, "active");
   const hp = c.hp;
-  assert.equal(g.interact(2), true);
+  for (let frame = 0; frame < 185; frame++) g.advance(1 / 60, {}, {}, {});
   assert.equal(a.hp, 0); assert.equal(b.downed, false); assert.equal(b.hp, Math.round(b.maxHp * .35));
-  assert.equal(c.hp, hp - Math.round(c.maxHp * .3));
+  assert.equal(c.hp, hp);
   c.iframes = 0; g._hurt(100000, undefined, undefined, 2);
   assert.equal(g.status, "active");
   b.iframes = 0; g._hurt(100000, undefined, undefined, 1);
@@ -142,10 +142,11 @@ test("a third-slot AI companion can revive another ally while the human leader r
   const g = clear(create(three.map((p, i) => ({ ...p, controller: i === 0 ? "human" : "ai" })))), [leader, fallen, rescuer] = g.players;
   Object.assign(leader, { x: 10, y: 15 }); Object.assign(fallen, { hp: 0, downed: true, x: 17, y: 15 }); Object.assign(rescuer, { x: 18, y: 15, potions: 0 });
   const hp = rescuer.hp, ai = new Companion(g, 2);
-  ai.step(.2);
+  for (let frame = 0; frame < 240 && fallen.downed; frame++) g.advance(1 / 60, {}, {}, ai.step(1 / 60));
+  ai.step(1 / 60);
   assert.equal(leader.hp, leader.maxHp);
   assert.equal(fallen.downed, false); assert.equal(fallen.hp, Math.round(fallen.maxHp * .35));
-  assert.equal(rescuer.hp, hp - Math.round(rescuer.maxHp * .3)); assert.equal(ai.rescues, 1);
+  assert.equal(rescuer.hp, hp); assert.equal(ai.rescues, 1);
 });
 
 test("three-member camp games normalize controllers and accept independent movement for the third actor", () => {

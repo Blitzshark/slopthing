@@ -45,6 +45,7 @@
       this.caution = clamp(finite(s.caution, 0.25), 0.15, 0.95);
       this.hitsTaken = clamp(Math.floor(finite(s.hitsTaken)), 0, 1e7);
       this.rescues = clamp(Math.floor(finite(s.rescues)), 0, 1e7);
+      this.reviveWatch = null;
       this.evades = clamp(Math.floor(finite(s.evades)), 0, 1e7);
       this.roomsFollowed = clamp(Math.floor(finite(s.roomsFollowed)), 0, 1e7);
       this.intent = "Following";
@@ -137,6 +138,14 @@
       const g = this.game,
         p = g.players && g.players[this.index],
         leader = g.players && g.players[0];
+      if (this.reviveWatch && this.reviveWatch.hp > 0) {
+        if (p && p.hp > 0 && distance(p, this.reviveWatch) < 1.6 &&
+          (this.reviveWatch.revivedBy === undefined || this.reviveWatch.revivedBy === this.index)) {
+          this.rescues++;
+          this.say("You're back. Stay beside me.");
+        }
+        this.reviveWatch = null;
+      }
       if (this.time >= this.speechUntil) this.speech = "";
       if (!p || !leader || !g.room || g.status !== "active" || p.hp <= 0) {
         this.intent = p && p.hp <= 0 ? "Downed" : "Waiting";
@@ -169,6 +178,7 @@
         this.nav = null;
         this.nextNavBuild = 0;
         this.targetId = null;
+        this.reviveWatch = null;
         this.nextDecision = 0;
         this.input = this.idle();
       }
@@ -655,49 +665,33 @@
       return best;
     }
 
-    reviveHealthNeeded(p) {
-      const quiet = !(this.game.enemies || []).some((e) => e.hp > 0) && !(this.game.projectiles || []).some((s) => s.owner === "enemy" && s.ttl > 0) && !(this.game.hazards || []).some((h) => h.warning || h.time > 0);
-      return Math.round(p.maxHp * 0.3) + (quiet ? 0 : Math.max(2, p.maxHp * 0.08));
-    }
-
     reviveTarget(p) {
       let best = null, score = Infinity;
       const party = this.game.players || [];
-      const adjacent = party.find((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.5);
-      if (adjacent) return adjacent;
       for (const ally of party) {
         if (ally === p || ally.hp > 0) continue;
         const ownDistance = distance(p, ally);
-        const closerPartner = party.some((other, i) => other !== p && other !== ally && other.controller === "ai" && other.hp > 0 && (other.hp > this.reviveHealthNeeded(other) || other.potions > 0) && (distance(other, ally) + 0.2 < ownDistance || (i < this.index && Math.abs(distance(other, ally) - ownDistance) <= 0.2)));
+        const closerPartner = party.some((other, i) => other !== p && other !== ally && other.controller === "ai" && other.hp > 0 && (distance(other, ally) + 0.2 < ownDistance || (i < this.index && Math.abs(distance(other, ally) - ownDistance) <= 0.2)));
         if (closerPartner) continue;
-        const rank = ownDistance - (ally === party[0] ? 2 : 0) - (ally.controller === "human" ? 0.5 : 0);
+        const rank = ownDistance - (ownDistance < 1.1 ? 4 : 0) - (ally === party[0] ? 2 : 0) - (ally.controller === "human" ? 0.5 : 0);
         if (rank < score) { best = ally; score = rank; }
       }
       return best;
     }
 
-    safeRevive(p, ally, risk) {
-      if (
-        ally.hp > 0 ||
-        distance(p, ally) >= 2.4 ||
-        this.time < this.nextInteract
-      )
-        return false;
-      const actual = (this.game.players || []).find((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.5);
-      if (actual !== ally) return false;
-      if (p.hp <= this.reviveHealthNeeded(p) || risk > 2.5)
-        return false;
-      if (
-        (this.game.enemies || []).some(
-          (e) => e.hp > 0 && distance(e, p) < 2.6 && !(e.stun > 0.3),
-        )
-      )
-        return false;
-      this.nextInteract = this.time + 1.5;
-      if (!this.action("interact") || ally.hp <= 0) return false;
-      this.rescues++;
-      this.say("You're back. Stay beside me.");
-      return true;
+    reviveGoal(p, ally) {
+      // Stop beside the fallen hero, inside the automatic revive circle.
+      // Never walk onto the body or spend an interaction/health payment.
+      let best = ally, score = Infinity;
+      const angle = Math.atan2(p.y - ally.y, p.x - ally.x);
+      for (let i = 0; i < 8; i++) {
+        const a = angle + i * Math.PI / 4;
+        const point = { x: ally.x + Math.cos(a) * 0.75, y: ally.y + Math.sin(a) * 0.75 };
+        if (!this.walkable(point.x, point.y)) continue;
+        const value = distance(p, point) + this.danger(point) * 3;
+        if (value < score) { best = point; score = value; }
+      }
+      return best;
     }
 
     restGoal(p, leader, safe) {
@@ -792,14 +786,15 @@
       let goal, intent;
       const fallen = this.reviveTarget(p);
       if (ability && ability.kind === "sanctuary" && p.skillCooldown <= 0 && p.dodgeTime <= 0 && !(p.chargeTime > 0 || p.chargeDash > 0) && (g.players || []).some((ally) => ally.hp > 0 && ally.hp < ally.maxHp * 0.55 && distance(ally, p) < finite(ability.radius, 4.5))) input.skill = true;
-      if (fallen && this.safeRevive(p, fallen, risk)) {
+      if (fallen && distance(p, fallen) <= 1.05 && risk <= 2.5) {
+        this.reviveWatch = fallen;
         this.intent = "Reviving";
         return input;
       }
       const rest = this.restGoal(p, leader, risk < 1 && close.length === 0);
       const loot = this.nearbyLoot(p, leader, close.length > 0);
-      if (fallen && p.hp > this.reviveHealthNeeded(p)) {
-        goal = fallen;
+      if (fallen) {
+        goal = this.reviveGoal(p, fallen);
         intent = "Reviving";
         this.say("Hold on. I'm coming.");
       } else if (rest) {
@@ -872,7 +867,7 @@
               const travel = finite(ability.duration, 0.7) * 10.5 + 0.15;
               const end = { x: p.x + Math.cos(snapped) * travel, y: p.y + Math.sin(snapped) * travel };
               const middle = { x: p.x + Math.cos(snapped) * travel * 0.5, y: p.y + Math.sin(snapped) * travel * 0.5 };
-              input.skill = !low && risk < 1 && d > 2.8 && d < 9 && aligned && this.clearPath(p, end) && this.danger(end) < 1.5 && this.danger(middle) < 1.5 && close.filter((e) => distance(e, p) < 2.3).length === 0;
+              input.skill = !fallen && !low && risk < 1 && d > 2.8 && d < 9 && aligned && this.clearPath(p, end) && this.danger(end) < 1.5 && this.danger(middle) < 1.5 && close.filter((e) => distance(e, p) < 2.3).length === 0;
               if (input.skill) { input.x = 0; input.y = 0; }
             } else if (ability.kind === "sanctuary") {
               input.skill = (g.players || []).some((ally) => ally.hp > 0 && ally.hp < ally.maxHp * 0.72 && distance(ally, p) < radius) || near.length >= 2;
@@ -899,6 +894,7 @@
               (close.length >= 2 || target.boss || target.miniboss);
           else if (
             p.classId === "knight" &&
+            !fallen &&
             !low &&
             risk < 1 &&
             d > 2.8 &&
@@ -1007,13 +1003,15 @@
         q.x >= bounds.left &&
         q.x <= bounds.right &&
         q.y >= bounds.top &&
-        q.y <= bounds.bottom;
+        q.y <= bounds.bottom &&
+        (typeof mini.walkable !== "function" || mini.walkable(q, 10));
       const danger = (q) => {
         let risk = 0;
         for (const h of (mini.hazards || []).slice(0, 24)) {
           const age = finite(h.age),
             delay = finite(h.delay, 1),
             active = h.warning === false || age >= delay;
+          if (h.duration && age >= delay + h.duration) continue;
           const edge = distance(q, h) - finite(h.radius, 30);
           if (edge < 16)
             risk += clamp((16 - edge) / 25, 0, 2) * (active ? 5 : 3);
@@ -1036,13 +1034,25 @@
           const near = distance(q, b);
           if (near < 37) risk += (1 - near / 37) * 5;
         }
+        if (mini.laser && mini.laser.age < mini.laser.delay + mini.laser.duration) {
+          const near = Math.abs(q.y - mini.laser.y);
+          if (near < 27) risk += (1 - near / 27) * (mini.laser.age >= mini.laser.delay - 0.4 ? 9 : 4);
+        }
+        if (Number.isFinite(mini.tideY) && q.y > mini.tideY - 14)
+          risk += clamp((q.y - mini.tideY + 14) / 15, 0, 4) * 6;
         return risk;
       };
       let goal = {
         x: 360 + Math.sin(mini.time * 0.35 + index) * 90,
         y: 240 + Math.cos(mini.time * 0.4) * 65,
       };
-      if (mini.id === "crystal-relay") {
+      const family = mini.family || mini.id,
+        runeOrder = family === "rune-order" || mini.id === "rune-echo";
+      let task = null;
+      if (!runeOrder && typeof mini.aiTarget === "function") {
+        task = mini.aiTarget(p);
+        if (task && Number.isFinite(task.x) && Number.isFinite(task.y)) goal = task;
+      } else if (mini.id === "crystal-relay") {
         goal = mini.camp;
         if (p.carry < 3 && !(p.carry > 0 && mini.duration - mini.time < 5)) {
           let score = Infinity;
@@ -1056,7 +1066,8 @@
             }
           }
         }
-      } else if (mini.id === "rune-echo") {
+      }
+      if (runeOrder) {
         if (state.round !== mini.round) {
           state.round = mini.round;
           state.memory = [];
@@ -1073,27 +1084,64 @@
           state.readyAt = mini.time + 0.22;
         }
         const next = mini.phase === "input" ? mini.sequenceIndex : 0;
-        const rune = mini.runes[state.memory[next]];
+        const symbol = state.memory[next],
+          rune = mini.runes[symbol];
         goal = rune || { x: 360, y: 330 };
+        if (rune) task = { stopRadius: 2 };
         if (
           rune &&
           mini.phase === "input" &&
           mini.time >= state.readyAt &&
           distance(p, rune) < 25 &&
+          mini.runes.reduce((best, r, i) => distance(p, r) < (best < 0 ? 40 : distance(p, mini.runes[best])) ? i : best, -1) === symbol &&
           mini.time >= state.confirmAt
         ) {
           idle.attack = true;
           state.confirmAt = mini.time + 0.16;
         }
       }
-      const n = Math.max(1, distance(p, goal)),
-        nav = { x: (goal.x - p.x) / n, y: (goal.y - p.y) / n };
+      // A fallen camp companion stays on the field. Reach their circle and
+      // hold still for the same three seconds as a human; confirmation is not
+      // involved. Prefer one rescuer so the rest of the party can keep playing.
+      let fallen = null, rescueScore = Infinity;
+      for (const ally of mini.players || []) {
+        if (ally === p || ally.hp > 0) continue;
+        const ownDistance = distance(p, ally);
+        if ((mini.players || []).some((other, i) => other !== p && other !== ally && other.controller === "ai" && other.hp > 0 &&
+          (distance(other, ally) + 8 < ownDistance || (i < index && Math.abs(distance(other, ally) - ownDistance) <= 8)))) continue;
+        const value = ownDistance - (ownDistance < 42 ? 80 : 0);
+        if (value < rescueScore) { fallen = ally; rescueScore = value; }
+      }
+      if (fallen) {
+        idle.attack = false;
+        const d = Math.max(1, distance(p, fallen));
+        goal = { x: fallen.x + (p.x - fallen.x) / d * 25, y: fallen.y + (p.y - fallen.y) / d * 25 };
+        if (d <= 34 && danger(p) <= 2.5) return idle;
+      } else if (task && task.confirm && distance(p, goal) < 25) {
+        idle.attack = true;
+      }
+      if (!fallen && task && (task.stop || task.hold) && danger(p) <= 2.5) return idle;
+      if (!fallen && task && task.input && danger(p) <= 2.5) {
+        const x = clamp(finite(task.input.x), -1, 1),
+          y = clamp(finite(task.input.y), -1, 1),
+          length = Math.max(1, Math.hypot(x, y));
+        if (legal({ x: p.x + x / length * 12, y: p.y + y / length * 12 }))
+          return { ...idle, x: x / length, y: y / length,
+            attack: idle.attack || !!task.input.attack,
+            interact: !!task.input.interact, dodge: !!task.input.dodge };
+      }
+      const stopRadius = clamp(finite(task?.stopRadius, 10), 1, 20);
+      if (distance(p, goal) < stopRadius && danger(p) < 1) return idle;
+      const destination = typeof mini.navigationWaypoint === "function" ? mini.navigationWaypoint(p, goal) || goal : goal,
+        n = Math.max(1, distance(p, destination)),
+        nav = { x: (destination.x - p.x) / n, y: (destination.y - p.y) / n },
+        probe = clamp(n, 3, 22);
       let move = { x: 0, y: 0 },
         best = -danger(p) * 4;
       for (const dir of DIRS) {
-        const point = { x: p.x + dir.x * 22, y: p.y + dir.y * 22 };
+        const point = { x: p.x + dir.x * probe, y: p.y + dir.y * probe };
         if (!legal(point)) continue;
-        const progress = (distance(p, goal) - distance(point, goal)) / 22;
+        const progress = (distance(p, destination) - distance(point, destination)) / probe;
         const value =
           (dir.x * nav.x + dir.y * nav.y) * 0.7 +
           progress -
@@ -1104,8 +1152,9 @@
           move = dir;
         }
       }
-      idle.x = Math.abs(move.x) < 1e-6 ? 0 : move.x;
-      idle.y = Math.abs(move.y) < 1e-6 ? 0 : move.y;
+      const speed = danger(p) < 1 ? clamp(n / 22, 0.15, 1) : 1;
+      idle.x = Math.abs(move.x) < 1e-6 ? 0 : move.x * speed;
+      idle.y = Math.abs(move.y) < 1e-6 ? 0 : move.y * speed;
       const end = { x: p.x + move.x * 58, y: p.y + move.y * 58 };
       if (
         danger(p) > 3 &&

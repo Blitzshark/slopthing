@@ -17,7 +17,9 @@ Choose **Campaign**, **Boss arena** or **Camp games** at the menu. Configure eac
 | Rogue | Pilferer's Dagger | 95 base health, 6% extra critical chance, cheaper shops and longer, cheaper dodges. |
 | Necromancer · Mythical | Skullcaller | Every fifth kill raises a weak servant; all weapons steal a little life. Unlock for 260 embers. |
 
-The **Q ability belongs to the equipped weapon**. **T is a separate innate character ability**: Knight rallies nearby allies, Rogue pickpockets fallen enemies, Arcanist raises a ward and Necromancer harvests nearby souls. Changing weapons preserves cooldowns and innate abilities. The rare Broadsword has a slow, wide cleave and no Q skill. The Skullcaller fires homing skulls and summons an army with Q.
+The **Q ability belongs to the equipped weapon**. **T is a separate innate character ability**: Knight rallies nearby allies, Rogue pickpockets fallen enemies, Arcanist raises a ward and Necromancer harvests nearby souls. Changing weapons preserves cooldowns and innate abilities. The rare Broadsword has a slow, wide cleave and no Q skill. The Skullcaller fires homing skulls and summons an army with Q. Army minions live for 40 seconds, with a brief fade and death animation; Continue preserves their remaining lifespan. Passive servants still expire after ten seconds without combat.
+
+The Races tab offers Human (+6% damage), Elf (+0.4 speed) and Dwarf (+20 health), all free. Race passives replace the separate Powers shop; earlier power purchases are refunded once. In the **Codes** tab, redeem `imbroke` for **100,000 embers**, once per browser profile. Redemptions persist across expeditions and Continue.
 
 ## Controls
 
@@ -28,7 +30,7 @@ The **Q ability belongs to the equipped weapon**. **T is a separate innate chara
 | Dodge | Space | 3 | Right Shift |
 | Weapon ability | Q | 1 | Slash |
 | Innate character ability | T | Decimal | Semicolon |
-| Interact, open, descend or revive | E | 7 | Enter |
+| Interact, open or descend | E | 7 | Enter |
 | Use potion | R | 9 | Quote |
 | Inventory | I | + | Right bracket |
 | Map | M | Shared panel | Shared panel |
@@ -36,17 +38,19 @@ The **Q ability belongs to the equipped weapon**. **T is a separate innate chara
 
 The second human defaults to the arrow-cluster scheme, regardless of their party slot. Settings also offers a numeric-keypad scheme for keyboards that have one. Arrow and keypad movement work in either scheme; action keys follow the selected scheme. Human 1 can rebind actions in Settings.
 
-With one human, the mouse pointer aims attacks. With two humans, both use the keyboard and automatically aim at the nearest visible enemy; **attacks still require the attack button**. The camera separates when the humans spread apart and rejoins when they regroup. Each member has their own health, stamina, equipment, gold, potions and ability cooldown. Attacks do not hurt allies. A living hero can approach a downed member and interact to revive them: this costs 30% of the living hero's maximum health and restores 35% of the fallen member's maximum health. Heal first if you cannot afford the cost. The expedition ends only when the whole party falls.
+With one human, the mouse pointer aims attacks. With two humans, both use the keyboard and automatically aim at the nearest visible enemy; **attacks still require the attack button**. The camera separates when the humans spread apart and rejoins when they regroup. Each member has their own health, stamina, equipment, gold, potions and ability cooldown. Attacks do not hurt allies. Stand beside a downed party member for three seconds to fill their revive circle and restore 35% health. No button or health payment is required; moving away resets the circle. This also works in camp challenges. The expedition ends only when the whole party falls.
 
 The starter sword's Iron Stampede locks its direction during a medium windup, then drives through enemies with heavy damage and knockback. Walls block movement, and dodging cancels the rush. Potions heal immediately and give the moving hero a brief green glow.
 
-Optional AI allies follow you, fight, avoid warning zones, use their own supplies, equip upgrades and revive fallen members at the normal health cost. They also join camp games. They have the same health, stamina, cooldowns and damage rules as humans and can fall in combat. You choose when to leave a room; companions stay clear of door thresholds.
+Optional AI allies follow you, fight, avoid warning zones, use their own supplies, equip upgrades and stand beside fallen members to revive them. They also join camp games. They have the same health, stamina, cooldowns and damage rules as humans and can fall in combat. You choose when to leave a room; companions stay clear of door thresholds.
 
 During story scenes, **Enter** reveals the dialogue and **1 / 2** chooses an option. Choices also work with the mouse.
 
 Settings include sound, music, reduced flashes and key bindings. Inventory, map and pause panels stop the simulation.
 
 Combat hotbars are display-only so clicks pass through to aim and attack. Door crossings fade through black; ambushes briefly frame the player and offer timed key prompts.
+
+Humans retain their normal proportions, elves have longer pointed ears, and dwarfs are shorter. Necromancer uses a compact imported Kenney skeletal sprite with dark green/black robes and small antlered skull details. These details carry into portraits, story scenes and camp games.
 
 The map charts discovered routes and shows the actual floor plan of visited rooms, with a marker for every party member. Unknown rooms stay hidden. The inventory has 36 slots: use arrows to select an item, **Enter** to equip and **X** to drop, or use its buttons. Party tabs let you manage each member's gear. **Equip Best** (or B in the backpack) chooses strong equipment for that character. Green and red stat deltas compare the selected item with the worn item. Enable **Auto-equip better loot** for immediate upgrades; AI companions always recheck when their own inventory changes. **Salvage** turns an unequipped item into gold. **Salvage All** processes only common/uncommon unequipped items, protecting worn gear and all rare/epic items. Some items add burn, slow, lifesteal, damage wards, shop discounts or kill healing. Armor also adds a subtle visible layer to the hero. You must keep at least one weapon; dropping equipped gear updates your stats and chooses a remaining weapon when needed.
 
@@ -79,23 +83,19 @@ Weapon abilities include Iron Stampede, a radiant healing circle, a long piercin
 
 Nearby coins fly toward a living party member and collect once. Loot pickups animate toward their recipient. Dropped equipment can be collected immediately by an ally; its previous owner waits one second before reclaiming it.
 
-Gold buys equipment and healing draughts from Mara during the expedition. Gold and gear reset when you start a new run. Completed or failed expeditions award **embers** for character unlocks and equipable powers at camp. Previous permanent upgrade investments remain active in old saves. Starting a new expedition replaces the saved active expedition.
+Gold buys equipment and healing draughts from Mara during the expedition. Gold and gear reset when you start a new run. Completed or failed expeditions award **embers** for character unlocks at camp. Previous permanent upgrade investments remain active in old saves. Starting a new expedition replaces the saved active expedition.
 
 Animated story chapters introduce each floor and reflect your decisions later. Five authored dialogue variants vary the script between new campaigns; continuing keeps the exact script and choices from that run. Rescue the scout for party health and speed, or pursue the flame for increased damage. Later, take guaranteed supplies or accept a curse that makes enemies stronger in exchange for better chances of rare gear. Each decision is permanent for that campaign and changes later dialogue and the ending.
 
-**Boss arena** is a finite seeded gauntlet of **3–5 minibosses followed by one giant raid boss**. The Ashen Colossus, Rot Titan and Prism Sovereign have different chambers, phase patterns, fractured-ground hazards and safe-lane attacks. Short world-camera cinematics introduce raids and show their transformations and deaths. Recover and inspect gear between encounters; downed party members still need revival. Older three-guardian arena saves remain playable.
+**Boss arena** is endless: every seeded cycle contains **3–5 minibosses followed by one giant raid boss**. Boss health and damage grow across cycles while encounter loot improves. Clear checkpoints bank embers and keep a save; compare equipment between fights. A fallen teammate can be revived by proximity, and the run ends when the entire party falls. Active saves from the previous gauntlet migrate into endless play without resetting the current encounter.
+
+The Ember Colossus, Rot Titan and Prism Sovereign have different chambers, phase patterns, fractured-ground hazards and safe-lane attacks. Short world-camera cinematics introduce raids and show transformations and deaths.
 
 Boss chambers favor their guardian with lava vents, spore beds or crystal nodes. Only appropriate Crystal chambers have suppression wards; most arenas no longer contain floating ward fixtures. Death animations finish before stairs or the next encounter become available.
 
-**Camp games** provide three short challenges, each playable alone or cooperatively:
+**Camp games** draw a random challenge from **1,080 procedural combinations**: twelve objective families, ten physical arenas and nine environmental rules. Families include survival, crystal delivery, rune memory, lantern defense, moving beacons, conveyor crossings, pressure seals, meteor catching, color shelter, treasure heists, red-light statues and pushing a moonstone. Arena walls change movement routes; rule sets alter hazards and movement. The briefing explains the selected challenge before its timer begins.
 
-| Game | Goal |
-| --- | --- |
-| Ember Dodge | Survive falling embers for 45 seconds; at least one hero must remain alive. |
-| Crystal Relay | Collect crystals and bring them back to camp before 60 seconds. Carry up to three at a time; bank 18, 28 or 38 with one, two or three members. |
-| Rune Echo | Watch a rune sequence, move onto its platforms and confirm in order. Complete at least three sequences within 60 seconds. |
-
-Each camp round starts with a short instruction screen. Layouts, rule variants and timed events are randomized; pressing Ready begins the timer. Camp-game scores earn a small ember reward. They preserve your saved campaign or arena expedition.
+Play alone or with the full local party. Stand beside a fallen friend for three seconds to revive them; a full party wipe ends the round. Scores earn a small ember reward and camp challenges preserve the saved campaign or arena expedition. The next round selects another random challenge.
 
 The game saves a campaign or arena run periodically, when you change rooms and at pause or return to camp. There is one active expedition save. Continuing restores the whole party, their controllers and equipment, loose loot, enemies, puzzle progress, purchases, run condition, arena rounds, story variant and decisions, and AI states. Live projectiles, active ability effects and attack warnings clear on continue, with a brief damage grace period. Camp games start fresh each time; their active challenges are not saved.
 
@@ -106,6 +106,8 @@ Progress is stored in this browser at this file or site location. Keep using the
 The imported sprites and dungeon tiles are **[DungeonTileset II v1.7 by 0x72](https://0x72.itch.io/dungeontileset-ii)**, released under **CC0 1.0 Universal**. The original named PNG frames were packed into a lossless local atlas without resizing or recoloring. The renderer draws them at integer pixel scales with image smoothing disabled.
 
 The original page was unavailable to the import environment, so the art came from a pinned public mirror. The artist's CC0 declaration is preserved separately from a pinned license archive. [CREDITS.md](public/pixel-assets/CREDITS.md) documents those sources and adaptations; [manifest.json](public/pixel-assets/manifest.json) records original frame URLs and SHA-256 hashes. The complete CC0 text, source license record and original pack README are in [public/pixel-assets](public/pixel-assets). Credits are also included in the game and standalone HTML.
+
+The compact Necromancer uses [Tiny Dungeon by Kenney](https://kenney.nl/assets/tiny-dungeon), also CC0. The original native 16×16 PNG, bundled license, pinned source and hashes are in [public/pixel-assets/necromancer](public/pixel-assets/necromancer). Its colors and small mask details are adapted at runtime, with simple footstep motion from one authored pose.
 
 Gameplay, dungeon layouts, interface and synthesized audio are authored for Embervault. Asset links are external credit references; gameplay works without opening them.
 

@@ -139,6 +139,9 @@
       return ["#e3a25c", "#81ba8d", "#a79fd8"][game.floorIndex] || "#e3a25c";
     }
     hero(game, index = 0) {
+      return this.heroArt(game.players?.[index] || game.p);
+    }
+    heroArt(actor) {
       return (
         {
           knight: "knight_m",
@@ -146,8 +149,112 @@
           arcanist: "wizzard_m",
           rogue: "elf_m",
           necromancer: "necromancer",
-        }[(game.players?.[index] || game.p).classId] || "knight_m"
+        }[actor?.classId] || "knight_m"
       );
+    }
+    drawHero(actor, x, y, {
+      flip = false, alpha = 1, anim = "idle", prefix,
+      scale = 1, rotation = 0, time = this.time,
+    } = {}) {
+      actor ||= {};
+      const c = this.c, dwarf = actor.raceId === "dwarf",
+        art = prefix || this.heroArt(actor),
+        width = scale * (dwarf ? 1.08 : 1), height = scale * (dwarf ? .8 : 1);
+      if (!this.heroLayer && typeof document !== "undefined") {
+        this.heroLayer = document.createElement("canvas");
+        this.heroLayer.width = 32; this.heroLayer.height = 40;
+      }
+      const layer = this.heroLayer;
+      if (layer) {
+        const ink = layer.getContext("2d");
+        ink.clearRect(0, 0, 32, 40);
+        ink.imageSmoothingEnabled = false;
+        ink.save(); ink.translate(16, 30);
+        try {
+          this.c = ink;
+          this.heroFigure(actor, art, anim, time);
+        } finally {
+          this.c = c;
+          ink.restore();
+        }
+      }
+      c.save();
+      // Keep the feet planted when changing a race's proportions.
+      c.translate(Math.round(x), Math.round(y) + 5);
+      if (rotation) c.rotate(rotation);
+      if (flip) c.scale(-1, 1);
+      if (layer) {
+        // Scale the finished native pixels, including cloth and mask, together.
+        c.globalAlpha = alpha;
+        c.imageSmoothingEnabled = false;
+        c.drawImage(layer, -16 * width, -35 * height, 32 * width, 40 * height);
+      } else {
+        c.scale(width, height); c.translate(0, -5);
+        this.heroFigure(actor, art, anim, time, alpha);
+      }
+      c.restore();
+      return true;
+    }
+    heroFigure(actor, art, anim, time, alpha = 1) {
+      const necro = actor.classId === "necromancer";
+      if (necro && this.frame("kenney_necro")) {
+        this.compactNecromancer(actor, time, alpha);
+        return;
+      }
+      this.sprite(this.anim(art, anim, time), 0, 0, {
+        alpha, tint: necro ? "#102b21" : null,
+      });
+      if (necro) this.necromancerRobe(actor, 0, 0, false, alpha);
+      this.armor(actor, 0, 0, false, alpha);
+      if (necro) this.necromancerMask(0, 0, false, alpha);
+      if (actor.raceId === "elf") this.elfEars(actor, alpha);
+    }
+    compactNecromancer(actor, time, alpha) {
+      if (!this.necroTexture && typeof document !== "undefined") {
+        const texture = document.createElement("canvas"); texture.width = texture.height = 16;
+        const ink = texture.getContext("2d"), [sx, sy, w, h] = this.frame("kenney_necro");
+        ink.drawImage(this.image, sx, sy, w, h, 0, 0, 16, 16);
+        const pixels = ink.getImageData(0, 0, 16, 16);
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const i = (y * 16 + x) * 4, r = pixels.data[i];
+          if (!pixels.data[i + 3]) continue;
+          const skull = y >= 3 && y <= 10 && x >= 4 && x <= 12;
+          const color = r === 63 ? [10, 23, 17] : skull ? (r === 139 ? [143, 157, 132] : [218, 216, 188]) : r === 139 ? [29, 55, 39] : [48, 82, 54];
+          pixels.data[i] = color[0]; pixels.data[i + 1] = color[1]; pixels.data[i + 2] = color[2];
+        }
+        ink.putImageData(pixels, 0, 0); this.necroTexture = texture;
+      }
+      const c = this.c, step = actor.moving ? Math.floor(time * 8) % 2 : 0;
+      c.save(); c.globalAlpha = alpha;
+      if (this.necroTexture) c.drawImage(this.necroTexture, -8, -11 - step);
+      else this.sprite("kenney_necro", 0, -step, { alpha });
+      // Compact antlers complement the imported skull without stretching its body.
+      c.fillStyle = "#d8d4b7";
+      for (const side of [-1, 1]) {
+        c.fillRect(side < 0 ? -4 : 3, -11 - step, 1, 3);
+        c.fillRect(side < 0 ? -5 : 4, -12 - step, 1, 2);
+        c.fillRect(side < 0 ? -6 : 5, -11 - step, 1, 1);
+      }
+      c.save(); c.translate(0, 4); c.scale(.72, .4); this.armor(actor, 0, 0, false); c.restore();
+      if (actor.raceId === "elf") this.elfEars({ classId: "rogue" }, 1);
+      c.restore();
+    }
+    elfEars(actor, alpha = 1) {
+      const c = this.c,
+        y = actor.classId === "necromancer" ? -16
+          : /mage|arcanist/.test(actor.classId || "") ? -4 : -7;
+      c.save(); c.globalAlpha = alpha;
+      c.fillStyle = "#694c39";
+      c.fillRect(-11, y - 3, 2, 1); c.fillRect(-10, y - 2, 4, 1);
+      c.fillRect(-9, y - 1, 4, 2); c.fillRect(-7, y + 1, 2, 1);
+      c.fillRect(10, y - 3, 2, 1); c.fillRect(7, y - 2, 4, 1);
+      c.fillRect(6, y - 1, 4, 2); c.fillRect(6, y + 1, 2, 1);
+      c.fillStyle = "#d6a779";
+      c.fillRect(-9, y - 2, 2, 1); c.fillRect(-8, y - 1, 3, 1);
+      c.fillRect(8, y - 2, 2, 1); c.fillRect(6, y - 1, 3, 2);
+      c.fillStyle = "#f0c99b";
+      c.fillRect(-8, y - 1, 2, 1); c.fillRect(7, y - 1, 2, 1);
+      c.restore();
     }
     enemyArt(e) {
       const k = (e.kind || "").toLowerCase();
@@ -939,8 +1046,9 @@
         robe = /robe|vestment/.test(id),
         leather = /leather/.test(id),
         plate = /plate/.test(id),
-        dark = leather ? "#624f42" : robe ? "#514d72" : plate ? "#566574" : "#7c8d90",
-        light = leather ? "#ae8b65" : robe ? "#b5a5d1" : plate ? "#a5b8c1" : "#c0c4b3";
+        necroRobe = robe && p.classId === "necromancer",
+        dark = leather ? "#624f42" : necroRobe ? "#101d17" : robe ? "#514d72" : plate ? "#566574" : "#7c8d90",
+        light = leather ? "#ae8b65" : necroRobe ? "#506c4e" : robe ? "#b5a5d1" : plate ? "#a5b8c1" : "#c0c4b3";
       c.save(); c.globalAlpha = alpha * .9;
       c.translate(Math.round(x), Math.round(y));
       if (flip) c.scale(-1, 1);
@@ -958,18 +1066,54 @@
       }
       c.restore();
     }
-    necromancer(p, x, y, flip, alpha) {
+    necromancerRobe(p, x, y, flip, alpha = 1) {
       const c = this.c, walk = p.moving ? Math.floor(this.time * 8) % 2 : 0;
       c.save(); c.globalAlpha = alpha; c.translate(Math.round(x), Math.round(y));
       if (flip) c.scale(-1, 1);
-      c.fillStyle = "#173e35"; c.fillRect(-6, -16, 12, 16);
-      c.fillStyle = "#235448"; c.fillRect(-4, -15, 3, 13); c.fillRect(2, -11, 2, 10);
-      c.fillStyle = "#102b29"; c.fillRect(-6, -4 + walk, 3, 5); c.fillRect(3, -4 - walk, 3, 5);
-      c.fillStyle = "#132c28"; c.fillRect(-6, -25, 12, 10); c.fillRect(-4, -27, 8, 3);
-      c.fillStyle = "#bfc4a0"; c.fillRect(-4, -23, 8, 6); c.fillRect(-2, -17, 4, 2);
-      c.fillStyle = "#193f35"; c.fillRect(-3, -21, 2, 2); c.fillRect(1, -21, 2, 2);
-      c.fillStyle = "#7dd191"; c.fillRect(-2, -21, 1, 1); c.fillRect(2, -21, 1, 1);
-      c.fillStyle = "#5a7152"; c.fillRect(-3, -7, 6, 1);
+      c.fillStyle = "#080f0d";
+      c.fillRect(-7, -14, 14, 18); c.fillRect(-8, -12, 2, 7); c.fillRect(6, -12, 2, 7);
+      c.fillRect(-6, -21, 12, 11); c.fillRect(-4, -22, 8, 2);
+      c.fillStyle = "#173629";
+      c.fillRect(-5, -13, 4, 16); c.fillRect(2, -11, 3, 14);
+      c.fillRect(-5, -20, 2, 8); c.fillRect(3, -20, 2, 8);
+      c.fillStyle = "#244a35";
+      c.fillRect(-4, -12, 1, 13); c.fillRect(3, -9, 1, 11);
+      c.fillStyle = "#0d211a";
+      c.fillRect(-6, -3 + walk, 3, 7 - walk); c.fillRect(3, -3 - walk, 3, 7 + walk);
+      c.fillStyle = "#566849"; c.fillRect(-3, -6, 6, 1);
+      c.restore();
+    }
+    necromancerMask(x, y, flip, alpha = 1) {
+      const c = this.c;
+      c.save(); c.globalAlpha = alpha; c.translate(Math.round(x), Math.round(y));
+      if (flip) c.scale(-1, 1);
+      // Stepped, branching antlers and a long nasal bone read as a deer skull.
+      c.fillStyle = "#92957b";
+      for (const side of [-1, 1]) {
+        const bone = (xx, yy, w, h) => c.fillRect(side < 0 ? -xx - w : xx, yy, w, h);
+        bone(4, -23, 2, 5); bone(5, -25, 2, 3); bone(6, -27, 2, 3);
+        bone(7, -28, 1, 2); bone(7, -24, 3, 1); bone(9, -26, 1, 3);
+        bone(4, -26, 2, 1); bone(4, -28, 1, 3);
+      }
+      c.fillStyle = "#d9d3b3";
+      for (const side of [-1, 1]) {
+        c.fillRect(side < 0 ? -6 : 5, -24, 1, 5);
+        c.fillRect(side < 0 ? -7 : 6, -26, 1, 3);
+        c.fillRect(side < 0 ? -10 : 8, -24, 2, 1);
+        c.fillRect(side < 0 ? -5 : 4, -27, 1, 2);
+      }
+      c.fillStyle = "#8a9077";
+      c.fillRect(-5, -20, 10, 5); c.fillRect(-4, -15, 8, 3); c.fillRect(-3, -12, 6, 2);
+      c.fillStyle = "#ddd8b9";
+      c.fillRect(-4, -20, 8, 5); c.fillRect(-3, -15, 6, 2);
+      c.fillRect(-2, -13, 4, 3); c.fillRect(-1, -10, 2, 1);
+      c.fillStyle = "#f1e8cc";
+      c.fillRect(-2, -20, 3, 2); c.fillRect(-1, -16, 2, 4);
+      c.fillStyle = "#101c17";
+      c.fillRect(-3, -18, 2, 3); c.fillRect(1, -18, 2, 3);
+      c.fillRect(-1, -12, 2, 1);
+      c.fillStyle = "#628c62";
+      c.fillRect(-2, -17, 1, 1); c.fillRect(2, -17, 1, 1);
       c.restore();
     }
     player(game, ax, ay, index = 0) {
@@ -985,16 +1129,34 @@
         flip = Math.cos(angle) < 0;
       this.shadow(x, y);
       if (p.hp <= 0) {
-        this.sprite(this.anim(this.hero(game, index)), x, y, {
+        this.drawHero(p, x, y, {
           rotation: Math.PI / 2,
           alpha: 0.5,
         });
-        c.fillStyle = "#d4b87e";
+        const progress = clamp((p.reviveProgress || 0) / 3, 0, 1),
+          reviving = p.beingRevived || progress > 0,
+          ringY = y - 5;
+        c.save();
+        c.lineWidth = 3;
+        c.strokeStyle = "#17221f";
+        c.beginPath(); c.arc(x, ringY, 22, 0, Math.PI * 2); c.stroke();
+        c.lineWidth = 2;
+        c.strokeStyle = "#727b77";
+        c.beginPath(); c.arc(x, ringY, 22, 0, Math.PI * 2); c.stroke();
+        if (progress > 0) {
+          c.lineWidth = 3;
+          c.strokeStyle = progress > 0.75 ? "#edce8b" : "#9cdd99";
+          c.beginPath(); c.arc(x, ringY, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress); c.stroke();
+        }
+        c.fillStyle = reviving ? "#bce5a9" : "#d4b87e";
         c.font = "8px monospace";
         c.textAlign = "center";
-        c.fillText("P" + (index + 1) + " · DOWN", x, y - 24);
-        c.fillRect(x - 1, y - 18, 2, 8);
-        c.fillRect(x - 4, y - 15, 8, 2);
+        c.fillText("P" + (index + 1) + (reviving ? " · REVIVING" : " · DOWN"), x, y - 34);
+        c.font = "7px monospace";
+        c.fillText(reviving ? Math.ceil(Math.max(0, 3 - (p.reviveProgress || 0))) + "s" : "Stand nearby · 3s", x, y + 27);
+        c.fillRect(x - 1, ringY - 4, 2, 8);
+        c.fillRect(x - 4, ringY - 1, 8, 2);
+        c.restore();
         return;
       }
       if (game.players?.length > 1) {
@@ -1011,7 +1173,8 @@
       for (const g of ghosts) {
         g.age += this.frameDelta || 0;
         if (g.age < 0.2)
-          this.sprite(this.anim(this.hero(game, index), "run"), g.x, g.y, {
+          this.drawHero(p, g.x, g.y, {
+            anim: "run",
             alpha: (0.2 - g.age) * 2,
             flip: g.flip,
           });
@@ -1019,23 +1182,15 @@
       this.playerGhosts[index] = ghosts.filter((g) => g.age < 0.2);
       const inv = p.iframes || p.invuln || p.invincible || 0;
       const heroAlpha = inv > 0 && Math.floor(this.time * 15) % 2 ? 0.5 : 1;
-      this.sprite(
-        this.anim(this.hero(game, index), moving ? "run" : "idle"),
-        x,
-        y,
-        {
-          flip,
-          alpha: heroAlpha,
-        },
-      );
-      if (p.classId === "necromancer") this.necromancer(p, x, y, flip, heroAlpha);
-      this.armor(p, x, y, flip, heroAlpha);
+      this.drawHero(p, x, y, {
+        anim: moving ? "run" : "idle", flip, alpha: heroAlpha,
+      });
       const data = root.DungeonData,
         weapons = data.weapons || {},
         weapon =
           weapons[p.weaponId] || weapons[p.equipped?.weapon?.baseId] || {},
         sid = weapon.sprite || "weapon_knight_sword";
-      this.weapon(p, weapon, sid, x, y, angle);
+      this.weapon(p, weapon, sid, x, y + (p.raceId === "dwarf" ? 3 : 0), angle);
     }
     weapon(p, weapon, sid, x, y, angle) {
       if (!this.frame(sid)) return;
@@ -1203,7 +1358,7 @@
     summon(e, game) {
       const c = this.c, x = e.x * T, y = e.y * T,
         prefix = /ghoul/.test(e.kind) ? "tiny_zombie" : "skelet",
-        dead = e.hp <= 0, fade = dead ? clamp(e.deathTime / .7, 0, 1) : 1;
+        dead = e.hp <= 0, fade = dead ? clamp(e.deathTime / .7, 0, 1) : e.persistent && e.ttl <= 4 ? .45 + Math.max(0, e.ttl) / 4 * .55 : 1;
       this.shadow(x, y, 6);
       this.sprite(this.anim(prefix, e.moving ? "run" : "idle"), x, y, {
         flip: Math.cos(e.facing || 0) < 0, scale: .9, tint: "#70b48c38",
@@ -1884,10 +2039,26 @@
           T,
       };
     }
-    portrait(canvas, prefix) {
+    portrait(canvas, prefix, actor) {
       const c = canvas.getContext("2d");
       c.imageSmoothingEnabled = false;
       c.clearRect(0, 0, canvas.width, canvas.height);
+      if (actor) {
+        // A shared framing scale keeps the dwarf's shorter stature visible.
+        const scale = Math.min(canvas.width / 26, canvas.height / 36) * .9,
+          previousContext = this.c;
+        c.save();
+        try {
+          this.c = c;
+          this.drawHero(actor, canvas.width / 2, canvas.height / 2 + 10 * scale, {
+            prefix, scale,
+          });
+        } finally {
+          this.c = previousContext;
+          c.restore();
+        }
+        return;
+      }
       const id = this.anim(prefix),
         s = this.sprites[id];
       if (!s) return;

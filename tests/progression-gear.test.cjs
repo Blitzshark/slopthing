@@ -33,7 +33,7 @@ test("gear comparisons preserve signed improvements and lower-is-better attack t
   assert.equal(armor.find((row) => row.key === "defense").unit, "%");
 });
 
-test("shop purchases and selections are atomic, reject duplicate or unaffordable unlocks and preserve unrelated progress", () => {
+test("class purchases and selections are atomic while retired powers cannot be bought or selected", () => {
   const raw = { embers: 1000, selectedClass: "knight", stats: { wins: 3 }, custom: { keep: true }, powers: ["invalid", "none", "none"] }, original = JSON.stringify(raw);
   const normalized = Progression.normalizeProfile(raw);
   assert.deepEqual(normalized.classes, ["knight", "arcanist", "rogue"]);
@@ -46,10 +46,76 @@ test("shop purchases and selections are atomic, reject duplicate or unaffordable
   assert.equal(Progression.purchase(raw, "power", "not-a-power"), null);
   assert.deepEqual(owned.stats, raw.stats); assert.deepEqual(owned.custom, raw.custom);
   owned = Progression.select(owned, "class", "necromancer"); assert.equal(owned.selectedClass, "necromancer");
-  const power = Progression.purchase(owned, "power", "stormheart"); assert.ok(power);
-  const selected = Progression.select(power, "power", "stormheart"); assert.equal(selected.selectedPower, "stormheart");
-  assert.equal(selected.embers, owned.embers - Progression.powers.stormheart.cost);
+  for (const id of ["none", "stormheart", "bloodpact", "bulwark", "soulkeeper"]) {
+    assert.equal(Progression.purchase(owned, "power", id), null);
+    assert.equal(Progression.select({ ...owned, powers: ["none", id], selectedPower: id }, "power", id), null);
+  }
   assert.equal(JSON.stringify(raw), original);
+});
+
+test("retiring purchased powers refunds each known unlock once and preserves progression without mutating input", () => {
+  const raw = { embers: 37, powers: ["none", "stormheart", "stormheart", "bloodpact", "bulwark", "soulkeeper", "unknown"], selectedPower: "stormheart",
+    classes: ["knight", "necromancer"], selectedClass: "necromancer", races: ["elf"], selectedRace: "elf",
+    upgrades: { force: 2 }, stats: { wins: 3 }, completedCampaigns: ["heartfire"], custom: { keep: true } }, original = JSON.stringify(raw);
+  const migrated = Progression.migrateProfile(raw);
+  assert.equal(migrated.embers, 37 + 120 + 90 + 100 + 130);
+  assert.equal(migrated.powersRetired, true); assert.deepEqual(migrated.powers, ["none"]); assert.equal(migrated.selectedPower, "none");
+  assert.ok(migrated.classes.includes("necromancer")); assert.equal(migrated.selectedClass, "necromancer"); assert.equal(migrated.selectedRace, "elf");
+  for (const key of ["upgrades", "stats", "completedCampaigns", "custom"]) assert.deepEqual(migrated[key], raw[key]);
+  assert.deepEqual(Progression.migrateProfile(migrated), migrated);
+  assert.deepEqual(Progression.migrateProfile(JSON.stringify(raw)), migrated);
+  assert.equal(Progression.migrateProfile({ embers: 12, selectedPower: "stormheart" }).embers, 12, "selection alone does not prove a purchase");
+  assert.equal(Progression.migrateProfile({ embers: 12, powers: ["stormheart"], powersRetired: true }).embers, 12);
+  assert.equal(JSON.stringify(raw), original);
+});
+
+test("core profiles and restored legacy runs retire powers without refunding an unlock twice", () => {
+  const legacy = { embers: 19, powers: ["none", "stormheart", "stormheart"], selectedPower: "stormheart" }, original = JSON.stringify(legacy);
+  const profile = C.profile(legacy);
+  assert.equal(profile.embers, 139); assert.equal(profile.powersRetired, true);
+  assert.deepEqual(profile.powers, ["none"]); assert.equal(profile.selectedPower, "none");
+  assert.deepEqual(C.profile(JSON.stringify(profile)), profile);
+  const g = new C.Game(profile, "knight", 41), saved = g.save();
+  saved.profile = legacy; saved.party[0].powerId = saved.players[0].powerId = saved.p.powerId = "stormheart";
+  const restored = C.Game.restore(saved); assert.ok(restored);
+  assert.equal(restored.profile.embers, 139); assert.equal(restored.profile.powersRetired, true); assert.equal(restored.p.powerId, "none");
+  assert.ok(Math.abs(restored.stats.damage - 1.06) < 1e-9); assert.equal(restored.stats.crit, .05);
+  const continued = C.Game.restore(restored.save()); assert.ok(continued); assert.deepEqual(continued.profile, restored.profile);
+  assert.equal(JSON.stringify(legacy), original);
+});
+
+test("imbroke grants exactly 100000 embers once and preserves unrelated progression", () => {
+  const raw = { ...C.profile(), embers: 73, classes: ["knight", "arcanist", "rogue", "necromancer"], selectedClass: "necromancer", selectedRace: "elf",
+    upgrades: { ...C.profile().upgrades, force: 2 }, stats: { runs: 8, wins: 3, kills: 41, bestFloor: 2 },
+    unlockedCampaigns: ["heartfire", "mirebound"], completedCampaigns: ["heartfire"], custom: { keep: true } }, original = JSON.stringify(raw);
+  const result = Progression.redeem(raw, "  ImBrOkE\n");
+  assert.equal(result.ok, true); assert.equal(result.reason, "redeemed"); assert.equal(result.amount, 100000);
+  assert.equal(result.profile.embers, 100073); assert.deepEqual(result.profile.redeemedCodes, ["imbroke"]); assert.notEqual(result.profile, raw);
+  for (const key of ["classes", "selectedClass", "selectedRace", "upgrades", "stats", "unlockedCampaigns", "completedCampaigns", "custom"]) assert.deepEqual(result.profile[key], raw[key]);
+  assert.equal(JSON.stringify(raw), original);
+  const second = Progression.redeem(result.profile, "IMBROKE");
+  assert.equal(second.ok, false); assert.equal(second.reason, "already-redeemed"); assert.equal(second.amount, 0);
+  assert.deepEqual(second.profile, result.profile); assert.equal(result.profile.embers, 100073);
+  assert.equal(Progression.redeem(C.profile(), "imbroke").profile.embers, 100000, "a separate profile may redeem the code");
+});
+
+test("invalid codes grant nothing and claimed codes survive normalization, core profiles and saved runs", () => {
+  const raw = { ...C.profile(), embers: 999999 }, original = JSON.stringify(raw);
+  for (const code of [undefined, null, 0, {}, "", " ", "imbrok", "imbroke extra"]) {
+    const result = Progression.redeem(raw, code);
+    assert.equal(result.ok, false); assert.equal(result.reason, "invalid"); assert.equal(result.amount, 0); assert.equal(result.profile.embers, 999999);
+  }
+  assert.equal(JSON.stringify(raw), original);
+  const malformed = { redeemedCodes: [" IMBROKE ", "imbroke", null, 0] }, before = JSON.stringify(malformed);
+  assert.deepEqual(Progression.normalizeProfile(malformed).redeemedCodes, ["imbroke"]);
+  assert.equal(JSON.stringify(malformed), before);
+  const claimed = Progression.redeem(raw, "imbroke").profile;
+  const normalized = C.profile(JSON.stringify(claimed));
+  assert.equal(normalized.embers, 1099999); assert.deepEqual(normalized.redeemedCodes, ["imbroke"]);
+  const g = new C.Game(normalized, "knight", 41), restored = C.Game.restore(JSON.stringify(g.save())); assert.ok(restored);
+  assert.equal(restored.profile.embers, 1099999); assert.deepEqual(restored.profile.redeemedCodes, ["imbroke"]);
+  const again = Progression.redeem(C.profile(restored.profile), "  imBROKE ");
+  assert.equal(again.ok, false); assert.equal(again.reason, "already-redeemed"); assert.equal(again.amount, 0); assert.equal(again.profile.embers, 1099999);
 });
 
 test("Human, Elf and Dwarf are free baseline races for fresh and legacy profiles", () => {
@@ -72,26 +138,24 @@ test("Human, Elf and Dwarf are free baseline races for fresh and legacy profiles
   assert.ok(Progression.classes.necromancer.cost > 0);
 });
 
-test("race and power bonuses add when they share a stat and do not mutate their definitions", () => {
+test("race bonuses apply once and retired powers add no effects or mutate definitions", () => {
   const definitions = JSON.stringify({ races: Progression.races, powers: Progression.powers });
   const human = Progression.bonuses("human", "stormheart"), dwarf = Progression.bonuses("dwarf", "bulwark");
-  assert.ok(Math.abs(human.damage - .16) < 1e-9); assert.equal(human.crit, .035);
-  assert.equal(dwarf.hp, 38); assert.equal(dwarf.thorns, 4);
-  assert.deepEqual(Progression.bonuses("elf", "bloodpact"), { speed: .4, lifesteal: .035 });
+  assert.deepEqual(human, { damage: .06 }); assert.deepEqual(dwarf, { hp: 20 });
+  assert.deepEqual(Progression.bonuses("elf", "bloodpact"), { speed: .4 });
   assert.deepEqual(Progression.bonuses("unknown", "unknown"), {});
   human.damage = 100; dwarf.hp = 100;
   assert.equal(JSON.stringify({ races: Progression.races, powers: Progression.powers }), definitions);
 });
 
-test("race selections apply per member, combine with class and power stats, and survive saving", () => {
-  const paid = Progression.purchase({ ...C.profile(), embers: 1000 }, "power", "stormheart"),
-    profile = Progression.select(paid, "power", "stormheart"),
+test("race selections apply per member, combine with class stats and survive saving", () => {
+  const profile = C.profile({ embers: 1000, powers: ["stormheart"], selectedPower: "stormheart" }),
     party = ["human", "elf", "dwarf"].map((raceId, index) => ({ classId: "arcanist", raceId, controller: index < 2 ? "human" : "ai" })),
     g = new C.Game(profile, "arcanist", 41, { party });
   for (const [index, raceId] of ["human", "elf", "dwarf"].entries()) {
     const player = g.players[index];
-    assert.equal(player.raceId, raceId); assert.equal(player.powerId, "stormheart");
-    assert.ok(Math.abs(player.stats.damage - (raceId === "human" ? 1.24 : 1.18)) < 1e-9);
+    assert.equal(player.raceId, raceId); assert.equal(player.powerId, "none");
+    assert.ok(Math.abs(player.stats.damage - (raceId === "human" ? 1.14 : 1.08)) < 1e-9);
     assert.ok(Math.abs(player.stats.speed - (D.classes.arcanist.speed + (raceId === "elf" ? .4 : 0))) < 1e-9);
     assert.equal(player.maxHp, D.classes.arcanist.hp + (raceId === "dwarf" ? 20 : 0));
     assert.equal(g.ability(index).weaponId, D.classes.arcanist.weapon);
@@ -265,15 +329,15 @@ test("gear passives change direct hits, healing, damage protection and actual me
   assert.equal(shop.offerPrice(offer), 30); assert.equal(shop.buy(offer.id), true); assert.equal(shop.p.coins, 70); assert.equal(shop.p.potions, 1);
 });
 
-test("purchased powers apply to starting stats and innate and weapon actions have independent cooldowns", () => {
-  let profile = Progression.purchase({ ...C.profile(), embers: 1000 }, "power", "stormheart"); profile = Progression.select(profile, "power", "stormheart");
-  const g = new C.Game(profile, "knight", 41); assert.ok(Math.abs(g.p.stats.damage - 1.16) < .001); assert.ok(Math.abs(g.p.stats.crit - .085) < .001);
+test("retired powers leave innate and weapon actions independent without adding damage or lifesteal", () => {
+  const profile = { embers: 1000, powers: ["stormheart"], selectedPower: "stormheart" };
+  const g = new C.Game(profile, "knight", 41); assert.ok(Math.abs(g.p.stats.damage - 1.06) < .001); assert.equal(g.p.stats.crit, .05);
   assert.equal(g.useRaceAbility(0), true); assert.ok(g.p.raceCooldown > 0); assert.equal(g.p.skillCooldown, 0);
   assert.equal(g._skill(), true); assert.ok(g.p.skillCooldown > 0); assert.equal(g.useRaceAbility(0), false);
-  const restored = C.Game.restore(g.save()); assert.ok(restored); assert.equal(restored.p.powerId, "stormheart"); assert.ok(restored.p.raceCooldown > 0);
-  const blood = Progression.select(Progression.purchase({ ...C.profile(), embers: 1000 }, "power", "bloodpact"), "power", "bloodpact"), vampire = new C.Game(blood, "knight", 41);
+  const restored = C.Game.restore(g.save()); assert.ok(restored); assert.equal(restored.p.powerId, "none"); assert.ok(restored.p.raceCooldown > 0);
+  const blood = { embers: 1000, powers: ["bloodpact"], selectedPower: "bloodpact" }, vampire = new C.Game(blood, "knight", 41);
   vampire.p.hp = 50; vampire.stats.crit = 0; const foe = vampire._spawn("guardian", 22, 15); foe.hp = foe.maxHp = 1000; vampire._hitEnemy(foe, 100);
-  assert.ok(vampire.p.hp >= 53 && vampire.p.hp <= 54);
+  assert.equal(vampire.p.hp, 50);
 });
 
 test("the mythical Necromancer unlock raises a persistent varied army and saves its owned summons", () => {
@@ -284,7 +348,7 @@ test("the mythical Necromancer unlock raises a persistent varied army and saves 
   const cooldown = g.p.skillCooldown; assert.equal(g.useRaceAbility(), true); assert.equal(g.p.skillCooldown, cooldown); assert.ok(g.p.raceCooldown > 0);
   const party = [{ classId: "knight", controller: "human" }, { classId: "arcanist", controller: "human" }, { classId: "necromancer", controller: "ai" }], group = new C.Game(profile, "knight", 41, { party });
   const highTier = group.makeItem("armor", "dusk_plate", "epic", 9);
-  assert.equal(highTier.level, 6); group.players[2].inventory.push(highTier);
+  assert.equal(highTier.level, 9); group.players[2].inventory.push(highTier);
   group.equipBest(2); group.setAutoEquipOnPickup(true, 2); assert.equal(group._withPlayer(2, () => group._skill()), true);
   const continued = C.Game.restore(group.save()); assert.ok(continued);
   assert.equal(continued.players.length, 3); assert.equal(continued.summons.length, 8);

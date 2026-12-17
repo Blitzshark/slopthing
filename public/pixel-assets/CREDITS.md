@@ -19,3 +19,7 @@ That record is included verbatim in source-license.txt. The complete CC0 dedicat
 Changes: Repacked the original named PNG frames into a lossless atlas. No resizing or recoloring.
 
 All runtime art is local in atlas.png. atlas.json lists [x, y, width, height] source rectangles by their original frame names. manifest.json records original file SHA-256 hashes and pinned download URLs. No remote requests are needed to play.
+
+## Compact Necromancer
+
+The player Necromancer uses the native 16×16 hooded skeletal character from [Tiny Dungeon by Kenney](https://kenney.nl/assets/tiny-dungeon), CC0 1.0. Its original PNG, bundled license, pinned mirror and hashes are preserved in [necromancer/](necromancer/). It is appended to the atlas without moving the 0x72 frames. The game applies a dark green/black palette, small antler details and runtime footstep motion to this static pose. Run `node scripts/import-necromancer.cjs` after reimporting the original atlas to append this character again.

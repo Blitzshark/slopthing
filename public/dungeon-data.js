@@ -119,7 +119,7 @@
     },
     twin_daggers: {
       id: "twin_daggers",
-      name: "Pilferer Blades",
+      name: "Pilferer's Dagger",
       sprite: "dagger",
       type: "melee",
       damage: 13,
@@ -128,7 +128,7 @@
       arc: 1.8,
       crit: 0.16,
       color: "#e4eaf1",
-      description: "Two quick blades with a greatly increased critical chance.",
+      description: "A fast, light dagger with a greatly increased critical chance.",
     },
     venom_fangs: {
       id: "venom_fangs",
@@ -520,7 +520,7 @@
     spear: "weapon_spear",
     greatsword: "weapon_anime_sword",
     frost_blade: "weapon_lavish_sword",
-    twin_daggers: "weapon_duel_sword",
+    twin_daggers: "weapon_knife",
     venom_fangs: "weapon_knife",
     ember_wand: "weapon_red_magic_staff",
     frost_staff: "weapon_green_magic_staff",

@@ -14,7 +14,7 @@ Choose **Campaign**, **Boss arena** or **Camp games** at the menu. Configure eac
 | --- | --- | --- |
 | Knight | Wayfarer Sword | 120 base health and 6% damage protection. |
 | Arcanist | Cinder Wand | 85 base health and 8% extra damage with every weapon. |
-| Rogue | Pilferer Blades | 95 base health, 6% extra critical chance and longer, cheaper dodges. |
+| Rogue | Pilferer's Dagger | 95 base health, 6% extra critical chance and longer, cheaper dodges. |
 
 The **Q ability belongs to the equipped weapon**, so any class can use any weapon ability. Changing weapons keeps the current ability cooldown; innate class bonuses remain.
 

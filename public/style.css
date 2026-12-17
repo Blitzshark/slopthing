@@ -1688,3 +1688,377 @@ body.mode-arena .wallet small {
   color: #8eaaa0;
   border-color: #42615b;
 }
+
+/* Party setup and the compact, readable expedition HUD. */
+.party-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.party-setup:has(.party-slots) { display: block; }
+.party-slot {
+  min-width: 0;
+  padding: 11px;
+  border: 2px solid #536d74;
+  background: #17282f;
+  box-shadow: inset 0 0 0 1px #0e1b22, 2px 2px 0 #08121a;
+}
+.party-slot header, .party-slot .slot-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.party-slot h3, .party-slot > b { font-size: 12px; color: #ecd8ac; }
+.party-slot small, .party-slot .slot-note { font-size: 10px; line-height: 1.6; }
+.party-slot .class-grid { gap: 4px; margin-top: 8px; }
+.party-slot .class-grid button { padding: 6px 3px; font-size: 10px; }
+.party-slot .class-card canvas { width: 48px; height: 56px; }
+.party-slot .class-card b { font-size: 11px; }
+.party-slot .class-card small { font-size: 9px; }
+.controller-options { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.controller-options button { flex: 1 1 48px; min-width: 0; padding: 5px 4px; font-size: 10px; }
+.controller-options .selected, .controller-options [aria-pressed="true"],
+.party-slot .class-grid .selected:not(.class-card) {
+  color: #e9d6ac;
+  border-color: #c3a56b;
+  background: #3c453b;
+  box-shadow: inset 0 -2px #b99b62;
+}
+.party-slot[data-controller="ai"], .party-slot.ai { border-color: #6b8d78; }
+.party-slot[data-controller="off"], .party-slot.inactive { opacity: 0.65; }
+#party-status {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  width: 224px;
+  max-width: 31vw;
+  display: grid;
+  gap: 5px;
+}
+#party-status > *, .party-member, .party-status-card {
+  min-width: 0;
+  padding: 7px 9px;
+  background: #16272ff2;
+  border: 2px solid #587078;
+  box-shadow: 2px 2px 0 #0710169c;
+}
+#party-status header, #party-status .party-name, #party-status .member-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+#party-status strong, #party-status b { font-size: 10px; color: #e8d4a7; }
+#party-status small, #party-status .party-role, #party-status .member-status {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  color: #a9c2b5;
+  line-height: 1.4;
+}
+#party-status .meter { height: 5px; margin-top: 5px; }
+#party-status .meter i { background: #8eb9a0; }
+#party-status .down, #party-status [data-state="down"] { border-color: #a7675e; }
+#party-status .ai { border-color: #5e8271; }
+#party-hotbars, body.coop #party-hotbars {
+  bottom: 12px;
+  width: min(1100px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  gap: 10px;
+  align-items: stretch;
+}
+#party-hotbars:has(#p2-hotbar[hidden]) { width: max-content; }
+#party-hotbars .hotbar, #p1-hotbar, #p2-hotbar {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px;
+  gap: 4px;
+  align-items: stretch;
+}
+#party-hotbars .hotbar button {
+  flex: 1 1 58px;
+  min-width: 0;
+  padding: 5px 6px;
+  white-space: normal;
+  text-align: center;
+}
+#party-hotbars .hotbar b, #skill-name, #p2-skill-name {
+  margin-top: 3px;
+  min-height: 0;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+#party-hotbars .hotbar small {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+#party-hotbars #attack-hud small, #party-hotbars #dodge-hud small,
+#party-hotbars #p2-attack-hud small, #party-hotbars #p2-dodge-hud small,
+#party-hotbars #p2-bag-hud small { display: none; }
+#party-hotbars #bag-hud, #party-hotbars #map-hud, #party-hotbars #pause-hud,
+#party-hotbars #p2-bag-hud { flex: 0 1 42px; padding: 5px 3px; }
+#party-hotbars .hotbar kbd { font-size: 8px; padding: 1px 3px; }
+#party-hotbars .stamina { flex: 0 0 52px; width: 52px; margin: 0 3px; font-size: 7px; }
+#party-hotbars .stamina .bar-owner { margin-bottom: 3px; font-size: 10px; }
+#party-hotbars .hotbar-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  font-size: 10px;
+  color: #c2d4c1;
+}
+#party-hotbars .hotbar-actions { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; }
+#party-hotbars .hotbar-hint { font-size: 8px; padding-top: 3px; gap: 8px; }
+#party-hotbars .hotbar-hint kbd { font-size: 7px; padding: 0 2px; }
+#interaction, body.coop #interaction { bottom: 112px; }
+#notices, body.coop #notices { bottom: 126px; }
+
+/* Item icons stay on a square nine-slot grid; the selected item owns the text. */
+.inventory-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(190px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.inventory-layout > * { min-width: 0; }
+.gear-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+  padding: 7px;
+  border: 2px solid #6e7c79;
+  background: #14222a;
+  box-shadow: inset 0 0 0 2px #0b1720;
+}
+.inventory-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 2px solid #75847e;
+  background: #384b50;
+  box-shadow: inset 2px 2px 0 #1a2d34, inset -2px -2px 0 #8a958366;
+  line-height: 1;
+}
+.inventory-slot:hover:not(:disabled) { background: #4d635f; border-color: #d1c18d; }
+.inventory-slot.selected, .inventory-slot[aria-selected="true"] {
+  background: #5b6652;
+  border-color: #f1d29a;
+  box-shadow: inset 0 0 0 2px #292e28, 0 0 0 1px #c9a76b;
+}
+.inventory-slot.empty { opacity: 0.62; }
+.inventory-slot canvas, .inventory-slot img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.inventory-slot .count, .inventory-slot .item-count {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  color: #fff1cf;
+  font-size: 9px;
+  text-shadow: 1px 1px 0 #101c23;
+}
+.equipment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+.equipment-grid .inventory-slot { min-height: 54px; }
+.equipment-grid .equipment-slot { min-width: 0; padding: 9px; border: 2px solid #677a78; background: #172a31; }
+.equipment-grid small { display: block; font-size: 9px; line-height: 1.4; }
+.item-detail {
+  min-width: 0;
+  padding: 13px;
+  background: #172b33;
+  border: 2px solid #5f7678;
+  box-shadow: inset 0 0 0 1px #0d1d25;
+}
+.item-detail h3, .item-detail h2 { font-size: 14px; line-height: 1.5; color: #ead7b0; }
+.item-detail p, #modal-content .item-detail p { font-size: 11px; line-height: 1.7; margin: 9px 0; }
+.item-detail small { display: block; font-size: 10px; line-height: 1.6; }
+.item-detail .actions { margin-top: 12px; gap: 6px; }
+.item-detail button { padding: 7px 9px; font-size: 11px; }
+.inventory-preview {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 116px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #12232b;
+  border: 2px solid #5d7573;
+}
+.inventory-preview canvas, .inventory-preview img { image-rendering: pixelated; max-width: 100%; max-height: 150px; object-fit: contain; }
+.inventory-layout .stats-line { gap: 7px 14px; font-size: 10px; padding: 10px 0; }
+
+/* The discovery map is one crisp local canvas with a small, readable key. */
+.discovery-map { padding: 10px; background: #10212a; border: 2px solid #637b7b; box-shadow: inset 0 0 0 2px #0a1720; }
+.discovery-map canvas { display: block; width: 100%; max-width: 100%; height: auto; max-height: max(140px, calc(90vh - 240px)); object-fit: contain; image-rendering: pixelated; image-rendering: crisp-edges; }
+.map-key, .room-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; color: #c7d3c1; font-size: 10px; line-height: 1.6; }
+.map-key > *, .room-legend > * { display: inline-flex; align-items: center; gap: 6px; }
+.map-key i, .room-legend i { display: inline-block; width: 8px; height: 8px; background: currentColor; border: 1px solid #d2dac144; }
+
+/* A caption at the edge of the scene, with the actors left in view. */
+#story-panel, body.coop #story-panel {
+  bottom: 12px;
+  width: min(840px, calc(100vw - 32px));
+  max-height: 32vh;
+  padding: 10px 14px;
+  border-width: 2px;
+  box-shadow: inset 0 0 0 1px #f0dfb3, 3px 3px 0 #071016aa;
+}
+#story-panel .story-dialogue { font-size: 12px; line-height: 1.5; }
+#story-panel .eyebrow { font-size: 9px; line-height: 1.4; letter-spacing: 1px; }
+#story-panel #story-line { min-height: 18px; margin: 5px 0; font-size: 12px; line-height: 1.5; }
+#story-panel #story-progress { font-size: 9px; line-height: 1.4; }
+#story-panel .story-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+#story-panel .story-choices button { min-width: 0; padding: 6px 8px; font-size: 10px; line-height: 1.4; }
+#story-panel .story-choices button small { margin-top: 2px; font-size: 9px; line-height: 1.4; }
+#story-panel .story-choices kbd { font-size: 8px; padding: 0 3px; }
+#story-panel #story-reveal { margin-top: 6px; padding: 4px 8px; font-size: 10px; }
+
+@media (min-width: 821px) and (max-width: 1100px) {
+  #party-hotbars .hotbar { flex-wrap: wrap; }
+  #party-hotbars .stamina { display: flex; align-items: center; gap: 8px; flex: 0 0 100%; width: 100%; margin: 0; }
+  #party-hotbars .stamina .bar-owner { margin: 0; }
+  #party-hotbars .stamina .meter { flex: 1; margin: 0; max-width: 100px; }
+  #party-hotbars .hotbar button { flex-basis: 52px; padding: 5px 4px; }
+  #party-hotbars #bag-hud, #party-hotbars #map-hud, #party-hotbars #pause-hud, #party-hotbars #p2-bag-hud { flex-basis: 44px; }
+}
+@media (max-width: 820px) {
+  #party-hotbars, body.coop #party-hotbars { bottom: 10px; width: min(680px, calc(100vw - 24px)); max-width: none; flex-direction: column; gap: 6px; }
+  #party-hotbars .hotbar, #p1-hotbar, #p2-hotbar { width: 100%; flex: 0 1 auto; }
+  #party-hotbars .hotbar button { padding: 5px; }
+  #party-hotbars .hotbar small { font-size: 8px; }
+  #party-hotbars .stamina { flex-basis: 44px; width: 44px; }
+  body.coop #interaction { bottom: 185px; }
+  body.coop #notices { bottom: 200px; }
+  .inventory-layout { grid-template-columns: minmax(0, 1fr) minmax(170px, 0.9fr); gap: 12px; }
+  #party-status { top: 12px; left: 12px; width: 184px; }
+}
+@media (max-width: 620px) {
+  .party-slots { grid-template-columns: 1fr; gap: 8px; }
+  .party-slot { padding: 10px; }
+  .party-slot .class-grid button { padding: 7px; font-size: 11px; }
+  .inventory-layout { grid-template-columns: 1fr; }
+  .inventory-layout .item-detail { order: 3; }
+  .inventory-preview { min-height: 92px; }
+  .inventory-preview canvas, .inventory-preview img { max-height: 100px; }
+  .equipment-grid { gap: 5px; }
+  .gear-grid { gap: 3px; padding: 5px; }
+}
+@media (max-width: 520px) {
+  #party-hotbars, body.coop #party-hotbars { width: calc(100vw - 16px); }
+  #party-hotbars .hotbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 5px; gap: 4px; }
+  #party-hotbars .stamina { grid-column: 1; grid-row: 1; width: 100%; margin: 0; font-size: 6px; letter-spacing: 0; }
+  #party-hotbars .stamina > span:not(.bar-owner) { display: none; }
+  #party-hotbars .stamina .bar-owner { font-size: 9px; margin-bottom: 2px; }
+  #party-hotbars .stamina .meter { margin-top: 2px; height: 4px; }
+  #party-hotbars .hotbar button { min-height: 45px; padding: 4px 2px; }
+  #party-hotbars .hotbar b { font-size: 9px; line-height: 1.25; margin-top: 2px; }
+  #party-hotbars .hotbar small { font-size: 8px; line-height: 1.2; margin-top: 2px; }
+  #party-hotbars .hotbar kbd { font-size: 7px; padding: 0 2px; }
+  #attack-hud, #p2-attack-hud { grid-row: 2; grid-column: 1; }
+  #dodge-hud, #p2-dodge-hud { grid-row: 2; grid-column: 2; }
+  #skill-hud, #p2-skill-hud { grid-row: 2; grid-column: 3; }
+  #potion-hud, #p2-potion-hud { grid-row: 2; grid-column: 4; }
+  #party-hotbars #bag-hud, #party-hotbars #p2-bag-hud { grid-row: 1; grid-column: 2; }
+  #party-hotbars #map-hud { grid-row: 1; grid-column: 3; }
+  #party-hotbars #pause-hud { grid-row: 1; grid-column: 4; }
+  #party-hotbars #bag-hud, #party-hotbars #map-hud, #party-hotbars #pause-hud, #party-hotbars #p2-bag-hud { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 24px; padding: 3px 2px; }
+  #party-hotbars #bag-hud b, #party-hotbars #map-hud b, #party-hotbars #pause-hud b, #party-hotbars #p2-bag-hud b { margin: 0; font-size: 8px; }
+  #party-hotbars .hotbar-hint { grid-column: 1/-1; padding-top: 2px; font-size: 7px; }
+  body.coop #interaction { bottom: 235px; }
+  body.coop #notices { bottom: 250px; }
+  #party-status { top: 8px; left: 8px; width: 148px; max-width: 46vw; gap: 4px; }
+  #party-status > * { padding: 5px 6px; }
+  #party-status strong, #party-status b, #party-status .party-name { font-size: 9px; }
+  #party-status small, #party-status .party-role, #party-status .member-status { font-size: 8px; }
+  .gear-grid { gap: 2px; padding: 4px; }
+  .inventory-slot { border-width: 2px; padding: 1px; }
+  .inventory-slot .count, .inventory-slot .item-count { font-size: 8px; }
+  .item-detail { padding: 10px; }
+  #story-panel, body.coop #story-panel { width: calc(100vw - 16px); bottom: 10px; max-height: 38vh; padding: 8px 10px; }
+  #story-panel .story-choices { gap: 4px; margin-top: 6px; }
+  #story-panel .story-choices button { padding: 5px 6px; font-size: 9px; }
+  #story-panel .story-choices button small { font-size: 8px; }
+}
+
+/* Compact party and inventory details shared by the offline panel module. */
+#party-status .party-card { margin: 0; }
+#party-status .party-portrait, #party-status canvas { float: left; width: 24px; height: 34px; object-fit: contain; image-rendering: pixelated; margin-right: 8px; }
+#hud:has(#party-status > :nth-child(2)) #objective { top: 166px; }
+#hud:has(#party-status > :nth-child(3)) #objective { top: 228px; }
+.hotbar-occluded { opacity: 0.25; transition: opacity 0.12s linear; }
+.hotbar-occluded:hover, .hotbar-occluded:focus-within { opacity: 1; }
+#split-divider { position: fixed; top: 0; bottom: 0; left: 50%; z-index: 1; width: 2px; transform: translateX(-1px); background: #d2bc854d; box-shadow: -2px 0 #0b172085, 2px 0 #0b172085; pointer-events: none; }
+.inventory-body { min-width: 0; }
+.inventory-top { display: grid; grid-template-columns: 98px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 11px; }
+.inventory-top .inventory-preview { min-height: 112px; margin: 0; padding: 7px; gap: 3px; }
+.inventory-top .inventory-preview canvas { display: block; width: 52px; height: 72px; image-rendering: pixelated; }
+.inventory-top .inventory-preview small { text-align: center; font-size: 9px; line-height: 1.4; }
+.inventory-top .equipment-grid { margin: 0; gap: 5px; }
+.equipment-grid .inventory-slot.equipment-slot { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 5px; min-height: 72px; height: auto; aspect-ratio: auto; }
+.equipment-grid .equipment-slot canvas { width: 36px; height: 36px; max-width: 100%; flex: 0 0 auto; }
+.equipment-grid .equipment-slot small { font-size: 8px; text-transform: uppercase; color: #d3d7bd; }
+.inventory-money { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 8px 10px; border: 1px solid #4d666b; background: #14262e; color: #b9cbbd; font-size: 10px; line-height: 1.5; }
+.inventory-money b { color: var(--gold); }
+.inventory-help { display: block; margin-top: 9px; font-size: 9px; line-height: 1.5; color: #adbfaf; }
+.inventory-slot .equipped-dot { position: absolute; top: 2px; right: 2px; margin: 0; opacity: 1; font-size: 8px; color: #f0d699; text-shadow: 1px 1px #13232b; }
+.inventory-slot.rarity-uncommon { border-color: #7f9d7b; }
+.inventory-slot.rarity-rare { border-color: #7da3b9; }
+.inventory-slot.rarity-epic { border-color: #a78bbb; }
+.inventory-slot.selected { border-color: #f1d29a; }
+.item-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; margin: 10px 0; font-size: 11px; line-height: 1.6; color: #d1d7c0; }
+.item-stats b { font-size: 22px; color: #e9c789; }
+.item-stats span { display: block; flex-basis: 100%; font-size: 10px; color: #b1c5b5; }
+#modal-content .map-caption { font-size: 10px; line-height: 1.6; color: #a9bdb1; }
+@media (max-width: 620px) {
+  .inventory-top { grid-template-columns: 84px minmax(0, 1fr); gap: 8px; }
+  .inventory-top .inventory-preview { min-height: 100px; padding: 5px; }
+  .inventory-top .inventory-preview canvas { width: 46px; height: 64px; }
+  .inventory-money { font-size: 9px; gap: 4px 10px; padding: 7px 8px; }
+  .equipment-grid .inventory-slot.equipment-slot { padding: 4px; min-height: 68px; }
+  .equipment-grid .equipment-slot canvas { width: 30px; height: 30px; }
+}
+@media (max-width: 520px) {
+  #hud:has(#party-status > :nth-child(2)) #objective { top: 120px; }
+  #hud:has(#party-status > :nth-child(3)) #objective { top: 170px; }
+  #party-status .party-portrait, #party-status canvas { width: 20px; height: 28px; margin-right: 5px; }
+  .inventory-layout { gap: 10px; }
+  .inventory-top { grid-template-columns: 78px minmax(0, 1fr); gap: 7px; }
+  .inventory-top .inventory-preview small { font-size: 8px; }
+  .equipment-grid .equipment-slot small { font-size: 7px; }
+}
+.party-slot-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+.party-slot-title b { font-size: 12px; color: #ecd8ac; }
+.party-slot-title small { font-size: 9px; color: #b4c4b5; }
+.controller-options > span { display: flex; align-items: center; min-height: 29px; font-size: 10px; color: #bacabb; }
+#party-status .party-member { border-left-color: var(--member-color, #8eb9a0); }
+#party-status .party-health { height: 12px; margin-top: 5px; }
+#party-status .party-health i { background: var(--member-color, #8eb9a0); }
+#party-status .party-health span { font: 8px/12px var(--pixel-font); color: #fff0d1; text-shadow: 1px 1px #1d292a; }
+#party-status .party-name > small { flex: 0 0 auto; margin-top: 0; }
+#party-status .party-name > b { min-width: 0; }
+@media (min-width: 621px) and (max-width: 1200px) {
+  .party-slot .class-grid { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); }
+}

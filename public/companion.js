@@ -498,12 +498,15 @@
           for (const item of (p.inventory || []).slice(0, 36))
             if (item.kind === kind) {
               const rank = this.itemScore(item, p);
-              if (rank > score * (kind === "weapon" ? 1.1 : 1.05) + 0.1) {
+              if (rank > score) {
                 best = item;
                 score = rank;
               }
             }
-          if (best && best !== current) this.action("equip", best.id);
+          if (
+            best && best !== current &&
+            score > this.itemScore(current, p) * (kind === "weapon" ? 1.1 : 1.001) + 0.01
+          ) this.action("equip", best.id);
         }
       }
       const r = this.game.room;
@@ -628,7 +631,7 @@
         if (d.kind === "potion" && p.potions >= p.maxPotions) continue;
         if (threatened && !(d.kind === "health" && p.hp < p.maxHp * 0.4))
           continue;
-        if (leader.hp > 0 && distance(leader, d) + 0.4 < distance(p, d))
+        if ((this.game.players || []).some((other, i) => other !== p && other.hp > 0 && (distance(other, d) + 0.25 < distance(p, d) || (i < this.index && distance(other, d) <= distance(p, d) + 0.02))))
           continue;
         const risk = this.danger(d);
         if (risk > 2 || !this.walkable(d.x, d.y)) continue;
@@ -643,15 +646,37 @@
       return best;
     }
 
-    safeRevive(p, leader, risk) {
+    reviveHealthNeeded(p) {
+      const quiet = !(this.game.enemies || []).some((e) => e.hp > 0) && !(this.game.projectiles || []).some((s) => s.owner === "enemy" && s.ttl > 0) && !(this.game.hazards || []).some((h) => h.warning || h.time > 0);
+      return Math.round(p.maxHp * 0.3) + (quiet ? 0 : Math.max(2, p.maxHp * 0.08));
+    }
+
+    reviveTarget(p) {
+      let best = null, score = Infinity;
+      const party = this.game.players || [];
+      const adjacent = party.find((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.5);
+      if (adjacent) return adjacent;
+      for (const ally of party) {
+        if (ally === p || ally.hp > 0) continue;
+        const ownDistance = distance(p, ally);
+        const closerPartner = party.some((other, i) => other !== p && other !== ally && other.controller === "ai" && other.hp > 0 && (other.hp > this.reviveHealthNeeded(other) || other.potions > 0) && (distance(other, ally) + 0.2 < ownDistance || (i < this.index && Math.abs(distance(other, ally) - ownDistance) <= 0.2)));
+        if (closerPartner) continue;
+        const rank = ownDistance - (ally === party[0] ? 2 : 0) - (ally.controller === "human" ? 0.5 : 0);
+        if (rank < score) { best = ally; score = rank; }
+      }
+      return best;
+    }
+
+    safeRevive(p, ally, risk) {
       if (
-        leader.hp > 0 ||
-        distance(p, leader) >= 2.4 ||
+        ally.hp > 0 ||
+        distance(p, ally) >= 2.4 ||
         this.time < this.nextInteract
       )
         return false;
-      const cost = Math.round(p.maxHp * 0.3);
-      if (p.hp <= cost + Math.max(2, p.maxHp * 0.08) || risk > 2.5)
+      const actual = (this.game.players || []).find((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.5);
+      if (actual !== ally) return false;
+      if (p.hp <= this.reviveHealthNeeded(p) || risk > 2.5)
         return false;
       if (
         (this.game.enemies || []).some(
@@ -660,7 +685,7 @@
       )
         return false;
       this.nextInteract = this.time + 1.5;
-      if (!this.action("interact")) return false;
+      if (!this.action("interact") || ally.hp <= 0) return false;
       this.rescues++;
       this.say("You're back. Stay beside me.");
       return true;
@@ -670,7 +695,7 @@
       if (
         !safe ||
         p.hp > p.maxHp * 0.55 ||
-        (leader.hp > 0 && leader.hp < leader.maxHp * 0.65)
+        (this.game.players || []).some((other) => other !== p && other.controller !== "ai" && other.hp > 0 && other.hp < other.maxHp * 0.65)
       )
         return null;
       let best = null,
@@ -695,7 +720,7 @@
           continue;
         if (
           distance(p, fire) < 2.35 &&
-          (leader.hp > 0 || distance(p, leader) > 2.6) &&
+          !(this.game.players || []).some((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.6) &&
           nearestInteraction(p) === fire &&
           this.time >= this.nextInteract
         ) {
@@ -714,7 +739,7 @@
           if (
             !this.walkable(point.x, point.y) ||
             this.danger(point) > 1 ||
-            (leader.hp <= 0 && distance(point, leader) < 2.8) ||
+            (this.game.players || []).some((other) => other !== p && other.hp <= 0 && distance(point, other) < 2.8) ||
             nearestInteraction(point) !== fire
           )
             continue;
@@ -752,16 +777,19 @@
               range: 2.2,
             };
       const target = this.selectTarget(p, leader);
+      const ability = typeof g.ability === "function" ? g.ability(this.index) : weapon.ability || (D.weaponAbilities && D.weaponAbilities[p.weaponId]);
       const low = p.hp / Math.max(1, p.maxHp) < 0.4 || this.recentDamage > 0.25;
       let goal, intent;
-      if (leader.hp <= 0 && this.safeRevive(p, leader, risk)) {
+      const fallen = this.reviveTarget(p);
+      if (ability && ability.kind === "sanctuary" && p.skillCooldown <= 0 && p.dodgeTime <= 0 && !(p.chargeTime > 0 || p.chargeDash > 0) && (g.players || []).some((ally) => ally.hp > 0 && ally.hp < ally.maxHp * 0.55 && distance(ally, p) < finite(ability.radius, 4.5))) input.skill = true;
+      if (fallen && this.safeRevive(p, fallen, risk)) {
         this.intent = "Reviving";
         return input;
       }
       const rest = this.restGoal(p, leader, risk < 1 && close.length === 0);
       const loot = this.nearbyLoot(p, leader, close.length > 0);
-      if (leader.hp <= 0 && p.hp > Math.round(p.maxHp * 0.3) + p.maxHp * 0.08) {
-        goal = leader;
+      if (fallen && p.hp > this.reviveHealthNeeded(p)) {
+        goal = fallen;
         intent = "Reviving";
         this.say("Hold on. I'm coming.");
       } else if (rest) {
@@ -826,11 +854,34 @@
           p.dodgeTime <= 0 &&
           !(p.chargeTime > 0 || p.chargeDash > 0)
         ) {
-          if (p.classId === "arcanist")
+          if (ability) {
+            const radius = finite(ability.radius, 4.8);
+            const range = finite(ability.range, weapon.type === "ranged" ? weapon.range : 8);
+            const near = enemies.filter((e) => distance(e, p) < radius);
+            if (ability.kind === "rush") {
+              const travel = finite(ability.duration, 0.7) * 10.5 + 0.15;
+              const end = { x: p.x + Math.cos(snapped) * travel, y: p.y + Math.sin(snapped) * travel };
+              const middle = { x: p.x + Math.cos(snapped) * travel * 0.5, y: p.y + Math.sin(snapped) * travel * 0.5 };
+              input.skill = !low && risk < 1 && d > 2.8 && d < 9 && aligned && this.clearPath(p, end) && this.danger(end) < 1.5 && this.danger(middle) < 1.5 && close.filter((e) => distance(e, p) < 2.3).length === 0;
+              if (input.skill) { input.x = 0; input.y = 0; }
+            } else if (ability.kind === "sanctuary") {
+              input.skill = (g.players || []).some((ally) => ally.hp > 0 && ally.hp < ally.maxHp * 0.72 && distance(ally, p) < radius) || near.length >= 2;
+            } else if (ability.kind === "dawn") {
+              input.skill = near.length >= 2 || (near.length > 0 && (p.hp < p.maxHp * 0.8 || target.boss || target.miniboss || fallen));
+            } else if (["quake", "frost_nova", "venom_cloud"].includes(ability.kind)) {
+              input.skill = near.length >= 2 || (near.length > 0 && (target.boss || target.miniboss || low || fallen));
+            } else if (ability.kind === "thunder") {
+              input.skill = d < radius;
+            } else if (ability.kind === "impale") {
+              input.skill = d < range && Math.abs(angleDiff(a, snapped)) < 0.28;
+            } else {
+              input.skill = d < range && (ability.kind === "homing_prism" || aligned);
+            }
+          } else if (p.classId === "arcanist")
             input.skill =
               close.length >= 2 ||
               (risk > 4 && close.length > 0) ||
-              (leader.hp <= 0 && close.length > 0);
+              (fallen && close.length > 0);
           else if (p.classId === "rogue")
             input.skill =
               aligned &&
@@ -879,12 +930,14 @@
         }
       }
       // Never allow a queued dash/charge to carry the partner through a door.
-      if (p.chargeTime > 0) {
+      if (p.chargeTime > 0 || p.chargeDash > 0) {
         input.x = 0;
         input.y = 0;
+        const activeAbility = D.weaponAbilities && D.weaponAbilities[p.activeAbility] || ability;
+        const travel = activeAbility && activeAbility.kind === "rush" ? (p.chargeDash > 0 ? p.chargeDash : finite(activeAbility.duration, 0.7)) * 10.5 + 0.1 : 3.6;
         const end = {
-          x: p.x + Math.cos(p.chargeAngle) * 3.6,
-          y: p.y + Math.sin(p.chargeAngle) * 3.6,
+          x: p.x + Math.cos(p.chargeAngle) * travel,
+          y: p.y + Math.sin(p.chargeAngle) * travel,
         };
         if (
           (!this.clearPath(p, end) || risk > 4) &&
@@ -969,7 +1022,7 @@
           const near = Math.hypot(q.x - b.x - b.vx * t, q.y - b.y - b.vy * t);
           if (near < 23) risk += (1 - near / 23) * 7;
         }
-        for (const b of (mini.bats || []).slice(0, 10)) {
+        for (const b of (mini.bats || []).slice(0, 12)) {
           const near = distance(q, b);
           if (near < 37) risk += (1 - near / 37) * 5;
         }
@@ -981,10 +1034,11 @@
       };
       if (mini.id === "crystal-relay") {
         goal = mini.camp;
-        if (p.carry < 3) {
+        if (p.carry < 3 && !(p.carry > 0 && mini.duration - mini.time < 5)) {
           let score = Infinity;
           for (const q of (mini.crystals || []).slice(0, 24)) {
             if (q.readyAt > mini.time) continue;
+            if ((mini.players || []).some((other, i) => i !== index && other.controller === "ai" && other.hp > 0 && other.carry < 3 && (distance(other, q) + 12 < distance(p, q) || (i < index && Math.abs(distance(other, q) - distance(p, q)) <= 12)))) continue;
             const value = distance(p, q) + danger(q) * 30;
             if (value < score) {
               score = value;

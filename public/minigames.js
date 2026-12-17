@@ -18,14 +18,14 @@
       name: "Crystal Relay",
       duration: 60,
       description:
-        "Gather up to three crystals, then return to the campfire. Avoid the cave bats. Bank 18 crystals alone or 28 together in 60 seconds.",
+        "Gather up to three crystals, then return to the campfire. Avoid the cave bats. Bank 18, 28 or 38 crystals with one, two or three adventurers in 60 seconds.",
     },
     {
       id: "rune-echo",
       name: "Rune Echo",
       duration: 60,
       description:
-        "Watch the glowing runes, then walk onto their stones and confirm in the same order. Complete three sequences in 60 seconds; either player can help.",
+        "Watch the glowing runes, then walk onto their stones and confirm in the same order. Complete three sequences in 60 seconds; anyone in the party can help.",
     },
   ];
 
@@ -52,7 +52,20 @@
       this.game =
         this.games.find((g) => g.id === (aliases[id] || id)) || this.games[0];
       this.id = this.game.id;
-      this.coop = !!coop;
+      const options = coop && typeof coop === "object" && !Array.isArray(coop) ? coop : {};
+      const supplied = Array.isArray(coop) ? coop : Array.isArray(options.party) ? options.party : Array.isArray(options.players) ? options.players : null;
+      const requested = supplied ? supplied.length : typeof coop === "number" ? coop : options.count ?? options.playerCount ?? (options.humanCount !== undefined || options.aiCount !== undefined ? Number(options.humanCount || 1) + Number(options.aiCount || 0) : coop ? 2 : 1);
+      const count = clamp(Math.floor(Number(requested) || 1), 1, 3);
+      const humans = clamp(Math.floor(Number(options.humanCount ?? Math.min(count, 2)) || 1), 1, 2);
+      let humanIndex = 0;
+      this.party = Array.from({ length: count }, (_, i) => {
+        const entry = supplied && supplied[i] || {};
+        const controller = i === 0 || ((entry.controller || entry) !== "ai" && (supplied ? humanIndex < 2 : i < humans)) ? "human" : "ai";
+        return { classId: entry.classId || ["knight", "rogue", "arcanist"][i], controller, humanIndex: controller === "human" ? humanIndex++ : null };
+      });
+      this.humanCount = humanIndex;
+      this.coop = count > 1;
+      this.aiPartner = this.party.some((p) => p.controller === "ai");
       this.duration = this.game.duration;
       this.time = 0;
       this.score = 0;
@@ -60,10 +73,12 @@
       this.result = null;
       this.finished = false;
       this.seed = [17031, 89213, 47629][this.games.indexOf(this.game)];
-      this.held = [{}, {}];
-      this.players = Array.from({ length: this.coop ? 2 : 1 }, (_, i) => ({
+      this.held = this.party.map(() => ({}));
+      this.players = this.party.map((member, i) => ({
         id: i,
-        x: 360 + (this.coop ? (i ? 24 : -24) : 0),
+        playerIndex: i,
+        ...member,
+        x: 360 + (i - (count - 1) / 2) * 48,
         y: 340,
         hp: 3,
         invulnerable: 1.5,
@@ -75,7 +90,7 @@
         carry: 0,
         respawn: 0,
         moving: false,
-        sprite: i ? "elf_f" : "knight_m",
+        sprite: { knight: "knight_m", rogue: "elf_f", arcanist: "wizzard_m" }[member.classId] || ["knight_m", "elf_f", "wizzard_m"][i],
         color: COLORS[i],
       }));
       this.hazards = [];
@@ -87,7 +102,7 @@
       this.nextHazard = 2;
       this.nextBolt = 3.4;
       this.banked = 0;
-      this.goal = this.coop ? 28 : 18;
+      this.goal = 18 + (count - 1) * 10;
       this.spills = 0;
       this.camp = { x: 360, y: 342, radius: 31 };
       this.crystals = [];
@@ -113,13 +128,13 @@
           : "Carry crystals back to the campfire.";
       this.noticeUntil = 4;
       if (this.id === "crystal-relay") {
-        for (let i = 0; i < 16; i++)
+        for (let i = 0; i < (count === 3 ? 20 : 16); i++)
           this.crystals.push({
             ...this.crystalPoint(),
             readyAt: 0,
             phase: this.random() * 6,
           });
-        for (let i = 0; i < (this.coop ? 6 : 4); i++) this.addBat(i);
+        for (let i = 0; i < 4 + (count - 1) * 2; i++) this.addBat(i);
       }
       if (this.id === "rune-echo") this.newSequence();
       return this;
@@ -281,7 +296,7 @@
             p.respawn -= dt;
             if (p.respawn <= 0) {
               p.hp = 3;
-              p.x = this.camp.x + (i ? 22 : -22);
+              p.x = this.camp.x + (i - (this.players.length - 1) / 2) * 22;
               p.y = this.camp.y + 8;
               p.invulnerable = 2;
               this.burst(p.x, p.y, p.color, 14);
@@ -437,8 +452,8 @@
 
     stepRelay(dt) {
       const desired = Math.min(
-        this.coop ? 9 : 7,
-        (this.coop ? 6 : 4) + Math.floor(this.time / 18),
+        7 + (this.players.length - 1) * 2,
+        4 + (this.players.length - 1) * 2 + Math.floor(this.time / 18),
       );
       if (this.bats.length < desired) this.addBat(this.bats.length);
       for (const b of this.bats) {
@@ -546,7 +561,7 @@
             this.notice = "MISCAST · LISTEN TO THE ECHO AGAIN";
             this.flash = 0.2;
           }
-          break; // Both players share a sequence; one confirmation per simulation frame.
+          break; // The party shares a sequence; one confirmation per simulation frame.
         }
       }
       if (this.time >= this.duration)
@@ -864,7 +879,7 @@
         "center",
       );
       this.text(
-        "Either adventurer may play the next rune.",
+        "Any adventurer may play the next rune.",
         360,
         317,
         "#777f91",
@@ -938,9 +953,7 @@
       this.text(this.game.name.toUpperCase(), 32, 27, "#efd6a1", 20);
       this.text(
         this.coop
-          ? this.aiPartner
-            ? "AI COMPANION · SHARED SCORE"
-            : "TWO ADVENTURERS · SHARED SCORE"
+          ? this.players.length + " ADVENTURERS · " + this.humanCount + " HUMAN" + (this.humanCount === 1 ? "" : "S") + (this.aiPartner ? " + AI" : "") + " · SHARED SCORE"
           : "SOLO CHALLENGE",
         32,
         49,
@@ -970,27 +983,24 @@
       c.fillStyle = remaining <= 10 ? "#d88570" : "#d4b681";
       c.fillRect(32, 65, 656 * (1 - this.time / this.duration), 4);
       for (const p of this.players) {
-        const x = 36 + p.id * 350;
+        const compact = this.players.length === 3;
+        const width = compact ? 224 : 350;
+        const x = 32 + p.id * width;
+        const role = { knight: "KNIGHT", rogue: "SCOUT", arcanist: "MAGE" }[p.classId] || "HERO";
         this.text(
-          "P" +
-            (p.id + 1) +
-            (p.id
-              ? this.aiPartner
-                ? " · COMPANION"
-                : " · SCOUT"
-              : " · KNIGHT"),
+          "P" + (p.id + 1) + (p.controller === "ai" ? " · AI " : " · ") + role,
           x,
           414,
           p.color,
-          11,
+          compact ? 10 : 11,
         );
         if (this.id !== "rune-echo") {
           for (let i = 0; i < 3; i++)
             this.view.sprite(
               i < p.hp ? "ui_heart_full" : "ui_heart_empty",
-              x + 119 + i * 15,
+              x + (compact ? 168 : 155) + i * (compact ? 12 : 15),
               413,
-              { bottom: false, scale: 1.2 },
+              { bottom: false, scale: compact ? 1 : 1.2 },
             );
         }
         const info =
@@ -1000,14 +1010,14 @@
             (p.hp <= 0
               ? p.respawn > 0
                 ? "Returning to camp…"
-                : "Your ally can finish!"
+                : compact ? "Party can finish!" : "Your ally can finish!"
               : p.dodgeCooldown > 0
                 ? "Dodge " + p.dodgeCooldown.toFixed(1) + "s"
                 : "Dodge ready"),
           x,
           433,
           "#879baa",
-          10,
+          compact ? 9 : 10,
         );
       }
       if (!this.coop)

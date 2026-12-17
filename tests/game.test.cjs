@@ -174,7 +174,7 @@ test("cooperative movement separates players and accepts keypad or arrows withou
   assert.equal(pressed.size, 2);
 });
 
-test("both cooperative heroes attack in eight fixed directions and retain their last facing when stationary", () => {
+test("both human heroes attack in their supplied direction and retain facing when stationary", () => {
   for (let playerIndex = 0; playerIndex < 2; playerIndex++)
     for (let direction = 0; direction < 8; direction++) {
       const g = arena(
@@ -183,7 +183,7 @@ test("both cooperative heroes attack in eight fixed directions and retain their 
             class2: "rogue",
           }),
         ),
-        angle = (direction * Math.PI) / 4,
+      angle = (direction * Math.PI) / 4 + .07,
         x = Math.cos(angle),
         y = Math.sin(angle);
       Object.assign(g.players[1 - playerIndex], { x: 27, y: 20 });
@@ -198,8 +198,8 @@ test("both cooperative heroes attack in eight fixed directions and retain their 
       const input = {
           x,
           y,
-          aimX: p.x + Math.cos(angle + 0.07) * 6,
-          aimY: p.y + Math.sin(angle + 0.07) * 6,
+      aimX: p.x + Math.cos(angle) * 6,
+      aimY: p.y + Math.sin(angle) * 6,
           attack: true,
         },
         inputs = [{}, {}];
@@ -561,23 +561,19 @@ test("dodges spend stamina, protect briefly, respect walls and give rogues a lon
   assert.ok(b.p.stamina > a.p.stamina);
 });
 
-test("class skills charge after a windup, freeze and clear nearby missiles, or throw seven piercing knives", () => {
+test("starting weapons provide Iron Rush, a homing prism or a fan of piercing knives", () => {
   const knight = arena(create()),
     mage = arena(create("arcanist")),
     rogue = arena(create("rogue"));
-  const a = target(knight, "guardian", 23, 15),
-    b = target(mage, "guardian");
-  mage._projectile(18, 15, 0, 1, "enemy", "ember", 10, 3);
-  mage._projectile(28, 15, 0, 1, "enemy", "ember", 10, 3);
+  const a = target(knight, "guardian", 23, 15);
   assert.equal(knight._skill(), true);
   assert.equal(mage._skill(), true);
   assert.equal(rogue._skill(), true);
-  assert.ok(knight.p.chargeTime > 0.5);
+  assert.ok(knight.p.chargeTime > 0.15);
   assert.equal(a.hp, a.maxHp, "the charge does not hit before its windup");
-  step(knight, 0.9);
+  step(knight, 1.1);
   assert.ok(a.hp < a.maxHp);
-  assert.ok(b.hp < b.maxHp && b.slow > 0);
-  assert.equal(mage.projectiles.length, 1);
+  assert.ok(mage.abilities.some((ability) => ability.kind === "homing_prism"));
   assert.equal(rogue.projectiles.length, 7);
   assert.ok(
     rogue.projectiles.every((p) => p.kind === "knife" && p.pierce >= 1),
@@ -753,16 +749,16 @@ test("damage has invulnerability frames and potions consume only when useful", (
   assert.equal(g.usePotion(), false);
 });
 
-test("Iron Charge locks its aim, lunges after the windup and hits each forward target once with heavy knockback", () => {
+test("Iron Rush locks its aim, continues through targets and hits each forward target once with heavy knockback", () => {
   const g = arena(create()),
     front = target(g, "guardian", 23, 15),
     behind = target(g, "guardian", 15, 15);
   front.hp = front.maxHp = behind.hp = behind.maxHp = 1000;
   g.step(1 / 60, { aimX: 30, aimY: 15, skill: true });
-  assert.ok(g.p.chargeTime > 0.5);
+  assert.ok(g.p.chargeTime > 0.15);
   assert.equal(g.p.chargeAngle, 0);
   assert.equal(g.p.x, 17);
-  step(g, 0.3, { aimX: 10, aimY: 15, attack: true });
+  step(g, 0.1, { aimX: 10, aimY: 15, attack: true });
   assert.equal(
     g.p.chargeAngle,
     0,
@@ -770,8 +766,8 @@ test("Iron Charge locks its aim, lunges after the windup and hits each forward t
   );
   assert.equal(front.hp, 1000);
   assert.equal(behind.hp, 1000, "ordinary attacks cannot bypass the windup");
-  step(g, 0.6, { aimX: 10, aimY: 15 });
-  assert.ok(g.p.x > 20 && g.p.x < 21.5);
+  step(g, 1, { aimX: 10, aimY: 15 });
+  assert.ok(g.p.x > 23.8 && g.p.x < 25.5);
   assert.ok(
     front.hp <= 920,
     "the thrust is heavier than an ordinary sword swing",
@@ -787,7 +783,7 @@ test("Iron Charge locks its aim, lunges after the windup and hits each forward t
   );
 });
 
-test("Iron Charge respects stone, limits boss knockback and can be cancelled with a dodge", () => {
+test("Iron Rush respects stone, limits boss knockback and can be cancelled with a dodge", () => {
   const wall = arena(create());
   for (let y = 2; y < wall.room.h - 2; y++) wall.room.tiles[y][19] = 1;
   const blocked = target(wall, "guardian", 21, 15);

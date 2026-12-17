@@ -1695,6 +1695,380 @@ body.mode-arena .wallet small {
   color: #8eaaa0;
   border-color: #42615b;
 }
+
+/* Party setup and the compact, readable expedition HUD. */
+.party-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.party-setup:has(.party-slots) { display: block; }
+.party-slot {
+  min-width: 0;
+  padding: 11px;
+  border: 2px solid #536d74;
+  background: #17282f;
+  box-shadow: inset 0 0 0 1px #0e1b22, 2px 2px 0 #08121a;
+}
+.party-slot header, .party-slot .slot-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.party-slot h3, .party-slot > b { font-size: 12px; color: #ecd8ac; }
+.party-slot small, .party-slot .slot-note { font-size: 10px; line-height: 1.6; }
+.party-slot .class-grid { gap: 4px; margin-top: 8px; }
+.party-slot .class-grid button { padding: 6px 3px; font-size: 10px; }
+.party-slot .class-card canvas { width: 48px; height: 56px; }
+.party-slot .class-card b { font-size: 11px; }
+.party-slot .class-card small { font-size: 9px; }
+.controller-options { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.controller-options button { flex: 1 1 48px; min-width: 0; padding: 5px 4px; font-size: 10px; }
+.controller-options .selected, .controller-options [aria-pressed="true"],
+.party-slot .class-grid .selected:not(.class-card) {
+  color: #e9d6ac;
+  border-color: #c3a56b;
+  background: #3c453b;
+  box-shadow: inset 0 -2px #b99b62;
+}
+.party-slot[data-controller="ai"], .party-slot.ai { border-color: #6b8d78; }
+.party-slot[data-controller="off"], .party-slot.inactive { opacity: 0.65; }
+#party-status {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  width: 224px;
+  max-width: 31vw;
+  display: grid;
+  gap: 5px;
+}
+#party-status > *, .party-member, .party-status-card {
+  min-width: 0;
+  padding: 7px 9px;
+  background: #16272ff2;
+  border: 2px solid #587078;
+  box-shadow: 2px 2px 0 #0710169c;
+}
+#party-status header, #party-status .party-name, #party-status .member-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+#party-status strong, #party-status b { font-size: 10px; color: #e8d4a7; }
+#party-status small, #party-status .party-role, #party-status .member-status {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  color: #a9c2b5;
+  line-height: 1.4;
+}
+#party-status .meter { height: 5px; margin-top: 5px; }
+#party-status .meter i { background: #8eb9a0; }
+#party-status .down, #party-status [data-state="down"] { border-color: #a7675e; }
+#party-status .ai { border-color: #5e8271; }
+#party-hotbars, body.coop #party-hotbars {
+  bottom: 12px;
+  width: min(1100px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  gap: 10px;
+  align-items: stretch;
+}
+#party-hotbars:has(#p2-hotbar[hidden]) { width: max-content; }
+#party-hotbars .hotbar, #p1-hotbar, #p2-hotbar {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px;
+  gap: 4px;
+  align-items: stretch;
+}
+#party-hotbars .hotbar button {
+  flex: 1 1 58px;
+  min-width: 0;
+  padding: 5px 6px;
+  white-space: normal;
+  text-align: center;
+}
+#party-hotbars .hotbar b, #skill-name, #p2-skill-name {
+  margin-top: 3px;
+  min-height: 0;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+#party-hotbars .hotbar small {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+#party-hotbars #attack-hud small, #party-hotbars #dodge-hud small,
+#party-hotbars #p2-attack-hud small, #party-hotbars #p2-dodge-hud small,
+#party-hotbars #p2-bag-hud small { display: none; }
+#party-hotbars #bag-hud, #party-hotbars #map-hud, #party-hotbars #pause-hud,
+#party-hotbars #p2-bag-hud { flex: 0 1 42px; padding: 5px 3px; }
+#party-hotbars .hotbar kbd { font-size: 8px; padding: 1px 3px; }
+#party-hotbars .stamina { flex: 0 0 52px; width: 52px; margin: 0 3px; font-size: 7px; }
+#party-hotbars .stamina .bar-owner { margin-bottom: 3px; font-size: 10px; }
+#party-hotbars .hotbar-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  font-size: 10px;
+  color: #c2d4c1;
+}
+#party-hotbars .hotbar-actions { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; }
+#party-hotbars .hotbar-hint { font-size: 8px; padding-top: 3px; gap: 8px; }
+#party-hotbars .hotbar-hint kbd { font-size: 7px; padding: 0 2px; }
+#interaction, body.coop #interaction { bottom: 112px; }
+#notices, body.coop #notices { bottom: 126px; }
+
+/* Item icons stay on a square nine-slot grid; the selected item owns the text. */
+.inventory-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(190px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.inventory-layout > * { min-width: 0; }
+.gear-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+  padding: 7px;
+  border: 2px solid #6e7c79;
+  background: #14222a;
+  box-shadow: inset 0 0 0 2px #0b1720;
+}
+.inventory-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 2px solid #75847e;
+  background: #384b50;
+  box-shadow: inset 2px 2px 0 #1a2d34, inset -2px -2px 0 #8a958366;
+  line-height: 1;
+}
+.inventory-slot:hover:not(:disabled) { background: #4d635f; border-color: #d1c18d; }
+.inventory-slot.selected, .inventory-slot[aria-selected="true"] {
+  background: #5b6652;
+  border-color: #f1d29a;
+  box-shadow: inset 0 0 0 2px #292e28, 0 0 0 1px #c9a76b;
+}
+.inventory-slot.empty { opacity: 0.62; }
+.inventory-slot canvas, .inventory-slot img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.inventory-slot .count, .inventory-slot .item-count {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  color: #fff1cf;
+  font-size: 9px;
+  text-shadow: 1px 1px 0 #101c23;
+}
+.equipment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+.equipment-grid .inventory-slot { min-height: 54px; }
+.equipment-grid .equipment-slot { min-width: 0; padding: 9px; border: 2px solid #677a78; background: #172a31; }
+.equipment-grid small { display: block; font-size: 9px; line-height: 1.4; }
+.item-detail {
+  min-width: 0;
+  padding: 13px;
+  background: #172b33;
+  border: 2px solid #5f7678;
+  box-shadow: inset 0 0 0 1px #0d1d25;
+}
+.item-detail h3, .item-detail h2 { font-size: 14px; line-height: 1.5; color: #ead7b0; }
+.item-detail p, #modal-content .item-detail p { font-size: 11px; line-height: 1.7; margin: 9px 0; }
+.item-detail small { display: block; font-size: 10px; line-height: 1.6; }
+.item-detail .actions { margin-top: 12px; gap: 6px; }
+.item-detail button { padding: 7px 9px; font-size: 11px; }
+.inventory-preview {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 116px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #12232b;
+  border: 2px solid #5d7573;
+}
+.inventory-preview canvas, .inventory-preview img { image-rendering: pixelated; max-width: 100%; max-height: 150px; object-fit: contain; }
+.inventory-layout .stats-line { gap: 7px 14px; font-size: 10px; padding: 10px 0; }
+
+/* The discovery map is one crisp local canvas with a small, readable key. */
+.discovery-map { padding: 10px; background: #10212a; border: 2px solid #637b7b; box-shadow: inset 0 0 0 2px #0a1720; }
+.discovery-map canvas { display: block; width: 100%; max-width: 100%; height: auto; max-height: max(140px, calc(90vh - 240px)); object-fit: contain; image-rendering: pixelated; image-rendering: crisp-edges; }
+.map-key, .room-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; color: #c7d3c1; font-size: 10px; line-height: 1.6; }
+.map-key > *, .room-legend > * { display: inline-flex; align-items: center; gap: 6px; }
+.map-key i, .room-legend i { display: inline-block; width: 8px; height: 8px; background: currentColor; border: 1px solid #d2dac144; }
+
+/* A caption at the edge of the scene, with the actors left in view. */
+#story-panel, body.coop #story-panel {
+  bottom: 12px;
+  width: min(840px, calc(100vw - 32px));
+  max-height: 32vh;
+  padding: 10px 14px;
+  border-width: 2px;
+  box-shadow: inset 0 0 0 1px #f0dfb3, 3px 3px 0 #071016aa;
+}
+#story-panel .story-dialogue { font-size: 12px; line-height: 1.5; }
+#story-panel .eyebrow { font-size: 9px; line-height: 1.4; letter-spacing: 1px; }
+#story-panel #story-line { min-height: 18px; margin: 5px 0; font-size: 12px; line-height: 1.5; }
+#story-panel #story-progress { font-size: 9px; line-height: 1.4; }
+#story-panel .story-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+#story-panel .story-choices button { min-width: 0; padding: 6px 8px; font-size: 10px; line-height: 1.4; }
+#story-panel .story-choices button small { margin-top: 2px; font-size: 9px; line-height: 1.4; }
+#story-panel .story-choices kbd { font-size: 8px; padding: 0 3px; }
+#story-panel #story-reveal { margin-top: 6px; padding: 4px 8px; font-size: 10px; }
+
+@media (min-width: 821px) and (max-width: 1100px) {
+  #party-hotbars .hotbar { flex-wrap: wrap; }
+  #party-hotbars .stamina { display: flex; align-items: center; gap: 8px; flex: 0 0 100%; width: 100%; margin: 0; }
+  #party-hotbars .stamina .bar-owner { margin: 0; }
+  #party-hotbars .stamina .meter { flex: 1; margin: 0; max-width: 100px; }
+  #party-hotbars .hotbar button { flex-basis: 52px; padding: 5px 4px; }
+  #party-hotbars #bag-hud, #party-hotbars #map-hud, #party-hotbars #pause-hud, #party-hotbars #p2-bag-hud { flex-basis: 44px; }
+}
+@media (max-width: 820px) {
+  #party-hotbars, body.coop #party-hotbars { bottom: 10px; width: min(680px, calc(100vw - 24px)); max-width: none; flex-direction: column; gap: 6px; }
+  #party-hotbars .hotbar, #p1-hotbar, #p2-hotbar { width: 100%; flex: 0 1 auto; }
+  #party-hotbars .hotbar button { padding: 5px; }
+  #party-hotbars .hotbar small { font-size: 8px; }
+  #party-hotbars .stamina { flex-basis: 44px; width: 44px; }
+  body.coop #interaction { bottom: 185px; }
+  body.coop #notices { bottom: 200px; }
+  .inventory-layout { grid-template-columns: minmax(0, 1fr) minmax(170px, 0.9fr); gap: 12px; }
+  #party-status { top: 12px; left: 12px; width: 184px; }
+}
+@media (max-width: 620px) {
+  .party-slots { grid-template-columns: 1fr; gap: 8px; }
+  .party-slot { padding: 10px; }
+  .party-slot .class-grid button { padding: 7px; font-size: 11px; }
+  .inventory-layout { grid-template-columns: 1fr; }
+  .inventory-layout .item-detail { order: 3; }
+  .inventory-preview { min-height: 92px; }
+  .inventory-preview canvas, .inventory-preview img { max-height: 100px; }
+  .equipment-grid { gap: 5px; }
+  .gear-grid { gap: 3px; padding: 5px; }
+}
+@media (max-width: 520px) {
+  #party-hotbars, body.coop #party-hotbars { width: calc(100vw - 16px); }
+  #party-hotbars .hotbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 5px; gap: 4px; }
+  #party-hotbars .stamina { grid-column: 1; grid-row: 1; width: 100%; margin: 0; font-size: 6px; letter-spacing: 0; }
+  #party-hotbars .stamina > span:not(.bar-owner) { display: none; }
+  #party-hotbars .stamina .bar-owner { font-size: 9px; margin-bottom: 2px; }
+  #party-hotbars .stamina .meter { margin-top: 2px; height: 4px; }
+  #party-hotbars .hotbar button { min-height: 45px; padding: 4px 2px; }
+  #party-hotbars .hotbar b { font-size: 9px; line-height: 1.25; margin-top: 2px; }
+  #party-hotbars .hotbar small { font-size: 8px; line-height: 1.2; margin-top: 2px; }
+  #party-hotbars .hotbar kbd { font-size: 7px; padding: 0 2px; }
+  #attack-hud, #p2-attack-hud { grid-row: 2; grid-column: 1; }
+  #dodge-hud, #p2-dodge-hud { grid-row: 2; grid-column: 2; }
+  #skill-hud, #p2-skill-hud { grid-row: 2; grid-column: 3; }
+  #potion-hud, #p2-potion-hud { grid-row: 2; grid-column: 4; }
+  #party-hotbars #bag-hud, #party-hotbars #p2-bag-hud { grid-row: 1; grid-column: 2; }
+  #party-hotbars #map-hud { grid-row: 1; grid-column: 3; }
+  #party-hotbars #pause-hud { grid-row: 1; grid-column: 4; }
+  #party-hotbars #bag-hud, #party-hotbars #map-hud, #party-hotbars #pause-hud, #party-hotbars #p2-bag-hud { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 24px; padding: 3px 2px; }
+  #party-hotbars #bag-hud b, #party-hotbars #map-hud b, #party-hotbars #pause-hud b, #party-hotbars #p2-bag-hud b { margin: 0; font-size: 8px; }
+  #party-hotbars .hotbar-hint { grid-column: 1/-1; padding-top: 2px; font-size: 7px; }
+  body.coop #interaction { bottom: 235px; }
+  body.coop #notices { bottom: 250px; }
+  #party-status { top: 8px; left: 8px; width: 148px; max-width: 46vw; gap: 4px; }
+  #party-status > * { padding: 5px 6px; }
+  #party-status strong, #party-status b, #party-status .party-name { font-size: 9px; }
+  #party-status small, #party-status .party-role, #party-status .member-status { font-size: 8px; }
+  .gear-grid { gap: 2px; padding: 4px; }
+  .inventory-slot { border-width: 2px; padding: 1px; }
+  .inventory-slot .count, .inventory-slot .item-count { font-size: 8px; }
+  .item-detail { padding: 10px; }
+  #story-panel, body.coop #story-panel { width: calc(100vw - 16px); bottom: 10px; max-height: 38vh; padding: 8px 10px; }
+  #story-panel .story-choices { gap: 4px; margin-top: 6px; }
+  #story-panel .story-choices button { padding: 5px 6px; font-size: 9px; }
+  #story-panel .story-choices button small { font-size: 8px; }
+}
+
+/* Compact party and inventory details shared by the offline panel module. */
+#party-status .party-card { margin: 0; }
+#party-status .party-portrait, #party-status canvas { float: left; width: 24px; height: 34px; object-fit: contain; image-rendering: pixelated; margin-right: 8px; }
+#hud:has(#party-status > :nth-child(2)) #objective { top: 166px; }
+#hud:has(#party-status > :nth-child(3)) #objective { top: 228px; }
+.hotbar-occluded { opacity: 0.25; transition: opacity 0.12s linear; }
+.hotbar-occluded:hover, .hotbar-occluded:focus-within { opacity: 1; }
+#split-divider { position: fixed; top: 0; bottom: 0; left: 50%; z-index: 1; width: 2px; transform: translateX(-1px); background: #d2bc854d; box-shadow: -2px 0 #0b172085, 2px 0 #0b172085; pointer-events: none; }
+.inventory-body { min-width: 0; }
+.inventory-top { display: grid; grid-template-columns: 98px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 11px; }
+.inventory-top .inventory-preview { min-height: 112px; margin: 0; padding: 7px; gap: 3px; }
+.inventory-top .inventory-preview canvas { display: block; width: 52px; height: 72px; image-rendering: pixelated; }
+.inventory-top .inventory-preview small { text-align: center; font-size: 9px; line-height: 1.4; }
+.inventory-top .equipment-grid { margin: 0; gap: 5px; }
+.equipment-grid .inventory-slot.equipment-slot { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 5px; min-height: 72px; height: auto; aspect-ratio: auto; }
+.equipment-grid .equipment-slot canvas { width: 36px; height: 36px; max-width: 100%; flex: 0 0 auto; }
+.equipment-grid .equipment-slot small { font-size: 8px; text-transform: uppercase; color: #d3d7bd; }
+.inventory-money { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 8px 10px; border: 1px solid #4d666b; background: #14262e; color: #b9cbbd; font-size: 10px; line-height: 1.5; }
+.inventory-money b { color: var(--gold); }
+.inventory-help { display: block; margin-top: 9px; font-size: 9px; line-height: 1.5; color: #adbfaf; }
+.inventory-slot .equipped-dot { position: absolute; top: 2px; right: 2px; margin: 0; opacity: 1; font-size: 8px; color: #f0d699; text-shadow: 1px 1px #13232b; }
+.inventory-slot.rarity-uncommon { border-color: #7f9d7b; }
+.inventory-slot.rarity-rare { border-color: #7da3b9; }
+.inventory-slot.rarity-epic { border-color: #a78bbb; }
+.inventory-slot.selected { border-color: #f1d29a; }
+.item-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; margin: 10px 0; font-size: 11px; line-height: 1.6; color: #d1d7c0; }
+.item-stats b { font-size: 22px; color: #e9c789; }
+.item-stats span { display: block; flex-basis: 100%; font-size: 10px; color: #b1c5b5; }
+#modal-content .map-caption { font-size: 10px; line-height: 1.6; color: #a9bdb1; }
+@media (max-width: 620px) {
+  .inventory-top { grid-template-columns: 84px minmax(0, 1fr); gap: 8px; }
+  .inventory-top .inventory-preview { min-height: 100px; padding: 5px; }
+  .inventory-top .inventory-preview canvas { width: 46px; height: 64px; }
+  .inventory-money { font-size: 9px; gap: 4px 10px; padding: 7px 8px; }
+  .equipment-grid .inventory-slot.equipment-slot { padding: 4px; min-height: 68px; }
+  .equipment-grid .equipment-slot canvas { width: 30px; height: 30px; }
+}
+@media (max-width: 520px) {
+  #hud:has(#party-status > :nth-child(2)) #objective { top: 120px; }
+  #hud:has(#party-status > :nth-child(3)) #objective { top: 170px; }
+  #party-status .party-portrait, #party-status canvas { width: 20px; height: 28px; margin-right: 5px; }
+  .inventory-layout { gap: 10px; }
+  .inventory-top { grid-template-columns: 78px minmax(0, 1fr); gap: 7px; }
+  .inventory-top .inventory-preview small { font-size: 8px; }
+  .equipment-grid .equipment-slot small { font-size: 7px; }
+}
+.party-slot-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+.party-slot-title b { font-size: 12px; color: #ecd8ac; }
+.party-slot-title small { font-size: 9px; color: #b4c4b5; }
+.controller-options > span { display: flex; align-items: center; min-height: 29px; font-size: 10px; color: #bacabb; }
+#party-status .party-member { border-left-color: var(--member-color, #8eb9a0); }
+#party-status .party-health { height: 12px; margin-top: 5px; }
+#party-status .party-health i { background: var(--member-color, #8eb9a0); }
+#party-status .party-health span { font: 8px/12px var(--pixel-font); color: #fff0d1; text-shadow: 1px 1px #1d292a; }
+#party-status .party-name > small { flex: 0 0 auto; margin-top: 0; }
+#party-status .party-name > b { min-width: 0; }
+@media (min-width: 621px) and (max-width: 1200px) {
+  .party-slot .class-grid { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); }
+}
 </style>
     <script>(function (root) {
   "use strict";
@@ -2365,8 +2739,37 @@ body.mode-arena .wallet small {
   floors[0].elites = ["ironbound"];
   floors[1].elites = ["thorn_shaman"];
   floors[2].elites = ["ironbound", "thorn_shaman"];
+  Object.values(enemies).forEach(enemy => {
+    if (enemy.style === "melee") enemy.attackPatterns = ["strike", "lunge", "sweep"];
+    if (enemy.style === "ranged") enemy.attackPatterns = ["shot", "spreadshot", "markedshot"];
+    if (enemy.style === "dash") enemy.attackPatterns = ["dash", "pounce"];
+  });
+  const weaponAbilities = {
+    iron_sword: { name: "Iron Charge", kind: "rush", cooldown: 11, duration: .7, windup: .22, damage: 85, range: 4.8, description: "Brace, then rush forward for 0.7 seconds. Your blade drives through enemies; walls stop movement." },
+    knight_blade: { name: "Dawn Circle", kind: "dawn", cooldown: 12, radius: 4.5, damage: 65, description: "A radiant circle strikes nearby foes and restores health for every enemy struck." },
+    spear: { name: "Heartpiercer", kind: "impale", cooldown: 8, range: 7, damage: 95, description: "Drive a narrow, powerful thrust through every enemy ahead and push them back." },
+    greatsword: { name: "Gravequake", kind: "quake", cooldown: 13, radius: 5, damage: 80, description: "Smash the ground, stunning and throwing back surrounding enemies." },
+    frost_blade: { name: "Winter's Embrace", kind: "frost_nova", cooldown: 10, radius: 5.3, damage: 46, description: "An icy nova freezes nearby foes and erases incoming enemy missiles." },
+    twin_daggers: { name: "Knife Fan", kind: "knife_fan", cooldown: 7, range: 14, damage: 17, description: "Throw seven fast piercing knives in a close fan." },
+    venom_fangs: { name: "Viper's Breath", kind: "venom_cloud", cooldown: 10, radius: 3.6, duration: 4, damage: 7, description: "Leave a lingering poison cloud that repeatedly harms and poisons enemies." },
+    ember_wand: { name: "Cinder Prism", kind: "homing_prism", cooldown: 12, radius: 3.6, duration: 3.2, damage: 14, description: "A rotating prism pursues enemies, burns them with pulses, then bursts in a fiery explosion." },
+    frost_staff: { name: "Glacier Shards", kind: "glacier", cooldown: 10, range: 16, damage: 35, description: "Send five piercing ice shards across a wide fan, chilling everything in their path." },
+    storm_rod: { name: "Thunder Web", kind: "thunder", cooldown: 11, radius: 8, damage: 38, description: "Call lightning onto up to four enemies. Every strike chains to nearby foes." },
+    hunter_bow: { name: "Ranger's Volley", kind: "volley", cooldown: 9, range: 19, damage: 28, description: "Release five swift arrows that pierce enemies in a narrow fan." },
+    sun_scepter: { name: "Sanctuary", kind: "sanctuary", cooldown: 14, radius: 4.5, damage: 60, description: "Heal nearby living allies for a quarter of their health and burn enemies with radiant light." },
+    thorncaster: { name: "Bramble Barrage", kind: "bramble", cooldown: 10, range: 13, damage: 18, description: "Scatter nine poisoned thorns that briefly root enemies on impact." }
+  };
+  Object.entries(weaponAbilities).forEach(([id, ability]) => { ability.id = id; ability.weaponId = id; weapons[id].ability = ability; weapons[id].abilityId = id; });
+  weapons.twin_daggers.damage = 11; weapons.twin_daggers.cooldown = .2; weapons.twin_daggers.range = 1.8;
+  classes.knight.passive = "Plate Training"; classes.knight.passiveDescription = "120 base health and 6% damage protection.";
+  classes.arcanist.passive = "Arcane Training"; classes.arcanist.passiveDescription = "85 base health and 8% increased damage with every weapon.";
+  classes.rogue.passive = "Quickstep"; classes.rogue.passiveDescription = "95 base health, 6% extra critical chance, and longer, cheaper dodges.";
+  Object.values(classes).forEach(cls => { cls.innate = { name: cls.passive, description: cls.passiveDescription }; cls.skill = cls.passive; cls.skillDescription = cls.passiveDescription; });
+  classes.knight.description = "A durable swordfighter with strong armor and extra health. Excels at staying close.";
+  classes.arcanist.description = "A fragile spellcaster with increased weapon damage. Begins with a Cinder Wand.";
+  classes.rogue.description = "A swift skirmisher with quick blades, extra critical chance, and efficient dodges.";
   const D = {
-    version: 1,
+    version: 1, maxParty: 3, maxHumans: 2,
     tileSize: 16,
     classes,
     weapons,
@@ -2378,7 +2781,7 @@ body.mode-arena .wallet small {
     upgrades,
     expeditions,
     arenaModifiers,
-    storyChoices,
+    storyChoices, weaponAbilities,
     upgradeCost: (id, rank) =>
       upgrades[id] ? upgrades[id].cost + upgrades[id].step * rank : Infinity,
   };
@@ -2440,17 +2843,34 @@ body.mode-arena .wallet small {
     p.upgrades[id]++;
     return p;
   }
+  function normalizeParty(options = {}, classId = "knight") {
+    options = options && typeof options === "object" ? options : {};
+    const first = D.classes[classId] ? classId : "knight";
+    const requested = Array.isArray(options.party)
+      ? (options.party.length ? options.party.slice(0, 3) : [{ classId: first, controller: "human" }])
+      : [{ classId: first, controller: "human" }, ...(options.coop ? [{ classId: options.class2 || "rogue", controller: options.partnerMode === "ai" ? "ai" : "human" }] : [])];
+    let humans = 0;
+    return requested.map((raw, index) => {
+      const member = raw && typeof raw === "object" ? raw : {};
+      const fallback = [first, "rogue", "arcanist"][index];
+      const controller = index === 0 || (member.controller === "human" && humans < 2) ? "human" : "ai";
+      if (controller === "human") humans++;
+      return { classId: D.classes[member.classId] ? member.classId : fallback, controller };
+    });
+  }
   class Game {
     constructor(meta, classId, seed, options = {}) {
+      options = options && typeof options === "object" ? options : {};
       this.profile = profile(meta);
-      this.classId = D.classes[classId] ? classId : "knight";
+      this.party = normalizeParty(options, classId);
+      this.classId = this.party[0].classId;
       this.profile.selectedClass = this.classId;
       this.seed = finite(seed, Date.now()) >>> 0 || 7919;
       this.rng = this.seed;
       this.uid = 0;
       this.mode = options.mode === "arena" ? "arena" : "adventure";
-      this.coop = !!options.coop;
-      this.partnerMode = options.partnerMode === "ai" ? "ai" : "human";
+      this.coop = this.party.length > 1;
+      this.partnerMode = this.party[1] && this.party[1].controller === "ai" ? "ai" : "human";
       this.story = { choices: {}, seen: [] };
       this.arena = null;
       this.expedition =
@@ -2471,6 +2891,7 @@ body.mode-arena .wallet small {
       this.projectiles = [];
       this.hazards = [];
       this.effects = [];
+      this.abilities = []; this.pickups = [];
       this.drops = [];
       this.enemies = [];
       this.rooms = [];
@@ -2493,6 +2914,7 @@ body.mode-arena .wallet small {
         potions: 3,
         maxPotions: 5,
         classId: this.classId,
+        controller: "human",
         weaponId: cls.weapon,
         inventory: [startingWeapon],
         equipped: { weapon: startingWeapon.id, armor: null, charm: null },
@@ -2515,26 +2937,11 @@ body.mode-arena .wallet small {
       this.players = [this.p];
       this._stats();
       this.p.hp = this.p.maxHp;
-      if (this.coop) {
-        const c2 = D.classes[options.class2] || D.classes.rogue;
-        const second = copy(this.p),
-          weapon = this.makeItem("weapon", c2.weapon, "common", 1);
-        Object.assign(second, {
-          playerIndex: 1,
-          classId: c2.id,
-          hp: c2.hp,
-          maxHp: c2.hp,
-          x: 18.2,
-          inventory: [weapon],
-          weaponId: c2.weapon,
-          equipped: { weapon: weapon.id, armor: null, charm: null },
-          stats: null,
-        });
-        this.players.push(second);
-        this._withPlayer(1, () => {
-          this._stats();
-          this.p.hp = this.p.maxHp;
-        });
+      for (let index = 1; index < this.party.length; index++) {
+        const member = this.party[index], cls = D.classes[member.classId], ally = copy(this.p), weapon = this.makeItem("weapon", cls.weapon, "common", 1);
+        Object.assign(ally, { playerIndex: index, controller: member.controller, classId: cls.id, hp: cls.hp, maxHp: cls.hp, x: 17 + index * 1.2, inventory: [weapon], weaponId: cls.weapon, equipped: { weapon: weapon.id, armor: null, charm: null }, stats: null });
+        this.players.push(ally);
+        this._withPlayer(index, () => { this._stats(); this.p.hp = this.p.maxHp; });
       }
       if (this.mode === "arena") {
         const order = D.floors.map((f) => f.boss);
@@ -2558,6 +2965,7 @@ body.mode-arena .wallet small {
         this.notice(D.floors[0].intro);
       }
     }
+    get humanCount() { return this.players.filter(p => p.controller === "human").length; }
     _withPlayer(index, fn) {
       const previous = this.p,
         stats = this.stats;
@@ -2664,6 +3072,7 @@ body.mode-arena .wallet small {
       const p = index === undefined ? this.p : this.players[index];
       return D.weapons[p && p.weaponId] || D.weapons.iron_sword;
     }
+    ability(index) { const p = index === undefined ? this.p : this.players[index]; return D.weaponAbilities[p && p.weaponId] || D.weaponAbilities.iron_sword; }
     _stats() {
       if (
         this.players &&
@@ -2686,9 +3095,9 @@ body.mode-arena .wallet small {
       const stats = {
         hp: cls.hp + this.profile.upgrades.vitality * 8 + (p.level - 1) * 6,
         defense: p.classId === "knight" ? 0.06 : 0,
-        damage: 1 + this.profile.upgrades.force * 0.05 + (p.level - 1) * 0.07,
+        damage: 1 + (p.classId === "arcanist" ? .08 : 0) + this.profile.upgrades.force * 0.05 + (p.level - 1) * 0.07,
         speed: cls.speed,
-        crit: 0.05,
+        crit: p.classId === "rogue" ? .11 : .05,
         gold: 1,
         stamina: 100,
       };
@@ -2714,6 +3123,7 @@ body.mode-arena .wallet small {
       p.maxHp = Math.round(stats.hp);
       p.maxStamina = Math.round(stats.stamina);
       p.hp = Math.min(p.hp, p.maxHp);
+      p.abilityCooldown = p.skillCooldown;
       p.stamina = Math.min(p.stamina, p.maxStamina);
     }
     equip(id, index = 0) {
@@ -2908,6 +3318,7 @@ body.mode-arena .wallet small {
           r.hint =
             "Approach Mara and press E to trade. Select an offer in the merchant panel.";
         }
+        r.fixtures.filter(f => f.kind === "chest").forEach(f => { f.size = 1.35; });
         if (type === "puzzle") this._makePuzzle(r, f.puzzle);
         if (type === "boss") this._initBossTerrain(r);
         return r;
@@ -3407,7 +3818,7 @@ body.mode-arena .wallet small {
       const hp = Math.round(
         baseHp *
           (o.scale || 1) *
-          (this.coop ? 1.55 : 1) *
+          (this.players.length >= 3 ? 2 : this.players.length === 2 ? 1.55 : 1) *
           (this.story.choices.bargain === "cursed" ? 1.15 : 1) *
           (this.arena && this.arena.modifier === "unyielding" ? 1.25 : 1),
       );
@@ -3488,7 +3899,7 @@ body.mode-arena .wallet small {
       this.drops = r.drops;
       this.projectiles = [];
       this.hazards = [];
-      this.effects = [];
+      this.effects = []; this.abilities = []; this.pickups = [];
       this._transitionCooldown = 0.75;
       this._flowCache = {};
       this._navAge = 0;
@@ -3508,8 +3919,8 @@ body.mode-arena .wallet small {
       for (let i = 1; i < this.players.length; i++) {
         const p = this.players[i];
         const verticalDoor = fromDir === "n" || fromDir === "s";
-        p.x = this.p.x + (verticalDoor || !fromDir ? 1.3 : 0);
-        p.y = this.p.y + (verticalDoor || !fromDir ? 0 : 1.3);
+        p.x = this.p.x + (verticalDoor || !fromDir ? i * 1.3 : 0);
+        p.y = this.p.y + (verticalDoor || !fromDir ? 0 : i * 1.3);
         p.dodgeTime = 0;
         p.chargeTime = 0;
         p.chargeDash = 0;
@@ -3812,13 +4223,14 @@ body.mode-arena .wallet small {
       axis(dx, 0);
       axis(0, dy);
     }
-    step(dt, input, input2) {
-      return this.advance(dt, input, input2);
+    step(dt, input, input2, input3) {
+      return this.advance(dt, input, input2, input3);
     }
-    advance(dt, input = {}, input2 = {}) {
+    advance(dt, input = {}, input2 = {}, input3 = {}) {
       if (this.status !== "active") return;
       dt = clamp(finite(dt, 0), 0, 0.15);
-      const inputs = input.players || [input, input2];
+      input = input && typeof input === "object" ? input : {};
+      const inputs = Array.isArray(input.players) ? input.players : [input, input2 || {}, input3 || {}];
       if (!this._pendingInputs)
         this._pendingInputs = this.players.map(() => ({
           dodge: false,
@@ -3888,8 +4300,7 @@ body.mode-arena .wallet small {
         !(p.chargeTime > 0 || p.chargeDash > 0)
       )
         p.facing = Math.atan2(my, mx);
-      if (this.coop)
-        p.facing = Math.round(p.facing / (Math.PI / 4)) * (Math.PI / 4);
+      if (input.snapAim) p.facing = Math.round(p.facing / (Math.PI / 4)) * (Math.PI / 4);
       if (input.dodge) this._dodge(mx, my);
       if (input.skill) this._skill();
       if (p.chargeTime > 0 || p.chargeDash > 0) {
@@ -3942,6 +4353,7 @@ body.mode-arena .wallet small {
           e.targetPlayer = target.playerIndex;
           this._withPlayer(target.playerIndex, () => this._enemy(e, dt));
         }
+      this._tickAbilities(dt); this._magnetDrops(dt); this._tickPickups(dt);
       this._projectiles(dt);
       this._hazards(dt);
       this.effects.forEach((e) => {
@@ -4051,119 +4463,86 @@ body.mode-arena .wallet small {
       }
     }
     _skill() {
-      const p = this.p;
-      if (
-        p.skillCooldown > 0 ||
-        p.dodgeTime > 0 ||
-        p.chargeTime > 0 ||
-        p.chargeDash > 0
-      )
-        return false;
-      p.skillCooldown = D.classes[p.classId].skillCooldown;
-      if (p.classId === "knight") {
-        p.chargeTime = 0.6;
-        p.chargeAngle = p.facing;
-        p.chargeDash = 0;
-        p.chargeHitIds = [];
-        this.effect("charge-windup", p.x, p.y, 4.8, 0.6, {
-          angle: p.chargeAngle,
-          color: "#f4d796",
-          followPlayer: p.playerIndex,
-        });
-      } else if (p.classId === "arcanist") {
-        this.effect("nova", p.x, p.y, 5.3, 0.6, { color: "#a8dcff" });
-        for (const e of this.enemies)
-          if (e.hp > 0 && dist(e, p) < 5.5)
-            this._hitEnemy(e, 48 * this.stats.damage, "frost", 0.7);
-        this.projectiles = this.projectiles.filter(
-          (v) => v.owner !== "enemy" || dist(v, p) > 5.5,
-        );
-      } else {
-        for (let i = -3; i <= 3; i++)
-          this._projectile(
-            p.x,
-            p.y,
-            p.facing + i * 0.14,
-            16,
-            "player",
-            "knife",
-            24 * this.stats.damage,
-            0.95,
-            { pierce: 2, effect: "poison" },
-          );
+      const p = this.p, a = this.ability();
+      if (p.hp <= 0 || p.skillCooldown > 0 || p.dodgeTime > 0 || p.chargeTime > 0 || p.chargeDash > 0) return false;
+      p.skillCooldown = a.cooldown; p.abilityCooldown = a.cooldown; p.activeAbility = a.weaponId;
+      const power = this.stats.damage, targets = this.enemies.filter(e => e.hp > 0);
+      const area = (radius, damage, effect, stun) => {
+        let count = 0;
+        for (const e of targets) if (dist(e, p) < radius && this._lineOfSight(p, e)) { this._hitEnemy(e, damage * power, effect, 0); if (stun) e.stun = Math.max(e.stun, e.boss ? .1 : stun); count++; }
+        return count;
+      };
+      const fan = (count, spread, kind, damage, speed, effect, pierce, extra) => {
+        for (let i = 0; i < count; i++) this._projectile(p.x, p.y, p.facing + (i - (count - 1) / 2) * spread, speed, "player", kind, damage * power, (a.range || 15) / speed, Object.assign({ effect, pierce: pierce || 0 }, extra));
+      };
+      if (a.kind === "rush") {
+        p.chargeTime = a.windup; p.chargeAngle = p.facing; p.chargeDash = 0; p.chargeHitIds = [];
+        this.effect("charge-windup", p.x, p.y, a.range, a.windup, { angle: p.chargeAngle, color: "#f4d796", followPlayer: p.playerIndex });
+      } else if (a.kind === "dawn") {
+        const hit = area(a.radius, a.damage, "radiant"); p.hp = Math.min(p.maxHp, p.hp + hit * 4);
+        this.effect("nova", p.x, p.y, a.radius, .65, { color: "#ffe6a0" });
+      } else if (a.kind === "impale") {
+        for (const e of targets) if (dist(p, e) < a.range && Math.abs(angleDiff(Math.atan2(e.y - p.y, e.x - p.x), p.facing)) < .28 && this._lineOfSight(p, e)) this._hitEnemy(e, a.damage * power, null, e.boss ? 0 : 1.5);
+        this.effect("charge-thrust", p.x, p.y, a.range, .35, { angle: p.facing, color: "#e5d7b8" });
+      } else if (a.kind === "quake") {
+        area(a.radius, a.damage, null, 1.1);
+        for (const e of targets) if (e.hp > 0 && !e.boss && dist(e, p) < a.radius && this._lineOfSight(p, e)) { const angle = Math.atan2(e.y - p.y, e.x - p.x); for (let i = 0; i < 8; i++) this._move(e, Math.cos(angle) * .15, Math.sin(angle) * .15); }
+        this.effect("impact", p.x, p.y, a.radius, .7, { color: "#d5c5a2" });
+      } else if (a.kind === "frost_nova") {
+        area(a.radius, a.damage, "frost", .4); this.projectiles = this.projectiles.filter(s => s.owner !== "enemy" || dist(s, p) > a.radius);
+        this.effect("nova", p.x, p.y, a.radius, .7, { color: "#a8e4ff" });
+      } else if (a.kind === "knife_fan") fan(7, .14, "knife", a.damage, 17, null, 2);
+      else if (a.kind === "glacier") fan(5, .22, "frost", a.damage, 12, "frost", 3);
+      else if (a.kind === "volley") fan(5, .1, "arrow", a.damage, 21, null, 2);
+      else if (a.kind === "bramble") fan(9, .2, "thorn", a.damage, 12, "poison", 1, { rootDuration: 1.2 });
+      else if (a.kind === "thunder") {
+        targets.filter(e => dist(e, p) < a.radius && this._lineOfSight(p, e)).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, 4).forEach(e => { this.effect("lightning", p.x, p.y, 0, .4, { x2: e.x, y2: e.y, color: "#dfc5ff" }); this._hitEnemy(e, a.damage * power, "chain"); });
+      } else if (a.kind === "sanctuary") {
+        area(a.radius, a.damage, "radiant");
+        for (const ally of this.livingPlayers()) if (dist(ally, p) < a.radius) { ally.hp = Math.min(ally.maxHp, ally.hp + Math.round(ally.maxHp * .25)); this.effect("heal", ally.x, ally.y, 2, .9, { followPlayer: ally.playerIndex, color: "#b4de9b" }); }
+        this.effect("nova", p.x, p.y, a.radius, .7, { color: "#fff0ad" });
+      } else if (a.kind === "venom_cloud" || a.kind === "homing_prism") {
+        const orb = { id: this.id("ability"), kind: a.kind, ownerIndex: p.playerIndex, x: p.x, y: p.y, time: 0, duration: a.duration, radius: a.radius, tick: 0, angle: p.facing, power, damage: a.damage };
+        this.abilities.push(orb); if (a.kind === "homing_prism") p.prismTime = a.duration;
+        this.effect(a.kind === "homing_prism" ? "prism-orb" : "poison-cloud", orb.x, orb.y, a.kind === "homing_prism" ? 1.2 : a.radius, a.duration, { abilityId: orb.id, color: a.kind === "homing_prism" ? "#ffc182" : "#a5d77c", angle: p.facing });
       }
-      this.events.push({
-        type: "skill",
-        classId: p.classId,
-        playerIndex: p.playerIndex,
-      });
-      return true;
+      this.events.push({ type: "skill", classId: p.classId, weaponId: p.weaponId, ability: a.kind, playerIndex: p.playerIndex }); return true;
+    }
+    _tickAbilities(dt) {
+      for (const orb of this.abilities) {
+        orb.time += dt; orb.angle += dt * 4.5; orb.tick -= dt;
+        const owner = this.players[orb.ownerIndex]; if (!owner) { orb.time = orb.duration; continue; }
+        if (orb.kind === "homing_prism") {
+          owner.prismTime = Math.max(0, orb.duration - orb.time);
+          const target = this.enemies.filter(e => e.hp > 0).sort((a, b) => dist(a, orb) - dist(b, orb))[0];
+          const tx = target ? target.x + Math.cos(orb.angle) * 1.1 : owner.x + Math.cos(orb.angle) * 1.5, ty = target ? target.y + Math.sin(orb.angle) * 1.1 : owner.y + Math.sin(orb.angle) * 1.5;
+          const distance = Math.hypot(tx - orb.x, ty - orb.y), step = Math.min(distance, dt * 7); if (distance > .01) { orb.x += (tx - orb.x) / distance * step; orb.y += (ty - orb.y) / distance * step; }
+        }
+        const fx = this.effects.find(e => e.abilityId === orb.id); if (fx) { fx.x = orb.x; fx.y = orb.y; fx.angle = orb.angle; }
+        if (orb.tick <= 0) {
+          orb.tick = .45;
+          this._withPlayer(orb.ownerIndex, () => { for (const e of this.enemies) if (e.hp > 0 && dist(e, orb) < (orb.kind === "homing_prism" ? 2.1 : orb.radius) && this._lineOfSight(orb, e)) this._hitEnemy(e, orb.damage * orb.power, orb.kind === "homing_prism" ? "fire" : "poison"); });
+        }
+        if (orb.time + 1e-9 >= orb.duration && orb.kind === "homing_prism") {
+          this._withPlayer(orb.ownerIndex, () => { for (const e of this.enemies) if (e.hp > 0 && dist(e, orb) < orb.radius && this._lineOfSight(orb, e)) this._hitEnemy(e, 58 * orb.power, "fire"); });
+          this.effect("impact", orb.x, orb.y, orb.radius, .75, { color: "#ffc18a" }); this.events.push({ type: "explosion", x: orb.x, y: orb.y, radius: orb.radius });
+        }
+      }
+      this.abilities = this.abilities.filter(a => a.time + 1e-9 < a.duration).slice(-12);
     }
     _chargeStep(dt, mx, my) {
-      const p = this.p;
-      p.facing = p.chargeAngle;
+      const p = this.p, ability = D.weaponAbilities[p.activeAbility] || D.weaponAbilities.iron_sword; p.facing = p.chargeAngle;
       if (p.chargeTime > 0) {
-        p.chargeTime = Math.max(0, p.chargeTime - dt);
-        p.anim = "charge";
-        p.moving = Math.hypot(mx, my) > 0.05;
-        this._move(
-          p,
-          mx * this.stats.speed * dt * 0.3,
-          my * this.stats.speed * dt * 0.3,
-          true,
-        );
+        p.chargeTime = Math.max(0, p.chargeTime - dt); p.anim = "charge"; p.moving = false;
         if (p.chargeTime > 1e-8) return;
-        p.chargeTime = 0;
-        p.chargeDash = 0.22;
-        p.chargeRemaining = 3.5;
-        p.iframes = Math.max(p.iframes, 0.28);
+        p.chargeTime = 0; p.chargeDash = ability.duration || .7; p.iframes = Math.max(p.iframes, .25);
       }
       if (p.chargeDash > 0) {
-        const amount = Math.min(p.chargeRemaining, 18 * dt),
-          steps = Math.max(1, Math.ceil(amount / 0.12));
-        let blocked = false;
-        for (let i = 0; i < steps; i++) {
-          const oldX = p.x,
-            oldY = p.y;
-          this._move(
-            p,
-            (Math.cos(p.chargeAngle) * amount) / steps,
-            (Math.sin(p.chargeAngle) * amount) / steps,
-            true,
-          );
-          const moved = Math.hypot(p.x - oldX, p.y - oldY);
-          p.chargeRemaining -= moved;
-          this._chargeHits(1.7);
-          if (moved < (amount / steps) * 0.65) {
-            blocked = true;
-            break;
-          }
-        }
-        p.chargeDash = Math.max(0, p.chargeDash - dt);
-        p.anim = "charge";
-        p.moving = true;
-        this.effect("charge-trail", p.x, p.y, 0.9, 0.25, {
-          angle: p.chargeAngle,
-          color: "#e9cc90",
-        });
-        if (blocked || p.chargeRemaining <= 0.02 || p.chargeDash <= 0) {
-          p.chargeDash = 0;
-          p.chargeRemaining = 0;
-          this._chargeHits(4.8);
-          p.attackTime = 0.28;
-          p.attackCooldown = Math.max(p.attackCooldown, 0.3);
-          this.effect("charge-thrust", p.x, p.y, 4.8, 0.3, {
-            angle: p.chargeAngle,
-            color: "#ffe9ac",
-            followPlayer: p.playerIndex,
-          });
-          this.events.push({
-            type: "charge",
-            playerIndex: p.playerIndex,
-            x: p.x,
-            y: p.y,
-          });
-        }
+        const amount = 10.5 * Math.min(dt, p.chargeDash), steps = Math.max(1, Math.ceil(amount / .12));
+        for (let i = 0; i < steps; i++) { this._move(p, Math.cos(p.chargeAngle) * amount / steps, Math.sin(p.chargeAngle) * amount / steps, true); this._chargeHits(1.8); }
+        p.chargeDash = Math.max(0, p.chargeDash - dt); p.chargeRemaining = p.chargeDash * 10.5; p.anim = "charge"; p.moving = true;
+        this.effect("charge-trail", p.x, p.y, .9, .25, { angle: p.chargeAngle, color: "#e9cc90" });
+        if (p.chargeDash <= 1e-8) { p.chargeDash = 0; this._chargeHits(ability.range || 4.8); p.attackTime = .28; p.attackCooldown = Math.max(p.attackCooldown, .3); this.effect("charge-thrust", p.x, p.y, ability.range || 4.8, .3, { angle: p.chargeAngle, color: "#ffe9ac", followPlayer: p.playerIndex }); this.events.push({ type: "charge", playerIndex: p.playerIndex, x: p.x, y: p.y }); }
       }
     }
     _chargeHits(range) {
@@ -4180,7 +4559,7 @@ body.mode-arena .wallet small {
         )
           continue;
         p.chargeHitIds.push(e.id);
-        this._hitEnemy(e, 85 * this.stats.damage, "charge", 0);
+        this._hitEnemy(e, (D.weaponAbilities[p.activeAbility] || D.weaponAbilities.iron_sword).damage * this.stats.damage, "charge", 0);
         const knock = e.boss ? 0.35 : e.miniboss ? 1.1 : 2.1;
         for (let i = 0; i < 15; i++)
           this._move(
@@ -4318,7 +4697,7 @@ body.mode-arena .wallet small {
         p.nextXp = Math.round(p.nextXp * 1.36);
         this._stats();
         if (p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + 26);
-        this.effect("levelup", p.x, p.y, 3, 0.9);
+        this.effect("levelup", p.x, p.y, 3, 1, { followPlayer: p.playerIndex, color: "#f2d28e" });
         this.events.push({
           type: "levelup",
           level: p.level,
@@ -4422,16 +4801,16 @@ body.mode-arena .wallet small {
         e.attack.timer -= dt;
         e.anim = "windup";
         if (e.attack.timer <= 0) {
+          const resolvedKind = e.attack.kind;
           this._executeEnemy(e, e.attack);
           e.attack = null;
+          const recovery = { lunge: 1.4, sweep: 1.55, spreadshot: 2.25, markedshot: 2.4, pounce: 1.65 }[resolvedKind];
           e.cooldown =
             (e.boss
               ? 1.25 - e.phase * 0.13
               : e.miniboss
                 ? 1.3
-                : b.style === "ranged"
-                  ? 1.7
-                  : 1.05) +
+                : recovery || (b.style === "ranged" ? 1.7 : 1.05)) +
             this.random() * 0.35;
         }
         return;
@@ -4450,7 +4829,7 @@ body.mode-arena .wallet small {
           e.miniboss ||
           b.style === "ranged" ||
           b.style === "ritualist" ||
-          d < (b.style === "dash" ? 7 : b.style === "armored" ? 4.5 : 2.1))
+          d < (b.style === "dash" ? 7 : b.style === "armored" ? 4.5 : b.style === "melee" ? (e.cycle % 3 === 1 ? 4.5 : 2.6) : 2.1))
       ) {
         this._windup(e);
         return;
@@ -4502,8 +4881,7 @@ body.mode-arena .wallet small {
     _windup(e) {
       const b = D.enemies[e.kind];
       e.cycle++;
-      let kind =
-        b.style === "ranged" ? "shot" : b.style === "dash" ? "dash" : "strike";
+      let kind = b.attackPatterns ? b.attackPatterns[(e.cycle - 1) % b.attackPatterns.length] : b.style === "ranged" ? "shot" : b.style === "dash" ? "dash" : "strike";
       if (b.style === "armored")
         kind = dist(e, this.p) > 2.4 ? "shieldrush" : "cleave";
       if (b.style === "ritualist") kind = e.cycle % 2 ? "hex" : "mend";
@@ -4532,11 +4910,7 @@ body.mode-arena .wallet small {
             ? this.pick(pattern.slice(0, e.phase === 1 ? 3 : 4))
             : pattern[(e.cycle - 1) % (e.phase === 1 ? 3 : 4)];
       }
-      const windup = ["strike", "shot", "dash"].includes(kind)
-        ? 0.5
-        : kind === "charge"
-          ? 0.85
-          : 0.95;
+      const windup = { strike: .5, shot: .5, dash: .5, lunge: .72, sweep: .82, spreadshot: .75, markedshot: 1, pounce: .8 }[kind] || (kind === "charge" ? .85 : .95);
       e.attack = {
         kind,
         timer: windup,
@@ -4545,6 +4919,8 @@ body.mode-arena .wallet small {
         y: this.p.y,
         angle: e.facing,
       };
+      if (kind === "sweep") this._hazard(e, e.x, e.y, 2.5, windup, b.damage * .9, "sweep", .22, { angle: e.facing, arc: Math.PI * 1.3 });
+      if (kind === "markedshot") this._hazard(e, this.p.x, this.p.y, 1.4, windup, b.damage * .85, b.projectile === "spore" ? "spore" : "markedshot", b.projectile === "spore" ? .8 : .22);
       if (kind === "hex")
         this._hazard(
           e,
@@ -4639,8 +5015,8 @@ body.mode-arena .wallet small {
           );
         }
       }
-      if (kind === "charge" || kind === "dash" || kind === "shieldrush")
-        this.effect("telegraph", e.x, e.y, 9, windup, {
+      if (["charge", "dash", "shieldrush", "lunge", "pounce"].includes(kind))
+        this.effect("telegraph", e.x, e.y, kind === "lunge" ? 3 : kind === "pounce" ? 3.5 : 9, windup, {
           angle: e.facing,
           color: b.color,
         });
@@ -4684,6 +5060,7 @@ body.mode-arena .wallet small {
             3,
           );
       }
+      if (a.kind === "spreadshot") for (let i = -1; i <= 1; i++) this._projectile(e.x, e.y, a.angle + i * .18, 5.8 + this.floorIndex * .5, "enemy", b.projectile || "ember", damage * .72, 3);
       if (a.kind === "shot")
         this._projectile(
           e.x,
@@ -4738,8 +5115,8 @@ body.mode-arena .wallet small {
           this.effect("heal", ally.x, ally.y, 1.5, 0.6, { color: "#a5d992" });
         }
       }
-      if (a.kind === "charge" || a.kind === "dash" || a.kind === "shieldrush") {
-        const length = a.kind === "charge" ? 9 : 5,
+      if (["charge", "dash", "shieldrush", "lunge", "pounce"].includes(a.kind)) {
+        const length = a.kind === "charge" ? 9 : a.kind === "lunge" ? 3 : a.kind === "pounce" ? 3.5 : 5,
           steps = 30;
         for (let i = 0; i < steps; i++) {
           this._move(
@@ -4748,9 +5125,10 @@ body.mode-arena .wallet small {
             (Math.sin(a.angle) * length) / steps,
           );
           for (const p of this.livingPlayers())
-            if (dist(e, p) < 1.25) this._hurt(damage, e.x, e.y, p.playerIndex);
+            if (dist(e, p) < 1.25 && this._lineOfSight(e, p)) this._hurt(damage * (a.kind === "lunge" ? .85 : 1), e.x, e.y, p.playerIndex);
         }
         this.effect("dust", e.x, e.y, 1, 0.5);
+        if (a.kind === "pounce") this._hazard(e, e.x, e.y, 1.7, .4, b.damage * .8, e.kind === "slime" ? "spore" : "pounce", .6);
       }
       if (a.kind === "summon") {
         const liveSummons = this.enemies.filter(
@@ -4826,8 +5204,10 @@ body.mode-arena .wallet small {
                 ? Math.abs(p.x - h.x) < h.w / 2 + 0.2 &&
                   Math.abs(p.y - h.y) < h.h / 2 + 0.2
                 : dist(p, h) < h.radius + 0.2
-            )
+            ) {
+              if (h.arc && Math.abs(angleDiff(Math.atan2(p.y - h.y, p.x - h.x), h.angle)) > h.arc / 2) continue;
               this._hurt(h.damage, h.x, h.y, p.playerIndex);
+            }
           }
       }
       this.hazards = this.hazards.filter((h) => h.warning || h.time > 0);
@@ -4879,6 +5259,7 @@ body.mode-arena .wallet small {
               this._withPlayer(s.playerIndex || 0, () => {
                 s.hitIds.push(e.id);
                 this._hitEnemy(e, s.damage, s.effect, 0, s.crit || 0);
+                if (s.rootDuration) e.stun = Math.max(e.stun, e.boss ? .1 : s.rootDuration);
                 if (s.splash)
                   for (const other of this.enemies)
                     if (
@@ -4909,40 +5290,56 @@ body.mode-arena .wallet small {
       }
       this.projectiles = this.projectiles.filter((s) => s.ttl > 0);
     }
+    _pickupTarget(drop) {
+      return this.livingPlayers().filter(p => !(drop.ownerIndex === p.playerIndex && this.elapsed < (drop.reclaimAt || 0))).sort((a, b) => dist(a, drop) - dist(b, drop))[0] || null;
+    }
+    _magnetDrops(dt) {
+      for (const drop of this.drops) if (drop.kind === "coin" && !drop.collected) {
+        const p = this._pickupTarget(drop); if (!p) continue;
+        const distance = dist(p, drop); if (distance <= 6.5 && distance > .02) { drop.magnetized = true; const amount = Math.min(distance, dt * (4 + (6.5 - distance) * 2)); drop.x += (p.x - drop.x) / distance * amount; drop.y += (p.y - drop.y) / distance * amount; }
+      }
+    }
+    _tickPickups(dt) {
+      for (const pickup of this.pickups) {
+        pickup.time += dt; const p = this.players[pickup.toPlayer]; if (!p) continue;
+        const t = clamp(pickup.time / pickup.duration, 0, 1), eased = 1 - (1 - t) * (1 - t);
+        pickup.x = pickup.fromX + (p.x - pickup.fromX) * eased; pickup.y = pickup.fromY + (p.y - .7 - pickup.fromY) * eased - Math.sin(t * Math.PI) * .6;
+        pickup.progress = t;
+      }
+      this.pickups = this.pickups.filter(p => p.time < p.duration).slice(-40);
+    }
     _collect() {
       for (const d of this.drops) {
-        if (d.collected || this._nearestPlayer(d) !== this.p) continue;
-        const distance = dist(this.p, d);
-        if (distance < (d.kind === "coin" ? 1.8 : 1.1)) {
-          if (d.kind === "item") {
-            if (this.p.inventory.length >= 36) {
-              this.p.coins += 12;
-              this.notice(
-                "Pack full — salvaged " + d.item.name + " for 12 gold.",
-              );
-            } else {
-              this.p.inventory.push(d.item);
-              this.events.push({
-                type: "item",
-                item: d.item,
-                playerIndex: this.p.playerIndex,
-              });
-              this.notice(
-                d.item.name +
-                  " added to your pack. Open inventory to equip it.",
-              );
-            }
-          }
-          if (d.kind === "coin") this.p.coins += d.amount;
-          if (d.kind === "health")
-            this.p.hp = Math.min(this.p.maxHp, this.p.hp + d.amount);
-          if (d.kind === "potion")
-            this.p.potions = Math.min(this.p.maxPotions, this.p.potions + 1);
-          d.collected = true;
+        if (d.collected || this._pickupTarget(d) !== this.p) continue;
+        const distance = dist(this.p, d), radius = d.kind === "coin" ? .75 : 2.25;
+        if (distance > radius) continue;
+        if (d.kind === "item") {
+          if (this.p.inventory.length >= 36) { this.p.coins += 12; this.notice("Pack full — salvaged " + d.item.name + " for 12 gold."); }
+          else { this.p.inventory.push(d.item); this.events.push({ type: "item", item: d.item, x: d.x, y: d.y, playerIndex: this.p.playerIndex }); this.notice(d.item.name + " added to your pack."); }
         }
+        if (d.kind === "coin") this.p.coins += d.amount;
+        if (d.kind === "health") this.p.hp = Math.min(this.p.maxHp, this.p.hp + d.amount);
+        if (d.kind === "potion") { if (this.p.potions >= this.p.maxPotions) continue; this.p.potions++; }
+        this.pickups.push({ id: this.id("pickup"), kind: d.kind, item: d.item || null, sprite: d.item ? d.item.sprite : d.kind === "coin" ? "coin_anim_f0" : "flask_red", fromX: d.x, fromY: d.y, x: d.x, y: d.y, toPlayer: this.p.playerIndex, time: 0, duration: .45, progress: 0 });
+        this.events.push({ type: "pickup", kind: d.kind, x: d.x, y: d.y, playerIndex: this.p.playerIndex }); d.collected = true;
       }
-      this.drops = this.drops.filter((v) => !v.collected);
-      this.room.drops = this.drops;
+      this.pickups = this.pickups.slice(-40); this.drops = this.drops.filter(d => !d.collected); this.room.drops = this.drops;
+    }
+    dropItem(id, index = 0) {
+      return this._withPlayer(index, () => {
+        const p = this.p, item = typeof id === "number" ? p.inventory[id] : p.inventory.find(i => i.id === id);
+        if (!item || p.hp <= 0 || this.status !== "active") return false;
+        if (item.kind === "weapon" && p.inventory.filter(i => i.kind === "weapon").length <= 1) { this.notice("Keep at least one weapon for the road."); return false; }
+        p.inventory.splice(p.inventory.indexOf(item), 1);
+        if (p.equipped[item.kind] === item.id) {
+          if (item.kind === "weapon") { const fallback = p.inventory.find(i => i.kind === "weapon"); p.equipped.weapon = fallback.id; p.weaponId = fallback.baseId; }
+          else p.equipped[item.kind] = null;
+          this._stats();
+        }
+        let x = p.x + Math.cos(p.facing) * .8, y = p.y + Math.sin(p.facing) * .8; if (!this._walkable(x, y, .2)) { x = p.x; y = p.y; }
+        const drop = { id: this.id("drop"), kind: "item", x, y, item, ownerIndex: index, reclaimAt: this.elapsed + 1 };
+        this.drops.push(drop); this.room.drops = this.drops; this.events.push({ type: "drop", item, x, y, playerIndex: index }); return true;
+      });
     }
     _clearRoom() {
       const r = this.room;
@@ -5079,7 +5476,7 @@ body.mode-arena .wallet small {
         x: 26,
         y: 17,
         opened: false,
-        quality: 0.4,
+        quality: 0.4, size: 1.35,
       });
       this.effect("levelup", this.p.x, this.p.y, 4, 0.9);
       this.notice(
@@ -5511,6 +5908,7 @@ body.mode-arena .wallet small {
         version: 1,
         profile: this.profile,
         partnerMode: this.partnerMode,
+        party: this.players.map(p => ({ classId: p.classId, controller: p.controller })),
         expedition: this.expedition,
         players: this.players,
         mode: this.mode,
@@ -5646,8 +6044,8 @@ body.mode-arena .wallet small {
         if (
           !Array.isArray(savedPlayers) ||
           savedPlayers.length < 1 ||
-          savedPlayers.length > 2 ||
-          (data.coop && savedPlayers.length !== 2)
+          savedPlayers.length > 3 ||
+          (data.coop && savedPlayers.length < 2)
         )
           return null;
         const validPlayer = (p) => {
@@ -5712,6 +6110,7 @@ body.mode-arena .wallet small {
                   !["coin", "health", "potion", "item"].includes(d.kind) ||
                   !num(d.x, 0, r.w) ||
                   !num(d.y, 0, r.h) ||
+                  (d.ownerIndex !== undefined && (!Number.isInteger(d.ownerIndex) || d.ownerIndex < 0 || d.ownerIndex >= savedPlayers.length || !num(d.reclaimAt, 0, 10000000))) ||
                   (d.kind === "item"
                     ? !validItem(d.item)
                     : !num(d.amount || 1, 0, 10000)),
@@ -5758,8 +6157,11 @@ body.mode-arena .wallet small {
                 name: "Wayfarer’s Trail",
                 description: "A familiar road through the vaults.",
               };
-        g.coop = savedPlayers.length === 2;
+        g.coop = savedPlayers.length > 1;
         g.players = savedPlayers;
+        g.party = normalizeParty({ party: savedPlayers.map((p, i) => ({ classId: p.classId, controller: p.controller || (data.party && data.party[i] && data.party[i].controller) || (i === 0 ? "human" : i === 1 ? g.partnerMode : "ai") })) }, data.classId);
+        g.players.forEach((p, i) => { p.controller = g.party[i].controller; });
+        g.partnerMode = g.party[1] && g.party[1].controller === "ai" ? "ai" : "human";
         g.p = g.players[0];
         g.arena = data.arena || null;
         g.story = { choices: {}, seen: [] };
@@ -5808,7 +6210,7 @@ body.mode-arena .wallet small {
         g.drops = g.room.drops || [];
         g.projectiles = [];
         g.hazards = [];
-        g.effects = [];
+        g.effects = []; g.abilities = []; g.pickups = [];
         g.events = [];
         // Cancel telegraphs whose associated transient hazards were not saved.
         g.enemies.forEach((e) => {
@@ -5837,13 +6239,12 @@ body.mode-arena .wallet small {
             ])
               p[key] = clamp(finite(p[key], 0), 0, 20);
             p.dodgeTime = 0;
-            p.chargeTime = 0;
+            p.chargeTime = 0; p.prismTime = 0; p.abilityCooldown = p.skillCooldown;
             p.chargeDash = 0;
             p.chargeHitIds = [];
           }),
         );
-        for (const r of g.rooms)
-          if (r.type === "boss" && !r.terrain) g._initBossTerrain(r);
+        for (const r of g.rooms) { r.fixtures.filter(f => f.kind === "chest").forEach(f => { f.size = 1.35; }); if (r.type === "boss" && !r.terrain) g._initBossTerrain(r); }
         g._updateDoors();
         g._repairActors(true);
         g._navAge = 0;
@@ -5853,7 +6254,7 @@ body.mode-arena .wallet small {
       }
     }
   }
-  const api = { Game, profile, purchaseUpgrade, version: 1 };
+  const api = { Game, profile, purchaseUpgrade, normalizeParty, version: 1 };
   root.DungeonCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -5874,7 +6275,10 @@ body.mode-arena .wallet small {
       this.time = 0;
       this.particles = [];
       this.ghosts = [];
-      this.playerGhosts = [[], []];
+      this.playerGhosts = [[], [], []];
+      this.splitBlend = 0;
+      this.splitTarget = false;
+      this.splitViews = null;
       this.lastRoom = null;
       this.lastHp = 0;
       this.flash = 0;
@@ -5882,9 +6286,9 @@ body.mode-arena .wallet small {
       this.resize();
     }
     resize() {
-      const w = innerWidth,
-        h = innerHeight,
-        scale = w >= 1800 && h >= 1000 ? 3 : 2;
+      const w = this.viewportWidth ?? innerWidth,
+        h = this.viewportHeight ?? innerHeight,
+        scale = this.viewportScale ?? (w >= 1800 && h >= 1000 ? 3 : 2);
       if (this.w === w && this.h === h) return;
       this.w = w;
       this.h = h;
@@ -5893,13 +6297,34 @@ body.mode-arena .wallet small {
       this.canvas.height = Math.ceil(h / scale);
       this.c.imageSmoothingEnabled = false;
     }
+    frame(id) {
+      if (this.sprites[id]) return this.sprites[id];
+      const armor = {
+        armor_mail: "knight_m_idle_anim_f0",
+        armor_plate: "knight_m_idle_anim_f0",
+        armor_leather: "elf_m_idle_anim_f0",
+        armor_robe: "wizzard_m_idle_anim_f0",
+      };
+      if (armor[id]) {
+        const f = this.sprites[armor[id]];
+        return [f[0] + 2, f[1] + 13, 12, 12];
+      }
+      return this.sprites[
+        {
+          heart: "ui_heart_full",
+          coin: "coin_anim_f0",
+          fang: "weapon_knife",
+          feather: "weapon_arrow",
+        }[id]
+      ];
+    }
     sprite(
       id,
       x,
       y,
       { flip = false, alpha = 1, scale = 1, bottom = true, rotation = 0 } = {},
     ) {
-      let s = this.sprites[id];
+      let s = this.frame(id);
       if (!s) return false;
       const c = this.c,
         [sx, sy, w, h] = s;
@@ -5990,6 +6415,8 @@ body.mode-arena .wallet small {
       c.fill();
     }
     event(e, game) {
+      if (this.splitViews)
+        for (const view of this.splitViews) view.event(e, game);
       const color = e.color || this.color(game);
       if (
         [
@@ -6022,7 +6449,97 @@ body.mode-arena .wallet small {
         this.flash = 0.15;
       this.particles = this.particles.slice(-170);
     }
-    draw(game, dt, { menu = false, paused = false, aimX = 0, aimY = 0 } = {}) {
+    draw(game, dt, options = {}) {
+      this.resize();
+      const indices = (game?.players || [])
+        .map((p, i) => (p.controller === "human" ? i : -1))
+        .filter((i) => i >= 0);
+      if (!options.menu && indices.length === 2 && game?.room) {
+        const a = game.players[indices[0]],
+          b = game.players[indices[1]],
+          distance = Math.hypot(
+            ((a.x - b.x) * T) / this.canvas.width,
+            ((a.y - b.y) * T) / this.canvas.height,
+          );
+        if (distance > 0.82) this.splitTarget = true;
+        else if (distance < 0.57) this.splitTarget = false;
+      } else this.splitTarget = false;
+      if (!options.paused)
+        this.splitBlend +=
+          (Number(this.splitTarget) - this.splitBlend) *
+          (1 - Math.exp(-dt * 5));
+      this.drawWorld(game, dt, options);
+      if (this.splitBlend < 0.004 || indices.length !== 2 || !game?.room)
+        return;
+      if (!this.splitViews)
+        this.splitViews = [0, 1].map(
+          () => new View(document.createElement("canvas"), this.image),
+        );
+      const half = this.canvas.width / 2;
+      this.splitViews.forEach((v, i) => {
+        v.viewportWidth = this.w / 2;
+        v.viewportHeight = this.h;
+        v.viewportScale = this.scale;
+        v.reduced = this.reduced;
+        v.cameraBlend = {
+          x: this.camera.x + i * half,
+          y: this.camera.y,
+          amount: this.splitBlend,
+        };
+        v.drawWorld(game, dt, { ...options, focusIndex: indices[i] });
+        this.c.drawImage(
+          v.canvas,
+          Math.round(i * half),
+          0,
+          Math.ceil(half),
+          this.canvas.height,
+        );
+      });
+      this.c.save();
+      this.c.globalAlpha = this.splitBlend;
+      this.c.fillStyle = "#c9b68b";
+      this.c.fillRect(Math.round(half) - 1, 0, 2, this.canvas.height);
+      this.c.fillStyle = "#0b1822";
+      this.c.fillRect(half - 2, 0, 4, 15);
+      this.c.restore();
+    }
+    screenPositions(game) {
+      const entities = [
+        ...(game.players || []),
+        ...(game.enemies || []).filter((e) => e.hp > 0),
+      ];
+      if (this.splitBlend > 0.004 && this.splitViews) {
+        return this.splitViews.flatMap((v, i) =>
+          entities
+            .map((p) => ({
+              x: (p.x * T - v.camera.x) * v.scale + (i * this.w) / 2,
+              y: (p.y * T - v.camera.y) * v.scale,
+            }))
+            .filter(
+              (p) =>
+                p.x >= (i * this.w) / 2 &&
+                p.x < ((i + 1) * this.w) / 2 &&
+                p.y >= 0 &&
+                p.y < this.h,
+            ),
+        );
+      }
+      return entities.map((p) => ({
+        x: (p.x * T - this.camera.x) * this.scale,
+        y: (p.y * T - this.camera.y) * this.scale,
+      }));
+    }
+    drawWorld(
+      game,
+      dt,
+      {
+        menu = false,
+        paused = false,
+        aimX = 0,
+        aimY = 0,
+        focusIndex = null,
+      } = {},
+    ) {
       this.resize();
       this.frameDelta = paused ? 0 : dt;
       if (!paused) this.time += dt;
@@ -6033,7 +6550,13 @@ body.mode-arena .wallet small {
       c.fillRect(0, 0, cw, ch);
       if (!game) return;
       const room = game.room,
-        living = (game.players || [game.p]).filter((p) => p.hp > 0),
+        living = (game.players || [game.p]).filter((p, i) =>
+          focusIndex !== null
+            ? i === focusIndex
+            : p.hp > 0 &&
+              (!game.players?.some((a) => a.controller === "human") ||
+                p.controller === "human"),
+        ),
         p = living.length
           ? {
               x: living.reduce((v, p) => v + p.x, 0) / living.length,
@@ -6041,7 +6564,7 @@ body.mode-arena .wallet small {
             }
           : game.p;
       if (!room) return;
-      const tx =
+      let tx =
           room.w * T < cw
             ? (room.w * T - cw) / 2
             : clamp(p.x * T - cw / 2, 0, room.w * T - cw),
@@ -6049,6 +6572,14 @@ body.mode-arena .wallet small {
           room.h * T < ch
             ? (room.h * T - ch) / 2
             : clamp(p.y * T - ch / 2, 0, room.h * T - ch);
+      if (this.cameraBlend) {
+        tx =
+          this.cameraBlend.x +
+          (tx - this.cameraBlend.x) * this.cameraBlend.amount;
+        ty =
+          this.cameraBlend.y +
+          (ty - this.cameraBlend.y) * this.cameraBlend.amount;
+      }
       if (this.lastRoom !== room.id) {
         this.camera.x = tx;
         this.camera.y = ty;
@@ -6215,6 +6746,23 @@ body.mode-arena .wallet small {
           c.rotate(angle);
           c.fillRect(-6, -1, 9, 2);
           c.restore();
+        }
+      }
+      for (const p of game.pickups || []) {
+        const x = p.x * T,
+          y = p.y * T - Math.sin((p.progress || 0) * Math.PI) * 10,
+          s = 0.65 + (1 - (p.progress || 0)) * 0.35;
+        this.sprite(p.sprite, x, y, {
+          scale: s,
+          bottom: false,
+          rotation: p.kind === "item" ? (p.progress || 0) * Math.PI * 0.4 : 0,
+          alpha: 1 - (p.progress || 0) * 0.4,
+        });
+        const c = this.c;
+        c.fillStyle = "#f1d592";
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2 + this.time * 4;
+          c.fillRect(x + Math.cos(a) * 8, y + Math.sin(a) * 6, 1, 1);
         }
       }
       for (const e of game.effects || []) this.effect(e, game);
@@ -6671,11 +7219,43 @@ body.mode-arena .wallet small {
         return;
       }
       if (kind === "campfire") {
-        this.sprite("column_base", x, y, { scale: 0.8 });
-        c.fillStyle = "#d58e4c";
-        c.fillRect(x - 4, y - 9, 8, 8);
-        c.fillStyle = "#f4cc88";
-        c.fillRect(x - 2 + Math.sin(this.time * 8), y - 13, 4, 9);
+        this.shadow(x, y, 12);
+        c.fillStyle = "#302b28";
+        c.beginPath();
+        c.ellipse(x, y + 1, 14, 7, 0, 0, Math.PI * 2);
+        c.fill();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          c.fillStyle = i % 2 ? "#77756a" : "#9b9180";
+          c.fillRect(
+            Math.round(x + Math.cos(a) * 12) - 2,
+            Math.round(y + Math.sin(a) * 5) - 2,
+            5,
+            4,
+          );
+        }
+        c.strokeStyle = "#6c4433";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(x - 8, y + 2);
+        c.lineTo(x + 7, y - 2);
+        c.moveTo(x - 7, y - 3);
+        c.lineTo(x + 8, y + 3);
+        c.stroke();
+        for (let i = 0; i < 7; i++) {
+          const t = (this.time * (1.4 + i * 0.1) + i * 0.17) % 1,
+            xx = x + Math.sin(i * 8 + t * 4) * (5 - t * 3),
+            yy = y - 3 - t * 18;
+          c.globalAlpha = 0.95 - t * 0.3;
+          c.fillStyle = i % 3 ? "#e6a054" : "#f5d186";
+          c.fillRect(Math.round(xx) - 2, Math.round(yy), 4, 8 * (1 - t) + 2);
+        }
+        c.globalAlpha = 1;
+        const glow = c.createRadialGradient(x, y - 6, 2, x, y - 6, 35);
+        glow.addColorStop(0, "#e9a45730");
+        glow.addColorStop(1, "#00000000");
+        c.fillStyle = glow;
+        c.fillRect(x - 35, y - 41, 70, 70);
         return;
       }
       if (kind === "arenaWard") {
@@ -6770,7 +7350,11 @@ body.mode-arena .wallet small {
         return;
       }
       this.shadow(x, y, kind === "merchant" ? 7 : 5);
-      if (!this.sprite(id, x, y, { scale: kind === "merchant" ? 1 : 0.9 })) {
+      if (
+        !this.sprite(id, x, y, {
+          scale: kind === "merchant" ? 1 : kind === "chest" ? 1.5 : 0.9,
+        })
+      ) {
         c.fillStyle = "#9b8565";
         c.fillRect(x - 5, y - 8, 10, 9);
       }
@@ -6797,7 +7381,7 @@ body.mode-arena .wallet small {
           d.item.sprite ||
           root.DungeonData.weapons?.[d.item.baseId]?.sprite ||
           "flask_big_blue";
-      if (!this.sprites[id])
+      if (!this.frame(id))
         id = d.item?.kind === "armor" ? "flask_big_blue" : "flask_big_yellow";
       this.sprite(id, d.x * T, d.y * T + Math.sin(this.time * 3) * 1.5, {
         scale: 0.7,
@@ -6845,7 +7429,96 @@ body.mode-arena .wallet small {
       c.strokeStyle = e.color || this.color(game);
       c.fillStyle = e.color || this.color(game);
       c.lineWidth = kind.includes("slash") ? 3 : 2;
-      if (kind === "heal") {
+      if (kind === "prism-orb") {
+        const a = e.angle || this.time * 4.5,
+          rr = 12,
+          cx = x,
+          cy = y - 12;
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(a);
+        const g = c.createRadialGradient(0, 0, 2, 0, 0, 28);
+        g.addColorStop(0, "#ffdb9944");
+        g.addColorStop(1, "#00000000");
+        c.fillStyle = g;
+        c.fillRect(-28, -28, 56, 56);
+        c.fillStyle = "#d7905966";
+        c.beginPath();
+        c.moveTo(0, -rr);
+        c.lineTo(rr * 0.8, 0);
+        c.lineTo(0, rr);
+        c.lineTo(-rr * 0.8, 0);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = "#ffe3ad";
+        c.lineWidth = 2;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(0, -rr);
+        c.lineTo(0, rr);
+        c.moveTo(-rr * 0.8, 0);
+        c.lineTo(rr * 0.8, 0);
+        c.stroke();
+        c.fillStyle = "#fff3cf";
+        c.fillRect(-2, -2, 4, 4);
+        c.restore();
+        for (let i = 0; i < 5; i++) {
+          const phase = this.time * 2 + (i / 5) * Math.PI * 2;
+          c.fillStyle = i % 2 ? "#f7d38d" : "#e5a86b";
+          c.fillRect(cx + Math.cos(phase) * 18, cy + Math.sin(phase) * 8, 2, 2);
+        }
+      } else if (kind === "poison-cloud") {
+        c.fillStyle = "#8db66e";
+        for (let i = 0; i < 15; i++) {
+          const a = i * 2.399 + this.time * 0.5,
+            rr = r * Math.sqrt(i / 15);
+          c.globalAlpha = 0.12;
+          c.beginPath();
+          c.arc(
+            x + Math.cos(a) * rr,
+            y + Math.sin(a) * rr * 0.5,
+            6 + Math.sin(this.time + i) * 2,
+            0,
+            Math.PI * 2,
+          );
+          c.fill();
+        }
+      } else if (kind === "levelup") {
+        const rr = 10 + progress * 28;
+        c.strokeStyle = "#f1d397";
+        c.lineWidth = 2;
+        c.globalAlpha = (1 - progress) * 0.9;
+        c.beginPath();
+        c.ellipse(x, y + 2, rr, rr * 0.35, 0, 0, Math.PI * 2);
+        c.stroke();
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2 + progress * 0.7,
+            spread = 8 + progress * 20,
+            xx = x + Math.cos(a) * spread,
+            yy = y - 8 - progress * 35 + Math.sin(a) * spread * 0.25;
+          c.fillStyle = i % 3 ? "#e7c180" : "#f9ecc5";
+          c.fillRect(
+            Math.round(xx),
+            Math.round(yy),
+            i % 4 === 0 ? 3 : 1,
+            i % 4 === 0 ? 5 : 2,
+          );
+        }
+        c.globalAlpha = Math.sin(Math.min(1, progress) * Math.PI);
+        c.strokeStyle = "#fff0b4";
+        c.lineWidth = 1;
+        const yy = y - 38 - progress * 12;
+        c.beginPath();
+        c.moveTo(x - 7, yy + 5);
+        c.lineTo(x - 7, yy - 2);
+        c.lineTo(x - 3, yy + 1);
+        c.lineTo(x, yy - 7);
+        c.lineTo(x + 3, yy + 1);
+        c.lineTo(x + 7, yy - 2);
+        c.lineTo(x + 7, yy + 5);
+        c.closePath();
+        c.stroke();
+      } else if (kind === "heal") {
         c.strokeStyle = "#7ed19b";
         c.fillStyle = "#99e9b0";
         const ring = 10 + Math.sin(progress * Math.PI) * 4;
@@ -7443,14 +8116,14 @@ body.mode-arena .wallet small {
       name: "Crystal Relay",
       duration: 60,
       description:
-        "Gather up to three crystals, then return to the campfire. Avoid the cave bats. Bank 18 crystals alone or 28 together in 60 seconds.",
+        "Gather up to three crystals, then return to the campfire. Avoid the cave bats. Bank 18, 28 or 38 crystals with one, two or three adventurers in 60 seconds.",
     },
     {
       id: "rune-echo",
       name: "Rune Echo",
       duration: 60,
       description:
-        "Watch the glowing runes, then walk onto their stones and confirm in the same order. Complete three sequences in 60 seconds; either player can help.",
+        "Watch the glowing runes, then walk onto their stones and confirm in the same order. Complete three sequences in 60 seconds; anyone in the party can help.",
     },
   ];
 
@@ -7477,7 +8150,20 @@ body.mode-arena .wallet small {
       this.game =
         this.games.find((g) => g.id === (aliases[id] || id)) || this.games[0];
       this.id = this.game.id;
-      this.coop = !!coop;
+      const options = coop && typeof coop === "object" && !Array.isArray(coop) ? coop : {};
+      const supplied = Array.isArray(coop) ? coop : Array.isArray(options.party) ? options.party : Array.isArray(options.players) ? options.players : null;
+      const requested = supplied ? supplied.length : typeof coop === "number" ? coop : options.count ?? options.playerCount ?? (options.humanCount !== undefined || options.aiCount !== undefined ? Number(options.humanCount || 1) + Number(options.aiCount || 0) : coop ? 2 : 1);
+      const count = clamp(Math.floor(Number(requested) || 1), 1, 3);
+      const humans = clamp(Math.floor(Number(options.humanCount ?? Math.min(count, 2)) || 1), 1, 2);
+      let humanIndex = 0;
+      this.party = Array.from({ length: count }, (_, i) => {
+        const entry = supplied && supplied[i] || {};
+        const controller = i === 0 || ((entry.controller || entry) !== "ai" && (supplied ? humanIndex < 2 : i < humans)) ? "human" : "ai";
+        return { classId: entry.classId || ["knight", "rogue", "arcanist"][i], controller, humanIndex: controller === "human" ? humanIndex++ : null };
+      });
+      this.humanCount = humanIndex;
+      this.coop = count > 1;
+      this.aiPartner = this.party.some((p) => p.controller === "ai");
       this.duration = this.game.duration;
       this.time = 0;
       this.score = 0;
@@ -7485,10 +8171,12 @@ body.mode-arena .wallet small {
       this.result = null;
       this.finished = false;
       this.seed = [17031, 89213, 47629][this.games.indexOf(this.game)];
-      this.held = [{}, {}];
-      this.players = Array.from({ length: this.coop ? 2 : 1 }, (_, i) => ({
+      this.held = this.party.map(() => ({}));
+      this.players = this.party.map((member, i) => ({
         id: i,
-        x: 360 + (this.coop ? (i ? 24 : -24) : 0),
+        playerIndex: i,
+        ...member,
+        x: 360 + (i - (count - 1) / 2) * 48,
         y: 340,
         hp: 3,
         invulnerable: 1.5,
@@ -7500,7 +8188,7 @@ body.mode-arena .wallet small {
         carry: 0,
         respawn: 0,
         moving: false,
-        sprite: i ? "elf_f" : "knight_m",
+        sprite: { knight: "knight_m", rogue: "elf_f", arcanist: "wizzard_m" }[member.classId] || ["knight_m", "elf_f", "wizzard_m"][i],
         color: COLORS[i],
       }));
       this.hazards = [];
@@ -7512,7 +8200,7 @@ body.mode-arena .wallet small {
       this.nextHazard = 2;
       this.nextBolt = 3.4;
       this.banked = 0;
-      this.goal = this.coop ? 28 : 18;
+      this.goal = 18 + (count - 1) * 10;
       this.spills = 0;
       this.camp = { x: 360, y: 342, radius: 31 };
       this.crystals = [];
@@ -7538,13 +8226,13 @@ body.mode-arena .wallet small {
           : "Carry crystals back to the campfire.";
       this.noticeUntil = 4;
       if (this.id === "crystal-relay") {
-        for (let i = 0; i < 16; i++)
+        for (let i = 0; i < (count === 3 ? 20 : 16); i++)
           this.crystals.push({
             ...this.crystalPoint(),
             readyAt: 0,
             phase: this.random() * 6,
           });
-        for (let i = 0; i < (this.coop ? 6 : 4); i++) this.addBat(i);
+        for (let i = 0; i < 4 + (count - 1) * 2; i++) this.addBat(i);
       }
       if (this.id === "rune-echo") this.newSequence();
       return this;
@@ -7706,7 +8394,7 @@ body.mode-arena .wallet small {
             p.respawn -= dt;
             if (p.respawn <= 0) {
               p.hp = 3;
-              p.x = this.camp.x + (i ? 22 : -22);
+              p.x = this.camp.x + (i - (this.players.length - 1) / 2) * 22;
               p.y = this.camp.y + 8;
               p.invulnerable = 2;
               this.burst(p.x, p.y, p.color, 14);
@@ -7862,8 +8550,8 @@ body.mode-arena .wallet small {
 
     stepRelay(dt) {
       const desired = Math.min(
-        this.coop ? 9 : 7,
-        (this.coop ? 6 : 4) + Math.floor(this.time / 18),
+        7 + (this.players.length - 1) * 2,
+        4 + (this.players.length - 1) * 2 + Math.floor(this.time / 18),
       );
       if (this.bats.length < desired) this.addBat(this.bats.length);
       for (const b of this.bats) {
@@ -7971,7 +8659,7 @@ body.mode-arena .wallet small {
             this.notice = "MISCAST · LISTEN TO THE ECHO AGAIN";
             this.flash = 0.2;
           }
-          break; // Both players share a sequence; one confirmation per simulation frame.
+          break; // The party shares a sequence; one confirmation per simulation frame.
         }
       }
       if (this.time >= this.duration)
@@ -8289,7 +8977,7 @@ body.mode-arena .wallet small {
         "center",
       );
       this.text(
-        "Either adventurer may play the next rune.",
+        "Any adventurer may play the next rune.",
         360,
         317,
         "#777f91",
@@ -8363,9 +9051,7 @@ body.mode-arena .wallet small {
       this.text(this.game.name.toUpperCase(), 32, 27, "#efd6a1", 20);
       this.text(
         this.coop
-          ? this.aiPartner
-            ? "AI COMPANION · SHARED SCORE"
-            : "TWO ADVENTURERS · SHARED SCORE"
+          ? this.players.length + " ADVENTURERS · " + this.humanCount + " HUMAN" + (this.humanCount === 1 ? "" : "S") + (this.aiPartner ? " + AI" : "") + " · SHARED SCORE"
           : "SOLO CHALLENGE",
         32,
         49,
@@ -8395,27 +9081,24 @@ body.mode-arena .wallet small {
       c.fillStyle = remaining <= 10 ? "#d88570" : "#d4b681";
       c.fillRect(32, 65, 656 * (1 - this.time / this.duration), 4);
       for (const p of this.players) {
-        const x = 36 + p.id * 350;
+        const compact = this.players.length === 3;
+        const width = compact ? 224 : 350;
+        const x = 32 + p.id * width;
+        const role = { knight: "KNIGHT", rogue: "SCOUT", arcanist: "MAGE" }[p.classId] || "HERO";
         this.text(
-          "P" +
-            (p.id + 1) +
-            (p.id
-              ? this.aiPartner
-                ? " · COMPANION"
-                : " · SCOUT"
-              : " · KNIGHT"),
+          "P" + (p.id + 1) + (p.controller === "ai" ? " · AI " : " · ") + role,
           x,
           414,
           p.color,
-          11,
+          compact ? 10 : 11,
         );
         if (this.id !== "rune-echo") {
           for (let i = 0; i < 3; i++)
             this.view.sprite(
               i < p.hp ? "ui_heart_full" : "ui_heart_empty",
-              x + 119 + i * 15,
+              x + (compact ? 168 : 155) + i * (compact ? 12 : 15),
               413,
-              { bottom: false, scale: 1.2 },
+              { bottom: false, scale: compact ? 1 : 1.2 },
             );
         }
         const info =
@@ -8425,14 +9108,14 @@ body.mode-arena .wallet small {
             (p.hp <= 0
               ? p.respawn > 0
                 ? "Returning to camp…"
-                : "Your ally can finish!"
+                : compact ? "Party can finish!" : "Your ally can finish!"
               : p.dodgeCooldown > 0
                 ? "Dodge " + p.dodgeCooldown.toFixed(1) + "s"
                 : "Dodge ready"),
           x,
           433,
           "#879baa",
-          10,
+          compact ? 9 : 10,
         );
       }
       if (!this.coop)
@@ -8507,258 +9190,456 @@ body.mode-arena .wallet small {
   }
 })(globalThis);
 </script>
-    <script>(function (root) {
+    <script>/*
+ * EDITABLE STORY SCRIPT — public/dialogue.js
+ * Each chapter has five variants, selected once per expedition and kept in saves.
+ * Edit the three lines and matching title for a variant together. Speakers follow
+ * the order in voices below. Choice IDs are save keys; keep those IDs unchanged.
+ * Branch lines at the bottom reflect the choices the party actually made.
+ */
+(function (root) {
   "use strict";
-  const CHAPTERS = {
-    awakening: {
-      title: "The last ember",
-      scene: "village",
-      lines: [
-        [
-          "Mara",
-          "The city burned without a flame. By dawn, every hearth was cold.",
-        ],
-        [
-          "The Wayfarer",
-          "There is still light beneath the old keep. I saw it in the well.",
-        ],
-        [
-          "Mara",
-          "The lower gate is closing. A scout is trapped beside the supply cart. We have time for one choice.",
-        ],
+  const variants = {
+    // AWAKENING — the cold village, before the party enters the keep.
+    awakening: [
+      [
+        "Every fire went out last night. Even the ovens are cold.",
+        "There's still a light under the keep. We'll start there.",
+        "Wait. Our scout is caught under that cart. The gate won't stay open long.",
       ],
+      [
+        "That bell woke the whole street. Then all the lanterns went out.",
+        "I heard it too. It came from below the keep.",
+        "The scout found the gate, but the cart fell on them. We need to decide quickly.",
+      ],
+      [
+        "Did you see the sparks over the river? After that, nothing would burn.",
+        "They drifted toward the keep. Let's follow them.",
+        "First, look at the cart. Our scout is pinned there, and the gate is coming down.",
+      ],
+      [
+        "The watch found one warm lantern. The rest went cold.",
+        "It came from the keep. Someone down there still has a fire.",
+        "Our scout is trapped by the gate. We can help, but we'll lose our head start.",
+      ],
+      [
+        "No smoke from the bakery this morning. I've never seen that before.",
+        "There was a glow in the old well. The Heartfire must be below us.",
+        "The scout's caught under the supply cart. Help them, or go before the gate closes.",
+      ],
+    ],
+    // BARGAIN — the Lantern Keeper offers supplies beside the garden altar.
+    bargain: [
+      [
+        "You're past the first guardian. Here, catch your breath.",
+        "Thanks. What's that light under the roots?",
+        "An altar. We can take the supplies, or see what it offers.",
+      ],
+      [
+        "I left you a chest by the arch. There should be enough for everyone.",
+        "And the whispering? Is that yours too?",
+        "It's coming from the altar. We don't have to answer it.",
+      ],
+      [
+        "Mind the roots. They've covered half the old barracks.",
+        "There's a chest here, and something tucked behind it.",
+        "The altar offers better relics. I doubt they'll come free.",
+      ],
+      [
+        "Someone's still looking after this garden. It isn't me.",
+        "Your supplies will help. Is it safe to touch that altar?",
+        "Probably safer to leave it alone. Unless we want the risk.",
+      ],
+      [
+        "The garden's warmer since you beat the guardian. That's new.",
+        "The altar's awake too. I can hear it from here.",
+        "Let's choose. Supplies for the road, or whatever it's offering.",
+      ],
+    ],
+    // ARCHIVE — one final guardian stands between the party and the Heartfire.
+    archive: [
+      [
+        "The city's fires are here. I've kept them safe.",
+        "People need them back. Open the door.",
+        "Then come through. I'll see if you can carry the Heartfire.",
+      ],
+      [
+        "No one has reached this room in years.",
+        "Then you won't mind if we leave with the flame.",
+        "You'll have to get past me first.",
+      ],
+      [
+        "The city gave me its fire. That was our bargain.",
+        "The city is freezing. Whatever they agreed to, it has to end.",
+        "If you want the Heartfire, come and take it.",
+      ],
+      [
+        "I've kept that flame burning all this time.",
+        "Good. Now let us take it home.",
+        "Show me you can protect it, and we'll talk.",
+      ],
+      [
+        "You've come a long way for one small fire.",
+        "It's enough to light the rest. Let us through.",
+        "One last door. You know who guards it.",
+      ],
+    ],
+    // ENDING — the same village, with its hearths burning again.
+    ending: [
+      [
+        "Look. Smoke from the bakery.",
+        "We made it. Let's get everyone warm.",
+        "I'll put the kettle on.",
+      ],
+      [
+        "They're ringing the bell. They must have seen us.",
+        "They've opened the gate too. Come on.",
+        "There's room by the fire.",
+      ],
+      [
+        "The sparks are gone from the river.",
+        "Back in the hearths, where they belong.",
+        "Let's head in before the bread's gone.",
+      ],
+      [
+        "The watch left a lantern on the bridge for us.",
+        "We should tell them what happened down there.",
+        "After you've had something to eat.",
+      ],
+      [
+        "I can smell bread again. That's a good start.",
+        "Warm windows too. I missed those.",
+        "Come inside. You've earned a rest.",
+      ],
+    ],
+  };
+  const titles = {
+    awakening: [
+      "The last ember",
+      "The midnight bell",
+      "Sparks on the river",
+      "A warm lantern",
+      "The cold bakery",
+    ],
+    bargain: [
+      "A place to rest",
+      "Under the arch",
+      "The garden chest",
+      "The garden keeper",
+      "The waking altar",
+    ],
+    archive: [
+      "The last door",
+      "An unexpected visit",
+      "The old bargain",
+      "The keeper",
+      "One small fire",
+    ],
+    ending: [
+      "Home again",
+      "The open gate",
+      "Back to the hearths",
+      "The bridge lantern",
+      "Morning bread",
+    ],
+  };
+  const voices = {
+    awakening: ["Mara", "The Wayfarer", "Mara"],
+    bargain: ["The Lantern Keeper", "Mara", "The Wayfarer"],
+    archive: ["The Archivist", "The Wayfarer", "The Archivist"],
+    ending: ["Mara", "The Wayfarer", "Mara"],
+  };
+  const chapters = {
+    awakening: {
+      scene: "village",
       choices: [
         {
           id: "rescue",
-          title: "Bring the scout with us",
+          title: "Help the scout",
           description:
-            "Recover 12 maximum health and a little movement speed. The scout’s story continues.",
+            "Each adventurer gains 12 maximum health and a little movement speed. The scout survives.",
         },
         {
           id: "focus",
-          title: "Secure the Heartfire first",
+          title: "Head for the Heartfire",
           description:
-            "Gain 15% attack damage. Leave the scout and carry the oath alone.",
+            "Each adventurer gains 15% attack damage. Leave the scout behind.",
         },
       ],
     },
     bargain: {
-      title: "What the roots remember",
       scene: "forest",
-      lines: [
-        [
-          "The Lantern Keeper",
-          "The first guardian was only a lock. The garden below is alive.",
-        ],
-        [
-          "Mara",
-          "A silver chest lies among the roots. Beside it, the buried altar is still breathing.",
-        ],
-        [
-          "The Wayfarer",
-          "Supplies for the road… or a bargain with whatever waits below.",
-        ],
-      ],
       choices: [
         {
           id: "supplies",
-          title: "Take the lantern keeper’s supplies",
-          description: "Each adventurer gains a healing potion and 25 gold.",
+          title: "Take the supplies",
+          description: "Each adventurer gets one healing potion and 25 gold.",
         },
         {
           id: "cursed",
-          title: "Wake the buried altar",
+          title: "Touch the altar",
           description:
-            "Enemies gain 15% health and 10% damage. Equipment is more likely to be rare.",
+            "Find rare equipment more often. Enemies gain 15% health and 10% damage.",
         },
       ],
     },
     archive: {
-      title: "A name in the glass",
       scene: "archive",
-      lines: [
-        [
-          "The Archivist",
-          "Every light that vanished is kept here. Every life has its reflection.",
-        ],
-        ["The Wayfarer", "Then you have kept enough. Open the way."],
-        [
-          "The Archivist",
-          "Take the Heartfire, and the reflections will break. Decide what your journey was worth.",
-        ],
-      ],
       choices: [
         {
           id: "continue",
-          title: "Enter the final archive",
-          description:
-            "The last guardian awaits. Your earlier choices remain with you.",
+          title: "Enter the archive",
+          description: "Face the last guardian and recover the Heartfire.",
         },
       ],
     },
     ending: {
-      title: "The long way home",
       scene: "village",
-      lines: [
-        ["Mara", "For the first time in years, smoke rose from the chimneys."],
-        [
-          "The Wayfarer",
-          "We brought the Heartfire home. But we did not return unchanged.",
-        ],
-        [
-          "Mara",
-          "Some stories end at the gate. Ours begins with what we chose to carry.",
-        ],
-      ],
       choices: [
         {
           id: "continue",
-          title: "Return to the campfire",
-          description: "Keep your earned embers and begin another expedition.",
+          title: "Return to camp",
+          description: "Keep your earned embers for the next expedition.",
         },
       ],
     },
   };
-  const VARIANTS = {
-    awakening: [
-      [
-        "The city burned without a flame. By dawn, every hearth was cold.",
-        "There is still light beneath the old keep. I saw it in the well.",
-        "The lower gate is closing. A scout is trapped beside the supply cart. We have time for one choice.",
-      ],
-      [
-        "At midnight the buried bell rang. By morning, not a single lantern would light.",
-        "I followed the sound to the keep. Something below it is calling us.",
-        "Our scout reached the gate first. The falling stones caught the cart. Help them, or reach the Heartfire before the way closes.",
-      ],
-      [
-        "The river carried a thousand pale sparks out of the city. We watched our fires follow them.",
-        "The current ends beneath these walls. That is where we start.",
-        "The scout is pinned beside our supplies. The gate will not hold much longer. Whom do we bring through it?",
-      ],
-      [
-        "The last watch never came home. Only their lantern returned, still warm.",
-        "Then someone below is keeping the flame alive.",
-        "The scout knows the road, but the ruined cart has trapped them. The Heartfire will not wait forever.",
-      ],
-      [
-        "Yesterday the smoke turned white. Today there is no smoke at all.",
-        "One ember survived in the keep. I will find out why.",
-        "A scout is stranded at the gate with the supply cart. Save them, or take the opening before it shuts.",
-      ],
-    ],
-    bargain: [
-      [
-        "The first guardian was only a lock. The garden below is alive.",
-        "A silver chest lies among the roots. Beside it, the buried altar is still breathing.",
-        "Supplies for the road… or a bargain with whatever waits below.",
-      ],
-      [
-        "Those roots have grown through the old barracks. They remember every footstep.",
-        "I left a chest beneath the arch. The altar beside it has started whispering.",
-        "Take what we need, or answer it. We cannot pretend it has not heard us.",
-      ],
-      [
-        "The water here runs upward. Even the moss is reaching for the light we carry.",
-        "There are supplies in the chest. The roots offer something else, at a price.",
-        "A safer road or richer relics. Which debt are we willing to pay?",
-      ],
-      [
-        "Someone tended this garden after the city fell. Look at the paths between the roots.",
-        "The chest is real. So is the thing sleeping beneath that altar.",
-        "We could leave it sleeping. Or ask it what the city forgot.",
-      ],
-      [
-        "The stones are warm. The garden has been feeding on the first guardian’s flame.",
-        "Take my supplies, if you will. Touch the altar, and the garden will demand more.",
-        "We choose the terms before the roots choose for us.",
-      ],
-    ],
-    archive: [
-      [
-        "Every light that vanished is kept here. Every life has its reflection.",
-        "Then you have kept enough. Open the way.",
-        "Take the Heartfire, and the reflections will break. Decide what your journey was worth.",
-      ],
-      [
-        "You have brought new footsteps into a room that records them all.",
-        "Then record this: we are taking the flame home.",
-        "The glass remembers even what you leave behind. Let us see what survives you.",
-      ],
-      [
-        "The city sent its light here willingly, once. Have you forgotten the bargain?",
-        "The city is freezing. An old promise does not warm an empty house.",
-        "Break the seal, then. Learn what a promise costs when it is finally kept.",
-      ],
-      [
-        "I have guarded the last warm thing in this kingdom for longer than you can name.",
-        "Guarding a flame is not the same as letting it burn.",
-        "Very well. Show me what you would protect with it.",
-      ],
-      [
-        "I know the shape of every shadow you have crossed. Yours is not yet complete.",
-        "You can watch it leave when we return to the surface.",
-        "The Heartfire will answer one final question. Stand before it, and ask.",
-      ],
-    ],
-    ending: [
-      [
-        "For the first time in years, smoke rose from the chimneys.",
-        "We brought the Heartfire home. But we did not return unchanged.",
-        "Some stories end at the gate. Ours begins with what we chose to carry.",
-      ],
-      [
-        "The buried bell rang once more. This time, the city answered.",
-        "No one slept that night. There was too much light to waste.",
-        "The watch opened the gates at dawn, and kept them open.",
-      ],
-      [
-        "The river ran dark again. Every spark had found a hearth.",
-        "We followed the current home with the dawn behind us.",
-        "The city remembered how a warm window looks from the road.",
-      ],
-      [
-        "A lantern waited on the bridge. Beneath it, the watch was gathering.",
-        "We had names to tell them, and a flame to share.",
-        "For once, the bells called people home.",
-      ],
-      [
-        "White smoke rose above the roofs. Then the bread ovens lit, one by one.",
-        "Nothing grand. Just warm hands, bright windows, and another morning.",
-        "The first day of a new city looked much like an ordinary day.",
-      ],
-    ],
+  // CONDITIONAL LINES — replace the indicated chapter line after a choice.
+  const branches = {
+    archiveRescue: "The scout is still with us. We're all going home.",
+    endingRescue:
+      "The scout returned with us. They'll keep a lantern by the bridge for the next party.",
+    endingFocus:
+      "There's an empty seat by the fire. We won't forget who should be sitting there.",
+    endingCursed:
+      " Far below, something began to stir. We should keep an eye on that garden.",
   };
-  const TITLES = {
-    awakening: [
-      "The last ember",
-      "A bell beneath the ashes",
-      "The river of missing lights",
-      "The last watch",
-      "Smoke without flame",
-    ],
-    bargain: [
-      "What the roots remember",
-      "A whisper in the barracks",
-      "The upward river",
-      "The forgotten gardener",
-      "Terms of the garden",
-    ],
-    archive: [
-      "A name in the glass",
-      "The room of footsteps",
-      "The old bargain",
-      "The keeper’s question",
-      "The unfinished shadow",
-    ],
-    ending: [
-      "The long way home",
-      "The answering bells",
-      "A hearth for every spark",
-      "The watch at dawn",
-      "An ordinary morning",
-    ],
-  };
+  for (const [id, chapter] of Object.entries(chapters)) {
+    chapter.title = titles[id][0];
+    chapter.lines = voices[id].map((speaker, index) => [
+      speaker,
+      variants[id][0][index],
+    ]);
+  }
+  const dialogue = { chapters, variants, titles, branches, variantCount: 5 };
+  root.DungeonDialogue = dialogue;
+  if (typeof module !== "undefined") module.exports = dialogue;
+})(globalThis);
+</script>
+    <script>(function (root) {
+  "use strict";
+  // Story wording lives in dialogue.js; this file only stages and plays scenes.
+  const Dialogue =
+    root.DungeonDialogue ||
+    (typeof module !== "undefined" ? require("./dialogue.js") : null);
+  if (!Dialogue) throw new Error("Load dialogue.js before story.js");
+  const CHAPTERS = Dialogue.chapters,
+    VARIANTS = Dialogue.variants,
+    TITLES = Dialogue.titles,
+    CLASS_ART = {
+      knight: "knight_m",
+      arcanist: "wizzard_m",
+      mage: "wizzard_m",
+      rogue: "elf_m",
+    };
+
+  // Facades use the same native 16px stonework as the dungeon. The roof courses,
+  // timber joints, shutters and lanterns are laid out on that pixel grid.
+  function tile(view, id, x, y, alpha = 1) {
+    view.sprite(id, x + 8, y + 8, { bottom: false, alpha });
+  }
+  function windowPixels(c, x, y, warm) {
+    c.fillStyle = "#24252b";
+    c.fillRect(x - 1, y - 1, 12, 16);
+    c.fillStyle = "#796151";
+    c.fillRect(x, y, 10, 14);
+    c.fillStyle = warm ? "#e1ad64" : "#4e626b";
+    c.fillRect(x + 2, y + 2, 6, 9);
+    c.fillStyle = warm ? "#f4d492" : "#7c8c8e";
+    c.fillRect(x + 2, y + 2, 2, 4);
+    c.fillStyle = "#493a37";
+    c.fillRect(x + 4, y + 1, 1, 11);
+    c.fillRect(x + 1, y + 6, 8, 1);
+    c.fillStyle = "#a58869";
+    c.fillRect(x - 1, y + 13, 12, 2);
+  }
+  function lantern(c, x, y, t, lit = true) {
+    c.fillStyle = "#26262a";
+    c.fillRect(x, y, 1, 7);
+    c.fillRect(x, y, 5, 1);
+    c.fillRect(x + 2, y + 3, 5, 8);
+    c.fillStyle = lit
+      ? Math.floor(t * 6) % 3
+        ? "#e6b36d"
+        : "#f4d394"
+      : "#575b57";
+    c.fillRect(x + 3, y + 5, 3, 4);
+    c.fillStyle = "#967653";
+    c.fillRect(x + 2, y + 4, 5, 1);
+    c.fillRect(x + 2, y + 10, 5, 1);
+  }
+  function house(view, x, base, columns, rows, roof, banner, warm, t) {
+    const c = view.c,
+      width = columns * 16,
+      top = base - rows * 16;
+    c.fillStyle = "#0e161c";
+    c.fillRect(x - 2, top - 1, width + 4, rows * 16 + 3);
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < columns; col++)
+        tile(
+          view,
+          col === 0
+            ? "wall_left"
+            : col === columns - 1
+              ? "wall_right"
+              : "wall_mid",
+          x + col * 16,
+          top + row * 16,
+        );
+    // Oak frame and pale stone foundations break the repeated brick courses.
+    c.fillStyle = "#3d3030";
+    for (const dx of [1, width - 4]) c.fillRect(x + dx, top, 3, rows * 16);
+    c.fillRect(x, top + 27, width, 3);
+    c.fillStyle = "#81664f";
+    c.fillRect(x + 2, top + 28, width - 4, 1);
+    for (let dx = 0; dx < width; dx += 16) {
+      c.fillStyle = (dx / 16) % 2 ? "#756653" : "#635b51";
+      c.fillRect(x + dx, base - 3, 15, 3);
+    }
+    // Eight overlapping shingle courses make a stepped pitched silhouette.
+    const palette =
+      roof === "slate"
+        ? ["#242d38", "#3b4651", "#59616a", "#303947"]
+        : ["#352d35", "#57424a", "#79585b", "#44333c"];
+    for (let row = 0; row < 8; row++) {
+      const inset = (7 - row) * 4,
+        left = x - 5 + inset,
+        yy = top - 32 + row * 4,
+        span = width + 10 - inset * 2;
+      c.fillStyle = palette[0];
+      c.fillRect(left - 1, yy, span + 2, 5);
+      c.fillStyle = palette[1];
+      c.fillRect(left, yy, span, 3);
+      for (let xx = left + (row % 2) * 4; xx < left + span - 2; xx += 8) {
+        c.fillStyle = palette[2];
+        c.fillRect(xx, yy + 1, Math.min(6, left + span - xx), 1);
+        c.fillStyle = palette[3];
+        c.fillRect(xx + 1, yy + 3, Math.min(6, left + span - xx - 1), 1);
+      }
+    }
+    c.fillStyle = "#1c222b";
+    c.fillRect(x - 6, top, width + 12, 3);
+    c.fillStyle = "#8a6b54";
+    c.fillRect(x - 5, top, width + 10, 1);
+    // Brick chimney, double door, windows and one hanging guild banner.
+    for (let yy = top - 37; yy < top - 19; yy += 4) {
+      c.fillStyle = "#4e4040";
+      c.fillRect(x + 12, yy, 9, 4);
+      c.fillStyle = "#887160";
+      c.fillRect(x + 12, yy, yy % 8 ? 5 : 8, 1);
+    }
+    c.fillStyle = "#b09a7a";
+    c.fillRect(x + 10, top - 38, 13, 3);
+    view.sprite("doors_leaf_closed", x + width / 2, base - 16, {
+      bottom: false,
+    });
+    windowPixels(c, x + 9, top + 7, warm);
+    windowPixels(c, x + width - 20, top + 7, warm);
+    tile(view, "wall_banner_" + banner, x + width - 17, base - 27);
+    lantern(c, x + width / 2 + 17, base - 28, t, warm);
+    if (warm)
+      for (let i = 0; i < 4; i++) {
+        const rise = Math.floor((t * 5 + i * 6) % 26);
+        c.fillStyle = ["#7b7a7840", "#92908a35", "#b1a99a20"][i % 3];
+        c.fillRect(
+          x + 14 + Math.floor(Math.sin(i + t * 0.5) * 3),
+          top - 41 - rise,
+          4 + (i % 2) * 2,
+          3,
+        );
+      }
+  }
+  function village(view, ending, variant, t) {
+    const c = view.c;
+    c.fillStyle = ["#18252f", "#192532", "#172b32", "#222733", "#242b34"][
+      variant
+    ];
+    c.fillRect(0, 0, 352, 176);
+    // Distant keep: crenellated pixel masonry instead of vector roof shapes.
+    for (let x = 0; x < 352; x += 16) {
+      tile(view, "wall_mid", x, 65, 0.25);
+      tile(view, "wall_mid", x, 81, 0.25);
+      if ((x / 16) % 3 !== 1) tile(view, "wall_top_mid", x, 49, 0.35);
+    }
+    for (let y = 112; y < 176; y += 16)
+      for (let x = 0; x < 352; x += 16)
+        tile(view, ((x + y) / 16) % 5 ? "floor_1" : "floor_2", x, y, 0.75);
+    c.fillStyle = "#86746324";
+    for (let i = 0; i < 70; i++)
+      c.fillRect((i * 47) % 352, 127 + ((i * 13) % 48), 3 + (i % 4), 1);
+    house(view, -12, 125, 5, 3, "slate", "blue", ending, t);
+    house(view, 96, 119, 6, 4, "plum", "red", ending || variant === 3, t);
+    house(view, 240, 130, 6, 3, "slate", "green", ending, t);
+    // Pavement lip, an old cart and stacked supplies anchor the street.
+    for (let x = 0; x < 352; x += 8) {
+      c.fillStyle = x % 24 ? "#66564c" : "#80705d";
+      c.fillRect(x, 132, 7, 2);
+    }
+    view.sprite("crate", 282, 143);
+    view.sprite("crate", 296, 151);
+    c.fillStyle = "#3c2c2b";
+    c.fillRect(273, 150, 28, 3);
+    c.fillStyle = "#9a7755";
+    c.fillRect(275, 148, 24, 2);
+    for (const xx of [278, 296]) {
+      c.fillStyle = "#25252b";
+      c.fillRect(xx - 3, 150, 6, 6);
+      c.fillStyle = "#80644c";
+      c.fillRect(xx - 1, 151, 2, 4);
+    }
+  }
+  function hall(view, forest, t) {
+    const c = view.c;
+    for (let y = 0; y < 176; y += 16)
+      for (let x = 0; x < 352; x += 16)
+        tile(view, forest ? "floor_2" : "floor_1", x, y, 0.75);
+    c.fillStyle = forest ? "#193a2c80" : "#25203e70";
+    c.fillRect(0, 0, 352, 176);
+    for (let x = 0; x < 352; x += 16) {
+      tile(view, "wall_mid", x, 36);
+      tile(view, "wall_mid", x, 52);
+      tile(view, "wall_top_mid", x, 20);
+    }
+    for (const x of [24, 88, 264, 328]) {
+      view.sprite("column", x, 119);
+      if (forest) {
+        c.fillStyle = "#364b36";
+        for (let y = 28; y < 104; y += 3) {
+          const bend = Math.floor(Math.sin(y * 0.06 + x) * 6);
+          c.fillRect(x + bend, y, 3, 4);
+          if (y % 12 === 1) {
+            c.fillStyle = "#60704b";
+            c.fillRect(x + bend + 2, y, 5, 2);
+            c.fillStyle = "#364b36";
+          }
+        }
+      } else {
+        lantern(c, x - 3, 52, t, true);
+        tile(view, "wall_banner_blue", x - 8, 62);
+      }
+    }
+    for (let x = 280; x < 328; x += 16) tile(view, "wall_top_mid", x, 130);
+    if (forest) {
+      view.sprite("chest_full_open_anim_f0", 262, 142);
+      view.sprite("flask_big_red", 276, 136);
+    } else {
+      view.sprite("column", 296, 132, { scale: 0.5 });
+      c.fillStyle = "#b5d4d5";
+      c.fillRect(294, 104 + Math.floor(Math.sin(t * 2)), 4, 7);
+      c.fillStyle = "#edf1d1";
+      c.fillRect(295, 103 + Math.floor(Math.sin(t * 2)), 2, 4);
+    }
+  }
   class DungeonStory {
     constructor(game, id, onFinish) {
       this.game = game;
@@ -8766,8 +9647,9 @@ body.mode-arena .wallet small {
       const base = CHAPTERS[id] || CHAPTERS.awakening;
       game.story ??= { choices: {}, seen: [] };
       this.variant = Number.isInteger(game.story.variant)
-        ? Math.abs(game.story.variant) % 5
-        : (Math.imul((game.seed || 1) >>> 0, 2654435761) >>> 0) % 5;
+        ? Math.abs(game.story.variant) % Dialogue.variantCount
+        : (Math.imul((game.seed || 1) >>> 0, 2654435761) >>> 0) %
+          Dialogue.variantCount;
       game.story.variant = this.variant;
       const lines = (VARIANTS[id] || VARIANTS.awakening)[this.variant];
       this.chapter = {
@@ -8796,14 +9678,14 @@ body.mode-arena .wallet small {
         idx === 1 &&
         this.game.story?.choices.oath === "rescue"
       )
-        text = "The scout is still with us. No one else stays in this place.";
+        text = Dialogue.branches.archiveRescue;
       if (this.id === "ending" && idx === 2) {
         text =
           this.game.story?.choices.oath === "rescue"
-            ? "The scout returned to the bridge each evening, keeping a lantern lit for those still below."
-            : "An empty seat remained beside the fire. The oath was kept; its cost was remembered.";
+            ? Dialogue.branches.endingRescue
+            : Dialogue.branches.endingFocus;
         if (this.game.story?.choices.bargain === "cursed")
-          text += " Deep beneath the city, something began to stir.";
+          text += Dialogue.branches.endingCursed;
       }
       const local = this.time % 4;
       this.line = {
@@ -8836,170 +9718,110 @@ body.mode-arena .wallet small {
       const c = view.c,
         w = view.canvas.width,
         h = view.canvas.height,
-        s = Math.min(w / 560, (h * 0.6) / 300),
-        ox = (w - 560 * s) / 2,
-        oy = 12,
+        // Keep the complete stage above the dialogue. Every architectural detail
+        // is a native pixel; nearest-neighbour scaling fits smaller displays.
+        s = Math.min(w / 352, (h * 0.56) / 176),
+        ox = Math.round((w - 352 * s) / 2),
+        oy = 4,
         t = this.time;
       view.time += 0.016;
-      c.fillStyle = "#091019";
+      c.imageSmoothingEnabled = false;
+      c.fillStyle = "#0b1119";
       c.fillRect(0, 0, w, h);
       c.save();
       c.translate(ox, oy);
       c.scale(s, s);
       const scene = this.chapter.scene;
-      if (scene === "village") {
-        c.fillStyle = ["#18232b", "#19242b", "#172d32", "#23232f", "#27262d"][
-          this.variant
-        ];
-        c.fillRect(0, 0, 560, 360);
-        c.fillStyle = this.id === "ending" ? "#524331" : "#372a30";
-        c.fillRect(0, 198, 560, 162);
-        for (let i = 0; i < 6; i++) {
-          const x = i * 104 - 25 + ((this.variant % 3) - 1) * 6;
-          c.fillStyle = "#28343b";
-          c.fillRect(x, 110 + (i % 2) * 18, 77, 109);
-          c.fillStyle = "#101921";
-          c.beginPath();
-          c.moveTo(x - 9, 120 + (i % 2) * 18);
-          c.lineTo(x + 38, 70 + (i % 2) * 18);
-          c.lineTo(x + 86, 120 + (i % 2) * 18);
-          c.fill();
-          c.fillStyle = this.id === "ending" ? "#c5a56c" : "#66564b";
-          c.fillRect(x + 18, 151, 13, 17);
-          c.fillRect(x + 48, 151, 13, 17);
-          c.fillStyle = "#101921";
-          c.fillRect(x + 32, 181, 17, 38);
-        }
-        c.fillStyle = "#9d76513b";
-        for (let i = 0; i < 25; i++)
-          c.fillRect((i * 67) % 560, 220 + ((i * 23) % 120), 12, 2);
-      } else {
-        for (let y = 0; y < 360; y += 16)
-          for (let x = 0; x < 560; x += 16)
-            view.sprite(
-              scene === "forest" ? "floor_2" : "floor_1",
-              x + 8,
-              y + 8,
-              { bottom: false, alpha: 0.65 },
-            );
-        c.fillStyle = scene === "forest" ? "#26463399" : "#302b5299";
-        c.fillRect(0, 0, 560, 360);
-        for (let i = 0; i < 9; i++) {
-          const x = 20 + i * 66;
-          view.sprite("column", x, 100, { scale: 2 });
-          view.sprite("column", x, 290, { scale: 2 });
-          if (scene === "forest") {
-            c.strokeStyle = "#52724c";
-            c.lineWidth = 3;
-            c.beginPath();
-            c.moveTo(x - 13, 0);
-            c.bezierCurveTo(x + 25, 60, x - 30, 140, x + 10, 190);
-            c.stroke();
-          } else {
-            c.fillStyle = "#c0afff66";
-            c.fillRect(x - 2, 45 + Math.sin(t + i) * 4, 4, 24);
-          }
-        }
-      }
-      const walk = Math.min(1, t / 5),
-        heroX = 145 + this.variant * 4 + walk * 82,
-        heroY = 220 + Math.sin(t * 2) * 2;
-      view.shadow(heroX, heroY, 8);
-      view.sprite(
-        view.anim(
-          { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m" }[
-            this.game.players?.[0]?.classId
-          ] || "knight_m",
-          t < 5 ? "run" : "idle",
-          t,
-        ),
-        heroX,
-        heroY,
-        { scale: 1.5 },
-      );
-      view.shadow(heroX - 28, heroY + 24, 7);
-      view.sprite(
-        view.anim("wizzard_m", t < 5 ? "run" : "idle", t),
-        heroX - 28,
-        heroY + 24,
-        { scale: 1.5 },
-      );
-      if (this.game.players?.length > 1)
+      if (scene === "village")
+        village(view, this.id === "ending", this.variant, t);
+      else hall(view, scene === "forest", t);
+
+      // Stage every actual adventurer, including the third party member. Their
+      // individual arrival times and animation phases keep the walk unison-free.
+      const party = this.game.players?.length
+        ? this.game.players
+        : [this.game.p || { classId: "knight" }];
+      for (const [index, player] of party.entries()) {
+        const arrive = 4.1 + index * 0.28,
+          progress = Math.max(0, Math.min(1, (t - index * 0.2) / arrive)),
+          eased = progress * progress * (3 - 2 * progress),
+          x = Math.round(72 - index * 15 + eased * 91),
+          y = 146 + (index % 2) * 11 - Math.floor(index / 2) * 2,
+          moving = progress < 1;
+        view.shadow(x, y, 6);
         view.sprite(
           view.anim(
-            { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m" }[
-              this.game.players[1].classId
-            ] || "elf_m",
-            t < 5 ? "run" : "idle",
-            t,
+            CLASS_ART[player.classId] || "knight_m",
+            moving ? "run" : "idle",
+            t + index * 0.19,
           ),
-          heroX + 24,
-          heroY + 20,
-          {
-            scale: 1.5,
-          },
-        );
-      if (scene === "village") {
-        view.sprite("crate", 344, 224, { scale: 1.5 });
-        view.sprite(
-          view.anim("elf_f", "idle", t),
-          this.id === "ending" && this.game.story?.choices.oath === "rescue"
-            ? 312
-            : 367,
-          220,
-          { scale: 1.5, flip: true },
+          x,
+          y,
         );
       }
-      if (scene === "forest")
-        view.sprite("chest_full_open_anim_f0", 360, 216, { scale: 1.8 });
-      if (scene === "archive")
-        view.sprite(view.anim("necromancer", "idle", t), 385, 199, {
-          scale: 2,
-        });
-      const centerX = scene === "archive" ? 378 : 300,
-        centerY = scene === "archive" ? 180 : 212,
-        glow = c.createRadialGradient(
-          centerX,
-          centerY,
-          1,
-          centerX,
-          centerY,
-          85,
+      const npcX = 227 + (t < 3.5 ? Math.round((1 - t / 3.5) * 13) : 0);
+      if (scene === "village") {
+        view.shadow(npcX, 145, 6);
+        view.sprite(
+          view.anim("elf_f", t < 3.5 ? "run" : "idle", t + 0.6),
+          npcX,
+          145,
+          { flip: true },
         );
-      glow.addColorStop(0, scene === "archive" ? "#ac98df66" : "#e6ad6c55");
-      glow.addColorStop(1, "#00000000");
-      c.fillStyle = glow;
-      c.fillRect(centerX - 85, centerY - 85, 170, 170);
+        const scoutSaved = this.game.story?.choices.oath === "rescue";
+        if (this.id !== "ending" || scoutSaved) {
+          view.shadow(269, 151, 5);
+          view.sprite(view.anim("knight_f", "idle", t + 0.8), 269, 151, {
+            flip: true,
+          });
+        }
+      } else if (scene === "forest") {
+        view.shadow(228, 139, 6);
+        view.sprite(view.anim("doc", "idle", t + 0.4), 228, 139, {
+          flip: true,
+        });
+      } else {
+        view.shadow(244, 139, 7);
+        view.sprite(view.anim("necromancer", "idle", t), 244, 139, {
+          flip: true,
+        });
+      }
+      // A small pixel campfire links the street, garden and archive visually.
       if (scene !== "archive") {
-        for (let i = 0; i < 8; i++) {
-          const fx = centerX + Math.sin(i * 4 + t * 3) * 6,
-            fy = centerY - ((t * 12 + i * 4) % 20);
-          c.fillStyle = i % 2 ? "#e6a65f" : "#f6d58d";
-          c.fillRect(fx, fy, 3, 5);
+        c.fillStyle = "#e9a35a10";
+        c.fillRect(190, 134, 22, 17);
+        c.fillStyle = "#e9a35a13";
+        c.fillRect(194, 138, 14, 12);
+        c.fillStyle = "#574337";
+        c.fillRect(195, 149, 13, 3);
+        c.fillRect(198, 147, 4, 7);
+        const frame = Math.floor(t * 7) % 4;
+        c.fillStyle = "#c77343";
+        c.fillRect(198, 141 - (frame % 2), 7, 9);
+        c.fillStyle = "#f1b86a";
+        c.fillRect(200, 138 + (frame % 3), 3, 11);
+        c.fillStyle = "#f5d79a";
+        c.fillRect(201, 144, 2, 5);
+        for (let i = 0; i < 4; i++) {
+          c.fillStyle = "#efbb7290";
+          c.fillRect(
+            200 + ((i * 3 + Math.floor(t * 2)) % 9),
+            139 - Math.floor((t * 8 + i * 4) % 17),
+            1,
+            1,
+          );
         }
       }
-      c.fillStyle = "#d8b778";
-      for (let i = 0; i < 30; i++) {
-        c.globalAlpha = 0.2 + (i % 3) * 0.15;
-        c.fillRect(
-          (i * 43 + t * (i % 2 ? 3 : -2) + 560) % 560,
-          (((i * 37 - t * 8) % 330) + 330) % 330,
-          1,
-          1,
-        );
-      }
-      c.globalAlpha = 1;
-      c.fillStyle = "#0b1119";
-      c.fillRect(0, 0, 560, 30);
-      c.fillRect(0, 305, 560, 55);
-      c.fillStyle = "#cfb586";
-      c.font = "10px monospace";
+      c.fillStyle = "#09101999";
+      c.fillRect(0, 0, 352, 16);
+      c.fillStyle = "#d0b783";
+      c.font = "7px monospace";
       c.textAlign = "center";
-      c.fillText(this.title.toUpperCase(), 280, 19);
+      c.fillText(this.title.toUpperCase(), 176, 11);
       c.restore();
     }
   }
-  DungeonStory.variantCount = 5;
+  DungeonStory.variantCount = Dialogue.variantCount;
   DungeonStory.chapters = CHAPTERS;
   root.DungeonStory = DungeonStory;
   if (typeof module !== "undefined") module.exports = DungeonStory;
@@ -9593,12 +10415,15 @@ body.mode-arena .wallet small {
           for (const item of (p.inventory || []).slice(0, 36))
             if (item.kind === kind) {
               const rank = this.itemScore(item, p);
-              if (rank > score * (kind === "weapon" ? 1.1 : 1.05) + 0.1) {
+              if (rank > score) {
                 best = item;
                 score = rank;
               }
             }
-          if (best && best !== current) this.action("equip", best.id);
+          if (
+            best && best !== current &&
+            score > this.itemScore(current, p) * (kind === "weapon" ? 1.1 : 1.001) + 0.01
+          ) this.action("equip", best.id);
         }
       }
       const r = this.game.room;
@@ -9723,7 +10548,7 @@ body.mode-arena .wallet small {
         if (d.kind === "potion" && p.potions >= p.maxPotions) continue;
         if (threatened && !(d.kind === "health" && p.hp < p.maxHp * 0.4))
           continue;
-        if (leader.hp > 0 && distance(leader, d) + 0.4 < distance(p, d))
+        if ((this.game.players || []).some((other, i) => other !== p && other.hp > 0 && (distance(other, d) + 0.25 < distance(p, d) || (i < this.index && distance(other, d) <= distance(p, d) + 0.02))))
           continue;
         const risk = this.danger(d);
         if (risk > 2 || !this.walkable(d.x, d.y)) continue;
@@ -9738,15 +10563,37 @@ body.mode-arena .wallet small {
       return best;
     }
 
-    safeRevive(p, leader, risk) {
+    reviveHealthNeeded(p) {
+      const quiet = !(this.game.enemies || []).some((e) => e.hp > 0) && !(this.game.projectiles || []).some((s) => s.owner === "enemy" && s.ttl > 0) && !(this.game.hazards || []).some((h) => h.warning || h.time > 0);
+      return Math.round(p.maxHp * 0.3) + (quiet ? 0 : Math.max(2, p.maxHp * 0.08));
+    }
+
+    reviveTarget(p) {
+      let best = null, score = Infinity;
+      const party = this.game.players || [];
+      const adjacent = party.find((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.5);
+      if (adjacent) return adjacent;
+      for (const ally of party) {
+        if (ally === p || ally.hp > 0) continue;
+        const ownDistance = distance(p, ally);
+        const closerPartner = party.some((other, i) => other !== p && other !== ally && other.controller === "ai" && other.hp > 0 && (other.hp > this.reviveHealthNeeded(other) || other.potions > 0) && (distance(other, ally) + 0.2 < ownDistance || (i < this.index && Math.abs(distance(other, ally) - ownDistance) <= 0.2)));
+        if (closerPartner) continue;
+        const rank = ownDistance - (ally === party[0] ? 2 : 0) - (ally.controller === "human" ? 0.5 : 0);
+        if (rank < score) { best = ally; score = rank; }
+      }
+      return best;
+    }
+
+    safeRevive(p, ally, risk) {
       if (
-        leader.hp > 0 ||
-        distance(p, leader) >= 2.4 ||
+        ally.hp > 0 ||
+        distance(p, ally) >= 2.4 ||
         this.time < this.nextInteract
       )
         return false;
-      const cost = Math.round(p.maxHp * 0.3);
-      if (p.hp <= cost + Math.max(2, p.maxHp * 0.08) || risk > 2.5)
+      const actual = (this.game.players || []).find((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.5);
+      if (actual !== ally) return false;
+      if (p.hp <= this.reviveHealthNeeded(p) || risk > 2.5)
         return false;
       if (
         (this.game.enemies || []).some(
@@ -9755,7 +10602,7 @@ body.mode-arena .wallet small {
       )
         return false;
       this.nextInteract = this.time + 1.5;
-      if (!this.action("interact")) return false;
+      if (!this.action("interact") || ally.hp <= 0) return false;
       this.rescues++;
       this.say("You're back. Stay beside me.");
       return true;
@@ -9765,7 +10612,7 @@ body.mode-arena .wallet small {
       if (
         !safe ||
         p.hp > p.maxHp * 0.55 ||
-        (leader.hp > 0 && leader.hp < leader.maxHp * 0.65)
+        (this.game.players || []).some((other) => other !== p && other.controller !== "ai" && other.hp > 0 && other.hp < other.maxHp * 0.65)
       )
         return null;
       let best = null,
@@ -9790,7 +10637,7 @@ body.mode-arena .wallet small {
           continue;
         if (
           distance(p, fire) < 2.35 &&
-          (leader.hp > 0 || distance(p, leader) > 2.6) &&
+          !(this.game.players || []).some((other) => other !== p && other.hp <= 0 && distance(p, other) < 2.6) &&
           nearestInteraction(p) === fire &&
           this.time >= this.nextInteract
         ) {
@@ -9809,7 +10656,7 @@ body.mode-arena .wallet small {
           if (
             !this.walkable(point.x, point.y) ||
             this.danger(point) > 1 ||
-            (leader.hp <= 0 && distance(point, leader) < 2.8) ||
+            (this.game.players || []).some((other) => other !== p && other.hp <= 0 && distance(point, other) < 2.8) ||
             nearestInteraction(point) !== fire
           )
             continue;
@@ -9847,16 +10694,19 @@ body.mode-arena .wallet small {
               range: 2.2,
             };
       const target = this.selectTarget(p, leader);
+      const ability = typeof g.ability === "function" ? g.ability(this.index) : weapon.ability || (D.weaponAbilities && D.weaponAbilities[p.weaponId]);
       const low = p.hp / Math.max(1, p.maxHp) < 0.4 || this.recentDamage > 0.25;
       let goal, intent;
-      if (leader.hp <= 0 && this.safeRevive(p, leader, risk)) {
+      const fallen = this.reviveTarget(p);
+      if (ability && ability.kind === "sanctuary" && p.skillCooldown <= 0 && p.dodgeTime <= 0 && !(p.chargeTime > 0 || p.chargeDash > 0) && (g.players || []).some((ally) => ally.hp > 0 && ally.hp < ally.maxHp * 0.55 && distance(ally, p) < finite(ability.radius, 4.5))) input.skill = true;
+      if (fallen && this.safeRevive(p, fallen, risk)) {
         this.intent = "Reviving";
         return input;
       }
       const rest = this.restGoal(p, leader, risk < 1 && close.length === 0);
       const loot = this.nearbyLoot(p, leader, close.length > 0);
-      if (leader.hp <= 0 && p.hp > Math.round(p.maxHp * 0.3) + p.maxHp * 0.08) {
-        goal = leader;
+      if (fallen && p.hp > this.reviveHealthNeeded(p)) {
+        goal = fallen;
         intent = "Reviving";
         this.say("Hold on. I'm coming.");
       } else if (rest) {
@@ -9921,11 +10771,34 @@ body.mode-arena .wallet small {
           p.dodgeTime <= 0 &&
           !(p.chargeTime > 0 || p.chargeDash > 0)
         ) {
-          if (p.classId === "arcanist")
+          if (ability) {
+            const radius = finite(ability.radius, 4.8);
+            const range = finite(ability.range, weapon.type === "ranged" ? weapon.range : 8);
+            const near = enemies.filter((e) => distance(e, p) < radius);
+            if (ability.kind === "rush") {
+              const travel = finite(ability.duration, 0.7) * 10.5 + 0.15;
+              const end = { x: p.x + Math.cos(snapped) * travel, y: p.y + Math.sin(snapped) * travel };
+              const middle = { x: p.x + Math.cos(snapped) * travel * 0.5, y: p.y + Math.sin(snapped) * travel * 0.5 };
+              input.skill = !low && risk < 1 && d > 2.8 && d < 9 && aligned && this.clearPath(p, end) && this.danger(end) < 1.5 && this.danger(middle) < 1.5 && close.filter((e) => distance(e, p) < 2.3).length === 0;
+              if (input.skill) { input.x = 0; input.y = 0; }
+            } else if (ability.kind === "sanctuary") {
+              input.skill = (g.players || []).some((ally) => ally.hp > 0 && ally.hp < ally.maxHp * 0.72 && distance(ally, p) < radius) || near.length >= 2;
+            } else if (ability.kind === "dawn") {
+              input.skill = near.length >= 2 || (near.length > 0 && (p.hp < p.maxHp * 0.8 || target.boss || target.miniboss || fallen));
+            } else if (["quake", "frost_nova", "venom_cloud"].includes(ability.kind)) {
+              input.skill = near.length >= 2 || (near.length > 0 && (target.boss || target.miniboss || low || fallen));
+            } else if (ability.kind === "thunder") {
+              input.skill = d < radius;
+            } else if (ability.kind === "impale") {
+              input.skill = d < range && Math.abs(angleDiff(a, snapped)) < 0.28;
+            } else {
+              input.skill = d < range && (ability.kind === "homing_prism" || aligned);
+            }
+          } else if (p.classId === "arcanist")
             input.skill =
               close.length >= 2 ||
               (risk > 4 && close.length > 0) ||
-              (leader.hp <= 0 && close.length > 0);
+              (fallen && close.length > 0);
           else if (p.classId === "rogue")
             input.skill =
               aligned &&
@@ -9974,12 +10847,14 @@ body.mode-arena .wallet small {
         }
       }
       // Never allow a queued dash/charge to carry the partner through a door.
-      if (p.chargeTime > 0) {
+      if (p.chargeTime > 0 || p.chargeDash > 0) {
         input.x = 0;
         input.y = 0;
+        const activeAbility = D.weaponAbilities && D.weaponAbilities[p.activeAbility] || ability;
+        const travel = activeAbility && activeAbility.kind === "rush" ? (p.chargeDash > 0 ? p.chargeDash : finite(activeAbility.duration, 0.7)) * 10.5 + 0.1 : 3.6;
         const end = {
-          x: p.x + Math.cos(p.chargeAngle) * 3.6,
-          y: p.y + Math.sin(p.chargeAngle) * 3.6,
+          x: p.x + Math.cos(p.chargeAngle) * travel,
+          y: p.y + Math.sin(p.chargeAngle) * travel,
         };
         if (
           (!this.clearPath(p, end) || risk > 4) &&
@@ -10064,7 +10939,7 @@ body.mode-arena .wallet small {
           const near = Math.hypot(q.x - b.x - b.vx * t, q.y - b.y - b.vy * t);
           if (near < 23) risk += (1 - near / 23) * 7;
         }
-        for (const b of (mini.bats || []).slice(0, 10)) {
+        for (const b of (mini.bats || []).slice(0, 12)) {
           const near = distance(q, b);
           if (near < 37) risk += (1 - near / 37) * 5;
         }
@@ -10076,10 +10951,11 @@ body.mode-arena .wallet small {
       };
       if (mini.id === "crystal-relay") {
         goal = mini.camp;
-        if (p.carry < 3) {
+        if (p.carry < 3 && !(p.carry > 0 && mini.duration - mini.time < 5)) {
           let score = Infinity;
           for (const q of (mini.crystals || []).slice(0, 24)) {
             if (q.readyAt > mini.time) continue;
+            if ((mini.players || []).some((other, i) => i !== index && other.controller === "ai" && other.hp > 0 && other.carry < 3 && (distance(other, q) + 12 < distance(p, q) || (i < index && Math.abs(distance(other, q) - distance(p, q)) <= 12)))) continue;
             const value = distance(p, q) + danger(q) * 30;
             if (value < score) {
               score = value;
@@ -10155,6 +11031,420 @@ body.mode-arena .wallet small {
   }
 })(typeof globalThis !== "undefined" ? globalThis : this);
 </script>
+    <script>(function (root) {
+  "use strict";
+  const D =
+      root.DungeonData ||
+      (typeof require === "function" ? require("./dungeon-data.js") : {}),
+    esc = (v) =>
+      String(v ?? "").replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[c],
+      );
+  const colors = ["#e6c386", "#99cabb", "#b9a3d9"];
+  function spriteFor(item) {
+    if (!item) return null;
+    const set =
+        item.kind === "weapon"
+          ? D.weapons
+          : item.kind === "armor"
+            ? D.armor
+            : D.charms,
+      base = set?.[item.baseId];
+    return base?.sprite || item.sprite;
+  }
+  function icon(item) {
+    return item
+      ? '<canvas width="40" height="40" data-item-sprite="' +
+          esc(spriteFor(item)) +
+          '" data-item-kind="' +
+          item.kind +
+          '"></canvas>'
+      : "";
+  }
+  function inventoryHTML(game, index = 0, selected = 0) {
+    const p = game.players[index],
+      items = p.inventory,
+      slot = Math.max(0, Math.min(35, Number(selected) || 0)),
+      item = items[slot],
+      base = item
+        ? (item.kind === "weapon"
+            ? D.weapons
+            : item.kind === "armor"
+              ? D.armor
+              : D.charms)[item.baseId]
+        : null;
+    const equipped = item && p.equipped[item.kind] === item.id;
+    const cls = D.classes[p.classId];
+    let details =
+      "<h3>Empty slot</h3><p>Select an item to see its details.</p>";
+    if (item) {
+      details =
+        '<small class="rarity-' +
+        esc(item.rarity) +
+        '">' +
+        esc(D.rarities[item.rarity].name) +
+        " " +
+        esc(item.kind) +
+        "</small><h3>" +
+        esc(item.name) +
+        "</h3>" +
+        (item.kind === "weapon"
+          ? '<div class="item-stats"><b>' +
+            Math.round(base.damage * item.multiplier * p.stats.damage) +
+            "</b> damage <span>" +
+            base.cooldown +
+            "s attack</span><span>" +
+            base.range +
+            " range</span></div>"
+          : "<p>" + esc(item.description) + "</p>") +
+        (item.kind === "weapon"
+          ? "<p>" +
+            esc(base.description) +
+            "</p><h4>Weapon skill · Q</h4><b>" +
+            esc(D.weaponAbilities?.[item.baseId]?.name || "") +
+            "</b><p>" +
+            esc(D.weaponAbilities?.[item.baseId]?.description || "") +
+            "</p>"
+          : "") +
+        '<button class="primary" data-equip="' +
+        esc(item.id) +
+        '" ' +
+        (equipped ? "disabled" : "") +
+        ">" +
+        (equipped ? "Equipped" : "Equip · Enter") +
+        '</button><button data-drop-item="' +
+        esc(item.id) +
+        '" ' +
+        (item.kind === "weapon" &&
+        items.filter((i) => i.kind === "weapon").length <= 1
+          ? 'disabled title="Keep one weapon"'
+          : "") +
+        ">Drop · X</button>";
+    }
+    return (
+      '<div class="inventory-layout"><section class="inventory-body"><div class="inventory-top"><div class="inventory-preview"><canvas width="64" height="88" data-inventory-hero="' +
+      p.classId +
+      '"></canvas><small>' +
+      cls.name +
+      " · Lv " +
+      p.level +
+      '</small></div><div class="equipment-grid">' +
+      ["weapon", "armor", "charm"]
+        .map((kind) => {
+          const it = items.find((i) => i.id === p.equipped[kind]),
+            idx = it ? items.indexOf(it) : -1;
+          return (
+            '<button class="inventory-slot equipment-slot ' +
+            (it ? "rarity-" + it.rarity : "") +
+            '" data-slot-index="' +
+            Math.max(0, idx) +
+            '" title="' +
+            esc(it?.name || "Empty " + kind) +
+            '">' +
+            icon(it) +
+            "<small>" +
+            kind +
+            "</small></button>"
+          );
+        })
+        .join("") +
+      '</div><div class="inventory-money"><b>' +
+      p.coins +
+      " gold</b><span>" +
+      p.potions +
+      " healing potions</span><span>" +
+      Math.round(p.stats.defense * 100) +
+      "% protection</span><small>" +
+      esc(cls.passive || "") +
+      " · " +
+      esc(cls.passiveDescription || "") +
+      '</small></div></div><div class="gear-grid" role="grid" aria-label="Backpack">' +
+      Array.from({ length: 36 }, (_, i) => {
+        const it = items[i];
+        return (
+          '<button class="inventory-slot ' +
+          (i === slot ? "selected " : "") +
+          (it ? "rarity-" + it.rarity : "empty") +
+          '" role="gridcell" aria-label="' +
+          esc(it?.name || "Empty slot " + (i + 1)) +
+          '" data-slot-index="' +
+          i +
+          '">' +
+          icon(it) +
+          (it && p.equipped[it.kind] === it.id
+            ? '<span class="equipped-dot">◆</span>'
+            : "") +
+          "</button>"
+        );
+      }).join("") +
+      '</div><small class="inventory-help">Arrow keys select · Enter equips · X drops · Esc closes</small></section><aside class="item-detail">' +
+      details +
+      "</aside></div>"
+    );
+  }
+  function drawFrame(canvas, view, id, kind) {
+    const c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    let key = id;
+    if (!(view.frame?.(key) || view.sprites[key]))
+      key =
+        kind === "armor"
+          ? "flask_big_blue"
+          : kind === "charm"
+            ? "flask_big_yellow"
+            : "weapon_knife";
+    const f = view.frame?.(key) || view.sprites[key];
+    if (!f) return;
+    const [sx, sy, w, h] = f,
+      s = Math.min((canvas.width - 8) / w, (canvas.height - 8) / h);
+    c.drawImage(
+      view.image,
+      sx,
+      sy,
+      w,
+      h,
+      Math.round((canvas.width - w * s) / 2),
+      Math.round((canvas.height - h * s) / 2),
+      Math.round(w * s),
+      Math.round(h * s),
+    );
+  }
+  function renderInventoryIcons(container, view) {
+    container
+      .querySelectorAll("[data-item-sprite]")
+      .forEach((c) =>
+        drawFrame(c, view, c.dataset.itemSprite, c.dataset.itemKind),
+      );
+    container
+      .querySelectorAll("[data-inventory-hero]")
+      .forEach((c) =>
+        view.portrait(
+          c,
+          { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m" }[
+            c.dataset.inventoryHero
+          ],
+        ),
+      );
+  }
+  function buildMap(game) {
+    const known = game.mode === "arena" ? [game.room] : game.rooms.filter(
+      (r) => r.discovered || r.visited || r.id === game.room.id,
+    );
+    const rooms = known.map((r) => ({
+      id: r.id,
+      name: r.visited ? r.name : "Unexplored",
+      mapX: r.mapX,
+      mapY: r.mapY,
+      w: r.visited ? r.w : 34,
+      h: r.visited ? r.h : 24,
+      visited: !!r.visited,
+      cleared: !!r.cleared,
+      current: r.id === game.room.id,
+      tiles: r.visited ? r.tiles.map((row) => row.slice()) : null,
+      type: r.visited ? r.type : "unknown",
+      fixtures: r.visited
+        ? r.fixtures
+            .filter((f) =>
+              [
+                "stairs",
+                "merchant",
+                "chest",
+                "campfire",
+                "rune",
+                "mirror",
+                "plate",
+                "arenaWard",
+              ].includes(f.kind),
+            )
+            .map((f) => ({ kind: f.kind, x: f.x, y: f.y, opened: !!f.opened }))
+        : [],
+    }));
+    const ids = new Set(rooms.map((r) => r.id)),
+      links = [];
+    for (const r of known)
+      for (const e of r.exits)
+        if (
+          ids.has(e.to) &&
+          !links.some((l) => l.from === e.to && l.to === r.id)
+        )
+          links.push({
+            from: r.id,
+            to: e.to,
+            dir: e.dir,
+            locked: !!e.locked || !!e.combatLocked,
+          });
+    return {
+      rooms,
+      links,
+      markers: game.players.map((p, i) => ({
+        roomId: game.room.id,
+        x: p.x,
+        y: p.y,
+        index: i,
+        down: p.hp <= 0,
+        controller: p.controller || "human",
+      })),
+    };
+  }
+  function mapHTML(game) {
+    return (
+      '<div class="map-key"><span>◆ Party</span><span>□ Cleared</span><span>? Unexplored</span><span>Gold lines: open routes</span></div><div class="discovery-map"><canvas id="discovery-map" aria-label="Discovered dungeon rooms, floor geometry and party positions"></canvas></div><p class="map-caption">' +
+      (game.mode === "arena"
+        ? "Current boss chamber."
+        : "Only discovered rooms are charted. Enter a room to reveal its floor plan.") +
+      " Press M or Esc to return.</p>"
+    );
+  }
+  function drawMap(canvas, game, view) {
+    const model = buildMap(game),
+      rooms = model.rooms;
+    if (!rooms.length) return;
+    const c = canvas.getContext("2d"),
+      minX = Math.min(...rooms.map((r) => r.mapX)),
+      minY = Math.min(...rooms.map((r) => r.mapY)),
+      maxX = Math.max(...rooms.map((r) => r.mapX)),
+      maxY = Math.max(...rooms.map((r) => r.mapY));
+    const pitchX = 46,
+      pitchY = 35,
+      unit = 4,
+      pad = 7;
+    canvas.width = ((maxX - minX + 1) * pitchX + pad * 2) * unit;
+    canvas.height = ((maxY - minY + 1) * pitchY + pad * 2) * unit;
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = "#0c151d";
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    const at = (r) => ({
+        x: ((r.mapX - minX) * pitchX + pad + (pitchX - r.w) / 2) * unit,
+        y: ((r.mapY - minY) * pitchY + pad + (pitchY - r.h) / 2) * unit,
+      }),
+      byId = Object.fromEntries(rooms.map((r) => [r.id, r]));
+    for (const link of model.links) {
+      const a = byId[link.from],
+        b = byId[link.to],
+        aa = at(a),
+        bb = at(b);
+      const ax = aa.x + (a.w * unit) / 2,
+        ay = aa.y + (a.h * unit) / 2,
+        bx = bb.x + (b.w * unit) / 2,
+        by = bb.y + (b.h * unit) / 2;
+      c.strokeStyle = link.locked ? "#6d4b44" : "#a78c5f";
+      c.lineWidth = unit;
+      c.setLineDash(a.visited && b.visited ? [] : [4, 4]);
+      c.beginPath();
+      c.moveTo(ax, ay);
+      c.lineTo(bx, by);
+      c.stroke();
+    }
+    c.setLineDash([]);
+    for (const r of rooms) {
+      const pos = at(r),
+        x = pos.x,
+        y = pos.y;
+      c.fillStyle = "#101e28";
+      c.fillRect(x, y, r.w * unit, r.h * unit);
+      if (!r.visited) {
+        c.strokeStyle = "#405460";
+        c.lineWidth = 1;
+        c.strokeRect(x + 0.5, y + 0.5, r.w * unit - 1, r.h * unit - 1);
+        c.fillStyle = "#79929e";
+        c.font = "bold 18px monospace";
+        c.textAlign = "center";
+        c.fillText("?", x + (r.w * unit) / 2, y + (r.h * unit) / 2 + 6);
+        continue;
+      }
+      for (let ty = 0; ty < r.h; ty++)
+        for (let tx = 0; tx < r.w; tx++) {
+          c.fillStyle =
+            r.tiles[ty][tx] === 1
+              ? "#819089"
+              : r.cleared
+                ? "#263f3b"
+                : "#2c313b";
+          c.fillRect(x + tx * unit, y + ty * unit, unit, unit);
+        }
+      c.strokeStyle = r.current ? "#e4c084" : "#536e68";
+      c.lineWidth = r.current ? 2 : 1;
+      c.strokeRect(x, y, r.w * unit, r.h * unit);
+      for (const f of r.fixtures) {
+        if (f.kind === "chest" && f.opened) continue;
+        const xx = x + f.x * unit,
+          yy = y + f.y * unit;
+        c.fillStyle =
+          f.kind === "stairs"
+            ? "#b2ced8"
+            : f.kind === "merchant"
+              ? "#e0bd75"
+              : f.kind === "chest"
+                ? "#c39865"
+                : f.kind === "arenaWard"
+                  ? "#85bcaf"
+                  : "#8c9890";
+        c.fillRect(xx - 2, yy - 2, 5, 5);
+      }
+      if (["boss", "miniboss", "puzzle"].includes(r.type)) {
+        c.fillStyle = r.cleared ? "#91b6a2" : "#c5988c";
+        c.font = "7px monospace";
+        c.textAlign = "right";
+        c.fillText(
+          r.type === "boss" ? "B" : r.type === "miniboss" ? "!" : "R",
+          x + r.w * unit - 6,
+          y + 11,
+        );
+      }
+      c.fillStyle = "#b7c2b8";
+      c.font = "9px monospace";
+      c.textAlign = "center";
+      c.fillText(r.name, x + (r.w * unit) / 2, y - 4);
+    }
+    for (const m of model.markers) {
+      const r = byId[m.roomId];
+      if (!r) continue;
+      const pos = at(r),
+        x = pos.x + m.x * unit,
+        y = pos.y + m.y * unit;
+      c.fillStyle = colors[m.index];
+      c.beginPath();
+      c.moveTo(x, y - 4);
+      c.lineTo(x + 4, y);
+      c.lineTo(x, y + 4);
+      c.lineTo(x - 4, y);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = "#07131a";
+      c.lineWidth = 1;
+      c.stroke();
+      if (m.down) {
+        c.strokeStyle = "#dc8274";
+        c.beginPath();
+        c.moveTo(x - 3, y - 3);
+        c.lineTo(x + 3, y + 3);
+        c.moveTo(x - 3, y + 3);
+        c.lineTo(x + 3, y - 3);
+        c.stroke();
+      }
+    }
+    return model;
+  }
+  const api = {
+    inventoryHTML,
+    renderInventoryIcons,
+    buildMap,
+    mapHTML,
+    drawMap,
+  };
+  root.DungeonPanels = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(globalThis);
+</script>
     <script>document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   const D = DungeonData,
@@ -10200,6 +11490,18 @@ body.mode-arena .wallet small {
     coop = !!stored.coop,
     aiPartner = !!stored.aiPartner,
     companion = null,
+    companions = {},
+    partyConfig = C.normalizeParty(
+      stored.partyConfig
+        ? { party: stored.partyConfig }
+        : {
+            coop: !!stored.coop,
+            class2: stored.selected2,
+            partnerMode: stored.aiPartner ? "ai" : "human",
+          },
+      profile.selectedClass,
+    ),
+    inventorySlot = 0,
     selected2 = stored.selected2 || "rogue",
     selectedMode = stored.selectedMode || "campaign",
     runningMode = "campaign",
@@ -10241,6 +11543,7 @@ body.mode-arena .wallet small {
           aiPartner,
           selected2,
           selectedMode,
+          partyConfig,
         }),
       );
     } catch (_) {
@@ -10254,7 +11557,10 @@ body.mode-arena .wallet small {
     if (game && running) {
       if (game.status === "active") {
         saved = game.save();
-        if (companion) saved.companion = companion.save();
+        saved.companions = Object.fromEntries(
+          Object.entries(companions).map(([index, ai]) => [index, ai.save()]),
+        );
+        if (companions[1]) saved.companion = companions[1].save();
         profile = C.profile(game.profile);
       } else {
         profile = C.profile(game.profile);
@@ -10316,44 +11622,136 @@ body.mode-arena .wallet small {
     );
   }
   function resolveBindings() {
-    if (coop)
+    if (humans() > 1)
       for (const action of Object.keys(settings.keys))
         if (
           Controls.reserved(settings.p2Scheme).includes(settings.keys[action])
         )
           settings.keys[action] = defaults[action];
   }
+  function members() {
+    return running
+      ? game?.players || mini?.players || partyConfig
+      : partyConfig;
+  }
+  function humans() {
+    return members().filter((p) => (p.controller || "human") === "human")
+      .length;
+  }
+  function secondHuman() {
+    return members().findIndex((p, i) => i > 0 && p.controller === "human");
+  }
+  function mouseAllowed() {
+    return humans() === 1;
+  }
+  function playerName(index) {
+    const p =
+      game?.players?.[index] || mini?.players?.[index] || partyConfig[index];
+    if (!p) return "";
+    return p.controller === "ai"
+      ? "Ally " +
+          members()
+            .slice(0, index + 1)
+            .filter((p) => p.controller === "ai").length
+      : index === 0
+        ? "P1"
+        : "P2";
+  }
+  function setParty(config) {
+    partyConfig = C.normalizeParty(
+      { party: config },
+      config[0]?.classId || selected,
+    );
+    selected = partyConfig[0].classId;
+    coop = partyConfig.length > 1;
+    aiPartner = partyConfig.some((p) => p.controller === "ai");
+    menu();
+    persist();
+  }
+  function renderParty() {
+    const count = partyConfig.filter((p) => p.controller === "human").length;
+    $("party-slots").innerHTML = Array.from({ length: 3 }, (_, i) => {
+      const p = partyConfig[i],
+        disabled = i > partyConfig.length;
+      return (
+        '<div class="party-slot"><div class="party-slot-title"><b>' +
+        (i === 0 ? "You" : "Party slot " + (i + 1)) +
+        "</b><small>" +
+        (p ? D.classes[p.classId].name : "Empty") +
+        '</small></div><div class="controller-options">' +
+        (i === 0
+          ? "<span>Human · " +
+            (count === 1 ? "Mouse aim" : "Auto-aim") +
+            "</span>"
+          : ["off", "human", "ai"]
+              .map(
+                (type) =>
+                  '<button data-party-controller="' +
+                  i +
+                  ":" +
+                  type +
+                  '" class="' +
+                  ((p?.controller || "off") === type ? "selected" : "") +
+                  '" ' +
+                  (disabled ||
+                  (type === "human" && count >= 2 && p?.controller !== "human")
+                    ? "disabled"
+                    : "") +
+                  ">" +
+                  { off: "Empty", human: "Human", ai: "AI" }[type] +
+                  "</button>",
+              )
+              .join("")) +
+        "</div>" +
+        (p && i > 0
+          ? '<div class="class-grid compact">' +
+            Object.values(D.classes)
+              .map(
+                (c) =>
+                  '<button data-party-class="' +
+                  i +
+                  ":" +
+                  c.id +
+                  '" class="' +
+                  (c.id === p.classId ? "selected" : "") +
+                  '">' +
+                  c.name +
+                  "</button>",
+              )
+              .join("") +
+            "</div>"
+          : "") +
+        "</div>"
+      );
+    }).join("");
+    $("p2-menu-controls").hidden = count < 2;
+    $("p2-menu-controls").textContent =
+      count >= 2
+        ? p2Help() + " · Both humans auto-aim; hold the attack key to strike."
+        : "";
+    $("party-label").textContent =
+      partyConfig.length +
+      " adventurer" +
+      (partyConfig.length === 1 ? "" : "s") +
+      " · " +
+      count +
+      " human" +
+      (count === 1 ? "" : "s");
+    $("p1-menu-controls").innerHTML =
+      count === 1
+        ? "<kbd>WASD</kbd> Move <kbd>Mouse</kbd> Aim <kbd>Click / F</kbd> Attack<br><kbd>Space</kbd> Dodge <kbd>Q</kbd> Weapon skill <kbd>E</kbd> Interact <kbd>R</kbd> Potion"
+        : "<kbd>WASD</kbd> Move <kbd>F</kbd> Attack · auto-aim<br><kbd>Space</kbd> Dodge <kbd>Q</kbd> Weapon skill <kbd>E</kbd> Interact <kbd>R</kbd> Potion";
+  }
   function menu() {
+    partyConfig[0].classId = selected;
+    coop = partyConfig.length > 1;
+    aiPartner = partyConfig.some((p) => p.controller === "ai");
     document
       .querySelectorAll("[data-mode]")
       .forEach((b) =>
         b.classList.toggle("selected", b.dataset.mode === selectedMode),
       );
-    $("coop-toggle").textContent = coop
-      ? "Players: 2 · shared keyboard"
-      : "Players: 1 · add player 2";
-    $("partner-toggle").textContent = !coop
-      ? "Add AI partner"
-      : aiPartner
-        ? "Partner: AI · switch to human"
-        : "Partner: Human · use AI";
-    $("p2-setup").hidden = !coop;
-    $("p2-menu-controls").textContent = aiPartner
-      ? "The companion fights, dodges, manages its gear and revives you. Player 1 uses keyboard facing in eight directions."
-      : p2Help() + " · Attacks follow your last movement direction (8 ways).";
-    $("p2-menu-controls").hidden = !coop;
-    $("p2-classes").innerHTML = Object.values(D.classes)
-      .map(
-        (c) =>
-          '<button class="' +
-          (selected2 === c.id ? "selected" : "") +
-          '" data-class2="' +
-          c.id +
-          '">' +
-          c.name +
-          "</button>",
-      )
-      .join("");
+    renderParty();
     $("mode-description").textContent = {
       campaign: "A saved expedition with story choices.",
       arena: "Three guardians, shuffled with combat modifiers.",
@@ -10446,9 +11844,7 @@ body.mode-arena .wallet small {
     game =
       restored ||
       new C.Game(profile, selected, seed ?? Date.now(), {
-        coop,
-        partnerMode: aiPartner ? "ai" : "human",
-        class2: selected2,
+        party: partyConfig,
         mode: selectedMode === "arena" ? "arena" : "adventure",
       });
     if (!restored && game.mode !== "arena") {
@@ -10460,16 +11856,22 @@ body.mode-arena .wallet small {
       game.story.variant = variant;
       settings.lastStoryVariant = variant;
     }
-    game.partnerMode = restored
-      ? saved.partnerMode || "human"
-      : aiPartner
-        ? "ai"
-        : "human";
-    aiPartner = game.partnerMode === "ai";
-    companion =
-      aiPartner && game.players.length > 1
-        ? new DungeonCompanion(game, 1, restored ? saved.companion : null)
-        : null;
+    partyConfig = game.party.map((p) => ({ ...p }));
+    selected = game.players[0].classId;
+    companions = {};
+    game.players.forEach((p, index) => {
+      if (p.controller === "ai")
+        companions[index] = new DungeonCompanion(
+          game,
+          index,
+          restored
+            ? saved.companions?.[index] ||
+                (index === 1 ? saved.companion : null)
+            : null,
+        );
+    });
+    companion = Object.values(companions)[0] || null;
+    aiPartner = Object.keys(companions).length > 0;
     runningMode = game.mode === "arena" ? "arena" : "campaign";
     coop = (game.players?.length || 1) > 1;
     resolveBindings();
@@ -10494,6 +11896,8 @@ body.mode-arena .wallet small {
     $("hud").hidden = false;
     $("modal").hidden = true;
     view.lastRoom = null;
+    view.splitBlend = 0;
+    view.splitTarget = false;
     view.particles = [];
     saveRun();
     hud();
@@ -10504,6 +11908,7 @@ body.mode-arena .wallet small {
     mini = null;
     story = null;
     companion = null;
+    companions = {};
     $("story-panel").hidden = true;
     document.body.classList.remove("coop", "mode-minigames", "mode-arena");
     running = false;
@@ -10532,7 +11937,7 @@ body.mode-arena .wallet small {
           [label(settings.keys.inventory)]: "P1 gear",
           M: "Dungeon map",
           Esc: "Pause",
-          ...(coop
+          ...(humans() > 1
             ? Object.fromEntries([
                 [
                   Controls.schemes[settings.p2Scheme].movement,
@@ -10584,49 +11989,34 @@ body.mode-arena .wallet small {
     );
   }
   function inventory(index = inventoryPlayer) {
+    if (!game || !running) return;
     inventoryPlayer = index;
-    if (!running) return;
-    const p = game.players?.[index] || game.p;
+    const p = game.players[index];
+    if (!p) return;
     open(
-      (game.players?.length > 1
-        ? "Player " + (inventoryPlayer + 1) + " · "
-        : "") + "Adventurer’s pack",
-      "Equipment · " + p.inventory.length + "/36",
-      '<div class="stats-line"><span>' +
-        p.coins +
-        " gold</span><span>Level " +
-        p.level +
-        "</span><span>" +
-        Math.round(game.stats.defense * 100) +
-        '% protection</span></div><div class="equipped">' +
-        ["weapon", "armor", "charm"]
+      playerName(index) + " · Backpack",
+      p.inventory.length + "/36 slots · " + D.classes[p.classId].name,
+      '<div class="inventory-party-tabs actions">' +
+        game.players
           .map(
-            (k) =>
-              '<div class="gear-slot"><small>' +
-              k +
-              "</small>" +
-              itemText(game.equippedItem(k, inventoryPlayer)) +
-              "</div>",
+            (p, i) =>
+              '<button data-inventory-player="' +
+              i +
+              '" class="' +
+              (i === index ? "primary" : "") +
+              '">' +
+              playerName(i) +
+              "</button>",
           )
           .join("") +
-        '</div><div class="bag-grid">' +
-        p.inventory
-          .map(
-            (i) =>
-              '<div class="item-card"><div>' +
-              itemText(i) +
-              '</div><button data-equip="' +
-              esc(i.id) +
-              '" ' +
-              (p.equipped[i.kind] === i.id ? "disabled" : "") +
-              ">" +
-              (p.equipped[i.kind] === i.id ? "Equipped" : "Equip") +
-              "</button></div>",
-          )
-          .join("") +
-        "</div>",
+        "</div>" +
+        DungeonPanels.inventoryHTML(game, index, inventorySlot),
       "inventory",
     );
+    DungeonPanels.renderInventoryIcons($("modal-content"), view);
+    $("modal-content")
+      .querySelector('[data-slot-index="' + inventorySlot + '"]')
+      ?.focus();
   }
   function merchant() {
     open(
@@ -10662,50 +12052,14 @@ body.mode-arena .wallet small {
     );
   }
   function map() {
-    const rs = game.rooms,
-      minX = Math.min(...rs.map((r) => r.mapX)),
-      maxX = Math.max(...rs.map((r) => r.mapX)),
-      minY = Math.min(...rs.map((r) => r.mapY)),
-      maxY = Math.max(...rs.map((r) => r.mapY));
-    let cells = "";
-    for (let y = minY; y <= maxY; y++)
-      for (let x = minX; x <= maxX; x++) {
-        const r = rs.find((r) => r.mapX === x && r.mapY === y);
-        cells +=
-          r && r.discovered
-            ? '<div class="map-node ' +
-              (r.id === game.room.id ? "current " : "") +
-              (r.cleared ? "cleared" : "") +
-              '">' +
-              esc(r.name) +
-              "<small>" +
-              (r.id === game.room.id
-                ? "You are here"
-                : r.visited
-                  ? r.cleared
-                    ? "Cleared"
-                    : "Unfinished"
-                  : "Unexplored") +
-              "</small></div>"
-            : '<div class="map-node empty"></div>';
-      }
+    if (!game) return;
     open(
       D.floors[game.floorIndex].name,
-      "Depth " +
-        (game.floorIndex + 1) +
-        " of 3" +
-        (game.expedition ? " · " + game.expedition.name : ""),
-      '<p>Earn the puzzle seal and guardian seal, then enter the northern boss chamber. Walk through an open doorway to travel.</p><div class="map-legend"><span>' +
-        (game.seals.puzzle ? "✓" : "○") +
-        " Puzzle seal</span><span>" +
-        (game.seals.miniboss ? "✓" : "○") +
-        ' Guardian seal</span></div><div class="map-grid" style="grid-template-columns:repeat(' +
-        (maxX - minX + 1) +
-        ',1fr)">' +
-        cells +
-        "</div>",
+      "Discovered map · " + (game.expedition?.name || ""),
+      DungeonPanels.mapHTML(game),
       "map",
     );
+    DungeonPanels.drawMap($("discovery-map"), game, view);
   }
   function options() {
     open(
@@ -10732,7 +12086,7 @@ body.mode-arena .wallet small {
           .join("") +
         "</div><p>" +
         esc(p2Help()) +
-        '</p><h3 style="margin-top:20px">Player 1 keybinds</h3><p>WASD moves. Mouse aims in solo. Choose an action, then press a key.</p>' +
+        '</p><h3 style="margin-top:20px">Player 1 keybinds</h3><p>WASD moves. Mouse aims whenever there is one human. Choose an action, then press a key.</p>' +
         Object.entries(settings.keys)
           .map(
             ([k, v]) =>
@@ -10868,49 +12222,60 @@ body.mode-arena .wallet small {
       return;
     }
     if (!game) return;
-    const ally = game.players?.[1];
-    $("p2-vitals").hidden = !ally;
+    const hi = secondHuman(),
+      ally = game.players[hi];
+    $("party-status").hidden = false;
+    $("p1-vitals").hidden = true;
+    $("p2-vitals").hidden = true;
     $("p2-hotbar").hidden = !ally;
+    $("party-status").innerHTML = game.players
+      .map(
+        (p, i) =>
+          '<section class="party-member" style="--member-color:' +
+          ["#dfbd7d", "#94cbb9", "#bba6dd"][i] +
+          '"><div class="party-name"><b>' +
+          playerName(i) +
+          " · " +
+          D.classes[p.classId].name +
+          "</b><small>Lv " +
+          p.level +
+          '</small></div><div class="party-health meter"><i style="width:' +
+          Math.max(0, (p.hp / p.maxHp) * 100) +
+          '%"></i><span>' +
+          Math.ceil(p.hp) +
+          " / " +
+          p.maxHp +
+          '</span></div><small class="party-role">' +
+          (p.hp <= 0
+            ? "Down · needs revival"
+            : companions[i]?.intent ||
+              (i === 0 && mouseAllowed()
+                ? "Mouse aim"
+                : "Manual attack · auto-aim")) +
+          "</small></section>",
+      )
+      .join("");
+    $("objective").style.top =
+      $("party-status").getBoundingClientRect().bottom + 12 + "px";
+    for (const id of [
+      "attack-hud",
+      "dodge-hud",
+      "skill-hud",
+      "potion-hud",
+      "bag-hud",
+      "map-hud",
+    ])
+      $(id).hidden = false;
     if (ally) {
-      $("p2-hotbar").dataset.companion =
-        companion && ally.hp > 0 ? "active" : "none";
-      $("p2-hotbar").querySelector(".bar-owner").textContent = companion
-        ? "ALLY"
-        : "P2";
-      $("p2-name").textContent =
-        (companion ? "ALLY · " : "P2 · ") + D.classes[ally.classId].name;
-      $("p2-level").textContent = "Lv. " + ally.level;
-      $("p2-hp-fill").style.width =
-        Math.max(0, (ally.hp / ally.maxHp) * 100) + "%";
-      $("p2-hp-text").textContent = Math.ceil(ally.hp) + " / " + ally.maxHp;
-      $("p2-status").textContent = companion
-        ? companion.intent
-        : ally.hp <= 0
-          ? "Down · teammate can revive nearby"
-          : "Skill " +
-            (ally.skillCooldown > 0
-              ? Math.ceil(ally.skillCooldown) + "s"
-              : "ready") +
-            " · " +
-            ally.potions +
-            " potions";
-    }
-    $("attack-hud").hidden = false;
-    $("dodge-hud").hidden = false;
-    $("skill-hud").hidden = false;
-    $("potion-hud").hidden = false;
-    $("bag-hud").hidden = false;
-    $("map-hud").hidden = false;
-    if (ally) {
+      const ability = D.weaponAbilities?.[ally.weaponId];
+      $("p2-hotbar").dataset.companion = "none";
+      $("p2-hotbar").querySelector(".bar-owner").textContent = "P2";
       $("p2-stamina-fill").style.width =
         (ally.stamina / ally.maxStamina) * 100 + "%";
-      $("p2-skill-name").textContent = D.classes[ally.classId].skill;
+      $("p2-skill-name").textContent =
+        ability?.name || D.classes[ally.classId].skill;
       $("p2-skill-status").textContent =
-        ally.chargeTime > 0
-          ? "Charging…"
-          : ally.skillCooldown > 0
-            ? Math.ceil(ally.skillCooldown) + "s"
-            : "Ready";
+        ally.skillCooldown > 0 ? Math.ceil(ally.skillCooldown) + "s" : "Ready";
       $("p2-potion-count").textContent = ally.potions + " / " + ally.maxPotions;
       for (const [id, action] of Object.entries({
         "p2-attack-hud": "attack",
@@ -10919,25 +12284,19 @@ body.mode-arena .wallet small {
         "p2-potion-hud": "potion",
         "p2-bag-hud": "inventory",
       }))
-        $(id).querySelector("kbd").textContent =
-          companion && action !== "inventory"
-            ? "AUTO"
-            : label(p2Keys()[action]);
-      $("p2-move-label").textContent = companion ? "Behaviour" : "Move & face";
-      $("p2-interact-label").textContent = companion ? "Companion" : "Interact";
-      $("p2-interact-key").textContent = companion
-        ? "AI"
-        : label(p2Keys().interact);
+        $(id).querySelector("kbd").textContent = label(p2Keys()[action]);
       for (const id of [
         "p2-attack-hud",
         "p2-dodge-hud",
         "p2-skill-hud",
         "p2-potion-hud",
       ])
-        $(id).disabled = !!companion || ally.hp <= 0;
-      $("p2-move-key").textContent = companion
-        ? companion.intent
-        : Controls.schemes[settings.p2Scheme].movement;
+        $(id).disabled = ally.hp <= 0;
+      $("p2-interact-key").textContent = label(p2Keys().interact);
+      $("p2-move-key").textContent =
+        Controls.schemes[settings.p2Scheme].movement;
+      $("p2-move-label").textContent = "Move";
+      $("p2-interact-label").textContent = "Interact";
     }
     const p = game.p,
       f = D.floors[game.floorIndex],
@@ -10957,14 +12316,17 @@ body.mode-arena .wallet small {
         ? D.arenaModifiers[game.arena.modifier].name
         : game.room.name;
     $("gold").textContent =
-      game.players?.length > 1
-        ? "P1 " + p.coins + " · P2 " + game.players[1].coins + " gold"
+      game.players.length > 1
+        ? game.players
+            .map((p, i) => playerName(i) + " " + p.coins)
+            .join(" · ") + " gold"
         : p.coins + " gold";
     $("seal-count").textContent =
       Number(game.seals.puzzle) + Number(game.seals.miniboss) + " / 2 seals";
     if (game.mode === "arena")
       $("seal-count").textContent = "Round " + game.arena.wave + " of 3";
-    $("skill-name").textContent = cls.skill;
+    $("skill-name").textContent =
+      D.weaponAbilities?.[p.weaponId]?.name || cls.skill;
     $("skill-status").textContent =
       p.chargeTime > 0
         ? "Charging…"
@@ -11113,6 +12475,7 @@ body.mode-arena .wallet small {
     game = null;
     story = null;
     companion = null;
+    companions = {};
     activeMiniId = id;
     running = true;
     runningMode = "minigames";
@@ -11121,7 +12484,7 @@ body.mode-arena .wallet small {
     once = {};
     mouse.down = false;
     mini = new DungeonMinigames(view, finishMini);
-    mini.start(id, coop);
+    mini.start(id, partyConfig);
     mini.aiPartner = aiPartner;
     $("menu").hidden = true;
     $("shade").hidden = true;
@@ -11169,7 +12532,8 @@ body.mode-arena .wallet small {
     $("seal-count").textContent =
       Math.ceil(Math.max(0, (mini.duration || 60) - (mini.time || 0))) + "s";
     $("boss").hidden = true;
-    $("p2-vitals").hidden = !b;
+    $("party-status").hidden = true;
+    $("p2-vitals").hidden = true;
     $("p2-hotbar").hidden = true;
     if (b) {
       $("p2-name").textContent = "P2";
@@ -11261,28 +12625,36 @@ body.mode-arena .wallet small {
     );
   }
   function playerInput(index, dt = 0) {
-    if (index === 1 && companion && game) return companion.step(dt);
-    if (index === 1 && mini && aiPartner && DungeonCompanion.minigameInput)
-      return DungeonCompanion.minigameInput(mini, 1);
-
-    const second = index === 1,
-      p = game?.players?.[index] || game?.p;
-    const { x, y } = Controls.movement(keys, index, coop);
+    if (companions[index] && game) return companions[index].step(dt);
+    const list = members(),
+      p = game?.players?.[index],
+      member = list[index];
+    if (mini && member?.controller === "ai")
+      return DungeonCompanion.minigameInput(mini, index);
+    const second = index > 0 && member?.controller === "human",
+      controlIndex = second ? 1 : 0;
+    const { x, y } = Controls.movement(keys, controlIndex, humans() > 1);
     const attack = second
       ? keys.has(p2Keys().attack) || once.attack2
-      : (!coop && mouse.down) || keys.has(settings.keys.attack) || once.attack;
-    const facing = p
-      ? coop
-        ? (Math.round(p.facing / (Math.PI / 4)) * Math.PI) / 4
-        : p.facing
-      : 0;
+      : (mouseAllowed() && mouse.down) ||
+        keys.has(settings.keys.attack) ||
+        once.attack;
     let aim = p
       ? {
-          x: p.x + (x || y ? x : Math.cos(facing)) * 6,
-          y: p.y + (x || y ? y : Math.sin(facing)) * 6,
+          x: p.x + (x || y ? x : Math.cos(p.facing)) * 6,
+          y: p.y + (x || y ? y : Math.sin(p.facing)) * 6,
         }
       : { x: 0, y: 0 };
-    if (!second && mouse.active && game?.players?.length === 1)
+    if (p && humans() >= 2) {
+      const target = game.enemies
+        .filter((e) => e.hp > 0 && game._lineOfSight(p, e))
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y),
+        )[0];
+      if (target) aim = { x: target.x, y: target.y };
+    }
+    if (index === 0 && mouse.active && mouseAllowed() && game)
       aim = view.toWorld(mouse.x, mouse.y);
     return {
       x,
@@ -11296,6 +12668,25 @@ body.mode-arena .wallet small {
       interact: keys.has(second ? p2Keys().interact : settings.keys.interact),
     };
   }
+  function fadeHotbars() {
+    if (!game || !view) return;
+    const points = view.screenPositions(game);
+    for (const id of ["p1-hotbar", "p2-hotbar"]) {
+      const bar = $(id);
+      if (bar.hidden) continue;
+      const r = bar.getBoundingClientRect();
+      bar.classList.toggle(
+        "hotbar-occluded",
+        points.some(
+          (p) =>
+            p.x > r.left - 18 &&
+            p.x < r.right + 18 &&
+            p.y > r.top - 5 &&
+            p.y < r.bottom + 48,
+        ),
+      );
+    }
+  }
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0);
     last = now;
@@ -11306,7 +12697,10 @@ body.mode-arena .wallet small {
         storyHud();
       } else if (running && mini) {
         if (!modal && !document.hidden)
-          mini.step(dt, [playerInput(0, dt), playerInput(1, dt)]);
+          mini.step(
+            dt,
+            mini.players.map((_, i) => playerInput(i, dt)),
+          );
         once = {};
         mini.draw(dt);
         hudClock += dt;
@@ -11316,7 +12710,9 @@ body.mode-arena .wallet small {
         }
       } else if (running && game) {
         if (!modal && !document.hidden && game.status === "active") {
-          game.advance(dt, playerInput(0, dt), playerInput(1, dt));
+          game.advance(dt, {
+            players: game.players.map((_, i) => playerInput(i, dt)),
+          });
           once = {};
         }
         events();
@@ -11332,6 +12728,7 @@ body.mode-arena .wallet small {
         hudClock += dt;
         if (hudClock > 0.08) {
           hud();
+          fadeHotbars();
           hudClock = 0;
         }
         saveClock += dt;
@@ -11376,7 +12773,7 @@ body.mode-arena .wallet small {
           "ArrowRight",
           "Tab",
         ].includes(e.code) ||
-        (coop && Controls.reserved(settings.p2Scheme).includes(e.code))
+        (humans() > 1 && Controls.reserved(settings.p2Scheme).includes(e.code))
       ) {
         bindWait = null;
         options();
@@ -11401,7 +12798,7 @@ body.mode-arena .wallet small {
     if (
       running &&
       !modal &&
-      coop &&
+      humans() > 1 &&
       Controls.reserved(settings.p2Scheme).includes(e.code)
     )
       e.preventDefault();
@@ -11417,16 +12814,61 @@ body.mode-arena .wallet small {
       if (e.code === "Digit2") story.choose(1);
       return;
     }
+    if (modal === "inventory") {
+      if (e.code === settings.keys.inventory || e.code === p2Keys().inventory) {
+        close();
+        return;
+      }
+      if (
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)
+      ) {
+        e.preventDefault();
+        inventorySlot = Math.max(
+          0,
+          Math.min(
+            35,
+            inventorySlot +
+              { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[
+                e.code
+              ],
+          ),
+        );
+        inventory(inventoryPlayer);
+        return;
+      }
+      if (e.code === "Enter" || e.code === "KeyE") {
+        e.preventDefault();
+        const item = game.players[inventoryPlayer].inventory[inventorySlot];
+        if (item) {
+          game.equip(item.id, inventoryPlayer);
+          inventory(inventoryPlayer);
+          saveRun();
+        }
+        return;
+      }
+      if (e.code === "KeyX") {
+        e.preventDefault();
+        const item = game.players[inventoryPlayer].inventory[inventorySlot];
+        if (item && game.dropItem?.(item.id, inventoryPlayer)) {
+          inventory(inventoryPlayer);
+          saveRun();
+        }
+        return;
+      }
+    }
+    if (modal === "map" && e.code === settings.keys.map) {
+      close();
+      return;
+    }
     if (modal) return;
     if (!running) {
       if (e.code === "Enter" && e.target.tagName !== "BUTTON") launch();
       return;
     }
-    const secondAction = coop
-      ? Controls.p2Action(e.code, settings.p2Scheme)
-      : null;
+    const secondAction =
+      secondHuman() >= 0 ? Controls.p2Action(e.code, settings.p2Scheme) : null;
     if (secondAction === "inventory" && game?.players?.length > 1) {
-      inventory(1);
+      inventory(secondHuman());
       return;
     }
     if (e.code === settings.keys.inventory && !mini) {
@@ -11437,7 +12879,7 @@ body.mode-arena .wallet small {
       map();
       return;
     }
-    if (companion && secondAction && secondAction !== "inventory") return;
+
     keys.add(e.code);
     if (e.code === settings.keys.attack) once.attack = true;
     if (secondAction === "attack") once.attack2 = true;
@@ -11447,8 +12889,8 @@ body.mode-arena .wallet small {
     if (e.code === settings.keys.skill) once.skill = true;
     if (secondAction === "dodge") once.dodge2 = true;
     if (secondAction === "skill") once.skill2 = true;
-    if (secondAction === "interact" && game) game.interact(1);
-    if (secondAction === "potion" && game) game.usePotion(1);
+    if (secondAction === "interact" && game) game.interact(secondHuman());
+    if (secondAction === "potion" && game) game.usePotion(secondHuman());
   });
   document.addEventListener("keyup", (e) => keys.delete(e.code));
   window.addEventListener("blur", () => {
@@ -11473,7 +12915,7 @@ body.mode-arena .wallet small {
   });
   $("world").addEventListener("pointerdown", (e) => {
     sound.unlock();
-    if (e.button === 0 && running && !modal && !coop) {
+    if (e.button === 0 && running && !modal && mouseAllowed()) {
       mouse.down = true;
       once.attack = true;
     }
@@ -11490,6 +12932,41 @@ body.mode-arena .wallet small {
       persist();
       options();
     }
+    if (b.dataset.partyController) {
+      const [indexString, type] = b.dataset.partyController.split(":"),
+        index = Number(indexString);
+      if (type === "off") partyConfig.splice(index, 1);
+      else if (index === partyConfig.length)
+        partyConfig.push({
+          classId: index === 1 ? "rogue" : "arcanist",
+          controller: type,
+        });
+      else partyConfig[index].controller = type;
+      setParty(partyConfig);
+    }
+    if (b.dataset.partyClass) {
+      const [indexString, classId] = b.dataset.partyClass.split(":");
+      partyConfig[Number(indexString)].classId = classId;
+      setParty(partyConfig);
+    }
+    if (b.dataset.slotIndex !== undefined) {
+      inventorySlot = Number(b.dataset.slotIndex);
+      inventory(inventoryPlayer);
+    }
+    if (b.dataset.inventoryPlayer !== undefined) {
+      inventorySlot = 0;
+      inventory(Number(b.dataset.inventoryPlayer));
+    }
+    if (b.dataset.partyGear !== undefined) {
+      inventorySlot = 0;
+      inventory(Number(b.dataset.partyGear));
+    }
+    if (b.dataset.dropItem) {
+      if (game.dropItem?.(b.dataset.dropItem, inventoryPlayer)) {
+        inventory(inventoryPlayer);
+        saveRun();
+      }
+    }
     if (b.dataset.mode) {
       selectedMode = b.dataset.mode;
       menu();
@@ -11504,6 +12981,7 @@ body.mode-arena .wallet small {
     if (b.dataset.storyChoice) story?.choose(Number(b.dataset.storyChoice) - 1);
     if (b.dataset.class) {
       selected = b.dataset.class;
+      partyConfig[0].classId = selected;
       profile.selectedClass = selected;
       backdrop = new C.Game(profile, selected, 4101);
       menu();
@@ -11564,19 +13042,6 @@ body.mode-arena .wallet small {
     }
   });
   $("new-run").onclick = launch;
-  $("partner-toggle").onclick = () => {
-    if (!coop) {
-      coop = true;
-      aiPartner = true;
-    } else aiPartner = !aiPartner;
-    menu();
-    persist();
-  };
-  $("coop-toggle").onclick = () => {
-    coop = !coop;
-    menu();
-    persist();
-  };
   $("story-reveal").onclick = () => story?.reveal();
   $("continue-run").onclick = () => start(true);
   $("close-modal").onclick = close;
@@ -11587,8 +13052,8 @@ body.mode-arena .wallet small {
   $("p2-attack-hud").onclick = () => (once.attack2 = true);
   $("p2-dodge-hud").onclick = () => (once.dodge2 = true);
   $("p2-skill-hud").onclick = () => (once.skill2 = true);
-  $("p2-potion-hud").onclick = () => game?.usePotion(1);
-  $("p2-bag-hud").onclick = () => inventory(1);
+  $("p2-potion-hud").onclick = () => game?.usePotion(secondHuman());
+  $("p2-bag-hud").onclick = () => inventory(secondHuman());
   $("potion-hud").onclick = () => game.usePotion();
   $("skill-hud").onclick = () => (once.skill = true);
   $("dodge-hud").onclick = () => (once.dodge = true);
@@ -11608,6 +13073,15 @@ body.mode-arena .wallet small {
   };
   img.src = EmberArt.image;
   window.Embervault = {
+    get companions() {
+      return companions;
+    },
+    get party() {
+      return partyConfig;
+    },
+    get humanCount() {
+      return humans();
+    },
     get companion() {
       return companion;
     },
@@ -11648,15 +13122,21 @@ body.mode-arena .wallet small {
       selectedMode = mode;
       menu();
     },
+    setParty,
     setPartner(mode) {
-      aiPartner = mode === "ai";
-      coop = true;
-      menu();
-      persist();
+      const next = partyConfig.slice();
+      if (next.length === 1)
+        next.push({
+          classId: "rogue",
+          controller: mode === "ai" ? "ai" : "human",
+        });
+      else next[1].controller = mode === "ai" ? "ai" : "human";
+      setParty(next);
     },
     setCoop(value) {
-      coop = !!value;
-      menu();
+      if (!value) setParty([partyConfig[0]]);
+      else if (partyConfig.length === 1)
+        setParty([...partyConfig, { classId: "rogue", controller: "human" }]);
     },
     start,
     startMini,
@@ -11685,16 +13165,11 @@ body.mode-arena .wallet small {
           ><button class="mode-card" data-mode="arena">
             <b>Boss arena</b><small>Three randomized guardians</small></button
           ><button class="mode-card" data-mode="minigames">
-            <b>Camp games</b><small>Quick challenges for one or two</small>
+            <b>Camp games</b><small>Quick challenges for up to three</small>
           </button>
         </nav>
         <div class="party-setup">
-          <button id="partner-toggle" class="coop-toggle">Add AI partner</button
-          ><button id="coop-toggle" class="coop-toggle">
-            Players: 1 · add player 2</button
-          ><span id="mode-description"
-            >A saved expedition through three depths.</span
-          >
+          <span id="mode-description">Choose your expedition.</span>
         </div>
         <div class="camp-layout">
           <section class="panel expedition">
@@ -11704,16 +13179,13 @@ body.mode-arena .wallet small {
             </div>
             <div id="classes" class="class-grid"></div>
             <p id="class-detail" class="muted"></p>
-            <div id="p2-setup" hidden>
-              <small>PLAYER 2</small>
-              <div id="p2-classes" class="class-grid compact"></div>
-            </div>
+            <div id="party-slots" class="party-slots"></div>
             <div class="actions">
               <button id="new-run" class="primary">
                 Enter the vault <span>↵</span></button
               ><button id="continue-run" hidden>Continue expedition</button>
             </div>
-            <div class="control-note">
+            <div id="p1-menu-controls" class="control-note">
               <kbd>WASD</kbd> Move & face · 8 directions<br />
               <kbd>F</kbd> Attack <kbd>Space</kbd> Dodge <kbd>Q</kbd> Skill
               <kbd>E</kbd> Interact <kbd>R</kbd> Potion
@@ -11748,12 +13220,13 @@ body.mode-arena .wallet small {
             <button class="text-button" data-open="settings">Settings</button
             ><button class="text-button" data-open="credits">Credits</button>
           </div>
-          <span>v9.1 · Offline</span>
+          <span>v9.2 · Offline</span>
         </footer>
       </div>
     </main>
     <div id="hud" hidden>
-      <section class="vitals panel">
+      <div id="party-status"></div>
+      <section id="p1-vitals" class="vitals panel" hidden>
         <div class="vital-title">
           <b id="hero-name"></b><span id="level"></span>
         </div>

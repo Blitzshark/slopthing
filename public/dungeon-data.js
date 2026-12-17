@@ -667,8 +667,37 @@
   floors[0].elites = ["ironbound"];
   floors[1].elites = ["thorn_shaman"];
   floors[2].elites = ["ironbound", "thorn_shaman"];
+  Object.values(enemies).forEach(enemy => {
+    if (enemy.style === "melee") enemy.attackPatterns = ["strike", "lunge", "sweep"];
+    if (enemy.style === "ranged") enemy.attackPatterns = ["shot", "spreadshot", "markedshot"];
+    if (enemy.style === "dash") enemy.attackPatterns = ["dash", "pounce"];
+  });
+  const weaponAbilities = {
+    iron_sword: { name: "Iron Charge", kind: "rush", cooldown: 11, duration: .7, windup: .22, damage: 85, range: 4.8, description: "Brace, then rush forward for 0.7 seconds. Your blade drives through enemies; walls stop movement." },
+    knight_blade: { name: "Dawn Circle", kind: "dawn", cooldown: 12, radius: 4.5, damage: 65, description: "A radiant circle strikes nearby foes and restores health for every enemy struck." },
+    spear: { name: "Heartpiercer", kind: "impale", cooldown: 8, range: 7, damage: 95, description: "Drive a narrow, powerful thrust through every enemy ahead and push them back." },
+    greatsword: { name: "Gravequake", kind: "quake", cooldown: 13, radius: 5, damage: 80, description: "Smash the ground, stunning and throwing back surrounding enemies." },
+    frost_blade: { name: "Winter's Embrace", kind: "frost_nova", cooldown: 10, radius: 5.3, damage: 46, description: "An icy nova freezes nearby foes and erases incoming enemy missiles." },
+    twin_daggers: { name: "Knife Fan", kind: "knife_fan", cooldown: 7, range: 14, damage: 17, description: "Throw seven fast piercing knives in a close fan." },
+    venom_fangs: { name: "Viper's Breath", kind: "venom_cloud", cooldown: 10, radius: 3.6, duration: 4, damage: 7, description: "Leave a lingering poison cloud that repeatedly harms and poisons enemies." },
+    ember_wand: { name: "Cinder Prism", kind: "homing_prism", cooldown: 12, radius: 3.6, duration: 3.2, damage: 14, description: "A rotating prism pursues enemies, burns them with pulses, then bursts in a fiery explosion." },
+    frost_staff: { name: "Glacier Shards", kind: "glacier", cooldown: 10, range: 16, damage: 35, description: "Send five piercing ice shards across a wide fan, chilling everything in their path." },
+    storm_rod: { name: "Thunder Web", kind: "thunder", cooldown: 11, radius: 8, damage: 38, description: "Call lightning onto up to four enemies. Every strike chains to nearby foes." },
+    hunter_bow: { name: "Ranger's Volley", kind: "volley", cooldown: 9, range: 19, damage: 28, description: "Release five swift arrows that pierce enemies in a narrow fan." },
+    sun_scepter: { name: "Sanctuary", kind: "sanctuary", cooldown: 14, radius: 4.5, damage: 60, description: "Heal nearby living allies for a quarter of their health and burn enemies with radiant light." },
+    thorncaster: { name: "Bramble Barrage", kind: "bramble", cooldown: 10, range: 13, damage: 18, description: "Scatter nine poisoned thorns that briefly root enemies on impact." }
+  };
+  Object.entries(weaponAbilities).forEach(([id, ability]) => { ability.id = id; ability.weaponId = id; weapons[id].ability = ability; weapons[id].abilityId = id; });
+  weapons.twin_daggers.damage = 11; weapons.twin_daggers.cooldown = .2; weapons.twin_daggers.range = 1.8;
+  classes.knight.passive = "Plate Training"; classes.knight.passiveDescription = "120 base health and 6% damage protection.";
+  classes.arcanist.passive = "Arcane Training"; classes.arcanist.passiveDescription = "85 base health and 8% increased damage with every weapon.";
+  classes.rogue.passive = "Quickstep"; classes.rogue.passiveDescription = "95 base health, 6% extra critical chance, and longer, cheaper dodges.";
+  Object.values(classes).forEach(cls => { cls.innate = { name: cls.passive, description: cls.passiveDescription }; cls.skill = cls.passive; cls.skillDescription = cls.passiveDescription; });
+  classes.knight.description = "A durable swordfighter with strong armor and extra health. Excels at staying close.";
+  classes.arcanist.description = "A fragile spellcaster with increased weapon damage. Begins with a Cinder Wand.";
+  classes.rogue.description = "A swift skirmisher with quick blades, extra critical chance, and efficient dodges.";
   const D = {
-    version: 1,
+    version: 1, maxParty: 3, maxHumans: 2,
     tileSize: 16,
     classes,
     weapons,
@@ -680,7 +709,7 @@
     upgrades,
     expeditions,
     arenaModifiers,
-    storyChoices,
+    storyChoices, weaponAbilities,
     upgradeCost: (id, rank) =>
       upgrades[id] ? upgrades[id].cost + upgrades[id].step * rank : Infinity,
   };

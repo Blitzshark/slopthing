@@ -12,9 +12,11 @@
     <script defer src="dungeon-view.js"></script>
     <script defer src="audio.js"></script>
     <script defer src="minigames.js"></script>
+    <script defer src="dialogue.js"></script>
     <script defer src="story.js"></script>
     <script defer src="controls.js"></script>
     <script defer src="companion.js"></script>
+    <script defer src="dungeon-panels.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -33,16 +35,11 @@
           ><button class="mode-card" data-mode="arena">
             <b>Boss arena</b><small>Three randomized guardians</small></button
           ><button class="mode-card" data-mode="minigames">
-            <b>Camp games</b><small>Quick challenges for one or two</small>
+            <b>Camp games</b><small>Quick challenges for up to three</small>
           </button>
         </nav>
         <div class="party-setup">
-          <button id="partner-toggle" class="coop-toggle">Add AI partner</button
-          ><button id="coop-toggle" class="coop-toggle">
-            Players: 1 · add player 2</button
-          ><span id="mode-description"
-            >A saved expedition through three depths.</span
-          >
+          <span id="mode-description">Choose your expedition.</span>
         </div>
         <div class="camp-layout">
           <section class="panel expedition">
@@ -52,16 +49,13 @@
             </div>
             <div id="classes" class="class-grid"></div>
             <p id="class-detail" class="muted"></p>
-            <div id="p2-setup" hidden>
-              <small>PLAYER 2</small>
-              <div id="p2-classes" class="class-grid compact"></div>
-            </div>
+            <div id="party-slots" class="party-slots"></div>
             <div class="actions">
               <button id="new-run" class="primary">
                 Enter the vault <span>↵</span></button
               ><button id="continue-run" hidden>Continue expedition</button>
             </div>
-            <div class="control-note">
+            <div id="p1-menu-controls" class="control-note">
               <kbd>WASD</kbd> Move & face · 8 directions<br />
               <kbd>F</kbd> Attack <kbd>Space</kbd> Dodge <kbd>Q</kbd> Skill
               <kbd>E</kbd> Interact <kbd>R</kbd> Potion
@@ -96,12 +90,13 @@
             <button class="text-button" data-open="settings">Settings</button
             ><button class="text-button" data-open="credits">Credits</button>
           </div>
-          <span>v9.1 · Offline</span>
+          <span>v9.2 · Offline</span>
         </footer>
       </div>
     </main>
     <div id="hud" hidden>
-      <section class="vitals panel">
+      <div id="party-status"></div>
+      <section id="p1-vitals" class="vitals panel" hidden>
         <div class="vital-title">
           <b id="hero-name"></b><span id="level"></span>
         </div>

@@ -12,7 +12,10 @@
       this.time = 0;
       this.particles = [];
       this.ghosts = [];
-      this.playerGhosts = [[], []];
+      this.playerGhosts = [[], [], []];
+      this.splitBlend = 0;
+      this.splitTarget = false;
+      this.splitViews = null;
       this.lastRoom = null;
       this.lastHp = 0;
       this.flash = 0;
@@ -20,9 +23,9 @@
       this.resize();
     }
     resize() {
-      const w = innerWidth,
-        h = innerHeight,
-        scale = w >= 1800 && h >= 1000 ? 3 : 2;
+      const w = this.viewportWidth ?? innerWidth,
+        h = this.viewportHeight ?? innerHeight,
+        scale = this.viewportScale ?? (w >= 1800 && h >= 1000 ? 3 : 2);
       if (this.w === w && this.h === h) return;
       this.w = w;
       this.h = h;
@@ -31,13 +34,34 @@
       this.canvas.height = Math.ceil(h / scale);
       this.c.imageSmoothingEnabled = false;
     }
+    frame(id) {
+      if (this.sprites[id]) return this.sprites[id];
+      const armor = {
+        armor_mail: "knight_m_idle_anim_f0",
+        armor_plate: "knight_m_idle_anim_f0",
+        armor_leather: "elf_m_idle_anim_f0",
+        armor_robe: "wizzard_m_idle_anim_f0",
+      };
+      if (armor[id]) {
+        const f = this.sprites[armor[id]];
+        return [f[0] + 2, f[1] + 13, 12, 12];
+      }
+      return this.sprites[
+        {
+          heart: "ui_heart_full",
+          coin: "coin_anim_f0",
+          fang: "weapon_knife",
+          feather: "weapon_arrow",
+        }[id]
+      ];
+    }
     sprite(
       id,
       x,
       y,
       { flip = false, alpha = 1, scale = 1, bottom = true, rotation = 0 } = {},
     ) {
-      let s = this.sprites[id];
+      let s = this.frame(id);
       if (!s) return false;
       const c = this.c,
         [sx, sy, w, h] = s;
@@ -128,6 +152,8 @@
       c.fill();
     }
     event(e, game) {
+      if (this.splitViews)
+        for (const view of this.splitViews) view.event(e, game);
       const color = e.color || this.color(game);
       if (
         [
@@ -160,7 +186,97 @@
         this.flash = 0.15;
       this.particles = this.particles.slice(-170);
     }
-    draw(game, dt, { menu = false, paused = false, aimX = 0, aimY = 0 } = {}) {
+    draw(game, dt, options = {}) {
+      this.resize();
+      const indices = (game?.players || [])
+        .map((p, i) => (p.controller === "human" ? i : -1))
+        .filter((i) => i >= 0);
+      if (!options.menu && indices.length === 2 && game?.room) {
+        const a = game.players[indices[0]],
+          b = game.players[indices[1]],
+          distance = Math.hypot(
+            ((a.x - b.x) * T) / this.canvas.width,
+            ((a.y - b.y) * T) / this.canvas.height,
+          );
+        if (distance > 0.82) this.splitTarget = true;
+        else if (distance < 0.57) this.splitTarget = false;
+      } else this.splitTarget = false;
+      if (!options.paused)
+        this.splitBlend +=
+          (Number(this.splitTarget) - this.splitBlend) *
+          (1 - Math.exp(-dt * 5));
+      this.drawWorld(game, dt, options);
+      if (this.splitBlend < 0.004 || indices.length !== 2 || !game?.room)
+        return;
+      if (!this.splitViews)
+        this.splitViews = [0, 1].map(
+          () => new View(document.createElement("canvas"), this.image),
+        );
+      const half = this.canvas.width / 2;
+      this.splitViews.forEach((v, i) => {
+        v.viewportWidth = this.w / 2;
+        v.viewportHeight = this.h;
+        v.viewportScale = this.scale;
+        v.reduced = this.reduced;
+        v.cameraBlend = {
+          x: this.camera.x + i * half,
+          y: this.camera.y,
+          amount: this.splitBlend,
+        };
+        v.drawWorld(game, dt, { ...options, focusIndex: indices[i] });
+        this.c.drawImage(
+          v.canvas,
+          Math.round(i * half),
+          0,
+          Math.ceil(half),
+          this.canvas.height,
+        );
+      });
+      this.c.save();
+      this.c.globalAlpha = this.splitBlend;
+      this.c.fillStyle = "#c9b68b";
+      this.c.fillRect(Math.round(half) - 1, 0, 2, this.canvas.height);
+      this.c.fillStyle = "#0b1822";
+      this.c.fillRect(half - 2, 0, 4, 15);
+      this.c.restore();
+    }
+    screenPositions(game) {
+      const entities = [
+        ...(game.players || []),
+        ...(game.enemies || []).filter((e) => e.hp > 0),
+      ];
+      if (this.splitBlend > 0.004 && this.splitViews) {
+        return this.splitViews.flatMap((v, i) =>
+          entities
+            .map((p) => ({
+              x: (p.x * T - v.camera.x) * v.scale + (i * this.w) / 2,
+              y: (p.y * T - v.camera.y) * v.scale,
+            }))
+            .filter(
+              (p) =>
+                p.x >= (i * this.w) / 2 &&
+                p.x < ((i + 1) * this.w) / 2 &&
+                p.y >= 0 &&
+                p.y < this.h,
+            ),
+        );
+      }
+      return entities.map((p) => ({
+        x: (p.x * T - this.camera.x) * this.scale,
+        y: (p.y * T - this.camera.y) * this.scale,
+      }));
+    }
+    drawWorld(
+      game,
+      dt,
+      {
+        menu = false,
+        paused = false,
+        aimX = 0,
+        aimY = 0,
+        focusIndex = null,
+      } = {},
+    ) {
       this.resize();
       this.frameDelta = paused ? 0 : dt;
       if (!paused) this.time += dt;
@@ -171,7 +287,13 @@
       c.fillRect(0, 0, cw, ch);
       if (!game) return;
       const room = game.room,
-        living = (game.players || [game.p]).filter((p) => p.hp > 0),
+        living = (game.players || [game.p]).filter((p, i) =>
+          focusIndex !== null
+            ? i === focusIndex
+            : p.hp > 0 &&
+              (!game.players?.some((a) => a.controller === "human") ||
+                p.controller === "human"),
+        ),
         p = living.length
           ? {
               x: living.reduce((v, p) => v + p.x, 0) / living.length,
@@ -179,7 +301,7 @@
             }
           : game.p;
       if (!room) return;
-      const tx =
+      let tx =
           room.w * T < cw
             ? (room.w * T - cw) / 2
             : clamp(p.x * T - cw / 2, 0, room.w * T - cw),
@@ -187,6 +309,14 @@
           room.h * T < ch
             ? (room.h * T - ch) / 2
             : clamp(p.y * T - ch / 2, 0, room.h * T - ch);
+      if (this.cameraBlend) {
+        tx =
+          this.cameraBlend.x +
+          (tx - this.cameraBlend.x) * this.cameraBlend.amount;
+        ty =
+          this.cameraBlend.y +
+          (ty - this.cameraBlend.y) * this.cameraBlend.amount;
+      }
       if (this.lastRoom !== room.id) {
         this.camera.x = tx;
         this.camera.y = ty;
@@ -353,6 +483,23 @@
           c.rotate(angle);
           c.fillRect(-6, -1, 9, 2);
           c.restore();
+        }
+      }
+      for (const p of game.pickups || []) {
+        const x = p.x * T,
+          y = p.y * T - Math.sin((p.progress || 0) * Math.PI) * 10,
+          s = 0.65 + (1 - (p.progress || 0)) * 0.35;
+        this.sprite(p.sprite, x, y, {
+          scale: s,
+          bottom: false,
+          rotation: p.kind === "item" ? (p.progress || 0) * Math.PI * 0.4 : 0,
+          alpha: 1 - (p.progress || 0) * 0.4,
+        });
+        const c = this.c;
+        c.fillStyle = "#f1d592";
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2 + this.time * 4;
+          c.fillRect(x + Math.cos(a) * 8, y + Math.sin(a) * 6, 1, 1);
         }
       }
       for (const e of game.effects || []) this.effect(e, game);
@@ -809,11 +956,43 @@
         return;
       }
       if (kind === "campfire") {
-        this.sprite("column_base", x, y, { scale: 0.8 });
-        c.fillStyle = "#d58e4c";
-        c.fillRect(x - 4, y - 9, 8, 8);
-        c.fillStyle = "#f4cc88";
-        c.fillRect(x - 2 + Math.sin(this.time * 8), y - 13, 4, 9);
+        this.shadow(x, y, 12);
+        c.fillStyle = "#302b28";
+        c.beginPath();
+        c.ellipse(x, y + 1, 14, 7, 0, 0, Math.PI * 2);
+        c.fill();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          c.fillStyle = i % 2 ? "#77756a" : "#9b9180";
+          c.fillRect(
+            Math.round(x + Math.cos(a) * 12) - 2,
+            Math.round(y + Math.sin(a) * 5) - 2,
+            5,
+            4,
+          );
+        }
+        c.strokeStyle = "#6c4433";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(x - 8, y + 2);
+        c.lineTo(x + 7, y - 2);
+        c.moveTo(x - 7, y - 3);
+        c.lineTo(x + 8, y + 3);
+        c.stroke();
+        for (let i = 0; i < 7; i++) {
+          const t = (this.time * (1.4 + i * 0.1) + i * 0.17) % 1,
+            xx = x + Math.sin(i * 8 + t * 4) * (5 - t * 3),
+            yy = y - 3 - t * 18;
+          c.globalAlpha = 0.95 - t * 0.3;
+          c.fillStyle = i % 3 ? "#e6a054" : "#f5d186";
+          c.fillRect(Math.round(xx) - 2, Math.round(yy), 4, 8 * (1 - t) + 2);
+        }
+        c.globalAlpha = 1;
+        const glow = c.createRadialGradient(x, y - 6, 2, x, y - 6, 35);
+        glow.addColorStop(0, "#e9a45730");
+        glow.addColorStop(1, "#00000000");
+        c.fillStyle = glow;
+        c.fillRect(x - 35, y - 41, 70, 70);
         return;
       }
       if (kind === "arenaWard") {
@@ -908,7 +1087,11 @@
         return;
       }
       this.shadow(x, y, kind === "merchant" ? 7 : 5);
-      if (!this.sprite(id, x, y, { scale: kind === "merchant" ? 1 : 0.9 })) {
+      if (
+        !this.sprite(id, x, y, {
+          scale: kind === "merchant" ? 1 : kind === "chest" ? 1.5 : 0.9,
+        })
+      ) {
         c.fillStyle = "#9b8565";
         c.fillRect(x - 5, y - 8, 10, 9);
       }
@@ -935,7 +1118,7 @@
           d.item.sprite ||
           root.DungeonData.weapons?.[d.item.baseId]?.sprite ||
           "flask_big_blue";
-      if (!this.sprites[id])
+      if (!this.frame(id))
         id = d.item?.kind === "armor" ? "flask_big_blue" : "flask_big_yellow";
       this.sprite(id, d.x * T, d.y * T + Math.sin(this.time * 3) * 1.5, {
         scale: 0.7,
@@ -983,7 +1166,96 @@
       c.strokeStyle = e.color || this.color(game);
       c.fillStyle = e.color || this.color(game);
       c.lineWidth = kind.includes("slash") ? 3 : 2;
-      if (kind === "heal") {
+      if (kind === "prism-orb") {
+        const a = e.angle || this.time * 4.5,
+          rr = 12,
+          cx = x,
+          cy = y - 12;
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(a);
+        const g = c.createRadialGradient(0, 0, 2, 0, 0, 28);
+        g.addColorStop(0, "#ffdb9944");
+        g.addColorStop(1, "#00000000");
+        c.fillStyle = g;
+        c.fillRect(-28, -28, 56, 56);
+        c.fillStyle = "#d7905966";
+        c.beginPath();
+        c.moveTo(0, -rr);
+        c.lineTo(rr * 0.8, 0);
+        c.lineTo(0, rr);
+        c.lineTo(-rr * 0.8, 0);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = "#ffe3ad";
+        c.lineWidth = 2;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(0, -rr);
+        c.lineTo(0, rr);
+        c.moveTo(-rr * 0.8, 0);
+        c.lineTo(rr * 0.8, 0);
+        c.stroke();
+        c.fillStyle = "#fff3cf";
+        c.fillRect(-2, -2, 4, 4);
+        c.restore();
+        for (let i = 0; i < 5; i++) {
+          const phase = this.time * 2 + (i / 5) * Math.PI * 2;
+          c.fillStyle = i % 2 ? "#f7d38d" : "#e5a86b";
+          c.fillRect(cx + Math.cos(phase) * 18, cy + Math.sin(phase) * 8, 2, 2);
+        }
+      } else if (kind === "poison-cloud") {
+        c.fillStyle = "#8db66e";
+        for (let i = 0; i < 15; i++) {
+          const a = i * 2.399 + this.time * 0.5,
+            rr = r * Math.sqrt(i / 15);
+          c.globalAlpha = 0.12;
+          c.beginPath();
+          c.arc(
+            x + Math.cos(a) * rr,
+            y + Math.sin(a) * rr * 0.5,
+            6 + Math.sin(this.time + i) * 2,
+            0,
+            Math.PI * 2,
+          );
+          c.fill();
+        }
+      } else if (kind === "levelup") {
+        const rr = 10 + progress * 28;
+        c.strokeStyle = "#f1d397";
+        c.lineWidth = 2;
+        c.globalAlpha = (1 - progress) * 0.9;
+        c.beginPath();
+        c.ellipse(x, y + 2, rr, rr * 0.35, 0, 0, Math.PI * 2);
+        c.stroke();
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2 + progress * 0.7,
+            spread = 8 + progress * 20,
+            xx = x + Math.cos(a) * spread,
+            yy = y - 8 - progress * 35 + Math.sin(a) * spread * 0.25;
+          c.fillStyle = i % 3 ? "#e7c180" : "#f9ecc5";
+          c.fillRect(
+            Math.round(xx),
+            Math.round(yy),
+            i % 4 === 0 ? 3 : 1,
+            i % 4 === 0 ? 5 : 2,
+          );
+        }
+        c.globalAlpha = Math.sin(Math.min(1, progress) * Math.PI);
+        c.strokeStyle = "#fff0b4";
+        c.lineWidth = 1;
+        const yy = y - 38 - progress * 12;
+        c.beginPath();
+        c.moveTo(x - 7, yy + 5);
+        c.lineTo(x - 7, yy - 2);
+        c.lineTo(x - 3, yy + 1);
+        c.lineTo(x, yy - 7);
+        c.lineTo(x + 3, yy + 1);
+        c.lineTo(x + 7, yy - 2);
+        c.lineTo(x + 7, yy + 5);
+        c.closePath();
+        c.stroke();
+      } else if (kind === "heal") {
         c.strokeStyle = "#7ed19b";
         c.fillStyle = "#99e9b0";
         const ring = 10 + Math.sin(progress * Math.PI) * 4;

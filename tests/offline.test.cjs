@@ -60,9 +60,11 @@ test("standalone build embeds the game, pixel atlas, styles and credits for offl
     "dungeon-view.js",
     "audio.js",
     "minigames.js",
+    "dialogue.js",
     "story.js",
     "controls.js",
     "companion.js",
+    "dungeon-panels.js",
     "app.js",
   ]);
   for (const file of scripts)

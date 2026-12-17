@@ -12,6 +12,7 @@
       knight: "knight_m",
       arcanist: "wizzard_m",
       mage: "wizzard_m",
+      necromancer: "necromancer",
       rogue: "elf_m",
     };
 
@@ -229,6 +230,10 @@
         title: (TITLES[id] || TITLES.awakening)[this.variant],
         lines: base.lines.map((line, i) => [line[0], lines[i]]),
       };
+      const campaigns = root.DungeonCampaigns || (typeof module !== "undefined" ? require("./campaigns.js") : null);
+      const authored = campaigns?.sceneFor(game.campaignId, id);
+      if (authored) this.chapter = { ...this.chapter, ...authored };
+      this.authoredCampaign = !!authored;
       this.time = 0;
       this.ready = false;
       this.finished = false;
@@ -246,12 +251,12 @@
         line = this.chapter.lines[idx];
       let text = line[1];
       if (
-        this.id === "archive" &&
+        !this.authoredCampaign && this.id === "archive" &&
         idx === 1 &&
         this.game.story?.choices.oath === "rescue"
       )
         text = Dialogue.branches.archiveRescue;
-      if (this.id === "ending" && idx === 2) {
+      if (!this.authoredCampaign && this.id === "ending" && idx === 2) {
         text =
           this.game.story?.choices.oath === "rescue"
             ? Dialogue.branches.endingRescue

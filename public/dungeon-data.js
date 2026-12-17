@@ -673,10 +673,10 @@
     if (enemy.style === "dash") enemy.attackPatterns = ["dash", "pounce"];
   });
   const weaponAbilities = {
-    iron_sword: { name: "Iron Charge", kind: "rush", cooldown: 11, duration: .7, windup: .22, damage: 85, range: 4.8, description: "Brace, then rush forward for 0.7 seconds. Your blade drives through enemies; walls stop movement." },
+    iron_sword: { name: "Iron Stampede", kind: "rush", cooldown: 11, duration: .65, windup: .55, damage: 95, range: 4.8, description: "Brace for a moment, then burst forward in a heavy charge that knocks whole crowds aside." },
     knight_blade: { name: "Dawn Circle", kind: "dawn", cooldown: 12, radius: 4.5, damage: 65, description: "A radiant circle strikes nearby foes and restores health for every enemy struck." },
     spear: { name: "Heartpiercer", kind: "impale", cooldown: 8, range: 7, damage: 95, description: "Drive a narrow, powerful thrust through every enemy ahead and push them back." },
-    greatsword: { name: "Gravequake", kind: "quake", cooldown: 13, radius: 5, damage: 80, description: "Smash the ground, stunning and throwing back surrounding enemies." },
+
     frost_blade: { name: "Winter's Embrace", kind: "frost_nova", cooldown: 10, radius: 5.3, damage: 46, description: "An icy nova freezes nearby foes and erases incoming enemy missiles." },
     twin_daggers: { name: "Knife Fan", kind: "knife_fan", cooldown: 7, range: 14, damage: 17, description: "Throw seven fast piercing knives in a close fan." },
     venom_fangs: { name: "Viper's Breath", kind: "venom_cloud", cooldown: 10, radius: 3.6, duration: 4, damage: 7, description: "Leave a lingering poison cloud that repeatedly harms and poisons enemies." },
@@ -696,6 +696,30 @@
   classes.knight.description = "A durable swordfighter with strong armor and extra health. Excels at staying close.";
   classes.arcanist.description = "A fragile spellcaster with increased weapon damage. Begins with a Cinder Wand.";
   classes.rogue.description = "A swift skirmisher with quick blades, extra critical chance, and efficient dodges.";
+  classes.necromancer = {
+    id: "necromancer", name: "Necromancer", title: "The grave answers", rarity: "mythical",
+    hp: 88, speed: 4.35, weapon: "skull_staff", sprite: "necromancer", color: "#85de9e",
+    passive: "Bloodbound Legion", passiveDescription: "Every weapon steals 3% life. Every fifth personal kill raises a weak undead that fades after 10 seconds without a target.",
+    description: "A mythical summoner in black and green with a skull mask. Homing skulls and a loyal undead army overwhelm the vault.",
+  };
+  weapons.skull_staff = { id: "skull_staff", name: "Skullcaller", sprite: "weapon_green_magic_staff", type: "ranged", damage: 10, cooldown: .6, range: 18, projectile: "skull", speed: 8, homing: true, color: "#8ceca6", description: "Slow, low damage skulls follow living targets. Its Q raises a varied army that remains until slain." };
+  weaponAbilities.skull_staff = { id: "skull_staff", weaponId: "skull_staff", name: "Army of the Undead", kind: "army_undead", cooldown: 24, count: 8, description: "Raise eight skeletons, ghouls and bone archers. They fight until killed, with distinct strikes and death bursts." };
+  weapons.skull_staff.ability = weaponAbilities.skull_staff; weapons.skull_staff.abilityId = "skull_staff";
+  Object.assign(weapons.greatsword, { name: "Broadsword", rarity: "rare", damage: 37, cooldown: .9, arc: 2.9, description: "A rare, slow broadsword with a wide, weighty cleave. Carries no weapon ability." });
+  delete weapons.greatsword.ability; delete weapons.greatsword.abilityId;
+  const raceAbilities = {
+    knight: { id: "defensive_rally", kind: "defensive_rally", name: "Defensive Rally", cooldown: 16, radius: 6, duration: 5, description: "Rally nearby allies with 8% extra protection and damage for five seconds." },
+    rogue: { id: "pickpocket", kind: "pickpocket", name: "Pickpocket", cooldown: 12, radius: 6, description: "Search nearby defeated enemies for extra coins and equipment. Shop purchases always cost 15% less." },
+    arcanist: { id: "arcane_ward", kind: "arcane_ward", name: "Arcane Ward", cooldown: 15, duration: 5, absorb: 30, description: "Restore 30 stamina and conjure a ward that absorbs 30 damage for five seconds." },
+    necromancer: { id: "soul_harvest", kind: "soul_harvest", name: "Soul Harvest", cooldown: 18, radius: 6, damage: 16, description: "Harvest nearby foes with a spectral pulse and restore a little health for each soul struck." },
+  };
+  classes.rogue.passiveDescription += " Shop prices are 15% lower.";
+  Object.values(classes).forEach(cls => { cls.raceAbility = raceAbilities[cls.id]; cls.innate = { name: cls.passive, description: cls.passiveDescription }; cls.skill = cls.passive; cls.skillDescription = cls.passiveDescription; });
+  const raids = {
+    ember_colossus: { id: "ember_colossus", name: "Ember Colossus", kind: "cinder_king", theme: "ashen", hp: 2200, scale: 1.9, patterns: ["fan", "meteors", "raid_lanes", "raid_fracture", "ring"], title: "Heart of the Broken Furnace" },
+    rot_titan: { id: "rot_titan", name: "The Rot Titan", kind: "bloom_matriarch", theme: "moss", hp: 2650, scale: 2.1, patterns: ["roots", "spores", "raid_fracture", "summon", "raid_lanes"], title: "The Garden Devours" },
+    prism_sovereign: { id: "prism_sovereign", name: "Prism Sovereign", kind: "archivist", theme: "crystal", hp: 2400, scale: 1.85, patterns: ["prismfan", "raid_lanes", "orbits", "raid_fracture", "blink"], title: "The Last Light Unbound" },
+  };
   const D = {
     version: 1, maxParty: 3, maxHumans: 2,
     tileSize: 16,
@@ -709,7 +733,7 @@
     upgrades,
     expeditions,
     arenaModifiers,
-    storyChoices, weaponAbilities,
+    storyChoices, weaponAbilities, raceAbilities, raids,
     upgradeCost: (id, rank) =>
       upgrades[id] ? upgrades[id].cost + upgrades[id].step * rank : Infinity,
   };

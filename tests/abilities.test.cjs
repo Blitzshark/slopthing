@@ -13,7 +13,9 @@ function enemy(g, x = 19, y = 15, options) { const e = g._spawn("guardian", x, y
 function step(g, seconds, inputs = {}) { for (let i = 0; i < Math.ceil(seconds * 60); i++) g.advance(1 / 60, inputs); }
 
 test("Q follows the equipped weapon for every class while innate bonuses and the cooldown remain", () => {
-  assert.equal(new Set(Object.values(D.weaponAbilities).map((ability) => ability.kind)).size, Object.keys(D.weapons).length);
+  for (const [id, ability] of Object.entries(D.weaponAbilities)) {
+    assert.ok(D.weapons[id]); assert.equal(ability.weaponId, id); assert.ok(ability.description);
+  }
   for (const classId of Object.keys(D.classes)) {
     const g = create(classId), stats = { ...g.stats };
     equip(g, "ember_wand");
@@ -25,7 +27,7 @@ test("Q follows the equipped weapon for every class while innate bonuses and the
     assert.equal(g.p.skillCooldown, cooldown); assert.equal(g.p.abilityCooldown, cooldown);
     assert.equal(g.stats.defense, stats.defense); assert.equal(g.stats.damage, stats.damage); assert.equal(g.stats.crit, stats.crit);
     if (classId === "knight") assert.equal(g.stats.defense, .06);
-    if (classId === "arcanist") assert.equal(g.stats.damage, 1.08);
+    if (classId === "arcanist") assert.ok(Math.abs(g.stats.damage - 1.14) < 1e-9);
     if (classId === "rogue") assert.equal(g.stats.crit, .11);
   }
 });
@@ -80,8 +82,9 @@ test("area and precision abilities heal, stun, clear missiles or hit only aligne
   frost._projectile(18, 15, 0, 1, "enemy", "ember", 10, 3); frost._projectile(28, 15, 0, 1, "enemy", "ember", 10, 3);
   frost._projectile(18, 15, 0, 1, "player", "arrow", 10, 3); frost._skill();
   assert.ok(chilled.slow > 0); assert.equal(frost.projectiles.length, 2);
-  const quake = create(), stunned = enemy(quake); stunned.stun = 0; equip(quake, "greatsword"); quake._skill();
-  assert.ok(stunned.hp < stunned.maxHp && stunned.stun >= 1);
+  const broadsword = create(), untouched = enemy(broadsword); untouched.stun = 0; equip(broadsword, "greatsword");
+  assert.equal(broadsword.ability(), null); assert.equal(broadsword._skill(), false);
+  assert.equal(broadsword.p.skillCooldown, 0); assert.equal(untouched.hp, untouched.maxHp); assert.equal(untouched.stun, 0);
   const thrust = create(), front = enemy(thrust, 22, 15), second = enemy(thrust, 23.5, 15), side = enemy(thrust, 21, 18), rear = enemy(thrust, 15, 15);
   equip(thrust, "spear"); thrust._skill();
   assert.ok(front.hp < front.maxHp && second.hp < second.maxHp); assert.equal(side.hp, side.maxHp); assert.equal(rear.hp, rear.maxHp);

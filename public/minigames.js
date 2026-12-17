@@ -5,6 +5,14 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const COLORS = ["#ffd18b", "#9edee1", "#b9a2ff", "#a4dc9b"];
+  let roundSerial = 0;
+  const seedNumber = (value) => {
+    if (typeof value === "number" && Number.isFinite(value)) return value >>> 0;
+    let seed = 2166136261;
+    for (const char of String(value)) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+    return seed >>> 0;
+  };
+  const MOVEMENT = "P1: WASD to move, Space to dodge. P2: arrow keys to move, right Shift to dodge. Your remapped controls, gamepad and touch controls also work.";
   const GAMES = [
     {
       id: "ember-dodge",
@@ -12,6 +20,14 @@
       duration: 45,
       description:
         "Survive 45 seconds of falling embers. Red rings warn before fire erupts. Dodge through bolts; one survivor keeps the team alive.",
+      goal: "Keep at least one adventurer alive for 45 seconds.",
+      controls: MOVEMENT,
+      instructions: ["Move out of red rings before they fill.", "Dashed lines show where a firebolt will travel. Dodge through it if cornered.", "The arena's vents and weather change each round. Watch for the event announcement."],
+      variants: [
+        { id: "cinder-wells", name: "Cinder Wells", description: "Embers rise from scattered vents as well as beneath the party." },
+        { id: "crosswind", name: "Crosswind", description: "Firebolts sweep in from the sides. Keep a clear path across the chamber." },
+        { id: "starfall", name: "Starfall", description: "Small clusters of falling embers follow the party, leaving wide gaps to escape." },
+      ],
     },
     {
       id: "crystal-relay",
@@ -19,6 +35,14 @@
       duration: 60,
       description:
         "Gather up to three crystals, then return to the campfire. Avoid the cave bats. Bank 18, 28 or 38 crystals with one, two or three adventurers in 60 seconds.",
+      goal: "Bank 18 crystals solo, 28 with two adventurers, or 38 with three, within 60 seconds.",
+      controls: MOVEMENT + " Crystals are collected and banked automatically by walking close.",
+      instructions: ["Collect up to three crystals, then return to the glowing camp circle.", "Dodge past bats. A hit spills your crystals; a fallen runner returns to camp.", "Find the camp's new location each round. Crystal blooms and calm winds can help."],
+      variants: [
+        { id: "scattered-cache", name: "Scattered Cache", description: "A central camp serves crystals scattered throughout the cave." },
+        { id: "eastward-trail", name: "Eastward Trail", description: "Camp is in the west. Crystal pockets stretch across the eastern cave." },
+        { id: "westward-trail", name: "Westward Trail", description: "Camp is in the east. Run the crystal pockets toward the western wall." },
+      ],
     },
     {
       id: "rune-echo",
@@ -26,6 +50,14 @@
       duration: 60,
       description:
         "Watch the glowing runes, then walk onto their stones and confirm in the same order. Complete three sequences in 60 seconds; anyone in the party can help.",
+      goal: "Repeat three rune sequences correctly before the 60-second timer ends.",
+      controls: MOVEMENT + " Stand on a rune and press attack or interact to confirm it. Only one confirmation counts at a time.",
+      instructions: ["Watch the order of the glowing symbols, then wait for YOUR TURN.", "Walk onto each matching stone and tap attack or interact in the same order.", "Runes change position between sequences. A mistake replays the same sequence."],
+      variants: [
+        { id: "shifting-row", name: "Shifting Row", description: "Four shuffled stones form a row. Their positions change after each success." },
+        { id: "crescent", name: "Crescent", description: "The outer stones bend toward the party. Follow symbols, not their positions." },
+        { id: "staggered", name: "Staggered", description: "The stones alternate near and far. Share the route with your party." },
+      ],
     },
   ];
 
@@ -42,7 +74,7 @@
       this.bounds = { left: 52, right: 668, top: 116, bottom: 368 };
     }
 
-    start(id = "ember-dodge", coop = true) {
+    start(id = "ember-dodge", coop = true, seed) {
       const aliases = {
         dodge: "ember-dodge",
         relay: "crystal-relay",
@@ -53,6 +85,20 @@
         this.games.find((g) => g.id === (aliases[id] || id)) || this.games[0];
       this.id = this.game.id;
       const options = coop && typeof coop === "object" && !Array.isArray(coop) ? coop : {};
+      const chosenSeed = seed ?? options.seed;
+      this.roundSeed = chosenSeed === undefined
+        ? (Math.floor(Math.random() * 4294967296) ^ Math.imul(++roundSerial, 0x9e3779b9)) >>> 0
+        : seedNumber(chosenSeed);
+      this.seed = this.roundSeed;
+      this.variantIndex = Math.floor(this.random() * this.game.variants.length);
+      this.variant = { ...this.game.variants[this.variantIndex] };
+      this.layout = {
+        floorOffset: Math.floor(this.random() * 8),
+        vents: Array.from({ length: 6 }, (_, i) => ({
+          x: 128 + (i % 3) * 230 + (this.random() - 0.5) * 48,
+          y: 164 + Math.floor(i / 3) * 128 + (this.random() - 0.5) * 24,
+        })),
+      };
       const supplied = Array.isArray(coop) ? coop : Array.isArray(options.party) ? options.party : Array.isArray(options.players) ? options.players : null;
       const requested = supplied ? supplied.length : typeof coop === "number" ? coop : options.count ?? options.playerCount ?? (options.humanCount !== undefined || options.aiCount !== undefined ? Number(options.humanCount || 1) + Number(options.aiCount || 0) : coop ? 2 : 1);
       const count = clamp(Math.floor(Number(requested) || 1), 1, 3);
@@ -72,7 +118,6 @@
       this.status = "active";
       this.result = null;
       this.finished = false;
-      this.seed = [17031, 89213, 47629][this.games.indexOf(this.game)];
       this.held = this.party.map(() => ({}));
       this.players = this.party.map((member, i) => ({
         id: i,
@@ -99,12 +144,14 @@
       this.texts = [];
       this.bonus = 0;
       this.flash = 0;
-      this.nextHazard = 2;
-      this.nextBolt = 3.4;
+      this.nextHazard = 1.8 + this.random() * 0.5;
+      this.nextBolt = 3 + this.random() * 0.8;
       this.banked = 0;
       this.goal = 18 + (count - 1) * 10;
       this.spills = 0;
-      this.camp = { x: 360, y: 342, radius: 31 };
+      this.camp = { x: this.id === "crystal-relay" ? [360, 168, 552][this.variantIndex] + (this.random() - 0.5) * 24 : 360, y: 342, radius: 31 };
+      if (this.id === "crystal-relay")
+        for (const p of this.players) p.x += this.camp.x - 360;
       this.crystals = [];
       this.bats = [];
       this.completed = 0;
@@ -122,6 +169,24 @@
         { x: 435, y: 218, color: "#b4a1ef", name: "DUSK", symbol: "III" },
         { x: 585, y: 218, color: "#a4d28d", name: "GROVE", symbol: "IV" },
       ];
+      this.activeEvent = null;
+      this.roundEvents = [];
+      const eventPool = this.id === "ember-dodge"
+        ? [
+          { id: "cooling-draft", name: "COOLING DRAFT", description: "The wind slows incoming firebolts.", duration: 5 },
+          { id: "vent-song", name: "THE VENTS AWAKEN", description: "Embers gather at the marked vents.", duration: 5 },
+        ]
+        : this.id === "crystal-relay"
+          ? [
+            { id: "crystal-bloom", name: "CRYSTAL BLOOM", description: "The cave restores its crystal caches.", duration: 5 },
+            { id: "quiet-wings", name: "QUIET WINGS", description: "The bats slow down for a few seconds.", duration: 6 },
+          ]
+          : [
+            { id: "kind-echo", name: "A KIND ECHO", description: "The next rune glows briefly during your turn.", duration: 3 },
+            { id: "bright-memory", name: "BRIGHT MEMORY", description: "The chamber rewards each completed echo.", duration: 5 },
+          ];
+      for (const at of this.id === "ember-dodge" ? [11, 27] : [16, 37])
+        this.roundEvents.push({ ...eventPool[Math.floor(this.random() * eventPool.length)], at: at + this.random() * 3, started: false });
       this.notice =
         this.id === "ember-dodge"
           ? "Stay clear of red rings. Dodge through the bolts."
@@ -149,7 +214,8 @@
     }
 
     crystalPoint() {
-      return { x: 84 + this.random() * 552, y: 129 + this.random() * 155 };
+      const side = this.variantIndex === 1 ? 1 : this.variantIndex === 2 ? -1 : 0;
+      return { x: side > 0 ? 236 + this.random() * 400 : side < 0 ? 84 + this.random() * 400 : 84 + this.random() * 552, y: 129 + this.random() * 155 };
     }
 
     addBat(i) {
@@ -158,11 +224,16 @@
         y: 150,
         phase: i * 2.4 + this.random(),
         speed: 0.65 + this.random() * 0.25,
+        centerX: 342 + this.random() * 36,
+        centerY: 199 + this.random() * 22,
+        radiusX: 208 + this.random() * 56,
+        radiusY: 48 + this.random() * 24,
         radius: 12,
       });
     }
 
     newSequence() {
+      this.arrangeRunes();
       this.sequence = [];
       const count = Math.min(6, 2 + this.round);
       for (let i = 0; i < count; i++) {
@@ -175,6 +246,39 @@
       this.phase = "watch";
       this.phaseTime = 0;
       this.notice = "WATCH THE RUNES";
+    }
+
+    arrangeRunes() {
+      const slots = [0, 1, 2, 3];
+      for (let i = slots.length - 1; i > 0; i--) {
+        const j = Math.floor(this.random() * (i + 1));
+        [slots[i], slots[j]] = [slots[j], slots[i]];
+      }
+      for (let i = 0; i < this.runes.length; i++) {
+        const slot = slots[i];
+        this.runes[i].x = 135 + slot * 150 + (this.random() - 0.5) * 16;
+        this.runes[i].y = (this.variantIndex === 1 ? [250, 214, 214, 250][slot] : this.variantIndex === 2 ? [214, 252, 214, 252][slot] : 228) + (this.random() - 0.5) * 8;
+      }
+    }
+
+    stepEvents() {
+      if (this.activeEvent && this.time >= this.activeEvent.until) this.activeEvent = null;
+      for (const event of this.roundEvents) {
+        if (event.started || this.time < event.at) continue;
+        if (event.id === "kind-echo" && this.phase !== "input") continue;
+        event.started = true;
+        this.activeEvent = { ...event, until: this.time + event.duration };
+        if (event.id === "crystal-bloom") {
+          for (const crystal of this.crystals) {
+            if (crystal.readyAt > this.time) Object.assign(crystal, this.crystalPoint());
+            crystal.readyAt = Math.min(crystal.readyAt, this.time);
+            crystal.respawnPending = false;
+          }
+        } else if (event.id === "kind-echo") {
+          this.runeFlash = this.sequence[this.sequenceIndex];
+          this.runeFlashUntil = this.time + 1.2;
+        } else if (event.id === "bright-memory") this.score += 20 * this.completed;
+      }
     }
 
     finish(won, title, text) {
@@ -191,6 +295,8 @@
         time: this.time,
         banked: this.banked,
         rounds: this.completed,
+        seed: this.roundSeed,
+        variant: this.variant.id,
       };
       this.onFinish(this.result);
     }
@@ -284,6 +390,7 @@
     tick(dt, controls, first) {
       const advanced = this.time + dt;
       this.time = advanced >= this.duration - 1e-8 ? this.duration : advanced;
+      this.stepEvents();
       this.flash = Math.max(0, this.flash - dt);
       for (let i = 0; i < this.players.length; i++) {
         const p = this.players[i],
@@ -359,24 +466,30 @@
         return;
       }
       if (this.time >= this.nextHazard) {
-        this.nextHazard = this.time + Math.max(0.65, 1.5 - this.time * 0.018);
+        this.nextHazard = this.time + Math.max(0.7, 1.5 - this.time * 0.018) * (0.9 + this.random() * 0.25);
         const count = 1 + Math.floor(this.time / 17);
+        const leader = alive[Math.floor(this.random() * alive.length)];
         for (let i = 0; i < count && this.hazards.length < 20; i++) {
           const target = alive[Math.floor(this.random() * alive.length)];
+          const fromVent = this.activeEvent?.id === "vent-song" || (this.variantIndex === 0 && this.random() < 0.45);
+          const vent = this.layout.vents[Math.floor(this.random() * this.layout.vents.length)];
+          const cluster = this.variantIndex === 2;
+          const x = fromVent ? vent.x : cluster ? leader.x + (i - (count - 1) / 2) * 68 : target.x + (this.random() - 0.5) * 115;
+          const y = fromVent ? vent.y : (cluster ? leader.y : target.y) + (this.random() - 0.5) * 90;
           this.hazards.push({
-            x: clamp(target.x + (this.random() - 0.5) * 115, 80, 640),
-            y: clamp(target.y + (this.random() - 0.5) * 90, 137, 340),
+            x: clamp(x, 80, 640),
+            y: clamp(y, 137, 340),
             age: 0,
             delay: 0.92,
             duration: 0.48,
-            radius: 25 + this.random() * 15,
+            radius: (cluster ? 24 : 25) + this.random() * (cluster ? 8 : 15),
           });
         }
       }
       if (this.time >= this.nextBolt) {
-        this.nextBolt = this.time + Math.max(1.6, 3 - this.time * 0.025);
+        this.nextBolt = this.time + Math.max(1.6, 3 - this.time * 0.025) * (0.9 + this.random() * 0.22);
         const target = alive[Math.floor(this.random() * alive.length)];
-        const edge = Math.floor(this.random() * 4);
+        const edge = Math.floor(this.random() * (this.variantIndex === 1 ? 2 : 4));
         const x = edge < 2 ? (edge ? 684 : 36) : 70 + this.random() * 580;
         const y =
           edge >= 2 ? (edge === 2 ? 98 : 390) : 132 + this.random() * 210;
@@ -417,8 +530,9 @@
       for (const b of this.bolts) {
         b.age += dt;
         if (b.age < b.delay) continue;
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
+        const wind = this.activeEvent?.id === "cooling-draft" ? 0.65 : 1;
+        b.x += b.vx * dt * wind;
+        b.y += b.vy * dt * wind;
         for (const p of alive)
           if (distance(p, b) < 14 && this.hurt(p)) b.life = 0;
       }
@@ -457,8 +571,10 @@
       );
       if (this.bats.length < desired) this.addBat(this.bats.length);
       for (const b of this.bats) {
-        b.x = 360 + Math.sin(this.time * b.speed + b.phase) * 264;
-        b.y = 207 + Math.sin(this.time * 1.25 + b.phase * 1.7) * 72;
+        if (b.travel === undefined) b.travel = 0;
+        b.travel += dt * (this.activeEvent?.id === "quiet-wings" ? 0.45 : 1);
+        b.x = (b.centerX ?? 360) + Math.sin(b.travel * b.speed + b.phase) * (b.radiusX ?? 264);
+        b.y = (b.centerY ?? 207) + Math.sin(b.travel * 1.25 + b.phase * 1.7) * (b.radiusY ?? 72);
       }
       for (const q of this.crystals)
         if (q.readyAt <= this.time && q.respawnPending) {
@@ -612,7 +728,7 @@
       for (let y = 100; y < 386; y += 32)
         for (let x = 40; x < 690; x += 32)
           v.sprite(
-            "floor_" + (1 + (((x / 8 + y / 4) | 0) % 8 === 0 ? 1 : 0)),
+            "floor_" + (1 + ((((x / 8 + y / 4) | 0) + this.layout.floorOffset) % 8 === 0 ? 1 : 0)),
             x,
             y,
             { bottom: false, scale: 2 },
@@ -652,6 +768,14 @@
       for (const x of [110, 610]) {
         v.sprite("skull", x, 370, { alpha: 0.45, scale: 1.2 });
         v.sprite("crate", x, 118, { alpha: 0.7, scale: 1.3 });
+      }
+      if (this.id === "ember-dodge") {
+        for (const vent of this.layout.vents) {
+          c.fillStyle = this.activeEvent?.id === "vent-song" ? "#884d3c" : "#443c3b";
+          c.fillRect(vent.x - 14, vent.y - 9, 28, 18);
+          c.fillStyle = "#191b23";
+          for (let i = -1; i <= 1; i++) c.fillRect(vent.x + i * 7 - 2, vent.y - 6, 3, 12);
+        }
       }
     }
 
@@ -873,7 +997,7 @@
       this.text(
         "MOVE ONTO A STONE · ATTACK OR INTERACT TO CONFIRM",
         360,
-        299,
+        319,
         "#a4a1b5",
         10,
         "center",
@@ -881,7 +1005,7 @@
       this.text(
         "Any adventurer may play the next rune.",
         360,
-        317,
+        334,
         "#777f91",
         10,
         "center",
@@ -978,6 +1102,13 @@
         13,
         "right",
       );
+      this.text(this.variant.name.toUpperCase(), 360, 77, "#a5a8b5", 8, "center");
+      if (this.activeEvent) {
+        c.fillStyle = "#0b111be8";
+        c.fillRect(116, 349, 488, 30);
+        this.text(this.activeEvent.name, 360, 358, "#f3d79b", 10, "center");
+        this.text(this.activeEvent.description, 360, 371, "#c6cfce", 9, "center");
+      }
       c.fillStyle = "#26313b";
       c.fillRect(32, 65, 656, 4);
       c.fillStyle = remaining <= 10 ? "#d88570" : "#d4b681";

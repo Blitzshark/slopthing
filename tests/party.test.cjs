@@ -15,13 +15,20 @@ function clear(g) {
   g.players.forEach((p, i) => Object.assign(p, { x: 10 + i * 7, y: 15, iframes: 0 }));
   return g;
 }
-function defeat(g) { for (const e of [...g.enemies]) if (e.hp > 0) g._hitEnemy(e, 100000); g.advance(1 / 60); }
+function defeat(g) {
+  for (let frame = 0; frame < 1800 && g.status === "active"; frame++) {
+    for (const e of [...g.enemies]) if (e.hp > 0) g._hitEnemy(e, 100000);
+    g.advance(1 / 60);
+    if (g.room.cleared || g.arena?.waiting) return;
+  }
+}
 
 test("party setup caps the group at three, requires a human leader and allows at most two humans", () => {
   const g = create([...three.map((p) => ({ ...p, controller: "human" })), { classId: "knight", controller: "ai" }]);
   assert.equal(g.players.length, 3); assert.equal(g.humanCount, 2);
   assert.deepEqual(g.players.map((p) => p.controller), ["human", "human", "ai"]);
-  assert.deepEqual(g.party, g.players.map((p) => ({ classId: p.classId, controller: p.controller })));
+  assert.deepEqual(g.party, g.players.map((p) => ({ classId: p.classId, controller: p.controller, raceId: p.raceId, powerId: p.powerId })));
+  assert.ok(g.party.every((member) => member.raceId === "human" && member.powerId === "none"));
   const bots = create(three.map((p) => ({ ...p, controller: "ai" })));
   assert.equal(bots.players[0].controller, "human"); assert.equal(bots.humanCount, 1);
   assert.equal(create([]).players.length, 1);
@@ -113,6 +120,8 @@ test("room locks and floor stairs move the whole three-member party onto valid s
   const g = create(); g._enter("hall");
   assert.ok(g.room.exits.every((exit) => exit.combatLocked));
   defeat(g);
+  const gateRoom = g.rooms.find((room) => room.exits.some((exit) => exit.to === "boss"));
+  g._enter(gateRoom.id); defeat(g);
   const gate = g.room.exits.find((exit) => exit.to === "boss");
   assert.ok(gate && gate.locked);
   g.seals = { puzzle: true, miniboss: true }; g._updateDoors(); g._transitionCooldown = 0;

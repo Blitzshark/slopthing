@@ -29,6 +29,27 @@ test("the standalone app waits for DOMContentLoaded before reading interface ele
   assert.equal(typeof listeners[0].callback, "function");
 });
 
+test("fresh and legacy settings start player two on the arrow cluster while preserving a newly chosen keypad scheme", () => {
+  const source = fs.readFileSync(path.join(pub, "app.js"), "utf8"), stop = new Error("settings captured");
+  function initialSettings(stored) {
+    let start, settings;
+    vm.runInNewContext(source, {
+      document: { addEventListener(event, callback) { if (event === "DOMContentLoaded") start = callback; } },
+      localStorage: { getItem() { return stored === undefined ? null : JSON.stringify(stored); } },
+      DungeonData: require("../public/dungeon-data.js"), DungeonCore: require("../public/dungeon-core.js"),
+      DungeonProgression: require("../public/progression.js"), DungeonCampaigns: require("../public/campaigns.js"),
+      DungeonControls: require("../public/controls.js"), innerWidth: 1000, innerHeight: 800,
+      DungeonAudio: class { set(value) { settings = value; throw stop; } },
+    });
+    assert.throws(start, (error) => error === stop);
+    return settings;
+  }
+  for (const stored of [undefined, {}, { settings: {} }, { settings: { p2Scheme: "keypad" } }, { settings: { p2Scheme: "invalid", controlsVersion: 2 } }])
+    assert.equal(initialSettings(stored).p2Scheme, "arrowcluster");
+  const current = initialSettings({ settings: { p2Scheme: "keypad", controlsVersion: 2, sound: false, keys: { attack: "KeyG" } } });
+  assert.equal(current.p2Scheme, "keypad"); assert.equal(current.sound, false); assert.equal(current.keys.attack, "KeyG");
+});
+
 test("standalone build embeds the game, pixel atlas, styles and credits for offline play", () => {
   const html = build();
   assert.equal(html, fs.readFileSync(path.join(root, "PLAY.html"), "utf8"));
@@ -55,6 +76,9 @@ test("standalone build embeds the game, pixel atlas, styles and credits for offl
     );
   assert.deepEqual(scripts, [
     "dungeon-data.js",
+    "gear.js",
+    "progression.js",
+    "campaigns.js",
     "dungeon-core.js",
     "sprites.js",
     "dungeon-view.js",

@@ -148,6 +148,8 @@ test("the AI evades a warning zone but remains vulnerable to ordinary damage", (
   run(g, ai, 1);
   assert.equal(bot.hp, hp);
   assert.ok(ai.evades > 0);
+  for (let frame = 0; frame < 600 && (bot.wardTime > 0 || bot.rallyTime > 0); frame++) g.advance(1 / 60);
+  assert.ok(!(bot.wardTime > 0 || bot.rallyTime > 0));
   bot.iframes = 0;
   g._hurt(20, undefined, undefined, 1);
   assert.equal(bot.hp, hp - 20);
@@ -253,7 +255,7 @@ test("boss phase changes produce visual effects without text notices", () => {
   );
 });
 
-test("themed boss terrain attacks can be suppressed by rechargeable wards and preserve their save state", () => {
+test("themed bosses create terrain attacks and crystal wards recharge and preserve their save state", () => {
   const expected = ["lavaVent", "sporeBed", "prismNode"];
   for (let index = 0; index < 3; index++) {
     const g = new C.Game(C.profile(), "knight", 41);
@@ -263,7 +265,7 @@ test("themed boss terrain attacks can be suppressed by rechargeable wards and pr
     const room = g.room,
       ward = room.fixtures.find((f) => f.kind === "arenaWard"),
       boss = g.enemies.find((e) => e.boss);
-    assert.ok(ward && boss);
+    assert.ok(boss);
     assert.ok(room.terrain.every((t) => t.kind === expected[index]));
     boss.cooldown = boss.stun = 1000;
     room.advantageTimer = 0.001;
@@ -272,6 +274,8 @@ test("themed boss terrain attacks can be suppressed by rechargeable wards and pr
       g.hazards.some((h) => h.terrainSource) ||
         g.projectiles.some((p) => p.terrainSource),
     );
+    if (index < 2) { assert.equal(ward, undefined); continue; }
+    assert.ok(ward);
     Object.assign(g.p, { x: ward.x, y: ward.y });
     assert.equal(g.interact(), true);
     assert.equal(room.advantageCooldown, 8);

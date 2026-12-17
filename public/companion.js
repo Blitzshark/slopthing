@@ -3,6 +3,9 @@
   const D =
     root.DungeonData ||
     (typeof require === "function" ? require("./dungeon-data.js") : {});
+  const Gear =
+    root.DungeonGear ||
+    (typeof require === "function" ? require("./gear.js") : null);
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const finite = (n, fallback = 0) =>
     Number.isFinite(Number(n)) ? Number(n) : fallback;
@@ -51,6 +54,7 @@
       this.nextDecision = 0;
       this.nextPotion = 0;
       this.nextGear = 0;
+      this.lastGearFingerprint = null;
       this.nextBuy = 0;
       this.nextInteract = 0;
       this.targetId = null;
@@ -81,6 +85,7 @@
         attack: false,
         dodge: false,
         skill: false,
+        race: false,
       };
     }
 
@@ -167,6 +172,9 @@
         this.nextDecision = 0;
         this.input = this.idle();
       }
+      // Loot may arrive between tactical decisions. Check every simulation step
+      // so the first break between attack/dodge animations can apply upgrades.
+      this.autoEquip(p);
       if (this.time + 1e-9 < this.nextDecision) return { ...this.input };
       this.nextDecision = this.time + 0.12 + this.random() * 0.1;
       this.decisions++;
@@ -446,69 +454,42 @@
     }
 
     itemScore(item, p) {
-      if (!item) return 0;
-      const source =
-        item.kind === "weapon"
-          ? D.weapons
-          : item.kind === "armor"
-            ? D.armor
-            : D.charms;
-      const b = source && source[item.baseId];
-      if (!b) return finite(item.power);
-      const mult = finite(item.multiplier, 1);
-      if (item.kind === "weapon") {
-        let score = (b.damage * mult) / Math.max(0.15, b.cooldown);
-        score *=
-          1 +
-          (b.effect ? 0.08 : 0) +
-          Math.min(2, (b.shots || 1) - 1) * 0.3 +
-          (b.splash ? 0.12 : 0) +
-          (b.crit || 0) * 0.65;
-        score *= 1 + Math.min(0.1, (b.range || 2) * 0.012);
-        if (p.classId === "arcanist" && b.type === "ranged") score *= 1.22;
-        if (p.classId === "knight" && b.type !== "ranged" && b.range >= 2.2)
-          score *= 1.18;
-        if (p.classId === "rogue" && b.type !== "ranged" && b.cooldown < 0.36)
-          score *= 1.2;
-        return score;
+      return Gear ? Gear.score(item, p, D) : 0;
+    }
+
+    gearFingerprint(p) {
+      return JSON.stringify([
+        p.classId,
+        p.equipped,
+        (p.inventory || []).map((item) => item && [item.id, item.kind, item.baseId,
+          item.rarity, item.level, item.multiplier, item.passive, item.passives]),
+      ]);
+    }
+
+    autoEquip(p) {
+      if (!Gear || !p || p.hp <= 0 || this.game.status !== "active") return false;
+      const fingerprint = this.gearFingerprint(p);
+      if (fingerprint === this.lastGearFingerprint && this.time < this.nextGear) return false;
+      if ([p.attackTime, p.dodgeTime, p.chargeTime, p.chargeDash].some((timer) => finite(timer) > 0)) return false;
+      let changed = false;
+      if (typeof this.game.equipBest === "function") {
+        changed = !!this.action("equipBest");
+      } else {
+        const best = Gear.bestEquipment(p.inventory, p, D);
+        for (const kind of ["weapon", "armor", "charm"])
+          if (best[kind] && best[kind].id !== p.equipped?.[kind])
+            changed = !!this.action("equip", best[kind].id) || changed;
       }
-      const defensive =
-        p.hp / Math.max(1, p.maxHp) < 0.5 || this.caution > 0.55 ? 1.3 : 1;
-      return (
-        mult *
-        (((b.hp || 0) * 0.9 + (b.defense || 0) * 155) * defensive +
-          (b.damage || 0) * 115 +
-          (b.crit || 0) * 85 +
-          (b.speed || 0) * 13 +
-          (b.stamina || 0) * 0.22 +
-          (b.gold || 0) * 12)
-      );
+      this.lastGearFingerprint = this.gearFingerprint(p);
+      this.nextGear = this.time + 1;
+      return changed;
     }
 
     manageGear(p, safe, leader) {
+      // Combat danger only gates shopping. Inventory upgrades are useful in a
+      // fight and are applied as soon as the current animation has finished.
+      this.autoEquip(p);
       if (!safe) return;
-      if (this.time >= this.nextGear) {
-        this.nextGear = this.time + 2.4;
-        for (const kind of ["weapon", "armor", "charm"]) {
-          const current = (p.inventory || []).find(
-            (i) => p.equipped && p.equipped[kind] === i.id,
-          );
-          let best = current,
-            score = this.itemScore(current, p);
-          for (const item of (p.inventory || []).slice(0, 36))
-            if (item.kind === kind) {
-              const rank = this.itemScore(item, p);
-              if (rank > score) {
-                best = item;
-                score = rank;
-              }
-            }
-          if (
-            best && best !== current &&
-            score > this.itemScore(current, p) * (kind === "weapon" ? 1.1 : 1.001) + 0.01
-          ) this.action("equip", best.id);
-        }
-      }
       const r = this.game.room;
       if (
         r.type !== "merchant" ||
@@ -520,7 +501,9 @@
       if (!merchant || distance(p, merchant) > 4) return;
       this.nextBuy = this.time + 4;
       for (const offer of (r.offers || []).slice(0, 12)) {
-        if (offer.sold || offer.price > p.coins) continue;
+        const price = typeof this.game.offerPrice === "function"
+          ? this.game.offerPrice(offer, this.index) : offer.price;
+        if (offer.sold || price > p.coins) continue;
         if (offer.kind === "potion" && p.potions < Math.min(2, p.maxPotions)) {
           if (this.action("buy", offer.id)) {
             this.say("I've restocked our healing supplies.");
@@ -530,7 +513,7 @@
         if (
           offer.item &&
           p.inventory.length < 36 &&
-          p.coins - offer.price >= 20
+          p.coins - price >= 20
         ) {
           const current = p.inventory.find(
             (i) => p.equipped[offer.item.kind] === i.id,
@@ -545,6 +528,32 @@
           }
         }
       }
+    }
+
+    raceInput(p, risk, enemies) {
+      const g = this.game;
+      const ability = typeof g.raceAbility === "function" ? g.raceAbility(this.index)
+        : D.raceAbilities && D.raceAbilities[p.classId];
+      if (!ability || finite(p.raceCooldown) > 0
+        || [p.attackTime, p.dodgeTime, p.chargeTime, p.chargeDash].some((timer) => finite(timer) > 0)) return false;
+      const radius = finite(ability.radius, 6);
+      const near = enemies.filter((enemy) => distance(enemy, p) < radius);
+      if (ability.kind === "defensive_rally") {
+        return (risk >= 1 || near.length > 0)
+          && (g.players || []).some((ally) => ally.hp > 0 && ally.hp < ally.maxHp * 0.75 && distance(ally, p) < radius);
+      }
+      if (ability.kind === "pickpocket") {
+        return risk < 1 && enemies.every((enemy) => distance(enemy, p) >= radius)
+          && (g.enemies || []).some((enemy) => enemy.dead && !enemy.pickpocketed && distance(enemy, p) < radius);
+      }
+      if (ability.kind === "arcane_ward") {
+        return risk >= 1.5 || near.filter((enemy) => distance(enemy, p) < 4.5).length >= 2
+          || (near.length > 0 && p.hp < p.maxHp * 0.6);
+      }
+      if (ability.kind === "soul_harvest") {
+        return near.length >= 2 || (near.length > 0 && p.hp < p.maxHp * 0.7);
+      }
+      return false;
     }
 
     selectTarget(p, leader) {
@@ -768,6 +777,7 @@
       }
       const enemies = (g.enemies || []).filter((e) => e.hp > 0);
       const close = enemies.filter((e) => distance(e, p) < 4.5);
+      input.race = this.raceInput(p, risk, enemies);
       this.manageGear(p, risk < 1 && close.length === 0, leader);
       const weapon =
         typeof g.weapon === "function"

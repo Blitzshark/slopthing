@@ -9,10 +9,13 @@
       this.image = image;
       this.sprites = root.EmberArt.sprites;
       this.camera = { x: 0, y: 0 };
+      this.cameraZoom = 1;
+      this.tintCache = new Map();
       this.time = 0;
       this.particles = [];
       this.ghosts = [];
       this.playerGhosts = [[], [], []];
+      this.weaponPoses = [];
       this.splitBlend = 0;
       this.splitTarget = false;
       this.splitViews = null;
@@ -36,6 +39,23 @@
     }
     frame(id) {
       if (this.sprites[id]) return this.sprites[id];
+      const weapon = {
+        sword: "weapon_knight_sword",
+        longsword: "weapon_lavish_sword",
+        spear: "weapon_spear",
+        greatsword: "weapon_anime_sword",
+        ice_sword: "weapon_duel_sword",
+        dagger: "weapon_knife",
+        poison_dagger: "weapon_machete",
+        fire_staff: "weapon_red_magic_staff",
+        ice_staff: "weapon_green_magic_staff",
+        lightning_staff: "weapon_green_magic_staff",
+        bow: "weapon_bow",
+        scepter: "weapon_red_magic_staff",
+        skull_staff: "weapon_green_magic_staff",
+        scythe: "weapon_saw_sword",
+      }[id];
+      if (weapon) return this.sprites[weapon];
       const armor = {
         armor_mail: "knight_m_idle_anim_f0",
         armor_plate: "knight_m_idle_anim_f0",
@@ -59,7 +79,7 @@
       id,
       x,
       y,
-      { flip = false, alpha = 1, scale = 1, bottom = true, rotation = 0 } = {},
+      { flip = false, alpha = 1, scale = 1, bottom = true, rotation = 0, tint = null } = {},
     ) {
       let s = this.frame(id);
       if (!s) return false;
@@ -70,10 +90,27 @@
       c.translate(Math.round(x), Math.round(y));
       if (rotation) c.rotate(rotation);
       if (flip) c.scale(-1, 1);
+      let source = this.image, sourceX = sx, sourceY = sy;
+      if (tint && typeof document !== "undefined") {
+        const key = s.join(":") + tint;
+        let layer = this.tintCache.get(key);
+        if (!layer) {
+          layer = document.createElement("canvas");
+          layer.width = w; layer.height = h;
+          const ink = layer.getContext("2d");
+          ink.drawImage(this.image, sx, sy, w, h, 0, 0, w, h);
+          ink.globalCompositeOperation = "source-atop";
+          ink.fillStyle = tint;
+          ink.fillRect(0, 0, w, h);
+          if (this.tintCache.size >= 96) this.tintCache.delete(this.tintCache.keys().next().value);
+          this.tintCache.set(key, layer);
+        }
+        source = layer; sourceX = 0; sourceY = 0;
+      }
       c.drawImage(
-        this.image,
-        sx,
-        sy,
+        source,
+        sourceX,
+        sourceY,
         w,
         h,
         Math.round((-w * scale) / 2),
@@ -108,12 +145,15 @@
           mage: "wizzard_m",
           arcanist: "wizzard_m",
           rogue: "elf_m",
+          necromancer: "necromancer",
         }[(game.players?.[index] || game.p).classId] || "knight_m"
       );
     }
     enemyArt(e) {
       const k = (e.kind || "").toLowerCase();
       if (e.boss) {
+        if (/frost|glacial|ice|winter/.test(k)) return "big_zombie";
+        if (/void|abyss|shadow/.test(k)) return "necromancer";
         if (/briar|moss|ogre|root|bloom/.test(k)) return "big_zombie";
         if (/prism|archiv|crystal/.test(k)) return "necromancer";
         return "big_demon";
@@ -219,7 +259,7 @@
         v.viewportScale = this.scale;
         v.reduced = this.reduced;
         v.cameraBlend = {
-          x: this.camera.x + i * half,
+          x: this.camera.x + i * half / this.cameraZoom,
           y: this.camera.y,
           amount: this.splitBlend,
         };
@@ -249,8 +289,8 @@
         return this.splitViews.flatMap((v, i) =>
           entities
             .map((p) => ({
-              x: (p.x * T - v.camera.x) * v.scale + (i * this.w) / 2,
-              y: (p.y * T - v.camera.y) * v.scale,
+              x: (p.x * T - v.camera.x) * v.scale * v.cameraZoom + (i * this.w) / 2,
+              y: (p.y * T - v.camera.y) * v.scale * v.cameraZoom,
             }))
             .filter(
               (p) =>
@@ -262,9 +302,25 @@
         );
       }
       return entities.map((p) => ({
-        x: (p.x * T - this.camera.x) * this.scale,
-        y: (p.y * T - this.camera.y) * this.scale,
+        x: (p.x * T - this.camera.x) * this.scale * this.cameraZoom,
+        y: (p.y * T - this.camera.y) * this.scale * this.cameraZoom,
       }));
+    }
+    cinematicState(game) {
+      const scene = game.cinematic;
+      if (!scene || this.reduced) return null;
+      const duration = scene.maxTtl || scene.duration || 3,
+        remaining = scene.ttl ?? Math.max(0, duration - (scene.time || scene.t || 0)),
+        progress = clamp(1 - remaining / duration, 0, 1),
+        amount = Math.min(1, progress * 5, remaining * 2.5),
+        boss = game.enemies?.find((e) => e.boss && e.hp > 0);
+      if (remaining <= 0) return null;
+      return {
+        ...scene, progress, amount,
+        x: scene.targetX ?? scene.x ?? boss?.x ?? game.p.x,
+        y: scene.targetY ?? scene.y ?? boss?.y ?? game.p.y,
+        zoom: clamp(scene.zoom || 1.12, 1, 1.22),
+      };
     }
     drawWorld(
       game,
@@ -301,14 +357,24 @@
             }
           : game.p;
       if (!room) return;
+      const cinematic = menu ? null : this.cinematicState(game),
+        cameraDt = paused ? 0 : dt,
+        wantedZoom = cinematic ? 1 + (cinematic.zoom - 1) * cinematic.amount : 1;
+      this.cameraZoom += (wantedZoom - this.cameraZoom) * (1 - Math.exp(-cameraDt * 6));
+      const worldWidth = cw / this.cameraZoom,
+        worldHeight = ch / this.cameraZoom,
+        focus = cinematic ? {
+          x: p.x + (cinematic.x - p.x) * cinematic.amount * 0.72,
+          y: p.y + (cinematic.y - p.y) * cinematic.amount * 0.72,
+        } : p;
       let tx =
-          room.w * T < cw
-            ? (room.w * T - cw) / 2
-            : clamp(p.x * T - cw / 2, 0, room.w * T - cw),
+          room.w * T < worldWidth
+            ? (room.w * T - worldWidth) / 2
+            : clamp(focus.x * T - worldWidth / 2, 0, room.w * T - worldWidth),
         ty =
-          room.h * T < ch
-            ? (room.h * T - ch) / 2
-            : clamp(p.y * T - ch / 2, 0, room.h * T - ch);
+          room.h * T < worldHeight
+            ? (room.h * T - worldHeight) / 2
+            : clamp(focus.y * T - worldHeight / 2, 0, room.h * T - worldHeight);
       if (this.cameraBlend) {
         tx =
           this.cameraBlend.x +
@@ -322,18 +388,19 @@
         this.camera.y = ty;
         this.lastRoom = room.id;
       } else {
-        const f = 1 - Math.exp(-dt * 12);
+        const f = 1 - Math.exp(-cameraDt * (cinematic ? 5 : 12));
         this.camera.x += (tx - this.camera.x) * f;
         this.camera.y += (ty - this.camera.y) * f;
       }
       const ox = Math.round(this.camera.x),
         oy = Math.round(this.camera.y);
       c.save();
+      c.scale(this.cameraZoom, this.cameraZoom);
       c.translate(-ox, -oy);
       const x0 = Math.max(0, Math.floor(ox / T) - 1),
         y0 = Math.max(0, Math.floor(oy / T) - 2),
-        x1 = Math.min(room.w, Math.ceil((ox + cw) / T) + 1),
-        y1 = Math.min(room.h, Math.ceil((oy + ch) / T) + 2);
+        x1 = Math.min(room.w, Math.ceil((ox + worldWidth) / T) + 1),
+        y1 = Math.min(room.h, Math.ceil((oy + worldHeight) / T) + 2);
       for (let y = y0; y < y1; y++)
         for (let x = x0; x < x1; x++) {
           const tile = room.tiles[y]?.[x];
@@ -350,6 +417,15 @@
             if (!front) {
               c.fillStyle = "#0a101744";
               c.fillRect(x * T, y * T, T, T);
+            }
+            if (game.floorIndex) {
+              c.fillStyle = game.floorIndex === 1 ? "#315b3c24" : "#655c8a22";
+              c.fillRect(x * T, y * T, T, T);
+            }
+            if ((x * 13 + y * 7) % 11 === 0) {
+              c.fillStyle = game.floorIndex === 1 ? "#73825266" : game.floorIndex === 2 ? "#a5b9c54d" : "#bf95633d";
+              c.fillRect(x * T + 3, y * T + 7, 3, 1);
+              c.fillRect(x * T + 5, y * T + 8, 1, 3);
             }
             if (room.tiles[y - 1]?.[x] === 0) {
               c.fillStyle = "#070b0e99";
@@ -400,6 +476,7 @@
       }
       this.environment(room, game);
       this.terrain(room, game);
+      this.fractures(room, game);
       for (const h of game.hazards || []) this.hazard(h, game);
       this.puzzle(room, game);
       const actors = [];
@@ -409,6 +486,10 @@
         actors.push({ y: d.y, draw: () => this.drop(d, game) });
       for (const e of game.enemies || [])
         if (e.hp > 0) actors.push({ y: e.y, draw: () => this.enemy(e, game) });
+      for (const e of (game.deaths || []).slice(-8))
+        actors.push({ y: e.y, draw: () => this.death(e, game) });
+      for (const e of (game.summons || []).slice(-60))
+        if (e.hp === undefined || e.hp > 0 || e.deathTime > 0) actors.push({ y: e.y, draw: () => this.summon(e, game) });
       (game.players || [game.p]).forEach((p, i) =>
         actors.push({
           y: p.y,
@@ -430,7 +511,9 @@
           vy = b.vy || 0,
           angle = Math.atan2(vy, vx),
           kind = (b.kind || "").toLowerCase(),
-          color = /poison|thorn|spore/.test(kind)
+          owner = game.players?.[b.ownerIndex ?? b.playerIndex ?? 0],
+          bloody = b.owner === "player" && owner?.classId === "necromancer",
+          color = bloody ? "#b34252" : /poison|thorn|spore/.test(kind)
             ? "#a8cd80"
             : /frost|ice/.test(kind)
               ? "#a4d9dc"
@@ -441,8 +524,23 @@
                   : b.owner === "player"
                     ? "#e4ca8b"
                     : "#d58176";
+        if (/skull/.test(kind)) {
+          c.save();
+          c.strokeStyle = bloody ? "#8d304a88" : "#73b58e88";
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(x - Math.cos(angle) * 14, y - Math.sin(angle) * 14);
+          c.quadraticCurveTo(x - Math.cos(angle - .5) * 7, y - Math.sin(angle - .5) * 7, x, y);
+          c.stroke();
+          this.sprite("skull", x, y, { bottom: false, scale: .7, rotation: Math.sin(this.time * 8) * .1 });
+          c.fillStyle = "#81d99a";
+          c.fillRect(Math.round(x) - 3, Math.round(y) - 2, 2, 1);
+          c.fillRect(Math.round(x) + 1, Math.round(y) - 2, 2, 1);
+          c.restore();
+          continue;
+        }
         if (kind === "knife" || kind === "arrow") {
-          c.strokeStyle = "#9cbca444";
+          c.strokeStyle = bloody ? "#a73d5088" : "#9cbca444";
           c.lineWidth = 1;
           c.beginPath();
           c.moveTo(x - Math.cos(angle) * 12, y - Math.sin(angle) * 12);
@@ -564,6 +662,24 @@
         c.fillStyle = "#b65a5225";
         c.fillRect(0, 0, cw, ch);
       }
+      if (cinematic) this.cinematicOverlay(cinematic, cw, ch);
+    }
+    cinematicOverlay(scene, w, h) {
+      const c = this.c, amount = scene.amount,
+        bar = Math.round(Math.min(18, h * 0.055) * amount);
+      c.save();
+      c.fillStyle = "#070b10";
+      c.fillRect(0, 0, w, bar);
+      c.fillRect(0, h - bar, w, bar);
+      const title = scene.title || scene.name;
+      if (title && amount > 0.2) {
+        c.globalAlpha = amount * 0.9;
+        c.font = "8px monospace";
+        c.textAlign = "center";
+        c.fillStyle = "#e5d7b7";
+        c.fillText(title, w / 2, h - Math.max(5, bar / 2 - 3));
+      }
+      c.restore();
     }
     environment(room, game) {
       const c = this.c,
@@ -590,6 +706,9 @@
           c.fillRect(xx - 2, yy - 2, 4, 4);
         }
       }
+      const raid = game.enemies?.find((e) => e.raid && e.hp > 0) || game.deaths?.find((e) => e.raid),
+        raidId = raid?.raidId || room.raidId;
+      if (raidId) this.raidEnvironment(room, game, raidId);
       if (
         room.type === "entrance" ||
         room.type === "merchant" ||
@@ -657,6 +776,48 @@
             c.fillStyle = "#d8e8ef";
             c.fillRect(xx, yy - 12, 1, 7);
           }
+      }
+      c.restore();
+    }
+    raidEnvironment(room, game, id) {
+      const c = this.c, w = room.w * T, h = room.h * T,
+        moss = /rot|bloom/.test(id), crystal = /prism|archiv/.test(id),
+        accent = moss ? "#7b9a68" : crystal ? "#aaa5d6" : "#d08a55";
+      c.save(); c.globalAlpha = .5; c.strokeStyle = accent;
+      // Side structures frame the arena without obscuring its playable floor.
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? 38 : w - 38;
+        for (let i = 0; i < 4; i++) {
+          const y = 65 + i * (h - 130) / 3;
+          if (moss) {
+            c.lineWidth = 3; c.strokeStyle = "#4e6846";
+            c.beginPath(); c.moveTo(x, y + 20); c.lineTo(x + side * 12, y - 5);
+            c.lineTo(x - side * 4, y - 31); c.moveTo(x + side * 10, y - 3);
+            c.lineTo(x - side * 18, y - 16); c.stroke();
+            c.fillStyle = "#8eaa70"; c.fillRect(x - side * 19 - 3, y - 17, 7, 3);
+            this.sprite("skull", x + side * 4, y + 8, { scale: .65, alpha: .6 });
+          } else if (crystal) {
+            c.fillStyle = "#566785";
+            c.beginPath(); c.moveTo(x, y - 28); c.lineTo(x + 9, y - 5);
+            c.lineTo(x + 2, y + 12); c.lineTo(x - 9, y - 3); c.closePath(); c.fill();
+            c.strokeStyle = "#a9bed7"; c.lineWidth = 1; c.stroke();
+            c.beginPath(); c.moveTo(x, y - 25); c.lineTo(x + 1, y + 7); c.stroke();
+          } else {
+            this.sprite("column", x, y + 8, { scale: 1.6, alpha: .8 });
+            c.fillStyle = "#bb7549";
+            c.fillRect(x - 6, y - 31, 12, 2); c.fillRect(x - 3, y - 29, 6, 4);
+            c.strokeStyle = "#b5764c"; c.lineWidth = 1;
+            c.beginPath(); c.moveTo(x - 7, y + 12); c.lineTo(x - 16, y + 21);
+            c.lineTo(x - 9, y + 29); c.stroke();
+          }
+        }
+      }
+      c.globalAlpha = .24; c.strokeStyle = accent; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(w / 2, h / 2, w * .3, h * .32, 0, 0, Math.PI * 2); c.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6, x = w / 2 + Math.cos(a) * w * .3,
+          y = h / 2 + Math.sin(a) * h * .32;
+        c.fillStyle = accent; c.fillRect(x - 2, y - 2, 4, 4);
       }
       c.restore();
     }
@@ -742,6 +903,75 @@
         c.restore();
       }
     }
+    fractures(room, game) {
+      const c = this.c,
+        zones = room.fractures || room.fractureZones || [];
+      for (const f of zones.slice(-18)) {
+        const x = f.x * T, y = f.y * T,
+          r = (f.radius || f.r || 1.5) * T,
+          active = f.active !== false && !(room.advantageCooldown > 0),
+          color = game.floorIndex === 1 ? "#81945d" : game.floorIndex === 2 ? "#a9a5db" : "#d58b58";
+        c.save();
+        c.globalAlpha = active ? 0.8 : 0.35;
+        c.fillStyle = "#10171b88";
+        c.beginPath();
+        c.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = color; c.lineWidth = 1;
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3 + .2;
+          c.beginPath(); c.moveTo(x, y);
+          c.lineTo(x + Math.cos(a + .2) * r * .5, y + Math.sin(a + .2) * r * .22);
+          c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * .45); c.stroke();
+        }
+        if (active) {
+          c.globalAlpha = .25 + Math.sin(this.time * 3 + x) * .1;
+          c.strokeStyle = color; c.beginPath();
+          c.ellipse(x, y, r + 2, r * .45 + 1, 0, 0, Math.PI * 2); c.stroke();
+        }
+        c.restore();
+      }
+    }
+    armor(p, x, y, flip, alpha = 1) {
+      const item = (p.inventory || []).find((item) => item.id === p.equipped?.armor),
+        id = item?.baseId || p.equipped?.armor?.baseId;
+      if (!id) return;
+      const c = this.c,
+        robe = /robe|vestment/.test(id),
+        leather = /leather/.test(id),
+        plate = /plate/.test(id),
+        dark = leather ? "#624f42" : robe ? "#514d72" : plate ? "#566574" : "#7c8d90",
+        light = leather ? "#ae8b65" : robe ? "#b5a5d1" : plate ? "#a5b8c1" : "#c0c4b3";
+      c.save(); c.globalAlpha = alpha * .9;
+      c.translate(Math.round(x), Math.round(y));
+      if (flip) c.scale(-1, 1);
+      // Small shoulder, chest and hem pixels leave the imported silhouette readable.
+      c.fillStyle = dark;
+      c.fillRect(-4, -12, 8, robe ? 9 : 6);
+      c.fillRect(-6, -13, 3, 3); c.fillRect(3, -13, 3, 3);
+      c.fillStyle = light;
+      c.fillRect(-4, -12, 2, 1); c.fillRect(3, -12, 2, 1);
+      c.fillRect(0, -11, 1, 4);
+      if (robe) { c.fillRect(-3, -5, 1, 2); c.fillRect(2, -5, 1, 2); }
+      else if (!leather) {
+        for (const xx of [-2, 1]) for (const yy of [-10, -7]) c.fillRect(xx, yy, 1, 1);
+        c.fillRect(-3, -7, 6, 1);
+      }
+      c.restore();
+    }
+    necromancer(p, x, y, flip, alpha) {
+      const c = this.c, walk = p.moving ? Math.floor(this.time * 8) % 2 : 0;
+      c.save(); c.globalAlpha = alpha; c.translate(Math.round(x), Math.round(y));
+      if (flip) c.scale(-1, 1);
+      c.fillStyle = "#173e35"; c.fillRect(-6, -16, 12, 16);
+      c.fillStyle = "#235448"; c.fillRect(-4, -15, 3, 13); c.fillRect(2, -11, 2, 10);
+      c.fillStyle = "#102b29"; c.fillRect(-6, -4 + walk, 3, 5); c.fillRect(3, -4 - walk, 3, 5);
+      c.fillStyle = "#132c28"; c.fillRect(-6, -25, 12, 10); c.fillRect(-4, -27, 8, 3);
+      c.fillStyle = "#bfc4a0"; c.fillRect(-4, -23, 8, 6); c.fillRect(-2, -17, 4, 2);
+      c.fillStyle = "#193f35"; c.fillRect(-3, -21, 2, 2); c.fillRect(1, -21, 2, 2);
+      c.fillStyle = "#7dd191"; c.fillRect(-2, -21, 1, 1); c.fillRect(2, -21, 1, 1);
+      c.fillStyle = "#5a7152"; c.fillRect(-3, -7, 6, 1);
+      c.restore();
+    }
     player(game, ax, ay, index = 0) {
       const p = game.players?.[index] || game.p,
         c = this.c,
@@ -788,46 +1018,86 @@
       }
       this.playerGhosts[index] = ghosts.filter((g) => g.age < 0.2);
       const inv = p.iframes || p.invuln || p.invincible || 0;
+      const heroAlpha = inv > 0 && Math.floor(this.time * 15) % 2 ? 0.5 : 1;
       this.sprite(
         this.anim(this.hero(game, index), moving ? "run" : "idle"),
         x,
         y,
         {
           flip,
-          alpha: inv > 0 && Math.floor(this.time * 15) % 2 ? 0.5 : 1,
+          alpha: heroAlpha,
         },
       );
+      if (p.classId === "necromancer") this.necromancer(p, x, y, flip, heroAlpha);
+      this.armor(p, x, y, flip, heroAlpha);
       const data = root.DungeonData,
         weapons = data.weapons || {},
         weapon =
           weapons[p.weaponId] || weapons[p.equipped?.weapon?.baseId] || {},
         sid = weapon.sprite || "weapon_knight_sword";
-      if (this.sprites[sid]) {
-        const swing =
-            p.attackTime > 0
-              ? Math.sin((1 - Math.min(1, p.attackTime / 0.18)) * Math.PI)
-              : 0,
-          reach =
-            p.chargeTime > 0
-              ? 3
-              : p.chargeDash > 0
-                ? 15
-                : 8 + (weapon.type === "ranged" ? -2 : 4) * swing,
-          handX = x + Math.cos(angle) * reach,
-          handY = y - 9 + Math.sin(angle) * reach;
-        this.sprite(sid, handX, handY, {
-          bottom: false,
-          scale: 0.65,
-          rotation:
-            angle +
-            Math.PI / 2 +
-            (p.chargeTime > 0
-              ? -0.25
-              : weapon.type !== "ranged"
-                ? swing * 0.5
-                : 0),
-          alpha: 0.95,
-        });
+      this.weapon(p, weapon, sid, x, y, angle);
+    }
+    weapon(p, weapon, sid, x, y, angle) {
+      if (!this.frame(sid)) return;
+      const c = this.c, ranged = weapon.type === "ranged",
+        dagger = /dagger|fang/.test(p.weaponId),
+        heavy = /greatsword|gravestone/.test(p.weaponId),
+        thrust = weapon.type === "thrust",
+        attacking = p.attackTime > 0,
+        progress = attacking ? clamp(1 - p.attackTime / .18, 0, 1) : 0,
+        sweep = progress * progress * (3 - 2 * progress),
+        swing = Math.sin(progress * Math.PI),
+        windup = p.chargeTime > 0, charging = p.chargeDash > 0,
+        desiredAngle = angle + (windup ? -.7 : !ranged && !thrust && attacking ? -1.15 + sweep * 2.3 : 0),
+        desiredReach = windup ? 6 : charging ? 18 : thrust ? 8 + swing * 15 : 8 + swing * (ranged ? -2 : 5),
+        pose = this.weaponPoses[p.playerIndex || 0] ||= { angle: desiredAngle, reach: desiredReach },
+        blend = 1 - Math.exp(-(this.frameDelta || 0) * (windup ? 13 : 36));
+      pose.angle += Math.atan2(Math.sin(desiredAngle - pose.angle), Math.cos(desiredAngle - pose.angle)) * blend;
+      pose.reach += (desiredReach - pose.reach) * blend;
+      const a = pose.angle, reach = pose.reach,
+        handX = x + Math.cos(a) * reach,
+        handY = y - 9 + Math.sin(a) * reach,
+        scale = windup || charging ? 1 : heavy ? .95 : dagger ? .9 : .7,
+        bloody = p.classId === "necromancer",
+        color = bloody ? "#a73349" : weapon.color || "#e4d5ac";
+      if (attacking && !ranged && !windup && !this.reduced) {
+        c.save(); c.lineCap = "round";
+        const radius = dagger ? 17 : heavy ? 31 : thrust ? 30 : 25;
+        for (let i = 3; i > 0; i--) {
+          c.globalAlpha = (1 - progress) * (.23 - i * .04);
+          c.strokeStyle = color; c.lineWidth = i === 1 ? 3 : 2;
+          c.beginPath();
+          if (thrust) {
+            c.moveTo(x + Math.cos(a) * 9, y - 9 + Math.sin(a) * 9);
+            c.lineTo(x + Math.cos(a) * radius * (.5 + progress * .5), y - 9 + Math.sin(a) * radius * (.5 + progress * .5));
+          } else c.arc(x, y - 9, radius - i, a - .12 - i * .23, a + .12);
+          c.stroke();
+        }
+        c.restore();
+      }
+      this.sprite(sid, handX, handY, { bottom: false, scale,
+        rotation: a + Math.PI / 2, alpha: .98 });
+      if (ranged) {
+        const tipX = handX + Math.cos(a) * 8, tipY = handY + Math.sin(a) * 8;
+        c.save(); c.globalAlpha = attacking ? .95 : .65;
+        c.fillStyle = color; c.fillRect(Math.round(tipX) - 1, Math.round(tipY) - 1, 3, 3);
+        c.restore();
+        if (weapon.id === "skull_staff") {
+          this.sprite("skull", tipX, tipY, { bottom: false, scale: .45, tint: "#c9e8bda0" });
+          c.fillStyle = "#87ce9b";
+          for (let i = 0; i < 3; i++) {
+            const orbit = this.time * 2 + i * Math.PI * 2 / 3;
+            c.fillRect(Math.round(tipX + Math.cos(orbit) * 5), Math.round(tipY + Math.sin(orbit) * 4), 1, 1);
+          }
+        }
+      }
+      if (bloody && attacking) {
+        c.save(); c.fillStyle = "#ad354c"; c.globalAlpha = 1 - progress;
+        for (let i = 0; i < 5; i++) {
+          const t = i / 5, trailAngle = a - t * .8, length = 14 + t * 9;
+          c.fillRect(Math.round(x + Math.cos(trailAngle) * length), Math.round(y - 9 + Math.sin(trailAngle) * length + progress * 5), 2, 2);
+        }
+        c.restore();
       }
     }
     enemy(e, game) {
@@ -836,14 +1106,15 @@
         y = e.y * T,
         prefix = this.enemyArt(e),
         boss = !!e.boss,
+        raidScale = e.raid ? root.DungeonData.raids?.[e.raidId]?.scale || 2 : 1,
         scale = boss
           ? prefix === "necromancer"
-            ? 1.7
-            : 1.35
+            ? 1.7 * raidScale
+            : 1.35 * raidScale
           : e.miniboss
             ? 1.12
             : 1;
-      this.shadow(x, y, boss ? 14 : 7);
+      this.shadow(x, y, boss ? 14 * raidScale : 7);
       const flip =
         e.facing !== undefined ? Math.cos(e.facing) < 0 : game.p.x < e.x;
       c.save();
@@ -853,9 +1124,11 @@
         this.anim(prefix, e.anim || (e.moving ? "run" : "idle")),
         x,
         y,
-        { flip, scale: scale * (boss ? 1 + (e.phase - 1) * 0.065 : 1) },
+        { flip, scale: scale * (boss ? 1 + ((e.phase || 1) - 1) * 0.065 : 1),
+          tint: e.hitTime > 0 ? "#e94343a8" : null },
       );
       c.restore();
+      if (boss) this.bossAttachments(e, prefix, x, y, scale);
       if (boss && e.phase > 1) this.bossAura(e, prefix, x, y);
       if ((e.hp < e.maxHp && !boss) || e.miniboss) {
         const width = e.miniboss ? 30 : 20;
@@ -873,8 +1146,142 @@
         c.fillStyle = "#ecd18d";
         c.font = "bold 9px monospace";
         c.textAlign = "center";
-        c.fillText("!", x, y - 33);
+        c.fillText("!", x, y - (e.raid ? 88 : 33));
       }
+    }
+    bossAttachments(e, prefix, x, y, scale) {
+      const c = this.c, raid = !!e.raid,
+        s = raid ? scale / 1.35 : .75,
+        phase = e.phase || 1;
+      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(s, s);
+      if (prefix === "big_demon") {
+        // Broken furnace armor, a coal heart and a jagged crown.
+        for (const side of [-1, 1]) {
+          c.fillStyle = "#32333c";
+          c.fillRect(side < 0 ? -19 : 10, -27, 9, 7);
+          c.fillStyle = "#a96f48";
+          c.fillRect(side < 0 ? -18 : 12, -27, 6, 2);
+          c.fillStyle = "#dd9d60";
+          c.fillRect(side * 13 - 1, -32, 2, 5);
+        }
+        c.fillStyle = "#643e36"; c.fillRect(-5, -22, 10, 9);
+        c.fillStyle = phase > 1 ? "#ffda89" : "#e79a58";
+        c.fillRect(-2, -20, 4, 5);
+        c.fillStyle = "#d1a35e";
+        c.fillRect(-8, -37, 16, 2);
+        for (const xx of [-7, -1, 5]) c.fillRect(xx, -41, 2, 5);
+      } else if (prefix === "big_zombie") {
+        c.strokeStyle = "#5d704b"; c.lineWidth = 2;
+        for (const side of [-1, 1]) {
+          c.beginPath(); c.moveTo(side * 9, -21);
+          c.lineTo(side * 19, -29); c.lineTo(side * 23, -40);
+          c.moveTo(side * 18, -29); c.lineTo(side * 29, -31);
+          c.moveTo(side * 22, -37); c.lineTo(side * 15, -41); c.stroke();
+          c.fillStyle = "#a0b66a";
+          c.fillRect(side * 25 - 2, -33, 5, 3);
+          c.fillStyle = "#bf8d8d";
+          c.fillRect(side * 14 - 2, -27, 5, 3);
+        }
+        c.fillStyle = "#526849"; c.fillRect(-10, -34, 20, 3);
+        c.fillStyle = "#c2b27c";
+        for (const xx of [-8, -1, 6]) c.fillRect(xx, -37 - Math.abs(xx) * .2, 3, 5);
+        if (raid) { this.sprite("skull", -14, -13, { scale: .45 }); this.sprite("skull", 13, -17, { scale: .45 }); }
+      } else {
+        c.strokeStyle = "#7b779f"; c.lineWidth = 1;
+        c.beginPath(); c.ellipse(0, -27, 24, 11, 0, 0, Math.PI * 2); c.stroke();
+        for (let i = 0; i < (raid ? 7 : 3); i++) {
+          const a = i * Math.PI / (raid ? 6 : 2), xx = Math.cos(a) * 22, yy = -27 - Math.sin(a) * 15;
+          c.fillStyle = i % 2 ? "#a7bdd6" : "#aaa0cf";
+          c.beginPath(); c.moveTo(xx, yy - 6); c.lineTo(xx + 3, yy);
+          c.lineTo(xx, yy + 5); c.lineTo(xx - 3, yy); c.closePath(); c.fill();
+          c.fillStyle = "#e2e2ee"; c.fillRect(xx, yy - 4, 1, 4);
+        }
+        c.fillStyle = "#ccc3e3"; c.fillRect(-2, -20, 4, 4);
+      }
+      c.restore();
+    }
+    summon(e, game) {
+      const c = this.c, x = e.x * T, y = e.y * T,
+        prefix = /ghoul/.test(e.kind) ? "tiny_zombie" : "skelet",
+        dead = e.hp <= 0, fade = dead ? clamp(e.deathTime / .7, 0, 1) : 1;
+      this.shadow(x, y, 6);
+      this.sprite(this.anim(prefix, e.moving ? "run" : "idle"), x, y, {
+        flip: Math.cos(e.facing || 0) < 0, scale: .9, tint: "#70b48c38",
+        alpha: fade, rotation: dead ? (1 - fade) * 1.4 : 0,
+      });
+      c.save(); c.globalAlpha = fade;
+      if (dead) {
+        c.fillStyle = e.kind === "ghoul" ? "#77a982" : "#bac9a8";
+        for (let i = 0; i < 7; i++) {
+          const a = i * 2.399, r = (1 - fade) * 17;
+          c.fillRect(x + Math.cos(a) * r, y - (1 - fade) * 12 + Math.sin(a) * r * .4, e.kind === "ghoul" ? 2 : 3, 1);
+        }
+        c.restore(); return;
+      }
+      c.strokeStyle = "#6ab68988"; c.lineWidth = 1;
+      c.beginPath(); c.ellipse(x, y + 2, 6, 2, 0, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = "#86cea0"; c.fillRect(x - 3, y - 15, 1, 1); c.fillRect(x + 1, y - 15, 1, 1);
+      if (e.kind === "bone_archer") this.sprite("weapon_bow", x + 6, y - 7, { bottom: false, scale: .45 });
+      if (e.attackTime > 0) {
+        c.strokeStyle = "#9a4d5a99"; c.beginPath(); c.arc(x, y - 7, 12, (e.facing || 0) - .8, (e.facing || 0) + .8); c.stroke();
+      }
+      c.restore();
+    }
+    death(e, game) {
+      const c = this.c, x = e.x * T, y = e.y * T,
+        progress = clamp(1 - e.ttl / (e.maxTtl || 2.4), 0, 1),
+        fade = clamp((1 - progress) * 2, 0, 1),
+        miniboss = root.DungeonData.enemies?.[e.kind]?.style === "miniboss",
+        prefix = this.enemyArt({ ...e, miniboss }),
+        raidScale = e.raid ? root.DungeonData.raids?.[e.raidId]?.scale || 2 : 1,
+        scale = (prefix === "necromancer" ? 1.7 : 1.35) * raidScale,
+        radius = (e.raid ? 65 : 35) * progress;
+      c.save(); c.globalAlpha = fade;
+      this.shadow(x, y, 16 * raidScale * (1 - progress * .5));
+      if (!e.boss && !e.raid) {
+        this.sprite(this.anim(prefix), x, y + progress * 5, { scale: miniboss ? 1.12 : 1, alpha: fade, rotation: progress * .8 });
+        c.fillStyle = e.color || this.color(game);
+        for (let i = 0; i < 10; i++) {
+          const a = i * 2.399;
+          c.fillRect(x + Math.cos(a) * radius * .6, y - progress * 10 + Math.sin(a) * radius * .3, 2, 2);
+        }
+      } else if (prefix === "big_demon") {
+        this.sprite(this.anim(prefix), x, y + progress * 12, {
+          scale: scale * (1 - progress * .25), alpha: fade,
+          tint: "#55434288", rotation: Math.sin(progress * 17) * .025,
+        });
+        c.strokeStyle = "#df9e5d"; c.lineWidth = 1;
+        c.beginPath(); c.ellipse(x, y, 10 + radius, 3 + radius * .32, 0, 0, Math.PI * 2); c.stroke();
+        for (let i = 0; i < 22; i++) {
+          const a = i * 2.399, r = (8 + (i % 6) * 4) * progress;
+          c.fillStyle = i % 3 ? "#df9b5e" : "#e9c083";
+          c.fillRect(x + Math.cos(a) * r * raidScale, y - progress * (20 + i * 2) + Math.sin(a) * r * .4, 2, 3);
+        }
+      } else if (prefix === "big_zombie") {
+        this.sprite(this.anim(prefix), x, y + progress * 9, {
+          scale: scale * (1 - progress * .5), alpha: fade, tint: "#58654988",
+          rotation: progress * .3,
+        });
+        c.strokeStyle = "#778c59"; c.lineWidth = 2;
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.399, r = (10 + radius) * (1 - progress * .3);
+          c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * r, y - 10 * (1 - progress), x + Math.cos(a) * r, y + Math.sin(a) * r * .35); c.stroke();
+          c.fillStyle = i % 2 ? "#a2b77e" : "#b78889";
+          c.fillRect(x + Math.cos(a) * (radius + 8), y - progress * 25 + Math.sin(a) * (radius + 8) * .4, 3, 2);
+        }
+      } else {
+        this.sprite(this.anim(prefix), x, y - progress * 14, { scale, alpha: fade * (1 - progress), tint: "#d1cee8aa" });
+        c.strokeStyle = "#a8acd1";
+        c.beginPath(); c.ellipse(x, y, 12 + radius, (12 + radius) * .35, 0, 0, Math.PI * 2); c.stroke();
+        for (let i = 0; i < 18; i++) {
+          const a = i * 2.399, spread = (8 + radius) * (i % 3 + 1) / 3,
+            xx = x + Math.cos(a) * spread, yy = y - 20 - progress * 26 + Math.sin(a) * spread * .6;
+          c.fillStyle = i % 2 ? "#b5a7d4" : "#b3d4de";
+          c.save(); c.translate(xx, yy); c.rotate(a + progress * 2);
+          c.fillRect(-1, -4 * (1 - progress * .5), 2, 7 * (1 - progress * .5)); c.restore();
+        }
+      }
+      c.restore();
     }
     bossAura(e, prefix, x, y) {
       const c = this.c,
@@ -1132,12 +1539,23 @@
         warning = h.warning !== false && h.kind !== "pool";
       c.save();
       c.globalAlpha = warning ? 0.48 : 0.7;
-      c.fillStyle = warning ? "#d1984b35" : "#c35e4e35";
-      c.strokeStyle = warning ? "#e6bc77" : "#ca7368";
+      const themed = /root|spore/.test(h.kind) ? "#9ab975" : /beam|crystal/.test(h.kind) ? "#b1aedf" : "#e4a06a";
+      c.fillStyle = (warning ? "#d1984b" : themed) + "35";
+      c.strokeStyle = warning ? "#e6bc77" : themed;
       c.lineWidth = 1;
       if (h.w && h.h) {
         c.fillRect(x - (h.w * T) / 2, y - (h.h * T) / 2, h.w * T, h.h * T);
         c.strokeRect(x - (h.w * T) / 2, y - (h.h * T) / 2, h.w * T, h.h * T);
+        if (h.raidLane) {
+          const horizontal = h.w > h.h, length = (horizontal ? h.w : h.h) * T,
+            width = (horizontal ? h.h : h.w) * T;
+          c.save(); c.translate(x, y); if (!horizontal) c.rotate(Math.PI / 2);
+          for (let xx = -length / 2 + 9; xx < length / 2; xx += 18) {
+            c.beginPath(); c.moveTo(xx - 3, -width * .2); c.lineTo(xx + 2, 0);
+            c.lineTo(xx - 3, width * .2); c.stroke();
+          }
+          c.restore();
+        }
       } else {
         c.beginPath();
         c.arc(x, y, r, 0, Math.PI * 2);
@@ -1159,12 +1577,15 @@
         y = anchor.y,
         r = (e.radius || 1) * T,
         ttl = e.ttl ?? 0.3,
-        kind = e.kind || "";
+        kind = e.kind || "",
+        owner = game.players?.[e.ownerIndex ?? e.followPlayer ?? e.playerIndex ?? 0],
+        bloody = owner?.classId === "necromancer" && /slash|melee|thrust|trail|charge|skull|soul|nova/.test(kind),
+        effectColor = bloody ? "#a73349" : e.color || this.color(game);
       c.save();
-      const progress = 1 - ttl / (e.maxTtl || 0.5);
+      const progress = clamp(1 - ttl / (e.maxTtl || 0.5), 0, 1);
       c.globalAlpha = clamp(ttl * 5, 0, 1);
-      c.strokeStyle = e.color || this.color(game);
-      c.fillStyle = e.color || this.color(game);
+      c.strokeStyle = effectColor;
+      c.fillStyle = effectColor;
       c.lineWidth = kind.includes("slash") ? 3 : 2;
       if (kind === "prism-orb") {
         const a = e.angle || this.time * 4.5,
@@ -1309,8 +1730,11 @@
         c.lineTo(0, 9 * (1 - progress));
         c.closePath();
         c.fill();
-        c.strokeStyle = "#fff1c8";
-        c.lineWidth = 3;
+        c.fillStyle = bloody ? "#ad405b99" : "#b8cbd5b0";
+        c.beginPath(); c.moveTo(5, -5); c.lineTo(r + 14, 0);
+        c.lineTo(5, 5); c.closePath(); c.fill();
+        c.strokeStyle = bloody ? "#e2a1a5" : "#fff1c8";
+        c.lineWidth = 1;
         c.beginPath();
         c.moveTo(4, 0);
         c.lineTo(r + 14, 0);
@@ -1385,7 +1809,7 @@
         c.stroke();
       } else if (kind.includes("slash") || kind.includes("melee")) {
         const a = e.angle || 0;
-        c.fillStyle = (e.color || this.color(game)) + "22";
+        c.fillStyle = effectColor + "22";
         c.beginPath();
         c.moveTo(x, y - 8);
         c.arc(x, y - 8, r, a - 0.8, a + 0.8);
@@ -1452,10 +1876,10 @@
       const r = this.canvas.getBoundingClientRect();
       return {
         x:
-          (((clientX - r.left) / r.width) * this.canvas.width + this.camera.x) /
+          (((clientX - r.left) / r.width) * this.canvas.width / this.cameraZoom + this.camera.x) /
           T,
         y:
-          (((clientY - r.top) / r.height) * this.canvas.height +
+          (((clientY - r.top) / r.height) * this.canvas.height / this.cameraZoom +
             this.camera.y) /
           T,
       };

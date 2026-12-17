@@ -39,8 +39,11 @@ function floor(g, index) {
   g._enter("entrance");
 }
 function defeat(g) {
-  for (const e of [...g.enemies]) if (e.hp > 0) g._hitEnemy(e, 100000);
-  g.step(1 / 60);
+  for (let frame = 0; frame < 1800 && g.status === "active"; frame++) {
+    for (const e of [...g.enemies]) if (e.hp > 0) g._hitEnemy(e, 100000);
+    g.step(1 / 60);
+    if (g.room.cleared || g.arena?.waiting) return;
+  }
 }
 function interactAt(g, fixture) {
   Object.assign(g.p, { x: fixture.x, y: fixture.y });
@@ -78,6 +81,7 @@ test("player two has compact keypad and arrow-cluster action schemes with reserv
     keypad: {
       attack: "Numpad0",
       skill: "Numpad1",
+      race: "NumpadDecimal",
       dodge: "Numpad3",
       interact: "Numpad7",
       potion: "Numpad9",
@@ -86,6 +90,7 @@ test("player two has compact keypad and arrow-cluster action schemes with reserv
     arrowcluster: {
       attack: "Period",
       skill: "Slash",
+      race: "Semicolon",
       dodge: "ShiftRight",
       interact: "Enter",
       potion: "Quote",
@@ -230,13 +235,9 @@ test("both human heroes attack in their supplied direction and retain facing whe
   );
 });
 
-test("three classes, varied weapons and three distinct vaults generate deterministic connected room graphs", () => {
+test("the starting classes, varied weapons and three distinct vaults generate deterministic connected room graphs", () => {
   const original = JSON.stringify(D);
-  assert.deepEqual(Object.keys(D.classes).sort(), [
-    "arcanist",
-    "knight",
-    "rogue",
-  ]);
+  for (const id of ["arcanist", "knight", "rogue"]) assert.ok(D.classes[id]);
   assert.ok(Object.keys(D.weapons).length >= 12);
   assert.equal(new Set(D.floors.map((f) => f.boss)).size, 3);
   assert.equal(new Set(D.floors.map((f) => f.miniboss)).size, 3);
@@ -282,7 +283,7 @@ test("three classes, varied weapons and three distinct vaults generate determini
             `${r.id}: unreachable fixture/exit`,
           );
       }
-      assert.equal(visited.size, 7);
+      assert.equal(visited.size, g.rooms.length);
       assert.equal(g._walkable(g.p.x, g.p.y, 0.32), true);
     }
   assert.equal(JSON.stringify(D), original);
@@ -292,8 +293,9 @@ test("seeded expeditions change routes and each dungeon's actual room geometry",
   const graphs = new Set(),
     layouts = D.floors.map(() => new Set());
   for (let seed = 1; seed <= 20; seed++)
+    for (const campaignId of ["heartfire", "mirebound", "voidarchive"])
     for (let index = 0; index < 3; index++) {
-      const g = create("knight", seed);
+      const g = new C.Game(C.profile({ completedCampaigns: ["heartfire", "mirebound"] }), "knight", seed, { campaignId });
       floor(g, index);
       graphs.add(
         JSON.stringify(
@@ -312,12 +314,20 @@ test("seeded expeditions change routes and each dungeon's actual room geometry",
         new Set(g.rooms.map((r) => `${r.mapX},${r.mapY}`)).size,
         g.rooms.length,
       );
-      for (const r of g.rooms)
+      for (const r of g.rooms) {
+        assert.equal(new Set(r.exits.map((exit) => exit.dir)).size, r.exits.length,
+          `${r.id} must not overlap two destinations on one door`);
         for (const exit of r.exits) {
           const next = g.rooms.find((room) => room.id === exit.to),
-            offset = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[exit.dir];
-          assert.deepEqual([next.mapX - r.mapX, next.mapY - r.mapY], offset);
+            offset = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[exit.dir],
+            opposite = { n: "s", s: "n", e: "w", w: "e" }[exit.dir];
+          assert.ok(next && offset, `${r.id}: invalid destination or direction`);
+          assert.deepEqual([Math.sign(next.mapX - r.mapX), Math.sign(next.mapY - r.mapY)], offset,
+            `${r.id} ${exit.dir} to ${next.id}: map and doorway must agree`);
+          assert.equal(next.exits.filter((back) => back.to === r.id && back.dir === opposite).length, 1,
+            `${r.id} to ${next.id}: each door needs one opposite return door`);
         }
+      }
     }
   assert.ok(graphs.size >= 3, "expeditions must vary their connected routes");
   for (let index = 0; index < layouts.length; index++)
@@ -628,7 +638,7 @@ test("Thorncaster fires three distinct poisoned thorns that can hit a spread of 
   g.equip(weapon.id);
   g.stats.crit = 0;
   const targets = [-0.16, 0, 0.16].map((angle) =>
-    target(g, "guardian", 17 + Math.cos(angle) * 6, 15 + Math.sin(angle) * 6),
+    target(g, "guardian", 17 + Math.cos(angle) * 9.5, 15 + Math.sin(angle) * 9.5),
   );
   g.step(1 / 60, { attack: true, aimX: 30, aimY: 15 });
   assert.equal(g.projectiles.length, 3);
@@ -636,7 +646,7 @@ test("Thorncaster fires three distinct poisoned thorns that can hit a spread of 
     g.projectiles.every((p) => p.kind === "thorn" && p.effect === "poison"),
   );
   assert.equal(new Set(g.projectiles.map((p) => p.angle)).size, 3);
-  step(g, 0.55);
+  step(g, 0.85);
   assert.ok(
     targets.every((enemy) => enemy.hp < enemy.maxHp && enemy.poison > 0),
   );
@@ -766,7 +776,7 @@ test("Iron Rush locks its aim, continues through targets and hits each forward t
   );
   assert.equal(front.hp, 1000);
   assert.equal(behind.hp, 1000, "ordinary attacks cannot bypass the windup");
-  step(g, 1, { aimX: 10, aimY: 15 });
+  step(g, g.ability().windup + g.ability().duration + .1, { aimX: 10, aimY: 15 });
   assert.ok(g.p.x > 23.8 && g.p.x < 25.5);
   assert.ok(
     front.hp <= 920,
@@ -1006,20 +1016,21 @@ test("both seals gate the boss, combat gates exits, and all three guardian stair
     assert.equal(g.floorIndex, index);
     g._enter("hall");
     assert.ok(g.room.exits.every((e) => e.combatLocked));
-    const gate = g.room.exits.find((e) => e.to === "boss");
+    const gateRoom = g.rooms.find((room) => room.exits.some((e) => e.to === "boss"));
+    const gate = gateRoom.exits.find((e) => e.to === "boss");
     assert.equal(gate.locked, true);
     defeat(g);
     assert.ok(g.room.exits.every((e) => !e.combatLocked));
     solve(g);
     assert.equal(
-      g.rooms.find((r) => r.id === "hall").exits.find((e) => e.to === "boss")
-        .locked,
+      gate.locked,
       true,
     );
     g._enter("miniboss");
     defeat(g);
     assert.equal(g.seals.miniboss, true);
-    g._enter("hall");
+    g._enter(gateRoom.id);
+    defeat(g);
     const exit = g.room.exits.find((e) => e.to === "boss");
     assert.equal(exit.locked, false);
     g._transitionCooldown = 0;
@@ -1363,7 +1374,7 @@ test("cooperative saves preserve both classes, separate gear and a downed partne
   assert.ok(!invalid || invalid.players[1].hp >= 0);
 });
 
-test("the boss arena draws a seeded three-boss sequence, gates rounds and settles its reward once", () => {
+test("the boss arena draws a seeded finite sequence, gates rounds and settles its reward once", () => {
   const make = () => new C.Game(C.profile(), "knight", 820, { mode: "arena" }),
     a = make(),
     b = make(),
@@ -1375,7 +1386,7 @@ test("the boss arena draws a seeded three-boss sequence, gates rounds and settle
         mode: "arena",
       });
       return JSON.stringify([
-        game.enemies.find((e) => e.boss)?.kind,
+        game.enemies.find((e) => e.boss || e.miniboss)?.kind,
         game.arena.modifier,
       ]);
     }),
@@ -1385,11 +1396,13 @@ test("the boss arena draws a seeded three-boss sequence, gates rounds and settle
     "changing the seed changes arena opponents or modifiers",
   );
   assert.equal(a.nextArenaBoss(), false);
-  for (let wave = 0; wave < 3; wave++) {
+  const limit = a.arena.limit;
+  assert.ok(limit >= 3 && limit <= 6);
+  for (let wave = 0; wave < limit; wave++) {
     assert.equal(a.status, "active");
     assert.equal(a.arena.waiting, false);
-    const boss = a.enemies.find((e) => e.boss),
-      other = b.enemies.find((e) => e.boss);
+    const boss = a.enemies.find((e) => e.boss || e.miniboss),
+      other = b.enemies.find((e) => e.boss || e.miniboss);
     assert.ok(boss && other);
     assert.equal(boss.kind, other.kind);
     assert.deepEqual(a.arena.modifier, b.arena.modifier);
@@ -1397,7 +1410,7 @@ test("the boss arena draws a seeded three-boss sequence, gates rounds and settle
     assert.equal(a.nextArenaBoss(), false);
     defeat(a);
     defeat(b);
-    if (wave < 2) {
+    if (wave < limit - 1) {
       assert.equal(a.status, "active");
       assert.equal(a.arena.waiting, true);
       const restored = C.Game.restore(a.save());
@@ -1414,12 +1427,12 @@ test("the boss arena draws a seeded three-boss sequence, gates rounds and settle
       assert.equal(a.projectiles.length, 0);
     }
   }
-  assert.equal(new Set(seen).size, 3);
+  assert.ok(new Set(seen).size >= 3);
   assert.equal(a.status, "won");
   assert.equal(a.profile.stats.wins, 1);
   assert.equal(a.profile.stats.runs, 1);
-  assert.equal(a.result.floor, 3);
-  assert.equal(a.profile.stats.bestFloor, 3);
+  assert.equal(a.result.floor, limit);
+  assert.equal(a.profile.stats.bestFloor, limit);
   const paid = JSON.stringify(a.profile);
   a.nextArenaBoss();
   a._finish(true);
@@ -1432,14 +1445,14 @@ test("arena round transitions keep a downed ally down and restore an active boss
     coop: true,
     class2: "arcanist",
   });
-  const boss = g.enemies.find((e) => e.boss);
+  const boss = g.enemies.find((e) => e.boss || e.miniboss);
   g._hitEnemy(boss, 20);
   const restored = C.Game.restore(g.save());
   assert.ok(restored);
   assert.equal(restored.mode, "arena");
   assert.equal(restored.players.length, 2);
-  assert.equal(restored.enemies.filter((e) => e.boss).length, 1);
-  assert.equal(restored.enemies.find((e) => e.boss).hp, boss.hp);
+  assert.equal(restored.enemies.filter((e) => e.boss || e.miniboss).length, 1);
+  assert.equal(restored.enemies.find((e) => e.boss || e.miniboss).hp, boss.hp);
   g.players[1].iframes = 0;
   g._hurt(100000, undefined, undefined, 1);
   defeat(g);
@@ -1481,8 +1494,9 @@ test("arena modifiers alter health, phase thresholds, movement, root warnings an
     b = new C.Game(C.profile(), "knight", 8, { mode: "arena" });
   a.arena.modifier = "relentless";
   b.arena.modifier = "stormbound";
-  const enemyA = a.enemies.find((e) => e.boss),
-    enemyB = b.enemies.find((e) => e.boss);
+  const enemyA = a.enemies.find((e) => e.boss || e.miniboss),
+    enemyB = b.enemies.find((e) => e.boss || e.miniboss);
+  a.cinematic = b.cinematic = null;
   enemyA.cooldown = enemyB.cooldown = 100;
   const start = { x: enemyA.x, y: enemyA.y };
   a.advance(0.1);

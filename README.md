@@ -1,6 +1,6 @@
 # Embervault
 
-A top-down 2D pixel dungeon adventure for a party of up to three: one or two humans, with optional AI allies filling the other slots. Choose classes, explore connected dungeon rooms, find equipment, solve puzzles and fight their guardians. Play a story campaign, a separate randomized boss arena, or quick camp minigames.
+A top-down 2D pixel dungeon adventure for a party of up to three: one or two humans, with optional AI allies filling the other slots. Choose classes and races, explore connected dungeon rooms, find equipment, solve puzzles and fight their guardians. Play a story campaign, a separate randomized boss arena, or quick camp minigames.
 
 **Play for free, with no account, API key, subscription or hosting setup.** Code, pixel art, credits and synthesized sound are packaged locally. Playing does not contact a gameplay service.
 
@@ -14,9 +14,10 @@ Choose **Campaign**, **Boss arena** or **Camp games** at the menu. Configure eac
 | --- | --- | --- |
 | Knight | Wayfarer Sword | 120 base health and 6% damage protection. |
 | Arcanist | Cinder Wand | 85 base health and 8% extra damage with every weapon. |
-| Rogue | Pilferer's Dagger | 95 base health, 6% extra critical chance and longer, cheaper dodges. |
+| Rogue | Pilferer's Dagger | 95 base health, 6% extra critical chance, cheaper shops and longer, cheaper dodges. |
+| Necromancer · Mythical | Skullcaller | Every fifth kill raises a weak servant; all weapons steal a little life. Unlock for 260 embers. |
 
-The **Q ability belongs to the equipped weapon**, so any class can use any weapon ability. Changing weapons keeps the current ability cooldown; innate class bonuses remain.
+The **Q ability belongs to the equipped weapon**. **T is a separate innate character ability**: Knight rallies nearby allies, Rogue pickpockets fallen enemies, Arcanist raises a ward and Necromancer harvests nearby souls. Changing weapons preserves cooldowns and innate abilities. The rare Broadsword has a slow, wide cleave and no Q skill. The Skullcaller fires homing skulls and summons an army with Q.
 
 ## Controls
 
@@ -26,17 +27,18 @@ The **Q ability belongs to the equipped weapon**, so any class can use any weapo
 | Attack / confirm camp-game rune | F; left click with one human | 0 | Period |
 | Dodge | Space | 3 | Right Shift |
 | Weapon ability | Q | 1 | Slash |
+| Innate character ability | T | Decimal | Semicolon |
 | Interact, open, descend or revive | E | 7 | Enter |
 | Use potion | R | 9 | Quote |
 | Inventory | I | + | Right bracket |
 | Map | M | Shared panel | Shared panel |
 | Pause | Escape | Shared panel | Shared panel |
 
-The second human defaults to the numeric keypad, with movement and actions close together for one hand, regardless of their party slot. Settings also offers an arrow-cluster scheme for keyboards without a keypad. Arrow and keypad movement work in either scheme; action keys follow the selected scheme. Human 1 can rebind actions in Settings.
+The second human defaults to the arrow-cluster scheme, regardless of their party slot. Settings also offers a numeric-keypad scheme for keyboards that have one. Arrow and keypad movement work in either scheme; action keys follow the selected scheme. Human 1 can rebind actions in Settings.
 
 With one human, the mouse pointer aims attacks. With two humans, both use the keyboard and automatically aim at the nearest visible enemy; **attacks still require the attack button**. The camera separates when the humans spread apart and rejoins when they regroup. Each member has their own health, stamina, equipment, gold, potions and ability cooldown. Attacks do not hurt allies. A living hero can approach a downed member and interact to revive them: this costs 30% of the living hero's maximum health and restores 35% of the fallen member's maximum health. Heal first if you cannot afford the cost. The expedition ends only when the whole party falls.
 
-Iron Charge locks its direction during a short windup, then keeps moving through enemies for 0.7 seconds. Walls block movement, and dodging cancels the rush. Potions heal immediately and give the moving hero a brief green glow.
+The starter sword's Iron Stampede locks its direction during a medium windup, then drives through enemies with heavy damage and knockback. Walls block movement, and dodging cancels the rush. Potions heal immediately and give the moving hero a brief green glow.
 
 Optional AI allies follow you, fight, avoid warning zones, use their own supplies, equip upgrades and revive fallen members at the normal health cost. They also join camp games. They have the same health, stamina, cooldowns and damage rules as humans and can fall in combat. You choose when to leave a room; companions stay clear of door thresholds.
 
@@ -44,11 +46,13 @@ During story scenes, **Enter** reveals the dialogue and **1 / 2** chooses an opt
 
 Settings include sound, music, reduced flashes and key bindings. Inventory, map and pause panels stop the simulation.
 
-The map charts discovered routes and shows the actual floor plan of visited rooms, with a marker for every party member. Unknown rooms stay hidden. The inventory has 36 slots: use arrows to select an item, **Enter** to equip and **X** to drop, or use its buttons. Party tabs let you manage each member's gear. You must keep at least one weapon; dropping equipped gear updates your stats and chooses a remaining weapon when needed.
+Combat hotbars are display-only so clicks pass through to aim and attack. Door crossings fade through black; ambushes briefly frame the player and offer timed key prompts.
+
+The map charts discovered routes and shows the actual floor plan of visited rooms, with a marker for every party member. Unknown rooms stay hidden. The inventory has 36 slots: use arrows to select an item, **Enter** to equip and **X** to drop, or use its buttons. Party tabs let you manage each member's gear. **Equip Best** (or B in the backpack) chooses strong equipment for that character. Green and red stat deltas compare the selected item with the worn item. Enable **Auto-equip better loot** for immediate upgrades; AI companions always recheck when their own inventory changes. **Salvage** turns an unequipped item into gold. **Salvage All** processes only common/uncommon unequipped items, protecting worn gear and all rare/epic items. Some items add burn, slow, lifesteal, damage wards, shop discounts or kill healing. Armor also adds a subtle visible layer to the hero. You must keep at least one weapon; dropping equipped gear updates your stats and chooses a remaining weapon when needed.
 
 ## Expedition and saves
 
-The campaign crosses three dungeon floors. Each contains seven connected rooms: a rest area, combat crossing, puzzle, miniboss, treasure chamber, merchant and boss chamber. Seeded routes, branches, themed geometry, cover, encounters and loot vary between expeditions.
+**Heartfire**, **Mirebound** and **Void Archive** each cross three realms in a different order, with authored story scenes and increasingly dangerous enemies. Completing one permanently unlocks the next; unlocked campaigns remain replayable from the menu. Each realm has 11–13 connected rooms, including 5–7 combat rooms. Mandatory fight chains, random ambushes, staged patrol arrivals, puzzles, minibosses, treasure and merchants vary between runs. Bosses have tougher campaign-specific health, distinct themed chambers and death animations.
 
 One of four run conditions also changes the expedition:
 
@@ -69,19 +73,19 @@ Recover the puzzle seal and miniboss seal to open the boss chamber shown on the 
 
 Regular melee enemies alternate strikes, lunges and wide sweeps. Ranged enemies mix single bolts, spread shots and marked ground attacks; dash enemies also pounce with a delayed landing burst. Ironbound Marauders turn aside frontal attacks and threaten rushes and cleaves. Flank them or strike during their windup; Iron Charge can break through their armor. Thorn Shamans mark root hazards and mend nearby allies, making them useful targets to interrupt.
 
-Thirteen weapon types include swords, daggers, a spear, bow, wands and staves, plus the Thorncaster's triple poison volley. Any class can equip any weapon. Armor and charms add health, protection, damage or other bonuses; four rarity tiers affect their strength. Frost, fire, poison, lightning chains and radiant healing give weapons different uses. Open the inventory to equip collected or purchased gear. Experience levels increase health and attack damage during a run.
+Fourteen weapon types include swords, daggers, a spear, bow, wands and staves, plus the Thorncaster's triple poison volley. Any class can equip any weapon. Armor and charms add health, protection, damage or other bonuses; four rarity tiers affect their strength. Frost, fire, poison, lightning chains and radiant healing give weapons different uses. Open the inventory to equip collected or purchased gear. Experience levels increase health and attack damage during a run.
 
-Weapon abilities include Iron Charge, a radiant healing circle, a long piercing thrust, a stunning quake, frost nova, knife and arrow volleys, a lingering poison cloud, a homing fire prism with a final explosion, piercing glacier shards, chain lightning, party healing and a rooting thorn barrage. The inventory explains the selected weapon's ability.
+Weapon abilities include Iron Stampede, a radiant healing circle, a long piercing thrust, frost nova, knife and arrow volleys, a lingering poison cloud, a homing fire prism with a final explosion, piercing glacier shards, chain lightning, party healing and a rooting thorn barrage. The inventory explains the selected weapon's ability.
 
 Nearby coins fly toward a living party member and collect once. Loot pickups animate toward their recipient. Dropped equipment can be collected immediately by an ally; its previous owner waits one second before reclaiming it.
 
-Gold buys equipment and healing draughts from Mara during the expedition. Gold and gear reset when you start a new run. Completed or failed expeditions award **embers** for permanent health, damage and potion upgrades at camp. Starting a new expedition replaces the saved active expedition.
+Gold buys equipment and healing draughts from Mara during the expedition. Gold and gear reset when you start a new run. Completed or failed expeditions award **embers** for character unlocks and equipable powers at camp. Previous permanent upgrade investments remain active in old saves. Starting a new expedition replaces the saved active expedition.
 
 Animated story chapters introduce each floor and reflect your decisions later. Five authored dialogue variants vary the script between new campaigns; continuing keeps the exact script and choices from that run. Rescue the scout for party health and speed, or pursue the flame for increased damage. Later, take guaranteed supplies or accept a curse that makes enemies stronger in exchange for better chances of rare gear. Each decision is permanent for that campaign and changes later dialogue and the ending.
 
-**Boss arena** is a separate three-round challenge. The three guardians arrive in a shuffled order, with random modifiers that change their health, movement, attack recovery, root warnings or projectile patterns. Defeating a guardian grants gear and a recovery break before you choose to continue. Prepare the party before the next round: downed members stay down until revived. Clear all three rounds to win and earn embers. The arena is finite; there is no endless mode.
+**Boss arena** is a finite seeded gauntlet of **3–5 minibosses followed by one giant raid boss**. The Ashen Colossus, Rot Titan and Prism Sovereign have different chambers, phase patterns, fractured-ground hazards and safe-lane attacks. Short world-camera cinematics introduce raids and show their transformations and deaths. Recover and inspect gear between encounters; downed party members still need revival. Older three-guardian arena saves remain playable.
 
-Boss chambers also favor their guardians: lava vents erupt, spore beds spread danger and summon reinforcements, and physical crystal nodes release bolts. Interact with a chamber ward to suppress these terrain attacks for **8 seconds**. Each ward takes **12 seconds** to recharge, so timing and movement between wards matter. Physical cover remains in place.
+Boss chambers favor their guardian with lava vents, spore beds or crystal nodes. Only appropriate Crystal chambers have suppression wards; most arenas no longer contain floating ward fixtures. Death animations finish before stairs or the next encounter become available.
 
 **Camp games** provide three short challenges, each playable alone or cooperatively:
 
@@ -91,7 +95,7 @@ Boss chambers also favor their guardians: lava vents erupt, spore beds spread da
 | Crystal Relay | Collect crystals and bring them back to camp before 60 seconds. Carry up to three at a time; bank 18, 28 or 38 with one, two or three members. |
 | Rune Echo | Watch a rune sequence, move onto its platforms and confirm in order. Complete at least three sequences within 60 seconds. |
 
-Camp-game scores earn a small ember reward. They preserve your saved campaign or arena expedition.
+Each camp round starts with a short instruction screen. Layouts, rule variants and timed events are randomized; pressing Ready begins the timer. Camp-game scores earn a small ember reward. They preserve your saved campaign or arena expedition.
 
 The game saves a campaign or arena run periodically, when you change rooms and at pause or return to camp. There is one active expedition save. Continuing restores the whole party, their controllers and equipment, loose loot, enemies, puzzle progress, purchases, run condition, arena rounds, story variant and decisions, and AI states. Live projectiles, active ability effects and attack warnings clear on continue, with a brief damage grace period. Camp games start fresh each time; their active challenges are not saved.
 
@@ -117,4 +121,4 @@ npm start        # Optional static server at http://localhost:3000
 
 The build uses committed local assets and needs no network access or paid services. The server serves static files and a health response; there is no gameplay backend. Changes to the files in `public/` require rebuilding PLAY.html. The standalone file and served version use the same source.
 
-Edit story lines, titles and branching dialogue in [public/dialogue.js](public/dialogue.js). Keep the existing choice IDs when changing text so saved decisions continue to work.
+Edit the original campaign's story lines, titles and branching dialogue in [public/dialogue.js](public/dialogue.js); the additional campaigns' scenes and unlocks live in [public/campaigns.js](public/campaigns.js). Keep the existing choice IDs when changing text so saved decisions continue to work.

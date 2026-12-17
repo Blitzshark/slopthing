@@ -2,6 +2,8 @@ document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   const D = DungeonData,
     C = DungeonCore,
+    Progression = DungeonProgression,
+    Campaigns = DungeonCampaigns,
     Controls = DungeonControls,
     $ = (id) => document.getElementById(id),
     esc = (v) =>
@@ -25,6 +27,7 @@ document.addEventListener("DOMContentLoaded", function () {
       inventory: "KeyI",
       map: "KeyM",
       attack: "KeyF",
+      race: "KeyT",
     };
   let stored = {};
   try {
@@ -35,7 +38,8 @@ document.addEventListener("DOMContentLoaded", function () {
       sound: true,
       music: false,
       reduced: false,
-      p2Scheme: "keypad",
+      autoEquip: false,
+      p2Scheme: "arrowcluster",
       ...stored.settings,
       keys: { ...defaults, ...stored.settings?.keys },
     },
@@ -57,6 +61,11 @@ document.addEventListener("DOMContentLoaded", function () {
     inventorySlot = 0,
     selected2 = stored.selected2 || "rogue",
     selectedMode = stored.selectedMode || "campaign",
+    selectedCampaign = stored.selectedCampaign || "heartfire",
+    shopTab = "class",
+    shopPlayer = 0,
+    doorTransition = null,
+    qteState = null,
     runningMode = "campaign",
     mini = null,
     story = null,
@@ -81,7 +90,8 @@ document.addEventListener("DOMContentLoaded", function () {
     hudClock = 0,
     saveClock = 0,
     notices = [];
-  if (!Controls.schemes[settings.p2Scheme]) settings.p2Scheme = "keypad";
+  if (settings.controlsVersion !== 2) { settings.p2Scheme = "arrowcluster"; settings.controlsVersion = 2; }
+  if (!Controls.schemes[settings.p2Scheme]) settings.p2Scheme = "arrowcluster";
   const sound = new DungeonAudio();
   sound.set(settings);
   function persist() {
@@ -96,6 +106,7 @@ document.addEventListener("DOMContentLoaded", function () {
           aiPartner,
           selected2,
           selectedMode,
+          selectedCampaign,
           partyConfig,
         }),
       );
@@ -258,7 +269,7 @@ document.addEventListener("DOMContentLoaded", function () {
         "</div>" +
         (p && i > 0
           ? '<div class="class-grid compact">' +
-            Object.values(D.classes)
+            Object.values(D.classes).filter(c => Progression.owns(profile, "class", c.id))
               .map(
                 (c) =>
                   '<button data-party-class="' +
@@ -292,8 +303,27 @@ document.addEventListener("DOMContentLoaded", function () {
       (count === 1 ? "" : "s");
     $("p1-menu-controls").innerHTML =
       count === 1
-        ? "<kbd>WASD</kbd> Move <kbd>Mouse</kbd> Aim <kbd>Click / F</kbd> Attack<br><kbd>Space</kbd> Dodge <kbd>Q</kbd> Weapon skill <kbd>E</kbd> Interact <kbd>R</kbd> Potion"
-        : "<kbd>WASD</kbd> Move <kbd>F</kbd> Attack · auto-aim<br><kbd>Space</kbd> Dodge <kbd>Q</kbd> Weapon skill <kbd>E</kbd> Interact <kbd>R</kbd> Potion";
+        ? "<kbd>WASD</kbd> Move <kbd>Mouse</kbd> Aim <kbd>Click / F</kbd> Attack<br><kbd>Space</kbd> Dodge <kbd>Q</kbd> Weapon <kbd>T</kbd> Innate <kbd>E</kbd> Interact <kbd>R</kbd> Potion"
+        : "<kbd>WASD</kbd> Move <kbd>F</kbd> Attack · auto-aim<br><kbd>Space</kbd> Dodge <kbd>Q</kbd> Weapon <kbd>T</kbd> Innate <kbd>E</kbd> Interact <kbd>R</kbd> Potion";
+  }
+  function renderCampaigns() {
+    if (!Campaigns.canPlay(profile, selectedCampaign)) selectedCampaign = "heartfire";
+    $("campaign-select").hidden = selectedMode !== "campaign";
+    $("campaign-select").innerHTML = '<div class="eyebrow">Campaigns</div>' + Campaigns.list().map(c => {
+      const unlocked = Campaigns.canPlay(profile, c.id), completed = profile.completedCampaigns?.includes(c.id);
+      return '<button class="campaign-card ' + (c.id === selectedCampaign ? 'selected' : '') + '" data-campaign="' + c.id + '" ' + (unlocked ? '' : 'disabled') + '><b>' + esc(c.name) + (completed ? ' ◆' : '') + '</b><small>' + esc(unlocked ? c.subtitle + ' · ' + c.difficulty : c.unlockText) + '</small></button>';
+    }).join('');
+  }
+  function renderShops() {
+    shopPlayer = Math.min(shopPlayer, partyConfig.length - 1);
+    $("camp-shop-target").innerHTML = partyConfig.map((p, i) => '<button data-shop-player="' + i + '" class="' + (i === shopPlayer ? 'selected' : '') + '">' + (i === 0 ? 'P1' : p.controller === 'ai' ? 'Ally ' + i : 'P2') + '</button>').join('');
+    $("camp-shop-tabs").innerHTML = [['class','Classes'],['race','Races'],['power','Powers']].map(([id,name]) => '<button data-shop-tab="' + id + '" class="' + (shopTab === id ? 'selected' : '') + '">' + name + '</button>').join('');
+    const set = shopTab === 'class' ? Progression.classes : shopTab === 'race' ? Progression.races : Progression.powers;
+    $("meta-upgrades").innerHTML = Object.values(set).map(entry => {
+      const owned = Progression.owns(profile, shopTab, entry.id), member = partyConfig[shopPlayer];
+      const active = shopTab === 'class' ? member.classId === entry.id : shopTab === 'race' ? (member.raceId || 'human') === entry.id : (member.powerId || 'none') === entry.id;
+      return '<article class="shop-card ' + (owned ? 'shop-owned ' : '') + (active ? 'selected' : '') + '"><header><b>' + esc(entry.name) + '</b><span class="shop-price">' + esc(entry.rarity || (owned ? 'Owned' : entry.cost + ' embers')) + '</span></header><p>' + esc(entry.description) + '</p><button data-shop-item="' + shopTab + ':' + entry.id + '" ' + (active || (!owned && profile.embers < entry.cost) ? 'disabled' : '') + '>' + (active ? 'Selected' : owned ? 'Choose' : 'Unlock · ' + entry.cost + ' embers') + '</button></article>';
+    }).join('') + '<label class="auto-equip-option"><input type="checkbox" data-auto-default ' + (settings.autoEquip ? 'checked' : '') + '> Automatically equip better gear on new runs</label>';
   }
   function menu() {
     partyConfig[0].classId = selected;
@@ -307,7 +337,7 @@ document.addEventListener("DOMContentLoaded", function () {
     renderParty();
     $("mode-description").textContent = {
       campaign: "A saved expedition with story choices.",
-      arena: "Three guardians, shuffled with combat modifiers.",
+      arena: "A randomized miniboss gauntlet, followed by a giant raid boss.",
       minigames: "Short, replayable challenges. No gear required.",
     }[selectedMode];
     $("new-run").textContent = {
@@ -321,44 +351,24 @@ document.addEventListener("DOMContentLoaded", function () {
         (c) =>
           '<button class="class-card ' +
           (c.id === selected ? "selected" : "") +
-          '" data-class="' +
+          (Progression.owns(profile, "class", c.id) ? "" : " locked") +
+          '" ' + (Progression.owns(profile, "class", c.id) ? "" : "disabled") + ' data-class="' +
           c.id +
           '"><canvas width="78" height="90" data-portrait="' +
           c.id +
           '"></canvas><b>' +
           c.name +
           "</b><small>" +
-          c.hp +
-          " health · " +
+          (Progression.owns(profile, "class", c.id) ? c.hp + " health" : "Unlock in shop") +
+          " · " +
           c.skill +
           "</small></button>",
       )
       .join("");
     $("class-detail").textContent = D.classes[selected].description;
     $("embers").textContent = profile.embers + " embers";
-    $("meta-upgrades").innerHTML = Object.values(D.upgrades)
-      .map((u) => {
-        const r = profile.upgrades[u.id],
-          cost = D.upgradeCost(u.id, r);
-        return (
-          '<div class="upgrade"><div><strong>' +
-          u.name +
-          " <small>" +
-          r +
-          "/" +
-          u.max +
-          " · " +
-          u.description +
-          '</small></strong></div><button data-upgrade="' +
-          u.id +
-          '" ' +
-          (r >= u.max || profile.embers < cost ? "disabled" : "") +
-          ">" +
-          (r >= u.max ? "Mastered" : cost + " ✦") +
-          "</button></div>"
-        );
-      })
-      .join("");
+    renderShops();
+    renderCampaigns();
     $("camp-record").textContent =
       profile.stats.runs +
       " expeditions · " +
@@ -383,7 +393,7 @@ document.addEventListener("DOMContentLoaded", function () {
       .forEach((el) =>
         view.portrait(
           el,
-          { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m" }[
+          { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m", necromancer: "necromancer" }[
             el.dataset.portrait
           ],
         ),
@@ -398,6 +408,8 @@ document.addEventListener("DOMContentLoaded", function () {
       restored ||
       new C.Game(profile, selected, seed ?? Date.now(), {
         party: partyConfig,
+        campaignId: selectedCampaign,
+        autoEquipOnPickup: settings.autoEquip,
         mode: selectedMode === "arena" ? "arena" : "adventure",
       });
     if (!restored && game.mode !== "arena") {
@@ -410,6 +422,7 @@ document.addEventListener("DOMContentLoaded", function () {
       settings.lastStoryVariant = variant;
     }
     partyConfig = game.party.map((p) => ({ ...p }));
+    if (!restored) game.players.forEach((_, i) => game.setAutoEquipOnPickup?.(settings.autoEquip, i));
     selected = game.players[0].classId;
     companions = {};
     game.players.forEach((p, index) => {
@@ -444,6 +457,10 @@ document.addEventListener("DOMContentLoaded", function () {
     keys.clear();
     once = {};
     notices = [];
+    qteState = null;
+    doorTransition = null;
+    $("door-fade").style.opacity = "0";
+    $("encounter-qte").hidden = true;
     $("menu").hidden = true;
     $("shade").hidden = true;
     $("hud").hidden = false;
@@ -457,6 +474,10 @@ document.addEventListener("DOMContentLoaded", function () {
     return game;
   }
   function camp() {
+    qteState = null;
+    doorTransition = null;
+    $("door-fade").style.opacity = "0";
+    $("encounter-qte").hidden = true;
     saveRun();
     mini = null;
     story = null;
@@ -592,11 +613,11 @@ document.addEventListener("DOMContentLoaded", function () {
               '</div><button data-buy="' +
               esc(o.id) +
               '" ' +
-              (o.sold || game.players[inventoryPlayer].coins < o.price
+              (o.sold || game.players[inventoryPlayer].coins < (game.offerPrice?.(o, inventoryPlayer) ?? o.price)
                 ? "disabled"
                 : "") +
               ">" +
-              (o.sold ? "Sold" : o.price + " gold") +
+              (o.sold ? "Sold" : (game.offerPrice?.(o, inventoryPlayer) ?? o.price) + " gold") +
               "</button></div>",
           )
           .join("") +
@@ -624,7 +645,7 @@ document.addEventListener("DOMContentLoaded", function () {
         (settings.music ? "On" : "Off") +
         '</button></div><div class="settings-row"><div>Reduced flashes<small>Disable the damage flash</small></div><button data-setting="reduced">' +
         (settings.reduced ? "On" : "Off") +
-        '</button></div><h3 style="margin-top:20px">Player 2 controls</h3><p>The number pad keeps movement and actions under one hand. Use Arrow cluster if your keyboard has no number pad.</p><div class="actions">' +
+        '</button></div><h3 style="margin-top:20px">Player 2 controls</h3><p>Arrow cluster is the default for Player 2. Choose Number pad only if your keyboard has one.</p><div class="actions">' +
         Object.entries(Controls.schemes)
           .map(
             ([id, scheme]) =>
@@ -678,7 +699,7 @@ document.addEventListener("DOMContentLoaded", function () {
       "<p>" +
         (r.won
           ? game.mode === "arena"
-            ? "Three guardians defeated. Your party has conquered the arena."
+            ? "The raid is defeated. Your party has conquered the gauntlet."
             : "The three guardians have fallen. You carry the light back to the surface."
           : "Your equipment remains below. The embers you gathered will strengthen your next descent.") +
         '</p><div class="result-stats"><div><b>' +
@@ -697,6 +718,8 @@ document.addEventListener("DOMContentLoaded", function () {
       view.event(e, game);
       sound.event(e);
       if (e.type === "notice") notice(e.text);
+      if (e.type === "room" && view.lastRoom && !story) beginDoorFade();
+      if (e.type === "encounter") beginEncounter(e);
       if (e.type === "merchant") {
         inventoryPlayer = e.playerIndex || 0;
         merchant();
@@ -707,12 +730,48 @@ document.addEventListener("DOMContentLoaded", function () {
         );
 
       if (e.type === "result") {
-        if (e.won && runningMode === "campaign") beginStory("ending", result);
+        if (e.won && runningMode === "campaign") {
+          game.profile = Campaigns.complete(game.profile, game.campaignId || selectedCampaign);
+          profile = C.profile(game.profile);
+          beginStory("ending", result);
+        }
         else result();
       }
       if (e.type === "room" || e.type === "puzzle" || e.type === "item")
         saveRun();
     }
+  }
+  function beginDoorFade() {
+    const old = document.createElement('canvas'), world = $("world");
+    old.width = world.width; old.height = world.height;
+    old.getContext('2d').drawImage(world, 0, 0);
+    const curtain = document.createElement('canvas'); curtain.width = old.width; curtain.height = old.height;
+    $("door-fade").replaceChildren(curtain);
+    $("door-fade").style.background = 'transparent';
+    $("door-fade").style.opacity = '1';
+    doorTransition = { old, curtain, time: 0, duration: .58 };
+  }
+  function transitionFrame(dt) {
+    if (!doorTransition) return;
+    const f = doorTransition; f.time += dt;
+    const progress = Math.min(1, f.time / f.duration), c = f.curtain.getContext('2d');
+    c.clearRect(0, 0, f.curtain.width, f.curtain.height);
+    if (progress < .5) c.drawImage(f.old, 0, 0);
+    c.fillStyle = 'rgba(0,0,0,' + (progress < .5 ? progress * 2 : (1 - progress) * 2) + ')';
+    c.fillRect(0, 0, f.curtain.width, f.curtain.height);
+    if (progress >= 1) { doorTransition = null; $("door-fade").style.opacity = '0'; }
+  }
+  function beginEncounter(e) {
+    const keys = ['KeyF', 'KeyE', 'Space'];
+    qteState = { id: e.id || game.encounter?.id, keys: [game.pick(keys), game.pick(keys)], progress: 0 };
+    mouse.down = false; once = {};
+  }
+  function encounterHud() {
+    const active = game?.encounter && !game.encounter.resolved && qteState;
+    $("encounter-qte").hidden = !active;
+    if (!active) { qteState = null; return; }
+    const e = game.encounter;
+    $("encounter-qte").innerHTML = '<div class="eyebrow">' + esc(e.title || 'Ambush') + '</div><p>Keep your footing</p><div class="qte-progress">' + qteState.keys.map((key,i) => '<kbd class="qte-key ' + (i < qteState.progress ? 'complete' : i === qteState.progress ? 'current' : '') + '">' + label(key) + '</kbd>').join('') + '</div><div class="qte-timer"><i style="width:' + Math.max(0, Math.min(100, e.ttl / (e.maxTtl || 3) * 100)) + '%"></i></div>';
   }
   function hint() {
     const r = game.room,
@@ -814,6 +873,7 @@ document.addEventListener("DOMContentLoaded", function () {
       "attack-hud",
       "dodge-hud",
       "skill-hud",
+      "race-hud",
       "potion-hud",
       "bag-hud",
       "map-hud",
@@ -826,13 +886,18 @@ document.addEventListener("DOMContentLoaded", function () {
       $("p2-stamina-fill").style.width =
         (ally.stamina / ally.maxStamina) * 100 + "%";
       $("p2-skill-name").textContent =
-        ability?.name || D.classes[ally.classId].skill;
+        ability?.name || "No weapon skill";
+      $("p2-skill-hud").disabled = !ability || ally.hp <= 0;
       $("p2-skill-status").textContent =
         ally.skillCooldown > 0 ? Math.ceil(ally.skillCooldown) + "s" : "Ready";
       $("p2-potion-count").textContent = ally.potions + " / " + ally.maxPotions;
+      $("p2-race-name").textContent = game.raceAbility?.(hi)?.name || "Innate";
+      $("p2-race-status").textContent = ally.raceCooldown > 0 ? Math.ceil(ally.raceCooldown) + 's' : 'Ready';
+      $("p2-race-hud").disabled = ally.hp <= 0;
       for (const [id, action] of Object.entries({
         "p2-attack-hud": "attack",
         "p2-skill-hud": "skill",
+        "p2-race-hud": "race",
         "p2-dodge-hud": "dodge",
         "p2-potion-hud": "potion",
         "p2-bag-hud": "inventory",
@@ -844,7 +909,7 @@ document.addEventListener("DOMContentLoaded", function () {
         "p2-skill-hud",
         "p2-potion-hud",
       ])
-        $(id).disabled = ally.hp <= 0;
+        $(id).disabled = ally.hp <= 0 || (id === "p2-skill-hud" && !ability);
       $("p2-interact-key").textContent = label(p2Keys().interact);
       $("p2-move-key").textContent =
         Controls.schemes[settings.p2Scheme].movement;
@@ -862,7 +927,7 @@ document.addEventListener("DOMContentLoaded", function () {
     $("stamina-fill").style.width = (p.stamina / p.maxStamina) * 100 + "%";
     $("floor-name").textContent =
       runningMode === "arena"
-        ? "Boss arena · " + game.arena.wave + "/3"
+        ? "Boss arena · " + game.arena.wave + "/" + game.arena.limit
         : f.name;
     $("room-name").textContent =
       game.mode === "arena"
@@ -877,9 +942,13 @@ document.addEventListener("DOMContentLoaded", function () {
     $("seal-count").textContent =
       Number(game.seals.puzzle) + Number(game.seals.miniboss) + " / 2 seals";
     if (game.mode === "arena")
-      $("seal-count").textContent = "Round " + game.arena.wave + " of 3";
+      $("seal-count").textContent = "Round " + game.arena.wave + " of " + game.arena.limit;
     $("skill-name").textContent =
-      D.weaponAbilities?.[p.weaponId]?.name || cls.skill;
+      D.weaponAbilities?.[p.weaponId]?.name || "No weapon skill";
+    $("skill-hud").disabled = !D.weaponAbilities?.[p.weaponId] || p.hp <= 0;
+    $("race-name").textContent = game.raceAbility?.(0)?.name || "Innate";
+    $("race-status").textContent = p.raceCooldown > 0 ? Math.ceil(p.raceCooldown) + 's' : 'Ready';
+    $("race-hud").disabled = p.hp <= 0;
     $("skill-status").textContent =
       p.chargeTime > 0
         ? "Charging…"
@@ -968,7 +1037,9 @@ document.addEventListener("DOMContentLoaded", function () {
           : "") +
         (r.advantageCooldown > 0
           ? "Suppressed for " + Math.ceil(r.advantageCooldown) + "s."
-          : "Use a glowing ward to suppress terrain attacks for 8 seconds.");
+          : r.fixtures.some(f => f.kind === "arenaWard")
+            ? "Use a glowing ward to suppress terrain attacks for 8 seconds."
+            : "Stay clear of marked terrain attacks and use the cover.");
     }
     $("objective").innerHTML = "<b>" + esc(title) + "</b>" + esc(text);
     const h = hint();
@@ -989,6 +1060,7 @@ document.addEventListener("DOMContentLoaded", function () {
       "attack-hud": "attack",
       "dodge-hud": "dodge",
       "skill-hud": "skill",
+      "race-hud": "race",
       "potion-hud": "potion",
       "bag-hud": "inventory",
       "map-hud": "map",
@@ -1004,8 +1076,8 @@ document.addEventListener("DOMContentLoaded", function () {
       DungeonMinigames.games || new DungeonMinigames(view, () => {}).games;
     open(
       "Camp games",
-      "One or two players",
-      '<p>Short challenges between expeditions. Player 1 uses WASD + F. Player 2 uses the compact controls selected in Settings. An expedition save is kept when you play camp games.</p><div class="mini-choices">' +
+      "One to three adventurers",
+      '<p>Short challenges between expeditions. Player 1 uses WASD + F. Player 2 uses the compact controls selected in Settings. An expedition save is kept when you play camp games.</p><button class="primary" data-mini="random">Random challenge</button><div class="mini-choices">' +
         games
           .map(
             (g) =>
@@ -1024,6 +1096,10 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   let activeMiniId = null;
   function startMini(id) {
+    if (id === "random") {
+      const games = DungeonMinigames.games;
+      id = games[Math.floor(Math.random() * games.length)].id;
+    }
     saveRun();
     game = null;
     story = null;
@@ -1047,6 +1123,9 @@ document.addEventListener("DOMContentLoaded", function () {
     document.body.classList.toggle("coop", coop);
     document.body.classList.add("mode-minigames");
     miniHud();
+    const definition = mini.games?.find(g => g.id === id) || DungeonMinigames.games?.find(g => g.id === id);
+    open(definition?.name || 'Camp challenge', mini.variant?.name || 'How to play',
+      '<p>' + esc(definition?.goal || mini.instruction) + '</p><ol>' + (definition?.instructions || [definition?.description || '']).map(line => '<li>' + esc(line) + '</li>').join('') + '</ol><p>' + esc(mini.variant?.description || '') + '</p><small>' + esc(definition?.controls || 'WASD / arrows move · Attack interacts · Dodge avoids hazards') + '</small><div class="actions"><button class="primary" data-action="mini-begin">Ready · Enter</button><button data-action="camp">Return to camp</button></div>', 'minigame-intro');
     return mini;
   }
   function finishMini(result) {
@@ -1062,7 +1141,7 @@ document.addEventListener("DOMContentLoaded", function () {
         Math.floor(result.score || 0) +
         "</b><small>Score</small></div><div><b>" +
         earned +
-        '</b><small>Embers earned</small></div></div><div class="actions"><button data-action="mini-retry" class="primary">Play again</button><button data-action="camp">Return to camp</button><button data-action="mini-menu">Other games</button></div>',
+        '</b><small>Embers earned</small></div></div><div class="actions"><button data-action="mini-retry" class="primary">Play again</button><button data-action="mini-random">Random challenge</button><button data-action="camp">Return to camp</button><button data-action="mini-menu">Other games</button></div>',
       "result",
     );
   }
@@ -1111,6 +1190,7 @@ document.addEventListener("DOMContentLoaded", function () {
       "attack-hud",
       "dodge-hud",
       "skill-hud",
+      "race-hud",
       "potion-hud",
       "bag-hud",
       "map-hud",
@@ -1164,16 +1244,16 @@ document.addEventListener("DOMContentLoaded", function () {
       .forEach((b) => (b.disabled = !story.ready));
   }
   function maybeStory() {
-    const id = ["awakening", "bargain", "archive"][game.floorIndex];
+    const id = ["awakening", "bargain", "archive"][game.chapterIndex ?? game.floorIndex];
     if (game.room.type === "entrance" && !game.story?.seen?.includes(id))
       beginStory(id);
   }
   function arenaIntermission() {
     saveRun();
     open(
-      "Guardian defeated",
-      "Arena · " + game.arena.wave + " / 3",
-      '<p>The next guardian has a different arena modifier. Recover, compare your equipment and prepare for another fight.</p><div class="pause-actions"><button class="primary" data-action="next-arena">Face the next guardian</button><button data-action="arena-gear">Inspect equipment</button><button data-action="camp">Save & return to camp</button></div>',
+      "Encounter cleared",
+      "Arena · " + game.arena.wave + " / " + game.arena.limit,
+      '<p>A new chamber waits beyond the gate. Recover and compare your gear before entering; the final encounter is a giant raid.</p><div class="pause-actions"><button class="primary" data-action="next-arena">Enter the next chamber</button><button data-action="arena-gear">Inspect equipment</button><button data-action="camp">Save & return to camp</button></div>',
       "arena-break",
     );
   }
@@ -1218,6 +1298,7 @@ document.addEventListener("DOMContentLoaded", function () {
       attackPressed: second ? once.attack2 : once.attack,
       dodge: second ? once.dodge2 : once.dodge,
       skill: second ? once.skill2 : once.skill,
+      race: second ? once.race2 : once.race,
       interact: keys.has(second ? p2Keys().interact : settings.keys.interact),
     };
   }
@@ -1262,18 +1343,19 @@ document.addEventListener("DOMContentLoaded", function () {
           hudClock = 0;
         }
       } else if (running && game) {
-        if (!modal && !document.hidden && game.status === "active") {
+        if (!modal && !document.hidden && !doorTransition && game.status === "active") {
           game.advance(dt, {
             players: game.players.map((_, i) => playerInput(i, dt)),
           });
           once = {};
         }
         events();
+        encounterHud();
         if (!story) {
           const input = playerInput(0);
           view.reduced = settings.reduced;
           view.draw(game, dt, {
-            paused: !!modal || document.hidden,
+            paused: !!modal || document.hidden || !!doorTransition,
             aimX: input.aimX,
             aimY: input.aimY,
           });
@@ -1293,7 +1375,7 @@ document.addEventListener("DOMContentLoaded", function () {
           !modal &&
           game.status === "active" &&
           game.mode === "arena" &&
-          game.arena.waiting
+          game.arena.waiting && !game.cinematic && !doorTransition
         )
           arenaIntermission();
         if (!modal && game.status === "active" && runningMode === "campaign")
@@ -1307,6 +1389,7 @@ document.addEventListener("DOMContentLoaded", function () {
         portraits();
       }
     }
+    transitionFrame(dt);
     requestAnimationFrame(frame);
   }
   document.addEventListener("keydown", (e) => {
@@ -1413,7 +1496,21 @@ document.addEventListener("DOMContentLoaded", function () {
       close();
       return;
     }
+    if (modal === "inventory" && e.code === "KeyB") {
+      game.equipBest?.(inventoryPlayer); inventory(inventoryPlayer); saveRun(); return;
+    }
+    if (modal === "minigame-intro" && e.code === "Enter") { e.preventDefault(); close(); return; }
     if (modal) return;
+    if (qteState && game?.encounter && !doorTransition) {
+      e.preventDefault();
+      if (e.code === qteState.keys[qteState.progress]) {
+        qteState.progress++;
+        if (qteState.progress >= qteState.keys.length) { game.resolveEncounter?.(true); qteState = null; keys.clear(); }
+      } else if (["KeyF", "KeyE", "Space"].includes(e.code)) {
+        game.resolveEncounter?.(false); qteState = null; keys.clear();
+      }
+      return;
+    }
     if (!running) {
       if (e.code === "Enter" && e.target.tagName !== "BUTTON") launch();
       return;
@@ -1440,8 +1537,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (e.code === settings.keys.potion && game) game.usePotion(0);
     if (e.code === settings.keys.dodge) once.dodge = true;
     if (e.code === settings.keys.skill) once.skill = true;
+    if (e.code === settings.keys.race) once.race = true;
     if (secondAction === "dodge") once.dodge2 = true;
     if (secondAction === "skill") once.skill2 = true;
+    if (secondAction === "race") once.race2 = true;
     if (secondAction === "interact" && game) game.interact(secondHuman());
     if (secondAction === "potion" && game) game.usePotion(secondHuman());
   });
@@ -1479,6 +1578,32 @@ document.addEventListener("DOMContentLoaded", function () {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     sound.unlock();
+    if (b.dataset.shopTab) { shopTab = b.dataset.shopTab; renderShops(); return; }
+    if (b.dataset.shopPlayer !== undefined) { shopPlayer = Number(b.dataset.shopPlayer); renderShops(); return; }
+    if (b.dataset.shopItem) {
+      const [kind, id] = b.dataset.shopItem.split(':');
+      if (!Progression.owns(profile, kind, id)) {
+        const purchased = Progression.purchase(profile, kind, id); if (!purchased) return;
+        profile = C.profile(purchased);
+      }
+      profile = C.profile(Progression.select(profile, kind, id) || profile);
+      if (kind === 'class') partyConfig[shopPlayer].classId = id;
+      if (kind === 'race') partyConfig[shopPlayer].raceId = id;
+      if (kind === 'power') partyConfig[shopPlayer].powerId = id;
+      selected = partyConfig[0].classId;
+      setParty(partyConfig); return;
+    }
+    if (b.dataset.campaign && Campaigns.canPlay(profile, b.dataset.campaign)) { selectedCampaign = b.dataset.campaign; menu(); persist(); return; }
+    if (b.dataset.equipBest !== undefined) { inventoryPlayer = Number(b.dataset.equipBest); game.equipBest?.(inventoryPlayer); inventory(inventoryPlayer); saveRun(); return; }
+    if (b.dataset.salvageItem) {
+      const gold = game.salvageItem(b.dataset.salvageItem, inventoryPlayer);
+      if (gold) { notice('Salvaged for ' + gold + ' gold.'); inventory(inventoryPlayer); saveRun(); }
+      return;
+    }
+    if (b.dataset.salvageAll !== undefined) {
+      inventoryPlayer = Number(b.dataset.salvageAll);
+      game.salvageAll(inventoryPlayer); inventory(inventoryPlayer); saveRun(); return;
+    }
     if (b.dataset.p2Scheme) {
       settings.p2Scheme = b.dataset.p2Scheme;
       resolveBindings();
@@ -1572,12 +1697,14 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     const a = b.dataset.action;
     if (a === "resume") close();
+    if (a === "mini-begin") close();
     if (a === "camp") camp();
     if (a === "retry") {
       if (mini) startMini(activeMiniId);
       else start();
     }
     if (a === "mini-retry") startMini(activeMiniId);
+    if (a === "mini-random") startMini("random");
     if (a === "mini-menu") {
       mini = null;
       miniMenu();
@@ -1593,6 +1720,15 @@ document.addEventListener("DOMContentLoaded", function () {
       persist();
       options();
     }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.dataset.autoEquip !== undefined && game) {
+      const index = Number(e.target.dataset.autoEquip);
+      game.setAutoEquipOnPickup?.(e.target.checked, index);
+      if (e.target.checked) game.equipBest?.(index);
+      saveRun();
+    }
+    if (e.target.hasAttribute('data-auto-default')) { settings.autoEquip = e.target.checked; persist(); }
   });
   $("new-run").onclick = launch;
   $("story-reveal").onclick = () => story?.reveal();

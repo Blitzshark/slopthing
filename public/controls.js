@@ -7,6 +7,7 @@
       actions: {
         attack: "Numpad0",
         skill: "Numpad1",
+        race: "NumpadDecimal",
         dodge: "Numpad3",
         interact: "Numpad7",
         potion: "Numpad9",
@@ -19,6 +20,7 @@
       actions: {
         attack: "Period",
         skill: "Slash",
+        race: "Semicolon",
         dodge: "ShiftRight",
         interact: "Enter",
         potion: "Quote",
@@ -48,15 +50,15 @@
         Number(has("KeyW") || (!coop && has("ArrowUp"))),
     };
   }
-  function p2Action(code, scheme = "keypad") {
-    const keys = (schemes[scheme] || schemes.keypad).actions;
+  function p2Action(code, scheme = "arrowcluster") {
+    const keys = (schemes[scheme] || schemes.arrowcluster).actions;
     return Object.keys(keys).find((action) => keys[action] === code) || null;
   }
-  function reserved(scheme = "keypad") {
+  function reserved(scheme = "arrowcluster") {
     return [
       ...arrows,
       ...pad,
-      ...Object.values((schemes[scheme] || schemes.keypad).actions),
+      ...Object.values((schemes[scheme] || schemes.arrowcluster).actions),
     ];
   }
   function label(code) {
@@ -74,6 +76,8 @@
         BracketRight: "]",
         NumpadAdd: "Num+",
         NumpadSubtract: "Num−",
+        NumpadDecimal: "Num.",
+        Semicolon: ";",
         Enter: "Enter",
       }[code] ||
       String(code)

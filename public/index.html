@@ -7,6 +7,9 @@
     <title>Embervault</title>
     <link rel="stylesheet" href="style.css" />
     <script defer src="dungeon-data.js"></script>
+    <script defer src="gear.js"></script>
+    <script defer src="progression.js"></script>
+    <script defer src="campaigns.js"></script>
     <script defer src="dungeon-core.js"></script>
     <script defer src="sprites.js"></script>
     <script defer src="dungeon-view.js"></script>
@@ -22,6 +25,8 @@
   <body>
     <canvas id="world" aria-label="Dungeon adventure"></canvas>
     <div id="shade"></div>
+    <div id="door-fade" aria-hidden="true"></div>
+    <section id="encounter-qte" class="encounter-qte" hidden aria-live="polite"></section>
     <main id="menu" class="screen">
       <div class="menu-wrap">
         <header class="brand">
@@ -33,7 +38,7 @@
           <button class="mode-card selected" data-mode="campaign">
             <b>Campaign</b><small>Story, exploration & loot</small></button
           ><button class="mode-card" data-mode="arena">
-            <b>Boss arena</b><small>Three randomized guardians</small></button
+            <b>Boss arena</b><small>Miniboss gauntlet & giant raid</small></button
           ><button class="mode-card" data-mode="minigames">
             <b>Camp games</b><small>Quick challenges for up to three</small>
           </button>
@@ -49,6 +54,7 @@
             </div>
             <div id="classes" class="class-grid"></div>
             <p id="class-detail" class="muted"></p>
+            <div id="campaign-select" class="campaign-select"></div>
             <div id="party-slots" class="party-slots"></div>
             <div class="actions">
               <button id="new-run" class="primary">
@@ -73,13 +79,14 @@
           </section>
           <section class="panel legacy">
             <div class="section-top">
-              <h2>At the campfire</h2>
+              <h2>Outfit your party</h2>
               <span id="embers">0 embers</span>
             </div>
             <p class="muted">
-              Carry embers home from each expedition. Invest them in your next
-              descent.
+              Spend expedition embers on characters and powers. Each character keeps an innate ability alongside its weapon skill.
             </p>
+            <div id="camp-shop-target" class="camp-shop-tabs"></div>
+            <nav id="camp-shop-tabs" class="camp-shop-tabs" aria-label="Camp shops"></nav>
             <div id="meta-upgrades"></div>
             <div id="camp-record" class="record"></div>
           </section>
@@ -90,7 +97,7 @@
             <button class="text-button" data-open="settings">Settings</button
             ><button class="text-button" data-open="credits">Credits</button>
           </div>
-          <span>v9.2 · Offline</span>
+          <span>v9.3 · Offline</span>
         </footer>
       </div>
     </main>
@@ -144,6 +151,7 @@
             <kbd>Q</kbd><b id="skill-name">Skill</b
             ><small id="skill-status">Ready</small>
           </button>
+          <button id="race-hud" class="race-ability-hud"><kbd>T</kbd><b id="race-name">Innate</b><small id="race-status">Ready</small></button>
           <button id="potion-hud">
             <kbd>R</kbd><b>Potion</b><small id="potion-count"></small>
           </button>
@@ -171,6 +179,7 @@
             <kbd>Num1</kbd><b id="p2-skill-name">Skill</b
             ><small id="p2-skill-status">Ready</small>
           </button>
+          <button id="p2-race-hud" class="race-ability-hud"><kbd>Num.</kbd><b id="p2-race-name">Innate</b><small id="p2-race-status">Ready</small></button>
           <button id="p2-potion-hud">
             <kbd>Num9</kbd><b>Potion</b><small id="p2-potion-count"></small>
           </button>

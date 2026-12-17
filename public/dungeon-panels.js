@@ -3,6 +3,12 @@
   const D =
       root.DungeonData ||
       (typeof require === "function" ? require("./dungeon-data.js") : {}),
+    G =
+      root.DungeonGear ||
+      (typeof require === "function" ? require("./gear.js") : {}),
+    P =
+      root.DungeonProgression ||
+      (typeof require === "function" ? require("./progression.js") : {}),
     esc = (v) =>
       String(v ?? "").replace(
         /[&<>"']/g,
@@ -16,6 +22,15 @@
           })[c],
       );
   const colors = ["#e6c386", "#99cabb", "#b9a3d9"];
+  function itemBase(item) {
+    return item
+      ? (item.kind === "weapon"
+          ? D.weapons
+          : item.kind === "armor"
+            ? D.armor
+            : D.charms)?.[item.baseId]
+      : null;
+  }
   function spriteFor(item) {
     if (!item) return null;
     const set =
@@ -36,20 +51,65 @@
           '"></canvas>'
       : "";
   }
+  function statNumber(value, unit = "") {
+    const n = Number(value) || 0,
+      rounded = Math.round(n * 100) / 100;
+    return rounded + unit;
+  }
+  function comparisonHTML(current, item, player) {
+    const rows = G.compare?.(current, item, player, D) || [];
+    if (!rows.length) return "";
+    return (
+      '<div class="gear-comparison"><small class="comparison-caption">' +
+      (current && current.id !== item.id
+        ? "Compared with " + esc(current.name)
+        : current
+          ? "Currently equipped"
+          : "Compared with empty " + esc(item.kind) + " slot") +
+      '</small><table aria-label="Equipment stat comparison"><thead><tr><th>Stat</th><th>Worn</th><th>Selected</th></tr></thead><tbody>' +
+      rows.map((row) => {
+        const delta = Number(row.delta) || 0,
+          better = delta !== 0 && (row.higherIsBetter === false ? delta < 0 : delta > 0),
+          tone = delta === 0 ? "" : better ? "gear-better" : "gear-worse";
+        return '<tr><th scope="row">' + esc(row.label) + '</th><td>' +
+          esc(statNumber(row.current, row.unit)) + '</td><td class="' + tone + '">' +
+          esc(statNumber(row.candidate, row.unit)) +
+          (delta ? '<small>' + (delta > 0 ? "+" : "") + esc(statNumber(delta, row.unit)) + '</small>' : "") +
+          '</td></tr>';
+      }).join("") +
+      '</tbody></table></div>'
+    );
+  }
+  function passivesHTML(item) {
+    const passives = G.passives?.(item, D) || [];
+    if (!passives.length) return "";
+    return '<div class="item-passives"><h4>Gear passives</h4>' + passives.map((passive) =>
+      '<div class="gear-passive"><b>' + esc(passive.name) + '</b><p>' +
+      esc(passive.description) + '</p></div>'
+    ).join("") + '</div>';
+  }
+  function abilityHTML(label, ability, key) {
+    if (!ability?.name) return "";
+    return '<div class="inventory-ability"><small>' + esc(label) +
+      (key ? ' <kbd>' + esc(key) + '</kbd>' : "") + '</small><b>' +
+      esc(ability.name) + '</b><p>' + esc(ability.description || "") + '</p>' +
+      (ability.cooldown ? '<small>' + esc(ability.cooldown) + 's cooldown</small>' : "") + '</div>';
+  }
   function inventoryHTML(game, index = 0, selected = 0) {
     const p = game.players[index],
       items = p.inventory,
       slot = Math.max(0, Math.min(35, Number(selected) || 0)),
       item = items[slot],
-      base = item
-        ? (item.kind === "weapon"
-            ? D.weapons
-            : item.kind === "armor"
-              ? D.armor
-              : D.charms)[item.baseId]
-        : null;
-    const equipped = item && p.equipped[item.kind] === item.id;
-    const cls = D.classes[p.classId];
+      base = itemBase(item),
+      current = item ? items.find((i) => i.id === p.equipped[item.kind]) : null;
+    const equipped = item && p.equipped[item.kind] === item.id,
+      cls = D.classes[p.classId],
+      race = P.races?.[p.raceId] || P.races?.human,
+      weaponAbility = D.weaponAbilities?.[p.weaponId],
+      classAbility = game.raceAbility?.(index) || D.raceAbilities?.[p.classId] || cls.raceAbility || cls.activeAbility,
+      innate = cls.innate || { name: cls.passive, description: cls.passiveDescription },
+      salvageable = items.filter((it) => p.equipped[it.kind] !== it.id && !["rare", "epic"].includes(it.rarity)),
+      salvageGold = salvageable.reduce((total, it) => total + (Number(game.salvageValue?.(it)) || 0), 0);
     let details =
       "<h3>Empty slot</h3><p>Select an item to see its details.</p>";
     if (item) {
@@ -57,7 +117,7 @@
         '<small class="rarity-' +
         esc(item.rarity) +
         '">' +
-        esc(D.rarities[item.rarity].name) +
+        esc(D.rarities[item.rarity]?.name || item.rarity) +
         " " +
         esc(item.kind) +
         "</small><h3>" +
@@ -71,17 +131,19 @@
             "s attack</span><span>" +
             base.range +
             " range</span></div>"
-          : "<p>" + esc(item.description) + "</p>") +
+          : "<p>" + esc(item.description || base?.description || "") + "</p>") +
+        comparisonHTML(current, item, p) +
+        passivesHTML(item) +
         (item.kind === "weapon"
           ? "<p>" +
             esc(base.description) +
-            "</p><h4>Weapon skill · Q</h4><b>" +
+            "</p><h4>Weapon ability</h4><b>" +
             esc(D.weaponAbilities?.[item.baseId]?.name || "") +
             "</b><p>" +
             esc(D.weaponAbilities?.[item.baseId]?.description || "") +
             "</p>"
           : "") +
-        '<button class="primary" data-equip="' +
+        '<div class="actions item-actions"><button class="primary" data-equip="' +
         esc(item.id) +
         '" ' +
         (equipped ? "disabled" : "") +
@@ -94,10 +156,23 @@
         items.filter((i) => i.kind === "weapon").length <= 1
           ? 'disabled title="Keep one weapon"'
           : "") +
-        ">Drop · X</button>";
+        '>Drop · X</button><button data-salvage-item="' +
+        esc(item.id) +
+        '" ' +
+        (equipped ? 'disabled title="Equip another item before salvaging this gear"' : "") +
+        '>Salvage · ' +
+        (Number(game.salvageValue?.(item)) || 0) +
+        ' gold</button></div>';
     }
     return (
-      '<div class="inventory-layout"><section class="inventory-body"><div class="inventory-top"><div class="inventory-preview"><canvas width="64" height="88" data-inventory-hero="' +
+      '<div class="inventory-layout"><section class="inventory-body"><div class="inventory-toolbar"><div class="inventory-toolbar-actions"><button class="primary" data-equip-best="' +
+      index + '">Equip Best</button><button data-salvage-all="' + index +
+      '" title="Salvage ' + salvageable.length + ' unequipped common or uncommon items for ' + salvageGold +
+      ' gold" aria-describedby="salvage-help-' + index + '" ' + (salvageable.length ? "" : "disabled") +
+      '>Salvage All</button></div><label class="auto-equip-toggle"><input type="checkbox" data-auto-equip="' +
+      index + '" ' + (p.autoEquipOnPickup ? "checked" : "") +
+      '>Auto-equip better loot</label></div><small class="inventory-help inventory-salvage-help" id="salvage-help-' + index +
+      '">Salvage all keeps equipped, rare and epic gear.</small><div class="inventory-top"><div class="inventory-preview"><canvas width="64" height="88" data-inventory-hero="' +
       p.classId +
       '"></canvas><small>' +
       cls.name +
@@ -129,11 +204,7 @@
       p.potions +
       " healing potions</span><span>" +
       Math.round(p.stats.defense * 100) +
-      "% protection</span><small>" +
-      esc(cls.passive || "") +
-      " · " +
-      esc(cls.passiveDescription || "") +
-      '</small></div></div><div class="gear-grid" role="grid" aria-label="Backpack">' +
+      '% protection</span></div></div><div class="gear-grid" role="grid" aria-label="Backpack">' +
       Array.from({ length: 36 }, (_, i) => {
         const it = items[i];
         return (
@@ -142,6 +213,7 @@
           (it ? "rarity-" + it.rarity : "empty") +
           '" role="gridcell" aria-label="' +
           esc(it?.name || "Empty slot " + (i + 1)) +
+          '" aria-selected="' + (i === slot) +
           '" data-slot-index="' +
           i +
           '">' +
@@ -152,7 +224,12 @@
           "</button>"
         );
       }).join("") +
-      '</div><small class="inventory-help">Arrow keys select · Enter equips · X drops · Esc closes</small></section><aside class="item-detail">' +
+      '</div><small class="inventory-help">Arrow keys select · Enter equips · X drops · Esc closes</small><div class="inventory-abilities">' +
+      abilityHTML("Racial trait", race) +
+      abilityHTML(cls.name + " innate", innate) +
+      abilityHTML(cls.name + " active", classAbility) +
+      abilityHTML("Equipped weapon", weaponAbility) +
+      '</div></section><aside class="item-detail">' +
       details +
       "</aside></div>"
     );
@@ -196,7 +273,7 @@
       .forEach((c) =>
         view.portrait(
           c,
-          { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m" }[
+          { knight: "knight_m", arcanist: "wizzard_m", rogue: "elf_m", necromancer: "necromancer" }[
             c.dataset.inventoryHero
           ],
         ),

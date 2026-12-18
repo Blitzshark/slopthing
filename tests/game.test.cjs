@@ -880,7 +880,7 @@ test("enemy AI pursues, retreats at close range, telegraphs strikes and fires af
   assert.ok(strike.p.hp < strike.p.maxHp);
 });
 
-test("each miniboss alternates its own attacks and stronger enemies change phase", () => {
+test("each miniboss chooses distinct legal opening attacks and stronger enemies change phase", () => {
   const expected = {
     bone_captain: ["charge", "fan"],
     root_brute: ["quake", "spores"],
@@ -895,7 +895,7 @@ test("each miniboss alternates its own attacks and stronger enemies change phase
       g._windup(e);
       seen.push(e.attack.kind);
     }
-    assert.deepEqual(seen, kinds);
+    assert.deepEqual([...seen].sort(), [...kinds].sort());
     e.hp = e.maxHp * 0.4;
     e.attack = null;
     e.cooldown = 100;
@@ -918,14 +918,16 @@ test("the three bosses have unique phase patterns, bounded summons, warning haza
     e.cooldown = 100;
     g.step(1 / 60);
     assert.equal(e.phase, 3);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 32; i++) {
       e.attack = null;
       g._windup(e);
+      assert.ok(kinds.includes(e.attack.kind));
+      assert.notEqual(e.attack.kind, seen.at(-1), "bosses do not immediately repeat an attack");
       seen.push(e.attack.kind);
       assert.ok(e.attack.timer >= 0.8);
       g._executeEnemy(e, e.attack);
     }
-    assert.deepEqual(seen, kinds);
+    assert.deepEqual([...new Set(seen)].sort(), [...kinds].sort());
     if (kind === "bloom_matriarch") {
       for (let i = 0; i < 10; i++) g._executeEnemy(e, { kind: "summon" });
       assert.equal(g.enemies.filter((e) => e.summon && e.hp > 0).length, 4);

@@ -19,6 +19,20 @@ function build() {
     path.join(pub, "sprites.js"),
     "globalThis.EmberArt=" + JSON.stringify(art) + ";\n",
   );
+  const media = { sheets: {}, audio: {} };
+  for (const relative of ["pixel-assets/expansion/manifest.json", "audio-assets/manifest.json"]) {
+    const manifestFile = path.join(pub, relative);
+    if (!fs.existsSync(manifestFile)) continue;
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")), directory = path.dirname(manifestFile);
+    for (const entry of manifest.entries || []) {
+      const file = path.resolve(directory, entry.file);
+      if (!file.startsWith(directory + path.sep)) throw new Error("Asset path leaves its pack");
+      const bytes = fs.readFileSync(file), audio = entry.type === "audio";
+      const mime = audio ? (path.extname(file) === ".mp3" ? "audio/mpeg" : "audio/ogg") : "image/png";
+      media[audio ? "audio" : "sheets"][entry.id] = { ...entry, data: "data:" + mime + ";base64," + bytes.toString("base64") };
+    }
+  }
+  fs.writeFileSync(path.join(pub, "media.js"), "globalThis.EmberMedia=" + JSON.stringify(media) + ";\n");
   let html = fs.readFileSync(path.join(pub, "index.html"), "utf8");
   html = html.replace(
     /<link\s+rel="stylesheet"\s+href="style.css"\s*\/?>/,

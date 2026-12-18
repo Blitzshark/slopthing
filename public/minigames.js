@@ -64,18 +64,18 @@
   // Every catalogue entry changes an objective, a collision layout and an
   // environmental rule. Seeds vary the round within that explicit challenge.
   const FAMILIES = [
-    { id: "survival", name: "Ember Vigil", duration: 40, goal: "Keep at least one adventurer standing for 40 seconds.", instructions: ["Escape the warning rings before they erupt.", "Keep a dodge ready and revive fallen allies when the floor is clear."] },
-    { id: "collect-bank", name: "Crystal Couriers", duration: 75, goal: "Bank 12 crystals, plus 6 for each additional adventurer.", instructions: ["Walk over crystals to collect up to three.", "Return to the campfire to bank them. A hit spills your load."] },
-    { id: "rune-order", name: "Rune Echo", duration: 75, goal: "Watch and repeat three rune sequences.", instructions: ["Memorize the glowing symbols while WATCH is shown.", "During YOUR TURN, stand on each matching stone and tap attack or interact."] },
-    { id: "hill-hold", name: "Lantern Keepers", duration: 60, goal: "Keep the central lantern occupied for 20 seconds in total.", instructions: ["Stand inside the gold lantern ring to build the shared timer.", "The timer pauses when everyone leaves. Multiple heroes do not charge it faster."] },
-    { id: "beacon-trail", name: "Wandering Wisps", duration: 65, goal: "Capture seven moving wisps by staying near each for 1.5 seconds.", instructions: ["Follow the moving blue ring and stay inside to capture the wisp.", "Progress slips away when nobody is close. Each capture reveals a new route."] },
-    { id: "conveyor-run", name: "Current Runners", duration: 65, goal: "Make five crossings between the alternating west and east gates.", instructions: ["Reach the glowing gate, then cross back to the other side.", "The three marked conveyor lanes push in alternating directions."] },
-    { id: "pressure-tiles", name: "Six Seals", duration: 65, goal: "Charge all six pressure seals by standing on each for 2 seconds.", instructions: ["Stand inside an unlit seal until it turns green.", "An unfinished seal loses charge when abandoned; finished seals stay lit."] },
-    { id: "meteor-catch", name: "Star Catchers", duration: 60, goal: "Catch eight golden stars at their landing rings.", instructions: ["Gold rings mark falling stars. Be inside when their countdown ends.", "Stars are safe to catch; red warning rings still hurt. Missed stars vanish."] },
-    { id: "color-shelter", name: "Prismatic Refuge", duration: 60, goal: "Shelter on the announced rune color through eight pulses.", instructions: ["Read the safe color and symbol, then enter its matching circle.", "After a five-second warning, the rest of the floor becomes dangerous."] },
-    { id: "coin-heist", name: "Quiet Vault", duration: 75, goal: "Deliver three treasure sacks, plus one per additional adventurer.", instructions: ["At the eastern vault, HOLD attack or interact for 2 seconds to take a sack.", "Carry it to the western campfire. Sacks slow you down; damage drops your sack."] },
-    { id: "statue-sneak", name: "The Watching Statue", duration: 100, goal: "Reach four alternating gates without moving while the statue watches.", instructions: ["Move toward the glowing gate while the statue is green.", "Stop during the amber warning. Movement on red hurts and returns you to the last gate."] },
-    { id: "orb-push", name: "Moonstone Rollers", duration: 70, goal: "Push the moonstone into four successive gold goal rings.", instructions: ["Walk into the white moonstone to push it; position yourself behind it.", "Guide it around the stone walls. Every goal moves the target to a new corner."] },
+    { id: "survival", name: "Ember Rivals", duration: 110, goal: "Score most by surviving and snatching ember sparks for 110 seconds.", instructions: ["Earn 20 points each second alive; steal the shared sparks for 40 more.", "Dodge the warnings and shove rivals toward danger. Falling costs 50 points and a three-second respawn."] },
+    { id: "collect-bank", name: "Crystal Couriers", duration: 110, goal: "Be first to bank 72 crystals, or bank the most in 110 seconds.", instructions: ["Collect up to three crystals and bring them to the fire for your own score.", "Race rivals to the shared crystals. Shoving steals one crystal; damage spills your load."] },
+    { id: "rune-order", name: "Rune Rivals", duration: 120, goal: "Win the rune race: complete six echoes or lead the score at 120 seconds.", instructions: ["Watch the glowing symbols; everyone then repeats the sequence independently.", "Stand on each rune and tap attack or interact. First to finish each echo earns a bonus; mistakes reset only your progress."] },
+    { id: "hill-hold", name: "Lantern Duel", duration: 110, goal: "Hold the lantern alone for 80 seconds, or lead when 110 seconds expire.", instructions: ["Only the sole player inside the gold ring earns time and points.", "A contested lantern stops scoring. Shove or dash into rivals to knock them out."] },
+    { id: "beacon-trail", name: "Wisp Chase", duration: 110, goal: "Claim 20 wisps before your rivals, or lead after 110 seconds.", instructions: ["Stay inside the moving blue ring for 1.5 seconds to claim a wisp for yourself.", "The first claim moves the wisp and clears rival charge. Shove competitors away before they finish."] },
+    { id: "conveyor-run", name: "Current Racers", duration: 110, goal: "Complete 20 personal gate crossings first, or lead at 110 seconds.", instructions: ["Race between your color-marked east and west gates; each player has their own next gate.", "Use alternating conveyor lanes and dodge past rivals. Shoves can send runners into the wrong lane."] },
+    { id: "pressure-tiles", name: "Seal Takeover", duration: 110, goal: "Own all six seals, or earn the most territory points in 110 seconds.", instructions: ["Stand alone on a seal for two seconds to claim or steal it in your color.", "Owned seals earn five points per second. Contest an enemy seal to stop a capture, then shove them off."] },
+    { id: "meteor-catch", name: "Star Scramble", duration: 100, goal: "Catch 18 stars first, or catch the most in 100 seconds.", instructions: ["Gold rings show where stars will land. Reach them before their countdown ends.", "Only the closest player catches each star. Shove a rival out just before impact; red rings still hurt."] },
+    { id: "color-shelter", name: "Prism Knockout", duration: 100, goal: "Score the most safe-color pulses in 100 seconds; early arrivals earn extra.", instructions: ["Read the safe color, then race to its matching circle before the pulse.", "A safe pulse earns 100 points plus an arrival bonus. Shove rivals out of the circle before the floor flashes."] },
+    { id: "coin-heist", name: "Vault Bandits", duration: 120, goal: "Deliver eight sacks first, or steal the highest score in 120 seconds.", instructions: ["Hold attack or interact at the vault for two seconds. One sack becomes available every four seconds.", "Carry sacks to the western fire. Shoving a carrier drops their sack so anyone can steal it."] },
+    { id: "statue-sneak", name: "Statue Sprint", duration: 120, goal: "Reach fourteen personal gates first, or lead after 120 seconds.", instructions: ["Race to your colored gate on green and stop on amber; each runner has their own route progress.", "Moving on red hurts and returns you to your own last gate. Shoves can disrupt a rival's timing."] },
+    { id: "orb-push", name: "Moonstone Melee", duration: 110, goal: "Score twelve moonstone goals first, or lead at 110 seconds.", instructions: ["Walk into the moonstone to roll it into the gold goal. The last player to push it owns the goal.", "Steal possession with a last-second push or shove the carrier away. The next goal moves to a new corner."] },
   ];
   const ARENAS = [
     { id: "open-court", name: "Open Court", blocks: [] },
@@ -109,9 +109,9 @@
     rule: rule.id,
     duration: family.duration,
     goal: family.goal,
-    controls: MOVEMENT + ((family.id === "rune-order" || family.id === "coin-heist") ? " Attack or interact operates the objective." : " Objectives activate by walking close.") + " Stand still beside a fallen ally for 3 seconds to revive them.",
+    controls: MOVEMENT + ((family.id === "rune-order" || family.id === "coin-heist") ? " Attack or interact operates the objective." : " Objectives activate by walking close.") + " Attack shoves nearby rivals (1.4-second cooldown); dodge also bumps rivals. Falling costs 50 points; respawn after 3 seconds.",
     description: family.goal + " " + rule.instructions,
-    instructions: Object.freeze([...family.instructions, rule.instructions, "Stand still within the fallen ally's rescue ring for 3 seconds. If everyone falls, the round ends."]),
+    instructions: Object.freeze([...family.instructions, rule.instructions, "Highest personal score wins. Attack shoves rivals; falling costs 50 points and respawns you in three seconds."]),
   })))));
   const CHALLENGE_BY_ID = new Map(CATALOGUE.map((challenge) => [challenge.id, challenge]));
 
@@ -144,7 +144,12 @@
         ? (Math.floor(Math.random() * 4294967296) ^ Math.imul(++roundSerial, 0x9e3779b9)) >>> 0
         : seedNumber(chosenSeed);
       this.seed = this.roundSeed;
+      this.versus = options.cooperative !== true && (id === "random" || options.versus === true);
       this.challenge = id === "random" ? CATALOGUE[Math.floor(this.random() * CATALOGUE.length)] : CHALLENGE_BY_ID.get(id) || null;
+      if (this.versus && !this.challenge) {
+        const family = { "ember-dodge": "survival", "crystal-relay": "collect-bank", "rune-echo": "rune-order" }[aliases[id] || id] || "survival";
+        this.challenge = CHALLENGE_BY_ID.get(`${family}--open-court--ember-rain`);
+      }
       this.game = this.challenge
         ? { ...this.challenge, name: this.challenge.shortName, variants: [{ id: `${this.challenge.arena}--${this.challenge.rule}`, name: `${ARENAS.find((a) => a.id === this.challenge.arena).name} · ${RULES.find((r) => r.id === this.challenge.rule).name}` }] }
         : this.games.find((g) => g.id === (aliases[id] || id)) || this.games[0];
@@ -163,18 +168,19 @@
       };
       const supplied = Array.isArray(coop) ? coop : Array.isArray(options.party) ? options.party : Array.isArray(options.players) ? options.players : null;
       const requested = supplied ? supplied.length : typeof coop === "number" ? coop : options.count ?? options.playerCount ?? (options.humanCount !== undefined || options.aiCount !== undefined ? Number(options.humanCount || 1) + Number(options.aiCount || 0) : coop ? 2 : 1);
-      const count = clamp(Math.floor(Number(requested) || 1), 1, 3);
-      const humans = clamp(Math.floor(Number(options.humanCount ?? Math.min(count, 2)) || 1), 1, 2);
+      const count = clamp(Math.floor(Number(requested) || 1), this.versus ? 2 : 1, 3);
+      const humans = clamp(Math.floor(Number(options.humanCount ?? (this.versus && !supplied ? 1 : Math.min(count, 2))) || 1), 1, 2);
       let humanIndex = 0;
       this.party = Array.from({ length: count }, (_, i) => {
         const entry = supplied && supplied[i] || {};
-        const controller = i === 0 || ((entry.controller || entry) !== "ai" && (supplied ? humanIndex < 2 : i < humans)) ? "human" : "ai";
+        const addedOpponent = this.versus && i >= Number(requested);
+        const controller = i === 0 || (!addedOpponent && (entry.controller || entry) !== "ai" && (supplied ? humanIndex < 2 : i < humans)) ? "human" : "ai";
         return { classId: entry.classId || ["knight", "rogue", "arcanist"][i], raceId: ["human", "elf", "dwarf"].includes(entry.raceId) ? entry.raceId : "human", controller, humanIndex: controller === "human" ? humanIndex++ : null };
       });
       this.humanCount = humanIndex;
-      this.coop = count > 1;
+      this.coop = !this.versus && count > 1;
       this.aiPartner = this.party.some((p) => p.controller === "ai");
-      this.duration = this.game.duration;
+      this.duration = !this.versus && this.challenge ? ({ survival: 40, "collect-bank": 75, "rune-order": 75, "hill-hold": 60, "beacon-trail": 65, "conveyor-run": 65, "pressure-tiles": 65, "meteor-catch": 60, "color-shelter": 60, "coin-heist": 75, "statue-sneak": 100, "orb-push": 70 }[this.family]) : this.game.duration;
       this.time = 0;
       this.score = 0;
       this.status = "active";
@@ -267,6 +273,7 @@
       }
       if (this.id === "rune-echo") this.newSequence();
       if (this.challenge) this.initCatalogue();
+      if (this.versus) this.initVersus();
       return this;
     }
 
@@ -354,6 +361,17 @@
     }
 
     stepRevives(dt) {
+      if (this.versus) {
+        for (const p of this.players) {
+          if (p.hp > 0) continue;
+          if (!(p.respawn > 0)) p.respawn = 3;
+          p.respawn = Math.max(0, p.respawn - dt);
+          if (p.respawn > 1e-8) continue;
+          Object.assign(p, { ...p.spawn, hp: 3, downed: false, respawn: 0, invulnerable: 1.5, carry: 0, heistCharge: 0, captureCharge: 0 });
+          this.pop("BACK IN THE RACE", p.x, p.y - 35, p.color);
+        }
+        return;
+      }
       for (const fallen of this.players) {
         if (fallen.hp > 0) continue;
         const rescuer = this.players.find((p) => p.hp > 0 && !p.moving && p.dash <= 0 && distance(p, fallen) <= this.reviveRadius);
@@ -429,6 +447,301 @@
       this.notice = this.game.goal;
       this.noticeUntil = 5;
       this.goal = this.objective.target;
+    }
+
+    initVersus() {
+      const targets = { survival: 110, "collect-bank": 72, "rune-order": 6, "hill-hold": 80, "beacon-trail": 20, "conveyor-run": 20, "pressure-tiles": 6, "meteor-catch": 18, "color-shelter": 15, "coin-heist": 8, "statue-sneak": 14, "orb-push": 12 };
+      this.objective = { progress: 0, target: targets[this.family] };
+      this.goal = this.objective.target;
+      this.droppedSacks = [];
+      this.vaultReadyAt = 0;
+      this.orbOwner = null;
+      this.raceGates = [-1, 1].map((side) => ({ ...this.freePoint(side < 0 ? 92 : 628, 240, 27), radius: 30 }));
+      for (const p of this.players) {
+        const point = this.freePoint(this.family === "conveyor-run" || this.family === "statue-sneak" ? 92 : 320 + p.id * 40, 330 - p.id * 9, 12);
+        Object.assign(p, { ...point, spawn: { ...point }, name: `P${p.id + 1}${p.controller === "ai" ? " Bot" : ""}`, score: 0, progress: 0, banked: 0, deaths: 0, shoveCooldown: 0, bumpedUntil: 0, captureCharge: 0, sequenceIndex: 0, runeFinished: false, runeMistakes: 0, gateSide: 1, lastGate: { ...this.raceGates[0] }, shelterArrival: null });
+      }
+      for (const tile of this.tiles) Object.assign(tile, { owner: null, contender: null, charge: 0, lit: false });
+      if (this.family === "survival") this.crystals = Array.from({ length: 7 }, () => ({ ...this.randomPoint(15), readyAt: 0, phase: this.random() * 6 }));
+      if (this.family === "rune-order") { this.phase = "watch"; this.phaseTime = 0; }
+      if (this.family === "color-shelter") for (const zone of this.safeZones) zone.radius = 31;
+      this.notice = this.game.goal;
+      this.noticeUntil = 5;
+    }
+
+    rankPlayers() {
+      return [...this.players].sort((a, b) => b.score - a.score || b.progress - a.progress || a.deaths - b.deaths || b.hp - a.hp || a.id - b.id);
+    }
+
+    finishVersus() {
+      if (this.finished || this.status !== "active") return;
+      const ranking = this.rankPlayers().map((p, i) => ({ id: p.id, playerIndex: p.id, name: p.name, controller: p.controller, rank: i + 1, score: Math.round(p.score), progress: Math.round(p.progress * 10) / 10, deaths: p.deaths }));
+      const winner = ranking[0], won = winner.controller === "human";
+      this.finished = true;
+      this.status = won ? "won" : "lost";
+      this.score = Math.round(this.players[0].score);
+      this.result = { id: this.id, title: `${winner.name} wins!`, text: `${winner.name} wins ${this.game.name} with ${winner.score} points. ${ranking.map((p) => `${p.rank}. ${p.name}: ${p.score}`).join(" · ")}`, score: this.score, won, versus: true, winner, ranking, time: this.time, banked: this.players[0].banked, rounds: this.players[0].progress, seed: this.roundSeed, variant: this.variant.id, family: this.family, arena: this.challenge.arena, rule: this.challenge.rule };
+      this.onFinish(this.result);
+    }
+
+    award(p, points, progress = 0, label) {
+      p.score += points;
+      p.progress += progress;
+      if (label) this.pop(label, p.x, p.y - 38, p.color);
+    }
+
+    dropSack(p) {
+      if (!p.carry) return;
+      this.droppedSacks.push({ ...this.freePoint(p.x, p.y, 12), readyAt: this.time + 0.45, expiresAt: this.time + 14 });
+      p.carry = 0;
+      this.pop("SACK DROPPED", p.x, p.y - 40, p.color);
+    }
+
+    stepRivalContact(dt, controls, first) {
+      const alive = this.players.filter((p) => p.hp > 0);
+      for (const p of alive) {
+        const objectiveAction = (this.family === "rune-order" && this.runes.some((r) => distance(p, r) < 42)) || (this.family === "coin-heist" && distance(p, this.vault) < this.vault.radius + 8);
+        const shove = first && controls[p.id].shove && p.shoveCooldown <= 0 && !objectiveAction;
+        if (shove) {
+          p.shoveCooldown = 1.4;
+          this.burst(p.x + p.dx * 13, p.y + p.dy * 13, p.color, 7);
+          this.pop("SHOVE", p.x, p.y - 32, p.color);
+        }
+        for (const rival of alive) {
+          if (rival === p) continue;
+          const d = distance(p, rival), dx = d > 0.01 ? (rival.x - p.x) / d : p.id < rival.id ? 1 : -1, dy = d > 0.01 ? (rival.y - p.y) / d : 0;
+          const bump = p.dash > 0 && d < 29 && this.time >= rival.bumpedUntil;
+          if ((shove && d < 48) || bump) {
+            this.moveActor(rival, dx * (shove ? 38 : 27), dy * (shove ? 38 : 27));
+            rival.bumpedUntil = this.time + 0.5;
+            rival.captureCharge = Math.max(0, rival.captureCharge - 0.5);
+            if (this.family === "coin-heist") this.dropSack(rival);
+            if (shove && this.family === "collect-bank" && rival.carry && p.carry < 3) {
+              rival.carry--; p.carry++;
+              this.pop("CRYSTAL STOLEN", p.x, p.y - 45, p.color);
+            }
+            this.burst(rival.x, rival.y, rival.color, 8);
+          }
+          // Solid bodies make narrow objectives worth contesting without
+          // allowing passive contact to deal damage or interrupt a respawn.
+          if (d < 19 && d > 0.01) this.moveActor(rival, dx * Math.min(3, (19 - d) * 0.5), dy * Math.min(3, (19 - d) * 0.5));
+        }
+      }
+    }
+
+    stepVersusRunes(dt, controls, first) {
+      this.phaseTime += dt;
+      if (this.phase === "watch" && this.phaseTime >= this.sequence.length * 0.72 + 0.5) {
+        this.phase = "input"; this.phaseTime = 0;
+        this.notice = "RACE! REPEAT THE ORDER · YOUR OWN PROGRESS";
+      } else if ((this.phase === "success" && this.phaseTime >= 1) || (this.phase === "input" && this.phaseTime >= 21)) {
+        this.round++;
+        this.newSequence();
+        for (const p of this.players) { p.sequenceIndex = 0; p.runeFinished = false; }
+      }
+      if (!first || this.phase !== "input") return;
+      for (const p of this.players) {
+        if (p.hp <= 0 || p.runeFinished || !controls[p.id].confirm) continue;
+        const rune = this.runes.reduce((best, r, i) => distance(p, r) < (best < 0 ? 40 : distance(p, this.runes[best])) ? i : best, -1);
+        if (rune < 0) { this.pop("STAND ON A RUNE", p.x, p.y - 35, p.color); continue; }
+        if (rune === this.sequence[p.sequenceIndex]) {
+          p.sequenceIndex++;
+          this.burst(p.x, p.y, this.runes[rune].color, 6);
+          if (p.sequenceIndex === this.sequence.length) {
+            const firstFinisher = !this.players.some((q) => q.runeFinished);
+            p.runeFinished = true;
+            this.award(p, firstFinisher ? 200 : 140, 1, firstFinisher ? "FIRST ECHO! +200" : "ECHO +140");
+            if (this.players.every((q) => q.runeFinished || q.hp <= 0)) { this.phase = "success"; this.phaseTime = 0; }
+          }
+        } else {
+          p.sequenceIndex = 0; p.runeMistakes++;
+          p.score = Math.max(0, p.score - 15);
+          this.pop("MISCAST · START AGAIN", p.x, p.y - 35, p.color);
+        }
+      }
+    }
+
+    stepVersus(dt, controls, first) {
+      this.stepCatalogueRule(dt);
+      const alive = this.players.filter((p) => p.hp > 0), family = this.family;
+      if (family === "survival" || family === "collect-bank") {
+        for (const q of this.crystals) if (q.readyAt <= this.time && q.respawnPending) { Object.assign(q, this.randomPoint(15)); q.respawnPending = false; }
+        // A crystal goes to the closest contender, never to a shared bank.
+        for (const q of this.crystals) {
+          if (q.readyAt > this.time) continue;
+          const owner = alive.filter((p) => (family === "survival" || p.carry < 3) && distance(p, q) < 19).sort((a, b) => distance(a, q) - distance(b, q) || a.id - b.id)[0];
+          if (!owner) continue;
+          if (family === "survival") this.award(owner, 40, 0, "+40 SPARK");
+          else owner.carry++;
+          q.readyAt = this.time + (family === "survival" ? 4 : 5); q.respawnPending = true;
+          this.burst(q.x, q.y, owner.color, 5);
+        }
+        for (const p of alive) {
+          if (family === "survival") this.award(p, 20 * dt, dt);
+          else if (p.carry && distance(p, this.camp) < this.camp.radius) {
+            const amount = p.carry; p.carry = 0; p.banked += amount;
+            this.award(p, amount * 100, amount, `+${amount} BANKED`);
+          }
+        }
+      }
+      if (family === "rune-order") this.stepVersusRunes(dt, controls, first);
+      if (family === "hill-hold") {
+        const occupants = alive.filter((p) => distance(p, this.beacon) < this.beacon.radius);
+        if (occupants.length === 1) this.award(occupants[0], dt * 20, dt);
+      }
+      if (family === "beacon-trail") {
+        const angle = this.time * 0.65;
+        Object.assign(this.beacon, this.freePoint(this.beaconOrigin.x + Math.cos(angle) * 36, this.beaconOrigin.y + Math.sin(angle) * 25, 36));
+        for (const p of alive) p.captureCharge = distance(p, this.beacon) < this.beacon.radius ? p.captureCharge + dt : Math.max(0, p.captureCharge - dt * 0.5);
+        const captor = alive.filter((p) => p.captureCharge >= 1.5).sort((a, b) => b.captureCharge - a.captureCharge || distance(a, this.beacon) - distance(b, this.beacon) || a.id - b.id)[0];
+        if (captor) {
+          this.award(captor, 150, 1, "WISP CLAIMED +150");
+          this.beaconOrigin = this.randomPoint(36);
+          for (const p of this.players) p.captureCharge = 0;
+        }
+        this.captureCharge = Math.max(0, ...this.players.map((p) => p.captureCharge));
+      }
+      if (family === "conveyor-run" || family === "statue-sneak") {
+        const phase = this.time % 6;
+        this.statuePhase = phase < 3.6 ? "green" : phase < 4.4 ? "amber" : "red";
+        for (const p of alive) {
+          if (family === "statue-sneak" && this.statuePhase === "red" && (p.moving || p.dash > 0)) {
+            this.catalogueHurt(p);
+            p.x = p.lastGate.x; p.y = p.lastGate.y;
+            continue;
+          }
+          const gate = this.raceGates[p.gateSide > 0 ? 1 : 0];
+          if (distance(p, gate) < gate.radius) {
+            p.lastGate = { x: gate.x, y: gate.y }; p.gateSide *= -1;
+            this.award(p, 150, 1, "GATE +150");
+            this.burst(gate.x, gate.y, p.color, 10);
+          }
+        }
+      }
+      if (family === "pressure-tiles") {
+        for (const tile of this.tiles) {
+          const occupants = alive.filter((p) => distance(p, tile) < tile.radius);
+          const contender = occupants.length === 1 && occupants[0].id !== tile.owner ? occupants[0] : null;
+          if (contender) {
+            if (tile.contender !== contender.id) { tile.contender = contender.id; tile.charge = 0; }
+            tile.charge += dt;
+            if (tile.charge >= 2 - 1e-8) {
+              tile.owner = contender.id; tile.charge = 0; tile.contender = null; tile.lit = true;
+              this.award(contender, 30, 0, "SEAL CLAIMED");
+              this.burst(tile.x, tile.y, contender.color, 10);
+            }
+          } else { tile.charge = Math.max(0, tile.charge - dt); if (!tile.charge) tile.contender = null; }
+          if (tile.owner !== null) this.players[tile.owner].score += dt * 5;
+        }
+        for (const p of this.players) p.progress = this.tiles.filter((tile) => tile.owner === p.id).length;
+      }
+      if (family === "meteor-catch") {
+        if (this.time >= this.nextMeteor && this.meteors.length < 6) {
+          this.nextMeteor = this.time + 2.2;
+          this.meteors.push({ ...this.randomPoint(28), age: 0, delay: 2.25, radius: 28, resolved: false });
+        }
+        for (const meteor of this.meteors) {
+          meteor.age += dt;
+          if (meteor.resolved || meteor.age < meteor.delay) continue;
+          meteor.resolved = true;
+          const catcher = alive.filter((p) => distance(p, meteor) < meteor.radius + 5).sort((a, b) => distance(a, meteor) - distance(b, meteor) || a.id - b.id)[0];
+          if (catcher) this.award(catcher, 150, 1, "STAR +150");
+          else this.pop("MISSED", meteor.x, meteor.y - 20, "#aaa4a0");
+          this.burst(meteor.x, meteor.y, catcher ? catcher.color : "#aaa4a0", 12);
+        }
+        this.meteors = this.meteors.filter((m) => m.age < m.delay + 0.5);
+      }
+      if (family === "color-shelter") {
+        const cycle = Math.floor(this.time / 6.5), elapsed = this.time % 6.5;
+        if (cycle !== this.colorCycle) {
+          const previous = this.safeZones[this.safeIndex];
+          for (const p of alive) if (distance(p, previous) < previous.radius) {
+            const bonus = Math.max(0, 40 - Math.floor((p.shelterArrival ?? 6.5) * 6));
+            this.award(p, 100 + bonus, 1, `SAFE +${100 + bonus}`);
+          }
+          this.colorCycle = cycle;
+          this.safeIndex = (this.safeIndex + 1 + Math.floor(this.random() * 3)) % 4;
+          for (const p of this.players) p.shelterArrival = null;
+        }
+        this.colorCountdown = 6.5 - elapsed;
+        for (const p of alive) {
+          const safe = distance(p, this.safeZones[this.safeIndex]) < this.safeZones[this.safeIndex].radius;
+          if (safe && p.shelterArrival === null) p.shelterArrival = elapsed;
+          if (elapsed > 5.2 && !safe) this.catalogueHurt(p);
+        }
+      }
+      if (family === "coin-heist") {
+        this.droppedSacks = this.droppedSacks.filter((sack) => sack.expiresAt > this.time);
+        for (const sack of [...this.droppedSacks]) {
+          const taker = alive.filter((p) => !p.carry && sack.readyAt <= this.time && distance(p, sack) < 21).sort((a, b) => distance(a, sack) - distance(b, sack) || a.id - b.id)[0];
+          if (taker) { taker.carry = 1; this.droppedSacks.splice(this.droppedSacks.indexOf(sack), 1); this.pop("SACK STOLEN", taker.x, taker.y - 34, taker.color); }
+        }
+        for (const p of alive) {
+          if (!p.carry && this.time >= this.vaultReadyAt && distance(p, this.vault) < this.vault.radius && controls[p.id].holdConfirm) {
+            p.heistCharge += dt;
+            if (p.heistCharge >= 2 - 1e-8) {
+              p.carry = 1; this.vaultReadyAt = this.time + 4;
+              for (const rival of this.players) rival.heistCharge = 0;
+              this.pop("SACK TAKEN", p.x, p.y - 34, p.color);
+            }
+          } else p.heistCharge = 0;
+          if (p.carry && distance(p, this.camp) < this.camp.radius) {
+            p.carry = 0; p.banked++;
+            this.award(p, 250, 1, "TREASURE +250");
+          }
+        }
+      }
+      if (family === "orb-push") {
+        for (const p of alive) {
+          const d = distance(p, this.orb);
+          if (!p.moving || d >= this.orb.radius + 14 || d <= 0.01) continue;
+          const dx = (this.orb.x - p.x) / d, dy = (this.orb.y - p.y) / d;
+          if (dx * controls[p.id].x + dy * controls[p.id].y <= 0.15) continue;
+          const oldX = this.orb.x, oldY = this.orb.y;
+          this.moveActor(this.orb, dx * 100 * dt, dy * 100 * dt, 16);
+          if (Math.hypot(this.orb.x - oldX, this.orb.y - oldY) > 0.01) this.orbOwner = p.id;
+          const q = { x: this.orb.x - dx * 26, y: this.orb.y - dy * 26 };
+          if (this.walkable(q, 10)) { p.x = q.x; p.y = q.y; }
+        }
+        if (this.orbOwner !== null && distance(this.orb, this.orbGoal) < this.orbGoal.radius - 5) {
+          const owner = this.players[this.orbOwner];
+          this.award(owner, 150, 1, "MOONSTONE GOAL +150");
+          this.completed++;
+          this.orbGoal = this.orbGoals[this.completed % this.orbGoals.length];
+          this.orbOwner = null;
+          this.burst(this.orb.x, this.orb.y, owner.color, 16);
+        }
+      }
+      this.score = this.players[0].score;
+      this.objective.progress = Math.max(...this.players.map((p) => p.progress));
+      const timed = family === "survival" || family === "color-shelter";
+      if (this.time >= this.duration || (!timed && this.players.some((p) => p.progress >= this.goal - 1e-8))) this.finishVersus();
+    }
+
+    versusTarget(p) {
+      const choose = (list) => list.reduce((best, q) => {
+        const value = (point) => distance(p, point) + (this.players.some((r) => r !== p && r.hp > 0 && distance(r, point) + 20 < distance(p, point)) ? 45 : 0);
+        return !best || value(q) < value(best) ? q : best;
+      }, null);
+      if (this.family === "survival") return choose(this.crystals.filter((q) => q.readyAt <= this.time)) || this.camp;
+      if (this.family === "collect-bank") return p.carry >= 3 || (p.carry && this.duration - this.time < 6) ? this.camp : choose(this.crystals.filter((q) => q.readyAt <= this.time)) || this.camp;
+      if (this.family === "hill-hold" || this.family === "beacon-trail") return this.beacon;
+      if (this.family === "conveyor-run" || this.family === "statue-sneak") return this.family === "statue-sneak" && this.statuePhase !== "green" ? { x: p.x, y: p.y, stop: true } : this.raceGates[p.gateSide > 0 ? 1 : 0];
+      if (this.family === "pressure-tiles") return choose(this.tiles.filter((tile) => tile.owner !== p.id)) || this.camp;
+      if (this.family === "meteor-catch") return choose(this.meteors.filter((m) => !m.resolved)) || this.camp;
+      if (this.family === "color-shelter") return this.safeZones[this.safeIndex];
+      if (this.family === "coin-heist") return p.carry ? this.camp : choose(this.droppedSacks.filter((sack) => sack.readyAt <= this.time)) || { ...this.vault, confirm: true };
+      if (this.family === "orb-push") {
+        const next = this.navigationWaypoint(this.orb, this.orbGoal), n = distance(this.orb, next) || 1;
+        const dx = (next.x - this.orb.x) / n, dy = (next.y - this.orb.y) / n;
+        let behind = { x: clamp(this.orb.x - dx * 32, this.bounds.left, this.bounds.right), y: clamp(this.orb.y - dy * 32, this.bounds.top, this.bounds.bottom) };
+        if (!this.walkable(behind, 11)) behind = this.freePoint(behind.x, behind.y, 11);
+        const d = distance(p, this.orb) || 1;
+        const alignment = ((this.orb.x - p.x) * dx + (this.orb.y - p.y) * dy) / d;
+        const correction = ((this.orb.x - dx * 26 - p.x) * -dy + (this.orb.y - dy * 26 - p.y) * dx) * 0.15;
+        return alignment > 0.94 && d < 42 ? { x: next.x, y: next.y, input: { x: dx - dy * correction, y: dy + dx * correction } } : { ...behind, stopRadius: 2 };
+      }
+      return null;
     }
 
     environmentForce(p) {
@@ -514,7 +827,8 @@
 
     catalogueHurt(p) {
       const hit = this.hurt(p, this.family === "collect-bank");
-      if (hit && this.family === "coin-heist" && p.carry) { p.carry = 0; this.pop("SACK LOST", p.x, p.y - 40, "#efa88e"); }
+      if (hit && this.versus && this.family === "coin-heist" && p.carry) this.dropSack(p);
+      else if (hit && this.family === "coin-heist" && p.carry) { p.carry = 0; this.pop("SACK LOST", p.x, p.y - 40, "#efa88e"); }
       return hit;
     }
 
@@ -629,6 +943,10 @@
     }
 
     objectiveLabel() {
+      if (this.versus) {
+        const leader = this.rankPlayers()[0], o = this.objective;
+        return `${this.family === "survival" || this.family === "color-shelter" ? "HIGH SCORE WINS" : "RACE TO " + o.target} · ${leader.name.toUpperCase()} LEADS ${Math.floor(leader.score)}`;
+      }
       const o = this.objective;
       if (!o) return this.game.goal;
       const labels = { survival: "SECONDS SURVIVED", "collect-bank": "CRYSTALS BANKED", "rune-order": "ECHOES", "hill-hold": "LANTERN SECONDS", "beacon-trail": "WISPS CAUGHT", "conveyor-run": "CROSSINGS", "pressure-tiles": "SEALS LIT", "meteor-catch": "STARS CAUGHT", "color-shelter": "SAFE PULSES", "coin-heist": "SACKS DELIVERED", "statue-sneak": "GATES REACHED", "orb-push": "MOONSTONE GOALS" };
@@ -636,6 +954,7 @@
     }
 
     aiTarget(p) {
+      if (this.versus) return this.versusTarget(p);
       if (!this.challenge || this.family === "rune-order") return null;
       const nearest = (list) => list.reduce((best, q) => !best || distance(p, q) < distance(p, best) ? q : best, null);
       if (this.family === "collect-bank") return p.carry >= 3 ? this.camp : nearest(this.crystals.filter((q) => q.readyAt <= this.time)) || this.camp;
@@ -738,6 +1057,7 @@
 
     finish(won, title, text) {
       if (this.finished || this.status !== "active") return;
+      if (this.versus) { this.finishVersus(); return; }
       this.finished = true;
       this.status = won ? "won" : "lost";
       this.score = Math.max(0, Math.round(this.score));
@@ -804,7 +1124,14 @@
         }
         p.carry = 0;
       }
-      if (!p.hp) {
+      if (!p.hp && this.versus) {
+        p.score = Math.max(0, p.score - 50);
+        p.deaths++;
+        p.respawn = 3;
+        p.downed = true;
+        p.reviveProgress = 0;
+        this.pop("FALLEN · -50 · BACK IN 3s", p.x, p.y - 26, p.color);
+      } else if (!p.hp) {
         this.pop(
           "FALLEN · STAND NEAR TO REVIVE",
           p.x,
@@ -834,8 +1161,9 @@
           dodge: !!v.dodge && !old.dodge,
           confirm: confirm && !old.confirm,
           holdConfirm: confirm,
+          shove: !!v.attack && !old.attack,
         };
-        this.held[i] = { dodge: !!v.dodge, confirm };
+        this.held[i] = { dodge: !!v.dodge, confirm, attack: !!v.attack };
         return q;
       });
       let left = elapsed;
@@ -859,6 +1187,7 @@
           q = controls[i];
         p.invulnerable = Math.max(0, p.invulnerable - dt);
         p.dodgeCooldown = Math.max(0, p.dodgeCooldown - dt);
+        if (this.versus) p.shoveCooldown = Math.max(0, p.shoveCooldown - dt);
         p.dash = Math.max(0, p.dash - dt);
         if (p.hp <= 0) {
           p.moving = false;
@@ -890,16 +1219,18 @@
         }
         this.moveActor(p, ((p.dash > 0 ? p.dx : mx) * speed + pushX) * dt, ((p.dash > 0 ? p.dy : my) * speed + pushY) * dt);
       }
+      if (this.versus) this.stepRivalContact(dt, controls, first);
       this.stepRevives(dt);
-      if (this.players.every((p) => p.hp <= 0)) {
+      if (!this.versus && this.players.every((p) => p.hp <= 0)) {
         this.finish(false, "The whole party fell", "Stand still beside a fallen ally for three seconds before the last adventurer falls.");
         return;
       }
-      if (this.challenge) this.stepCatalogue(dt, controls, first);
+      if (this.versus) this.stepVersus(dt, controls, first);
+      else if (this.challenge) this.stepCatalogue(dt, controls, first);
       else if (this.id === "ember-dodge") this.stepEmbers(dt);
       else if (this.id === "crystal-relay") this.stepRelay(dt);
       else this.stepRunes(dt, controls, first);
-      if (this.status === "active" && this.players.every((p) => p.hp <= 0))
+      if (!this.versus && this.status === "active" && this.players.every((p) => p.hp <= 0))
         this.finish(false, "The whole party fell", "The party needs one standing adventurer to perform a rescue.");
       for (const e of this.effects) {
         e.life -= dt;
@@ -1436,7 +1767,7 @@
         this.text(r.name, r.x, r.y + 40, r.color, 10, "center");
       }
       this.text(
-        "ECHOES " + this.completed + " / 3  ·  SEQUENCE " + this.round,
+        this.versus ? "ECHO RACE · ROUND " + this.round : "ECHOES " + this.completed + " / 3  ·  SEQUENCE " + this.round,
         360,
         113,
         "#d4c5ed",
@@ -1451,7 +1782,10 @@
         this.phase === "input" ? 10 : 12,
         "center",
       );
-      const total = this.sequence.length,
+      if (this.versus) {
+        this.text(this.players.map((p) => `${p.name.toUpperCase()} ${p.runeFinished ? "DONE" : p.sequenceIndex + "/" + this.sequence.length}`).join("   ·   "), 360, 171, "#c9c5de", 10, "center");
+      }
+      const total = this.versus ? 0 : this.sequence.length,
         gap = 18,
         start = 360 - ((total - 1) * gap) / 2;
       for (let i = 0; i < total; i++) {
@@ -1475,7 +1809,7 @@
         "center",
       );
       this.text(
-        "Any adventurer may play the next rune.",
+        this.versus ? "Your sequence is your own. Finish first for the 200-point bonus." : "Any adventurer may play the next rune.",
         360,
         334,
         "#777f91",
@@ -1518,19 +1852,30 @@
         c.fillRect(52, this.tideY, 616, 3);
       }
       if (family === "collect-bank" || family === "coin-heist") this.drawCamp();
-      if (family === "collect-bank") for (const q of this.crystals) if (q.readyAt <= this.time) this.drawCrystal(q.x, q.y, q.phase, 0.8);
+      if (family === "collect-bank" || (this.versus && family === "survival")) for (const q of this.crystals) if (q.readyAt <= this.time) this.drawCrystal(q.x, q.y, q.phase, 0.8);
       if (family === "rune-order") this.drawRunes();
       if (family === "hill-hold" || family === "beacon-trail") {
         const b = this.beacon, color = family === "hill-hold" ? "#f4cb81" : "#a8e6ed";
         this.circle(b.x, b.y, b.radius, color, 0.15);
         this.circle(b.x, b.y, b.radius, color, 0.9, true);
         this.view.sprite(family === "hill-hold" ? "flask_yellow" : "flask_blue", b.x, b.y, { scale: 1.5 });
-        this.text(family === "hill-hold" ? "HOLD HERE" : "FOLLOW · " + this.captureCharge.toFixed(1) + "/1.5s", b.x, b.y + 18, color, 9, "center");
+        this.text(family === "hill-hold" ? (this.versus ? "HOLD ALONE · SHOVE RIVALS" : "HOLD HERE") : "FOLLOW · " + this.captureCharge.toFixed(1) + "/1.5s", b.x, b.y + 18, color, 9, "center");
+      }
+      if (this.versus && (family === "conveyor-run" || family === "statue-sneak")) {
+        for (const gate of this.raceGates) {
+          this.circle(gate.x, gate.y, gate.radius, "#ffe3a4", 0.1);
+          this.circle(gate.x, gate.y, gate.radius, "#ffe3a4", 0.6, true);
+          const runners = this.players.filter((p) => this.raceGates[p.gateSide > 0 ? 1 : 0] === gate);
+          this.text(runners.map((p) => p.name).join(" · ") || "GATE", gate.x, gate.y - 3, "#ffe3a4", 9, "center");
+          runners.forEach((p, i) => { c.fillStyle = p.color; c.fillRect(gate.x - 18 + i * 13, gate.y + 9, 9, 5); });
+        }
       }
       if (family === "conveyor-run" || family === "statue-sneak") {
+        if (!this.versus) {
         this.circle(this.gate.x, this.gate.y, this.gate.radius, "#ffe3a4", 0.18);
         this.circle(this.gate.x, this.gate.y, this.gate.radius, "#ffe3a4", 0.85, true);
         this.text("GOAL", this.gate.x, this.gate.y, "#ffe3a4", 10, "center");
+        }
         if (family === "statue-sneak") {
           const color = { green: "#a6e3a3", amber: "#f3d082", red: "#f48f87" }[this.statuePhase];
           this.circle(360, 151, 17, color, 0.3);
@@ -1538,10 +1883,10 @@
         }
       }
       if (family === "pressure-tiles") for (let i = 0; i < this.tiles.length; i++) {
-        const tile = this.tiles[i], color = tile.lit ? "#b1e8a1" : "#c8b6eb";
+        const tile = this.tiles[i], color = this.versus && tile.owner !== null ? this.players[tile.owner].color : tile.lit ? "#b1e8a1" : "#c8b6eb";
         this.circle(tile.x, tile.y, tile.radius, color, tile.lit ? 0.3 : 0.12);
         this.circle(tile.x, tile.y, tile.radius, color, 0.7, true);
-        this.text(tile.lit ? "LIT" : Math.min(2, tile.charge).toFixed(1) + "/2s", tile.x, tile.y, color, 10, "center");
+        this.text(this.versus && tile.owner !== null ? this.players[tile.owner].name.toUpperCase() + (tile.charge > 0 ? " · " + tile.charge.toFixed(1) : "") : tile.lit ? "LIT" : Math.min(2, tile.charge).toFixed(1) + "/2s", tile.x, tile.y, color, 10, "center");
       }
       if (family === "meteor-catch") for (const m of this.meteors) {
         if (m.resolved) continue;
@@ -1563,6 +1908,14 @@
         this.circle(this.vault.x, this.vault.y, this.vault.radius, "#e6c67c", 0.15);
         this.view.sprite("chest_full_open_anim_f0", this.vault.x, this.vault.y, { scale: 1.6 });
         this.text("HOLD ATTACK / INTERACT · 2s", this.vault.x - 30, this.vault.y + 27, "#e7d2a2", 8, "center");
+        if (this.versus) {
+          this.text(this.time >= this.vaultReadyAt ? "SACK READY" : "REFILL " + Math.ceil(this.vaultReadyAt - this.time) + "s", this.vault.x, this.vault.y - 30, "#e7d2a2", 9, "center");
+          for (const sack of this.droppedSacks) {
+            this.circle(sack.x, sack.y, 17, "#f2d18b", 0.2);
+            this.view.sprite("flask_big_yellow", sack.x, sack.y, { scale: 1.1 });
+            this.text("STEAL", sack.x, sack.y + 16, "#f2d18b", 8, "center");
+          }
+        }
         for (const p of this.players) {
           if (p.carry) this.text("SACK", p.x, p.y - 65, "#f5d18d", 9, "center");
           if (p.heistCharge > 0) this.text(p.heistCharge.toFixed(1) + "/2s", p.x, p.y - 60, "#f5d18d", 10, "center");
@@ -1573,7 +1926,8 @@
         this.circle(this.orbGoal.x, this.orbGoal.y, this.orbGoal.radius, "#f4d398", 0.85, true);
         this.text("GOAL", this.orbGoal.x, this.orbGoal.y, "#f4d398", 9, "center");
         this.circle(this.orb.x, this.orb.y + 5, 17, "#070d17", 0.5);
-        this.circle(this.orb.x, this.orb.y, this.orb.radius, "#b8c0df", 1);
+        this.circle(this.orb.x, this.orb.y, this.orb.radius, this.versus && this.orbOwner !== null ? this.players[this.orbOwner].color : "#b8c0df", 1);
+        if (this.versus && this.orbOwner !== null) this.text(this.players[this.orbOwner].name, this.orb.x, this.orb.y - 27, this.players[this.orbOwner].color, 9, "center");
         this.circle(this.orb.x - 4, this.orb.y - 4, 7, "#f1ecff", 0.9);
       }
       this.drawEmbers();
@@ -1594,6 +1948,12 @@
       const c = this.view.c;
       for (const p of [...this.players].sort((a, b) => a.y - b.y)) {
         if (p.hp <= 0) {
+          if (this.versus) {
+            if (this.view.drawFallenHero) this.view.drawFallenHero(p, p.x, p.y, { scale: 1.6, prefix: p.sprite });
+            else this.view.sprite(this.view.anim(p.sprite, "idle", 0), p.x, p.y, { scale: 1.6, alpha: 0.45, grayscale: true, rotation: -Math.PI / 2 });
+            this.text("BACK IN " + Math.max(0, p.respawn).toFixed(1) + "s", p.x, p.y - 20, "#b6bcc7", 9, "center");
+            continue;
+          }
           this.circle(p.x, p.y, this.reviveRadius, "#9eddb1", 0.1);
           this.circle(p.x, p.y, this.reviveRadius, "#9eddb1", 0.6, true);
           if (p.reviveProgress > 0) {
@@ -1605,7 +1965,8 @@
             c.stroke();
             c.restore();
           }
-          this.view.sprite("skull", p.x, p.y, { scale: 1.4, alpha: 0.65 });
+          if (this.view.drawFallenHero) this.view.drawFallenHero(p, p.x, p.y, { scale: 1.6, prefix: p.sprite });
+          else this.view.sprite("skull", p.x, p.y, { scale: 1.4, alpha: 0.65 });
           this.text(
             p.reviveProgress > 0 ? "REVIVING " + Math.floor(p.reviveProgress / this.reviveDuration * 100) + "%" : "STAND NEAR · 3s",
             p.x,
@@ -1661,7 +2022,28 @@
       c.globalAlpha = 1;
     }
 
+    drawVersusHUD() {
+      const c = this.view.c, remaining = Math.max(0, Math.ceil(this.duration - this.time)), ranking = this.rankPlayers(), p1 = this.players[0];
+      this.text(this.game.name.toUpperCase(), 32, 27, "#efd6a1", 20);
+      this.text("VERSUS · " + this.players.map((p) => p.name.toUpperCase()).join(" vs "), 32, 49, "#a8b3c5", 10);
+      this.text(`P1 ${Math.floor(p1.score)} PTS · #${ranking.indexOf(p1) + 1}/${this.players.length}`, 688, 25, p1.color, 13, "right");
+      this.text(`${Math.floor(remaining / 60)}:${(remaining % 60).toString().padStart(2, "0")}`, 688, 48, remaining <= 10 ? "#f3a18e" : "#a5b7c8", 13, "right");
+      this.text(this.variant.name.toUpperCase() + " · ATTACK: SHOVE · DODGE: BUMP", 360, 77, "#a5a8b5", 8, "center");
+      c.fillStyle = "#26313b"; c.fillRect(32, 65, 656, 4);
+      c.fillStyle = remaining <= 10 ? "#d88570" : "#d4b681"; c.fillRect(32, 65, 656 * Math.max(0, 1 - this.time / this.duration), 4);
+      const width = 656 / this.players.length;
+      for (const p of this.players) {
+        const x = 32 + p.id * width;
+        this.text(`${p.name.toUpperCase()} · #${ranking.indexOf(p) + 1}`, x, 404, p.color, 11);
+        for (let i = 0; i < 3; i++) this.view.sprite(i < p.hp ? "ui_heart_full" : "ui_heart_empty", x + width - 55 + i * 13, 404, { bottom: false, scale: 1 });
+        const unit = this.family === "hill-hold" || this.family === "survival" ? "s" : "";
+        this.text(`${Math.floor(p.score)} PTS · ${Math.floor(p.progress * 10) / 10}${unit}/${this.goal}${p.carry ? " · CARRY " + p.carry : ""}`, x, 420, "#c4ced5", this.players.length === 3 ? 9 : 10);
+        this.text(p.hp <= 0 ? `FALLEN · BACK IN ${p.respawn.toFixed(1)}s` : `DODGE ${p.dodgeCooldown > 0 ? p.dodgeCooldown.toFixed(1) + "s" : "READY"} · SHOVE ${p.shoveCooldown > 0 ? p.shoveCooldown.toFixed(1) + "s" : "READY"}`, x, 435, "#879baa", this.players.length === 3 ? 8 : 9);
+      }
+    }
+
     drawHUD() {
+      if (this.versus) { this.drawVersusHUD(); return; }
       const c = this.view.c,
         remaining = Math.max(0, Math.ceil(this.duration - this.time));
       this.text(this.game.name.toUpperCase(), 32, 27, "#efd6a1", 20);
@@ -1784,7 +2166,7 @@
         c.fillStyle = "#080f18ba";
         c.fillRect(24, 84, 672, 310);
         this.text(
-          this.status === "won" ? "CHALLENGE COMPLETE" : "TRY ANOTHER RUN",
+          this.versus ? "VERSUS RESULTS" : this.status === "won" ? "CHALLENGE COMPLETE" : "TRY ANOTHER RUN",
           360,
           198,
           "#efd7a2",
@@ -1793,7 +2175,7 @@
         );
         this.text(this.result.title, 360, 232, "#e6e6de", 15, "center");
         this.text(
-          "SCORE " + this.result.score,
+          this.versus ? this.result.ranking.map((p) => `${p.rank}. ${p.name} ${p.score}`).join(" · ") : "SCORE " + this.result.score,
           360,
           263,
           "#97bec6",

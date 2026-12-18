@@ -79,8 +79,10 @@ test("standalone build embeds the game, pixel atlas, styles and credits for offl
     "gear.js",
     "progression.js",
     "campaigns.js",
+    "hallway.js",
     "dungeon-core.js",
     "sprites.js",
+    "media.js",
     "dungeon-view.js",
     "audio.js",
     "minigames.js",
@@ -182,4 +184,64 @@ test("the compact online Necromancer is licensed, pinned and packed at its origi
   const packed = await sharp(path.join(pub, "pixel-assets", "atlas.png")).extract({ left, top, width, height }).ensureAlpha().raw().toBuffer(),
     native = await sharp(source).ensureAlpha().raw().toBuffer();
   assert.deepEqual(packed, native);
+});
+
+test("imported animation and audio packs retain pinned CC0 provenance, exact offline bytes and valid media bounds", async () => {
+  const sharp = require("sharp"), context = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(pub, "media.js"), "utf8"), context);
+  const media = context.EmberMedia, seen = new Set();
+  for (const relative of ["pixel-assets/expansion", "audio-assets"]) {
+    const dir = path.join(pub, relative), manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json")));
+    const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+    assert.equal(digest(fs.readFileSync(path.join(dir, manifest.licenseFile))), manifest.licenseSha256);
+    assert.match(fs.readFileSync(path.join(dir, "CREDITS.md"), "utf8"), /CC0|Creative Commons Zero/);
+    for (const entry of manifest.entries) {
+      assert.equal(seen.has(entry.id), false); seen.add(entry.id);
+      assert.equal(entry.license, "CC0-1.0"); assert.ok(entry.creator && entry.modifications);
+      assert.match(entry.revision, /^[a-f0-9]{40}$/); assert.ok(entry.source.includes(entry.revision));
+      assert.match(entry.sourceSha256, /^[a-f0-9]{64}$/);
+      const bytes = fs.readFileSync(path.join(dir, entry.file)); assert.equal(digest(bytes), entry.sha256);
+      const packed = (entry.type === "audio" ? media.audio : media.sheets)[entry.id]; assert.ok(packed);
+      assert.match(packed.data, entry.type === "audio" ? /^data:audio\/ogg;base64,/ : /^data:image\/png;base64,/);
+      assert.deepEqual(Buffer.from(packed.data.split(",")[1], "base64"), bytes);
+      if (entry.type !== "audio") {
+        const image = await sharp(bytes).metadata(); assert.equal(image.width, entry.width); assert.equal(image.height, entry.height);
+        assert.ok(entry.frames > 1 && entry.fps > 0 && entry.frameWidth <= 16 && entry.frameHeight <= 16);
+        for (let frame = 0; frame < entry.frames; frame++) {
+          const left = frame % entry.columns * entry.frameWidth, top = Math.floor(frame / entry.columns) * entry.frameHeight;
+          assert.ok(left + entry.frameWidth <= image.width && top + entry.frameHeight <= image.height);
+          const pixels = await sharp(bytes).extract({ left, top, width: entry.frameWidth, height: entry.frameHeight }).ensureAlpha().raw().toBuffer();
+          assert.equal(pixels.length, entry.frameWidth * entry.frameHeight * 4);
+        }
+      } else {
+        assert.equal(bytes.subarray(0, 4).toString(), "OggS");
+        const identification = bytes.indexOf(Buffer.from([1, ...Buffer.from("vorbis")])); assert.ok(identification >= 0);
+        const rate = bytes.readUInt32LE(identification + 12), channels = bytes[identification + 11];
+        assert.ok(rate >= 8000 && rate <= 96000 && channels >= 1 && channels <= 2);
+        let offset = 0, last = 0n;
+        while (offset < bytes.length) {
+          assert.equal(bytes.subarray(offset, offset + 4).toString(), "OggS");
+          const granule = bytes.readBigUInt64LE(offset + 6); if (granule < 0xffffffffffffffffn && granule > last) last = granule;
+          const segments = bytes[offset + 26]; let payload = 0;
+          for (let i = 0; i < segments; i++) payload += bytes[offset + 27 + i];
+          offset += 27 + segments + payload;
+        }
+        assert.equal(offset, bytes.length); assert.ok(Math.abs(Number(last) / rate - entry.duration) < .03, entry.id);
+        assert.ok(entry.category === "music" ? entry.duration >= 45 && entry.loop : entry.duration > 0 && entry.duration < 3 && !entry.loop);
+      }
+    }
+  }
+  assert.equal(Object.keys(media.sheets).length, 12); assert.equal(Object.keys(media.audio).length, 6); assert.equal(seen.size, 18);
+});
+
+test("live weapon ability names choose their imported effects and preserve the simulation kind", () => {
+  const context = vm.createContext({}), D = require("../public/dungeon-data.js");
+  vm.runInContext(fs.readFileSync(path.join(pub, "dungeon-view.js"), "utf8"), context);
+  const view = Object.assign(Object.create(context.DungeonView.prototype), { packEffects: [], time: 2 });
+  const actor = { playerIndex: 0, x: 10, y: 15, facing: 0 }, g = { players: [actor], p: actor, room: { id: "test" }, floorIndex: 0 };
+  for (const [weapon, sheet, normalized] of [["knight_blade", "fx_holy", "radiant_circle"], ["spear", "fx_slash", "piercing_thrust"], ["venom_fangs", "fx_poison", "poison_cloud"]]) {
+    const kind = D.weaponAbilities[weapon].kind;
+    view.abilityMedia({ ability: kind, playerIndex: 0 }, g);
+    const effect = view.packEffects.at(-1); assert.equal(effect.sheet, sheet); assert.equal(effect.kind, normalized); assert.equal(effect.sourceKind, kind);
+  }
 });

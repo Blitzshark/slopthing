@@ -407,6 +407,36 @@
       style: "miniboss",
       color: "#acdaf3",
     },
+    ash_duelist: {
+      name: "Ashen Duelist", title: "The Last Emberblade", sprite: "skeleton_boss",
+      hp: 290, speed: 2.8, damage: 22, style: "miniboss", theme: "ashen", color: "#edb17e",
+      patterns: ["duelist_guard", "lunge", "sweep", "ember_feint"],
+      description: "A guarded duelist who lunges, then exposes a flank. Break the guard with a heavy charge or strike from behind.",
+    },
+    mire_caller: {
+      name: "Mire Caller", title: "Voice Beneath the Bog", sprite: "ogre",
+      hp: 350, speed: 1.8, damage: 23, style: "miniboss", theme: "moss", color: "#9bc58b",
+      patterns: ["roots", "brood_call", "spores", "bog_ring"],
+      description: "Calls a bounded slime brood and marks root traps. Its slow expanding bog ring leaves room to dodge.",
+    },
+    glass_harrier: {
+      name: "Glass Harrier", title: "The Shattered Wing", sprite: "guardian_boss",
+      hp: 320, speed: 3.1, damage: 22, style: "miniboss", theme: "crystal", color: "#bcdff4",
+      patterns: ["markedshot", "prismfan", "glass_blink", "mirror_volley"],
+      description: "Marks your position before firing, shifts to a warned destination, and sends a narrow returning crystal volley.",
+    },
+    iron_leviathan: {
+      name: "Iron Leviathan", sprite: "guardian_boss", hp: 2450, speed: 1.7, damage: 28,
+      style: "boss", theme: "ashen", color: "#d5a988",
+    },
+    hollow_choir: {
+      name: "The Hollow Choir", sprite: "wizard_boss", hp: 2300, speed: 2.3, damage: 27,
+      style: "boss", theme: "crystal", color: "#c9b9f5",
+    },
+    drowned_regent: {
+      name: "Drowned Regent", sprite: "ogre_boss", hp: 2600, speed: 1.9, damage: 28,
+      style: "boss", theme: "moss", color: "#91c5ae",
+    },
     cinder_king: {
       name: "The Cinder King",
       title: "Keeper of the First Flame",
@@ -719,6 +749,9 @@
     ember_colossus: { id: "ember_colossus", name: "Ember Colossus", kind: "cinder_king", theme: "ashen", hp: 2200, scale: 1.9, patterns: ["fan", "meteors", "raid_lanes", "raid_fracture", "ring"], title: "Heart of the Broken Furnace" },
     rot_titan: { id: "rot_titan", name: "The Rot Titan", kind: "bloom_matriarch", theme: "moss", hp: 2650, scale: 2.1, patterns: ["roots", "spores", "raid_fracture", "summon", "raid_lanes"], title: "The Garden Devours" },
     prism_sovereign: { id: "prism_sovereign", name: "Prism Sovereign", kind: "archivist", theme: "crystal", hp: 2400, scale: 1.85, patterns: ["prismfan", "raid_lanes", "orbits", "raid_fracture", "blink"], title: "The Last Light Unbound" },
+    iron_leviathan: { id: "iron_leviathan", name: "Iron Leviathan", kind: "iron_leviathan", theme: "ashen", hp: 2500, scale: 2.05, patterns: ["iron_dash", "crushing_cross", "iron_shell", "furnace_salvo", "raid_fracture"], title: "The Walking Siege" },
+    hollow_choir: { id: "hollow_choir", name: "The Hollow Choir", kind: "hollow_choir", theme: "crystal", hp: 2350, scale: 1.9, patterns: ["choir_beams", "choir_orbit", "prismfan", "resonance", "glass_blink"], title: "Three Voices, One Silence" },
+    drowned_regent: { id: "drowned_regent", name: "Drowned Regent", kind: "drowned_regent", theme: "moss", hp: 2750, scale: 2.1, patterns: ["tidal_rows", "brine_bounce", "tidal_brood", "undertow", "bog_ring"], title: "Sovereign of the Sunken Court" },
   };
   const D = {
     version: 1, maxParty: 3, maxHumans: 2,

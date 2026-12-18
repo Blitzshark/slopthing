@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
       map: "KeyM",
       attack: "KeyF",
       race: "KeyT",
+      next: "KeyN",
     };
   let stored = {};
   try {
@@ -36,7 +37,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let profile = C.profile(stored.profile),
     settings = {
       sound: true,
-      music: false,
+      music: true,
       reduced: false,
       autoEquip: false,
       p2Scheme: "arrowcluster",
@@ -354,11 +355,13 @@ document.addEventListener("DOMContentLoaded", function () {
     $("mode-description").textContent = {
       campaign: "A saved expedition with story choices.",
       arena: "An endless gauntlet. Bosses grow stronger; loot improves each cycle.",
-      minigames: "A random challenge with a short briefing. No gear required.",
+      hallway: "Follow a winding hall. Fight deeper patrols and search side rooms.",
+      minigames: "Compete in a random challenge. Solo play adds a rival. No gear required.",
     }[selectedMode];
     $("new-run").textContent = {
       campaign: "Begin campaign",
       arena: "Enter boss arena",
+      hallway: "Enter the descent",
       minigames: "Play a random camp game",
     }[selectedMode];
     profile.selectedClass = selected;
@@ -383,6 +386,8 @@ document.addEventListener("DOMContentLoaded", function () {
       .join("");
     $("class-detail").textContent = D.classes[selected].description;
     $("embers").textContent = profile.embers + " embers";
+    $("music-toggle").textContent = settings.music ? "Music: On" : "Music: Off";
+    $("music-toggle").setAttribute("aria-pressed", String(settings.music));
     renderShops();
     renderCampaigns();
     $("camp-record").textContent =
@@ -431,9 +436,9 @@ document.addEventListener("DOMContentLoaded", function () {
         party: partyConfig,
         campaignId: selectedCampaign,
         autoEquipOnPickup: settings.autoEquip,
-        mode: selectedMode === "arena" ? "arena" : "adventure",
+        mode: selectedMode === "arena" ? "arena" : selectedMode === "hallway" ? "hallway" : "adventure",
       });
-    if (!restored && game.mode !== "arena") {
+    if (!restored && game.mode === "adventure") {
       let variant =
         (Math.imul(game.seed >>> 0, 2654435761) >>> 0) %
         DungeonStory.variantCount;
@@ -459,12 +464,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     companion = Object.values(companions)[0] || null;
     aiPartner = Object.keys(companions).length > 0;
-    runningMode = game.mode === "arena" ? "arena" : "campaign";
+    runningMode = game.mode === "arena" ? "arena" : game.mode === "hallway" ? "hallway" : "campaign";
     coop = (game.players?.length || 1) > 1;
     resolveBindings();
     document.body.classList.toggle("coop", (game.players?.length || 1) > 1);
     document.body.classList.remove("mode-minigames");
     document.body.classList.toggle("mode-arena", runningMode === "arena");
+    document.body.classList.toggle("mode-hallway", runningMode === "hallway");
     $("story-panel").hidden = true;
     if (restored) {
       game.profile = C.profile(profile);
@@ -505,7 +511,7 @@ document.addEventListener("DOMContentLoaded", function () {
     companion = null;
     companions = {};
     $("story-panel").hidden = true;
-    document.body.classList.remove("coop", "mode-minigames", "mode-arena");
+    document.body.classList.remove("coop", "mode-minigames", "mode-arena", "mode-hallway");
     running = false;
     modal = null;
     $("modal").hidden = true;
@@ -662,7 +668,7 @@ document.addEventListener("DOMContentLoaded", function () {
       "Sound & controls",
       '<div class="settings-row"><div>Sound effects<small>Combat, discoveries and dungeon interactions</small></div><button data-setting="sound">' +
         (settings.sound ? "On" : "Off") +
-        '</button></div><div class="settings-row"><div>Dungeon ambience<small>A quiet, original ambient score</small></div><button data-setting="music">' +
+        '</button></div><div class="settings-row"><div>Music<small>Medieval fantasy music</small></div><button data-setting="music">' +
         (settings.music ? "On" : "Off") +
         '</button></div><div class="settings-row"><div>Reduced flashes<small>Disable the damage flash</small></div><button data-setting="reduced">' +
         (settings.reduced ? "On" : "Off") +
@@ -699,11 +705,30 @@ document.addEventListener("DOMContentLoaded", function () {
       "settings",
     );
   }
+  function paper(entry) {
+    const sequence = Array.isArray(entry.sequence) ? entry.sequence : [];
+    open("", "", '<article class="paper-scroll"><canvas id="paper-model" width="320" height="420" aria-hidden="true"></canvas><div class="paper-writing"><h2>' + esc(entry.title || 'Inscription') + '</h2><p>' + esc(entry.text || '') + '</p>' + (sequence.length ? '<div class="paper-runes">' + sequence.map((symbol, i) => '<span><small>' + (i + 1) + '</small>' + esc(symbol) + '</span>').join('') + '</div>' : '') + '<footer>' + label(settings.keys.interact) + ' / Esc · Put away</footer></div></article>', 'paper');
+    const c = $("paper-model").getContext('2d');
+    c.clearRect(0, 0, 320, 420); c.imageSmoothingEnabled = false;
+    c.fillStyle = '#080f1655'; c.fillRect(17, 14, 294, 397);
+    c.fillStyle = '#c5a775'; c.beginPath();
+    c.moveTo(12, 10); c.lineTo(268, 10); c.lineTo(305, 47); c.lineTo(305, 398);
+    for (let x = 304; x >= 12; x -= 12) c.lineTo(x, 398 + (Math.floor(x / 12) % 3 - 1) * 3);
+    c.lineTo(12, 10); c.closePath(); c.fill();
+    c.fillStyle = '#e0c99a'; c.fillRect(17, 15, 283, 379);
+    c.fillStyle = '#af8f5d44';
+    for (let i = 0; i < 380; i++) c.fillRect(20 + (i * 71) % 276, 18 + (i * 53) % 371, 1 + i % 2, 1);
+    c.fillStyle = '#8e683e22'; c.fillRect(20, 170, 276, 2); c.fillRect(134, 16, 2, 376);
+    c.fillStyle = '#f1dfb4'; c.beginPath(); c.moveTo(267, 10); c.lineTo(267, 48); c.lineTo(305, 48); c.closePath(); c.fill();
+    c.strokeStyle = '#9b7e51'; c.lineWidth = 1; c.strokeRect(27, 28, 263, 347);
+    c.fillStyle = '#883f38'; c.beginPath(); c.arc(263, 349, 12, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#b86b4e'; c.fillRect(261, 341, 4, 16); c.fillRect(255, 347, 16, 4);
+  }
   function credits() {
     open(
       "The people behind the pixels",
       "Credits",
-      '<div class="credits"><h3>DungeonTileset II · 0x72</h3><p>Heroes, creatures, dungeon tiles, props and weapons use the matching DungeonTileset II v1.7 sprite pack by 0x72, released under CC0.</p><p><a href="https://0x72.itch.io/dungeontileset-ii" target="_blank" rel="noopener">Visit the artist’s original pack</a></p><h3>Necromancer · Kenney</h3><p>The compact skeletal character comes from <a href="https://kenney.nl/assets/tiny-dungeon" target="_blank" rel="noopener">Tiny Dungeon by Kenney</a>, CC0. Its native sprite uses an in-game dark robe palette and small antler details.</p><p>The source record, pinned import manifest and complete CC0 license are included in the repository under public/pixel-assets. Frames are packed without resizing or recoloring.</p><p>Music and sound effects are generated locally. No account, server or network connection is needed.</p></div>',
+      '<div class="credits"><h3>DungeonTileset II · 0x72</h3><p>Heroes, creatures, dungeon tiles, props and weapons use the matching DungeonTileset II v1.7 sprite pack by 0x72, released under CC0.</p><p><a href="https://0x72.itch.io/dungeontileset-ii" target="_blank" rel="noopener">Visit the artist’s original pack</a></p><h3>Necromancer · Kenney</h3><p>The compact skeletal character comes from <a href="https://kenney.nl/assets/tiny-dungeon" target="_blank" rel="noopener">Tiny Dungeon by Kenney</a>, CC0. Its native sprite uses an in-game dark robe palette and small antler details.</p><p>The source record, pinned import manifest and complete CC0 license are included in the repository under public/pixel-assets. Frames are packed without resizing or recoloring.</p><p>Music, spell effects and additional animated creatures come from the <a href="https://github.com/sparklinlabs/superpowers-asset-packs" target="_blank" rel="noopener">Superpowers packs by Pixel-boy / Sparklin Labs</a>; wood and metal impacts use <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Impact Sounds by Kenney</a>. These CC0 assets, source records and licenses are packaged locally. No account, server or network connection is needed.</p></div>',
       "credits",
     );
   }
@@ -715,20 +740,20 @@ document.addEventListener("DOMContentLoaded", function () {
         ? game.mode === "arena"
           ? "Arena conquered"
           : "The Heartfire burns again"
-        : game.mode === "arena" ? "Party defeated" : "The flame remembers",
+        : "Party defeated",
       "Expedition complete",
       "<p>" +
         (r.won
           ? game.mode === "arena"
             ? "The raid is defeated. Your party has conquered the gauntlet."
             : "The three guardians have fallen. You carry the light back to the surface."
-          : game.mode === "arena" ? "Everyone is down. Your checkpoint embers are saved; begin a new gauntlet whenever you are ready." : "Your equipment remains below. The embers you gathered will strengthen your next descent.") +
+          : game.mode === "hallway" ? "Everyone is down. Your checkpoint embers are saved. Start a new descent to explore another passage." : game.mode === "arena" ? "Everyone is down. Your checkpoint embers are saved; begin a new gauntlet whenever you are ready." : "Your equipment remains below. The embers you gathered will strengthen your next descent.") +
         '</p><div class="result-stats"><div><b>' +
         r.embers +
         "</b><small>Embers earned</small></div><div><b>" +
         r.kills +
         "</b><small>Foes defeated</small></div><div><b>" +
-        (game.mode === "arena" ? (game.arena.clearedWaves ?? game.arena.defeated.length) : r.floor + '/3') +
+        (game.mode === "arena" ? (game.arena.clearedWaves ?? game.arena.defeated.length) : game.mode === "hallway" ? game.hallway.depth : r.floor + '/3') +
         '</b><small>' + (game.mode === "arena" ? 'Encounters cleared' : 'Depth reached') + '</small></div></div><div class="actions"><button class="primary" data-action="retry">New expedition</button><button data-action="camp">Return to camp</button></div>',
       "result",
     );
@@ -737,8 +762,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!game) return;
     for (const e of game.events.splice(0)) {
       view.event(e, game);
-      sound.event(e);
-      if (e.type === "notice") notice(e.text);
+      sound.event(e, game);
+      if (e.type === "notice") {
+        const modifier = game.arena && D.arenaModifiers[game.arena.modifier];
+        if (!modifier || (!e.text.includes(modifier.name) && !e.text.includes(modifier.description))) notice(e.text);
+      }
+      if (e.type === "paper") paper(e);
+      if (e.type === "hallwayevent" && e.event?.text) paper(e.event);
       if (e.type === "room" && view.lastRoom && !story) beginDoorFade();
       if (e.type === "encounter") beginEncounter(e);
       if (e.type === "merchant") {
@@ -802,6 +832,7 @@ document.addEventListener("DOMContentLoaded", function () {
         "chest",
         "rune",
         "inscription",
+        "hallwayEvent",
         "reset",
         "mirror",
         "stairs",
@@ -948,13 +979,10 @@ document.addEventListener("DOMContentLoaded", function () {
     $("xp-fill").style.width = (p.xp / p.nextXp) * 100 + "%";
     $("stamina-fill").style.width = (p.stamina / p.maxStamina) * 100 + "%";
     $("floor-name").textContent =
-      runningMode === "arena"
+      runningMode === "hallway" ? "The Long Descent · " + game.hallway.depth : runningMode === "arena"
         ? "Boss arena · Encounter " + game.arena.wave
         : f.name;
-    $("room-name").textContent =
-      game.mode === "arena"
-        ? D.arenaModifiers[game.arena.modifier].name
-        : game.room.name;
+    $("room-name").textContent = game.room.name;
     $("gold").textContent =
       game.players.length > 1
         ? game.players
@@ -965,6 +993,8 @@ document.addEventListener("DOMContentLoaded", function () {
       Number(game.seals.puzzle) + Number(game.seals.miniboss) + " / 2 seals";
     if (game.mode === "arena")
       $("seal-count").textContent = game.arena.version === 3 ? "Cycle " + game.arena.cycle + " · " + game.arena.round + "/" + game.arena.limit : "Round " + game.arena.wave + " of " + game.arena.limit;
+    if (game.mode === "hallway")
+      $("seal-count").textContent = game.hallway.batchesCleared + " / 5 patrols";
     $("skill-name").textContent =
       D.weaponAbilities?.[p.weaponId]?.name || "No weapon skill";
     $("skill-hud").disabled = !D.weaponAbilities?.[p.weaponId] || p.hp <= 0;
@@ -996,77 +1026,30 @@ document.addEventListener("DOMContentLoaded", function () {
       $("boss-fill").style.width = (boss.hp / boss.maxHp) * 100 + "%";
     }
     const r = game.room;
-    let title = "",
-      text = "";
-    if (r.puzzle && !r.puzzle.solved) {
-      title =
-        r.puzzle.kind === "runes"
-          ? "The inscription"
-          : r.puzzle.kind === "crates"
-            ? "Balance the stones"
-            : "Redirect the light";
-      text =
-        r.puzzle.kind === "runes"
-          ? r.puzzle.clue + " · Touch the runes in this order."
-          : r.puzzle.hint;
-    } else if (!r.cleared) {
-      title =
-        r.type === "boss"
-          ? "Defeat the guardian"
-          : r.type === "miniboss"
-            ? "Claim the guardian seal"
-            : "Clear the crossing";
-      text = "Read the warning zones. Dodge through danger.";
-    } else {
-      title =
-        game.seals.puzzle && game.seals.miniboss
-          ? "The boss door is open"
-          : "Recover both seals";
-      text =
-        r.type === "entrance"
-          ? game.room.exits
-              .map(
-                (e) =>
-                  ({ n: "North", s: "South", e: "East", w: "West" })[e.dir] +
-                  ": " +
-                  game.rooms.find((r) => r.id === e.to).name,
-              )
-              .join(" · ")
-          : r.type === "boss"
-            ? "Use the stairs to continue your descent."
-            : "Explore the side chambers from the crossing.";
+    let title = "", text = "";
+    if (game.mode === "hallway") {
+      title = "Depth " + game.hallway.depth;
+      text = game.hallway.objective || "Follow the passage north.";
+    } else if (game.mode !== "arena") {
+      if (r.puzzle && !r.puzzle.solved) {
+        title = "Seal chamber";
+        text = r.puzzle.kind === "runes" ? "Read the note, then enter the rune sequence." : r.puzzle.kind === "crates" ? "Place both crates on the plates." : "Redirect the beam into the receiver.";
+      } else if (!r.cleared && r.type === "combat") {
+        title = "Clear the room";
+        text = game.enemies.filter(e => e.hp > 0).length + " enemies · " + (r.pendingSpawns?.length || 0) + " approaching";
+      } else if (r.type === "entrance") {
+        title = "Open the guardian door";
+        text = Number(game.seals.puzzle) + Number(game.seals.miniboss) + " / 2 seals recovered";
+      } else if (r.type === "boss" && r.cleared) {
+        title = "Passage open"; text = label(settings.keys.interact) + " · Use the stairs";
+      }
     }
-    if (game.room.type === "entrance" && game.expedition)
-      text = game.expedition.description + " " + text;
-    if (game.mode === "arena") {
-      title = D.arenaModifiers[game.arena.modifier].name;
-      text = D.arenaModifiers[game.arena.modifier].description;
+    if (game.mode === "arena" && game.arena.waiting && game.arena.version === 3) {
+      const recovering = game.players.some(p => p.hp <= 0);
+      title = recovering ? "Recover your party" : "Encounter cleared";
+      text = recovering ? "Stand beside a fallen ally. The next encounter waits until everyone is up." : "Next encounter in " + Math.ceil(game.arena.nextIn ?? 8) + "s · " + label(settings.keys.inventory) + " Gear · " + label(settings.keys.next) + " Continue now";
     }
-    if (r.type === "boss" && !r.cleared && r.terrain?.length) {
-      const terrainName =
-        {
-          lavaVent: "Lava vents",
-          sporeBed: "Spore garden",
-          prismNode: "Prism batteries",
-        }[r.terrain[0].kind] || "Guardian terrain";
-      title =
-        game.mode === "arena"
-          ? terrainName + " · " + D.arenaModifiers[game.arena.modifier].name
-          : terrainName;
-      text =
-        (game.mode === "arena"
-          ? D.arenaModifiers[game.arena.modifier].description + " "
-          : "") +
-        (r.advantageCooldown > 0
-          ? "Suppressed for " + Math.ceil(r.advantageCooldown) + "s."
-          : r.fixtures.some(f => f.kind === "arenaWard")
-            ? "Use a glowing ward to suppress terrain attacks for 8 seconds."
-            : "Stay clear of marked terrain attacks and use the cover.");
-    }
-    if (game.mode === "arena" && game.arena.waiting && game.players.some(p => p.hp <= 0)) {
-      title = "Recover your party";
-      text = "Stand beside a fallen ally until their revive circle fills.";
-    }
+    $("objective").hidden = !title && !text;
     $("objective").innerHTML = "<b>" + esc(title) + "</b>" + esc(text);
     const h = hint();
     $("interaction").hidden = !h;
@@ -1115,7 +1098,7 @@ document.addEventListener("DOMContentLoaded", function () {
     once = {};
     mouse.down = false;
     mini = new DungeonMinigames(view, finishMini);
-    mini.start(id, partyConfig);
+    mini.start(id, { party: partyConfig, versus: true });
     activeMiniId = mini.id;
     mini.aiPartner = aiPartner;
     $("menu").hidden = true;
@@ -1124,6 +1107,7 @@ document.addEventListener("DOMContentLoaded", function () {
     $("modal").hidden = true;
     $("story-panel").hidden = true;
     document.body.classList.toggle("coop", coop);
+    document.body.classList.remove("mode-arena", "mode-hallway");
     document.body.classList.add("mode-minigames");
     miniHud();
     const definition = mini.challenge || mini.game || mini.games?.find(g => g.id === id) || DungeonMinigames.games?.find(g => g.id === id);
@@ -1132,15 +1116,16 @@ document.addEventListener("DOMContentLoaded", function () {
     return mini;
   }
   function finishMini(result) {
-    const earned = Math.min(18, 3 + Math.floor((result.score || 0) / 8));
+    const own = result.ranking?.find(row => row.playerIndex === 0 || row.id === 0);
+    const earned = Math.min(18, 3 + Math.floor((own?.score ?? result.score ?? 0) / 80));
     profile.embers += earned;
     persist();
     open(
       result.title || "Challenge complete",
-      "Camp games",
+      "Camp games · Versus",
       "<p>" +
-        esc(result.text || "") +
-        '</p><div class="result-stats"><div><b>' +
+        esc(result.text || "") + '</p>' + (result.ranking ? '<div class="versus-ranking">' + result.ranking.map((row, i) => '<div class="' + (i === 0 ? 'winner' : '') + '"><b>' + (i + 1) + '. ' + esc(row.name || 'P' + ((row.playerIndex ?? row.id ?? i) + 1)) + '</b><span>' + Math.floor(row.score || 0) + '</span></div>').join('') + '</div>' : '') +
+        '<div class="result-stats"><div><b>' +
         Math.floor(result.score || 0) +
         "</b><small>Score</small></div><div><b>" +
         earned +
@@ -1162,7 +1147,7 @@ document.addEventListener("DOMContentLoaded", function () {
     $("xp-fill").style.width = "0%";
     $("floor-name").textContent =
       mini.challenge?.name || mini.game?.name || mini.games?.find((g) => g.id === activeMiniId)?.name || "Camp games";
-    $("room-name").textContent = "Shared keyboard challenge";
+    $("room-name").textContent = "Versus · " + mini.players.length + " competitors";
     $("gold").textContent = Math.floor(mini.score || 0) + " score";
     $("seal-count").textContent =
       Math.ceil(Math.max(0, (mini.duration || 60) - (mini.time || 0))) + "s";
@@ -1179,9 +1164,10 @@ document.addEventListener("DOMContentLoaded", function () {
         b.hp === 0 || b.alive === false ? "Out" : "Player 2";
       $("p2-status").textContent = p2Help();
     }
+    $("objective").hidden = false;
     $("objective").innerHTML =
       "<b>" +
-      esc(mini.instruction || "Work together. Keep moving.") +
+      esc(mini.instruction || "Finish with the highest score.") +
       "</b>" +
       esc(
         mini.hint ||
@@ -1378,6 +1364,7 @@ document.addEventListener("DOMContentLoaded", function () {
           !modal &&
           game.status === "active" &&
           game.mode === "arena" &&
+          game.arena.version !== 3 &&
           game.arena.waiting && !game.cinematic && !doorTransition && game.players.every(p => p.hp > 0)
         )
           arenaIntermission();
@@ -1393,6 +1380,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
     transitionFrame(dt);
+    sound.setScene(running && game && (game.mode === "arena" || game.enemies.some(e => e.hp > 0 && (e.boss || e.miniboss))) ? "boss" : "dungeon");
     requestAnimationFrame(frame);
   }
   document.addEventListener("keydown", (e) => {
@@ -1503,6 +1491,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (modal === "inventory" && e.code === "KeyB") {
       game.equipBest?.(inventoryPlayer); inventory(inventoryPlayer); saveRun(); return;
     }
+    if (modal === "paper" && [settings.keys.interact, "Enter"].includes(e.code)) { e.preventDefault(); close(); return; }
     if (modal === "minigame-intro" && e.code === "Enter") { e.preventDefault(); close(); return; }
     if (modal) return;
     if (qteState && game?.encounter && !doorTransition) {
@@ -1521,6 +1510,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     const secondAction =
       secondHuman() >= 0 ? Controls.p2Action(e.code, settings.p2Scheme) : null;
+    if (e.code === settings.keys.next && game?.mode === "arena" && game.arena.version === 3 && game.arena.waiting && game.players.every(p => p.hp > 0)) {
+      game.nextArenaBoss(); saveRun(); return;
+    }
     if (secondAction === "inventory" && game?.players?.length > 1) {
       inventory(secondHuman());
       return;
@@ -1582,6 +1574,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     sound.unlock();
+    if (b.hasAttribute("data-music-toggle")) { settings.music = !settings.music; sound.set(settings); persist(); menu(); return; }
     if (b.dataset.shopTab) { shopTab = b.dataset.shopTab; renderShops(); return; }
     if (b.dataset.shopPlayer !== undefined) { shopPlayer = Number(b.dataset.shopPlayer); renderShops(); return; }
     if (b.dataset.shopItem) {
@@ -1794,6 +1787,7 @@ document.addEventListener("DOMContentLoaded", function () {
     get profile() {
       return profile;
     },
+    get audio() { return sound; },
     get ready() {
       return ready;
     },

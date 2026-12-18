@@ -2507,3 +2507,24 @@ body.mode-arena .wallet small {
   #classes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
   #menu .brand h1 { font-size: 34px; }
 }
+
+/* Four distinct play modes, kept compact on smaller screens. */
+.mode-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body.mode-hallway { --gold: #c2b58a; }
+.modal-panel:has(.paper-scroll) { width: auto; max-width: calc(100vw - 24px); padding: 0; background: none; border: 0; box-shadow: none; overflow: visible; }
+.modal-panel:has(.paper-scroll) > .section-top { position: relative; top: 0; margin: 0 0 6px; padding: 0; border: 0; background: none; justify-content: flex-end; }
+.modal-panel:has(.paper-scroll) > .section-top > div { display: none; }
+.paper-scroll { position: relative; width: 370px; max-width: calc(100vw - 32px); min-height: 470px; transform: rotate(-.65deg); color: #493927; }
+.paper-scroll canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.paper-writing { position: relative; z-index: 1; padding: 50px 40px 65px; font-size: 12px; line-height: 1.8; }
+.paper-writing h2 { color: #55402d; font-size: 19px; line-height: 1.4; margin-bottom: 22px; }
+#modal-content .paper-writing p { padding: 0; margin: 0 0 18px; border: 0; box-shadow: none; background: none; color: #4c3928; white-space: pre-line; }
+.paper-runes { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 16px 0; }
+.paper-runes span { border: 1px solid #9d8056; min-width: 52px; text-align: center; padding: 6px; color: #553a25; }
+.paper-runes small { display: block; font-size: 9px; color: #8d6d44; }
+.paper-writing footer { margin-top: 38px; border: 0; padding: 0; display: block; color: #7b6040; font-size: 9px; }
+.versus-ranking { margin: 16px 0; display: grid; gap: 6px; }
+.versus-ranking > div { display: flex; justify-content: space-between; padding: 9px 12px; border: 1px solid #546d70; background: #12242d; }
+.versus-ranking .winner { border-color: var(--gold); color: var(--gold); }
+@media (max-width: 750px) { .mode-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 650px) { .paper-scroll { min-height: 370px; width: 310px; } .paper-writing { padding: 34px 32px 45px; font-size: 11px; } .paper-writing footer { margin-top: 18px; } }

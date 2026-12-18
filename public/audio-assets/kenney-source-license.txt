@@ -1,0 +1,9 @@
+Kenney Impact Sounds
+Creator: Kenney.nl
+Original pack: https://kenney.nl/assets/impact-sounds
+License: CC0 1.0 Universal
+
+Pinned mirror declaration: https://raw.githubusercontent.com/drwhut/tabletop-club/a4fb379b0f4af1f066bf378bd652d8be90d64e32/game/LICENSES.tres
+The mirror lists both Sounds/Metal/impactMetal_medium_00{0,1,2,3,4}.ogg and Sounds/Wood/impactWood_medium_00{0,1,2,3,4}.ogg under Impact sounds, Author: Kenney.nl, License: CC0, URL: https://kenney.nl/assets/impact-sounds.
+The complete original notice is preserved in kenney-mirror-licenses.tres.
+The legal text is preserved in CC0-1.0.txt.

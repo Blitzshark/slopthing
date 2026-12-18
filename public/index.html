@@ -10,8 +10,10 @@
     <script defer src="gear.js"></script>
     <script defer src="progression.js"></script>
     <script defer src="campaigns.js"></script>
+    <script defer src="hallway.js"></script>
     <script defer src="dungeon-core.js"></script>
     <script defer src="sprites.js"></script>
+    <script defer src="media.js"></script>
     <script defer src="dungeon-view.js"></script>
     <script defer src="audio.js"></script>
     <script defer src="minigames.js"></script>
@@ -39,8 +41,10 @@
             <b>Campaign</b><small>Story, exploration & loot</small></button
           ><button class="mode-card" data-mode="arena">
             <b>Boss arena</b><small>Endless miniboss & raid cycles</small></button
+          ><button class="mode-card" data-mode="hallway">
+            <b>The Long Descent</b><small>Random halls & encounters</small></button
           ><button class="mode-card" data-mode="minigames">
-            <b>Camp games</b><small>Random party challenges</small>
+            <b>Camp games</b><small>Versus friends & rivals</small>
           </button>
         </nav>
         <div class="party-setup">
@@ -92,12 +96,13 @@
           </section>
         </div>
         <footer>
-          <span>Pixel art by 0x72 & Kenney · CC0</span>
+          <span>0x72 · Kenney · Pixel-boy · CC0 assets</span>
           <div>
+            <button class="text-button" data-music-toggle id="music-toggle" aria-pressed="true">Music: On</button>
             <button class="text-button" data-open="settings">Settings</button
             ><button class="text-button" data-open="credits">Credits</button>
           </div>
-          <span>v9.4 · Offline</span>
+          <span>v9.5 · Offline</span>
         </footer>
       </div>
     </main>

@@ -1,0 +1,385 @@
+[gd_resource type="Resource" load_steps=2 format=2]
+
+[ext_resource path="res://Scripts/Misc/ActualTextFile.gd" type="Script" id=1]
+
+[resource]
+script = ExtResource( 1 )
+text = "NOTE: The following list does NOT include assets that originate from asset
+packs. To view details about such files, you can either look at the descriptions
+of the assets in-game, or examime the relevant config.cfg files in the asset pack
+directory.
+
+- Tabletop Club logo
+
+	Files:
+		tabletop_club_icon.png
+		tabletop_club_logo.png
+	Author: The Ghost
+	License: CC BY-SA 4.0
+	Modified By: traverseda
+	URL: https://github.com/drwhut/tabletop-club/blob/master/tabletop_club_logo.svg
+
+
+- Cabin
+
+	Files:
+		Fonts/Cabin/*.ttf
+	Authors: Pablo Impallari, Igino Marini
+	License: SIL OFL v1.1
+	URL: https://github.com/impallari/Cabin
+
+
+- PTSans
+
+	Files:
+		Fonts/PTSans/*.ttf
+	Authors: ParaType
+	License: SIL OFL v1.1
+	URL: https://fonts.google.com/specimen/PT+Sans
+
+
+- Source Han Sans
+
+	Files:
+		Fonts/SourceHanSansCN/*.otf
+		Fonts/SourceHanSansKR/*.otf
+	Authors: Adobe
+	License: SIL OFL v1.1
+	URL: https://github.com/adobe-fonts/source-han-sans
+
+
+- Noto Sans Tamil
+
+	Files:
+		Fonts/NotoSansTamil/*.ttf
+	Authors: The Noto Project Authors
+	License: SIL OFL v1.1
+	URL: https://github.com/notofonts/tamil
+
+
+- Cursors
+
+	Files:
+		Images/ArrowCursor.png
+		Images/CrossCursor.png
+		Images/ForbiddenCursor.png
+		Images/GrabbingCursor.png
+		Images/HResizeCursor.png
+		Images/PointingCursor.png
+	Author: Jakub 'Nighted' Steiner
+	License: MIT
+	URL: https://www.deviantart.com/nighted/art/DMZ-Cursors-58429447
+
+
+- Chat icon
+
+	Files:
+		Images/ChatIcon.svg
+	Author: instructure-ui
+	License: MIT
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/501494/chat
+
+
+- Chat filled icon
+
+	Files:
+		Images/ChatIconFilled.svg
+	Author: instructure-ui
+	License: MIT
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/501128/chat
+
+
+- Code icon
+
+	Files:
+		Images/CodeIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/36709/programming-code-signs
+
+
+- Cursor icon
+
+	Files:
+		Images/CursorIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/27866/cursor
+
+
+- Donate icon
+
+	Files:
+		Images/donate_icon.svg
+	Author: Delapouite
+	License: CC BY 3.0
+	Modified By: Benjamin 'drwhut' Beddows
+	URL: https://game-icons.net/1x1/delapouite/receive-money.html
+
+
+- Erase icon
+
+	Files:
+		Images/EraseIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/72555/eraser
+
+
+- Error icon
+
+	Files:
+		Images/ErrorIcon.svg
+	Author: css.gg
+	License: MIT
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/332988/danger
+
+
+- Fast circle
+
+	Files:
+		Images/FastCircleInner.png
+		Images/FastCircleOuter.png
+	Author: Rebekka
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+
+
+- Flick icon
+
+	Files:
+		Images/FlickIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/7368/dollar-coin-in-a-hand
+
+
+- Godot logo
+
+	Files:
+		Images/GodotLogo.svg
+	Author: Andrea Calabró
+	License: CC-BY-4.0 International
+	URL: https://godotengine.org/assets/press/logo_vertical_color_dark.svg
+
+
+- Help icon
+
+	Files:
+		Images/HelpIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/29860/help-web-button
+
+
+- Hidden area icon
+
+	Files:
+		Images/HiddenAreaIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/10764/eye
+
+
+- Info icon
+
+	Files:
+		Images/InfoIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/60892/info
+
+
+- Internet icon
+
+	Files:
+		Images/internet_icon.svg
+	Author: Icooon Mono
+	License: Public Domain
+	Modified By: Benjamin 'drwhut' Beddows
+	URL: https://www.svgrepo.com/svg/478288/internet
+
+
+- Loading background
+
+	Files:
+		Images/LoadingScreen.jpg
+	Author: Samantha Johnson
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+
+
+- Paint icon
+
+	Files:
+		Images/PaintIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/169944/paint
+
+
+- Ruler icon
+
+	Files:
+		Images/RulerIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/48874/ruler
+
+
+- Search icon
+
+	Files:
+		Images/SearchIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/14071/search
+
+
+- Stack icon
+
+	Files:
+		Images/StackIcon.svg
+	Author: yourtempo
+	License: MIT
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/442015/stack-alt
+
+
+- Store icon
+
+	Files:
+		Images/StoreIcon.svg
+	Author: SVG Repo
+	License: CC0
+	Modified By: Benjamin \"drwhut\" Beddows
+	URL: https://www.svgrepo.com/svg/1530/city-store
+
+
+- Card sounds
+
+	Files:
+		Sounds/Cards/cardFan1.wav
+		Sounds/Cards/cardPlace{1,2,3,4}.wav
+		Sounds/Cards/cardSlide{1,4,6,7}.wav
+		Sounds/Cards/cardShove{1,2,3,4}.wav
+		Sounds/Cards/cardShuffle.wav
+	Author: Kenney.nl
+	License: CC0
+	URL: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+
+
+- Chip sounds
+
+	Files:
+		Sounds/Chips/chipLay{1,2,3}.wav
+		Sounds/Chips/chipsHandle{1,2,4,5,6}.wav
+		Sounds/Chips/chipsStack{1,2,3,4}.wav
+	Author: Kenney.nl
+	License: CC0
+	URL: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+
+
+- Dice sounds
+
+	Files:
+		Sounds/Dice/diceThrow{1,2,3,4}.wav
+		Sounds/Dice/dieShuffle{1,2,3}.wav
+	Author: Kenney.nl
+	License: CC0
+	URL: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+
+
+- Impact sounds
+
+	Files:
+		Sounds/Generic/impactGeneric_light_00{0,1,2,3,4}.ogg
+		Sounds/Glass/impactGlass_medium_00{0,1,2,3,4}.ogg
+		Sounds/GlassHeavy/impactGlass_heavy_00{0,1,2,3,4}.ogg
+		Sounds/GlassLight/impactGlass_light_00{0,1,2,3,4}.ogg
+		Sounds/Metal/impactMetal_medium_00{0,1,2,3,4}.ogg
+		Sounds/MetalHeavy/impactMetal_heavy_00{0,1,2,3,4}.ogg
+		Sounds/MetalLight/impactMetal_light_00{0,1,2,3,4}.ogg
+		Sounds/Soft/impactSoft_medium_00{0,1,2,3,4}.ogg
+		Sounds/SoftHeavy/impactSoft_heavy_00{0,1,2,3,4}.ogg
+		Sounds/Tin/impactTin_medium_00{0,1,2,3,4}.ogg
+		Sounds/Wood/impactWood_medium_00{0,1,2,3,4}.ogg
+		Sounds/WoodHeavy/impactWood_heavy_00{0,1,2,3,4}.ogg
+		Sounds/WoodLight/impactWood_light_00{0,1,2,3,4}.ogg
+	Author: Kenney.nl
+	License: CC0
+	URL: https://kenney.nl/assets/impact-sounds
+
+
+- Fast circle sound
+
+	Files:
+		Sounds/Misc/circle.wav
+	Author: JaggedStone
+	License: CC0
+	URL: https://opengameart.org/content/magic-spell-sfx
+
+
+- webrtc-native
+
+	Files:
+		webrtc/*
+	Author: Godot Engine
+	License: MIT
+	URL: https://github.com/godotengine/webrtc-native
+
+
+- libdatachannel
+
+	Author: Paul-Louis Ageneau
+	License: MPL 2.0
+	URL: https://github.com/paullouisageneau/libdatachannel
+
+
+- libjuice
+
+	Author: Paul-Louis Ageneau
+	License: MPL 2.0
+	URL: https://github.com/paullouisageneau/libjuice
+
+
+- libsrtp
+
+	Author: Cisco Systems
+	License: BSD-3-Clause
+	URL: https://github.com/cisco/libsrtp
+
+
+- mbedTLS
+
+	Author: Mbed TLS Contributors
+	License: Apache 2.0
+	URL: https://github.com/Mbed-TLS/mbedtls.git
+
+
+- plog
+
+	Author: Sergey Podobry
+	License: MIT
+	URL: https://github.com/SergiusTheBest/plog
+
+
+- usrsctp
+
+	Author: Randall Stewart and Michael Tuexen
+	License: BSD-3-Clause
+	URL: https://github.com/sctplab/usrsctp
+"

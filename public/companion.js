@@ -1083,14 +1083,16 @@
           state.phase = mini.phase;
           state.readyAt = mini.time + 0.22;
         }
-        const next = mini.phase === "input" ? mini.sequenceIndex : 0;
+        const next = mini.phase === "input" ? (mini.versus ? p.sequenceIndex : mini.sequenceIndex) : 0;
         const symbol = state.memory[next],
           rune = mini.runes[symbol];
         goal = rune || { x: 360, y: 330 };
         if (rune) task = { stopRadius: 2 };
+        if (mini.versus && (p.runeFinished || mini.phase !== "input")) { goal = { x: 180 + index * 160, y: 330 }; task = null; }
         if (
           rune &&
           mini.phase === "input" &&
+          (!mini.versus || !p.runeFinished) &&
           mini.time >= state.readyAt &&
           distance(p, rune) < 25 &&
           mini.runes.reduce((best, r, i) => distance(p, r) < (best < 0 ? 40 : distance(p, mini.runes[best])) ? i : best, -1) === symbol &&
@@ -1104,7 +1106,7 @@
       // hold still for the same three seconds as a human; confirmation is not
       // involved. Prefer one rescuer so the rest of the party can keep playing.
       let fallen = null, rescueScore = Infinity;
-      for (const ally of mini.players || []) {
+      for (const ally of mini.versus ? [] : mini.players || []) {
         if (ally === p || ally.hp > 0) continue;
         const ownDistance = distance(p, ally);
         if ((mini.players || []).some((other, i) => other !== p && other !== ally && other.controller === "ai" && other.hp > 0 &&
@@ -1119,6 +1121,13 @@
         if (d <= 34 && danger(p) <= 2.5) return idle;
       } else if (task && task.confirm && distance(p, goal) < 25) {
         idle.attack = true;
+      }
+      if (mini.versus && !runeOrder && p.shoveCooldown <= 0 && !(family === "coin-heist" && distance(p, mini.vault) < mini.vault.radius + 8)) {
+        const rival = (mini.players || []).find((other) => other !== p && other.hp > 0 && distance(p, other) < 44);
+        if (rival && mini.time >= state.confirmAt) {
+          idle.attack = true;
+          state.confirmAt = mini.time + 1.55;
+        }
       }
       if (!fallen && task && (task.stop || task.hold) && danger(p) <= 2.5) return idle;
       if (!fallen && task && task.input && danger(p) <= 2.5) {

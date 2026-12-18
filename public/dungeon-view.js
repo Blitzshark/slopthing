@@ -2,6 +2,17 @@
   "use strict";
   const T = 16,
     clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ENCOUNTER_ART = {
+    iron_leviathan: "masked_orc", hollow_choir: "necromancer", drowned_regent: "big_zombie",
+    ash_duelist: "skelet", mire_caller: "orc_shaman", glass_harrier: "chort",
+  }, ENCOUNTER_PALETTES = {
+    iron_leviathan: { dark: "#29333b", middle: "#78828b", light: "#d3d2bb", accent: "#e5a46d", tint: "#53677538" },
+    hollow_choir: { dark: "#363652", middle: "#9291c7", light: "#e4e4ed", accent: "#a8dbe6", tint: "#837fc342" },
+    drowned_regent: { dark: "#233e40", middle: "#698b80", light: "#c2d6af", accent: "#81d3c5", tint: "#458f9a35" },
+    ash_duelist: { dark: "#43313a", middle: "#a56555", light: "#e2c2a0", accent: "#f0a06b", tint: "#ac69512a" },
+    mire_caller: { dark: "#283b2d", middle: "#72945d", light: "#c7ce94", accent: "#b5a367", tint: "#647b4d28" },
+    glass_harrier: { dark: "#30435b", middle: "#7eabc2", light: "#d5f0e8", accent: "#d1a6dd", tint: "#77b4cd38" },
+  };
   class View {
     constructor(canvas, image) {
       this.canvas = canvas;
@@ -11,6 +22,14 @@
       this.camera = { x: 0, y: 0 };
       this.cameraZoom = 1;
       this.tintCache = new Map();
+      this.fallenCache = new Map();
+      this.heroCastTimes = new WeakMap();
+      this.packImages = {};
+      this.packEffects = [];
+      for (const [id, entry] of Object.entries(root.EmberMedia?.sheets || {})) {
+        if (typeof root.Image !== "function") continue;
+        const image = new root.Image(); image.src = entry.data; this.packImages[id] = image;
+      }
       this.time = 0;
       this.particles = [];
       this.ghosts = [];
@@ -198,7 +217,7 @@
     heroFigure(actor, art, anim, time, alpha = 1) {
       const necro = actor.classId === "necromancer";
       if (necro && this.frame("kenney_necro")) {
-        this.compactNecromancer(actor, time, alpha);
+        this.compactNecromancer(actor, anim, time, alpha);
         return;
       }
       this.sprite(this.anim(art, anim, time), 0, 0, {
@@ -209,7 +228,7 @@
       if (necro) this.necromancerMask(0, 0, false, alpha);
       if (actor.raceId === "elf") this.elfEars(actor, alpha);
     }
-    compactNecromancer(actor, time, alpha) {
+    compactNecromancer(actor, anim, time, alpha) {
       if (!this.necroTexture && typeof document !== "undefined") {
         const texture = document.createElement("canvas"); texture.width = texture.height = 16;
         const ink = texture.getContext("2d"), [sx, sy, w, h] = this.frame("kenney_necro");
@@ -224,20 +243,117 @@
         }
         ink.putImageData(pixels, 0, 0); this.necroTexture = texture;
       }
-      const c = this.c, step = actor.moving ? Math.floor(time * 8) % 2 : 0;
+      const c = this.c,
+        weapon = root.DungeonData?.weapons?.[actor.weaponId],
+        casting = anim === "cast" || actor.chargeTime > 0 || (this.heroCastTimes.get(actor) || 0) > time
+          || (actor.attackTime > 0 && (!weapon || weapon.type === "ranged")),
+        attacking = !casting && (anim === "attack" || actor.attackTime > 0),
+        running = !casting && !attacking && (anim === "run" || actor.moving),
+        // These are runtime poses of Kenney's static tile, not a source animation.
+        walk = Math.floor(time * 10) % 4,
+        breath = Math.floor(time * 2) % 2,
+        cast = Math.floor(time * 12) % 4,
+        pose = casting ? [
+          { headX: -1, headY: 0, left: -2, right: -3, hem: 0 },
+          { headX: 0, headY: -1, left: -3, right: -4, hem: 1 },
+          { headX: 1, headY: -1, left: -2, right: -3, hem: 0 },
+          { headX: 0, headY: 0, left: -1, right: -2, hem: -1 },
+        ][cast] : attacking ? { headX: 1, headY: 0, left: 1, right: -2, hem: -1 }
+          : running ? [
+            { headX: 0, headY: 0, left: -1, right: 1, hem: -1, footL: 1, footR: -1 },
+            { headX: -1, headY: -1, left: 0, right: 0, hem: 0, footL: 0, footR: 0 },
+            { headX: 0, headY: 0, left: 1, right: -1, hem: 1, footL: -1, footR: 1 },
+            { headX: 1, headY: -1, left: 0, right: 0, hem: 0, footL: 0, footR: 0 },
+          ][walk] : { headX: 0, headY: 0, left: breath ? -1 : 0, right: 0, hem: breath },
+        headX = pose.headX, headY = pose.headY;
       c.save(); c.globalAlpha = alpha;
-      if (this.necroTexture) c.drawImage(this.necroTexture, -8, -11 - step);
-      else this.sprite("kenney_necro", 0, -step, { alpha });
+      if (this.necroTexture) {
+        // Separate source regions articulate sleeves, jaw, hood and split hem.
+        const region = (sx, sy, w, h, dx, dy) => c.drawImage(this.necroTexture, sx, sy, w, h, dx, dy, w, h);
+        c.fillStyle = "#101a15";
+        c.fillRect(-4, 3 + (pose.footL || 0), 3, 2);
+        c.fillRect(2, 3 + (pose.footR || 0), 3, 2);
+        region(4, 11, 4, 5, -4, pose.hem < 0 ? 1 : 0);
+        region(8, 11, 4, 5, 0, pose.hem > 0 ? 1 : 0);
+        region(0, 8, 4, 8, -8, -3 + pose.left);
+        region(12, 8, 4, 8, 4, -3 + pose.right);
+        region(0, 0, 16, 8, -8 + headX, -11 + headY);
+        region(4, 8, 8, 3, -4 + headX, -3 + headY);
+        c.fillStyle = "#78916a";
+        c.fillRect(-6, 2 + pose.left, 2, 1);
+        c.fillRect(4, 2 + pose.right, 2, 1);
+        c.fillStyle = "#3c6041";
+        c.fillRect(pose.hem < 0 ? -3 : 2, 1, 1, 3);
+      } else this.sprite("kenney_necro", 0, 0, { alpha });
       // Compact antlers complement the imported skull without stretching its body.
       c.fillStyle = "#d8d4b7";
       for (const side of [-1, 1]) {
-        c.fillRect(side < 0 ? -4 : 3, -11 - step, 1, 3);
-        c.fillRect(side < 0 ? -5 : 4, -12 - step, 1, 2);
-        c.fillRect(side < 0 ? -6 : 5, -11 - step, 1, 1);
+        c.fillRect((side < 0 ? -4 : 3) + headX, -11 + headY, 1, 3);
+        c.fillRect((side < 0 ? -5 : 4) + headX, -12 + headY, 1, 2);
+        c.fillRect((side < 0 ? -6 : 5) + headX, -11 + headY, 1, 1);
       }
       c.save(); c.translate(0, 4); c.scale(.72, .4); this.armor(actor, 0, 0, false); c.restore();
-      if (actor.raceId === "elf") this.elfEars({ classId: "rogue" }, 1);
+      if (actor.raceId === "elf") {
+        c.fillStyle = "#bca074";
+        c.fillRect(-8 + headX, -6 + headY, 2, 1);
+        c.fillRect(6 + headX, -6 + headY, 2, 1);
+      }
+      if (casting) {
+        // Casting light stays at the raised hands and leaves the skull readable.
+        c.fillStyle = cast % 2 ? "#c3efaa" : "#72b987";
+        c.fillRect(-7, pose.left - 1, 1, 2);
+        c.fillRect(6, pose.right - 2, 1, 2);
+      }
       c.restore();
+    }
+    drawFallenHero(actor, x, y, { scale = 1, prefix } = {}) {
+      actor ||= {};
+      const c = this.c, art = prefix || this.heroArt(actor),
+        item = (actor.inventory || []).find((item) => item.id === actor.equipped?.armor),
+        armor = item?.baseId || actor.equipped?.armor?.baseId || "",
+        key = [art, actor.classId, actor.raceId, armor].join(":"),
+        dwarf = actor.raceId === "dwarf",
+        width = scale * (dwarf ? 1.08 : 1), height = scale * (dwarf ? .8 : 1);
+      let body = this.fallenCache.get(key);
+      if (!body && typeof document !== "undefined") {
+        const layer = document.createElement("canvas"); layer.width = 32; layer.height = 40;
+        const ink = layer.getContext("2d"); ink.imageSmoothingEnabled = false;
+        ink.save(); ink.translate(16, 30);
+        try {
+          this.c = ink;
+          this.heroFigure({ ...actor, moving: false, attackTime: 0 }, art, "idle", 0);
+        } finally { this.c = c; ink.restore(); }
+        const pixels = ink.getImageData(0, 0, 32, 40);
+        let left = 32, right = 0, top = 40, bottom = 0;
+        for (let yy = 0; yy < 40; yy++) for (let xx = 0; xx < 32; xx++) {
+          const i = (yy * 32 + xx) * 4;
+          if (!pixels.data[i + 3]) continue;
+          const gray = Math.round(28 + (pixels.data[i] * .299 + pixels.data[i + 1] * .587 + pixels.data[i + 2] * .114) * .66);
+          pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gray;
+          left = Math.min(left, xx); right = Math.max(right, xx);
+          top = Math.min(top, yy); bottom = Math.max(bottom, yy);
+        }
+        ink.putImageData(pixels, 0, 0);
+        if (left <= right && top <= bottom) {
+          body = { layer, left, top, w: right - left + 1, h: bottom - top + 1 };
+          if (this.fallenCache.size >= 32) this.fallenCache.delete(this.fallenCache.keys().next().value);
+          this.fallenCache.set(key, body);
+        }
+      }
+      c.save();
+      this.shadow(x, y + 1, body ? Math.max(8, body.h * height * .58) : 13 * scale);
+      if (body) {
+        c.translate(Math.round(x), Math.round(y) - 1);
+        c.scale(1, .72); c.rotate(Math.PI / 2);
+        c.imageSmoothingEnabled = false;
+        c.drawImage(body.layer, body.left, body.top, body.w, body.h,
+          -body.w * width / 2, -body.h * height / 2, body.w * width, body.h * height);
+      } else {
+        c.filter = "grayscale(1)";
+        this.drawHero({ ...actor, moving: false, attackTime: 0 }, x, y, { prefix, scale, time: 0, rotation: Math.PI / 2 });
+      }
+      c.restore();
+      return true;
     }
     elfEars(actor, alpha = 1) {
       const c = this.c,
@@ -258,6 +374,8 @@
     }
     enemyArt(e) {
       const k = (e.kind || "").toLowerCase();
+      const encounterArt = ENCOUNTER_ART[k];
+      if (encounterArt) return encounterArt;
       if (e.boss) {
         if (/frost|glacial|ice|winter/.test(k)) return "big_zombie";
         if (/void|abyss|shadow/.test(k)) return "necromancer";
@@ -298,10 +416,92 @@
       );
       c.fill();
     }
+    retroSkull(x, y) {
+      if (!this.projectileSkull && typeof document !== "undefined") {
+        const sprite = this.frame("skull");
+        if (sprite) {
+          const layer = document.createElement("canvas"); layer.width = layer.height = 10;
+          const ink = layer.getContext("2d");
+          ink.drawImage(this.image, sprite[0] + 4, sprite[1] + 6, 8, 8, 1, 1, 8, 8);
+          const pixels = ink.getImageData(0, 0, 10, 10), original = new Uint8ClampedArray(pixels.data);
+          for (let yy = 0; yy < 10; yy++) for (let xx = 0; xx < 10; xx++) {
+            const i = (yy * 10 + xx) * 4;
+            if (original[i + 3]) {
+              const shade = original[i] > 200 ? [239, 232, 202] : original[i] > 100 ? [181, 176, 143] : [17, 31, 23];
+              pixels.data[i] = shade[0]; pixels.data[i + 1] = shade[1]; pixels.data[i + 2] = shade[2];
+            } else if ([[xx - 1, yy], [xx + 1, yy], [xx, yy - 1], [xx, yy + 1]]
+              .some(([nx, ny]) => nx >= 0 && nx < 10 && ny >= 0 && ny < 10 && original[(ny * 10 + nx) * 4 + 3])) {
+              pixels.data[i] = 17; pixels.data[i + 1] = 31; pixels.data[i + 2] = 23; pixels.data[i + 3] = 255;
+            }
+          }
+          ink.putImageData(pixels, 0, 0); this.projectileSkull = layer;
+        }
+      }
+      if (this.projectileSkull) {
+        this.c.imageSmoothingEnabled = false;
+        this.c.drawImage(this.projectileSkull, Math.round(x) - 10, Math.round(y) - 10, 20, 20);
+      } else this.sprite("skull", x, y - 3, { bottom: false, scale: 2 });
+    }
+    sheet(id, x, y, { age = this.time, scale = 1, scaleX = scale, scaleY = scale, rotation = 0, alpha = 1, loop = true, flip = false, bottom = false } = {}) {
+      const image = this.packImages[id], entry = root.EmberMedia?.sheets?.[id];
+      if (!entry || !image?.complete || !image.naturalWidth) return false;
+      const n = Math.max(0, Math.floor(age * entry.fps)), frame = loop ? n % entry.frames : Math.min(entry.frames - 1, n);
+      const sx = frame % entry.columns * entry.frameWidth, sy = Math.floor(frame / entry.columns) * entry.frameHeight, c = this.c;
+      c.save(); c.globalAlpha = alpha; c.translate(Math.round(x), Math.round(y));
+      if (rotation) c.rotate(rotation); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = false;
+      c.drawImage(image, sx, sy, entry.frameWidth, entry.frameHeight, -entry.frameWidth * scaleX / 2, bottom ? -entry.frameHeight * scaleY + 5 : -entry.frameHeight * scaleY / 2, entry.frameWidth * scaleX, entry.frameHeight * scaleY);
+      c.restore(); return true;
+    }
+    abilityMedia(e, game) {
+      const actor = game.players?.[e.playerIndex ?? 0] || game.p;
+      if (!actor) return;
+      const sourceKind = e.ability || game.ability?.(actor.playerIndex)?.kind;
+      const kind = { dawn: "radiant_circle", impale: "piercing_thrust", venom_cloud: "poison_cloud" }[sourceKind] || sourceKind;
+      const sheet = { rush: "fx_tide", radiant_circle: "fx_holy", piercing_thrust: "fx_slash", frost_nova: "fx_ice", knife_fan: "fx_slash", poison_cloud: "fx_poison", homing_prism: "fx_fire", glacier: "fx_tide", thunder: "fx_lightning", volley: "fx_tide", sanctuary: "fx_holy", bramble: "fx_poison", army_undead: "fx_curse", defensive_rally: "fx_holy", arcane_ward: "fx_curse", pickpocket: "fx_impact", soul_harvest: "fx_curse" }[kind] || "fx_impact";
+      this.packEffects.push({ sheet, kind, sourceKind, born: this.time, life: kind === "poison_cloud" ? 3.2 : kind === "homing_prism" ? 3 : kind === "army_undead" ? 1.5 : 1.05, x: actor.x * T, y: actor.y * T - 8, angle: actor.facing, owner: actor.playerIndex, room: game.room.id + ':' + game.floorIndex + ':' + (game.hallway?.depth || 0) });
+      this.packEffects = this.packEffects.slice(-48);
+    }
+    drawAbilityMedia(game) {
+      this.packEffects = this.packEffects.filter(f => this.time - f.born < f.life && f.room === game.room.id + ':' + game.floorIndex + ':' + (game.hallway?.depth || 0));
+      for (const f of this.packEffects) {
+        const age = this.time - f.born, actor = game.players[f.owner], a = f.angle, ring = ["radiant_circle", "sanctuary", "frost_nova", "army_undead", "defensive_rally", "soul_harvest"].includes(f.kind);
+        let x = f.x, y = f.y;
+        const live = game.abilities?.find(o => o.ownerIndex === f.owner && o.kind === f.sourceKind);
+        if (live) { x = live.x * T; y = live.y * T; }
+        else if (["rush", "knife_fan", "piercing_thrust", "volley", "glacier", "bramble", "arcane_ward"].includes(f.kind) && actor) { x = actor.x * T; y = actor.y * T - 8; }
+        const fade = Math.min(1, (f.life - age) * 3);
+        if (f.kind === "rush") {
+          if (age < .5) this.sheet("fx_tide", x - Math.cos(a) * 12, y - Math.sin(a) * 12, { age, scaleX: 2.6, scaleY: .9, rotation: a, alpha: fade * .75 });
+          else { this.sheet("fx_slash", x + Math.cos(a) * 28, y + Math.sin(a) * 28, { age: age - .5, scaleX: 3.4, scaleY: 1.8, rotation: a, alpha: fade }); }
+        } else if (ring) {
+          const radius = f.kind === "army_undead" ? 34 : f.kind === "frost_nova" ? 42 : 32;
+          for (let i = 0; i < 6; i++) {
+            const angle = i * Math.PI / 3;
+            this.sheet(f.sheet, x + Math.cos(angle) * radius, y + Math.sin(angle) * radius * .8, { age: age + i * .05, scale: 1.6, alpha: fade * .75 });
+          }
+          this.sheet(f.sheet, x, y, { age, scale: 2, alpha: fade });
+        } else if (["piercing_thrust", "glacier", "volley", "bramble", "knife_fan"].includes(f.kind)) {
+          const count = f.kind === "piercing_thrust" ? 1 : f.kind === "knife_fan" ? 5 : 3;
+          for (let i = 0; i < count; i++) {
+            const angle = a + (i - (count - 1) / 2) * .2, reach = 18 + age * (f.kind === "piercing_thrust" ? 55 : 38);
+            this.sheet(f.sheet, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, { age, scaleX: f.kind === "piercing_thrust" ? 3 : 1.5, scaleY: .9, rotation: angle, alpha: fade * .75, loop: false });
+          }
+        } else if (f.kind === "thunder") {
+          for (const target of game.enemies.filter(e => e.hp > 0 && Math.hypot(e.x * T - x, e.y * T - y) < 150).slice(0, 4)) this.sheet(f.sheet, target.x * T, target.y * T - 12, { age, scaleX: 1.8, scaleY: 3, alpha: fade });
+        } else {
+          this.sheet(f.sheet, x, y, { age, scale: f.kind === "poison_cloud" ? 3.8 : 2.5, alpha: fade * .8 });
+        }
+      }
+    }
     event(e, game) {
       if (this.splitViews)
         for (const view of this.splitViews) view.event(e, game);
       const color = e.color || this.color(game);
+      if (e.type === "skill" || e.type === "raceability") this.abilityMedia(e, game);
+      if (e.type === "skill" || e.type === "raceability") {
+        const caster = game.players?.[e.playerIndex || 0] || game.p;
+        if (caster?.classId === "necromancer") this.heroCastTimes.set(caster, this.time + .6);
+      }
       if (
         [
           "hit",
@@ -449,6 +649,7 @@
       c.fillStyle = "#10151b";
       c.fillRect(0, 0, cw, ch);
       if (!game) return;
+      if (menu) this.packEffects = [];
       const room = game.room,
         living = (game.players || [game.p]).filter((p, i) =>
           focusIndex !== null
@@ -633,16 +834,20 @@
                     : "#d58176";
         if (/skull/.test(kind)) {
           c.save();
-          c.strokeStyle = bloody ? "#8d304a88" : "#73b58e88";
-          c.lineWidth = 3;
-          c.beginPath();
-          c.moveTo(x - Math.cos(angle) * 14, y - Math.sin(angle) * 14);
-          c.quadraticCurveTo(x - Math.cos(angle - .5) * 7, y - Math.sin(angle - .5) * 7, x, y);
-          c.stroke();
-          this.sprite("skull", x, y, { bottom: false, scale: .7, rotation: Math.sin(this.time * 8) * .1 });
-          c.fillStyle = "#81d99a";
-          c.fillRect(Math.round(x) - 3, Math.round(y) - 2, 2, 1);
-          c.fillRect(Math.round(x) + 1, Math.round(y) - 2, 2, 1);
+          // Hard pixel afterimages and dotted trails sit behind the readable face.
+          for (let i = 3; i > 0; i--) {
+            const distance = 7 + i * 5,
+              xx = Math.round(x - Math.cos(angle) * distance),
+              yy = Math.round(y - Math.sin(angle) * distance);
+            if (i > 1) this.sprite("skull", xx, yy, { bottom: false, scale: .7,
+              alpha: .1 + (3 - i) * .09, tint: "#6b947c" });
+            c.globalAlpha = .9 - i * .16;
+            c.fillStyle = i % 2 && bloody ? "#9f364c" : "#70af87";
+            const side = i % 2 ? -1 : 1;
+            c.fillRect(xx + Math.round(Math.sin(angle) * side * 4), yy - Math.round(Math.cos(angle) * side * 4), 2, 2);
+          }
+          c.globalAlpha = 1;
+          this.retroSkull(x, y);
           c.restore();
           continue;
         }
@@ -708,6 +913,7 @@
         }
       }
       for (const e of game.effects || []) this.effect(e, game);
+      this.drawAbilityMedia(game);
       for (const e of this.particles) {
         if (!paused) {
           e.age += dt;
@@ -888,7 +1094,9 @@
     }
     raidEnvironment(room, game, id) {
       const c = this.c, w = room.w * T, h = room.h * T,
-        moss = /rot|bloom/.test(id), crystal = /prism|archiv/.test(id),
+        theme = root.DungeonData.raids?.[id]?.theme,
+        moss = theme === "moss" || /rot|bloom|drowned/.test(id),
+        crystal = theme === "crystal" || /prism|archiv|choir/.test(id),
         accent = moss ? "#7b9a68" : crystal ? "#aaa5d6" : "#d08a55";
       c.save(); c.globalAlpha = .5; c.strokeStyle = accent;
       // Side structures frame the arena without obscuring its playable floor.
@@ -1129,13 +1337,10 @@
         flip = Math.cos(angle) < 0;
       this.shadow(x, y);
       if (p.hp <= 0) {
-        this.drawHero(p, x, y, {
-          rotation: Math.PI / 2,
-          alpha: 0.5,
-        });
+        this.drawFallenHero(p, x, y);
         const progress = clamp((p.reviveProgress || 0) / 3, 0, 1),
           reviving = p.beingRevived || progress > 0,
-          ringY = y - 5;
+          ringY = y;
         c.save();
         c.lineWidth = 3;
         c.strokeStyle = "#17221f";
@@ -1154,8 +1359,8 @@
         c.fillText("P" + (index + 1) + (reviving ? " · REVIVING" : " · DOWN"), x, y - 34);
         c.font = "7px monospace";
         c.fillText(reviving ? Math.ceil(Math.max(0, 3 - (p.reviveProgress || 0))) + "s" : "Stand nearby · 3s", x, y + 27);
-        c.fillRect(x - 1, ringY - 4, 2, 8);
-        c.fillRect(x - 4, ringY - 1, 8, 2);
+        c.fillRect(x + 15, ringY + 10, 2, 8);
+        c.fillRect(x + 12, ringY + 13, 8, 2);
         c.restore();
         return;
       }
@@ -1183,7 +1388,7 @@
       const inv = p.iframes || p.invuln || p.invincible || 0;
       const heroAlpha = inv > 0 && Math.floor(this.time * 15) % 2 ? 0.5 : 1;
       this.drawHero(p, x, y, {
-        anim: moving ? "run" : "idle", flip, alpha: heroAlpha,
+        anim: p.classId === "necromancer" && p.attackTime > 0 ? "attack" : moving ? "run" : "idle", flip, alpha: heroAlpha,
       });
       const data = root.DungeonData,
         weapons = data.weapons || {},
@@ -1275,16 +1480,23 @@
       c.save();
       if (boss && e.phase > 1)
         c.filter = "brightness(" + (1.1 + e.phase * 0.09) + ") saturate(1.25)";
-      this.sprite(
+      const encounter = this.encounterPalette(e),
+        bodyTint = encounter?.tint || null;
+      const imported = !boss && !e.miniboss ? { skeleton: "enemy_skeleton", goblin: "enemy_orc", wisp: "enemy_wisp" }[e.kind] : null;
+      if (imported && e.hitTime > 0) c.filter = "sepia(1) saturate(12) hue-rotate(310deg)";
+      if (!imported || !this.sheet(imported, x, y, { age: e.moving || e.kind === "wisp" ? this.time : 0, scale: 1.05, flip, bottom: true })) this.sprite(
         this.anim(prefix, e.anim || (e.moving ? "run" : "idle")),
         x,
         y,
         { flip, scale: scale * (boss ? 1 + ((e.phase || 1) - 1) * 0.065 : 1),
-          tint: e.hitTime > 0 ? "#e94343a8" : null },
+          tint: e.hitTime > 0 ? "#e94343a8" : bodyTint },
       );
       c.restore();
-      if (boss) this.bossAttachments(e, prefix, x, y, scale);
-      if (boss && e.phase > 1) this.bossAura(e, prefix, x, y);
+      if (encounter) this.encounterAttachments(e, x, y, scale);
+      else {
+        if (boss) this.bossAttachments(e, prefix, x, y, scale);
+        if (boss && e.phase > 1) this.bossAura(e, prefix, x, y);
+      }
       if ((e.hp < e.maxHp && !boss) || e.miniboss) {
         const width = e.miniboss ? 30 : 20;
         c.fillStyle = "#111a20";
@@ -1303,6 +1515,138 @@
         c.textAlign = "center";
         c.fillText("!", x, y - (e.raid ? 88 : 33));
       }
+    }
+    encounterPalette(e) {
+      return ENCOUNTER_PALETTES[e.raidId || e.kind];
+    }
+    encounterAttachments(e, x, y, scale) {
+      const c = this.c, kind = e.raidId || e.kind, palette = this.encounterPalette(e),
+        phase = e.phase || 1;
+      if (!palette) return;
+      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(scale, scale);
+      c.imageSmoothingEnabled = false;
+      if (kind === "iron_leviathan") {
+        // Steel shoulder shells, barred visor and a vented furnace breastplate.
+        for (const side of [-1, 1]) {
+          const xx = side < 0 ? -11 : 5;
+          c.fillStyle = palette.dark; c.fillRect(xx, -14, 6, 10);
+          c.fillStyle = palette.middle; c.fillRect(xx + 1, -13, 4, 3);
+          c.fillRect(side < 0 ? -12 : 10, -11, 2, 6);
+          c.fillStyle = palette.light; c.fillRect(xx + 1, -13, 3, 1);
+          c.fillStyle = palette.accent; c.fillRect(xx + 2, -8, 1, 2);
+          c.fillStyle = palette.middle; c.fillRect(side < 0 ? -7 : 5, -22, 2, 7);
+          c.fillStyle = palette.light; c.fillRect(side < 0 ? -6 : 5, -22, 1, 4);
+        }
+        c.fillStyle = palette.dark; c.fillRect(-5, -18, 10, 5);
+        c.fillStyle = palette.middle; c.fillRect(-5, -18, 10, 1);
+        c.fillStyle = "#e5b479"; c.fillRect(-4, -16, 3, 1); c.fillRect(1, -16, 3, 1);
+        c.fillStyle = palette.dark; c.fillRect(-5, -10, 10, 10);
+        c.fillStyle = e.exposedTime > 0 ? "#f4d494" : palette.middle;
+        c.fillRect(-4, -9, 8, 7);
+        c.fillStyle = e.exposedTime > 0 ? "#bd6d4d" : palette.dark;
+        for (let xx = -3; xx < 4; xx += 2) c.fillRect(xx, -8, 1, 5);
+        if (e.shellTime > 0) {
+          c.fillStyle = palette.light; c.fillRect(-6, -11, 12, 1);
+          c.fillRect(-7, -10, 1, 8); c.fillRect(6, -10, 1, 8);
+        }
+        if (e.exposedTime > 0 || phase > 1) {
+          for (let i = 0; i < 5; i++) {
+            const t = (this.time * .9 + i * .19) % 1;
+            c.fillStyle = i % 2 ? "#747c83" : "#c5a185";
+            c.fillRect((i % 2 ? -9 : 8) + Math.round(Math.sin(t * 6)), -16 - Math.floor(t * 8), 1, 2);
+          }
+        }
+      } else if (kind === "hollow_choir") {
+        c.fillStyle = palette.dark; c.fillRect(-5, -4, 10, 7);
+        c.fillStyle = palette.middle;
+        c.fillRect(-4, -3, 2, 7); c.fillRect(2, -3, 2, 7);
+        c.fillStyle = palette.light; c.fillRect(-5, -19, 10, 1);
+        for (const xx of [-5, -1, 3]) c.fillRect(xx, -22, 2, 4);
+        c.fillStyle = palette.accent; c.fillRect(-1, -12, 2, 4);
+        // Three separate bone masks orbit above their own crystal pendants.
+        for (let i = 0; i < 3; i++) {
+          const angle = this.time * .65 + i * Math.PI * 2 / 3,
+            xx = Math.round(Math.cos(angle) * 14), yy = -14 + Math.round(Math.sin(angle) * 5);
+          c.fillStyle = palette.dark; c.fillRect(xx - 3, yy - 4, 6, 6);
+          c.fillStyle = palette.light; c.fillRect(xx - 2, yy - 3, 4, 4);
+          c.fillRect(xx - 1, yy + 1, 2, 1);
+          c.fillStyle = palette.dark; c.fillRect(xx - 1, yy - 2, 1, 1); c.fillRect(xx + 1, yy - 2, 1, 1);
+          c.fillStyle = i % 2 ? palette.middle : palette.accent;
+          c.fillRect(xx - 1, yy + 4, 2, 4); c.fillRect(xx - 2, yy + 5, 4, 2);
+        }
+      } else if (kind === "drowned_regent") {
+        c.fillStyle = palette.dark; c.fillRect(-10, -30, 20, 3);
+        c.fillStyle = palette.middle; c.fillRect(-9, -30, 18, 2);
+        c.fillStyle = palette.light;
+        for (const xx of [-9, -5, -1, 3, 7]) {
+          c.fillRect(xx, -34 - (xx === -1 ? 2 : 0), 2, 5);
+          c.fillStyle = palette.accent; c.fillRect(xx, -34 - (xx === -1 ? 2 : 0), 1, 1);
+          c.fillStyle = palette.light;
+        }
+        for (const side of [-1, 1]) {
+          const xx = side < 0 ? -16 : 10;
+          c.fillStyle = palette.dark; c.fillRect(xx, -20, 6, 9);
+          c.fillStyle = palette.middle; c.fillRect(xx + 1, -19, 4, 2);
+          c.fillRect(xx + 2, -16, 2, 7);
+          c.fillStyle = palette.light; c.fillRect(xx + 2, -19, 2, 1);
+          c.fillStyle = "#486d58";
+          for (let i = 0; i < 3; i++) c.fillRect(xx + i * 2 - 1, -10 + i + Math.floor(this.time * 2 + i) % 2, 1, 5);
+        }
+        c.fillStyle = palette.dark; c.fillRect(-9, -9, 18, 3);
+        c.fillStyle = palette.light; c.fillRect(-6, -9, 3, 2); c.fillRect(3, -9, 3, 2);
+        c.fillStyle = palette.accent; c.fillRect(-2, -10, 4, 4);
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4 + this.time * .3,
+            xx = Math.round(Math.cos(a) * 20), yy = 2 + Math.round(Math.sin(a) * 5);
+          c.fillStyle = i % 2 ? palette.middle : palette.accent;
+          c.fillRect(xx, yy, 3, 1);
+        }
+      } else if (kind === "ash_duelist") {
+        c.fillStyle = palette.dark; c.fillRect(-7, -6, 3, 9); c.fillRect(4, -6, 3, 8);
+        c.fillStyle = palette.middle; c.fillRect(-7, -6, 3, 2); c.fillRect(4, -6, 3, 2);
+        c.fillStyle = palette.accent; c.fillRect(-5, -11, 3, 1); c.fillRect(2, -11, 3, 1);
+        this.sprite("weapon_knight_sword", 10, -6, { bottom: false, scale: .65, rotation: .3 + (e.attackTime > 0 ? -.7 : 0) });
+        c.fillStyle = palette.light; c.fillRect(9, -6, 2, 2);
+        c.fillStyle = palette.accent; c.fillRect(11, -15, 1, 5);
+        for (let i = 0; i < 4; i++) {
+          const t = (this.time * 1.3 + i * .24) % 1;
+          c.fillRect((i % 2 ? 6 : -7), 2 - Math.floor(t * 7), 1, 1);
+        }
+      } else if (kind === "mire_caller") {
+        c.fillStyle = palette.dark; c.fillRect(-7, -17, 14, 3);
+        c.fillStyle = palette.middle; c.fillRect(-6, -18, 12, 2);
+        for (const xx of [-6, -2, 3]) {
+          c.fillStyle = palette.light; c.fillRect(xx, -21, 3, 3);
+          c.fillStyle = palette.accent; c.fillRect(xx + 1, -20, 1, 1);
+        }
+        c.fillStyle = palette.dark; c.fillRect(-7, -9, 3, 8);
+        c.fillStyle = palette.middle; c.fillRect(-8, -8, 5, 3);
+        c.fillStyle = palette.light; c.fillRect(-7, -8, 2, 1);
+        c.fillStyle = "#594d37"; c.fillRect(8, -14, 2, 17);
+        c.fillStyle = palette.dark; c.fillRect(6, -18, 6, 6);
+        c.fillStyle = palette.middle; c.fillRect(7, -19, 4, 5);
+        c.fillStyle = palette.light; c.fillRect(8, -18, 2, 2);
+        c.fillStyle = palette.accent;
+        for (let i = 0; i < 3; i++) c.fillRect(7 + i * 2, -21 - Math.floor((this.time + i * .3) % 1 * 4), 1, 1);
+      } else if (kind === "glass_harrier") {
+        for (const side of [-1, 1]) {
+          c.fillStyle = palette.dark;
+          c.fillRect(side < 0 ? -13 : 8, -16, 5, 3);
+          c.fillRect(side < 0 ? -16 : 11, -13, 5, 4);
+          c.fillRect(side < 0 ? -12 : 9, -9, 3, 4);
+          c.fillStyle = palette.middle;
+          c.fillRect(side < 0 ? -12 : 9, -15, 3, 3);
+          c.fillRect(side < 0 ? -15 : 12, -12, 3, 2);
+          c.fillStyle = palette.light; c.fillRect(side < 0 ? -12 : 9, -15, 1, 3);
+          c.fillStyle = palette.accent; c.fillRect(side < 0 ? -10 : 9, -8, 1, 2);
+        }
+        c.fillStyle = palette.dark; c.fillRect(-5, -13, 10, 3);
+        c.fillStyle = palette.light; c.fillRect(-4, -12, 8, 1);
+        c.fillStyle = palette.accent; c.fillRect(-1, -13, 2, 3);
+        c.fillStyle = palette.middle; c.fillRect(-2, -7, 4, 4);
+        c.fillStyle = palette.light; c.fillRect(-1, -7, 1, 3);
+      }
+      c.restore();
     }
     bossAttachments(e, prefix, x, y, scale) {
       const c = this.c, raid = !!e.raid,
@@ -1360,7 +1704,7 @@
         prefix = /ghoul/.test(e.kind) ? "tiny_zombie" : "skelet",
         dead = e.hp <= 0, fade = dead ? clamp(e.deathTime / .7, 0, 1) : e.persistent && e.ttl <= 4 ? .45 + Math.max(0, e.ttl) / 4 * .55 : 1;
       this.shadow(x, y, 6);
-      this.sprite(this.anim(prefix, e.moving ? "run" : "idle"), x, y, {
+      if (!this.sheet(e.kind === "ghoul" ? "enemy_orc" : "enemy_skeleton", x, y, { age: e.moving ? this.time : 0, scale: .9, flip: Math.cos(e.facing || 0) < 0, alpha: fade, bottom: true, rotation: dead ? (1 - fade) * 1.4 : 0 })) this.sprite(this.anim(prefix, e.moving ? "run" : "idle"), x, y, {
         flip: Math.cos(e.facing || 0) < 0, scale: .9, tint: "#70b48c38",
         alpha: fade, rotation: dead ? (1 - fade) * 1.4 : 0,
       });
@@ -1391,6 +1735,10 @@
         raidScale = e.raid ? root.DungeonData.raids?.[e.raidId]?.scale || 2 : 1,
         scale = (prefix === "necromancer" ? 1.7 : 1.35) * raidScale,
         radius = (e.raid ? 65 : 35) * progress;
+      if (this.encounterPalette(e)) {
+        this.encounterDeath(e, prefix, x, y, e.raid ? scale : 1.12, progress, fade);
+        return;
+      }
       c.save(); c.globalAlpha = fade;
       this.shadow(x, y, 16 * raidScale * (1 - progress * .5));
       if (!e.boss && !e.raid) {
@@ -1435,6 +1783,91 @@
           c.save(); c.translate(xx, yy); c.rotate(a + progress * 2);
           c.fillRect(-1, -4 * (1 - progress * .5), 2, 7 * (1 - progress * .5)); c.restore();
         }
+      }
+      c.restore();
+    }
+    encounterDeath(e, prefix, x, y, scale, progress, fade) {
+      const c = this.c, kind = e.raidId || e.kind, palette = this.encounterPalette(e),
+        raid = !!e.raid, spread = (raid ? 54 : 28) * progress,
+        shard = (xx, yy, w, h, color) => {
+          c.fillStyle = palette.dark; c.fillRect(Math.round(xx) - 1, Math.round(yy) - 1, w + 2, h + 2);
+          c.fillStyle = color; c.fillRect(Math.round(xx), Math.round(yy), w, h);
+        };
+      c.save(); c.globalAlpha = fade;
+      this.shadow(x, y, raid ? 25 : 11);
+      this.sprite(this.anim(prefix, "idle", 0), x, y + progress * (kind === "hollow_choir" ? -16 : 8), {
+        scale: scale * (1 - progress * .3), alpha: fade * (1 - progress * .6),
+        tint: palette.dark + "90", rotation: /ash|mire/.test(kind) ? progress * 1.2 : 0,
+      });
+      if (kind === "iron_leviathan") {
+        // Heavy broken shell pieces fall while the exposed core sheds embers.
+        for (let i = 0; i < 12; i++) {
+          const a = i * 2.399, xx = x + Math.cos(a) * spread,
+            yy = y - 20 * (1 - progress) + Math.sin(a) * spread * .4 + progress * progress * 16;
+          shard(xx, yy, 4 + i % 3, 3, i % 2 ? palette.middle : palette.light);
+        }
+        for (let i = 0; i < 16; i++) {
+          const a = i * 2.399;
+          c.fillStyle = i % 3 ? palette.accent : "#f6d28e";
+          c.fillRect(Math.round(x + Math.cos(a) * spread * .6), Math.round(y - 12 - progress * (20 + i)), 2, 2);
+        }
+      } else if (kind === "hollow_choir") {
+        for (let i = 0; i < 3; i++) {
+          const a = i * Math.PI * 2 / 3 + progress,
+            xx = x + Math.cos(a) * (10 + spread), yy = y - 23 - progress * 28 + Math.sin(a) * spread * .4;
+          shard(xx - 4, yy - 5, 8, 8, palette.light);
+          c.fillStyle = palette.dark; c.fillRect(Math.round(xx) - 2, Math.round(yy) - 2, 2, 2);
+          c.fillRect(Math.round(xx) + 2, Math.round(yy) - 2, 2, 2);
+          c.fillRect(Math.round(xx) - 1, Math.round(yy) + 2, 2, 1);
+        }
+        for (let i = 0; i < 16; i++) {
+          const a = i * 2.399, xx = x + Math.cos(a) * spread,
+            yy = y - 15 - progress * (20 + i) + Math.sin(a) * spread * .4;
+          shard(xx, yy, 2, i % 2 ? 4 : 2, i % 2 ? palette.middle : palette.accent);
+        }
+      } else if (kind === "drowned_regent") {
+        for (let ring = 0; ring < 3; ring++) {
+          const r = 5 + spread * (1 - ring * .23);
+          for (let i = 0; i < 16; i++) {
+            const a = i * Math.PI / 8;
+            c.fillStyle = ring % 2 ? palette.middle : palette.accent;
+            c.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .35) + ring * 2, 3, 1);
+          }
+        }
+        for (let i = 0; i < 10; i++) {
+          const a = i * 2.399;
+          shard(x + Math.cos(a) * spread * .8, y - Math.sin(progress * Math.PI) * 23 + Math.sin(a) * spread * .3, 2, 3, i % 2 ? palette.light : palette.middle);
+        }
+      } else if (kind === "ash_duelist") {
+        this.sprite("weapon_knight_sword", x + progress * 15, y - 10 + progress * 15, {
+          bottom: false, scale: .85, rotation: Math.PI / 2 * progress, alpha: fade,
+        });
+        for (let i = 0; i < 14; i++) {
+          const a = i * 2.399;
+          c.fillStyle = i % 3 ? palette.accent : palette.light;
+          c.fillRect(Math.round(x + Math.cos(a) * spread), Math.round(y - progress * (7 + i) + Math.sin(a) * spread * .3), i % 3 ? 1 : 2, 2);
+        }
+      } else if (kind === "mire_caller") {
+        for (let i = 0; i < 12; i++) {
+          const a = i * 2.399, xx = x + Math.cos(a) * spread,
+            yy = y - Math.sin(progress * Math.PI) * 16 + Math.sin(a) * spread * .4;
+          shard(xx, yy, i % 3 ? 2 : 4, i % 3 ? 2 : 3, i % 2 ? palette.middle : palette.light);
+        }
+        c.fillStyle = palette.accent;
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.399;
+          c.fillRect(Math.round(x + Math.cos(a) * spread * .7), Math.round(y - progress * (15 + i * 2)), 1, 2);
+        }
+      } else if (kind === "glass_harrier") {
+        for (let i = 0; i < 14; i++) {
+          const a = i * Math.PI * 2 / 14, xx = x + Math.cos(a) * spread,
+            yy = y - 10 + Math.sin(a) * spread * .65;
+          shard(xx, yy, i % 2 ? 2 : 4, i % 2 ? 5 : 2, i % 3 ? palette.light : palette.accent);
+        }
+        c.fillStyle = palette.light;
+        const flash = Math.max(0, 1 - progress * 4);
+        c.globalAlpha = flash;
+        c.fillRect(x - 1, y - 24, 2, 28); c.fillRect(x - 15, y - 11, 30, 2);
       }
       c.restore();
     }
@@ -1506,6 +1939,34 @@
         y = f.y * T,
         kind = f.kind,
         c = this.c;
+      if (kind === "hallwayGate") {
+        const cells = f.cells || [];
+        if (cells.length) {
+          const left = cells[0] * T, right = (cells[cells.length - 1] + 1) * T;
+          c.fillStyle = "#353e40"; c.fillRect(left - 3, y - 22, 5, 28); c.fillRect(right - 2, y - 22, 5, 28);
+          c.fillStyle = "#85918a"; c.fillRect(left - 2, y - 22, right - left + 4, 3);
+          if (f.locked) {
+            c.fillStyle = "#263034";
+            for (let xx = left + 4; xx < right; xx += 8) { c.fillRect(xx, y - 19, 3, 23); c.fillStyle = "#7c8983"; c.fillRect(xx, y - 19, 1, 21); c.fillStyle = "#263034"; }
+            c.fillStyle = "#64726f"; c.fillRect(left, y - 9, right - left, 3);
+          }
+        }
+        return;
+      }
+      if (kind === "hallwayEvent") {
+        this.shadow(x, y, 8);
+        if (f.runeIndex !== undefined) {
+          this.sprite("column", x, y, { scale: .75, alpha: f.used ? .55 : 1 });
+          c.fillStyle = f.lit ? "#b6d58f" : "#e0c087"; c.font = "8px monospace"; c.textAlign = "center";
+          c.fillText(["☀", "≈", "♧"][f.runeIndex] || "◆", x, y - 12);
+        } else {
+          this.sprite(f.sprite || "chest_full_open_anim_f0", x, y, { scale: 1, alpha: f.used ? .5 : 1 });
+          if (!f.used && game.players.some(p => p.hp > 0 && Math.hypot(p.x - f.x, p.y - f.y) < 2.4)) {
+            c.fillStyle = "#e7ce9a"; c.font = "7px monospace"; c.textAlign = "center"; c.fillText("E", x, y - 25);
+          }
+        }
+        return;
+      }
       if (kind === "decoration") {
         this.sprite(
           { bones: "skull", pot: "flask_big_blue", rubble: "skull" }[
@@ -1588,11 +2049,11 @@
         return;
       }
       if (kind === "inscription") {
-        this.sprite("column", x, y);
-        c.fillStyle = "#d6be8b";
-        c.font = "7px monospace";
-        c.textAlign = "center";
-        c.fillText("INSCRIPTION", x, y - 22);
+        this.sprite("crate", x, y, { scale: .7 });
+        c.fillStyle = "#ab8b5e"; c.fillRect(x - 8, y - 23, 17, 20);
+        c.fillStyle = "#e1cfa5"; c.fillRect(x - 7, y - 24, 14, 18);
+        c.fillStyle = "#ad8c60"; c.fillRect(x + 3, y - 24, 4, 4);
+        c.fillStyle = "#776346"; c.fillRect(x - 4, y - 18, 7, 1); c.fillRect(x - 4, y - 14, 8, 1); c.fillRect(x - 4, y - 10, 5, 1);
         return;
       }
       let id = {
@@ -2008,15 +2469,6 @@
       const p = room.puzzle;
       if (!p) return;
       const c = this.c;
-      if (p.kind === "runes" || p.kind === "order" || p.kind === "rune") {
-        const clue = Array.isArray(p.sequence)
-          ? p.sequence.join("  ·  ")
-          : p.clue || "";
-        c.font = "8px monospace";
-        c.textAlign = "center";
-        c.fillStyle = "#c6b68f";
-        c.fillText(clue, (room.w * T) / 2, 46);
-      }
       if (p.beams || p.beam)
         for (const b of p.beams || p.beam) {
           c.strokeStyle = "#a9dce4";
